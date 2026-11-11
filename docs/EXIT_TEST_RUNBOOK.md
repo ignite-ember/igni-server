@@ -519,6 +519,13 @@ never counted — make their first call.
   `igni-licence-band: people; count=3; band=2`.
 * Artifacts answers the same way on any call, a read as well as a change:
   there is no reading that does not count.
+* The module's own site answers the same way: the site's pages are the
+  API's calls in another shape, so the fourth person is refused on the
+  front page and on the settings as well.
+* Signing in still works, and so does disconnecting the module from the
+  customer's own systems — unlinking an account, removing an
+  organisation's graph. Those calls are never counted and never refused:
+  a person may always let go.
 * The refusal says which band it is, so the customer's own people can see
   that this is a size question and not an expiry.
 * The refused person does not count: the count is still 3.

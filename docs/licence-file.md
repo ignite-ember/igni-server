@@ -349,9 +349,26 @@ in the module during the term. Two rules hold for every module:
 
 | Module | Who counts |
 |---|---|
-| CodeIndex | A developer who uses it (any person-authenticated call) |
-| Artifacts | A person who uses it (any person call: a read as well as a change, and the document room's live connection) |
+| CodeIndex | A developer who uses it (any person-authenticated call: the API's routes and the site's own pages alike) |
+| Artifacts | A person who uses it (any person call: a read as well as a change, the module's own site, and the document room's live connection) |
 | Fleet | A person who makes their own run in Fleet: a live connection, a command, a timed wake. The gateway's own housekeeping — an event delivered to their VM, a provisioning — is not their run: it neither counts them nor refuses them |
+
+A module's **own site counts the same way as its API**: the site is where
+the customer operates the module — linking their accounts, adding their
+repositories, setting their organisation's graph — so a person who works
+there is a person who uses the module, and the band's rule is the same
+wherever the person is. One page is the exception in Artifacts: the
+**public reader** (`/d/{slug}`), which shows a published document to
+anybody. That is not the customer's people using the module — its reader
+may be a stranger — so it neither counts them nor refuses them.
+
+What is never counted, and never refused, are the calls each module's
+policy allows whatever the licence says: the licence's own status,
+signing in and out, and disconnecting the module from the customer's own
+systems — unlinking an account, removing a GitHub App or GitLab OAuth
+client, removing an installation, revoking an integration, unlinking a
+repository, removing an organisation's graph. A person may always let go,
+and may always read why they were refused.
 
 ### How it is enforced
 
@@ -498,7 +515,11 @@ signed licence that does not verify against `RELEASE_KEYS`.
   room's live connection counts too: the module's trigger is a person using
   it, and there is no reading that does not count. So the refusal lands on
   the read as well as on the write, and a reader past the grace month is
-  refused on their first read.
+  refused on their first read. The module's own site is part of the same
+  trigger: the site is where the customer operates the module, so the
+  browser is not a way round the band. What the site's public reader shows
+  — a published document, to anybody — is not the customer's people using
+  the module, and is not counted.
 * **A band is settled at the term's end, not before it.** A customer over
   the band mid-term is told, and gets a month; the number they buy forward
   is the number they bought.
