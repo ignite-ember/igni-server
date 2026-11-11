@@ -8,11 +8,16 @@ module's tests).
 
 Ignite Ember is the company. igni is the software.
 
-**Status.** Format 2 — the format below — is specified and not yet
-implemented. The four licence crates still read format 1 only, so they
-treat a format-2 file as malformed and the module as unlicensed. The order
-is therefore: implement, then issue. Nothing is issued in format 2 before
-the release that reads it is in the customer's hands.
+**Status.** Format 2 — the format below — is implemented in the four
+licence crates: they read it, they model the band and its grace month, and
+each module reports the band it is on, whether that band binds, and how long
+the grace month it carries is. What is not wired yet is the refusal itself:
+no module yet refuses a new commitment when the grace month is spent,
+because nothing yet records the first crossing of the band (see "Known
+limits"). A format-2 licence is therefore read, counted and reported, but
+nothing is refused on its account yet. The order is still: implement, then
+issue. Nothing is issued in format 2 before the release that reads it is in
+the customer's hands.
 
 ## What it does, and where
 
@@ -470,6 +475,14 @@ signed licence that does not verify against `RELEASE_KEYS`.
 * **The count is only as good as the module's record of it.** A deployment
   that loses its usage tables loses the count, and the contract and the
   audit right are the backstop.
+* **The band is modelled and reported, not yet refused.** The crates read
+  format 2, carry the band and its grace month, and say which band a module
+  is on and whether it binds. No module yet refuses a new commitment when
+  the grace month is spent: that needs a durable record of the first crossing
+  (nothing stores it today), a term-correct count (the seat ledger is a
+  rolling year, and the term's boundary is a decision), and the person at
+  the point of commitment. Until those are in, a format-2 licence binds on
+  paper and in the reports, and nothing more.
 * **Fleet's trigger for "did something" is not settled yet.** Until it is, a
   person with an active producer counts. A trigger one step wider or
   narrower than the contract's words is worth a band of difference.

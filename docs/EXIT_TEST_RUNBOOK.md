@@ -623,8 +623,14 @@ rules are in [licence-file.md](licence-file.md). What remains:
 * Factory and Autopilot are in the licence and shown on the portal, and
   Autopilot without the Factory is refused, but neither has code that can be
   gated yet.
-* The user band is reported, never enforced, as the commercial terms
-  require: each module counts its people and warns when over the band.
+* The band is counted and reported in both formats; it is not yet refused.
+  A format-1 licence never binds — each module counts its people, warns when
+  over the band and settles it at renewal, as the commercial terms require. A
+  format-2 licence binds, and the four licence crates model the band, its
+  grace month and the verdict a module asks before it takes on something new;
+  what is missing is the module-side refusal itself
+  ([licence-file.md](licence-file.md), "Known limits"). Nothing is issued in
+  format 2 until that is in.
 
 **G2. The 90-day warning period: built.** For 30 days before expiry (7 for
 an evaluation) and the 90 days after it, the portal shows a banner on every page, every answer from
@@ -670,7 +676,9 @@ lawyer must review it. The changes proposed for that review:
   read-only for 30 days at expiry, then stop. Models built by the factory are the customer's and are unaffected.
 * State that the licence is enforced by an offline signed file, that
   nothing contacts Ignite Ember, and that the user band is settled at
-  renewal, forward only, and never blocks anybody.
+  renewal, forward only, and never blocks anybody in a format-1 licence; in a
+  format-2 licence it binds after the grace month it carries, at the point of
+  commitment only — running work continues and nothing is deleted.
 
 **G5. Backups do not cover the paid modules.** `containers/backup.sh` dumps
 the igni server's shared plane and the organisations in its own `tenants`

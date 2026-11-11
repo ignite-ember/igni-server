@@ -30,6 +30,17 @@ not work: bands are 50, 100, 200, 500, 1,000 and then thousands (an
 evaluation is at most 25 people); the Factory has no band; Autopilot
 needs the Factory in the same licence.
 
+**Two formats.** Without `--format` the tool writes format 1, whose band
+is named `users` and is never enforced. `--format 2` writes the format
+whose band is named `people` and binds: over it everything keeps working
+for a grace month, and then new commitments are refused. In format 2 the
+band is written `--module codeindex=people:100`; `people:null` is no cap
+(the unlimited tier); Fleet alone may name `app_vms:20` (how many app
+and space VMs may exist at a time) and `grace:60` (the grace month in
+days). A release that does not understand format 2 treats the modules in
+it as unlicensed, so issue format 2 only after every module that reads
+it has been upgraded.
+
 **Renewing without a module.** A module that is not renewed stays in the
 licence with its old expiry, so it goes on to read-only rather than off:
 `--module artifacts=50@2026-10-29`. Dropping it would switch it off.
@@ -64,6 +75,7 @@ from app.services.licence import (
     LicenceSigner,
     LicenceStatus,
     LicenceVerifier,
+    MAX_GRACE_DAYS,
     Module,
     RELEASE_KEYS,
     TEST_KEY_ID,
@@ -77,12 +89,24 @@ class IssueRefused(Exception):
 
 
 class ModuleSpec:
-    """`NAME[=USERS][@YYYY-MM-DD]` from the command line."""
+    """One `--module` from the command line.
+
+    Format 1: `NAME[=USERS][@YYYY-MM-DD]` — the band is a number and it is written as `users`.
+
+    Format 2: `NAME[=people:N[,app_vms:N][,grace:N]][@YYYY-MM-DD]` — the band is
+    written as `people`, `null` is no cap, `app_vms` is Fleet's cap on
+    concurrent VMs and `grace` is the grace month in days.
+    """
 
     @staticmethod
-    def parse(text: str, *, default_expires: date | None) -> tuple[Module, Entitlement]:
+    def parse(
+        text: str,
+        *,
+        default_expires: date | None,
+        fmt: int = 1,
+    ) -> tuple[Module, Entitlement]:
         rest, _, expires_text = text.partition('@')
-        name, _, users_text = rest.partition('=')
+        name, _, band_text = rest.partition('=')
         try:
             module = Module(name.strip().lower())
         except ValueError as exc:
@@ -90,8 +114,63 @@ class ModuleSpec:
         expires_day = date.fromisoformat(expires_text) if expires_text else default_expires
         if expires_day is None:
             raise IssueRefused(f'{module.value} has no expiry: pass --expires or {module.value}@YYYY-MM-DD')
-        users = int(users_text) if users_text else None
-        return module, Entitlement(users=users, expires=Dates.midnight(expires_day))
+        expires = Dates.midnight(expires_day)
+        if fmt == 1:
+            users = int(band_text) if band_text else None
+            return module, Entitlement(users=users, expires=expires)
+        return module, ModuleSpec._format_two(module, band_text, expires)
+
+    @staticmethod
+    def _format_two(module: Module, band_text: str, expires: datetime) -> Entitlement:
+        """Format 2's `people:`, `app_vms:` and `grace:` fields."""
+        if not band_text:
+            # The factory takes no band; a banded module without one is refused by the payload's rules.
+            return Entitlement(expires=expires)
+        fields: dict[str, int | None] = {}
+        for part in band_text.split(','):
+            key, sep, value = part.partition(':')
+            key = key.strip()
+            if not sep:
+                raise IssueRefused(
+                    f'format 2 names the band people: write --module {module.value}=people:{key.strip()}'
+                )
+            if key not in ('people', 'app_vms', 'grace'):
+                raise IssueRefused(f'{key!r} is not a field of a format-2 licence: people, app_vms or grace')
+            if key in fields:
+                raise IssueRefused(f'{module.value} names {key} twice')
+            if key == 'grace':
+                if value.strip() == 'null':
+                    raise IssueRefused(f'{module.value} grace is a number of days, or nothing at all')
+                days = ModuleSpec._number(module, key, value)
+                if not 0 <= days <= MAX_GRACE_DAYS:
+                    raise IssueRefused(f'a grace month is 0 to {MAX_GRACE_DAYS} days, not {days}')
+                fields[key] = days
+            elif value.strip() == 'null':
+                fields[key] = None
+            else:
+                fields[key] = ModuleSpec._number(module, key, value)
+        if 'app_vms' in fields and module is not Module.FLEET:
+            raise IssueRefused(f"app_vms is Fleet's alone; {module.value} does not name it")
+        if 'grace' in fields and module is not Module.FLEET:
+            raise IssueRefused(f"grace is Fleet's alone; {module.value} does not name it")
+        if module is Module.FACTORY and fields:
+            raise IssueRefused('the Factory is flat: it takes no band')
+        # Only the fields the licence names are written: absent and null are different things.
+        named: dict[str, object] = {'expires': expires}
+        if 'people' in fields:
+            named['people'] = fields['people']
+        if 'app_vms' in fields:
+            named['app_vms'] = fields['app_vms']
+        if 'grace' in fields:
+            named['grace_days'] = fields['grace']
+        return Entitlement(**named)  # type: ignore[arg-type]
+
+    @staticmethod
+    def _number(module: Module, key: str, value: str) -> int:
+        try:
+            return int(value)
+        except ValueError as exc:
+            raise IssueRefused(f'{module.value} {key} is not a number: {value!r}') from exc
 
 
 class Dates:
@@ -218,7 +297,9 @@ class LicenceIssuer:
     def issue(self, args: argparse.Namespace) -> int:
         try:
             default_expires = date.fromisoformat(args.expires) if args.expires else None
-            modules = dict(ModuleSpec.parse(spec, default_expires=default_expires) for spec in args.module)
+            modules = dict(
+                ModuleSpec.parse(spec, default_expires=default_expires, fmt=args.format) for spec in args.module
+            )
         except ValueError as exc:  # a bad date or number; ValidationError is one too
             raise IssueRefused(f'cannot read the modules: {exc}') from exc
         if Module.AUTOPILOT in modules and Module.FACTORY not in modules:
@@ -226,7 +307,7 @@ class LicenceIssuer:
         issued = Dates.midnight(date.fromisoformat(args.issued)) if args.issued else datetime.now(timezone.utc)
         try:
             payload = LicencePayload(
-                format=1,
+                format=args.format,
                 licence_id=args.licence_id,
                 kind=LicenceKind(args.kind),
                 customer=args.customer,
@@ -287,7 +368,21 @@ def main(argv: list[str] | None = None) -> int:
     issue.add_argument('--kind', choices=[kind.value for kind in LicenceKind], default=LicenceKind.COMMERCIAL.value)
     issue.add_argument('--issued', help='YYYY-MM-DD; today if omitted')
     issue.add_argument('--expires', help='YYYY-MM-DD for every module without its own @date')
-    issue.add_argument('--module', action='append', required=True, help='NAME[=USERS][@YYYY-MM-DD]; repeat')
+    issue.add_argument(
+        '--module',
+        action='append',
+        required=True,
+        help=(
+            'format 1: NAME[=USERS][@YYYY-MM-DD]; format 2: NAME[=people:N[,app_vms:N][,grace:N]][@YYYY-MM-DD]; repeat'
+        ),
+    )
+    issue.add_argument(
+        '--format',
+        type=int,
+        choices=[1, 2],
+        default=1,
+        help='the licence format: 1 names the band users, 2 names it people and binds it',
+    )
     issue.add_argument('--out', required=True)
 
     inspect = commands.add_parser('inspect', help='verify a licence file and say where each module stands')

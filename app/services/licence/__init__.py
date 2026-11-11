@@ -1,11 +1,22 @@
-"""igni's offline licence: the file, its signature, and the lapse sequence.
+"""igni's offline licence: the file, its signature, the band and the lapse sequence.
 
 Specification: igni server's `docs/licence-file.md`. The modules in this
 package are copied byte for byte into each paid module; keep them free
 of imports from outside the package.
 """
 
-from .format import Bands, Entitlement, LicenceEnvelope, LicenceKind, LicencePayload, Module
+from .band import band_verdict, BandState, BandVerdict, module_band, ModuleBand
+from .dates import Dates
+from .format import (
+    Bands,
+    DEFAULT_GRACE_DAYS,
+    Entitlement,
+    LicenceEnvelope,
+    LicenceKind,
+    LicencePayload,
+    MAX_GRACE_DAYS,
+    Module,
+)
 from .keys import RELEASE_KEYS, TEST_KEY_ID, TrustedKeys
 from .signer import LicenceSigner
 from .source import Clock, DEFAULT_LICENCE_PATH, LicenceFile, SystemClock
@@ -20,10 +31,14 @@ from .verifier import (
 )
 
 __all__ = [
+    'BandState',
+    'BandVerdict',
     'Bands',
     'Base64Url',
     'Clock',
+    'DEFAULT_GRACE_DAYS',
     'DEFAULT_LICENCE_PATH',
+    'Dates',
     'Entitlement',
     'GRACE',
     'LicenceEnvelope',
@@ -39,7 +54,9 @@ __all__ = [
     'LicenceStatus',
     'LicenceUnknownKey',
     'LicenceVerifier',
+    'MAX_GRACE_DAYS',
     'Module',
+    'ModuleBand',
     'ModuleStatus',
     'Operation',
     'RELEASE_KEYS',
@@ -47,4 +64,6 @@ __all__ = [
     'SystemClock',
     'TEST_KEY_ID',
     'TrustedKeys',
+    'band_verdict',
+    'module_band',
 ]

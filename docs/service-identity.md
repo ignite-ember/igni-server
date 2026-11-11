@@ -1850,7 +1850,8 @@ The app is removed **at once**: its tokens and VM credential stop, its
 spaces go with it, and the producers feed lists it `removed` with
 `erase_at` now. The gateway closes its connections, never wakes it again
 and frees its place under the licence straight away (Fleet's apps,
-spaces included, are capped at the licence's band), and a node erases
+spaces included, are capped at the licence's `app_vms`, which is the band's
+own number unless the licence names one), and a node erases
 the VM's memory, snapshots, volume and keys — and its rows in the
 organisation's igni database — in the background. A legal hold on the
 app (§18.2) keeps the data, not the app. `start_fresh` registers a new

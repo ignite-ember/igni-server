@@ -21,8 +21,17 @@ class LicenceSigner:
         self._key_id = key_id
 
     def sign(self, payload: LicencePayload) -> bytes:
-        """The licence file's bytes. The payload is validated again on the way out."""
-        payload_bytes = LicencePayload.model_validate(payload.model_dump()).model_dump_json().encode('utf-8')
+        """The licence file's bytes. The payload is validated again on the way out.
+
+        Only the fields the licence names are signed. A module that says
+        nothing about a band must not carry one, and the factory must not
+        name a band at all — so the bytes say exactly what was asked for.
+        """
+        payload_bytes = (
+            LicencePayload.model_validate(payload.model_dump(exclude_unset=True))
+            .model_dump_json(exclude_unset=True)
+            .encode('utf-8')
+        )
         envelope = LicenceEnvelope(
             igni_licence=1,
             key_id=self._key_id,
