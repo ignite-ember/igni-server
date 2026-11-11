@@ -495,11 +495,11 @@ licence, each module's band and state, and `band_enforced`.
 
 D2. Install the band licence, as in A3.
 
-D3. Cross the band. Two people use the module: in CodeIndex any
-person-authenticated call counts, in Artifacts a change counts. A third
-person does the same, and the count goes over the band. Everything still
-works, and the module says where it stands: the `igni-licence-band` header
-names the band, the count and the day the grace ends.
+D3. Cross the band. Two people use the module: any person call counts, in
+CodeIndex and in Artifacts alike. A third person does the same, and the
+count goes over the band. Everything still works, and the module says
+where it stands: the `igni-licence-band` header names the band, the count
+and the day the grace ends.
 
 D4. Spend the grace month without waiting a month. The grace is a month, and
 the test does not wait a month for it. On the test copy the crossing day is
@@ -517,8 +517,8 @@ never counted — make their first call.
 * CodeIndex answers `403` with the reason `band_exceeded`, the band
   `people`, the band and the count in the body, and the header
   `igni-licence-band: people; count=3; band=2`.
-* Artifacts answers the same way on a change; reads and exports keep
-  working.
+* Artifacts answers the same way on any call, a read as well as a change:
+  there is no reading that does not count.
 * The refusal says which band it is, so the customer's own people can see
   that this is a size question and not an expiry.
 * The refused person does not count: the count is still 3.

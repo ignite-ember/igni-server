@@ -254,9 +254,10 @@ A refused HTTP request gets `403` with
 policy says otherwise, so it is refused in read-only until somebody decides
 it should not be.
 
-A write may also be refused for the band while the module is in `valid` or
-`grace`. The state says whether the module may work at all; the band says
-how much new work it may take on (see "The band").
+A person call may also be refused for the band while the module is in
+`valid` or `grace` — a read as well as a write, in the modules whose
+trigger is any person call. The state says whether the module may work at
+all; the band says how many people it may take on (see "The band").
 
 ### CodeIndex
 
@@ -349,7 +350,7 @@ in the module during the term. Two rules hold for every module:
 | Module | Who counts |
 |---|---|
 | CodeIndex | A developer who uses it (any person-authenticated call) |
-| Artifacts | A person who changes something. Readers are free |
+| Artifacts | A person who uses it (any person call: a read as well as a change, and the document room's live connection) |
 | Fleet | A person who makes their own run in Fleet: a live connection, a command, a timed wake. The gateway's own housekeeping — an event delivered to their VM, a provisioning — is not their run: it neither counts them nor refuses them |
 
 ### How it is enforced
@@ -492,6 +493,12 @@ signed licence that does not verify against `RELEASE_KEYS`.
   after the grace month is spent. A trigger one step wider or narrower than
   the contract's words is worth a band of difference, and this one is the
   contract's: a person who is counted has done something themselves.
+* **CodeIndex's and Artifacts' trigger for "did something" is any person
+  call.** A read counts as well as a change, and in Artifacts the document
+  room's live connection counts too: the module's trigger is a person using
+  it, and there is no reading that does not count. So the refusal lands on
+  the read as well as on the write, and a reader past the grace month is
+  refused on their first read.
 * **A band is settled at the term's end, not before it.** A customer over
   the band mid-term is told, and gets a month; the number they buy forward
   is the number they bought.
