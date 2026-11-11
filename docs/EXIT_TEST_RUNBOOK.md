@@ -46,6 +46,7 @@ Ember's commercial documents, not in this repository's code.
 | Models built by the factory carry no licence key and no expiry. The customer owns the weights, the dataset and the evaluation set | Product catalogue, "Domain models" |
 | Paid-module source is held in verified escrow and released if Ignite Ember stops supporting igni | Escrow terms (proposed 2026-10-22, not yet signed with any agent) |
 | Evaluation keys go read-only for 30 days at expiry, then stop | Product catalogue |
+| The band binds at the point of commitment: over the band the licence carries a grace month in which everything keeps working, and after it a person the deployment has never counted is refused while everybody else carries on | Product catalogue, "People"; the licence's format ([licence-file.md](licence-file.md)) |
 
 The paid modules enforce the first and last of these in code
 ([licence-file.md](licence-file.md)). The EULA §4 currently says
@@ -80,6 +81,7 @@ native-code networking or a child process's own connections
 | A | The paid licence lapses, or an evaluation ends | Each paid module warns for 90 days, then goes read-only: its data stays readable and exportable. An ended evaluation is read-only for 30 days, then the modules stop, and their data stays in the customer's databases. The base and the models are untouched |
 | B | Ignite Ember stops supporting igni | The customer can build, run and restore igni without Ignite Ember, and can obtain the paid modules' source through escrow |
 | C | The customer leaves igni entirely | Every piece of customer data and every model can be taken out in an open format, and the deployment can be destroyed |
+| D | The deployment grows past the band it bought | Over the band the grace month keeps everything working; once it is spent a newcomer is refused with a 403 that names the band, while the people already counted keep working and nothing is deleted |
 
 Run each scenario on a non-production copy restored from a production backup.
 The EULA §2 permits copies for testing and disaster recovery and
@@ -462,6 +464,104 @@ C9. Uninstall the clients from developer machines.
   C5.
 * Your disposal record for the databases and the backup directory.
 
+### Scenario D: the deployment grows past the band it bought
+
+The band is the number of people the licence covers. A deployment that goes
+over it is not switched off and nothing is deleted: the licence carries a
+grace month (30 days by default), and over the band but inside the grace
+month everything keeps working. Once the grace month is spent, the next new
+thing is refused — a person the deployment has never counted making their
+first run — with a `403` whose reason names the band. The people already
+counted keep working, and so does everything that is already running.
+
+A licence in format 1 has a band that does not bind: the module reports the
+overage and it is settled at renewal. This scenario needs a licence in format
+2.
+
+**Preconditions**
+
+* A non-production copy of the deployment, with at least one paid module
+  deployed.
+* Ignite Ember issues an **exit-test licence** for the copy with a small band
+  — `people: 2` for each module the test covers — so the count crosses it
+  in a test, not in a year.
+* Enough people to cross the band: three, and a fourth who has not used the
+  module at all.
+
+**Steps**
+
+D1. Record the baseline: `GET /v1/portal/licence` shows the installed
+licence, each module's band and state, and `band_enforced`.
+
+D2. Install the band licence, as in A3.
+
+D3. Cross the band. Two people use the module: in CodeIndex any
+person-authenticated call counts, in Artifacts a change counts. A third
+person does the same, and the count goes over the band. Everything still
+works, and the module says where it stands: the `igni-licence-band` header
+names the band, the count and the day the grace ends.
+
+D4. Spend the grace month without waiting a month. The grace is a month, and
+the test does not wait a month for it. On the test copy the crossing day is
+moved back, so the grace the module kept has ended:
+
+```bash
+psql -d <module-db> -c "UPDATE licence_band_crossings SET crossed_at = crossed_at - interval '40 days'"
+```
+
+Restart the module, or wait a minute for it to read the crossing again.
+
+D5. Check the refusal. Have the fourth person — one the deployment has
+never counted — make their first call.
+
+* CodeIndex answers `403` with the reason `band_exceeded`, the band
+  `people`, the band and the count in the body, and the header
+  `igni-licence-band: people; count=3; band=2`.
+* Artifacts answers the same way on a change; reads and exports keep
+  working.
+* The refusal says which band it is, so the customer's own people can see
+  that this is a size question and not an expiry.
+* The refused person does not count: the count is still 3.
+
+D6. Check that the running work continues. The three people counted before
+the crossing still work, including a change in Artifacts; reads and exports
+work; nothing is deleted.
+
+D7. Check that the grace month does not restart. Restart the module and
+have the fourth person try again: still refused, and the crossing row is
+unchanged — the module did not write a new one and did not hand out a
+second month.
+
+```bash
+psql -d <module-db> -c "SELECT module, term_start, licence_id, crossed_at FROM licence_band_crossings"
+psql -d <module-db> -c "SELECT count(*) FROM licence_seats"
+```
+
+In Fleet's gateway the same two ledgers are kept in the gateway's own
+database, as `gw_licence_band_crossings` and `gw_licence_seats`.
+
+D8. Reinstall the production licence, as in A8. The fourth person works
+again, and the count grows.
+
+**Expected result**
+
+* Over the band but inside the grace month, everything works.
+* Once the grace month is spent, a newcomer is refused with a `403` that
+  names the band, and only newcomers are refused.
+* The people already counted keep working, reads and exports keep working,
+  and nothing is deleted.
+* The grace month is set once: it does not restart when the count grows and
+  it does not restart when the module does.
+* A bigger licence restores every person at once, and a licence is never
+  reduced retrospectively.
+
+**Evidence for the auditor**
+
+* The `/v1/portal/licence` output after D2.
+* The refused request: its status, its headers and its body, from D5.
+* The `licence_band_crossings` and `licence_seats` output from D7.
+* The `/v1/portal/licence` output after D8.
+
 ## 4. Data and model export
 
 ### 4.1 Database backups (the complete export)
@@ -592,6 +692,7 @@ checksums.
 | Scenario B: escrow verification report | Requests from agent | Reviews build steps against the deposit's BUILD_VERIFY.md | Deposits per release; pays the agent for the first customers (proposed) | Per release, once an agreement exists. In the dry run an offline build took one to two and a half minutes per module, after a deposit of 0.05 to 1.1 GB |
 | Scenario B: real escrow release | Proves the trigger to the agent | Builds and deploys modules | Can dispute the trigger | Weeks, sometimes longer (escrow terms). Cure period for a support failure: typically 30 to 90 days, set by the customer |
 | Scenario C: export, verify, decommission | Owns; disposes of data | Runs | Nothing to return or delete | Days, depending on data volume |
+| Scenario D: grow past the band | Owns; buys a bigger licence | Runs the test | Issues an exit-test licence with a small band, and a bigger one when the band is reached | An hour |
 | Lapsed licence, per the commercial terms | Renews or exits | Supports the exit | Issues a new licence file on renewal | 90 days running with warnings, then read-only |
 | Ended evaluation | Orders, or decommissions (scenario C) | Runs the decommission | Issues a licence on order | 30 days read-only, then the paid modules stop |
 | Support during the test | Raises requests | L1 and L2 | L3 response: 4 business hours if unusable, 2 business days otherwise (the EULA §5) | Business hours |
@@ -623,14 +724,19 @@ rules are in [licence-file.md](licence-file.md). What remains:
 * Factory and Autopilot are in the licence and shown on the portal, and
   Autopilot without the Factory is refused, but neither has code that can be
   gated yet.
-* The band is counted and reported in both formats; it is not yet refused.
-  A format-1 licence never binds — each module counts its people, warns when
-  over the band and settles it at renewal, as the commercial terms require. A
-  format-2 licence binds, and the four licence crates model the band, its
-  grace month and the verdict a module asks before it takes on something new;
-  what is missing is the module-side refusal itself
-  ([licence-file.md](licence-file.md), "Known limits"). Nothing is issued in
-  format 2 until that is in.
+* The band binds in format 2 and does not bind in format 1. A format-1
+  licence never binds — each module counts its people, warns when over the
+  band and settles it at renewal, as the commercial terms require. A
+  format-2 licence binds: over the band the module keeps working for the
+  grace month the licence carries, and once that month is spent a person the
+  deployment has never counted is refused at the point of commitment with a
+  `403` that names the band, while the people already counted keep working
+  and nothing is deleted (scenario D). The first crossing is kept
+  (`licence_band_crossings`, and `gw_licence_band_crossings` in Fleet's
+  gateway), so the grace month is set once and neither a growing count nor a
+  restart hands out a second one. Still: nothing is issued in format 2 yet,
+  so this path is only exercised with licences signed by the published test
+  key.
 
 **G2. The 90-day warning period: built.** For 30 days before expiry (7 for
 an evaluation) and the 90 days after it, the portal shows a banner on every page, every answer from

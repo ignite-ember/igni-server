@@ -11,13 +11,12 @@ Ignite Ember is the company. igni is the software.
 **Status.** Format 2 — the format below — is implemented in the four
 licence crates: they read it, they model the band and its grace month, and
 each module reports the band it is on, whether that band binds, and how long
-the grace month it carries is. What is not wired yet is the refusal itself:
-no module yet refuses a new commitment when the grace month is spent,
-because nothing yet records the first crossing of the band (see "Known
-limits"). A format-2 licence is therefore read, counted and reported, but
-nothing is refused on its account yet. The order is still: implement, then
-issue. Nothing is issued in format 2 before the release that reads it is in
-the customer's hands.
+the grace month it carries is. The refusal is wired as well: a module over
+its band, whose grace month is spent, refuses a newcomer with a `403` that
+names the band, and a person the deployment has already counted keeps
+working (see "The band" and "Known limits"). The order is still: implement,
+then issue. Nothing is issued in format 2 before the release that reads it is
+in the customer's hands.
 
 ## What it does, and where
 
@@ -333,7 +332,7 @@ carry no licence.
 | Module responses | `igni-licence: grace; days-left=60` (or `valid; days-left=12`, `read_only`) on every response while there is something to say, for clients to show. While a module is over its band: `igni-licence-band: people; count=128; band=100; grace-ends=2026-12-11` |
 | Module status | `GET /v1/licence` on each Python module: the module's status and its band — and, while it is over, the count against the band and the grace deadline |
 | Audit trail | Once a UTC day while any module needs attention, a `licence:daily` event in the deployment's own trail, with each module's state — and, while a module is over its band, the count against the band and the grace deadline |
-| Logs and metrics | A warning once a day in each module's log. The gateway exports `igni_gateway_licence_state{state}`, `licence_people`, `licence_band` and `wakes_refused_total{why="licence"}`. While a module is over its band it also exports `licence_band_exceeded`, and `licence_people` is the count against the band |
+| Logs and metrics | A warning once a day in each module's log. The gateway exports `igni_gateway_licence_state{state}`, `licence_people`, `licence_band` and `wakes_refused_total{why="licence"}`. While a module is over its band it also exports `licence_band_exceeded`, and `licence_people` is the count against the band. A wake refused by the band is counted as `wakes_refused_total{why="band"}` |
 
 ## The band
 
@@ -351,7 +350,7 @@ in the module during the term. Two rules hold for every module:
 |---|---|
 | CodeIndex | A developer who uses it (any person-authenticated call) |
 | Artifacts | A person who changes something. Readers are free |
-| Fleet | A person who used Fleet during the term. The exact trigger is not settled yet; until it is, a person with an active producer counts |
+| Fleet | A person who makes their own run in Fleet: a live connection, a command, a timed wake. The gateway's own housekeeping — an event delivered to their VM, a provisioning — is not their run: it neither counts them nor refuses them |
 
 ### How it is enforced
 
@@ -409,9 +408,10 @@ and nothing is collected from the customer.
 
 CodeIndex and Artifacts keep one row per person in their shared plane
 (`licence_seats`), so a person in two organisations counts once. Fleet
-counts in the gateway, which sees every producer and every use. The counts
-that decide a band are also **sampled daily on the shared plane**, so that a
-renewal shows the shape of the year rather than the shape of today.
+counts in the gateway (`gw_licence_seats`), which sees every run a person
+makes. The counts that decide a band are also **sampled daily on the shared
+plane**, so that a renewal shows the shape of the year rather than the shape
+of today.
 
 igni server neither counts nor enforces: it reads the daily sample to show
 the band against the actual count on the portal, and it generates the
@@ -475,17 +475,23 @@ signed licence that does not verify against `RELEASE_KEYS`.
 * **The count is only as good as the module's record of it.** A deployment
   that loses its usage tables loses the count, and the contract and the
   audit right are the backstop.
-* **The band is modelled and reported, not yet refused.** The crates read
-  format 2, carry the band and its grace month, and say which band a module
-  is on and whether it binds. No module yet refuses a new commitment when
-  the grace month is spent: that needs a durable record of the first crossing
-  (nothing stores it today), a term-correct count (the seat ledger is a
-  rolling year, and the term's boundary is a decision), and the person at
-  the point of commitment. Until those are in, a format-2 licence binds on
-  paper and in the reports, and nothing more.
-* **Fleet's trigger for "did something" is not settled yet.** Until it is, a
-  person with an active producer counts. A trigger one step wider or
-  narrower than the contract's words is worth a band of difference.
+* **The band binds in the modules and in Fleet.** A module that is over its
+  band and past its grace month refuses a newcomer with a 403 that names the
+  band, and a person already counted keeps working: the work already running
+  continues and nothing is deleted. The first crossing is kept —
+  `licence_band_crossings` in the Python modules, `gw_licence_band_crossings`
+  in the gateway — so the grace month is set once and does not restart when
+  the count grows, and a restart of the module does not hand the customer a
+  second grace month. The count is term-correct: the people counted are the
+  ones active since the licence was issued. igni server itself refuses
+  nobody: it reads the daily sample and shows the band on the portal.
+* **Fleet's trigger for "did something" is the person's own run.** A live
+  connection, a command, a timed wake: those are a person's, and they count.
+  The gateway's own housekeeping — an event delivered to their VM, a
+  provisioning — is not their run, so the work already running continues even
+  after the grace month is spent. A trigger one step wider or narrower than
+  the contract's words is worth a band of difference, and this one is the
+  contract's: a person who is counted has done something themselves.
 * **A band is settled at the term's end, not before it.** A customer over
   the band mid-term is told, and gets a month; the number they buy forward
   is the number they bought.

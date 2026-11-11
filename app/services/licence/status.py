@@ -85,6 +85,8 @@ class Reason(StrEnum):
     EXPIRING = 'expiring'
     LAPSED = 'lapsed'
     READ_ONLY = 'read_only'
+    #: The band is over and its grace month is spent: new commitments are refused.
+    BAND_EXCEEDED = 'band_exceeded'
 
 
 class LicenceReading(BaseModel):
@@ -115,6 +117,9 @@ class ModuleStatus(BaseModel):
     grace_days: int | None = None
     #: Whether the band binds. Format 1's band is reported and never enforced.
     band_enforced: bool = False
+    #: When the licence's term began: the licence's `issued`. The people counted against a
+    #: band are the ones active since then. None: there is no licence.
+    issued: datetime | None = None
     expires: datetime | None = None
     read_only_from: datetime | None = None
     #: Whole days until the next change of state, rounded up; None when nothing is coming.
@@ -172,6 +177,7 @@ class LicenceStatus:
             app_vms=payload.app_cap(module),
             grace_days=payload.grace_days(module),
             band_enforced=payload.band_enforced(),
+            issued=payload.issued,
             expires=expires,
             read_only_from=read_only_from if payload.kind is LicenceKind.COMMERCIAL else expires,
         )
