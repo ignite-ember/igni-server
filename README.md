@@ -162,7 +162,7 @@ tools/app-e2e-stack.sh status    # whether each part answers
 tools/app-e2e-stack.sh down      # stop everything it started
 ```
 
-The app's own side is `make e2e-live-server` in igni-app, which starts this
+The app's own side is the `e2e-live-server` target in igni-app's Makefile, which starts this
 stack, signs in through the portal, sends a message, and reads the answer
 back. A machine with no Docker can point the script at a Postgres and a
 Redis that are already running — `IGNI_APP_E2E_EXTERNAL_DB=1`, with
