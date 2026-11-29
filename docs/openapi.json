@@ -11250,6 +11250,43 @@
         "title": "SignInRequest",
         "type": "object"
       },
+      "SignInWantedAnswer": {
+        "description": "Whether the person was told now; false when they had been already, or are signed in.",
+        "properties": {
+          "notified": {
+            "title": "Notified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "notified"
+        ],
+        "title": "SignInWantedAnswer",
+        "type": "object"
+      },
+      "SignInWantedBody": {
+        "description": "Which life of the person's VM is waiting, and how many runs wait in it.",
+        "properties": {
+          "incarnation": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Incarnation",
+            "type": "string"
+          },
+          "waiting": {
+            "default": 0,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "incarnation"
+        ],
+        "title": "SignInWantedBody",
+        "type": "object"
+      },
       "SignUpRequest": {
         "properties": {
           "code": {
@@ -17396,6 +17433,123 @@
         "summary": "Failed",
         "tags": [
           "Platform - Retention"
+        ]
+      }
+    },
+    "/v1/platform/orgs/{org_id}/producers/person/{user_id}/scheduled-sign-in/check": {
+      "post": {
+        "description": "204 when the VM may be bound for a scheduled task now; 409 after a revocation somebody chose.",
+        "operationId": "scheduled_sign_in_check_v1_platform_orgs__org_id__producers_person__user_id__scheduled_sign_in_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Scheduled Sign In Check",
+        "tags": [
+          "Platform - VM credentials"
+        ]
+      }
+    },
+    "/v1/platform/orgs/{org_id}/producers/person/{user_id}/sign-in-wanted": {
+      "post": {
+        "description": "Tell the person their scheduled runs wait for them; 404 for anybody who is no active member.",
+        "operationId": "sign_in_wanted_v1_platform_orgs__org_id__producers_person__user_id__sign_in_wanted_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInWantedBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInWantedAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Sign In Wanted",
+        "tags": [
+          "Platform - VM credentials"
         ]
       }
     },

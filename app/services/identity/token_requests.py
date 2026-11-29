@@ -39,6 +39,12 @@ class TokenRequest(BaseModel):
     #: `urn:igni:params:oauth:grant-type:vm-credential`: the VM's own
     #: credential (`app.services.cloud.vm_credentials`).
     vm_credential: str | None = None
+    #: `vm-credential`: what the VM was used for since its last exchange
+    #: (`app.services.cloud.vm_credential_uses`).
+    use: str | None = None
+    #: `vm-sign-in`: why the VM is signed in, none when the person asked
+    #: (`app.services.cloud.vm_sign_in_occasions`).
+    occasion: str | None = None
     #: `urn:igni:params:oauth:grant-type:api-key`: a person's API key
     #: (`app.services.identity.api_keys`).
     api_key: str | None = None
@@ -70,6 +76,12 @@ class IssuedTokens(BaseModel):
     #: A VM's next credential, from the two VM grants; the presented one
     #: no longer works.
     vm_credential: str | None = None
+    #: `vm-credential`: what the VM was used for since its last exchange
+    #: (`app.services.cloud.vm_credential_uses`).
+    use: str | None = None
+    #: `vm-sign-in`: why the VM is signed in, none when the person asked
+    #: (`app.services.cloud.vm_sign_in_occasions`).
+    occasion: str | None = None
 
     @classmethod
     def access(

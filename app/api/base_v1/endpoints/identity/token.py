@@ -8,9 +8,9 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import ValidationError
 
-from app.api.base_v1.schema.audit_detail import TokenGrantAudit
+from app.api.base_v1.schema.audit_detail import TokenGrantAudit, VmSignInAudit
 from app.middlewares.request_audit import RequestAudit
-from app.services.cloud.vm_credential_grants import VM_GRANTS, VmCredentialGrants
+from app.services.cloud.vm_credential_grants import VM_GRANTS, VM_SIGN_IN, VmCredentialGrants
 from app.services.identity.api_keys import API_KEY, ApiKeys, ApiKeyString
 from app.services.identity.errors import OAuthError
 from app.services.identity.grants import TokenGrants
@@ -29,6 +29,8 @@ async def token(request: Request) -> JSONResponse:
         body = TokenRequest.model_validate({name: str(value) for name, value in form.items()})
         if body.grant_type == API_KEY:
             issued = await _api_key(request, body)
+        elif body.grant_type == VM_SIGN_IN:
+            issued = await _vm_sign_in(request, body)
         else:
             # A VM's own credential, and the sign-in that issues a person's:
             # docs/service-identity.md §16.
@@ -59,6 +61,16 @@ async def _api_key(request: Request, body: TokenRequest) -> IssuedTokens:
     exchanged = await ApiKeys().exchange(body)
     RequestAudit.of(request).attribute_to(user_id=exchanged.user_id, email=None, org_id=exchanged.org_id)
     return exchanged.issued
+
+
+async def _vm_sign_in(request: Request, body: TokenRequest) -> IssuedTokens:
+    """A person's VM signed in (§16) — recorded, granted or refused, with its occasion."""
+    RequestAudit.of(request).record_regardless()
+    RequestAudit.of(request).add_detail(VmSignInAudit(occasion=body.occasion or None))
+    signed_in = await VmCredentialGrants().sign_in(body)
+    RequestAudit.of(request).attribute_to(user_id=signed_in.user_id, email=None, org_id=signed_in.org_id)
+    RequestAudit.of(request).set_target(target_type='vm_credential', target_id=signed_in.credential_id)
+    return signed_in.issued
 
 
 @router.post(

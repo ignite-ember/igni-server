@@ -34,6 +34,7 @@ from .endpoints.platform import (
     producer_events as platform_producer_events,
     producer_exports as platform_producer_exports,
     producers as platform_producers,
+    sign_ins_wanted as platform_sign_ins_wanted,
     vm_commands as platform_vm_commands,
     vm_credentials as platform_vm_credentials,
     vm_resets as platform_vm_resets,
@@ -153,6 +154,7 @@ platform_router.include_router(platform_producers.router, tags=['Platform - Prod
 platform_router.include_router(platform_producer_exports.router, tags=['Platform - Retention'])
 platform_router.include_router(platform_vm_credentials.router, tags=['Platform - VM credentials'])
 platform_router.include_router(platform_vm_resets.router, tags=['Platform - VM resets'])
+platform_router.include_router(platform_sign_ins_wanted.router, tags=['Platform - VM credentials'])
 platform_router.include_router(platform_licence_clock.router, tags=['Platform - Licence'])
 router.include_router(platform_router)
 
