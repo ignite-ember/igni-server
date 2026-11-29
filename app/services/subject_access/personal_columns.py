@@ -165,6 +165,14 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
             "Which admin set an organisation's limits on apps' spaces. The same "
             'change is in your own audit activity above.'
         ),
+        'platform_run_caps.updated_by_user_id': ColumnClassification.withheld(
+            "Which super admin set the platform's caps on an agent's turn. The same "
+            'change is in your own audit activity above.'
+        ),
+        'org_run_quotas.updated_by_user_id': ColumnClassification.withheld(
+            "Which admin set an organisation's limits on an agent's turn. The same "
+            'change is in your own audit activity above.'
+        ),
         # An app's own name for one of its users (a space, §17). It names
         # somebody of the app's, never an igni account, so no export about
         # an igni person reaches it: the app answers for its users.

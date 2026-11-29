@@ -111,6 +111,9 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     # So do the limits on an app's spaces (§17.4).
     ('GET', '/portal/orgs/{org_b}/space-quota'),
     ('PUT', '/portal/orgs/{org_b}/space-quota'),
+    # And the limits on an agent's turn.
+    ('GET', '/portal/orgs/{org_b}/run-quota'),
+    ('PUT', '/portal/orgs/{org_b}/run-quota'),
     # And one producer's volume (§12.1): the victim's, in their organisation.
     ('GET', '/portal/orgs/{org_b}/producers/{kind}/{victim}/volume'),
     ('POST', '/portal/orgs/{org_b}/producers/{kind}/{victim}/volume'),

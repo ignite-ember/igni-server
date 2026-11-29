@@ -5,6 +5,8 @@ import { Banner, Button, Checkbox, FormControl, Link, PageHeader, Stack, Text, T
 import { Blankslate } from '@primer/react/experimental'
 import { ContainerIcon } from '@primer/octicons-react'
 import client from '../api/client'
+import { RunCapsSection } from '../components/limits/RunCapsSection'
+import { RunQuotaSection } from '../components/limits/RunQuotaSection'
 import { refusalOf } from '../api/refusal'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { DeploymentOrg, OrgVmQuota, PlatformVmCaps, UserMe } from '../types'
@@ -139,8 +141,9 @@ function CapsForm({ caps, onSaved }: { caps: PlatformVmCaps; onSaved: Saved }) {
 
 /**
  * The super admin's limits for the cloud: the caps every VM profile must
- * fit, and each organisation's quota of awake VM time — stored, not
- * enforced yet.
+ * fit, each organisation's quota of awake VM time — stored, not enforced
+ * yet — and what one agent turn may spend, on the platform and in each
+ * organisation.
  */
 export function CloudLimitsPage() {
   useDocumentTitle('Cloud limits')
@@ -202,6 +205,15 @@ export function CloudLimitsPage() {
         <Text weight="semibold">Quotas</Text>
         {(orgs.data ?? []).map((org) => (
           <QuotaRow key={org.id} org={org} onSaved={onSaved} />
+        ))}
+      </Stack>
+
+      <RunCapsSection onSaved={onSaved} />
+
+      <Stack gap="normal" role="list" aria-label="Organisations' turn limits">
+        <Text weight="semibold">Organisations' turn limits</Text>
+        {(orgs.data ?? []).map((org) => (
+          <RunQuotaSection key={org.id} orgId={org.id} name={org.display_name} onSaved={onSaved} />
         ))}
       </Stack>
     </Stack>
