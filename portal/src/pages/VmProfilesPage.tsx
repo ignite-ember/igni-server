@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { Link as RouterLink, useSearchParams } from 'react-router-dom'
 import {
   Banner,
   Button,
   Checkbox,
   FormControl,
   Label,
+  Link,
   PageHeader,
   Select,
   Stack,
@@ -351,7 +352,11 @@ export function VmProfilesPage() {
         <PageHeader.Description>
           <Text>
             Each producer runs in a microVM of its own. A person gets their group&apos;s profile, an app its own; with
-            none assigned, the default.
+            none assigned, the default.{' '}
+            <Link as={RouterLink} to="/run-limits">
+              Turn limits
+            </Link>{' '}
+            bound what one agent turn may spend.
           </Text>
         </PageHeader.Description>
       </PageHeader>

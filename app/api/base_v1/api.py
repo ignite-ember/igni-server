@@ -59,6 +59,7 @@ from .endpoints.portal import (
     producer_exports as portal_producer_exports,
     producer_volumes,
     retention as portal_retention,
+    run_limits,
     space_limits,
     subject_access,
     super_admins,
@@ -118,6 +119,7 @@ portal_router.include_router(portal_vm_profiles.router, tags=['Portal - VM profi
 portal_router.include_router(portal_vm_credentials.router, tags=['Portal - VM credentials'])
 portal_router.include_router(portal_api_keys.router, tags=['Portal - API keys'])
 portal_router.include_router(space_limits.router, tags=['Portal - Spaces'])
+portal_router.include_router(run_limits.router, tags=['Portal - Run limits'])
 portal_router.include_router(producer_volumes.router, tags=['Portal - VM profiles'])
 portal_router.include_router(portal_retention.router, tags=['Portal - Retention'])
 portal_router.include_router(portal_producer_exports.router, tags=['Portal - Retention'])

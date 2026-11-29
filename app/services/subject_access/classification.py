@@ -36,6 +36,8 @@ _WITHHELD_WIRE_ORDER = (
     'org_retention.updated_by_user_id',
     'platform_space_caps.updated_by_user_id',
     'org_space_quotas.updated_by_user_id',
+    'platform_run_caps.updated_by_user_id',
+    'org_run_quotas.updated_by_user_id',
     'app_spaces.external_id',
     'audit_events.detail',
 )
