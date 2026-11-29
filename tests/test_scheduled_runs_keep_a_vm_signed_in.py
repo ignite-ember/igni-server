@@ -217,6 +217,55 @@ class TestRevocationStillRevokes:
         assert (await _exchange(client, old)).json()['error'] == 'invalid_grant'
 
 
+class TestTheGatewayAsksFirst:
+    """Before handing the person's session to their VM for a scheduled task, the gateway asks igni server."""
+
+    async def _check(self, client, acme: CloudOrg, user_id: str, headers=None):
+        return await client.post(
+            f'/platform/orgs/{acme.org_id}/producers/person/{user_id}/scheduled-sign-in/check',
+            headers=headers if headers is not None else await platform(client),
+        )
+
+    async def test_a_signed_in_or_never_signed_in_person_may_be_bound(self, client, acme):
+        fresh, _ = await acme.person('max@acme.com')
+        signed_in, _, _ = await _person(client, acme)
+
+        assert (await self._check(client, acme, fresh)).status_code == 204
+        assert (await self._check(client, acme, signed_in)).status_code == 204
+
+    async def test_after_signing_out_they_may(self, client, acme):
+        user_id, session, _ = await _person(client, acme)
+        await client.post('/portal/me/revoke-sessions', headers=auth_header(session))
+
+        assert (await self._check(client, acme, user_id)).status_code == 204
+
+    async def test_after_an_admin_revokes_they_may_not(self, client, acme):
+        user_id, _, _ = await _person(client, acme)
+        await client.delete(f'/portal/vm-credentials/{(await _family(acme.org_id, user_id)).id}', headers=acme.admin)
+
+        response = await self._check(client, acme, user_id)
+
+        assert response.status_code == 409
+        assert response.json()['detail'].startswith('sign_in_required')
+
+    async def test_a_removed_member_may_not(self, client, acme):
+        user_id, _, _ = await _person(client, acme)
+        await client.delete(f'/portal/team/{user_id}', headers=acme.admin)
+
+        assert (await self._check(client, acme, user_id)).status_code == 404
+
+    async def test_a_deactivated_member_may_not(self, client, acme):
+        user_id, _, _ = await _person(client, acme)
+        await client.patch(f'/portal/team/{user_id}/status', json={'status': 'deactivated'}, headers=acme.admin)
+
+        assert (await self._check(client, acme, user_id)).status_code == 404
+
+    async def test_only_a_platform_client_asks(self, client, acme):
+        user_id, session, _ = await _person(client, acme)
+
+        assert (await self._check(client, acme, user_id, headers=auth_header(session))).status_code == 401
+
+
 class TestTheRunsWaitAndThePersonIsTold:
     async def test_a_revoked_vm_tells_its_person_once_with_the_sign_in_as_its_target(self, client, acme):
         user_id, session, _ = await _person(client, acme)

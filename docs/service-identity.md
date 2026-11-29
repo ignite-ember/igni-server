@@ -1698,7 +1698,16 @@ chose**. If the person's latest family was revoked by an org admin
 (`revoked_by_admin`), by the person (`revoked_by_person`) or for reuse
 (`reused`), it is `invalid_grant` with `"reason": "sign_in_required"`,
 and only the person's own sign-in (no `occasion`) issues a new family.
-After a sign-out (or 90 idle days) a fresh session binds it again.
+After a sign-out (or 90 idle days) a fresh session binds it again. The
+gateway asks first, before the session leaves it (platform token), so
+the rule holds whatever the VM would do with the session:
+
+```
+POST /v1/platform/orgs/{org_id}/producers/person/{user_id}/scheduled-sign-in/check
+→ 204 may be bound now
+→ 404 no active member of the organisation
+→ 409 sign_in_required: the latest family was revoked on purpose
+```
 
 **Scheduled runs wait for a sign-in.** A VM whose credential is gone
 holds its due scheduled runs instead of failing them, and says so to the

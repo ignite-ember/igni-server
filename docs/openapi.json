@@ -17436,6 +17436,56 @@
         ]
       }
     },
+    "/v1/platform/orgs/{org_id}/producers/person/{user_id}/scheduled-sign-in/check": {
+      "post": {
+        "description": "204 when the VM may be bound for a scheduled task now; 409 after a revocation somebody chose.",
+        "operationId": "scheduled_sign_in_check_v1_platform_orgs__org_id__producers_person__user_id__scheduled_sign_in_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Scheduled Sign In Check",
+        "tags": [
+          "Platform - VM credentials"
+        ]
+      }
+    },
     "/v1/platform/orgs/{org_id}/producers/person/{user_id}/sign-in-wanted": {
       "post": {
         "description": "Tell the person their scheduled runs wait for them; 404 for anybody who is no active member.",

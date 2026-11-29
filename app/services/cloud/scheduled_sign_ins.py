@@ -23,6 +23,8 @@ from app.db.sql.producer_feed import ProducerFeedDB
 from app.db.sql.schemas.notification import NotificationDraft, NotificationTarget
 from app.db.sql.vm_credentials import VmCredentialsDB
 from app.services.auth.jwt_service import PERSON
+from app.services.cloud.vm_sign_in_occasions import VmSignInOccasion
+from app.services.identity.errors import OAuthError
 from app.services.notifications.nudge import Nudger
 
 #: igni's own notifications come from igni, not from an extension.
@@ -76,6 +78,20 @@ class ScheduledSignIns:
             created = written[0].created_at
             await self._nudger.wake({user_id}, cursor=created.isoformat() if created else '')
         return SignInWantedAnswer(notified=bool(written))
+
+    async def check(self, org_id: str, user_id: str) -> None:
+        """Whether the gateway may bind the person's VM for a scheduled task now: 404 or 409 when not."""
+        member = (await self._members.members_in(org_id, [user_id])).get(user_id)
+        if member is None or not member.active:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail='No active member of this organisation holds that VM',
+            )
+        latest = await self._credentials.latest(org_id, PERSON, user_id)
+        try:
+            VmSignInOccasion.SCHEDULED_TASK.allow_after(latest.revoked_reason if latest is not None else None)
+        except OAuthError as refusal:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=refusal.description) from refusal
 
     async def withdraw(self, org_id: str, user_id: str) -> int:
         """The person signed the VM in: what told them it waited is read now."""
