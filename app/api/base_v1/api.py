@@ -34,6 +34,7 @@ from .endpoints.platform import (
     producer_events as platform_producer_events,
     producer_exports as platform_producer_exports,
     producers as platform_producers,
+    sign_ins_wanted as platform_sign_ins_wanted,
     vm_commands as platform_vm_commands,
     vm_credentials as platform_vm_credentials,
     vm_resets as platform_vm_resets,
@@ -59,6 +60,7 @@ from .endpoints.portal import (
     producer_exports as portal_producer_exports,
     producer_volumes,
     retention as portal_retention,
+    run_limits,
     space_limits,
     subject_access,
     super_admins,
@@ -118,6 +120,7 @@ portal_router.include_router(portal_vm_profiles.router, tags=['Portal - VM profi
 portal_router.include_router(portal_vm_credentials.router, tags=['Portal - VM credentials'])
 portal_router.include_router(portal_api_keys.router, tags=['Portal - API keys'])
 portal_router.include_router(space_limits.router, tags=['Portal - Spaces'])
+portal_router.include_router(run_limits.router, tags=['Portal - Run limits'])
 portal_router.include_router(producer_volumes.router, tags=['Portal - VM profiles'])
 portal_router.include_router(portal_retention.router, tags=['Portal - Retention'])
 portal_router.include_router(portal_producer_exports.router, tags=['Portal - Retention'])
@@ -151,6 +154,7 @@ platform_router.include_router(platform_producers.router, tags=['Platform - Prod
 platform_router.include_router(platform_producer_exports.router, tags=['Platform - Retention'])
 platform_router.include_router(platform_vm_credentials.router, tags=['Platform - VM credentials'])
 platform_router.include_router(platform_vm_resets.router, tags=['Platform - VM resets'])
+platform_router.include_router(platform_sign_ins_wanted.router, tags=['Platform - VM credentials'])
 platform_router.include_router(platform_licence_clock.router, tags=['Platform - Licence'])
 router.include_router(platform_router)
 

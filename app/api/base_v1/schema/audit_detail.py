@@ -142,6 +142,13 @@ class TokenGrantAudit(BaseModel):
     grant: Literal['api_key'] = 'api_key'
 
 
+class VmSignInAudit(BaseModel):
+    """A person's VM signed in: by the person, or for a scheduled task (`occasion`)."""
+
+    grant: Literal['vm_sign_in'] = 'vm_sign_in'
+    occasion: str | None = None
+
+
 class ItemDeliveredAudit(BaseModel):
     producer: str
     kind: str

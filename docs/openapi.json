@@ -3366,6 +3366,33 @@
         "title": "EditOp",
         "type": "string"
       },
+      "EffectiveRunLimits": {
+        "description": "The limits a turn runs under, every value decided: igni-core's `limits` block.",
+        "properties": {
+          "detect_loops": {
+            "default": true,
+            "title": "Detect Loops",
+            "type": "boolean"
+          },
+          "max_tool_calls": {
+            "default": 40,
+            "title": "Max Tool Calls",
+            "type": "integer"
+          },
+          "max_turn_seconds": {
+            "default": 300,
+            "title": "Max Turn Seconds",
+            "type": "integer"
+          },
+          "max_turn_tokens": {
+            "default": 0,
+            "title": "Max Turn Tokens",
+            "type": "integer"
+          }
+        },
+        "title": "EffectiveRunLimits",
+        "type": "object"
+      },
       "EffectiveVmProfile": {
         "description": "What a producer's VM gets from its profile: its values clamped to the platform's caps.\n\nThe gateway reads it from the producers feed (§11.3), so a wake never\nasks igni server for it.",
         "properties": {
@@ -10369,6 +10396,86 @@
         "title": "RoleChangeResponse",
         "type": "object"
       },
+      "RunCapsResponse": {
+        "description": "The platform's caps as set, and what they come to with igni's defaults.",
+        "properties": {
+          "detect_loops": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detect Loops"
+          },
+          "effective": {
+            "$ref": "#/components/schemas/EffectiveRunLimits"
+          },
+          "max_tool_calls": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tool Calls"
+          },
+          "max_turn_seconds": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Turn Seconds"
+          },
+          "max_turn_tokens": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Turn Tokens"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "title": "RunCapsResponse",
+        "type": "object"
+      },
       "RunCommandRequest": {
         "description": "Run one command, as root, in one producer's VM — waking it.",
         "properties": {
@@ -10405,6 +10512,152 @@
           "command"
         ],
         "title": "RunCommandRequest",
+        "type": "object"
+      },
+      "RunLimitsBody": {
+        "description": "The four limits on one turn; null leaves a value to the level above.",
+        "properties": {
+          "detect_loops": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detect Loops"
+          },
+          "max_tool_calls": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tool Calls"
+          },
+          "max_turn_seconds": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Turn Seconds"
+          },
+          "max_turn_tokens": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Turn Tokens"
+          }
+        },
+        "title": "RunLimitsBody",
+        "type": "object"
+      },
+      "RunQuotaResponse": {
+        "description": "An organisation's own limits as set, the platform's caps above them, and what its sessions get.",
+        "properties": {
+          "caps": {
+            "$ref": "#/components/schemas/RunCapsResponse"
+          },
+          "detect_loops": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detect Loops"
+          },
+          "effective": {
+            "$ref": "#/components/schemas/EffectiveRunLimits"
+          },
+          "max_tool_calls": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tool Calls"
+          },
+          "max_turn_seconds": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Turn Seconds"
+          },
+          "max_turn_tokens": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Turn Tokens"
+          },
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "required": [
+          "org_id",
+          "caps",
+          "effective"
+        ],
+        "title": "RunQuotaResponse",
         "type": "object"
       },
       "ScimUser": {
@@ -10995,6 +11248,43 @@
           "password"
         ],
         "title": "SignInRequest",
+        "type": "object"
+      },
+      "SignInWantedAnswer": {
+        "description": "Whether the person was told now; false when they had been already, or are signed in.",
+        "properties": {
+          "notified": {
+            "title": "Notified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "notified"
+        ],
+        "title": "SignInWantedAnswer",
+        "type": "object"
+      },
+      "SignInWantedBody": {
+        "description": "Which life of the person's VM is waiting, and how many runs wait in it.",
+        "properties": {
+          "incarnation": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Incarnation",
+            "type": "string"
+          },
+          "waiting": {
+            "default": 0,
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "incarnation"
+        ],
+        "title": "SignInWantedBody",
         "type": "object"
       },
       "SignUpRequest": {
@@ -17146,6 +17436,123 @@
         ]
       }
     },
+    "/v1/platform/orgs/{org_id}/producers/person/{user_id}/scheduled-sign-in/check": {
+      "post": {
+        "description": "204 when the VM may be bound for a scheduled task now; 409 after a revocation somebody chose.",
+        "operationId": "scheduled_sign_in_check_v1_platform_orgs__org_id__producers_person__user_id__scheduled_sign_in_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Scheduled Sign In Check",
+        "tags": [
+          "Platform - VM credentials"
+        ]
+      }
+    },
+    "/v1/platform/orgs/{org_id}/producers/person/{user_id}/sign-in-wanted": {
+      "post": {
+        "description": "Tell the person their scheduled runs wait for them; 404 for anybody who is no active member.",
+        "operationId": "sign_in_wanted_v1_platform_orgs__org_id__producers_person__user_id__sign_in_wanted_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInWantedBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInWantedAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Sign In Wanted",
+        "tags": [
+          "Platform - VM credentials"
+        ]
+      }
+    },
     "/v1/platform/orgs/{org_id}/producers/{kind}/{producer_id}/commands/pull": {
       "post": {
         "description": "Everything waiting for this VM, oldest first, now handed out to the caller.",
@@ -22568,6 +22975,109 @@
         ]
       }
     },
+    "/v1/portal/orgs/{org_id}/run-quota": {
+      "get": {
+        "operationId": "get_quota_v1_portal_orgs__org_id__run_quota_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunQuotaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Quota",
+        "tags": [
+          "Portal - Run limits"
+        ]
+      },
+      "put": {
+        "description": "An org admin's own limits, each no looser than the platform's.",
+        "operationId": "set_quota_v1_portal_orgs__org_id__run_quota_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunLimitsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunQuotaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Quota",
+        "tags": [
+          "Portal - Run limits"
+        ]
+      }
+    },
     "/v1/portal/orgs/{org_id}/space-quota": {
       "get": {
         "operationId": "get_quota_v1_portal_orgs__org_id__space_quota_get",
@@ -23239,6 +23749,76 @@
         "summary": "Set Caps",
         "tags": [
           "Portal - Retention"
+        ]
+      }
+    },
+    "/v1/portal/run-caps": {
+      "get": {
+        "operationId": "get_caps_v1_portal_run_caps_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunCapsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Caps",
+        "tags": [
+          "Portal - Run limits"
+        ]
+      },
+      "put": {
+        "operationId": "set_caps_v1_portal_run_caps_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunLimitsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunCapsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Caps",
+        "tags": [
+          "Portal - Run limits"
         ]
       }
     },

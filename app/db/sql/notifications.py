@@ -169,6 +169,20 @@ class NotificationsDB(TenantData):
         orgs = await self._organizations.provisioned_member_org_ids(user_id)
         return sum(await asyncio.gather(*(self._apply(org_id, statement) for org_id in orgs)))
 
+    async def withdraw(self, *, org_id: str, user_id: str, source: str, kind: str) -> int:
+        """Mark what is still waiting of one source's kind read, in one organisation."""
+        statement = (
+            update(Notification)
+            .where(
+                Notification.user_id == user_id,
+                Notification.source == source,
+                Notification.kind == kind,
+                Notification.read_at.is_(None),
+            )
+            .values(read_at=datetime.now(timezone.utc))
+        )
+        return await self._apply(org_id, statement)
+
     async def _apply(self, org_id: str, statement: Update) -> int:
         async with self.session_scope(org_id) as session:
             result = await session.execute(statement)

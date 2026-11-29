@@ -361,7 +361,7 @@ class TestTheCoverageRule:
         their columns must not lose or invent one."""
         reasons = ColumnRegistry().withheld_reasons()
 
-        assert len(reasons) == 18, sorted(reasons)
+        assert len(reasons) == 20, sorted(reasons)
         assert set(reasons) == ColumnRegistry().columns_with(ColumnVerdict.WITHHELD)
         assert reasons['users.hashed_password'].startswith('A password hash, excluded deliberately.')
 
@@ -1085,6 +1085,14 @@ _WITHHELD_AS_IT_ALWAYS_WENT_OUT = {
     ),
     'org_space_quotas.updated_by_user_id': (
         "Which admin set an organisation's limits on apps' spaces. The same change is in your own audit activity above."
+    ),
+    'platform_run_caps.updated_by_user_id': (
+        "Which super admin set the platform's caps on an agent's turn. The same change is in your "
+        'own audit activity above.'
+    ),
+    'org_run_quotas.updated_by_user_id': (
+        "Which admin set an organisation's limits on an agent's turn. The same change is in your own "
+        'audit activity above.'
     ),
     'app_spaces.external_id': (
         "An app's own name for one of its users. It never names an igni account, so nothing of "

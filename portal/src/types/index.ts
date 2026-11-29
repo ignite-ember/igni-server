@@ -879,6 +879,39 @@ export interface OrgVmQuota {
   updated_at: string | null
 }
 
+/** The four limits on one agent turn; null leaves a value to the level above. */
+export interface RunLimitsValues {
+  max_tool_calls: number | null
+  max_turn_seconds: number | null
+  /** 0 is no ceiling. */
+  max_turn_tokens: number | null
+  detect_loops: boolean | null
+}
+
+/** The limits a turn runs under, every value decided. */
+export interface EffectiveRunLimits {
+  max_tool_calls: number
+  max_turn_seconds: number
+  max_turn_tokens: number
+  detect_loops: boolean
+}
+
+/** GET /portal/run-caps. */
+export interface PlatformRunCaps extends RunLimitsValues {
+  effective: EffectiveRunLimits
+  updated_by: string | null
+  updated_at: string | null
+}
+
+/** GET /portal/orgs/{org_id}/run-quota. */
+export interface OrgRunQuota extends RunLimitsValues {
+  org_id: string
+  caps: PlatformRunCaps
+  effective: EffectiveRunLimits
+  updated_by: string | null
+  updated_at: string | null
+}
+
 export interface ProducerAssignment {
   id: string
   name: string

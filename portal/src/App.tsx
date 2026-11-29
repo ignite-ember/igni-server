@@ -33,6 +33,7 @@ import { AppDetailPage } from "./pages/AppDetailPage";
 import { VmProfilesPage } from "./pages/VmProfilesPage";
 import { VmCommandsPage } from "./pages/VmCommandsPage";
 import { CloudLimitsPage } from "./pages/CloudLimitsPage";
+import { RunLimitsPage } from "./pages/RunLimitsPage";
 import { VmCredentialsPage } from "./pages/VmCredentialsPage";
 import { ApiKeysPage } from "./pages/ApiKeysPage";
 import { ErasuresPage } from "./pages/ErasuresPage";
@@ -99,6 +100,7 @@ export default function App() {
                       <Route path="vm-profiles" element={<VmProfilesPage />} />
                       <Route path="vm-commands" element={<VmCommandsPage />} />
                       <Route path="cloud-limits" element={<CloudLimitsPage />} />
+                      <Route path="run-limits" element={<RunLimitsPage />} />
                       <Route path="vm-credentials" element={<VmCredentialsPage />} />
                       <Route path="api-keys" element={<ApiKeysPage />} />
                       <Route path="erasures" element={<ErasuresPage />} />
