@@ -15,6 +15,18 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **Limits on an agent's turn.** The super admin caps what one turn may
+  spend on the platform (`PUT /v1/portal/run-caps`) and an org admin sets
+  their organisation's own, never looser (`PUT
+  /v1/portal/orgs/{org_id}/run-quota`): `max_tool_calls` (default 40),
+  `max_turn_seconds` (300), `max_turn_tokens` (0, no ceiling) and
+  `detect_loops` (on). An unset value is inherited. The effective limits
+  reach igni in the signed group pack, as a `run-limits` settings entry
+  merged into igni's `limits` block. Set on the portal's Cloud limits page,
+  and on Turn limits (linked from VM profiles) by an org admin.
+
 ## [0.8.1] - 2026-11-22
 
 The first release after 0.8.0. It changes no interface: the one change is

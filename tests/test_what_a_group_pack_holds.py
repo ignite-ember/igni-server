@@ -67,7 +67,7 @@ class TestWhatGoesIn:
         pack = await GroupPackService().get_my_group_pack(user_id='admin-1', org_id=org_id)
 
         assert pack is not None
-        assert [entry.entry_name for entry in pack.entries] == ['kept']
+        assert [entry.entry_name for entry in pack.entries] == ['kept', 'run-limits']
 
     async def test_a_plugin_carries_where_to_install_it_from(self, client, member_of_legal):
         headers, org_id, group_id = member_of_legal
@@ -87,7 +87,7 @@ class TestWhatGoesIn:
         pack = await GroupPackService().get_my_group_pack(user_id='admin-1', org_id=org_id)
 
         assert pack is not None
-        (plugin,) = pack.entries
+        plugin, _run_limits = pack.entries
         assert (plugin.kind, plugin.entry_name, plugin.content, plugin.content_type, plugin.enabled) == (
             'plugins',
             'agentic-eval',
@@ -122,6 +122,7 @@ class TestWhatGoesIn:
             ('agents', 'writer'),
             ('settings', 'alpha'),
             ('settings', 'zeta'),
+            ('settings', 'run-limits'),
         ]
 
     async def test_it_names_the_group_and_its_organisation(self, member_of_legal):

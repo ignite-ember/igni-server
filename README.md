@@ -148,6 +148,28 @@ SECRET_ENCRYPTION_KEY="$(python3 -c 'import base64,os;print(base64.urlsafe_b64en
   .venv/bin/python -m pytest tests/ -q
 ```
 
+### The app's end-to-end suite
+
+igni-app's browser suite drives a real igni server with this script. It is
+the server the app signs in to — Postgres, Redis, the API, the portal and a
+stub model wired in as the deployment's inference backend, so it needs no
+model key:
+
+```bash
+tools/app-e2e-stack.sh up       # start it
+tools/app-e2e-stack.sh seed      # the account and organisation the app signs in with
+tools/app-e2e-stack.sh status    # whether each part answers
+tools/app-e2e-stack.sh down      # stop everything it started
+```
+
+The app's own side is the `e2e-live-server` target in igni-app's Makefile, which starts this
+stack, signs in through the portal, sends a message, and reads the answer
+back. A machine with no Docker can point the script at a Postgres and a
+Redis that are already running — `IGNI_APP_E2E_EXTERNAL_DB=1`, with
+`POSTGRES_HOST`, `POSTGRES_PORT`, `REDIS_HOST`, `REDIS_PORT`,
+`IGNI_APP_E2E_DB`, `IGNI_APP_E2E_DB_USER` and `IGNI_APP_E2E_DB_PASSWORD` —
+or put those in a file and name it with `IGNI_APP_E2E_ENV_FILE`.
+
 ## Docker Compose
 
 Local:

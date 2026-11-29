@@ -757,8 +757,7 @@ class TestCLIPack:
         assert data is not None
         assert data['group_id'] == group_id
         assert data['group_name'] == 'Eng'
-        assert len(data['entries']) == 1
-        assert data['entries'][0]['entry_name'] == 'reviewer'
+        assert [e['entry_name'] for e in data['entries']] == ['reviewer', 'run-limits']
 
     async def test_members_of_an_org_share_its_default_group(self, client, db):
         """Both arrive in the same group rather than one each — it is the

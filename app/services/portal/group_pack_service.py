@@ -10,11 +10,13 @@ from app.api.base_v1.schema.portal.group_theme import GroupTheme
 from app.db.sql.group_entries import GroupEntriesDB
 from app.db.sql.groups import GroupsDB
 from app.db.sql.models.org_group import LOCAL_AND_CLOUD
+from app.services.cloud.run_limits import RunLimits
 from app.services.portal.default_group import DefaultGroup
+from app.services.portal.run_limits_entry import RunLimitsEntry
 
 
 class GroupPackService:
-    """Builds the pack of enabled entries, model and theme a person's group gives them."""
+    """Builds the pack of enabled entries, model, theme and run limits a person's group gives them."""
 
     def __init__(
         self,
@@ -22,10 +24,12 @@ class GroupPackService:
         groups: GroupsDB | None = None,
         entries: GroupEntriesDB | None = None,
         default_group: DefaultGroup | None = None,
+        run_limits: RunLimits | None = None,
     ) -> None:
         self._groups = groups or GroupsDB()
         self._entries = entries or GroupEntriesDB()
         self._default_group = default_group or DefaultGroup(groups=self._groups, entries=self._entries)
+        self._run_limits = run_limits or RunLimits()
 
     async def get_my_group_pack(self, *, user_id: str, org_id: str | None = None) -> OrgGroupPack | None:
         """The full pack of entries for the group the user belongs to.
@@ -54,7 +58,10 @@ class GroupPackService:
             group_id=group.id,
             group_name=group.name,
             fetched_at=datetime.now(timezone.utc),
-            entries=[OrgGroupPackEntry.of(entry) for entry in entries if entry.enabled],
+            entries=[
+                *(OrgGroupPackEntry.of(entry) for entry in entries if entry.enabled),
+                RunLimitsEntry.of(await self._run_limits.effective(summary.org_id)),
+            ],
             default_model=group.default_model,
             theme=GroupTheme.from_column(group.theme),
             mode=group.mode or LOCAL_AND_CLOUD,

@@ -76,6 +76,17 @@ class VmCredentialsDB(TenantData):
             rows = await session.execute(query.order_by(VmCredential.created_at))
             return list(rows.scalars().all())
 
+    async def latest(self, org_id: str, producer_kind: str, producer_id: str) -> VmCredential | None:
+        """The producer's most recently issued family, working or not."""
+        query = (
+            select(VmCredential)
+            .where(VmCredential.producer_kind == producer_kind, VmCredential.producer_id == producer_id)
+            .order_by(VmCredential.created_at.desc())
+            .limit(1)
+        )
+        async with self.session_scope(org_id) as session:
+            return (await session.execute(query)).scalar_one_or_none()
+
     async def rotate(
         self,
         org_id: str,
@@ -84,13 +95,15 @@ class VmCredentialsDB(TenantData):
         generation: int,
         presented_hash: str,
         successor_hashes: list[str],
+        counts_as_use: bool = True,
     ) -> Rotation:
         """Swap the presented secret for its successor — once — or recognise one retry of that swap.
 
         `successor_hashes` are the hashes of the successor derived from the
         presented secret under each key this deployment holds, current
         first: the current one becomes the new secret; any of them equal to
-        the stored secret proves a retry derives what was issued.
+        the stored secret proves a retry derives what was issued. Only an
+        exchange that `counts_as_use` moves the idle clock (`last_used_at`).
         """
         now = datetime.now(timezone.utc)
         async with self.session_scope(org_id) as session:
@@ -105,7 +118,8 @@ class VmCredentialsDB(TenantData):
                 row.previous_hashes = [[row.generation, row.secret_hash], *row.previous_hashes][:REMEMBERED]
                 row.generation += 1
                 row.secret_hash = successor_hashes[0]
-                row.last_used_at = now
+                if counts_as_use:
+                    row.last_used_at = now
                 row.rotated_at = now
                 row.retry_used = False
                 return Rotation.ROTATED
@@ -120,7 +134,8 @@ class VmCredentialsDB(TenantData):
                 and row.secret_hash in successor_hashes
             ):
                 row.retry_used = True
-                row.last_used_at = now
+                if counts_as_use:
+                    row.last_used_at = now
                 return Rotation.RETRIED
             if [generation, presented_hash] in [list(pair) for pair in row.previous_hashes]:
                 row.revoked_at = now
