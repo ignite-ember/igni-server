@@ -116,6 +116,13 @@ the sign-in stack a scheduled run needs, and igni's cat mark.
   URL: it works air-gapped. The cat is the Cat from Open Bot Avatar (MIT, ©
   2026 Dominik Scholz), credited in NOTICE and in the SVG.
 
+- **The bundle carries Fleet 0.1.3.** `containers/release/artefacts.tsv`
+  pins `igni-fleet` 0.1.3 in place of 0.1.2. Fleet 0.1.3's gateway reads
+  licence payload format 2, so the band binds in a deployment on this
+  release; 0.1.2's gateway does not know the format. Its guest base is
+  built from our own copy of the pinned Ubuntu snapshot, and its signing
+  step finds the checksum list again.
+
 ## [0.8.1] - 2026-11-22
 
 The first release after 0.8.0. It changes no interface: the one change is
