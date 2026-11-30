@@ -19,8 +19,24 @@ class ChatUsage(TenantBase):
     #: the app — its own id, or the space's — so an app's whole use sums.
     app_id: Mapped[str | None] = Column(String(255), nullable=True)
     model: Mapped[str] = Column(String(255), nullable=False)
+    # The backend that answered, and its kind (``BackendKind``): a cloud's
+    # usage is billed by the cloud, a GPU node's is not. Null before t0030.
+    backend_id: Mapped[str | None] = Column(String(255), nullable=True)
+    kind: Mapped[str | None] = Column(String(64), nullable=True)
+    # How much of ``input_tokens`` the prompt cache read and wrote, where
+    # the backend reports it (Anthropic's API does). Null otherwise.
+    cache_read_tokens: Mapped[int | None] = Column(Integer, nullable=True)
+    cache_write_tokens: Mapped[int | None] = Column(Integer, nullable=True)
     input_tokens: Mapped[int] = Column(Integer, nullable=False, default=0, server_default=text('0'))
     output_tokens: Mapped[int] = Column(Integer, nullable=False, default=0, server_default=text('0'))
+    # How much of ``output_tokens`` was thinking, where the backend reports
+    # it (OpenAI's and Vertex AI's OpenAI-compatible APIs, vLLM with a
+    # reasoning parser). Null otherwise, and before t0034.
+    reasoning_tokens: Mapped[int | None] = Column(Integer, nullable=True)
+    # What a ``vertex_openai`` row written before t0034 recorded as output,
+    # before t0035 added its thinking back. Null on every other row; the
+    # application never writes it.
+    output_tokens_reported: Mapped[int | None] = Column(Integer, nullable=True)
     total_tokens: Mapped[int] = Column(Integer, nullable=False, default=0, server_default=text('0'))
     duration: Mapped[float | None] = Column(Float, nullable=True)
     stream: Mapped[int] = Column(Integer, nullable=False, default=0, server_default=text('0'))  # 0=non-stream, 1=stream

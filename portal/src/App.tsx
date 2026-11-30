@@ -33,6 +33,7 @@ import { AppDetailPage } from "./pages/AppDetailPage";
 import { VmProfilesPage } from "./pages/VmProfilesPage";
 import { VmCommandsPage } from "./pages/VmCommandsPage";
 import { CloudLimitsPage } from "./pages/CloudLimitsPage";
+import { RunLimitsPage } from "./pages/RunLimitsPage";
 import { VmCredentialsPage } from "./pages/VmCredentialsPage";
 import { ApiKeysPage } from "./pages/ApiKeysPage";
 import { ErasuresPage } from "./pages/ErasuresPage";
@@ -58,7 +59,7 @@ export default function App() {
                   {/* The portal opens on its dashboard; someone signed
                   out is sent on to sign in. The public site — landing
                   page and documentation — is a separate repository
-                  (igni-site) served at ignite-ember.sh, and the
+                  (igni-site) served at igni.sh, and the
                   sidebar links to its documentation there. */}
                   <Route index element={<Navigate to="/dashboard" replace />} />
                   <Route path="/login" element={<LoginPage />} />
@@ -99,6 +100,7 @@ export default function App() {
                       <Route path="vm-profiles" element={<VmProfilesPage />} />
                       <Route path="vm-commands" element={<VmCommandsPage />} />
                       <Route path="cloud-limits" element={<CloudLimitsPage />} />
+                      <Route path="run-limits" element={<RunLimitsPage />} />
                       <Route path="vm-credentials" element={<VmCredentialsPage />} />
                       <Route path="api-keys" element={<ApiKeysPage />} />
                       <Route path="erasures" element={<ErasuresPage />} />

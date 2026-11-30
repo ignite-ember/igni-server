@@ -6,6 +6,7 @@ of imports from outside the package.
 """
 
 from .band import band_verdict, BandState, BandVerdict, module_band, ModuleBand
+from .clock import CLOCK_AGREEMENT, CLOCK_TOLERANCE, ClockStore, HighWaterMark, LicenceClock
 from .dates import Dates
 from .format import (
     Bands,
@@ -17,7 +18,7 @@ from .format import (
     MAX_GRACE_DAYS,
     Module,
 )
-from .keys import RELEASE_KEYS, TEST_KEY_ID, TrustedKeys
+from .keys import RELEASE_KEYS, TrustedKeys
 from .signer import LicenceSigner
 from .source import Clock, DEFAULT_LICENCE_PATH, LicenceFile, SystemClock
 from .status import GRACE, LicenceReading, LicenceState, LicenceStatus, ModuleStatus, Operation, Reason
@@ -36,11 +37,16 @@ __all__ = [
     'Bands',
     'Base64Url',
     'Clock',
+    'CLOCK_AGREEMENT',
+    'CLOCK_TOLERANCE',
+    'ClockStore',
     'DEFAULT_GRACE_DAYS',
     'DEFAULT_LICENCE_PATH',
     'Dates',
     'Entitlement',
     'GRACE',
+    'HighWaterMark',
+    'LicenceClock',
     'LicenceEnvelope',
     'LicenceError',
     'LicenceFile',
@@ -62,7 +68,6 @@ __all__ = [
     'RELEASE_KEYS',
     'Reason',
     'SystemClock',
-    'TEST_KEY_ID',
     'TrustedKeys',
     'band_verdict',
     'module_band',

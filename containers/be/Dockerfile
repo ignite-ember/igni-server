@@ -95,13 +95,19 @@ RUN apt-get update \
 # itself) goes with it.
 # No torch here. Embedding is igni__artifacts' own image (its
 # `embedder/`); this server makes no vectors, and this image is pulled
-# per API replica and by two marketplaces.
+# once per API replica.
 RUN pip install --no-cache-dir -r requirements.txt \
  && pip uninstall --yes pip \
  && ! python -c "import pip" 2>/dev/null
 
 # Copy app sources
 COPY ./app /app/app
+# A release trusts only Ignite Ember's release keys. With this marker,
+# app/services/licence/keys.py reads no development key, whatever the
+# environment says or a mount puts where a source checkout keeps one.
+# Written as root, before the image drops to its own user, so the
+# service cannot remove it.
+RUN touch app/services/licence/RELEASE
 
 # Alembic migrations
 COPY alembic.ini .
@@ -112,11 +118,17 @@ COPY alembic_tenant ./alembic_tenant
 # the image because the runbook runs it here, against this deployment's
 # own settings (charts/igni/README.md, docs/self-hosting.md).
 COPY tools/rotate_secret_key.py ./tools/rotate_secret_key.py
+# Sends one real request through a configured backend, to prove a cloud
+# backend's identity and model where the server's own identity lives
+# (docs/self-hosting.md §1).
+COPY tools/smoke_provider.py ./tools/smoke_provider.py
 
 # ── Run as a non-root user ────────────────────────────────────────────
 #
-# Required by the GCP Marketplace container requirements, and flagged by
-# every image scanner an AWS Marketplace listing goes through. It was root:
+# The image is distributed as a container image and installed with the
+# Helm chart, so it runs inside a Kubernetes cluster. `runAsNonRoot`
+# refuses a container it cannot prove is non-root, and every image
+# scanner flags a root container. It was root:
 # `docker run --rm <image> id -u` printed 0.
 #
 # **Numeric**, not a name. Kubernetes' `runAsNonRoot: true` inspects the
@@ -132,25 +144,28 @@ COPY tools/rotate_secret_key.py ./tools/rotate_secret_key.py
 RUN groupadd --system --gid 10001 igni \
  && useradd --system --uid 10001 --gid igni --home-dir /app --shell /usr/sbin/nologin igni
 
-# Nothing in the image needs a chown any more. DEC-13 removed Flower,
-# whose state directory was the only path a named volume mounted over —
-# and a named volume inherits the ownership of the directory it covers,
-# which is why that one needed it.
+# The licence-integrity state directory is a named volume's mount target,
+# and a named volume inherits the ownership of the directory it covers — so
+# this one is created and chowned to the runtime user, or uid 10001 cannot
+# write the high-water mark it must keep (IGNI_STATE_DIR, default
+# /var/lib/igni; tests/test_the_images_run_as_a_non_root_user.py).
 #
-# `app/` writes nothing to disk at runtime; the temporary files Python and
-# its libraries create go to /tmp, which is world-writable, so nothing else
-# needs an ownership change either.
+# `app/` writes nothing else to disk at runtime; the temporary files Python
+# and its libraries create go to /tmp, which is world-writable, so nothing
+# else needs an ownership change.
+RUN mkdir -p /var/lib/igni && chown 10001:igni /var/lib/igni
+
 USER 10001
 
 # ── Provenance labels ────────────────────────────────────────────────
 #
-# Both marketplaces expect an image to say what it is and where it came
-# from; scanners and `docker inspect` read these.
+# An image has to say what it is and where it came from; scanners and
+# `docker inspect` read these.
 LABEL org.opencontainers.image.title="igni server" \
       org.opencontainers.image.description="igni server — API (sign-in, roles, SCIM, audit, inference routing)" \
       org.opencontainers.image.source="https://github.com/ignite-ember/igni-server" \
-      # SPDX identifier, which is what a scanner and a marketplace review
-      # read. `NOASSERTION` was the placeholder and it is the literal
+      # SPDX identifier, which is what a scanner reads. `NOASSERTION`
+      # was the placeholder and it is the literal
       # string tooling uses for "nobody said", so it reported as an
       # unlicensed image rather than an unfinished label.
       org.opencontainers.image.licenses="Apache-2.0" \

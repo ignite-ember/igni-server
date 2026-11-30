@@ -86,7 +86,6 @@ igni-server/
 ├── alembic_tenant/               # Migrations: each organisation's own database
 ├── charts/igni/                  # The customer-facing Helm chart
 ├── containers/                   # Dockerfiles and compose files
-├── marketplace/                  # GCP listing artefacts
 ├── portal/                       # React admin portal
 ├── tools/                        # Document generators, drills, kind
 └── tests/
@@ -140,7 +139,10 @@ revocation.
 `app/services/ai/`. GPU nodes register themselves at runtime and carry
 their own `base_url` and key — which is why no model endpoint appears in
 the settings table below. Concurrency leases live in Redis so the ceiling
-holds across replicas; drains let a node finish what it started.
+holds across replicas; drains let a node finish what it started. A
+backend's `kind` (`app/services/ai/providers/`) says who serves it — the
+customer's GPUs, or a cloud the server signs for — and fixes its API:
+`/v1/chat/completions` or `/v1/messages`, never translated (DEC-16).
 
 ### The audit trail
 
@@ -273,7 +275,7 @@ an empty schema is not a downgrade.
 
 ## Deployment
 
-Three shapes, all self-hosted:
+Two shapes, all self-hosted:
 
 - **compose** — `containers/docker-compose.prod.yml`. Migration, API,
   portal, and optionally bundled Postgres and Redis under the `bundled`
@@ -282,7 +284,6 @@ Three shapes, all self-hosted:
   `pre-upgrade` hook that must succeed before anything serves. It refuses
   to render without the images, the datastore hosts, an encryption key
   and the server's public URL, each refusal naming what is missing.
-- **marketplace** — `marketplace/`, GCP listing artefacts.
 
 Nothing calls out to the vendor from any of them, asserted by
 `tests/test_nothing_phones_home.py`.

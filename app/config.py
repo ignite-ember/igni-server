@@ -117,7 +117,7 @@ class Settings(BaseSettings):
     # and the chart's `appVersion` said 0.1.0 — and the chart's default
     # `image.tag` is its `appVersion`, so the default install asked for
     # a tag nothing had ever published.
-    app_version: str = '0.7.0'
+    app_version: str = '0.8.1'
     app_configure_logging_level: str = 'INFO'
     app_root_path: str = ROOT_PATH
     log_level: str = 'INFO'
@@ -193,10 +193,14 @@ class Settings(BaseSettings):
         default='starttls', description='starttls (587), tls (465), or none (25, internal relay)'
     )
 
-    # The display name on outbound mail. Configurable because a
-    # self-hosted deployment is the customer's, not ours — their people
-    # should not receive sign-in codes from a vendor's brand.
-    email_from_name: str = Field(default='igni', description='Display name in the From header')
+    # The display name on outbound mail, and the name in its subjects,
+    # header and footer. igni-server is only shipped as images the
+    # customer runs, so the vendor never signs: empty (the default) sends
+    # from the bare EMAIL_FROM_ADDRESS and names no sender anywhere in the
+    # mail. Set it to the organisation's name.
+    email_from_name: str = Field(
+        default='', description="Display name on outbound mail (e.g. the organisation's name); empty for none"
+    )
 
     # ── Which transport carries the mail ─────────────────────────────
     # ``smtp`` works against anything, including SES. ``ses`` uses the
@@ -218,6 +222,15 @@ class Settings(BaseSettings):
     # where no role is available.
     aws_access_key_id: str = Field(default='', description='Leave empty to use the ambient AWS credential chain')
     aws_secret_access_key: str = Field(default='', description='Only meaningful alongside aws_access_key_id')
+    # The session token that comes with a *temporary* credential set —
+    # assume-role, SSO, any federated login. Read from AWS_SESSION_TOKEN,
+    # the standard name, so a temporary set in the environment arrives
+    # whole. Empty for a long-lived IAM user, which has no token. It is
+    # only forwarded alongside aws_access_key_id, and without it the SES
+    # API rejects temporary keys with "the security token ... is invalid".
+    aws_session_token: str = Field(
+        default='', description='Session token for temporary credentials; only meaningful alongside aws_access_key_id'
+    )
 
     # Base URL of the portal, used to build action links — invite
     # acceptance, password reset. Every self-hosted deployment must set
@@ -229,6 +242,14 @@ class Settings(BaseSettings):
     # invite link, instead of pointing at a domain that resolves for
     # somebody else.
     portal_base_url: str = 'http://localhost:3000'
+
+    # Where this organisation's people get the igni app — an intranet
+    # page, a software centre entry. igni runs on isolated networks, so
+    # the welcome email never names a public install command or URL; with
+    # this empty it tells the recipient to ask their administrator.
+    client_install_url: str = Field(
+        default='', description="The operator's own page for getting the igni app; empty for none"
+    )
 
     # Bearer token the identity provider presents to /scim/v2. Empty
     # disables SCIM entirely — every route answers 503: a provisioning
@@ -368,6 +389,27 @@ class Settings(BaseSettings):
         default='/etc/igni/licence/licence.json',
         description="Path of the paid modules' licence file, shared with every module",
     )
+    # The deployment's licence-integrity state (docs/licence-file.md, "The
+    # clock"). A writable, persisted directory — NOT the read-only licence
+    # dir — where igni server keeps the single high-water mark in one small
+    # encrypted file (0600). With more than one API replica this must be a
+    # shared ReadWriteMany volume. The chart mounts a volume here and sets
+    # `IGNI_STATE_DIR`; in compose it is a named volume.
+    igni_state_dir: str = Field(
+        default='/var/lib/igni',
+        description='Writable, persisted directory for the licence-integrity file (shared across replicas)',
+    )
+    # Ignite Ember's integrity-report public key, PEM. When set, a super
+    # admin can export a vendor-sealed integrity report; the vendor opens it
+    # with the matching KMS key (docs/licence-file.md, "The sealed report").
+    # Empty: the compiled-in key is used, or the export reports that none is
+    # configured.
+    integrity_report_public_key_pem: str = Field(
+        default='', description='RSA public key (PEM) the sealed integrity report is encrypted to'
+    )
+    integrity_report_kms_key: str = Field(
+        default='', description='KMS resource name of the integrity-report key, shown to the vendor as a hint'
+    )
 
     # OAuth (social sign-in)
     oauth_google_client_id: str = Field(default='')
@@ -471,14 +513,6 @@ class Settings(BaseSettings):
     )
 
     # Super-admin (application-wide admin, not org-level)
-    service_events_per_minute: int = Field(
-        default=600,
-        ge=0,
-        description=(
-            'Events one service may ask igni to deliver to producers per minute (POST /v1/service-events). '
-            '0 disables the limit.'
-        ),
-    )
     service_event_max_wait_seconds: int = Field(
         default=1_209_600,
         ge=1,

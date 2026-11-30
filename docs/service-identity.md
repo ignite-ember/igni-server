@@ -157,8 +157,8 @@ answers the same.
 | `client_credentials` | a **platform client**, as itself (§11) | a platform token for igni: `sub` = client id, `aud` = issuer, `token_use` = `platform`; no `org` |
 | `authorization_code` + `code_verifier` + `redirect_uri` | a client, for a person who signed in through igni | a user token for that client, and a refresh token |
 | `refresh_token` | the same client | a new user token and refresh token — refused once the person is deleted, deactivated, removed from the organisation, or has had their sessions withdrawn, and once the client has revoked the sign-in (§3.1) |
-| `urn:igni:params:oauth:grant-type:vm-sign-in` | the person's **cloud igni**, with the session of their own sign-in through the gateway (§16) | a 15-minute session token and their VM's credential |
-| `urn:igni:params:oauth:grant-type:vm-credential` | a producer's **VM**, with its own VM credential (§16) | a 15-minute token for the producer and the rotated credential |
+| `urn:igni:params:oauth:grant-type:vm-sign-in` (optional `occasion=scheduled_task`) | the person's **cloud igni**, with the session of their own sign-in through the gateway (§16) | a 15-minute session token and their VM's credential |
+| `urn:igni:params:oauth:grant-type:vm-credential` (optional `use`) | a producer's **VM**, with its own VM credential (§16) | a 15-minute token for the producer and the rotated credential |
 | `urn:igni:params:oauth:grant-type:api-key` | a **program** a person gave their API key to (§22) | a 15-minute session as that person, pinned to the key's organisation |
 | `urn:ietf:params:oauth:grant-type:token-exchange` + `space=<space_id>` | an **app**, no client authentication | `subject_token` = the app's own token, `subject_token_type` = `urn:ietf:params:oauth:token-type:access_token` → a `space` token for one of its spaces (§17.2) |
 | `urn:ietf:params:oauth:grant-type:token-exchange` | the **igni host on a person's machine**, no client authentication | `subject_token` = the igni session, `subject_token_type` = `urn:ietf:params:oauth:token-type:access_token`, `audience` = **the service's URL**, optional `organisation` (required if the session is not pinned to one) → a user token for that URL |
@@ -322,8 +322,18 @@ is never a parameter:
 |---|---|
 | `GET /v1/directory/organisation` | `org_id`, `name`, `slug`, `tenant_number`, `domains` — derive your per-organisation database and Redis index from `tenant_number` |
 | `GET /v1/directory/members?query=&limit=&include_former=` | people: `user_id`, `email`, `name`, `role`, `status`, `super_admin`; prefix search on address or name; at most 500 |
-| `GET /v1/directory/people/{user_id}` | one person, present or former; 404 if never a member |
+| `GET /v1/directory/people/{user_id}` | one person, present or former; 404 otherwise |
 | `POST /v1/directory/people/resolve` `{"identities": [...]}` | user ids or addresses → present and former members only |
+
+A **former** member is a *deactivated* one: their membership is kept, so
+`include_former`, `people/{user_id}` and `resolve` still name them. A
+person an admin **removed** from the organisation (`DELETE
+/v1/portal/team/{user_id}`) is not kept — removal deletes the membership —
+so the directory answers for them exactly as for somebody who was never a
+member: a 404, and absent from `include_former` and `resolve`. A service
+that must go on naming a past author keeps the name it was given while
+they were here; an organisation that wants its leavers named deactivates
+them rather than removing them.
 
 
 A revoked client's service token is refused at once, not after it expires.
@@ -687,6 +697,23 @@ The host caches the token and fetches a new one shortly before it expires.
 The extension sends it to its service as `Authorization: Bearer`, and the
 service checks it as §4 says, with `aud` = its own URL.
 
+**A token the service refused.** The answer is the token the host holds.
+When the service refuses it — a revoked grant, a rotated key, a wrong
+audience — the same token would be refused again, so the extension asks
+for another one:
+
+```
+GET {IGNI_SERVICE_TOKEN_URL}
+Authorization: Bearer {IGNI_SERVICE_TOKEN_SECRET}
+X-Igni-Token-Refresh: 1
+→ 200 {"access_token": "...", "expires_in": 600, "service_url": "..."}
+```
+
+The host exchanges a new token for the same service and answers with it.
+The header is the only thing that can ask: the audience is not a
+parameter, and a refresh does not change it — the secret still decides
+which service the token is for.
+
 ### 9.2 An app's or a space's token for a service
 
 In an app's or a space's VM — or the app itself, for one of its
@@ -925,11 +952,11 @@ with the producer: a wake reads it there and never asks igni server.
 GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000, default 500; wait 0–30 s
 → 200 {"producers": [{"org_id", "producer": {"kind": "person"|"app"|"space", "id"}, "incarnation",
                       "owner": {"kind": "app", "id"} | null,
-                      "active", "removed", "erase_at", "profile_version", "packages_version",
+                      "active", "inactive_reason", "removed", "erase_at", "profile_version", "packages_version",
                       "profile": {"profile_id", "profile_name", "memory_mib", "normal_memory_mib",
                                   "expected_memory_mib", "vcpus", "idle_before_pause_s",
                                   "packages": {"apt", "pip", "npm"}, "setup_script",
-                                  "volume_max_gib", "erase_after_idle_days"} | null,
+                                  "volume_max_gib", "erase_after_idle_days", "internet"} | null,
                       "volume_gib", "legal_hold", "changed_at"}],
        "cursor": "<opaque: pass it back as since>"}
 → 400 for a cursor the feed did not give
@@ -938,9 +965,9 @@ GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000,
 - **What is listed:** every producer whose state differs from what the
   feed last reported — oldest change first, so one may appear again.
   Without `since`, every producer there is (and was). A person appears
-  when they join, are deactivated (by an admin or by SCIM), leave, or
-  get another effective profile (a group move, a profile edited, a cap
-  lowered); an app when it is registered, the cloud is enabled or
+  when they join, are deactivated (by an admin or by SCIM), leave, their
+  group's mode goes to or from `local`, or they get another effective
+  profile (a group move, a profile edited, a cap lowered); an app when it is registered, the cloud is enabled or
   disabled for it, it is deleted, or its profile changes. A deleted
   organisation's producers are listed inactive.
 - **`producer.kind`:** `person`, `app` or `space` (§17).
@@ -955,6 +982,15 @@ GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000,
   person deactivated (by an admin or by SCIM), an app whose cloud was
   disabled or whose credential was revoked. Such a producer may come
   back `active`.
+- **`inactive_reason`:** why a producer that would be active is not, as
+  a stable token; `null` otherwise. `group_local_only`: the person's
+  group runs igni **only on their computers** (`org_groups.mode` is
+  `local`, igni-core `docs/design/local-cloud-switch.md` §6). Refuse a
+  wake with 1008 `group_local_only`, kick a live connection, and refuse
+  `POST /v1/sign-in` with 403 and the same reason — but keep the VM: the
+  row is not `removed`, nothing is erased, and the group moving back
+  lists the person `active` again. A deactivated member is `active:
+  false` with no reason. Treat an unknown token as plain inactive.
 - **`removed`:** the owner removed the producer for good: it is never
   usable again, and its VM is suspended at once; the gateway **erases
   its state, volume and keys at `erase_at`** (§18). Only: a space deleted by
@@ -1447,8 +1483,8 @@ its own credential — the person's session on the desktop, the VM's token
 - **Refused unless the producer has it on** — a person through their
   group, an app through its own list (403); a producer not in the
   token's organisation is a 404.
-- **Rate-limited per service:** `SERVICE_EVENTS_PER_MINUTE` (default
-  600, 0 off), a 429 with `Retry-After` past it.
+- **Not rate-limited:** igni server asks no service to slow down; every
+  event is stored until it is delivered.
 - **Recorded:** the audit trail has the request, refused or not; the
   stored event names the service, the extension and the producer.
 - **Stored until delivered.** The gateway, waking the producer's VM
@@ -1457,7 +1493,7 @@ its own credential — the person's session on the desktop, the VM's token
 
 | Call (platform token) | Does |
 |---|---|
-| `POST /v1/platform/orgs/{org_id}/producers/{kind}/{id}/events/pull` | `{"events": [{event_id, extension_id, client_id, kind, type, payload, thread, text, title, start_run, action, attachments: [{attachment_id, filename, content_type, size, sha256}], event_key, created_at, expires_at}]}`, every kind, oldest first, at most 100; `type` is a non-event's kind. An item not acknowledged within two minutes is handed out again — igni receives one at least once and tells a repeat by `event_id`. One whose extension was switched off for the producer meanwhile is dropped, not handed out |
+| `POST /v1/platform/orgs/{org_id}/producers/{kind}/{id}/events/pull` | `{"events": []}` for a person whose events their desktop owns (below); otherwise `{"events": [{event_id, extension_id, client_id, kind, type, payload, thread, text, title, start_run, action, attachments: [{attachment_id, filename, content_type, size, sha256}], event_key, created_at, expires_at}]}`, every kind, oldest first, at most 100; `type` is a non-event's kind. An item not acknowledged within two minutes is handed out again — igni receives one at least once and tells a repeat by `event_id`. One whose extension was switched off for the producer meanwhile is dropped, not handed out |
 | `POST /v1/platform/orgs/{org_id}/events/ack` `{"event_ids": [...], "not_handled": [{event_id, reason}]}` | `{"delivered": n}`; of `event_ids`, the events in `not_handled` — handed to the extension, taken by no handler — become `not_handled` with the reason, the rest `delivered`. Only an event can be not handled. Audited |
 | `POST /v1/platform/orgs/{org_id}/events/fail` `{"event_ids": [...], "reason"}` | `{"failed": n}` — the gateway gave up after its own retries: each pending one becomes `failed`, with the reason, and is never handed out or woken for again. Audited |
 
@@ -1467,17 +1503,49 @@ its own credential — the person's session on the desktop, the VM's token
 
 | Call (a person's session) | Does |
 |---|---|
-| `POST /v1/me/events/pull` | the person's own pending events, exactly as the platform's pull answers them (and with the same two-minute lease) |
+| `POST /v1/me/events/pull` | the person's own pending events, exactly as the platform's pull answers them (and with the same two-minute lease); `409 {"error": "events_owned_elsewhere", "owner": "cloud", "detail"}` while their cloud VM owns them |
 | `POST /v1/me/events/ack` `{"event_ids": [...], "not_handled": [...]}` | `{"delivered": n}`, as the platform's, counting only the person's own events; anybody else's ids are left alone. Audited |
 
   An app's token is a 403 (an app's events reach it through the
-  gateway). The lease is one per event: whichever of the gateway and
-  the desktop pulls first has the event for two minutes, and an event
-  acknowledged by either is delivered — igni on the desktop and igni in
-  the VM keep separate records of what they took, so an event normally
-  reaches one of them, but one taken and not acknowledged within the
-  lease may reach the other too. While it is pending the producer is
-  still listed in `/v1/platform/wakes`.
+  gateway).
+
+- **One side owns a person's events** (igni-core
+  `docs/design/local-cloud-switch.md` §7). igni on the desktop and igni
+  in the VM keep separate records of what they took, and only one of
+  them may have the extension, so igni server serves exactly one:
+
+  | The group's mode (`org_groups.mode`) | The owner |
+  |---|---|
+  | `local` | `local` — the desktop |
+  | `cloud` | `cloud` — the gateway, for the VM |
+  | `local_and_cloud` | the person's last choice, `local` until they first switch |
+
+  The desktop's pull while the owner is `cloud` is the 409 above, which
+  igni reads as "idle and ask again in a minute"; acknowledging and
+  fetching attachments stay open, so what it leased before finishes
+  cleanly. The gateway's pull for the person while the owner is `local`
+  answers no events, and `/v1/platform/wakes` does not list them for
+  their events. A change of owner leaves leases alone: an event the old
+  side leased and did not acknowledge comes back after its two minutes,
+  to the new owner — still at least once. The desktop's switch sets the
+  owner before it re-points its windows:
+
+| Call (a person's own session; an app, a space or a VM's token is a 403) | Does |
+|---|---|
+| `GET /v1/me/cloud` | `{"cloud": "available"\|"unavailable", "reason", "gateway_url", "mode", "events_owner": "local"\|"cloud", "group": {id, name}, "producer": "person:<id>"}` — see below. `ETag` and `Cache-Control: private, max-age=60`; the tag held is a 304 |
+| `PUT /v1/me/cloud/events-owner` `{"owner": "local"\|"cloud"}` | the same answer, with the new owner; `409 {"error": "mode_forbids", "detail"}` when the group runs igni in the other place only. Audited, with `{"events_owner": {"from", "to"}}` |
+
+  `GET /v1/me/cloud` is what the desktop builds its Local / Cloud switch
+  from (igni-sdk's `contracts/cloud-discovery.schema.json`). `reason`
+  says why `cloud` is `unavailable` — the first that holds of
+  `fleet_not_configured` (no `FLEET_GATEWAY_URL`), `not_licensed` (the
+  installed licence lets Fleet start no VM), `inactive` (not an active
+  member) and `group_local_only` — and is `null` when it is available;
+  an open set. `gateway_url` is `igni_gateway`'s value, `null` without
+  Fleet. `mode` is the group's, as its pack carries it, so the desktop
+  need not wait for the next pack poll. It says *whether*; the VM's live
+  state — asleep, waking, running, signed in — is the gateway's own
+  `GET /v1/me`, to the same session.
 
 **How long an event waits, and what its service learns.**
 
@@ -1575,11 +1643,26 @@ vm_credential=<the current credential>
   both the old secret and the key; and the keys in
   `SECRET_ENCRYPTION_KEYS_PREVIOUS` are tried too, so a key rotation
   inside the window does not turn a retry into reuse.
-- **90 days unused** and it expires, revoked as `idle`.
+- **90 days unused** and it expires, revoked as `idle`. An exchange may
+  say what the VM was used for since its last one, as `use`: `client` (a
+  client was connected), `scheduled_run` (a scheduled run finished
+  successfully) or `none` (only a renewal). For a person's family, an
+  exchange with `use=none` rotates the credential **without** moving the
+  idle clock (`last_used_at`), so a VM whose scheduled runs only fail —
+  or that only renews its token — expires after 90 days, and one whose
+  nightly task succeeds every night never does. An exchange that names no
+  `use` counts, as before; an app's or a space's always counts. An unknown
+  `use` is `invalid_request`.
 - At each exchange igni server checks the producer may still act: the
   person is an active member, not deactivated and has not signed out
   since it was issued; the app is still registered. If not, the family
   is revoked.
+- **A person whose group runs igni only on their computers**
+  (`org_groups.mode` is `local`) is refused the exchange with
+  `{"error": "invalid_grant", "error_description", "reason":
+  "group_local_only"}`, so a VM somehow still awake cannot renew. The
+  family is **not** revoked: the group moving back lets the VM renew
+  again. Apps and spaces are in no group and are never refused for it.
 
 **A person's**, when they sign in through the gateway. The gateway hands
 the person's own session to their cloud igni, which exchanges it:
@@ -1593,11 +1676,58 @@ organisation=<org_id>                            // when the session is not pinn
 ```
 
 Only a person's session is accepted — a platform, service or app token
-is `invalid_grant`. Signing in again issues a new family and revokes the
+is `invalid_grant`, and so is a session from an API key (§22). A person whose group runs igni only on their
+computers is `invalid_grant` with `"reason": "group_local_only"`, and no
+credential is issued (igni-core `docs/design/local-cloud-switch.md`
+§6.3). Signing in again issues a new family and revokes the
 old (`replaced`). It is revoked when they **sign out** (sign out
 everywhere, or an admin signs them out), are **removed** from the
 organisation or **deactivated** (by an admin or by SCIM), and by the
-person or an org admin on the portal.
+person or an org admin on the portal. Every VM sign-in, granted or
+refused, is a row in the audit trail (route `/v1/oauth/token`, target
+`vm_credential`, detail `{"grant": "vm_sign_in", "occasion"}`).
+
+**For a scheduled task.** No separate sign-in through the gateway is
+needed before a scheduled task can run in the cloud: when a scheduled
+task needs the VM's credential and the person is connected, the gateway
+signs the VM in with that connection's own session and
+`occasion=scheduled_task`. Everything above holds — only a live session
+of an active member, never an API key's, never a platform client — and
+one rule more: such a sign-in **never undoes a revocation somebody
+chose**. If the person's latest family was revoked by an org admin
+(`revoked_by_admin`), by the person (`revoked_by_person`) or for reuse
+(`reused`), it is `invalid_grant` with `"reason": "sign_in_required"`,
+and only the person's own sign-in (no `occasion`) issues a new family.
+After a sign-out (or 90 idle days) a fresh session binds it again. The
+gateway asks first, before the session leaves it (platform token), so
+the rule holds whatever the VM would do with the session:
+
+```
+POST /v1/platform/orgs/{org_id}/producers/person/{user_id}/scheduled-sign-in/check
+→ 204 may be bound now
+→ 404 no active member of the organisation
+→ 409 sign_in_required: the latest family was revoked on purpose
+```
+
+**Scheduled runs wait for a sign-in.** A VM whose credential is gone
+holds its due scheduled runs instead of failing them, and says so to the
+node agent (`waiting_on_sign_in` in `activity.json`), which reports it
+(platform token):
+
+```
+POST /v1/platform/orgs/{org_id}/producers/person/{user_id}/sign-in-wanted {"incarnation", "waiting"}
+→ 200 {"notified": true}    the person was told now
+→ 200 {"notified": false}   told already for this revocation, or signed in again meanwhile
+→ 404 no active member of the organisation holds that life of the VM (removed, deactivated, another incarnation)
+→ 409 group_local_only
+```
+
+The person is told with one notification (§10.1) per revoked family —
+`source` `igni`, `kind` `cloud_sign_in`, target `{"page": "cloud_sign_in",
+"params": {"org_id"}}` — which the desktop shows as needing them, with a
+button that signs their cloud igni in. Their next VM sign-in marks it
+read; a removed member is told nothing, and their VM is suspended and
+erased as §18 says.
 
 **An app's**, when an org admin enables the cloud for it:
 
@@ -1800,7 +1930,7 @@ igni database:
 |---|---|---|
 | `POST /v1/portal/orgs/{org_id}/producers/person/{user_id}/exports` `{"incarnation"?}` | its org admins, super admin | 202, the export, `requested`; the latest removed incarnation when none is named. 404 when the person has none waiting for erasure; 409 for an incarnation not waiting (erased, or not removed). Audited |
 | `GET /v1/portal/orgs/{org_id}/exports`, `.../exports/{export_id}` | the same | `{"exports": [...]}`, one |
-| `GET /v1/portal/orgs/{org_id}/exports/{export_id}/download` | the same | the archive, `application/octet-stream` (409 until `ready`). Audited |
+| `GET /v1/portal/orgs/{org_id}/exports/{export_id}/download` | the same | the archive, `application/zip`, as `export-<export_id>.zip` (409 until `ready`). Audited |
 
 An export: `{export_id, org_id, producer, incarnation, state:
 requested|handed_out|ready|failed, requested_by_user_id, requested_at,
@@ -1822,7 +1952,7 @@ organisation's copy. A failed export goes a day after it failed.
    handed out again. One whose incarnation was erased meanwhile is
    marked `failed` instead of handed out.
 2. `PUT /v1/platform/orgs/{org_id}/exports/{export_id}/archive` with the
-   archive as the body (at most `PRODUCER_EXPORT_MAX_BYTES`, default
+   archive as the body — the zip `export-producer` wrote, unchanged (at most `PRODUCER_EXPORT_MAX_BYTES`, default
    2 GiB, else 413) → the export, `ready`; 409 unless handed out and
    waiting.
 3. Or `POST /v1/platform/orgs/{org_id}/exports/{export_id}/failed`

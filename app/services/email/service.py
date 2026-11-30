@@ -17,6 +17,7 @@ import logging
 
 from app.config import Settings, settings as app_settings
 from app.services.email.delivery import invite_url_for
+from app.services.email.markup import EmailMarkup
 from app.services.email.templates import EmailTemplates
 from app.services.email.transports.base import EmailTransport
 from app.services.email.transports.factory import build_transport
@@ -45,9 +46,9 @@ class EmailService:
         # reach one template method.
         self._transport = transport
         self._settings = settings
-        self._templates = templates or EmailTemplates()
         self.from_email = from_email if from_email is not None else settings.email_from_address
         self.from_name = from_name if from_name is not None else settings.email_from_name
+        self._templates = templates or EmailTemplates(brand=self.from_name)
 
     @property
     def transport(self) -> EmailTransport:
@@ -80,7 +81,9 @@ class EmailService:
             message = EmailMessage()
             # The address must be exactly what the provider expects: SES
             # rejects a From that is not a verified identity in the account.
-            message['From'] = f'{self.from_name} <{self.from_email}>'
+            # An empty EMAIL_FROM_NAME (the default) sends the bare address:
+            # the vendor runs no server and signs nothing.
+            message['From'] = f'{self.from_name} <{self.from_email}>' if self.from_name else self.from_email
             message['To'] = to_email
             message['Subject'] = subject
 
@@ -89,6 +92,15 @@ class EmailService:
                 message.add_alternative(html_body, subtype='html')
             else:
                 message.set_content(html_body, subtype='html')
+            html_part = message.get_body(('html',))
+            if html_part is not None and f'cid:{EmailMarkup.LOGO_CID}' in html_body:
+                html_part.add_related(
+                    EmailMarkup.LOGO_PNG.read_bytes(),
+                    maintype='image',
+                    subtype='png',
+                    cid=f'<{EmailMarkup.LOGO_CID}>',
+                    disposition='inline',
+                )
         except ValueError:
             # Deliberately without the value: it is an address, and this
             # log is not the place for one (LG-5).
@@ -119,11 +131,18 @@ class EmailService:
 
     async def send_welcome(self, *, to_email: str, name: str | None = None) -> bool:
         content = self._templates.welcome(email=to_email, name=name)
+        t = self._templates
+        lines = [
+            f'Welcome to {t.brand}! Your igni account is ready.' if t.brand else 'Welcome! Your igni account is ready.',
+            f'Sign in at {t.portal_url}' if t.portal_url else 'Ask your administrator where to sign in.',
+            (
+                f'Get the igni app: {t.client_install_url}'
+                if t.client_install_url
+                else 'Ask your administrator how to get the igni app.'
+            ),
+        ]
         return await self.send_email(
-            to_email=to_email,
-            subject=content.subject,
-            html_body=content.html_body,
-            text_body='Welcome to ignite-ember.sh! Your account has been created successfully.',
+            to_email=to_email, subject=content.subject, html_body=content.html_body, text_body='\n'.join(lines)
         )
 
     async def send_team_invite(

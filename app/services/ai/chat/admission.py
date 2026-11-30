@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from app.services.ai.backend import BackendLease
 from app.services.ai.backend_pool import InferenceBackendPool
 from app.services.ai.backend_provider import BackendConfigError
 from app.services.ai.chat.errors import (
+    AllNodesDrainedRefusal,
     BackendMisconfiguredRefusal,
     ModelUnavailableRefusal,
     QueueFullRefusal,
@@ -12,7 +14,7 @@ from app.services.ai.chat.errors import (
 )
 from app.services.ai.chat.schemas import ChatCaller
 from app.services.ai.fair_queue import FairQueue, QueueFull, QueueTimeout
-from app.services.ai.schemas import BackendLease, ModelNotAvailableError
+from app.services.ai.schemas import AllBackendsDrainedError, ModelNotAvailableError, NoBackendForWireError
 
 
 class ChatAdmission:
@@ -39,10 +41,12 @@ class ChatAdmission:
                 release=self._pool.release,
                 max_wait=self._max_wait,
             )
-        except ModelNotAvailableError as exc:
+        except (ModelNotAvailableError, NoBackendForWireError) as exc:
             raise ModelUnavailableRefusal(str(exc)) from exc
         except BackendConfigError as exc:
             raise BackendMisconfiguredRefusal(str(exc)) from exc
+        except AllBackendsDrainedError as exc:
+            raise AllNodesDrainedRefusal(str(exc)) from exc
         except QueueFull as exc:
             raise QueueFullRefusal() from exc
         except QueueTimeout as exc:

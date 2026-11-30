@@ -70,6 +70,7 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'audit_events.org_id',
         'inference_nodes.org_id',
         'org_groups.org_id',
+        'person_event_owner.org_id',
     }
     | {
         # Configuration. Describes what the deployment does, not who
@@ -84,6 +85,9 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         # and it says nothing about the people who see it.
         'org_groups.theme',
         'org_groups.is_default',
+        # Where igni runs for the group's people: the organisation's
+        # decision about a group, not anything about one of them.
+        'org_groups.mode',
         'org_groups.updated_at',
         'org_group_entries.kind',
         'org_group_entries.content',
@@ -100,7 +104,29 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'inference_nodes.multimodal',
         'inference_nodes.enabled',
         'inference_nodes.updated_at',
+        'inference_nodes.kind',
+        'inference_nodes.region',
+        'inference_nodes.project',
+        'inference_nodes.model_ids',
+        # How a node authenticates and the method's settings: a managed
+        # identity's client id, a service account's address — the
+        # deployment's machine identities, not a person's.
+        'inference_nodes.auth',
+        'inference_nodes.auth_settings',
         'organizations.updated_at',
+    }
+    | {
+        # How a turn was served, not by whom: the backend that answered and
+        # its kind. The person is `chat_usage.user_id`, classified elsewhere.
+        'chat_usage.backend_id',
+        'chat_usage.kind',
+        # How much of the prompt the cache read and wrote: counts, of a turn.
+        'chat_usage.cache_read_tokens',
+        'chat_usage.cache_write_tokens',
+        # How much of the output was thinking: a count, of a turn.
+        'chat_usage.reasoning_tokens',
+        # What a corrected row held before t0035: a count, of a turn.
+        'chat_usage.output_tokens_reported',
     }
     | {
         # Credentials belonging to a *system* — a GPU node's proxy key.
@@ -109,6 +135,9 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         # person's, and we are not giving it to you", which would be the
         # wrong thing to tell them about a machine credential.
         'inference_nodes.api_key',
+        # The same for a cloud model provider: a service account's key or
+        # an app's client secret, the server's and not a person's.
+        'inference_nodes.credential',
     }
     | {
         # The cloud's VMs: which profile a group or app has, what a
@@ -217,6 +246,18 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'org_space_quotas.max_spaces_per_app',
         'org_space_quotas.max_spaces',
         'org_space_quotas.updated_at',
+        'platform_run_caps.id',
+        'platform_run_caps.max_tool_calls',
+        'platform_run_caps.max_turn_seconds',
+        'platform_run_caps.max_turn_tokens',
+        'platform_run_caps.detect_loops',
+        'platform_run_caps.updated_at',
+        'org_run_quotas.org_id',
+        'org_run_quotas.max_tool_calls',
+        'org_run_quotas.max_turn_seconds',
+        'org_run_quotas.max_turn_tokens',
+        'org_run_quotas.detect_loops',
+        'org_run_quotas.updated_at',
         'app_spaces.id',
         'app_spaces.app_id',
         'app_spaces.created_at',

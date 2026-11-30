@@ -15,6 +15,7 @@ markup is escaped by the template, with `escape`, where it enters.
 """
 
 import html
+from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
@@ -31,8 +32,8 @@ class CalloutStyle(BaseModel):
 class EmailMarkup:
     """Renders the layout and reusable blocks shared by every email."""
 
-    ACCENT = '#F97316'
-    GRADIENT = 'linear-gradient(135deg, #F97316, #DC2626)'
+    ACCENT = '#B03A09'
+    GRADIENT = 'linear-gradient(135deg, #CC4A0E, #B03A09)'
     BG_DEFAULT = '#ffffff'
     BG_MUTED = '#f6f8fa'
     FG_DEFAULT = '#1f2328'
@@ -42,16 +43,15 @@ class EmailMarkup:
     MONO_STACK = "ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace"
 
     INFO = CalloutStyle(
-        background='linear-gradient(135deg, rgba(249, 115, 22, 0.08), rgba(220, 38, 38, 0.04))', border='#F97316'
+        background='linear-gradient(135deg, rgba(242, 106, 27, 0.08), rgba(194, 65, 12, 0.04))', border='#F26A1B'
     )
     WARNING = CalloutStyle(background='#fefce8', border='#d29922')
     ERROR = CalloutStyle(background='#fef2f2', border='#cf222e')
 
-    # igni flame SVG (matches EmberLogo.tsx)
-    LOGO_SVG = """<svg width="32" height="32" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <path d="M7.998 14.5c-3.312 0-6-2.246-6-5.014 0-3.047 2.262-5.674 3.625-7.018.27-.266.717-.058.717.318 0 1.335.877 2.562 1.753 2.562.645 0 .972-.379 1.096-.65.258-.564.2-1.363.027-2.043-.098-.387.3-.726.65-.498C10.87 3.534 14 6.186 14 9.486c0 2.768-2.688 5.014-6.002 5.014z" fill="#f85149"/>
-  <path d="M8.7 13.563c-1.822 0-3.3-1.235-3.3-2.758 0-1.677 1.244-3.122 1.994-3.862.149-.146.394-.032.394.175 0 .734.482 1.41.964 1.41.355 0 .534-.209.603-.358.142-.31.11-.75.015-1.124-.054-.213.165-.4.357-.274 1.266.894 2.987 2.354 2.987 4.033 0 1.523-1.479 2.758-3.014 2.758z" fill="#f0883e"/>
-</svg>"""
+    # The igni icon, attached to each message as an inline part: mail clients strip inline SVG
+    LOGO_CID = 'igni-logo'
+    LOGO_PNG = Path(__file__).with_name('igni-logo.png')
+    LOGO_IMG = f'<img src="cid:{LOGO_CID}" width="32" height="32" alt="igni" style="display: block; margin: 0 auto; border: 0;">'
 
     def escape(self, value: object) -> str:
         """Caller text, safe to drop into HTML.
@@ -66,12 +66,30 @@ class EmailMarkup:
         """
         return html.escape(str(value), quote=True)
 
-    def page(self, *, title: str, subtitle: str, content: str, email: str) -> str:
+    def page(self, *, title: str, subtitle: str, content: str, email: str, footer: str) -> str:
         """A full HTML email in the landing-page layout.
 
-        `title`, `subtitle` and `content` are markup; `email` is the
-        recipient's address and is escaped here.
+        `title`, `subtitle`, `content` and `footer` (who the mail is from)
+        are markup; `email` is the recipient's address and is escaped here.
+        An empty `subtitle` or `footer` leaves its line out rather than
+        rendering an empty paragraph.
         """
+        subtitle_line = (
+            f"""
+                            <p style="margin: 8px 0 0; font-size: 14px; font-weight: 500; color: {self.FG_MUTED};">
+                                {subtitle}
+                            </p>"""
+            if subtitle
+            else ''
+        )
+        footer_line = (
+            f"""
+                            <p style="margin: 8px 0 0; color: {self.FG_MUTED}; font-size: 12px;">
+                                {footer}
+                            </p>"""
+            if footer
+            else ''
+        )
         return f"""<!DOCTYPE html>
 <html>
 <head>
@@ -88,13 +106,10 @@ class EmailMarkup:
                     <!-- Header -->
                     <tr>
                         <td style="padding: 40px 40px 32px; text-align: center;">
-                            <div style="margin-bottom: 20px;">{self.LOGO_SVG}</div>
-                            <h1 style="margin: 0 0 8px; font-size: 28px; font-weight: 800; letter-spacing: -0.03em; color: {self.FG_DEFAULT};">
+                            <div style="margin-bottom: 20px;">{self.LOGO_IMG}</div>
+                            <h1 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.03em; color: {self.FG_DEFAULT};">
                                 {title}
-                            </h1>
-                            <p style="margin: 0; font-size: 14px; font-weight: 500; color: {self.FG_MUTED};">
-                                {subtitle}
-                            </p>
+                            </h1>{subtitle_line}
                         </td>
                     </tr>
 
@@ -115,12 +130,9 @@ class EmailMarkup:
                     <!-- Footer -->
                     <tr>
                         <td style="background-color: {self.BG_MUTED}; padding: 24px 40px; text-align: center; border-top: 1px solid {self.BORDER};">
-                            <p style="margin: 0 0 8px; color: {self.FG_MUTED}; font-size: 13px;">
+                            <p style="margin: 0; color: {self.FG_MUTED}; font-size: 13px;">
                                 This email was sent to {self.escape(email)}
-                            </p>
-                            <p style="margin: 0; color: {self.FG_MUTED}; font-size: 12px;">
-                                &copy; 2026 ignite-ember.sh &mdash; where code sparks itself.
-                            </p>
+                            </p>{footer_line}
                         </td>
                     </tr>
                 </table>
@@ -185,6 +197,11 @@ class EmailMarkup:
                                     </td>
                                 </tr>
                             </table>"""
+
+    def link(self, url: str) -> str:
+        """An inline link that shows its own address. The URL is text."""
+        safe = self.escape(url)
+        return f'<a href="{safe}" style="color: {self.ACCENT}; text-decoration: underline;">{safe}</a>'
 
     def section_label(self, text: str) -> str:
         """A small uppercase label — matches landing-section-label."""

@@ -6,7 +6,7 @@ import json
 import time
 from typing import Annotated, Any
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator, ValidationError
 
 from app.api.base_v1.schema.chat import (
     ChatCompletionChoice,
@@ -85,12 +85,37 @@ def _empty_usage_is_none(value: object) -> object:
 ReportedUsage = Annotated[CompletionUsage | None, BeforeValidator(_empty_usage_is_none)]
 
 
+#: The finish reasons a provider gives for an answer it ended itself, which may carry no message.
+_ENDED_BY_THE_PROVIDER = frozenset({'length', 'content_filter'})
+
+
 class UpstreamChoice(BaseModel):
     """One choice of a node's non-streamed answer."""
 
     index: int | None = None
     message: RepliedMessage
     finish_reason: str | None = None
+
+    @model_validator(mode='before')
+    @classmethod
+    def _ended_before_a_word(cls, data: Any) -> Any:
+        """A choice the provider ended before it wrote anything answered nothing: an empty message.
+
+        Vertex AI's OpenAI-compatible endpoint sends such a Gemini answer with
+        no `message` key at all: `{"finish_reason": "length"}` when it ran out
+        of tokens while thinking, `{"finish_reason": "content_filter"}` when
+        Gemini withheld the text (recitation, safety). Either is the
+        provider's answer, counted and billed, and asking another node only
+        buys the same ending again. Any other choice without a message is
+        still not a completion, and is unreadable.
+        """
+        if (
+            isinstance(data, dict)
+            and data.get('message') is None
+            and data.get('finish_reason') in _ENDED_BY_THE_PROVIDER
+        ):
+            return {**data, 'message': {'role': 'assistant'}}
+        return data
 
 
 class UpstreamCompletion(BaseModel):
@@ -119,6 +144,42 @@ class UpstreamCompletion(BaseModel):
                 for position, choice in enumerate(self.choices)
             ],
             usage=self.usage,
+        )
+
+
+class BilledUsage(BaseModel):
+    """A request's tokens as the provider bills them: the row `chat_usage` records.
+
+    Output is everything the model generated, its thinking included,
+    whichever way the provider reports it. OpenAI and vLLM count thinking
+    inside `completion_tokens` and break it out in
+    `completion_tokens_details.reasoning_tokens`. Vertex AI's Gemini
+    reports the same breakdown but leaves thinking out of
+    `completion_tokens` while `total_tokens` counts it — and Google bills
+    it as output. So the part of the reported thinking that the total
+    shows outside the prompt and the completion is added to the output;
+    a provider whose total is prompt plus completion has none, and adds
+    nothing. Thinking is added only when the provider reports thinking:
+    a total that is larger for any other reason is left alone.
+    """
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+    total_tokens: int = 0
+    #: The provider's thinking count, already within `output_tokens`; None when it reports none.
+    reasoning_tokens: int | None = None
+
+    @classmethod
+    def of(cls, usage: CompletionUsage) -> BilledUsage:
+        details = usage.completion_tokens_details
+        reasoning = details.reasoning_tokens if details is not None else None
+        outside_completion = usage.total_tokens - usage.prompt_tokens - usage.completion_tokens
+        uncounted_thinking = min(max(outside_completion, 0), reasoning or 0)
+        return cls(
+            input_tokens=usage.prompt_tokens,
+            output_tokens=usage.completion_tokens + uncounted_thinking,
+            total_tokens=usage.total_tokens,
+            reasoning_tokens=reasoning,
         )
 
 

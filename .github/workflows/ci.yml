@@ -110,14 +110,15 @@ jobs:
 
   # The *image* was never scanned — only the repository. `pip-audit` above
   # reads `uv.lock`, which is not what ships: the runtime image also carries
-  # a base OS, its system packages, and whatever `pip` itself pulled in. A
-  # marketplace listing is scanned as an image, so this is the check that
-  # matches how it will be judged.
+  # a base OS, its system packages, and whatever `pip` itself pulled in. The
+  # image is what a customer deploys, so this is the check that matches how
+  # it will be judged.
   #
   # Also the place a root user would have been caught. Both images ran as
-  # root until the marketplace pass; `tests/test_images_are_marketplace_shaped.py`
-  # asserts the Dockerfiles, and Trivy's `--scanners misconfig` asserts the
-  # built result.
+  # root until they were moved off root;
+  # `tests/test_the_images_run_as_a_non_root_user.py` asserts the
+  # Dockerfiles, and Trivy's `--scanners misconfig` asserts the built
+  # result.
   #
   # `exit-code: 0` on the vulnerability scan deliberately: a new CVE in a
   # base image is not this repository's regression and should not turn every
@@ -132,6 +133,14 @@ jobs:
 
       - name: Build the backend image
         run: docker build -f containers/be/Dockerfile -t igni-api:ci .
+
+      # A release trusts only Ignite Ember's release keys, whatever its
+      # settings say: the marker is in the image, nothing in it names the
+      # test key, and APP_ENV=dev with the test key's file mounted where a
+      # source checkout keeps it still refuses a licence signed with it.
+      # release.yml runs the same check before it pushes.
+      - name: The backend image trusts only the release key
+        run: tools/licence/check_release_image.sh igni-api:ci
 
       - name: Build the portal image
         run: docker build -f portal/Dockerfile -t igni-portal:ci portal/
@@ -289,6 +298,23 @@ jobs:
       - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
         with:
           cosign-release: v2.4.1
+
+      # The image export reads the SBOM out of the image's attestation, and
+      # that is the one step of it that needs `jq`. The runner image happens
+      # to carry jq, but the export's own tests must not depend on what an
+      # image happens to have: without jq they would fail on the missing
+      # tool rather than on the behaviour they are about. So jq is
+      # installed here, the way helm, cosign and kubeconform are.
+      #
+      # (The tool is not named in this comment on purpose: a test keeps every
+      # workflow but the release one from naming the image machinery at
+      # all, so that only the release can ever touch a paid image.)
+      - name: Install jq
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends jq
+          jq --version
 
       - name: Pytest
         # APP_ENV=dev so the startup checks downgrade to warnings. Not the

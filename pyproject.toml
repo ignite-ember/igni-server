@@ -1,6 +1,6 @@
 [project]
 name = "ember_server"
-version = "0.7.0"
+version = "0.8.1"
 description = "Backend server for AI-powered IDE integration, GitHub/GitLab webhooks, and async task processing"
 
 readme = "README.md"
@@ -17,6 +17,10 @@ dependencies = [
     # ImportError inside a background task, which is where email
     # failures are least visible.
     "boto3>=1.35.0",
+    # Declared because app/services/ai imports it directly: SigV4 signing and
+    # the event-stream decoder for Bedrock (messages/calls.py, upstream.py).
+    # It arrives with boto3 today; a direct import must not rely on that.
+    "botocore>=1.35.0",
     "fastapi>=0.115.8",
     "httpx>=0.28.1",
     # `/metrics`. Was present transitively through flower, and made
@@ -78,6 +82,15 @@ dependencies = [
     "opentelemetry-instrumentation-sqlalchemy>=0.66b2,<0.67",
     "opentelemetry-instrumentation-httpx>=0.66b2,<0.67",
     "pyjwt[crypto]>=2.10",
+    # The cloud model providers' own credentials (app/services/ai/providers):
+    # a GCP service account or Workload Identity for Vertex AI, an Azure
+    # Managed Identity or client secret for Azure OpenAI. AWS needs nothing
+    # new — boto3 above signs for Bedrock. Imported only when a backend of
+    # that kind is configured, so a vLLM-only or air-gapped deployment never
+    # loads them, and neither sends anything until an operator points a
+    # backend at that cloud.
+    "google-auth>=2.40",
+    "azure-identity>=1.23",
 ]
 
 [dependency-groups]

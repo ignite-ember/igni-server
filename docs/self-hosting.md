@@ -11,8 +11,11 @@ self-hosted deployment needs instead, and how big the gap is.
 ## The decision this follows from
 
 **Self-hosted only.** There is no hosted tier and no multi-tenant
-deployment. Distribution is the GCP and AWS marketplaces; the marketplace
-meters and invoices, so there is no in-app billing.
+deployment. Distribution is container images published to a registry and
+the Helm chart. A customer pulls the images into their own registry,
+points the chart's image references at them and installs the chart. Their
+registry and their infrastructure carry and bill the images, so there is
+no in-app billing.
 
 The argument for a hosted tier was a pricing floor: $2.50/developer
 assumes 200 developers amortising one ~$504/month GH200, so at ten
@@ -80,13 +83,92 @@ so a node that is reclaimed or panics leaves rotation on its own rather
 than staying in the list and failing every request routed to it. See
 [gpu-clusters.md](gpu-clusters.md).
 
+**Cloud model providers (DEC-16).** A backend can instead be a cloud's
+model service, and igni server signs for it — clients keep their igni
+token and never hold cloud credentials. Each kind speaks one API:
+`/v1/chat/completions` for `openai`, `azure_openai` and `vertex_openai`;
+`/v1/messages` (Anthropic's API) for `anthropic`, `bedrock`,
+`vertex_anthropic` and `azure_anthropic`. Add one in the portal under
+Inference, or in the static backend list:
+
+```json
+{"id": "bedrock-eu", "kind": "bedrock", "region": "eu-central-1",
+ "models": ["claude-opus-5-5"],
+ "model_ids": {"claude-opus-5-5": "eu.anthropic.claude-opus-5-5-v1:0"},
+ "auth": "assume_role",
+ "auth_settings": {"role_arn": "arn:aws:iam::123456789012:role/igni-bedrock"}}
+```
+
+| Kind | Auth methods | The identity needs |
+|---|---|---|
+| `bedrock` | `ambient` (the server's IAM role), `assume_role` (`role_arn`, optional `external_id`), `access_keys` | `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream`; for `assume_role`, `sts:AssumeRole` on the role and a trust policy naming the server |
+| `vertex_openai`, `vertex_anthropic` | `ambient` (Workload Identity), `impersonate` (`service_account`), `service_account_key` | `roles/aiplatform.user`; for `impersonate`, Service Account Token Creator on the account |
+| `azure_openai`, `azure_anthropic` | `ambient`, `managed_identity` (`client_id`), `client_secret` (`tenant_id`, `client_id`), `api_key` | Cognitive Services OpenAI User (or the Foundry equivalent) on the resource |
+| `anthropic` | `api_key` | — |
+
+On Bedrock the grant is about resources, not only about actions. A
+cross-region inference profile — `eu.anthropic.claude-haiku-4-5-20251001-v1:0`
+is one — is served by the foundation models in the regions it fans out to,
+and the EU profile fans out to six of them: eu-north-1, eu-west-3,
+eu-south-1, eu-south-2, eu-west-1 and eu-central-1. An identity that may
+invoke only the region the server runs in is refused with
+`AccessDeniedException` naming the source region, so the grant has to
+cover the inference profile's own ARN *and* the foundation-model ARNs of
+those regions:
+
+```json
+{"Version":"2012-10-17","Statement":[
+ {"Effect":"Allow","Action":["bedrock:InvokeModel","bedrock:InvokeModelWithResponseStream"],
+  "Resource":["arn:aws:bedrock:eu-central-1:123456789012:inference-profile/eu.anthropic.claude-haiku-4-5-20251001-v1:0",
+              "arn:aws:bedrock:eu-north-1::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0",
+              "arn:aws:bedrock:eu-west-3::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0",
+              "arn:aws:bedrock:eu-south-1::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0",
+              "arn:aws:bedrock:eu-south-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0",
+              "arn:aws:bedrock:eu-west-1::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0",
+              "arn:aws:bedrock:eu-central-1::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"]}
+]}
+```
+
+Which regions a given profile needs is Bedrock's answer to give, not this
+document's: `aws bedrock list-inference-profiles --region <region>` lists
+the model ARNs under every profile.
+
+**What a usage row counts.** `chat_usage.output_tokens` is what the
+provider bills as output: everything the model generated, its thinking
+included. OpenAI, Azure OpenAI, vLLM and Claude count thinking inside
+the output already. Vertex AI's Gemini, on the OpenAI-compatible
+endpoint, reports it outside `completion_tokens` and inside
+`total_tokens`, so the server adds it back: a one-word Gemini answer
+that thought for 117 tokens reports `completion_tokens` 1 and is
+recorded as 118. `chat_usage.reasoning_tokens` says how much of the
+output was thinking, where the provider reports it
+(`completion_tokens_details.reasoning_tokens`), and is null where it
+does not — Claude reports no separate figure. The answer a client gets
+carries the provider's own `usage`, unchanged.
+
+Rows Gemini on Vertex served before this was fixed were corrected by
+tenant migration `t0035`: each `vertex_openai` row whose total was above
+input plus output had the difference added to `output_tokens` and set as
+`reasoning_tokens`. The output it recorded before is kept in
+`output_tokens_reported` (null on every other row), and downgrading
+below `t0035` restores it. The migration logs how many rows it
+corrected in each organisation's database.
+
+A cloud backend makes that cloud a processor of prompts: see R-A in
+[SUPPLIERS.md](SUPPLIERS.md). To prove a backend's identity and model
+before users rely on it, send it one real request from inside the API
+container, where the server's own identity is:
+`python tools/smoke_provider.py <backend-id>` (`--stream` to stream, as
+igni clients do).
+
 ## 2. Object storage — changesets
 
 **Not this repo's.** igni server touches no object storage: changesets
 belong to CodeIndex (igni__code-index), and so does the work of making
-their storage self-hostable. There is no cloud SDK in this repo's
-dependency set, and a test asserts that a deployment with no Google
-Cloud in its environment starts.
+their storage self-hostable. No cloud SDK here is for storage: boto3
+sends SES email, and boto3, google-auth and azure-identity sign for a
+cloud model backend (§1) and load only when one is configured. A test
+asserts that a deployment with no Google Cloud in its environment starts.
 
 ## 3. Secrets
 
@@ -277,8 +359,33 @@ at all while STARTTLS was hardcoded on.
   addresses until AWS grants production access. Worth requesting before
   you need it, not during a rollout.
 
-Set `email_from_name` too — a self-hosted deployment is the customer's,
-and their people should not receive sign-in codes from a vendor's brand.
+`email_from_name` is optional. igni-server is shipped only as images you
+run, so no mail it sends is signed by the vendor: left empty (the
+default), the From header is the bare `email_from_address`, and no
+subject, header or footer names a sender. Setting it — we recommend your
+organisation's name — makes it the From display name and the name in
+every subject (`Verify Your Email — Acme Engineering`), header and footer.
+
+No email names a public install command or an external URL: igni may
+run on a network that cannot reach one, and how the app reaches desktops
+— an internal mirror, managed software deployment, the offline bundle's
+desktop installer — is yours to decide. The welcome email says where to
+sign in (`portal_base_url`) and, if you set `client_install_url` (Helm:
+`urls.clientInstall`) to your own page for getting the app, links it
+as *Get the igni app*. Left empty, it tells people to ask their
+administrator.
+
+**A relay with a certificate from a private CA** (common for an internal
+relay on `starttls` or `tls`) is verified like any other: the API checks
+its certificate against the CA bundle in the image, which holds only the
+public CAs. Until the private CA is trusted, every message fails with
+`CERTIFICATE_VERIFY_FAILED` in the API log — and the request that sent it
+still answers 200, because a code request never says whether delivery
+worked. Mount a bundle holding the system CAs **and** yours into the API
+container and point the standard `SSL_CERT_FILE` environment variable at
+it (Helm: `extraVolumes`, `extraVolumeMounts` and `extraEnv`). Do not
+switch verification off; `smtp_tls_mode=none` is for a relay on a
+network you trust, not for a certificate you do not.
 
 ### SES without a stored password
 
@@ -289,7 +396,7 @@ credentials endpoint, IMDS — so a deployment on EC2, ECS or EKS
 authenticates with its instance profile, task role or pod identity and
 **stores no mail secret at all**. That is the difference between a role
 AWS rotates and a password in a Helm values file, and it is what a
-Marketplace listing is expected to support.
+deployment in the customer's own AWS account is expected to do.
 
 ```
 EMAIL_BACKEND=ses
@@ -300,7 +407,11 @@ EMAIL_FROM_NAME=Acme Engineering
 
 No credentials appear in that block, and that is the point. Set
 `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` only where no role is
-available; leaving them empty is what engages the chain. Cross-account
+available; leaving them empty is what engages the chain. A *temporary*
+set — from assume-role, SSO or any federated login — also carries
+`AWS_SESSION_TOKEN`, and all three are passed together; the token is not
+optional, and a key and secret sent without it have SES answer "the
+security token included in the request is invalid". Cross-account
 assume-role needs no code from us either — an `AWS_PROFILE` with a
 `role_arn` in the shared config file is resolved by the SDK.
 
@@ -332,9 +443,10 @@ blanks, because aiosmtplib authenticates whenever a username is not
 ## 7. Billing — delete
 
 Six files plus the Stripe webhook, the portal billing page, and the
-subscription tables. The marketplace meters and invoices. Nothing about
-entitlement lives in the application: a customer has CodeIndex because
-code-index is deployed for them, and that is the whole check.
+subscription tables. The customer's own registry and infrastructure
+carry and bill the images. Nothing about entitlement lives in the
+application: a customer has CodeIndex because code-index is deployed for
+them, and that is the whole check.
 
 ## 8. Telemetry
 

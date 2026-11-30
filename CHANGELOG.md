@@ -15,6 +15,373 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **Limits on an agent's turn.** The super admin caps what one turn may
+  spend on the platform (`PUT /v1/portal/run-caps`) and an org admin sets
+  their organisation's own, never looser (`PUT
+  /v1/portal/orgs/{org_id}/run-quota`): `max_tool_calls` (default 40),
+  `max_turn_seconds` (300), `max_turn_tokens` (0, no ceiling) and
+  `detect_loops` (on). An unset value is inherited. The effective limits
+  reach igni in the signed group pack, as a `run-limits` settings entry
+  merged into igni's `limits` block. Set on the portal's Cloud limits page,
+  and on Turn limits (linked from VM profiles) by an org admin.
+
+## [0.8.1] - 2026-11-22
+
+The first release after 0.8.0. It changes no interface: the one change is
+a fix to the SES email transport.
+
+### Fixed
+
+- **SES: forward `AWS_SESSION_TOKEN` for temporary environment
+  credentials.** `email_backend=ses` with credentials in the environment
+  — the first link of the chain `docs/self-hosting.md` documents, and how
+  assume-role, SSO and every federated login hand out keys — passed
+  `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` to boto3 as static keys but
+  never the `AWS_SESSION_TOKEN` a temporary set requires, so SES answered
+  `UnrecognizedClientException` and the mail vanished inside the
+  background send task. The token is now forwarded with the keys when it
+  is present, so sends from temporary credentials no longer silently
+  fail. A long-lived IAM user's key has no token and is unchanged; the
+  role/IMDS ambient path (no keys in the environment) is unaffected.
+  (`app/services/email/transports/ses.py`,
+  `tests/test_ses_transport.py`.)
+
+## [0.8.0] - 2026-11-21
+
+A security release. A released image now trusts only the release key,
+whatever its settings, and the deployment keeps a tamper-evident central
+licence clock so a wound-back system clock no longer revives a lapsed
+licence (see **Security**). It also carries the server side of the
+desktop app's Local / Cloud switch and of a group's mode (igni-core
+`docs/design/local-cloud-switch.md`); that changes an interface — a
+person's service events now go to one side, and to the desktop until the
+person first switches to the cloud (see **Changed**) — which is why this
+is a minor, not a patch, release.
+
+**Operational prerequisites.** The central clock keeps its sealed
+integrity file under `IGNI_STATE_DIR` (default `/var/lib/igni`), which must
+be a writable persisted volume that survives a restart. The default install
+is a single API replica on a `ReadWriteOnce` volume, which works on every
+cluster — including kind's local-path provisioner, which offers only
+`ReadWriteOnce` (the chart defaults `api.replicaCount: 1` and
+`state.persistence.accessMode: ReadWriteOnce`). To run more than one API
+replica, raise `api.replicaCount`, set `state.persistence.accessMode:
+ReadWriteMany` and point `state.persistence.storageClass` at an
+RWX-capable class; the file stays the single source of truth and writes are
+serialised across replicas by a Postgres advisory lock. The sealed
+integrity-report export (`POST /v1/portal/licence/integrity-report`) works
+only once `INTEGRITY_REPORT_PUBLIC_KEY` is set to Ignite Ember's
+integrity-report public key; until then it returns `503` by design.
+
+### Added
+
+- **A central, tamper-evident licence clock.** The deployment holds a
+  single high-water mark — the latest time it has seen — in an encrypted,
+  mode-0600 integrity file under `IGNI_STATE_DIR`
+  (`app/services/deployment_licence/integrity_state.py`), seeded from the
+  `licence:daily` audit trail. Service clients and the gateway read it
+  over `GET /v1/platform/licence/clock` rather than each keeping their
+  own, so a clock wound back on any one of them is caught everywhere. A
+  file that is missing, edited or replayed on a deployment with history is
+  treated as tamper: the mark is taken from the audit trail, a tamper
+  event is recorded, and a super admin sees a neutral `integrity` notice
+  on `GET /v1/portal/licence` (admins only — not the everybody banner).
+- **A sealed licence-integrity report for Ignite Ember.** `POST
+  /v1/portal/licence/integrity-report` (super admin, audited) exports the
+  high-water mark, the tamper-event history, the licence id and per-module
+  usage — no personal data — hybrid-encrypted so only Ignite Ember can
+  open it (`tools/licence/open_report.py`). It returns `503` until
+  `INTEGRITY_REPORT_PUBLIC_KEY` is configured.
+- **A group says where igni runs for its people.** `org_groups.mode` is
+  `local` (only on their computers), `cloud` (only in the cloud) or
+  `local_and_cloud` (both, switched in the desktop app) — the last for
+  every existing group, which is what they did. It is read and set with
+  the group (`PATCH /v1/portal/groups/{id}`, admin only, on the Default
+  group too, which takes nothing else), audited with
+  `{"mode": {"from", "to"}}`, copied with a group, and carried in the
+  signed group pack as `mode`, after `theme`. The portal's group
+  settings have a card for it, "Where igni runs for this group", which
+  warns before a change that disconnects people from the cloud.
+- **`GET /v1/me/cloud`** tells the desktop whether a person has a cloud
+  igni (`cloud`, and `reason` when not: `fleet_not_configured`,
+  `not_licensed`, `inactive`, `group_local_only`), the gateway's address,
+  their group's mode and who pulls their events — igni-sdk's
+  `cloud-discovery.schema.json`. The person's own session only; `ETag`
+  and `Cache-Control: private, max-age=60`.
+- **`PUT /v1/me/cloud/events-owner`** `{"owner": "local"|"cloud"}`
+  chooses which side pulls the person's events where their group runs
+  igni in both; `409 {"error": "mode_forbids"}` otherwise. Audited.
+- **The producer feed says why a producer is inactive.** A person whose
+  group runs igni only on their computers is listed `active: false` with
+  `inactive_reason: "group_local_only"` — not removed, so their VM is
+  kept — and the group trigger fires on `mode`, so the gateway hears at
+  once. Their VM can neither sign in nor renew its credential
+  (`invalid_grant`, `"reason": "group_local_only"`); the family is not
+  revoked.
+- **`chat_usage.reasoning_tokens`** (tenant migration `t0034`): how
+  much of the output was thinking, where the provider reports it, null
+  otherwise. The portal's usage response carries it per day
+  (`reasoning_tokens`) and in total (`total_reasoning_tokens`), null
+  when no request in the window reported it.
+
+### Changed
+
+- **A person's events go to one side.** The desktop's pull and the
+  gateway's pull no longer race for one lease: the owner is the
+  desktop in a `local` group, the cloud in a `cloud` group, and the
+  person's choice in a `local_and_cloud` one — the desktop until they
+  first switch. While the cloud owns them, `POST /v1/me/events/pull` is
+  `409 {"error": "events_owned_elsewhere", "owner": "cloud"}`; while the
+  desktop does, the gateway's pull for the person answers no events and
+  `/v1/platform/wakes` does not list them for those events. Acknowledging
+  and fetching attachments are unchanged. A person who uses Fleet only
+  from a program sets the owner to `cloud` once.
+
+### Security
+
+- **A released image trusts only the release key, whatever its settings.**
+  A release build writes a `RELEASE` marker beside `app/services/licence/keys.py`,
+  and with the marker present no development key is read — whatever `APP_ENV`
+  says or a mount puts where a source checkout keeps its test keys. The test
+  key (`igni-test-1`), whose private half is in the test fixtures, is therefore
+  refused as `unknown_key` by every shipped image. `tools/licence/check_release_image.sh`
+  runs the image with every development setting and the key file mounted and
+  fails the release unless a test-key licence is refused and the real
+  release-key licence is accepted; `release.yml` runs it before publishing.
+- **Winding the system clock back no longer revives a lapsed licence.** A
+  licence is evaluated as of no earlier than the central high-water mark, held
+  in the tamper-evident integrity file described under **Added**; a clock set
+  back past `expires` on igni server, a module or the gateway does not make an
+  expired licence valid again. More than 24 hours behind the mark raises an
+  admin-only warning in the log and on `GET /v1/portal/licence`. The former
+  `licence_clock` database table and its migration are removed in favour of the
+  file.
+- **The bundle carries Fleet 0.1.1.** `containers/release/artefacts.tsv`
+  pins `igni-fleet` 0.1.1 in place of 0.1.0. Fleet 0.1.0's guest base
+  trusts a throwaway profile-layer key, so no real profile layer verifies
+  against it, and has dnspython 2.9.1 (CVE-2026-128089); 0.1.1's base
+  trusts the platform's key and has dnspython 2.9.2.
+
+### Fixed
+
+- **A usage row's output counts the model's thinking, as every provider
+  bills it.** Vertex AI's Gemini, on its OpenAI-compatible endpoint,
+  reports thinking outside `completion_tokens` (while `total_tokens`
+  counts it), so `chat_usage.output_tokens` and the portal's output
+  figure under-counted what Google bills as output — tenfold and more
+  on a short answer. The thinking the provider reports and the total
+  shows outside the completion is now added to the output; OpenAI,
+  Azure OpenAI, vLLM and Anthropic already count it there and are
+  unchanged. The response itself still carries the provider's own
+  `completion_tokens`.
+- **Usage rows Gemini on Vertex served before the fix are corrected**
+  (tenant migration `t0035`). A `vertex_openai` row whose total is above
+  input plus output gets that difference as `reasoning_tokens` and in
+  `output_tokens`; the value it held is kept in the new
+  `chat_usage.output_tokens_reported`, and the downgrade puts it back.
+  No other row is touched, and running it again changes nothing. The
+  portal's output figures for past days rise accordingly.
+- **The non-streamed answer keeps `usage.completion_tokens_details`,**
+  as the streamed one always did; it was dropped on the way back.
+- **The security pack says what has shipped.** `docs/SECURITY_PACK.md`
+  still said the release keys did not exist and that no release or bundle
+  had been made; 0.7.0 was signed and its bundle kept on 2026-11-12. It
+  now says so, lists Fleet 0.1.0's throwaway profile-layer key as a gap,
+  and, with `docs/OFFLINE_UPDATES.md`, says that the module repositories'
+  `release` environments sign their own images too, not only the private
+  release repository's.
+
+## [0.7.1] - 2026-11-16
+
+The first release after 0.7.0, and the one the end-to-end campaign's
+findings were fixed in. It changes no interface: every entry below is a
+fix, an addition that keeps what it was, or a correction to what the
+documentation said.
+
+### Added
+
+- **The chart can mount files into the API pod.** `extraVolumes` and
+  `extraVolumeMounts` add volumes and mounts to the API pod, so
+  `INFERENCE_BACKENDS_PATH` can name a file — the case
+  `app/config.py` calls the normal one — and not only the inline
+  `INFERENCE_BACKENDS`. `values.yaml` carries the backends ConfigMap as
+  the example. [charts/igni](charts/igni).
+- **A second igni can run on the same host.** The production compose
+  file's container names follow `IGNI_STACK` and its host ports
+  `IGNI_API_PORT` / `IGNI_PORTAL_PORT`, as the local file's do. The
+  defaults are unchanged, so an install that set them by hand still
+  works.
+- **Organisation databases have a downgrade.** `python -m
+  app.db.sql.tenant_migrations --downgrade <revision>` (and `make
+  downgrade-tenants REV=...`) takes the tenant template and every active
+  organisation back, so a rollback to the previous image does not stop at
+  "Can't locate revision" in migrate. The README and the chart README
+  describe both steps.
+- **The portal shows and keeps a VM profile's volume.** The profile form
+  had no volume fields, and `PUT` replaces the whole profile, so any
+  portal edit reset a volume set through the API to the standard 10/50
+  GiB and sent that out on the producer feed. The form now shows and
+  sends `volume_gib` and `volume_max_gib`; a new profile left empty
+  takes the server's standard.
+
+### Changed
+
+- **A group's pinned model is one chat completions actually serves.** A
+  group's model is for a chat request that names none, and only
+  `/v1/chat/completions` accepts that. Pinning a model that only
+  `/v1/messages` serves was accepted and offered, never applied there,
+  and turned every model-less chat completion from the group into a 404.
+  Saving refuses such a pin and says why, the portal offers only the
+  chat-completions models, and a pin whose model has since left that
+  endpoint costs the group its pin, not the request.
+- **The scheduled vulnerability scan scans the newest release's
+  images.** The scheduled scan is the only rescan a shipped image gets,
+  and it rebuilt the default branch: when `main` moved dnspython to
+  2.9.2 the scan went green while the released 0.7.0 images still
+  carried 2.9.1. The job now checks out the newest `vX.Y.Z` tag and
+  builds that.
+
+### Removed
+
+- **The cloud marketplace distribution path.** igni is distributed as
+  container images published to a registry and the Helm chart in
+  `charts/igni/`; there is no cloud marketplace listing. The listing's
+  artefacts go with it: the `marketplace/` directory — the deployer's
+  Dockerfile, its README and the listing schema — the
+  `tools/marketplace/verify.sh` script that built the deployer image and
+  checked the listing against the chart, and the chart's `marketplace`
+  values with the `app.k8s.io` Application object the deployer
+  installed. The images keep their non-root user, their provenance and
+  their licence, and the chart still refuses to render without the
+  images, the datastores, an encryption key and the server's public URL.
+  igni's own plugin marketplace is a different thing and is untouched.
+
+### Fixed
+
+- **The portal image is tagged with the release version.** The release
+  workflow's portal build read `steps.meta.outputs.version`, but that job's
+  `meta` step never wrote it — the output was an empty string, and the
+  build stopped with `invalid tag "ghcr.io/ignite-ember/igni-portal:"`
+  before anything was pushed. The backend's `meta` step has always written
+  it; the portal's does not, and the 0.7.0 release run hit exactly that.
+  The version is written now, and both builds refuse an empty one rather
+  than push a tag that names nothing.
+- **A drained fleet answers 503, and a fleet with no nodes answers an
+  empty model list.** With every node drained, chat admission let
+  `AllBackendsDrainedError` out as a bare 500 on `/v1/chat/completions`
+  and `/v1/messages`; it is now a 503 in the pool's own words ("Resume
+  one from the portal"). With no node at all — none configured, or the
+  last registered one stopped or expired — `GET /v1/chat/models` answered
+  500; it is now an empty list, not cached, so client model discovery
+  survives the GPUs being off.
+- **A timed-out non-streamed completion is not asked again.** A
+  non-streamed request that timed out was retried up to three times, on
+  the same node when it was the only one: with the timeout at 4 s the
+  caller waited 12.8 s, and the busy node received the work three times,
+  past its concurrency limit. A read timeout now ends a non-streamed chat
+  completion or message; refusals, 5xx, unreadable answers and connect
+  timeouts are still tried on another node.
+- **A sign-in right after "sign out everywhere" is not refused by its own
+  token.** For up to two seconds after a withdrawal the watermark (rounded
+  up to the next second) was at or after any new token's whole-second
+  `iat`, so a sign-in answered 200 with a token refused on its first
+  request, for ever. Password, code, social and CLI sign-in now wait until
+  a token minted then postdates the watermark — at most about two
+  seconds, only right after a withdrawal, never to wait out clock skew.
+- **The break-glass key fails closed with a diagnosis on a hash that is
+  not bcrypt.** `require_deployment_admin` passed the hash straight to
+  `bcrypt.checkpw`, so a value that is not a bcrypt hash answered every
+  break-glass call with a 500 (`ValueError: Invalid salt`). The usual
+  cause is a compose env file interpolating the hash's `$`. It now
+  answers 503 saying the value is not a bcrypt hash and to write `$` as
+  `$$` in a compose env file.
+- **The retention loop runs on every install.** The runner did not start
+  when all three retention windows were 0, so exports of removed members'
+  data and 31-day revocations — which `DATA_RETENTION.md` says are always
+  cleared — stayed for ever. The loop now always starts, and every
+  operator-facing text (the chart README, the chart's NOTES and values,
+  the compliance tracker and the alert) says what 0 keeps.
+- **A copy of the Default group carries no read-only note.** The portal's
+  copy dialog asks only for a name, so a copy kept the Default group's
+  "It cannot be changed here" line and showed it next to the Edit button
+  of a group that can be changed. A copy now starts with no description
+  unless the request gives one.
+- **The Default group's description does not invite edits it refuses.**
+  It told admins to "Edit or delete any of it here", and every edit of
+  the Default group answers 409. It now says to create a group from it,
+  and tenant migration `t0032` replaces igni's old line in existing
+  organisations.
+- **The Default group's seed reaches the API image.** `.dockerignore`'s
+  `**/*.md` dropped the agent and skill seeds under `app/services/portal`,
+  so every organisation created on a released image got a Default group of
+  4 entries instead of 20, while migrated ones got all of them. Both seed
+  directories are negated now.
+- **The chart's Ingress is admitted by ingress-nginx.**
+  ingress-nginx 1.12 turns strict path-type validation on by default, and
+  its pattern for `Prefix` and `Exact` paths has no dot, so it refused
+  the chart's Ingress at admission and the README's own install failed.
+  `/.well-known` is `ImplementationSpecific`, which it admits.
+- **The exit check's archive restores onto a plain PostgreSQL.** The
+  runbook's restore targets a PostgreSQL 17 with no igni software, so it
+  has no `igni` role, and the command stopped at the first `ALTER ...
+  OWNER TO igni`, restoring nothing. It now passes `--no-owner
+  --no-privileges` and says why.
+- **A removed member's export is served as the zip it is.** The node
+  agent uploads what `igni-cloud db export-producer` wrote, unchanged, and
+  that is a zip; the download named it `export-<id>.tar.gz` as
+  `application/octet-stream`, so `tar -xzf` failed on it. It is now
+  `application/zip`, named `export-<id>.zip`, and the docs say so.
+- **The directory says a removed member is not a former one.** Removal
+  deletes the membership, so the directory answered for a removed person
+  as for somebody who never belonged. §7 now says *former* means
+  deactivated, and what a service does about a removed author.
+- **The Services pages say a platform client ships no extension.** They
+  told super admins that Fleet's gateway and node agents had not uploaded
+  theirs yet, but a platform client may not upload one.
+- **A platform client is badged Platform, not App.** The badge said
+  Service for a service and App for anything else, so Fleet's gateway and
+  node agents were shown as apps.
+- **The producers feed's documented profile carries `internet`.** §11.3's
+  feed block left it out, although the feed serves it and §12 says so; a
+  gateway written from §11.3 would have dropped the one field that is a
+  security grant.
+- **uvicorn's lines and Python warnings are JSON under
+  `LOG_FORMAT=json`.** Only records reaching the root logger were JSON:
+  uvicorn.error and uvicorn.access keep uvicorn's own plain-text
+  handlers with propagate off, so the startup lines and every access line
+  stayed text in the same stream, and warnings went to stderr raw.
+- **An outgoing call's span names the host it went to.**
+  `docs/observability.md` promises an outgoing-call span carries method,
+  host, status and duration, but the httpx instrumentation named its
+  target only in `http.url`, which the scrubber drops. The scrubber adds
+  `server.address` and `server.port` now.
+- **The published API schema matches the routes.**
+  `/portal/inference/models` gained `chat_completions` with the
+  group-pin fix; `docs/openapi.json` is regenerated.
+- **The welcome email names no public install command.** igni runs on
+  isolated networks, where `brew install` and `pip install` fail, and how
+  the app reaches desktops is the operator's call. The email now links
+  this deployment's own portal, and a new optional `CLIENT_INSTALL_URL`
+  (Helm: `urls.clientInstall`) names the operator's own page for getting
+  the app.
+- **Mail names no sender unless the operator sets one.**
+  `EMAIL_FROM_NAME` now defaults to empty, and empty means the mail names
+  no sender: the From header is the bare address, subjects carry no brand
+  suffix, and the header subtitle and footer line are left out. A set
+  name is used exactly as before. The welcome mail's copy — a public
+  beta, a free Pro plan, a vendor model, a Homebrew formula that no
+  longer exists and "our support team" — is gone with it.
+
+### Security
+
+- **dnspython 2.9.2 (CVE-2026-128089) is in the image.** The 0.7.0
+  images carry 2.9.1; this release carries the fixed version, and the
+  scheduled scan now rescans the newest release's images rather than the
+  default branch's, so a shipped image's CVEs are found rather than
+  assumed fixed.
+
 ## [0.7.0] - 2026-11-10
 
 The first release of igni server that has ever shipped. It changes an
@@ -224,7 +591,8 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/ignite-ember/igni-server/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/ignite-ember/igni-server/releases/tag/v0.7.0
 # 0.6.0 was prepared and never tagged, so there is no release page to
 # point at: its entry names the commit that carried it.

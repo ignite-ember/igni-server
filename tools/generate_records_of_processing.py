@@ -254,11 +254,14 @@ ACTIVITIES: tuple[Activity, ...] = (
             'org_retention',
             'vm_credentials',
             'person_mcp_approvals',
+            'person_event_owner',
             'platform_vm_caps',
             'org_vm_quotas',
             'app_spaces',
             'platform_space_caps',
             'org_space_quotas',
+            'platform_run_caps',
+            'org_run_quotas',
         ),
         retention=(
             'For the life of the organisation. Commands are the audit log of '

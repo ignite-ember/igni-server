@@ -55,9 +55,48 @@ export interface NodeMetrics {
   preemptions: number | null
 }
 
+/** Who serves a backend: the customer's own (or anything OpenAI-compatible), or a cloud's. */
+export type BackendKind =
+  'openai' | 'azure_openai' | 'vertex_openai' | 'anthropic' | 'bedrock' | 'vertex_anthropic' | 'azure_anthropic'
+
+/** How requests to a backend are authenticated. Each kind offers its own set. */
+export type AuthMethod =
+  | 'none'
+  | 'api_key'
+  | 'ambient'
+  | 'managed_identity'
+  | 'client_secret'
+  | 'impersonate'
+  | 'service_account_key'
+  | 'assume_role'
+  | 'access_keys'
+
+/** A setting an auth method needs — not secret, shown back in the portal. */
+export type AuthSetting = 'client_id' | 'tenant_id' | 'service_account' | 'role_arn' | 'external_id' | 'access_key_id'
+
+/** The API a backend speaks, and so the endpoint its models are served on. */
+export type Wire = 'openai' | 'anthropic'
+
+/** One method a kind offers: the settings it needs (not secret) and where its secret goes. */
+export interface AuthMethodInfo {
+  method: AuthMethod
+  settings: AuthSetting[]
+  /** Settings it takes but does not need, such as a role's external ID. */
+  optional: AuthSetting[]
+  secret: 'api_key' | 'credential' | null
+}
+
+/** A kind and its methods, from the server's own table — the first is its default. */
+export interface BackendKindInfo {
+  kind: BackendKind
+  wire: Wire
+  methods: AuthMethodInfo[]
+}
+
 export interface NodeStatus {
   id: string
   base_url: string
+  kind: BackendKind
   /** Every id this node answers to: the base model, plus any LoRA adapters. */
   models: string[]
   multimodal: boolean
@@ -85,7 +124,6 @@ export interface NodeDrain {
   reason: string | null
 }
 
-
 /** A node an admin added by hand. The api_key is never returned. */
 export interface PinnedNode {
   node_id: string
@@ -95,15 +133,50 @@ export interface PinnedNode {
   multimodal: boolean
   enabled: boolean
   has_api_key: boolean
+  kind: BackendKind
+  region: string | null
+  project: string | null
+  model_ids: Record<string, string>
+  auth: AuthMethod
+  auth_settings: Partial<Record<AuthSetting, string>>
+  /** Whether a credential is stored — never what it is. */
+  has_credential: boolean
+}
+
+/**
+ * A partial edit of a node added here. Absent leaves a field alone; an
+ * empty `api_key` or `credential` clears it, and an absent one keeps the
+ * stored secret, which is never sent back.
+ */
+export interface PinnedNodeUpdate {
+  base_url?: string
+  models?: string[]
+  max_concurrent?: number
+  multimodal?: boolean
+  enabled?: boolean
+  region?: string
+  project?: string
+  model_ids?: Record<string, string>
+  auth?: AuthMethod
+  auth_settings?: Partial<Record<AuthSetting, string>>
+  api_key?: string
+  credential?: string
 }
 
 export interface PinnedNodeInput {
   node_id: string
-  base_url: string
+  base_url?: string
   models: string[]
   api_key?: string
   max_concurrent: number
   multimodal: boolean
+  kind?: BackendKind
+  region?: string
+  project?: string
+  model_ids?: Record<string, string>
+  auth?: AuthMethod
+  auth_settings?: Partial<Record<AuthSetting, string>>
+  credential?: string
 }
 
 /** An address to ask what it serves, before adding it as a node. */
@@ -147,6 +220,12 @@ export interface InferenceStatus {
 /** GET /portal/inference/models: every model id the nodes serve, for choosing one. */
 export interface AvailableModels {
   models: string[]
+  /**
+   * The ones served on /v1/chat/completions: what a group's model can route
+   * to, since only a chat-completions request may name no model. Absent
+   * from an older server.
+   */
+  chat_completions?: string[]
 }
 
 export interface OrgSummary {
@@ -235,12 +314,15 @@ export interface LicenceWarning {
 /**
  * What everybody signed in is told (`GET /portal/licence/notice`): the
  * banner, and whose licence this is. `customer` and `licence_id` are
- * null with no verified licence; older servers leave them out.
+ * null with no verified licence; older servers leave them out. `clock`
+ * is set while the system clock is behind a time the deployment has
+ * already seen, at which the licence is then evaluated.
  */
 export interface LicenceNotice {
   warnings: LicenceWarning[]
   customer?: string | null
   licence_id?: string | null
+  clock?: string | null
 }
 
 /** One module's standing under the installed licence (`ModuleStatus`). */
@@ -269,12 +351,15 @@ export interface LicenceOverview {
   customer: string | null
   kind: LicenceKind | null
   issued: string | null
+  /** Set while the system clock is behind a time the deployment has already seen. */
+  clock?: string | null
   modules: LicenceModuleStatus[]
 }
 
 // ─── Registered clients ─────────────────────────────────────────────
 
-export type RegisteredClientKind = 'service' | 'app'
+/** `platform`: Fleet's gateway and node agents, approved by a super admin like a service. */
+export type RegisteredClientKind = 'service' | 'app' | 'platform'
 export type RegisteredClientState = 'pending' | 'approved' | 'revoked'
 
 /**
@@ -586,10 +671,20 @@ export interface OrgGroup {
    * people usually mean when they copy a group.
    */
   is_default: boolean
+  /**
+   * Where igni runs for this group's people: on their computers, in
+   * their cloud VM, or either, as each person chooses in the desktop
+   * app. Optional because a server older than the field leaves it out,
+   * and that means `local_and_cloud` — what every group did before.
+   */
+  mode?: GroupMode
   created_by_user_id: string
   created_at: string
   updated_at: string
 }
+
+/** Where igni runs for a group's people (`org_groups.mode`). */
+export type GroupMode = 'local' | 'cloud' | 'local_and_cloud'
 
 export interface OrgGroupDetail extends OrgGroup {
   member_count: number
@@ -744,6 +839,10 @@ export interface VmProfileSettings {
    * has its memory, snapshots, volume and keys erased. Null: never.
    */
   erase_after_idle_days?: number | null
+  /** The volume a new VM of this profile gets, in GiB. Absent: the platform's standard. */
+  volume_gib?: number
+  /** How far an org admin may grow one VM's volume, in GiB. Absent: the platform's standard. */
+  volume_max_gib?: number
   /**
    * Whether a VM with the profile may reach the internet. False: only what
    * its node allows. A security grant; a node that may not grant it
@@ -777,6 +876,39 @@ export interface OrgVmQuota {
   org_id: string
   awake_vm_seconds_per_month: number | null
   enforced: boolean
+  updated_at: string | null
+}
+
+/** The four limits on one agent turn; null leaves a value to the level above. */
+export interface RunLimitsValues {
+  max_tool_calls: number | null
+  max_turn_seconds: number | null
+  /** 0 is no ceiling. */
+  max_turn_tokens: number | null
+  detect_loops: boolean | null
+}
+
+/** The limits a turn runs under, every value decided. */
+export interface EffectiveRunLimits {
+  max_tool_calls: number
+  max_turn_seconds: number
+  max_turn_tokens: number
+  detect_loops: boolean
+}
+
+/** GET /portal/run-caps. */
+export interface PlatformRunCaps extends RunLimitsValues {
+  effective: EffectiveRunLimits
+  updated_by: string | null
+  updated_at: string | null
+}
+
+/** GET /portal/orgs/{org_id}/run-quota. */
+export interface OrgRunQuota extends RunLimitsValues {
+  org_id: string
+  caps: PlatformRunCaps
+  effective: EffectiveRunLimits
+  updated_by: string | null
   updated_at: string | null
 }
 

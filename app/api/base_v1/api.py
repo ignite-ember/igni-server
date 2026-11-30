@@ -5,6 +5,7 @@ from .endpoints.client import (
     auth_exchange,
     auth_methods,
     chat,
+    messages,
     nodes,
     notifications,
     oauth,
@@ -13,6 +14,7 @@ from .endpoints.client import (
 from .endpoints.cloud import (
     app_vm_profile as cloud_app_vm_profile,
     mcp_approvals as cloud_mcp_approvals,
+    my_cloud as cloud_my_cloud,
     my_events as cloud_my_events,
     spaces as cloud_spaces,
     vm_commands as cloud_vm_commands,
@@ -28,9 +30,11 @@ from .endpoints.identity import (
     token as identity_token,
 )
 from .endpoints.platform import (
+    licence_clock as platform_licence_clock,
     producer_events as platform_producer_events,
     producer_exports as platform_producer_exports,
     producers as platform_producers,
+    sign_ins_wanted as platform_sign_ins_wanted,
     vm_commands as platform_vm_commands,
     vm_credentials as platform_vm_credentials,
     vm_resets as platform_vm_resets,
@@ -56,6 +60,7 @@ from .endpoints.portal import (
     producer_exports as portal_producer_exports,
     producer_volumes,
     retention as portal_retention,
+    run_limits,
     space_limits,
     subject_access,
     super_admins,
@@ -78,6 +83,7 @@ router.include_router(auth_methods.router, tags=['Authentication'])
 router.include_router(auth_exchange.router, tags=['Authentication'])
 router.include_router(oauth.router, tags=['Authentication - OAuth'])
 router.include_router(chat.router, tags=['Chat'])
+router.include_router(messages.router, tags=['Chat'])
 # igni as the identity provider for its own services: registration, the
 # token endpoint, and the directory a service reads with its token. The
 # discovery documents are at the root, in `app.main`. See
@@ -114,6 +120,7 @@ portal_router.include_router(portal_vm_profiles.router, tags=['Portal - VM profi
 portal_router.include_router(portal_vm_credentials.router, tags=['Portal - VM credentials'])
 portal_router.include_router(portal_api_keys.router, tags=['Portal - API keys'])
 portal_router.include_router(space_limits.router, tags=['Portal - Spaces'])
+portal_router.include_router(run_limits.router, tags=['Portal - Run limits'])
 portal_router.include_router(producer_volumes.router, tags=['Portal - VM profiles'])
 portal_router.include_router(portal_retention.router, tags=['Portal - Retention'])
 portal_router.include_router(portal_producer_exports.router, tags=['Portal - Retention'])
@@ -147,6 +154,8 @@ platform_router.include_router(platform_producers.router, tags=['Platform - Prod
 platform_router.include_router(platform_producer_exports.router, tags=['Platform - Retention'])
 platform_router.include_router(platform_vm_credentials.router, tags=['Platform - VM credentials'])
 platform_router.include_router(platform_vm_resets.router, tags=['Platform - VM resets'])
+platform_router.include_router(platform_sign_ins_wanted.router, tags=['Platform - VM credentials'])
+platform_router.include_router(platform_licence_clock.router, tags=['Platform - Licence'])
 router.include_router(platform_router)
 
 # Commands in producers' VMs, asked for by producers, org admins and the
@@ -156,6 +165,9 @@ router.include_router(cloud_vm_commands.router, tags=['VM commands'])
 router.include_router(cloud_mcp_approvals.router, tags=['MCP approvals'])
 # A person's own events, fetched by igni on their desktop (§15).
 router.include_router(cloud_my_events.router, tags=['Events'])
+# Whether a person has a cloud igni to use from the desktop, and who pulls
+# their events (igni-core docs/design/local-cloud-switch.md §2.1, §7).
+router.include_router(cloud_my_cloud.router, tags=['Cloud'])
 # An app's spaces: a producer per end user of the app (§17).
 router.include_router(cloud_spaces.router, tags=['Spaces'])
 # An app asking for its VM's profile, and reading what it has (§12.3).

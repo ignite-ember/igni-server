@@ -165,6 +165,14 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
             "Which admin set an organisation's limits on apps' spaces. The same "
             'change is in your own audit activity above.'
         ),
+        'platform_run_caps.updated_by_user_id': ColumnClassification.withheld(
+            "Which super admin set the platform's caps on an agent's turn. The same "
+            'change is in your own audit activity above.'
+        ),
+        'org_run_quotas.updated_by_user_id': ColumnClassification.withheld(
+            "Which admin set an organisation's limits on an agent's turn. The same "
+            'change is in your own audit activity above.'
+        ),
         # An app's own name for one of its users (a space, §17). It names
         # somebody of the app's, never an igni account, so no export about
         # an igni person reaches it: the app answers for its users.
@@ -287,6 +295,11 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
         'person_mcp_approvals.server_name': INCLUDED,
         'person_mcp_approvals.source': INCLUDED,
         'person_mcp_approvals.approved_at': INCLUDED,
+        # Which side — their computer or their cloud VM — they chose to
+        # receive their service events, and when.
+        'person_event_owner.user_id': INCLUDED,
+        'person_event_owner.owner': INCLUDED,
+        'person_event_owner.updated_at': INCLUDED,
         # Events services asked to deliver to an extension for them: which
         # extension, what happened, and whether it reached them.
         'producer_events.producer_kind': INCLUDED,
@@ -329,6 +342,7 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
         'producer_feed.producer_kind': INCLUDED,
         'producer_feed.producer_id': INCLUDED,
         'producer_feed.active': INCLUDED,
+        'producer_feed.inactive_reason': INCLUDED,
         'producer_feed.changed_at': INCLUDED,
         'producer_feed.removed': INCLUDED,
         'producer_feed.removed_at': INCLUDED,

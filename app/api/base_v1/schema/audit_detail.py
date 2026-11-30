@@ -8,7 +8,7 @@ small, deliberate facts.
 
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.base_v1.schema.producer_events import NotHandledEvent
 
@@ -98,6 +98,27 @@ class VmProfileAssignedAudit(BaseModel):
     vm_profile_id: str | None
 
 
+class Change(BaseModel):
+    """A setting's value before and after, as `{"from": …, "to": …}`."""
+
+    model_config = ConfigDict(serialize_by_alias=True, populate_by_name=True)
+
+    was: str = Field(alias='from')
+    now: str = Field(alias='to')
+
+
+class GroupModeChangedAudit(BaseModel):
+    """Where igni runs for a group's people, changed (`local`, `cloud`, `local_and_cloud`)."""
+
+    mode: Change
+
+
+class EventsOwnerSetAudit(BaseModel):
+    """Which side pulls a person's service events: their desktop (`local`) or their cloud VM (`cloud`)."""
+
+    events_owner: Change
+
+
 class VmProfileDecisionAudit(BaseModel):
     subject: str
     state: str
@@ -119,6 +140,13 @@ class VmProfileAskedAudit(BaseModel):
 
 class TokenGrantAudit(BaseModel):
     grant: Literal['api_key'] = 'api_key'
+
+
+class VmSignInAudit(BaseModel):
+    """A person's VM signed in: by the person, or for a scheduled task (`occasion`)."""
+
+    grant: Literal['vm_sign_in'] = 'vm_sign_in'
+    occasion: str | None = None
 
 
 class ItemDeliveredAudit(BaseModel):

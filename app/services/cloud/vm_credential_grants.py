@@ -3,6 +3,19 @@
 Every exchange rotates the credential; a lost reply may be retried once
 within 60 seconds; anything else rotated-away presented again revokes
 the family (`app.services.cloud.vm_credentials`, `docs/service-identity.md` §16).
+
+A sign-in may name its `occasion`: `scheduled_task` is the gateway
+binding the VM with the person's live session because a scheduled task
+needs it. It never undoes a revocation somebody chose — an admin's, the
+person's own, or reuse — which only the person's own sign-in does. An
+exchange may name its `use`: a person's family moves its 90-day idle
+clock only for a client or a successful scheduled run, never for a bare
+renewal (`use=none`); one that names none counts, as it always did.
+
+A person whose group runs igni only on their computers is refused both —
+`invalid_grant` with `reason: group_local_only` — so a VM somehow still
+awake cannot renew (igni-core `docs/design/local-cloud-switch.md` §6.3).
+The family is not revoked: moving the group back lets the VM renew again.
 """
 
 from __future__ import annotations
@@ -10,15 +23,22 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import logging
 
+from app.db.sql.cloud_standing import CloudStandingDB
+from app.db.sql.models.org_group import LOCAL
+from app.db.sql.models.producer_feed import GROUP_LOCAL_ONLY
 from app.db.sql.models.vm_credential import IDLE
 from app.db.sql.organizations import OrganizationDB
 from app.db.sql.vm_credentials import Rotation, VmCredentialsDB
 from app.security.producer import ProducerRef
 from app.services.auth.jwt_service import JWTService, PERSON
+from app.services.cloud.scheduled_sign_ins import ScheduledSignIns
 from app.services.cloud.vm_credential_records import VmCredentialRecord
 from app.services.cloud.vm_credential_string import VmCredentialString
+from app.services.cloud.vm_credential_uses import VmCredentialUse
 from app.services.cloud.vm_credentials import VmCredentials
 from app.services.cloud.vm_holders import TOKEN_LIFETIME, VmHolders
+from app.services.cloud.vm_sign_in_occasions import VmSignInOccasion
+from app.services.cloud.vm_sign_in_results import VmSignInResult
 from app.services.identity.errors import OAuthError
 from app.services.identity.people_in_organisations import PeopleInOrganisations
 from app.services.identity.token_requests import IssuedTokens, TokenRequest
@@ -42,6 +62,8 @@ class VmCredentialGrants:
         holders: VmHolders | None = None,
         people: PeopleInOrganisations | None = None,
         tokens: JWTService | None = None,
+        standing: CloudStandingDB | None = None,
+        sign_ins: ScheduledSignIns | None = None,
     ) -> None:
         self._credentials = credentials or VmCredentials()
         self._db = db or VmCredentialsDB()
@@ -49,18 +71,21 @@ class VmCredentialGrants:
         self._holders = holders or VmHolders()
         self._people = people or PeopleInOrganisations()
         self._tokens = tokens or JWTService()
+        self._standing = standing or CloudStandingDB()
+        self._sign_ins = sign_ins or ScheduledSignIns()
 
     async def grant(self, request: TokenRequest) -> IssuedTokens:
         if request.grant_type == VM_SIGN_IN:
-            return await self._sign_in(request)
+            return (await self.sign_in(request)).issued
         return await self._exchange(request)
 
-    async def _sign_in(self, request: TokenRequest) -> IssuedTokens:
+    async def sign_in(self, request: TokenRequest) -> VmSignInResult:
         """The person's own sign-in — their igni session — exchanged for their VM's credential.
 
         Only a session: a platform, service or app token is not one, so no
         platform client can obtain a person's credential this way.
         """
+        occasion = VmSignInOccasion.of(request.occasion)
         claims = self._tokens.decode_token(request.subject_token or '')
         if not claims.user_id:
             raise OAuthError.invalid_grant("subject_token must be the person's igni session")
@@ -73,12 +98,24 @@ class VmCredentialGrants:
         if claims.org_id and org_id != claims.org_id:
             raise OAuthError.invalid_target('this session is pinned to a different organisation')
         await self._people.check(claims.user_id, org_id, issued_at=claims.issued_at)
+        await self._cloud_allowed(org_id, claims.user_id)
+        if occasion is not None:
+            latest = await self._db.latest(org_id, PERSON, claims.user_id)
+            occasion.allow_after(latest.revoked_reason if latest is not None else None)
         issued = await self._credentials.issue(
             org_id, ProducerRef(kind=PERSON, id=claims.user_id), by_kind=PERSON, by_id=claims.user_id, for_pickup=False
         )
-        return await self._tokens_for(org_id, issued.record, vm_credential=issued.vm_credential)
+        await self._sign_ins.withdraw(org_id, claims.user_id)
+        return VmSignInResult(
+            issued=await self._tokens_for(org_id, issued.record, vm_credential=issued.vm_credential),
+            user_id=claims.user_id,
+            org_id=org_id,
+            credential_id=issued.record.credential_id,
+            occasion=occasion,
+        )
 
     async def _exchange(self, request: TokenRequest) -> IssuedTokens:
+        use = VmCredentialUse.of(request.use)
         presented = VmCredentialString.parse(request.vm_credential or '')
         if await self._organizations.get_by_id(presented.org_id) is None:
             raise OAuthError.invalid_grant('this VM credential is not valid')
@@ -91,10 +128,13 @@ class VmCredentialGrants:
             await self._db.revoke(org_id, row.id, reason=IDLE, by_id=None)
             raise OAuthError.invalid_grant('this VM credential expired after 90 days unused')
         await self._still_allowed(org_id, credential)
-        successor = await self._rotate(org_id, presented)
+        if credential.producer.kind == PERSON:
+            await self._cloud_allowed(org_id, credential.producer.id)
+        counts = use is None or use.counts or credential.producer.kind != PERSON
+        successor = await self._rotate(org_id, presented, counts_as_use=counts)
         return await self._tokens_for(org_id, credential, vm_credential=successor.render())
 
-    async def _rotate(self, org_id: str, presented: VmCredentialString) -> VmCredentialString:
+    async def _rotate(self, org_id: str, presented: VmCredentialString, *, counts_as_use: bool) -> VmCredentialString:
         """The presented credential's successor, now the only one that works — or refused, as reuse or unknown."""
         successors = presented.successors()
         outcome = await self._db.rotate(
@@ -103,6 +143,7 @@ class VmCredentialGrants:
             generation=presented.generation,
             presented_hash=presented.secret_hash,
             successor_hashes=[candidate.secret_hash for candidate in successors],
+            counts_as_use=counts_as_use,
         )
         if outcome == Rotation.ROTATED:
             return successors[0]
@@ -124,6 +165,16 @@ class VmCredentialGrants:
         except OAuthError:
             await self._db.revoke(org_id, credential.credential_id, reason=holder.gone, by_id=None)
             raise
+
+    async def _cloud_allowed(self, org_id: str, user_id: str) -> None:
+        """Refuse a person whose group runs igni only on their computers; nothing is revoked."""
+        standing = (await self._standing.standing(org_id, [user_id]))[user_id]
+        if standing.mode == LOCAL:
+            # The token first, then the sentence: the gateway and igni-client
+            # read the description's first word as the stable reason.
+            raise OAuthError.invalid_grant(
+                f"{GROUP_LOCAL_ONLY}: this person's group runs igni only on their computers", reason=GROUP_LOCAL_ONLY
+            )
 
     async def _tokens_for(self, org_id: str, credential: VmCredentialRecord, *, vm_credential: str) -> IssuedTokens:
         token = await self._holders.of(credential.producer.kind).token(org_id, credential.producer.id)

@@ -38,14 +38,11 @@ import pytest
 from app.api.base_v1.endpoints.client.openai_errors import openai_error
 from app.api.base_v1.schema.openai_error import OpenAIErrorBody
 from app.config import settings
+from app.services.ai.backend import BackendLease
 from app.services.ai.backend_provider import BackendConfigError
 from app.services.ai.chat.errors import UpstreamRefusal
 from app.services.ai.chat.services import chat_services, ChatServices
-from app.services.ai.schemas import (
-    BackendLease,
-    ModelNotAvailableError,
-    NoBackendAvailableError,
-)
+from app.services.ai.schemas import ModelNotAvailableError, NoBackendAvailableError
 from app.services.ai.upstream import RetryPolicy, UpstreamError, UpstreamFailure, UpstreamStale, UpstreamUnreadable
 from tests.chat_proxy import completions, context, drain, NO_BACKOFF, on_transport, SpyPool, streamer
 from tests.conftest import auth_header, create_org, create_user, make_token
@@ -412,6 +409,21 @@ class TestTheNonStreamingPathRetriesABadAnswer:
 
         assert answer.id == 'done'
         assert len(pool.acquired) == 2, pool.acquired
+
+    @pytest.mark.parametrize('finish_reason', ['length', 'content_filter'])
+    async def test_a_200_the_provider_ended_without_a_message_stops_on_the_first_node(self, finish_reason):
+        """Vertex's Gemini ends some answers with no `message`: out of tokens,
+        or its text withheld. That is the answer, and billed; another node
+        would only be billed for the same ending, so it is not asked."""
+        pool = SpyPool()
+        ended = json.dumps({'id': 'ended', 'choices': [{'index': 0, 'finish_reason': finish_reason}]})
+        upstream = _scripted((200, ended), (200, json.dumps(_COMPLETION)))
+
+        answer = await completions(upstream).complete(context(pool))
+
+        assert (answer.id, answer.choices[0].finish_reason) == ('ended', finish_reason)
+        assert answer.choices[0].message.content == ''
+        assert len(pool.acquired) == 1, pool.acquired
 
     async def test_a_200_with_no_completion_anywhere_is_a_502_that_says_so(self):
         broken = json.dumps({'id': 'half', 'choices': [{'index': 0}]})
