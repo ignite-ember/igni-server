@@ -26,10 +26,10 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from enum import StrEnum
-import math
 
 from pydantic import BaseModel, ConfigDict
 
+from .dates import Dates
 from .format import LicenceKind, LicencePayload, Module
 
 #: How long a lapsed commercial licence keeps everything working (product catalogue, "Expiry").
@@ -85,6 +85,8 @@ class Reason(StrEnum):
     EXPIRING = 'expiring'
     LAPSED = 'lapsed'
     READ_ONLY = 'read_only'
+    #: The band is over and its grace month is spent: new commitments are refused.
+    BAND_EXCEEDED = 'band_exceeded'
 
 
 class LicenceReading(BaseModel):
@@ -107,7 +109,17 @@ class ModuleStatus(BaseModel):
     licence_id: str | None = None
     customer: str | None = None
     kind: LicenceKind | None = None
+    #: The band of people the licence covers, in whichever format it is in. None: no band.
     users: int | None = None
+    #: How many app and space VMs may exist at a time (Fleet). None: no cap.
+    app_vms: int | None = None
+    #: The grace month past the band, in days. None: the licence carries none.
+    grace_days: int | None = None
+    #: Whether the band binds. Format 1's band is reported and never enforced.
+    band_enforced: bool = False
+    #: When the licence's term began: the licence's `issued`. The people counted against a
+    #: band are the ones active since then. None: there is no licence.
+    issued: datetime | None = None
     expires: datetime | None = None
     read_only_from: datetime | None = None
     #: Whole days until the next change of state, rounded up; None when nothing is coming.
@@ -161,7 +173,11 @@ class LicenceStatus:
             licence_id=payload.licence_id,
             customer=payload.customer,
             kind=payload.kind,
-            users=entitlement.users,
+            users=payload.band(module),
+            app_vms=payload.app_cap(module),
+            grace_days=payload.grace_days(module),
+            band_enforced=payload.band_enforced(),
+            issued=payload.issued,
             expires=expires,
             read_only_from=read_only_from if payload.kind is LicenceKind.COMMERCIAL else expires,
         )
@@ -243,19 +259,3 @@ class LicenceStatus:
             message=f'{module.display_name[0].upper()}{module.display_name[1:]} is not licensed on this deployment. '
             f'{sentences.get(reason, "")}'.strip(),
         )
-
-
-class Dates:
-    """How dates and day counts read in a message."""
-
-    @staticmethod
-    def long(moment: datetime) -> str:
-        return f'{moment.day} {moment:%B %Y}'
-
-    @staticmethod
-    def days_until(moment: datetime, *, now: datetime) -> int:
-        return max(0, math.ceil((moment - now) / timedelta(days=1)))
-
-    @staticmethod
-    def in_days(days: int) -> str:
-        return 'in 1 day' if days == 1 else f'in {days} days'

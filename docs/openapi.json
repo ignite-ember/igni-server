@@ -6109,6 +6109,22 @@
       "ModuleStatus": {
         "description": "One module's standing under the installed licence, at one moment.",
         "properties": {
+          "app_vms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Vms"
+          },
+          "band_enforced": {
+            "default": false,
+            "title": "Band Enforced",
+            "type": "boolean"
+          },
           "customer": {
             "anyOf": [
               {
@@ -6142,6 +6158,29 @@
               }
             ],
             "title": "Expires"
+          },
+          "grace_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grace Days"
+          },
+          "issued": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued"
           },
           "kind": {
             "anyOf": [
@@ -9850,7 +9889,8 @@
           "evaluation_expired",
           "expiring",
           "lapsed",
-          "read_only"
+          "read_only",
+          "band_exceeded"
         ],
         "title": "Reason",
         "type": "string"

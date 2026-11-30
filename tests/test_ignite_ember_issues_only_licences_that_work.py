@@ -64,6 +64,102 @@ def test_a_licence_that_would_not_work_is_refused(tmp_path: Path, modules: tuple
     assert not out.exists()
 
 
+# ── Format 2 ───────────────────────────────────────────────────────────
+#
+# In format 2 the band is named `people`, it binds, and Fleet may carry its
+# own cap on app and space VMs and its own grace month.
+
+
+def _issue2(out: Path, *modules: str, extra: tuple[str, ...] = ()) -> int:
+    argv = ['issue', '--key-file', KEY, '--key-id', 'igni-test-1', '--licence-id', 'IE-T-2', '--customer', 'Example']
+    argv += ['--issued', '2026-10-29', '--expires', '2027-10-29', '--out', str(out), '--format', '2', *extra]
+    for module in modules:
+        argv += ['--module', module]
+    return main(argv)
+
+
+def test_a_format_two_licence_names_its_band_people_and_binds(tmp_path: Path) -> None:
+    out = tmp_path / 'l.json'
+
+    assert (
+        _issue2(
+            out,
+            'codeindex=people:100',
+            'artifacts=people:50@2026-10-29',
+            'fleet=people:100,app_vms:200,grace:60',
+            'factory',
+            'autopilot=people:50',
+        )
+        == 0
+    )
+
+    licence = verifier().verify(out.read_bytes())
+    assert licence.format == 2
+    assert licence.band_enforced()
+    assert {module: e.people for module, e in licence.modules.items()} == {
+        Module.CODEINDEX: 100,
+        Module.ARTIFACTS: 50,
+        Module.FLEET: 100,
+        Module.FACTORY: None,
+        Module.AUTOPILOT: 50,
+    }
+    assert licence.app_cap(Module.FLEET) == 200
+    assert licence.grace_days(Module.FLEET) == 60
+    assert licence.grace_days(Module.CODEINDEX) == 30  # 30 when it says nothing
+    # The factory is flat: it names no band at all.
+    assert not licence.modules[Module.FACTORY].names('people')
+    # The band is enforced, so the status says so.
+    status = LicenceStatus.of(LicenceReading(payload=licence), Module.CODEINDEX, now=EXPIRES)
+    assert status.band_enforced is True
+
+
+def test_a_format_two_licence_may_uncap_its_band(tmp_path: Path) -> None:
+    out = tmp_path / 'l.json'
+
+    assert _issue2(out, 'codeindex=people:null') == 0
+
+    licence = verifier().verify(out.read_bytes())
+    assert licence.modules[Module.CODEINDEX].people is None
+    assert licence.band(Module.CODEINDEX) is None
+    assert licence.modules[Module.CODEINDEX].names('people')  # named, and null
+
+
+@pytest.mark.parametrize(
+    'modules',
+    [
+        ('codeindex=people:60',),  # 60 is not a band
+        ('codeindex',),  # a banded module with no band
+        ('factory=people:50',),  # a band on the factory
+        ('codeindex=people:50,app_vms:10',),  # app_vms is Fleet's alone
+        ('codeindex=people:50,grace:30',),  # grace is Fleet's alone
+        ('fleet=people:100,grace:181',),  # a grace outside 0 to 180
+        ('fleet=people:100,grace:null',),  # grace is a number of days
+        ('codeindex=users:100',),  # format 1's name in a format-2 licence
+        ('codeindex=100',),  # format 1's syntax in a format-2 licence
+        ('codeindex=people:100,people:200',),  # the band named twice
+        ('codeindex=people:100,band:50',),  # a field that is not one
+    ],
+)
+def test_a_format_two_licence_that_would_not_work_is_refused(tmp_path: Path, modules: tuple[str, ...]) -> None:
+    out = tmp_path / 'l.json'
+
+    assert _issue2(out, *modules) == 2
+    assert not out.exists()
+
+
+def test_without_a_format_the_tool_writes_format_one(tmp_path: Path) -> None:
+    """Nothing changes for a customer who has not asked for the new shape."""
+    out = tmp_path / 'l.json'
+
+    assert _issue(out, 'codeindex=100') == 0
+
+    licence = verifier().verify(out.read_bytes())
+    assert licence.format == 1
+    assert licence.band_enforced() is False
+    assert licence.modules[Module.CODEINDEX].users == 100
+    assert licence.band(Module.CODEINDEX) == 100
+
+
 def test_the_signing_key_never_goes_into_a_repository(tmp_path: Path) -> None:
     (tmp_path / 'repo' / '.git').mkdir(parents=True)
 

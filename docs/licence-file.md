@@ -8,6 +8,16 @@ module's tests).
 
 Ignite Ember is the company. igni is the software.
 
+**Status.** Format 2 — the format below — is implemented in the four
+licence crates: they read it, they model the band and its grace month, and
+each module reports the band it is on, whether that band binds, and how long
+the grace month it carries is. The refusal is wired as well: a module over
+its band, whose grace month is spent, refuses a newcomer with a `403` that
+names the band, and a person the deployment has already counted keeps
+working (see "The band" and "Known limits"). The order is still: implement,
+then issue. Nothing is issued in format 2 before the release that reads it is
+in the customer's hands.
+
 ## What it does, and where
 
 A licence is one small JSON file, signed by Ignite Ember with Ed25519. The
@@ -64,30 +74,65 @@ payload:
 
 ```json
 {
-  "format": 1,
+  "format": 2,
   "licence_id": "IE-2026-0042",
   "kind": "commercial",
   "customer": "Example Bank N.V.",
   "issued": "2026-10-29T00:00:00Z",
   "modules": {
-    "codeindex": {"users": 100, "expires": "2027-10-29T00:00:00Z"},
-    "artifacts": {"users": 50, "expires": "2027-10-29T00:00:00Z"},
-    "factory":   {"users": null, "expires": "2027-10-29T00:00:00Z"},
-    "autopilot": {"users": 50, "expires": "2027-10-29T00:00:00Z"}
+    "codeindex": {"people": 100, "expires": "2027-10-29T00:00:00Z"},
+    "artifacts": {"people": 50, "expires": "2027-10-29T00:00:00Z"},
+    "fleet":     {"people": 100, "app_vms": 100, "grace_days": 30, "expires": "2027-10-29T00:00:00Z"},
+    "factory":   {"expires": "2027-10-29T00:00:00Z"},
+    "autopilot": {"people": 50, "expires": "2027-10-29T00:00:00Z"}
   }
 }
 ```
 
 | Field | Rule |
 |---|---|
+| `format` | `1` or `2`. `2` is the shape above. `1` is the shape before it, and it is still read — see "Two formats" |
 | `kind` | `commercial` (paid, pilot and partner licences) or `evaluation` |
 | `modules` | `codeindex`, `artifacts`, `fleet`, `factory`, `autopilot`. Each module has its own term, because each is sold separately |
-| `users` | The band: 50, 100, 200, 500, 1,000, then any multiple of 1,000. An evaluation is for at most 25. The factory has none: it is flat, for any number of models |
+| `people` | The band of **actives**: the people who actually did something in the module during the term. A band: 50, 100, 200, 500, 1,000, then any multiple of 1,000. An evaluation is for at most 25. `null` is no cap — the unlimited tier. The factory is not sold by people and must not name it. In format 2 `users` is not a field at all, and a module that names it is malformed |
+| `app_vms` | Fleet only: how many app and space VMs may exist at a time. Absent means the same number as `people`. `null` is no cap. Another module that names it is malformed |
+| `grace_days` | How long the module keeps working past the band before new commitments stop. 0 to 180. **30 when absent** |
 | `expires` | UTC. The module lapses at that moment. The issuing tool sets 00:00 UTC on the expiry date |
 | Autopilot | Needs the factory in the same licence. The issuing tool refuses one without it, and a module reading one treats Autopilot as unlicensed |
 
 A file that fails any rule is not a licence (`malformed`), even when it is
 signed.
+
+### Two formats
+
+Format 1 is the shape from before the band bound anything:
+
+```json
+"codeindex": {"users": 100, "expires": "2027-10-29T00:00:00Z"}
+```
+
+A format-1 file is read exactly as it always was: `users` is the band the
+module covers, and **it is not enforced** — a module over it keeps working,
+warns and records the overage, and the band is settled at renewal. For
+Fleet, `users` is also the cap on app and space VMs at a time, and that cap
+**is** enforced, as it is today. So a deployment that has not been upgraded
+behaves exactly as it behaves now.
+
+Format 2 is the shape above, and it changes two things: the band is named
+`people` and **it is enforced** (see "The band"), and Fleet carries its cap
+on app and space VMs separately, in `app_vms`.
+
+**A release that does not understand the format it is given treats the
+modules in it as unlicensed**, because it cannot know what it is being asked
+to enforce. So the order is always the same: upgrade the release first, then
+install the licence that needs the new shape. A release that understands
+format 2 still reads format 1, so the licence that is already installed
+keeps working across the upgrade, and nothing restarts for either.
+
+The golden file gains a format-2 twin (`golden-format2.licence.json`) in
+the same change as the implementation, copied into each module's tests
+alongside the format-1 one. The format-1 golden file does not change: it
+is what a deployment that has not been upgraded is still running.
 
 ## Keys
 
@@ -144,8 +189,9 @@ once a minute and re-verifies it when it has changed. Nothing restarts.
 
 *Deployment → Licence* in the sidebar, for super admins only. It shows
 who the licence is for, its ID, its kind and issue date, the file's path,
-and one row per paid module: its state, expiry, band (users) and the
-sentence the modules show people.
+and one row per paid module: its state, expiry, band (people) and the
+sentence the modules show people. While a module is over its band the row
+also shows the count against it and the grace deadline.
 
 To install, choose the `.json` file Ignite Ember sent, or paste it. The
 file's contents are put in the box, so what is about to be sent is on the
@@ -198,6 +244,15 @@ evaluation:  valid ──(expires)──▶ read_only ──(+30 days)──▶ 
 Autopilot is never better off than the factory. If the factory lapses,
 Autopilot follows it.
 
+**The term is one axis; the band is another.** The sequence above is about
+the module's term — whether it has a licence at all. The band is about how
+much work the licence covers, and it never moves a module's term: a module
+in `valid` that is over its band keeps running through its grace month, and
+a module whose term has ended goes to `grace` and then `read_only` whether
+or not it was ever over its band. The two graces are different lengths and
+different things — the term's grace is 90 days (30 for an evaluation), the
+band's grace month is 30 by default and is carried in the licence.
+
 `read_only` is where a paid module ends. Data is never deleted and exports
 never stop, so a customer can always leave
 ([EXIT_TEST_RUNBOOK.md](EXIT_TEST_RUNBOOK.md), scenario A).
@@ -225,6 +280,11 @@ A refused HTTP request gets `403` with
 `4403`. A new route that changes something is a write unless its module's
 policy says otherwise, so it is refused in read-only until somebody decides
 it should not be.
+
+A person call may also be refused for the band while the module is in
+`valid` or `grace` — a read as well as a write, in the modules whose
+trigger is any person call. The state says whether the module may work at
+all; the band says how many people it may take on (see "The band").
 
 ### CodeIndex
 
@@ -254,6 +314,36 @@ enforced (`App::wake` and the pre-wake path).
 In read-only, events and commands wait at igni server, as they do when no
 node has room. Nothing is lost.
 
+Fleet carries two numbers, and they are different kinds of thing.
+
+| Number | What it caps | Enforced where |
+|---|---|---|
+| `people` | The band of actives (see "The band") | The gateway, when a person who has not been counted starts a run |
+| `app_vms` | How many app and space VMs may exist at a time | The gateway, when a VM is claimed (`App::wake` and the pre-wake path) |
+
+`app_vms` defaults to `people` — as many app agents at a time as people at a
+time. It is set apart only when a contract says so, because the two are
+different questions: `people` is how many of the customer's own staff use
+Fleet, and `app_vms` is how much machinery the customer's apps may run at
+once.
+
+**There is no count of spaces anywhere in the licence.** A customer may
+declare as many spaces as they wish, for as many apps as they wish; the
+only limit on a space is the concurrent one above, and a space's activity
+never counts towards anybody's band. igni server's own space caps (per
+app, per organisation) are the deployment administrator's settings and are
+not part of the licence.
+
+Two refusals, both on a write, both `403`:
+
+* **Over `app_vms`:** *Fleet's licence includes N apps and spaces at a time;
+  remove one to start another.* A removed row holds no place, and the VMs
+  already running keep theirs.
+* **Over `people`:** the person who would be a new active is refused, with
+  the band named.
+
+Neither is an outage. Running VMs are not stopped, and nothing is deleted.
+
 ### Factory and Autopilot
 
 Their entitlements are in the licence and shown on the portal, and the
@@ -266,10 +356,11 @@ carry no licence.
 | Where | What |
 |---|---|
 | Portal | A banner on every page for everybody signed in (`GET /v1/portal/licence/notice`), one sentence per module that is expiring, lapsed, read-only or whose file does not verify, and one while the system clock is behind a time the deployment has already seen ("The clock"). Nothing on a deployment with no paid module. A super admin sees the whole licence on the *Licence* page (`GET /v1/portal/licence`) |
-| Module responses | `igni-licence: grace; days-left=60` (or `valid; days-left=12`, `read_only`) on every response while there is something to say, for clients to show |
-| Module status | `GET /v1/licence` on each Python module: the module's status and its band |
-| Audit trail | Once a UTC day while any module needs attention, a `licence:daily` event in the deployment's own trail, with each module's state |
-| Logs and metrics | A warning once a day in each module's log. The gateway exports `igni_gateway_licence_state{state}`, `licence_people`, `licence_band` and `wakes_refused_total{why="licence"}` |
+| Portal, over the band | One sentence per module over its band, in words: *this licence covers 100 people; the deployment has 128* — and the grace deadline, and how long is left of it. The band is never a number without the count beside it |
+| Module responses | `igni-licence: grace; days-left=60` (or `valid; days-left=12`, `read_only`) on every response while there is something to say, for clients to show. While a module is over its band: `igni-licence-band: people; count=128; band=100; grace-ends=2026-12-11` |
+| Module status | `GET /v1/licence` on each Python module: the module's status and its band — and, while it is over, the count against the band and the grace deadline |
+| Audit trail | Once a UTC day while any module needs attention, a `licence:daily` event in the deployment's own trail, with each module's state — and, while a module is over its band, the count against the band and the grace deadline |
+| Logs and metrics | A warning once a day in each module's log. The gateway exports `igni_gateway_licence_state{state}`, `licence_people`, `licence_band` and `wakes_refused_total{why="licence"}`. While a module is over its band it also exports `licence_band_exceeded`, and `licence_people` is the count against the band. A wake refused by the band is counted as `wakes_refused_total{why="band"}` |
 
 ## The clock
 
@@ -349,18 +440,111 @@ vendor; the customer-facing disclosure is in "What it does, and where".
 
 ## The band
 
-The band is never enforced. A module over its band keeps working, warns,
-and records the overage. The band is adjusted at renewal, forward only
-(license-enforcement.md, "Soft cap, not a hard block").
+A band is the number of **actives** — the people who actually did something
+in the module during the term. Two rules hold for every module:
 
-| Module | Who counts, for a year from when last seen |
+* **Apps and spaces never count towards a people band.** An app's end users
+  are the app's customers, not the licence holder's staff. A space is one of
+  an app's end users, and its activity is the app's.
+* **The count only goes up within a term.** A band is never handed back
+  mid-term, and at renewal the customer is sized on the count they reached,
+  not on what they happen to use today.
+
+| Module | Who counts |
 |---|---|
-| CodeIndex | A developer who uses it (any person-authenticated call) |
-| Artifacts | A person who changes something. Readers are free |
-| Fleet | A person with an active producer. Apps and spaces never count |
+| CodeIndex | A developer who uses it (any person-authenticated call: the API's routes and the site's own pages alike) |
+| Artifacts | A person who uses it (any person call: a read as well as a change, the module's own site, and the document room's live connection) |
+| Fleet | A person who makes their own run in Fleet: a live connection, a command, a timed wake. The gateway's own housekeeping — an event delivered to their VM, a provisioning — is not their run: it neither counts them nor refuses them |
+
+A module's **own site counts the same way as its API**: the site is where
+the customer operates the module — linking their accounts, adding their
+repositories, setting their organisation's graph — so a person who works
+there is a person who uses the module, and the band's rule is the same
+wherever the person is. One page is the exception in Artifacts: the
+**public reader** (`/d/{slug}`), which shows a published document to
+anybody. That is not the customer's people using the module — its reader
+may be a stranger — so it neither counts them nor refuses them.
+
+What is never counted, and never refused, are the calls each module's
+policy allows whatever the licence says: the licence's own status,
+signing in and out, and disconnecting the module from the customer's own
+systems — unlinking an account, removing a GitHub App or GitLab OAuth
+client, removing an installation, revoking an integration, unlinking a
+repository, removing an organisation's graph. A person may always let go,
+and may always read why they were refused.
+
+### How it is enforced
+
+The band binds **at the point of commitment, never at the point of work**.
+What stops is not the work already running; it is the next new thing the
+customer would commit to.
+
+| Situation | What happens |
+|---|---|
+| Within the band | Everything, as usual |
+| Over the band, inside the grace month | Everything works. The overage is recorded, the module warns everywhere, and the portal says in words how many people the licence covers and how many the deployment has. A bigger licence is installed by replacing the file; nothing restarts |
+| Over the band, after the grace month | **New commitments are refused** — a person who has not been counted yet making their first run — with a sentence naming the band. **Running work continues and nothing is deleted.** The refusal has the shape of `read_only`: no new agent runs, nothing deleted, exports work |
+| No licence at all | The hard stop. This is the module's term, and it is unchanged |
+
+The refusal is a `403` like every other licence refusal, and its `reason`
+says which band and what it covers — `people` or `app_vms` — so the
+customer's own people can see that this is a size question and not an
+expiry.
+
+A person already counted in the term keeps working; only a person who has
+not yet been counted is refused, and only once the grace month is over.
+
+Fleet's `app_vms` cap is not a band and has no grace month. It limits how
+many app and space VMs exist at a time, so it applies the moment the limit
+is reached — and it applies to a licence that is in good standing.
+
+### The grace month
+
+The grace starts on the first day the module is over the band and lasts
+`grace_days` — 30 unless the licence says otherwise. It is a length the
+licence carries, and the deadline is computed by the deployment on the day
+it crosses the band, shown on the portal, and carried in the renewal report,
+so the customer and Ignite Ember read the same date.
+
+The grace is automatic: nobody has to ask for it and nobody has to notice.
+The deadline is set **once**, on the first crossing, and does not restart
+when the count grows.
+
+### Bigger later, never smaller
+
+A bigger licence **may be issued retrospectively**: if the customer was over
+the band on some days of a term, the bigger licence can be backdated to the
+first day they were over. The term becomes compliant, and the overage is
+settled with a document rather than a penalty.
+
+A licence is **never reduced retrospectively**. It stays what it was for the
+period it covered. There is no credit for band the customer did not use, and
+what they buy forward is what they buy — so nobody has to guess their
+headcount right at the start of a year.
+
+### Where the count comes from
+
+Each module counts its own actives, in the deployment. Nothing phones home
+and nothing is collected from the customer.
 
 CodeIndex and Artifacts keep one row per person in their shared plane
-(`licence_seats`), so a person in two organisations counts once.
+(`licence_seats`), so a person in two organisations counts once. Fleet
+counts in the gateway (`gw_licence_seats`), which sees every run a person
+makes. The counts that decide a band are also **sampled daily on the shared
+plane**, so that a renewal shows the shape of the year rather than the shape
+of today.
+
+igni server neither counts nor enforces: it reads the daily sample to show
+the band against the actual count on the portal, and it generates the
+renewal report. The modules' own counts are the authoritative ones.
+
+### The renewal report
+
+`GET /v1/portal/licence/usage` gives, per module: the band against the
+actual count, who was added and when, how busy each was — model calls and
+tokens for Artifacts, runs and wakes for Fleet — and the daily history. It
+is generated in the customer's own deployment and exported by the customer.
+Ignite Ember never asks for the numbers; the customer brings them.
 
 ## Issuing
 
@@ -376,10 +560,22 @@ CLOUDSDK_ACTIVE_CONFIG_NAME=ignite-ember \
 IGNI_LICENCE_KMS_KEY=$KEY/cryptoKeys/licence-ie-2026/cryptoKeyVersions/1 \
 python tools/licence/issue_licence.py issue \
   --key-id ie-2026 --licence-id IE-2026-0042 --customer "Example Bank N.V." \
-  --expires 2027-10-29 --module codeindex=100 --module artifacts=50@2026-10-29 \
-  --module factory --module autopilot=50 --out example-bank.licence.json
+  --expires 2027-10-29 --format 2 \
+  --module codeindex=people:100 --module artifacts=people:50@2026-10-29 \
+  --module fleet=people:100,app_vms:200 --module factory \
+  --module autopilot=people:50 --out example-bank.licence.json
 python tools/licence/issue_licence.py inspect example-bank.licence.json
 ```
+
+* `--format 2` writes the new shape. Without it the tool writes format 1, so
+  nothing changes for a customer who has not asked for the new one.
+* `--module <name>=<band>` is format 1's syntax and still works: it writes
+  `users`.
+* In format 2, `--module <name>=people:<n>` sets the band; `people:null` is
+  no cap, which is the unlimited tier; `app_vms:<n>` sets Fleet's cap on
+  concurrent VMs; `grace:<n>` sets the grace month in days. The `@<date>`
+  suffix still sets that module's expiry.
+* The factory takes no band, and the tool refuses one.
 
 `--key-file` (or `IGNI_LICENCE_KEY_FILE` / `IGNI_LICENCE_KEY`) signs with a
 key file instead: the test key, or one made with `keygen`, which refuses to
@@ -387,7 +583,8 @@ write inside a git working tree.
 
 It refuses a licence that would not work: a number that is not a band, a
 banded module with no band, a band on the factory, Autopilot without the
-factory, the KMS key under a key id that is not in `RELEASE_KEYS`, or a
+factory, `app_vms` or `grace` on a module that is not Fleet, a grace outside
+0 to 180, the KMS key under a key id that is not in `RELEASE_KEYS`, or a
 signed licence that does not verify against `RELEASE_KEYS`.
 
 ## Known limits
@@ -401,6 +598,39 @@ signed licence that does not verify against `RELEASE_KEYS`.
   the mark on: after the clocks are corrected, the licence is evaluated
   up to a day before that time until the stored mark is cleared, which is
   a support case.
+* **The count is only as good as the module's record of it.** A deployment
+  that loses its usage tables loses the count, and the contract and the
+  audit right are the backstop.
+* **The band binds in the modules and in Fleet.** A module that is over its
+  band and past its grace month refuses a newcomer with a 403 that names the
+  band, and a person already counted keeps working: the work already running
+  continues and nothing is deleted. The first crossing is kept —
+  `licence_band_crossings` in the Python modules, `gw_licence_band_crossings`
+  in the gateway — so the grace month is set once and does not restart when
+  the count grows, and a restart of the module does not hand the customer a
+  second grace month. The count is term-correct: the people counted are the
+  ones active since the licence was issued. igni server itself refuses
+  nobody: it reads the daily sample and shows the band on the portal.
+* **Fleet's trigger for "did something" is the person's own run.** A live
+  connection, a command, a timed wake: those are a person's, and they count.
+  The gateway's own housekeeping — an event delivered to their VM, a
+  provisioning — is not their run, so the work already running continues even
+  after the grace month is spent. A trigger one step wider or narrower than
+  the contract's words is worth a band of difference, and this one is the
+  contract's: a person who is counted has done something themselves.
+* **CodeIndex's and Artifacts' trigger for "did something" is any person
+  call.** A read counts as well as a change, and in Artifacts the document
+  room's live connection counts too: the module's trigger is a person using
+  it, and there is no reading that does not count. So the refusal lands on
+  the read as well as on the write, and a reader past the grace month is
+  refused on their first read. The module's own site is part of the same
+  trigger: the site is where the customer operates the module, so the
+  browser is not a way round the band. What the site's public reader shows
+  — a published document, to anybody — is not the customer's people using
+  the module, and is not counted.
+* **A band is settled at the term's end, not before it.** A customer over
+  the band mid-term is told, and gets a month; the number they buy forward
+  is the number they bought.
 * **A node agent's own timed wakes.** A node resumes its suspended VMs at
   igni's `wake_at` itself, without asking the gateway. These are not yet
   refused in read-only (`igni__cloudvm/crates/node-agent`).

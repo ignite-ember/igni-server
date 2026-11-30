@@ -60,6 +60,23 @@ def payload(
     )
 
 
+def payload2(
+    modules: dict[Module, Entitlement] | None = None,
+    *,
+    kind: LicenceKind = LicenceKind.COMMERCIAL,
+    licence_id: str = 'IE-TEST-0043',
+) -> LicencePayload:
+    """A format-2 licence: the band is named `people`, and it binds."""
+    return LicencePayload(
+        format=2,
+        licence_id=licence_id,
+        kind=kind,
+        customer='Example Bank N.V.',
+        issued=EXPIRES - timedelta(days=365),
+        modules=modules or {Module.CODEINDEX: Entitlement(people=100, expires=EXPIRES)},
+    )
+
+
 def signed(licence: LicencePayload, *, key: Ed25519PrivateKey | None = None, key_id: str = TEST_KEY_ID) -> bytes:
     return LicenceSigner(key or signing_key(), key_id=key_id).sign(licence)
 
