@@ -15,17 +15,106 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-11-30
+
+A release that changes an interface: the licence payload's second format,
+whose band binds (see **Changed**), which is why this is a minor release
+and not a patch. It also carries the limits an admin may put on one turn,
+the sign-in stack a scheduled run needs, and igni's cat mark.
+
 ### Added
 
-- **Limits on an agent's turn.** The super admin caps what one turn may
-  spend on the platform (`PUT /v1/portal/run-caps`) and an org admin sets
-  their organisation's own, never looser (`PUT
-  /v1/portal/orgs/{org_id}/run-quota`): `max_tool_calls` (default 40),
-  `max_turn_seconds` (300), `max_turn_tokens` (0, no ceiling) and
-  `detect_loops` (on). An unset value is inherited. The effective limits
-  reach igni in the signed group pack, as a `run-limits` settings entry
-  merged into igni's `limits` block. Set on the portal's Cloud limits page,
-  and on Turn limits (linked from VM profiles) by an org admin.
+- **Limits on an agent's turn.** The super admin caps what one turn may spend
+  on the platform (`PUT /v1/portal/run-caps`) and an org admin sets their
+  organisation's own, never looser (`PUT /v1/portal/orgs/{org_id}/run-quota`):
+  `max_tool_calls` (default 40), `max_turn_seconds` (300), `max_turn_tokens`
+  (0, no ceiling) and `detect_loops` (on). An unset value is inherited. The
+  effective limits reach igni in the signed group pack, as a `run-limits`
+  settings entry merged into igni's `limits` block. Set on the portal's Cloud
+  limits page, and on Turn limits (linked from VM profiles) by an org admin.
+
+- **A scheduled task binds the VM with a live sign-in.** The `vm-sign-in` grant
+  takes `occasion=scheduled_task`: the gateway may bind a person's VM with the
+  person's own live session because a scheduled task needs it — the same grant,
+  the same credential type, the same checks — with one rule on top. It never
+  undoes a revocation somebody chose (`revoked_by_admin`, `revoked_by_person`,
+  `reused`), and answers `invalid_grant` with `reason: sign_in_required`. Every
+  VM sign-in, granted or refused, is now audited with its occasion.
+
+- **Waiting runs tell their person.** `POST
+  /v1/platform/orgs/{org}/producers/person/{id}/sign-in-wanted {incarnation,
+  waiting}` (platform token) says that scheduled runs wait for a sign-in, and
+  the person is told with one notification per revoked family (`source: igni`,
+  `kind: cloud_sign_in`, target page `cloud_sign_in`). It answers `404` for a
+  removed or deactivated member, or for another life of the VM, `409` for a
+  local-only group, and `notified: false` when the person has been told already
+  or is signed in. The next VM sign-in marks it read. The gateway asks first
+  with `POST
+  /v1/platform/orgs/{org}/producers/person/{id}/scheduled-sign-in/check`, which
+  answers `204`, `404` (no active member) or `409` (`sign_in_required`).
+
+- **A scheduled run keeps the credential alive.** The `vm-credential` grant
+  takes `use` (`client`, `scheduled_run`, `none`): a person's family moves its
+  ninety-day idle clock only for a client or for a successful scheduled run,
+  and `use=none` rotates without moving it. A grant without `use` counts as
+  before, so an older igni keeps working. An app's or a space's own credential
+  always counts.
+
+- **A stack for the app's end-to-end suite to sign in to.**
+  `tools/app-e2e-stack.sh up | seed | status | down` brings up Postgres and
+  Redis as containers, migrates, then starts the API, the portal and the
+  journey's stub model, wired in as the deployment's inference backend
+  (`INFERENCE_BACKENDS`), with no model key and with the ports off the defaults
+  and the journey's. `tools/app_e2e/seed.py` creates the account the app signs
+  in with and gives it an organisation, using the one-time code the server
+  writes to its log when no relay is configured (`LOG_SIGN_IN_CODES`).
+  `IGNI_APP_E2E_EXTERNAL_DB=1` and `IGNI_APP_E2E_ENV_FILE` point the stack at
+  an existing Postgres and Redis, for machines without Docker. No application
+  code changes.
+
+### Changed
+
+- **Licence payload format 2: the band binds, with a grace month.** This
+  changes an interface — the shape of the licence payload. A format-1 licence
+  names its band `users`, and it is a warning: the deployment may count more
+  people than the licence covers, and nothing stops. Format 2 names it
+  `people`, and it binds. The payload says `people`, the number of people the
+  licence covers; `app_vms`, the number of application VMs it covers; and
+  `grace_days`, how long over the band keeps working (30 by default, 180 at
+  most). A licence is one shape or the other, never a mixture: format 1's
+  `users` and format 2's `people` are different fields, and a payload that
+  carries both is refused.
+
+- **The band binds at the point of commitment, never at the point of work.** A
+  person the deployment has never counted is refused once the grace is spent,
+  and everybody already counted keeps working. The check happens before the
+  count, so a refusal never moves the number. Over the band every module
+  answers with the band it is over, the count against it and the grace deadline
+  — a number never travels without the count beside it. The grace month is the
+  licence's own `grace_days`, and it is what a customer reads. A refusal past
+  the grace month is a `403` that names the band.
+
+- **What counts as a person is what the person did themselves.** A band counts
+  the people who actually did something in the module during the term; apps and
+  spaces never count towards a people band, and the count only goes up within a
+  term. What a person call is differs per module — any person-authenticated
+  call in CodeIndex, any person call in Artifacts including a read, the
+  person's own run in Fleet — and the module's own site counts the same way as
+  its API. Each module keeps its own module-only `enforcement.py` for this.
+
+- **One licence core, copied into every module.** `app/services/licence/` is
+  one implementation, and the paid modules copy it byte for byte;
+  `tests/test_the_licence_core_is_the_same_in_every_module.py` pins that.
+  `docs/licence-file.md` says what the band means now that the band binds, and
+  `docs/openapi.json` follows the payload's new shape.
+
+- **The igni mark is the cat.** The portal's favicon, touch icon and logo, and
+  the logo every email carries, show the white cat on the coral `#EE6138` tile
+  instead of the flame — without the eyes, which only the desktop app's own
+  icon keeps. The mail's logo travels with the message as an inline image
+  (`cid:igni-logo`), so it shows in Gmail and in Outlook and needs no public
+  URL: it works air-gapped. The cat is the Cat from Open Bot Avatar (MIT, ©
+  2026 Dominik Scholz), credited in NOTICE and in the SVG.
 
 ## [0.8.1] - 2026-11-22
 
@@ -591,7 +680,10 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/ignite-ember/igni-server/compare/v0.8.1...v0.9.0
+[0.8.1]: https://github.com/ignite-ember/igni-server/compare/v0.8.0...v0.8.1
+[0.8.0]: https://github.com/ignite-ember/igni-server/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/ignite-ember/igni-server/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/ignite-ember/igni-server/releases/tag/v0.7.0
 # 0.6.0 was prepared and never tagged, so there is no release page to

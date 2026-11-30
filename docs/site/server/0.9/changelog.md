@@ -6,19 +6,19 @@ igni server is the API, the portal and the migrations. It versions on its own ca
 
 | Package | What it is | Repository | Version now |
 |---|---|---|---|
-| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.8.1 |
+| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.9.0 |
 
-The **Helm chart** version (`0.2.0`) moves independently of the server app version. Keep the two separate.
+The **Helm chart** version (`0.3.0`) moves independently of the server app version. Keep the two separate.
 
 ## What is published
 
-As of 2026-11-22:
+As of 2026-11-30:
 
 | | Published |
 |---|---|
-| igni server | the git tags **v0.8.1** (and **v0.8.0**, **v0.7.1**, **v0.7.0**) |
+| igni server | the git tags **v0.9.0** (and **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
-**This documentation describes 0.8.1** — the current release, which is the version the rest of the server pages are written against.
+**This documentation describes 0.9.0** — the current release, which is the version the rest of the server pages are written against.
 
 ## igni server 0.7.0: the pools are gone
 
@@ -47,7 +47,7 @@ So verify the first format-2 bundle by hand, or with the `igni-import` from this
 
 ## igni server 0.7.1, 0.8.0 and 0.8.1
 
-The server has moved on three times since 0.7.0. **0.8.1 is the current release** (the git tag `v0.8.1`); `v0.8.0` and `v0.7.1` sit between it and `v0.7.0`.
+The server has moved on three times since 0.7.0. **0.8.1 was the release before 0.9.0** (the git tag `v0.8.1`); `v0.8.0` and `v0.7.1` sit between it and `v0.7.0`.
 
 **0.7.1** changes no interface — every entry is a fix, an addition that keeps what it was, or a documentation correction. It carries the end-to-end campaign's server-side findings:
 
@@ -66,6 +66,22 @@ The server has moved on three times since 0.7.0. **0.8.1 is the current release*
 **0.8.1** changes no interface — its one change is a fix:
 
 - **SES forwards the session token for temporary credentials.** With `email_backend=ses` and credentials in the environment, the transport passed the access key and secret to boto3 but not the `AWS_SESSION_TOKEN` that a temporary set (assume-role, SSO, any federated login) requires, so SES refused the send and the mail vanished in the background task. The token is now forwarded when present. A long-lived IAM user's key (no token) and the role/IMDS ambient path are unaffected.
+
+## igni server 0.9.0: the licence band binds
+
+**0.9.0 changes an interface**: the shape of the licence payload. A licence in format 2 names its band `people` instead of `users`, and the band binds — a person the deployment has never counted is refused once the grace month is spent, while everybody already counted keeps working. A format-1 licence is read exactly as it was, and its band is still only reported, never enforced.
+
+**What else is in it:**
+
+- **Limits on an agent's turn.** The super admin caps what one turn may spend on the platform (`PUT /v1/portal/run-caps`) and an org admin sets their organisation's own, never looser (`PUT /v1/portal/orgs/{org_id}/run-quota`): `max_tool_calls`, `max_turn_seconds`, `max_turn_tokens` and `detect_loops`. The effective limits reach igni in the signed group pack.
+- **A scheduled task binds the VM with a live sign-in.** The `vm-sign-in` grant takes `occasion=scheduled_task`, so a scheduled task may bind a person's VM with the person's own live session. It never undoes a revocation somebody chose, and every sign-in, granted or refused, is audited with its occasion.
+- **Waiting runs tell their person.** A scheduled run that waits for a sign-in notifies the person, and the gateway asks the server first whether it may bind.
+- **A scheduled run keeps the credential alive.** The `vm-credential` grant takes `use`, so a person's credential moves its ninety-day idle clock only for a client or for a successful scheduled run.
+- **The igni mark is the cat.** The portal's favicon, touch icon and logo, and the logo every email carries, show the white cat on the coral `#EE6138` tile instead of the flame.
+
+**What a customer does:** nothing, if the licence stays in format 1. A customer who wants the band to bind upgrades the server and the paid modules first, and installs a format-2 licence afterwards.
+
+**Not in this release:** the portal's daily licence usage sample, the licence usage view and the over-band notice wording. The band binds and the modules answer with it; the portal's own view of the licence is still to come.
 
 ## Where the release notes live
 
