@@ -695,3 +695,31 @@ CSS last; (2) as a bridge, map Primer's functional variables to the app tokens s
 (3) migrate pages in order of traffic (Dashboard, Team, Groups + detail, Inference, Settings, then the rest); (4) delete Primer and
 octicons (replace with the app's 16px 1.6-stroke SVG set) when the import count reaches zero. Keep visx charts and Monaco; re-colour
 them from the tokens.
+
+---
+
+# Part 3: what the implementation found
+
+Branch `redesign/portal-claude-ui`. The checks below were read from the server code; the portal copy says what the code does.
+
+## Confirmed against the server
+
+- **Group membership.** Each person is in exactly one group (`uq_org_group_members_user_one_group`); putting someone in a group moves them out of the old one. There is no union. People are placed in Default lazily, only when they are in no group (on their first pack fetch, or when an admin opens the groups list); removing someone from a group, or deleting the group, sends them back to Default. A group with no entries gives its members nothing: it does not fall back to Default. The Groups help line and the empty-group warnings say exactly this.
+- **Resend invite.** There is no resend endpoint, and inviting an address that already has a pending invite returns 409. Resend therefore withdraws the invite (`DELETE /portal/team/{invited id}`) and invites again with the same role, which sends a fresh email and link. Cancel is the same delete, behind a confirmation.
+- **Super admins list empty.** `GET /portal/super-admins` lists users whose row has `is_super_admin`. Under the portal auth bypass (the demo stack), the synthetic user is treated as super admin per request, but its row is created by `UserDB.ensure_exists`, which never sets the flag, so the page unlocks and the list is empty. On a real install the list is correct. There is no "added at" or "added by" field, so the spec's "Added {date}" column is not built.
+- **Sign-up open/closed.** `/auth/methods` has no sign-up flag (the spec's server ask), so "Create an account" is always shown, as the spec allows until it lands. Sign-up is limited by claimed domain on the server.
+- **Change password.** `POST /auth/change-password` exists, but the portal has never called it and this branch adds no API use, so Your account shows the sign-in method only.
+
+## Not confirmed (TODO before shipping)
+
+- [ ] **Licence add-on descriptions.** CodeIndex, Artifacts and Fleet match their READMEs. Factory is carried in the licence but nothing enforces it yet. Autopilot has no code or README in the repo, so "Scheduled and unattended agent runs" is unbacked: confirm with the owner before the Licence card grid uses it.
+- [ ] **Models status for members.** `/portal/inference` is admin-only, so a member's Models page and Home tile say "Only admins can see whether the model is answering" instead of the read-only status the spec wants. A member-readable status needs a server change.
+- [ ] **Team groups column.** `/portal/team` does not return each member's group, so the spec's Groups column is not shown.
+- [ ] **Audit sentences.** The spec's client-side route-to-sentence map for Compliance › Activity is not built yet; the Activity tab is still the old table inside the new frame.
+
+## Still to do on this branch
+
+- [ ] **`@ignite-ember/ui-css`.** The owner asked for the portal to take its tokens and base classes from the SDK's published stylesheet (`@ignite-ember/ui-css` ^0.2.4) instead of the copied `ui/theme.css`. Installing the package was refused by this session's permission check, so `ui/theme.css` is still the copy from the app. Once it is installed: import it once in `main.tsx`, delete every token in `ui/theme.css` that it defines, build `ui/kit.css` on its classes, give host-pushed tokens (e.g. `--inset-top`) their standalone fallbacks, and list here the portal-only tokens and classes that remain. Today's portal-only additions, as candidates for ui-css: `--warning-text`, `--radius-md`, `--measure`, `--control-h`, `--control-h-sm`, `--ease-quick`, `--ease-pop`, and the classes `.checklist*`, `.tiles`/`.tile`, `.scope-strip`, `.radio-card*`, `.segmented`, `.drop-zone`, `.code-block`, `.callout`, `.auth-*`.
+- [ ] **Remove Primer.** `ui/primer-bridge.css` keeps un-migrated parts looking right. Primer, octicons and styled-components are still imported by the page bodies and components listed below; `ThemeProvider` stays (in `ui/PortalThemeProvider.tsx`) until the last import is gone.
+- [ ] **Page bodies still on Primer:** Profiles, Run commands, Background access, Apps and App detail, Agent limits, the Server pages (Organisations, Super admins, Add-ons and detail, Model connections' list and dialogs, Server limits, Licence), Compliance's four tabs, Retention (no retention period or legal-hold controls yet), the group tabs' contents (People, Configuration, Extensions, Model, Where igni runs), the edit pages, reset password, CLI authorisation and Authorize.
+- [ ] **Visual baselines** (`tests/e2e/visual.spec.ts-snapshots`) need regenerating in the Linux Playwright container; every page changed.
