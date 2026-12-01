@@ -26,7 +26,9 @@ import { TextInput } from '../ui/inputs'
 import { Menu, type MenuEntry } from '../ui/Menu'
 import { PageEmpty } from '../ui/PageEmpty'
 import { PageShell } from '../ui/PageShell'
-import { Table, type Column } from '../ui/Table'
+import { Card } from '../ui/Card'
+import { Panel } from '../ui/Panel'
+import { SearchTool } from '../ui/SearchTool'
 import { useToast } from '../ui/useToast'
 import { countOf } from '../utils/plural'
 
@@ -41,6 +43,8 @@ export function OrganisationsPage() {
   const [pending, setPending] = useState<Pending | null>(null)
   const [domain, setDomain] = useState('')
   const [domainError, setDomainError] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const q = query.trim().toLowerCase()
   const createRef = useRef<HTMLButtonElement>(null)
 
   const me = useQuery({
@@ -102,53 +106,37 @@ export function OrganisationsPage() {
     ),
   ]
 
-  const columns: Column<DeploymentOrg>[] = [
-    {
-      key: 'name',
-      header: 'Name',
-      width: '30%',
-      render: (org) => (
-        <>
-          <span className="cell-truncate">{org.display_name}</span>
-          <span className="cell-sub">{org.slug}</span>
-        </>
-      ),
-    },
-    { key: 'members', header: 'Members', width: '16%', render: (org) => countOf(org.members, 'member') },
-    {
-      key: 'domains',
-      header: 'Joins automatically',
-      render: (org) =>
-        org.domains.length ? (
+  const orgCard = (org: DeploymentOrg) => (
+    <Card
+      key={org.id}
+      name={org.display_name}
+      description={org.domains.length ? 'Joins automatically:' : 'No domain: people join by invite only'}
+      chips={
+        org.domains.length > 0 && (
           <span className="chip-row" aria-label={`Domains of ${org.display_name}`}>
             {org.domains.map((d) => (
               <Chip key={d}>{d}</Chip>
             ))}
           </span>
-        ) : (
-          <span className="faint">No domain: people join by invite only</span>
-        ),
-    },
-    {
-      key: 'actions',
-      header: <span className="ui-visually-hidden">Actions</span>,
-      width: '48px',
-      actions: true,
-      render: (org) => (
+        )
+      }
+      meta={[countOf(org.members, 'member'), org.slug]}
+      actions={
         <Menu
           label={`Actions for ${org.display_name}`}
           items={menuFor(org)}
           trigger={(props) => <Button {...props} variant="icon" size="sm" label={`Actions for ${org.display_name}`} icon={<Icon name="more" />} />}
         />
-      ),
-    },
-  ]
+      }
+    />
+  )
 
   return (
     <PageShell
       title="Organisations"
       subtitle="Every organisation on this server, and the email domains that join each one."
       serverScope
+      tools={<SearchTool value={query} onChange={setQuery} placeholder="Search organisations" />}
       actions={
         <Button ref={createRef} variant="primary" icon={<Icon name="plus" />} onClick={() => setCreating(true)}>
           Create organisation
@@ -160,7 +148,11 @@ export function OrganisationsPage() {
         automatically.
       </Callout>
 
-      {orgs.data && <Table label="Organisations" columns={columns} rows={orgs.data} rowKey={(o) => o.id} />}
+      {orgs.data && (
+        <Panel title="Organisations" count={countOf(orgs.data.length, 'organisation')} layout="grid">
+          {orgs.data.filter((o) => !q || `${o.display_name} ${o.domains.join(' ')}`.toLowerCase().includes(q)).map(orgCard)}
+        </Panel>
+      )}
 
       {pending?.kind === 'add' && (
         <Dialog
