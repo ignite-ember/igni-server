@@ -5,8 +5,7 @@ import { Blankslate } from '@primer/react/experimental'
 import { PeopleIcon } from '@primer/octicons-react'
 
 import client from '../api/client'
-import { CreateAccountForm } from '../components/team/CreateAccountForm'
-import { InviteForm } from '../components/team/InviteForm'
+import { AddMemberForm } from '../components/team/AddMemberForm'
 import type { MemberActionHandlers } from '../components/team/MemberActions'
 import { MembersTable } from '../components/team/MembersTable'
 import { MemberStats } from '../components/team/MemberStats'
@@ -83,11 +82,8 @@ export function TeamPage() {
       <MemberStats members={members} />
 
       {isAdmin && (
-        <InviteForm onSuccess={(msg) => showFeedback('success', msg)} onError={(msg) => showFeedback('critical', msg)} />
-      )}
-
-      {isAdmin && (
-        <CreateAccountForm
+        <AddMemberForm
+          onSuccess={(msg) => showFeedback('success', msg)}
           onCreated={(account) =>
             setIssued({ email: account.email, password: account.temporary_password, reason: 'created' })
           }

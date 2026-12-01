@@ -96,7 +96,7 @@ An invited row cannot be flipped to active by an admin. `PATCH /team/{id}/status
 
 ### Creating an account for somebody
 
-When a person cannot receive a sign-up code, create the account yourself — on the Team page, **Create account**, or:
+When a person cannot receive a sign-up code, create the account yourself — on the Team page, **Add team member** with **Set a temporary password**, or:
 
 ```bash
 curl -X POST https://igni.example.com/v1/portal/team/accounts \
@@ -108,7 +108,7 @@ curl -X POST https://igni.example.com/v1/portal/team/accounts \
 
 The address must be on one of your organisation's domains, as for an invite; an address that already has an account is refused with `409`, and a pending invitation for it becomes the account with the role you chose. The response carries `temporary_password` once — igni keeps only its hash, so copy it then and pass it on. **Reset password** in a member's row (`POST /v1/portal/team/{id}/reset-password`) issues a new temporary password the same way and signs them out of every device; it is refused with `409` for accounts that sign in through SSO or Google.
 
-Until the person chooses their own password, signing in works but every route except `POST /v1/change-password` answers `403` with `{"detail": {"code": "password_change_required", ...}}` — the CLI token the desktop app asks for included. The portal shows them **Choose your password** first and then carries on, into the desktop app's sign-in if that is where they came from. Choosing one signs out every other session, so nobody else who saw the temporary password keeps a way in.
+Until the person chooses their own password, signing in works but every route except `POST /v1/change-password` answers `403` with `{"detail": {"code": "password_change_required", ...}}` — the CLI token the desktop app asks for included. The portal shows them **Choose your password** first and then carries on, into the desktop app's sign-in if that is where they came from. Until they do, the Team page shows them as **Password not set**, and `GET /v1/portal/team` returns `must_change_password: true` for them. Choosing one signs out every other session, so nobody else who saw the temporary password keeps a way in.
 
 ### Provisioning from a directory
 

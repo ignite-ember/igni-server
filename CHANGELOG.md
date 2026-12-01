@@ -37,10 +37,13 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   session and returns a fresh one), sign-in succeeds and reports
   `password_change_required: true`, and every other route, `/v1/cli/token`
   included, answers `403` with `{"detail": {"code":
-  "password_change_required", "message": "..."}}`. The portal's Team page
-  has "Create account" and a per-member "Reset password", and sign-in
-  goes to "Choose your password" first, then on to where it was going —
-  the desktop app's hand-off included, so the app needs no change.
+  "password_change_required", "message": "..."}}`. The team listing
+  carries `must_change_password` per member. On the portal's Team page,
+  one "Add team member" card either emails an invite or sets a temporary
+  password, each member row offers "Reset password", and a member who has
+  not chosen a password yet shows as "Password not set". Sign-in goes to
+  "Choose your password" first, then on to where it was going — the
+  desktop app's hand-off included, so the app needs no change.
   Migration `0033` adds `users.must_change_password`.
 
 ## [0.8.1] - 2026-11-22

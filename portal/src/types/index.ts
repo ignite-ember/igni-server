@@ -591,6 +591,8 @@ export interface TeamMember {
   total_tokens: number
   last_active: string | null
   joined_at: string
+  /** Still holds a temporary password an admin issued: has not signed in and chosen their own. */
+  must_change_password?: boolean
 }
 
 /**

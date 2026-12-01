@@ -66,6 +66,90 @@ async function openMenuFor(name: RegExp) {
   return screen.findByRole('menu')
 }
 
+async function chooseTemporaryPassword() {
+  await userEvent.click(screen.getByLabelText('Set a temporary password'))
+}
+
+describe('Add team member: how they get in', () => {
+  test('an emailed invite is the default, with the display name left to sign-up', async () => {
+    serveTeam()
+
+    renderWithProviders(<TeamPage />)
+    await screen.findByText('Bob')
+
+    expect(screen.getByRole('heading', { name: 'Add team member' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Email an invite')).toBeChecked()
+    expect(screen.getByRole('button', { name: /^Send invite$/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Create account$/ })).not.toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Set when they sign up')).toBeDisabled()
+    expect(screen.getByText(/They sign up with a code sent to this address/)).toBeInTheDocument()
+    expect(screen.getByText(/they choose their own at first sign-in/)).toBeInTheDocument()
+  })
+
+  test('choosing a temporary password turns the button into Create account and opens the name', async () => {
+    serveTeam()
+
+    renderWithProviders(<TeamPage />)
+    await screen.findByText('Bob')
+    await chooseTemporaryPassword()
+
+    expect(screen.getByRole('button', { name: /^Create account$/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Send invite$/ })).not.toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Optional')).toBeEnabled()
+  })
+
+  test('switching back to an invite sends an invite, not an account', async () => {
+    serveTeam()
+    const asked: string[] = []
+    server.use(
+      http.post('/v1/portal/team/invite', async ({ request }) => {
+        asked.push(`invite ${JSON.stringify(await request.json())}`)
+        return HttpResponse.json({ ...member('u-9', 'nia@acme.io', 'invited', null), invite_url: 'x', emailed: true })
+      }),
+      http.post('/v1/portal/team/accounts', () => {
+        asked.push('accounts')
+        return HttpResponse.json({}, { status: 201 })
+      }),
+    )
+
+    renderWithProviders(<TeamPage />)
+    await screen.findByText('Bob')
+    await chooseTemporaryPassword()
+    await userEvent.click(screen.getByLabelText('Email an invite'))
+    await userEvent.type(screen.getByPlaceholderText('colleague@company.com'), 'nia@acme.io')
+    await userEvent.click(screen.getByRole('button', { name: /^Send invite$/ }))
+
+    expect(await screen.findByText('Invite sent to nia@acme.io.')).toBeInTheDocument()
+    expect(asked).toEqual(['invite {"email":"nia@acme.io","role":"member"}'])
+  })
+})
+
+describe('The members list', () => {
+  test('says who still holds a temporary password instead of calling them Active', async () => {
+    server.use(
+      http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
+      http.get('/v1/portal/team', () =>
+        HttpResponse.json({
+          members: [
+            member('admin-1', 'admin@acme.io', 'active', 'Ada'),
+            { ...member('u-9', 'nia@acme.io', 'active', 'Nia'), must_change_password: true },
+          ],
+          total: 2,
+        }),
+      ),
+    )
+
+    renderWithProviders(<TeamPage />)
+    const nia = (await screen.findByText('Nia')).closest('tr') as HTMLElement
+    const ada = screen.getByText('Ada').closest('tr') as HTMLElement
+
+    expect(within(nia).getByText('Password not set')).toBeInTheDocument()
+    expect(within(nia).queryByText('Active')).not.toBeInTheDocument()
+    expect(within(ada).getByText('Active')).toBeInTheDocument()
+    expect(within(ada).queryByText('Password not set')).not.toBeInTheDocument()
+  })
+})
+
 describe('Create account', () => {
   test('an admin creates one and sees the temporary password once, with a copy button', async () => {
     serveTeam()
@@ -84,7 +168,8 @@ describe('Create account', () => {
 
     renderWithProviders(<TeamPage />)
     await screen.findByText('Bob')
-    await userEvent.type(screen.getByPlaceholderText('person@company.com'), ' nia@acme.io ')
+    await chooseTemporaryPassword()
+    await userEvent.type(screen.getByPlaceholderText('colleague@company.com'), ' nia@acme.io ')
     await userEvent.type(screen.getByPlaceholderText('Optional'), ' Nia ')
     await userEvent.click(screen.getByRole('button', { name: /^Create account$/ }))
 
@@ -111,7 +196,8 @@ describe('Create account', () => {
 
     renderWithProviders(<TeamPage />)
     await screen.findByText('Bob')
-    await userEvent.type(screen.getByPlaceholderText('person@company.com'), 'nia@acme.io')
+    await chooseTemporaryPassword()
+    await userEvent.type(screen.getByPlaceholderText('colleague@company.com'), 'nia@acme.io')
     await userEvent.click(screen.getByRole('button', { name: /^Create account$/ }))
     expect(await screen.findByDisplayValue(TEMPORARY)).toBeInTheDocument()
 
@@ -133,7 +219,8 @@ describe('Create account', () => {
 
     renderWithProviders(<TeamPage />)
     await screen.findByText('Bob')
-    await userEvent.type(screen.getByPlaceholderText('person@company.com'), 'bob@acme.io')
+    await chooseTemporaryPassword()
+    await userEvent.type(screen.getByPlaceholderText('colleague@company.com'), 'bob@acme.io')
     await userEvent.click(screen.getByRole('button', { name: /^Create account$/ }))
 
     expect(
@@ -154,20 +241,22 @@ describe('Create account', () => {
 
     renderWithProviders(<TeamPage />)
     await screen.findByText('Bob')
-    await userEvent.type(screen.getByPlaceholderText('person@company.com'), 'not-an-address')
+    await chooseTemporaryPassword()
+    await userEvent.type(screen.getByPlaceholderText('colleague@company.com'), 'not-an-address')
     await userEvent.click(screen.getByRole('button', { name: /^Create account$/ }))
 
     expect(await screen.findByText('Enter a valid email address')).toBeInTheDocument()
     expect(calls).toBe(0)
   })
 
-  test('a member sees no Create account form', async () => {
+  test('a member sees no Add team member card', async () => {
     serveTeam('member')
 
     renderWithProviders(<TeamPage />)
     await screen.findByText('Bob')
 
-    expect(screen.queryByRole('button', { name: /^Create account$/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Add team member' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Set a temporary password')).not.toBeInTheDocument()
   })
 })
 
