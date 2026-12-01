@@ -53,9 +53,7 @@ _PORTAL = _ROOT / 'portal/src'
 #: Calls the portal makes ahead of the server, each handled on the page (a
 #: 404 falls back to built-in sample data) and named with the change that
 #: serves it. An entry the API serves is ignored and warned about: delete it.
-_AHEAD_OF_THE_SERVER: dict[tuple[str, str], str] = {
-    ('GET', '/v1/portal/orgs/{}/cloud-live'): 'igni-server#122 (the Live tab shows sample data until then)',
-}
+_AHEAD_OF_THE_SERVER: dict[tuple[str, str], str] = {}
 
 #: `client.get<Type>('/path')` and friends. The method is captured
 #: because calling a GET-only route with POST is a 405 the portal
