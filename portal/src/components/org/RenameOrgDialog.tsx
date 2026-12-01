@@ -1,9 +1,13 @@
-import { useCallback, useState } from 'react'
-import { Dialog, FormControl, TextInput } from '@primer/react'
+import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import client from '../../api/client'
+import { refusalOf } from '../../api/refusal'
 import type { OrgChanged } from '../../types'
+import { Button } from '../../ui/Button'
+import { Dialog } from '../../ui/Dialog'
+import { Field } from '../../ui/Field'
+import { TextInput } from '../../ui/inputs'
 
 export function RenameOrgDialog({
   orgId,
@@ -17,6 +21,7 @@ export function RenameOrgDialog({
   returnFocusRef: React.RefObject<HTMLButtonElement | null>
 }) {
   const [name, setName] = useState(currentName)
+  const [problem, setProblem] = useState<string | null>(null)
   const queryClient = useQueryClient()
 
   const renameMutation = useMutation({
@@ -28,37 +33,31 @@ export function RenameOrgDialog({
     },
   })
 
-  const dirty = name.trim() !== currentName
-  const handleRename = useCallback(() => {
-    if (!name.trim() || !dirty) return
-    renameMutation.mutate(name.trim())
-  }, [name, dirty, renameMutation])
-
   return (
     <Dialog
-      title="Rename organization"
+      title="Rename organisation"
       onClose={onClose}
-      returnFocusRef={returnFocusRef as React.RefObject<HTMLElement>}
-      footerButtons={[
-        { content: 'Cancel', onClick: onClose },
-        {
-          content: renameMutation.isPending ? 'Saving...' : 'Save',
-          buttonType: 'primary',
-          onClick: handleRename,
-          disabled: !dirty || !name.trim() || renameMutation.isPending,
-        },
-      ]}
+      busy={renameMutation.isPending}
+      returnFocusRef={returnFocusRef}
+      onSubmit={() => {
+        if (!name.trim()) return setProblem('Give it a name')
+        if (name.trim() === currentName) return onClose()
+        renameMutation.mutate(name.trim())
+      }}
+      footer={
+        <>
+          <Button onClick={onClose} disabled={renameMutation.isPending}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" busy={renameMutation.isPending}>
+            Save
+          </Button>
+        </>
+      }
     >
-      <FormControl>
-        <FormControl.Label>Organization name</FormControl.Label>
-        <TextInput
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Acme Corp"
-          block
-          autoFocus
-        />
-      </FormControl>
+      <Field label="Organisation name" error={problem ?? (renameMutation.isError ? refusalOf(renameMutation.error) : undefined)}>
+        <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="Acme Corp" />
+      </Field>
     </Dialog>
   )
 }
