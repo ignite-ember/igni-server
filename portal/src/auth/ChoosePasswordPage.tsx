@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Banner, Button, FormControl, Heading, Link, Spinner, Stack, Text, TextInput } from '@primer/react'
+import { Banner, Button, FormControl, Spinner, Stack, TextInput } from '@primer/react'
 import { useMutation } from '@tanstack/react-query'
 import client from '../api/client'
 import { formRefusalOf } from '../api/refusal'
-import { IgniLogo } from '../components/IgniLogo'
+import { AuthShell } from '../ui/AuthShell'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { SignInResponse } from '../types'
 import { missingPasswordRules } from './passwordRules'
@@ -64,19 +64,19 @@ export function ChoosePasswordPage() {
   const ready = current !== '' && chosen !== '' && confirm !== '' && missing.length === 0
 
   return (
-    <Stack as="main" align="center" justify="center" className="login-page">
-      <IgniLogo size={48} />
-
-      <Heading as="h1" className="login-heading">
-        Choose your password
-      </Heading>
-
-      <Stack className="login-card" gap="normal" padding="normal">
+    <AuthShell
+      title="Choose your password"
+      subtitle="Your admin gave you a temporary password. Choose your own to continue."
+      footer={
+        <>
+          Not you?{' '}
+          <button type="button" className="link-button" onClick={logout}>
+            Sign out
+          </button>
+        </>
+      }
+    >
         {error && <Banner variant="critical" title={error} onDismiss={() => setError(null)} />}
-
-        <Text as="p" size="medium" className="login-hint">
-          Your admin gave you a temporary password. Choose your own before you continue.
-        </Text>
 
         <form onSubmit={submit}>
           <Stack gap="normal">
@@ -129,16 +129,6 @@ export function ChoosePasswordPage() {
             </Button>
           </Stack>
         </form>
-      </Stack>
-
-      <Stack className="login-footer" align="center" padding="normal">
-        <Text as="p" size="medium">
-          Not you?{' '}
-          <Link as="button" onClick={logout}>
-            Sign out
-          </Link>
-        </Text>
-      </Stack>
-    </Stack>
+    </AuthShell>
   )
 }

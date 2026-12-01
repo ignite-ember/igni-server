@@ -80,11 +80,11 @@ describe('inputs', () => {
     render(<PasswordInput aria-label="Password" />)
     const input = screen.getByLabelText('Password')
     expect(input).toHaveAttribute('type', 'password')
-    const eye = screen.getByRole('button', { name: 'Show password' })
+    const eye = screen.getByRole('button', { name: 'Show what you typed' })
     expect(eye).toHaveAttribute('aria-pressed', 'false')
     await userEvent.click(eye)
     expect(input).toHaveAttribute('type', 'text')
-    expect(screen.getByRole('button', { name: 'Hide password' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Hide what you typed' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   test('the code input keeps digits only and completes on the sixth', async () => {

@@ -1,12 +1,10 @@
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import {
   Banner,
   Button,
   FormControl,
-  Heading,
-  Link,
   Spinner,
   Stack,
   Text,
@@ -16,7 +14,7 @@ import { useMutation } from '@tanstack/react-query'
 import client from '../api/client'
 import { formRefusalOf, refusalOf } from '../api/refusal'
 import { useAuth } from './useAuth'
-import { IgniLogo } from '../components/IgniLogo'
+import { AuthShell } from '../ui/AuthShell'
 import { OtherWaysIn } from './OtherWaysIn'
 import { safeReturnTo } from './returnTo'
 import { SignUpDetailsForm, type SignUpDetails } from './SignUpDetailsForm'
@@ -25,8 +23,16 @@ import './LoginPage.css'
 
 type Step = 'email' | 'code' | 'details'
 
+const STEP_NUMBER: Record<Step, number> = { email: 1, code: 2, details: 3 }
+
+const SUBTITLES: Record<Step, string> = {
+  email: "We'll email you a 6-digit code, then you'll choose a name and password. Joining your team? Use the invite link from your email instead.",
+  code: 'Check your inbox for the 6-digit code.',
+  details: 'Your name, and the password you will sign in with.',
+}
+
 const HEADINGS: Record<Step, string> = {
-  email: 'Create your igni account',
+  email: 'Create your account',
   code: 'Enter verification code',
   details: 'Complete your profile',
 }
@@ -97,16 +103,39 @@ export function SignUpPage() {
   // without Google (every air-gapped one) was a button to an error.
   const { data: methods } = useAuthMethods()
 
+  const footer =
+    step === 'code' ? (
+      <>
+        Didn&apos;t receive a code?{' '}
+        <button type="button" className="link-button" onClick={() => sendCodeMutation.mutate()} disabled={isLoading}>
+          Resend
+        </button>
+        {' · '}
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => {
+            setStep('email')
+            setCode('')
+            setError(null)
+          }}
+        >
+          Use a different email
+        </button>
+      </>
+    ) : (
+      <>
+        Already have an account? <RouterLink to="/login">Sign in</RouterLink>
+      </>
+    )
+
   return (
-    <Stack as="main" align="center" justify="center" className="login-page">
-      <IgniLogo size={48} />
-
-      <Heading as="h1" className="login-heading">
-        {HEADINGS[step]}
-      </Heading>
-
-      {/* Main card */}
-      <Stack className="login-card" gap="normal" padding="normal">
+    <AuthShell
+      caption={`Step ${STEP_NUMBER[step]} of 3`}
+      title={HEADINGS[step]}
+      subtitle={SUBTITLES[step]}
+      footer={footer}
+    >
         {error && (
           <Banner
             variant="critical"
@@ -191,41 +220,6 @@ export function SignUpPage() {
             onInvalid={setError}
           />
         )}
-      </Stack>
-
-      {/* Footer */}
-      <Stack className="login-footer" align="center" padding="normal">
-        {step === 'code' ? (
-          <Text as="p" size="medium">
-            Didn&apos;t receive a code?{' '}
-            <Link
-              as="button"
-              onClick={() => sendCodeMutation.mutate()}
-              muted={isLoading}
-            >
-              Resend
-            </Link>
-            {' \u00b7 '}
-            <Link
-              as="button"
-              onClick={() => {
-                setStep('email')
-                setCode('')
-                setError(null)
-              }}
-            >
-              Use a different email
-            </Link>
-          </Text>
-        ) : (
-          <Text as="p" size="medium">
-            Already have an account?{' '}
-            <Link href="/login" inline>
-              Sign in
-            </Link>
-          </Text>
-        )}
-      </Stack>
-    </Stack>
+    </AuthShell>
   )
 }

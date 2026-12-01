@@ -35,7 +35,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, Omit<InputProps, 'type
       <Button
         variant="icon"
         size="sm"
-        label={shown ? 'Hide password' : 'Show password'}
+        label={shown ? 'Hide what you typed' : 'Show what you typed'}
         aria-pressed={shown}
         onClick={() => setShown((s) => !s)}
         icon={<Icon name={shown ? 'eyeOff' : 'eye'} />}

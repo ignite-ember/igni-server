@@ -37,7 +37,9 @@ function renderSignup(initialRoute = '/signup') {
 describe('SignUpPage step 1 (email)', () => {
   test('renders heading + email field', async () => {
     renderSignup()
-    expect(await screen.findByRole('heading', { name: /Create your igni account/i })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Create your account/i })).toBeInTheDocument()
+    expect(screen.getByText('Step 1 of 3')).toBeInTheDocument()
+    expect(screen.getByText(/Joining your team\? Use the invite link/)).toBeInTheDocument()
     expect(screen.getByLabelText(/Email address/i)).toBeInTheDocument()
   })
 
