@@ -7,6 +7,7 @@ list: a route added tomorrow is covered the day it is added.
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 
 import pytest
@@ -22,6 +23,9 @@ pytestmark = pytest.mark.anyio
 _ABSOLUTE = 'http://test'
 _TEMPORARY = 'Temp-Passw0rd!'
 _REFUSAL = {'code': 'password_change_required', 'message': 'Choose a new password before you continue.'}
+
+#: A route that has not answered by then is streaming to a session it admitted.
+_ADMITTED_AFTER_SECONDS = 10
 
 #: The one route a pending change leaves open.
 _OPEN = ('POST', '/v1/change-password')
@@ -74,13 +78,21 @@ class TestTheSweep:
             if (method, path) == _OPEN:
                 continue
             request = _VALID_REQUESTS.get((method, path), {})
-            response = await client.request(
-                method,
-                _ABSOLUTE + _fill(path),
-                headers=auth_header(token),
-                json=request.get('json', {}),
-                params=request.get('params'),
-            )
+            try:
+                response = await asyncio.wait_for(
+                    client.request(
+                        method,
+                        _ABSOLUTE + _fill(path),
+                        headers=auth_header(token),
+                        json=request.get('json', {}),
+                        params=request.get('params'),
+                    ),
+                    timeout=_ADMITTED_AFTER_SECONDS,
+                )
+            except TimeoutError:
+                # Still answering: a stream that admitted the session.
+                answers[(method, path)] = (200, 'still streaming')
+                continue
             try:
                 body = response.json()
             except ValueError:
