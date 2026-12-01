@@ -24,7 +24,7 @@ import { describe, expect, it } from 'vitest'
 
 import { renderWithProviders } from '../../../test/render'
 import { Sidebar } from '../Sidebar'
-import { DOCS_URL, resourceItems } from '../sidebarResources'
+import { DOCS_URL, DOWNLOAD_URL, resourceItems } from '../sidebarResources'
 
 const PUBLISHED_SLUGS = [
   'installing-igni',
@@ -53,10 +53,17 @@ const articleLinks = resourceItems
   .map((item) => item.href)
   .filter((href) => href.startsWith(`${DOCS_URL}/`))
 
+describe('installing the desktop app', () => {
+  it('is one address, igni.sh/download, offered in the help menu', () => {
+    expect(DOWNLOAD_URL).toBe('https://igni.sh/download')
+    expect(resourceItems.find((i) => i.label === 'Install the desktop app')?.href).toBe(DOWNLOAD_URL)
+  })
+})
+
 describe('the sidebar resource links', () => {
   it('point at the published documentation', () => {
     expect(DOCS_URL).toBe('https://igni.sh/docs')
-    for (const item of resourceItems) {
+    for (const item of resourceItems.filter((i) => i.href !== DOWNLOAD_URL)) {
       expect(item.href === DOCS_URL || item.href.startsWith(`${DOCS_URL}/`), item.href).toBe(true)
     }
   })
@@ -86,7 +93,8 @@ describe('the sidebar resource links', () => {
     for (const item of resourceItems) {
       const link = await screen.findByRole('menuitem', { name: item.label })
       expect(link).toHaveAttribute('href', item.href)
-      expect(link).toHaveAttribute('rel', 'noreferrer')
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+      expect(link).toHaveAttribute('target', '_blank')
     }
   })
 })

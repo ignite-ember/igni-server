@@ -14,6 +14,9 @@ import type { IconName } from '../../ui/Icon'
 /** Where the documentation is published. */
 export const DOCS_URL = 'https://igni.sh/docs'
 
+/** Where the desktop app is downloaded. */
+export const DOWNLOAD_URL = 'https://igni.sh/download'
+
 export interface ResourceItem {
   label: string
   href: string
@@ -22,6 +25,7 @@ export interface ResourceItem {
 
 export const resourceItems: ResourceItem[] = [
   { label: 'Documentation', href: DOCS_URL, icon: 'book' },
+  { label: 'Install the desktop app', href: DOWNLOAD_URL, icon: 'download' },
   { label: 'Self-hosting', href: `${DOCS_URL}/self-hosting-the-server`, icon: 'book' },
   { label: 'Connecting models', href: `${DOCS_URL}/inference-backends`, icon: 'plug' },
 ]

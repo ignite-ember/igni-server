@@ -86,7 +86,10 @@ describe('Home', () => {
     expect(within(list).getByRole('link', { name: /^Decide what people get\s*\(to do\)$/ })).toHaveAttribute('href', '/groups')
     // Two others are in the team (one active, one invited).
     expect(within(list).getByRole('link', { name: /^Invite your team\s*\(done\)$/ })).toHaveAttribute('href', '/team')
-    expect(within(list).getByRole('link', { name: 'Install the desktop app' })).toHaveAttribute('target', '_blank')
+    const install = within(list).getByRole('link', { name: 'Install the desktop app' })
+    expect(install).toHaveAttribute('href', 'https://igni.sh/download')
+    expect(install).toHaveAttribute('target', '_blank')
+    expect(install).toHaveAttribute('rel', 'noopener noreferrer')
     expect(screen.getByRole('heading', { name: 'Set up Demo' })).toBeInTheDocument()
   })
 

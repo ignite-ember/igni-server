@@ -125,7 +125,7 @@ export function Menu({ trigger, items, label, placement = 'end', block = false, 
                   href={item.href}
                   aria-label={item.ariaLabel}
                   target={item.external ? '_blank' : undefined}
-                  rel={item.external ? 'noreferrer' : undefined}
+                  rel={item.external ? 'noopener noreferrer' : undefined}
                   onClick={() => close(false)}
                 >
                   {inner}

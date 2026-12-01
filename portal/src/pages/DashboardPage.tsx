@@ -16,7 +16,7 @@ import { SetupChecklist } from '../components/home/SetupChecklist'
 import { setupIncomplete, setupSteps } from '../components/home/setupSteps'
 import { INFERENCE_STATUS_KEY } from '../components/inference/fleet'
 import { teamAiStatus } from '../components/inference/teamAiStatus'
-import { DOCS_URL } from '../components/layout/sidebarResources'
+import { DOWNLOAD_URL } from '../components/layout/sidebarResources'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGroups } from '../hooks/useGroups'
 import type { InferenceStatus, TeamMemberList, UsageDataPoint, UserMe } from '../types'
@@ -106,7 +106,7 @@ export function DashboardPage() {
               <li className="checklist-row">
                 <span className="checklist-mark" aria-hidden="true" />
                 <span className="checklist-text">
-                  <a className="checklist-title" href={`${DOCS_URL}/installing-igni`} target="_blank" rel="noreferrer">
+                  <a className="checklist-title" href={DOWNLOAD_URL} target="_blank" rel="noopener noreferrer">
                     Install the desktop app
                   </a>
                   <span className="checklist-hint">Each person installs it on their own computer.</span>

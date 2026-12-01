@@ -10,7 +10,7 @@ import client from '../api/client'
 import { useOrg } from '../auth/useOrg'
 import { SetupChecklist } from '../components/home/SetupChecklist'
 import { setupSteps } from '../components/home/setupSteps'
-import { DOCS_URL } from '../components/layout/sidebarResources'
+import { DOWNLOAD_URL } from '../components/layout/sidebarResources'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGroups } from '../hooks/useGroups'
 import type { TeamMemberList, UserMe } from '../types'
@@ -57,8 +57,8 @@ export function WelcomePage() {
             <span className="entity-name">Desktop app</span>
             <span className="entity-desc">Where you chat with igni and its agents work. Sign in with this account.</span>
           </span>
-          <a className="button button--secondary button--sm" href={`${DOCS_URL}/installing-igni`} target="_blank" rel="noreferrer">
-            Download
+          <a className="button button--secondary button--sm" href={DOWNLOAD_URL} target="_blank" rel="noopener noreferrer">
+            Install the app
             <Icon name="external" size={12} />
           </a>
         </div>
