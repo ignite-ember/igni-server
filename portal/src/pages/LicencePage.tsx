@@ -302,7 +302,7 @@ export function LicencePage() {
   }
 
   return (
-    <PageShell title="Licence" subtitle="Your licence turns on paid add-ons. igni is made by Ignite Ember; they send you the licence file." serverScope>
+    <PageShell title="Licence" subtitle="Your licence turns on paid extensions. igni is made by Ignite Ember; they send you the licence file." serverScope>
 
       {overview.isError && (
         <Banner variant="critical" title="Could not load the licence" description={refusalOf(overview.error)} />

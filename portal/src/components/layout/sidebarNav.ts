@@ -75,7 +75,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: 'Organisations', path: 'organisations', icon: 'building' },
       { label: 'Super admins', path: 'super-admins', icon: 'crown' },
-      { label: 'Add-ons', path: 'services', icon: 'puzzle' },
+      { label: 'Extensions', path: 'services', icon: 'puzzle' },
       { label: 'Model connections', path: 'inference', icon: 'plug' },
       { label: 'Server limits', path: 'cloud-limits', icon: 'meter' },
       { label: 'Licence', path: 'licence', icon: 'docCheck' },

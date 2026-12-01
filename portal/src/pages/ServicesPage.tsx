@@ -304,7 +304,7 @@ function Priority() {
 }
 
 export function ServicesPage() {
-  useDocumentTitle('Add-ons')
+  useDocumentTitle('Extensions')
   const { decide, request, dialog } = useServiceDecision()
 
   const me = useQuery({
@@ -332,7 +332,7 @@ export function ServicesPage() {
   const held = registrations.filter((r) => r.held_version).length
 
   return (
-    <PageShell title="Add-ons" subtitle="Add-ons such as Fleet and CodeIndex connect to this server when they start. Approve only the ones you started yourself." serverScope>
+    <PageShell title="Extensions" subtitle="Extensions such as Fleet and CodeIndex connect to this server when they start. Approve only the ones you started yourself." serverScope>
 
       {waiting > 0 && (
         <Banner

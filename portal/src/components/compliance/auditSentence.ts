@@ -20,11 +20,11 @@ const PHRASES: Record<string, string> = {
   'PUT /apps/{app_id}/keys': "replaced an app's keys",
   'PUT /apps/{app_id}/extensions/{extension_id}': "changed an app's extensions",
   'POST /apps/{app_id}/vm-credential': 'turned on background access for an app',
-  'POST /clients/{client_id}/approve': 'approved an add-on',
-  'POST /clients/{client_id}/revoke': 'revoked an add-on',
-  'DELETE /clients/{client_id}': 'removed an add-on',
-  'POST /clients/{client_id}/held-update/approve': "approved an add-on's update",
-  'POST /clients/{client_id}/held-update/reject': "rejected an add-on's update",
+  'POST /clients/{client_id}/approve': 'approved an extension',
+  'POST /clients/{client_id}/revoke': 'revoked an extension',
+  'DELETE /clients/{client_id}': 'removed an extension',
+  'POST /clients/{client_id}/held-update/approve': "approved an extension's update",
+  'POST /clients/{client_id}/held-update/reject': "rejected an extension's update",
   'POST /groups': 'created a group',
   'PATCH /groups/{group_id}': 'changed a group',
   'DELETE /groups/{group_id}': 'deleted a group',
@@ -62,7 +62,7 @@ const PHRASES: Record<string, string> = {
   'POST /team/{user_id}/revoke-sessions': 'signed someone out everywhere',
   'POST /team/{user_id}/reset-password': "reset someone's password",
   'POST /sign-in': 'signed in',
-  'POST /oauth/authorize': 'signed in to an add-on',
+  'POST /oauth/authorize': 'signed in to an extension',
 }
 
 const VERBS: Record<string, string> = { POST: 'did', PUT: 'changed', PATCH: 'changed', DELETE: 'removed' }

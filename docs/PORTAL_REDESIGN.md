@@ -14,7 +14,7 @@ Part 1 is the spec. Part 2 is the design language it ports. Part 3 records what 
 2. **Orange means "on, live or waiting on you", never "click me".** The primary button is the inverse of the page (`--fg` fill, `--bg` text), and focus rings are `--accent-blue`. This settles the critics' split: the designer asked for an orange primary, the app's rule wins.
 3. **One page, one job, one primary action.** Title, one plain sentence saying what the page is for, and at most one primary button at the top right. Create-forms move into dialogs; lists are the page body.
 4. **Plain words in labels, technical words in help.** No producer, microVM, node, inference, JWK, MiB, VM-seconds, unwoken, scope, route template or UUID as primary text. The technical term can appear in help text or behind a "Details" disclosure.
-5. **Every consequential change confirms and names its consequence.** That covers revoke, delete, remove, approve add-on, add or remove super admin, change where igni runs, multi-computer commands and removing a domain. Instant-save controls show an inline "Saved" tick next to the control. Banners are for errors only.
+5. **Every consequential change confirms and names its consequence.** That covers revoke, delete, remove, approve extension, add or remove super admin, change where igni runs, multi-computer commands and removing a domain. Instant-save controls show an inline "Saved" tick next to the control. Banners are for errors only.
 6. **Every empty state says whether it is normal, what will fill it, and the next step.** Hide controls (toggles, filters, search) until there is data for them to act on.
 7. **One spelling, one name per concept.** British spelling (organisation, licence). The glossary is in section 3.4.
 8. **Never promise what the server doesn't do.** Copy describes real behaviour only: no 2FA, no scoped keys, no "type continue", and no data-residency claims.
@@ -51,7 +51,7 @@ The sidebar is 260px, the same colour as the page, with one hairline on the righ
 | | Compliance | `/compliance` | org admin | Compliance + Erasures |
 | SERVER · all organisations | Organisations | `/organisations` | super admin | Organisations |
 | | Super admins | `/super-admins` | super admin | Super admins |
-| | Add-ons | `/services` | super admin | Services |
+| | Extensions | `/services` | super admin | Services |
 | | Model connections | `/inference` (managing view) | super admin | Inference (manage) |
 | | Server limits | `/cloud-limits` | super admin | Cloud limits |
 | | Licence | `/licence` | super admin | Licence |
@@ -66,7 +66,7 @@ Moves, merges and splits:
 - **The Resources section is removed.** Docs links go under "Help & docs ↗" in the account menu, each with an external-link icon. The "Inference backends" link becomes "Connecting models ↗" and is also linked from the Model connections page.
 - **Turn limits joins the nav** as Agent limits.
 - **The SERVER section** is visible only when `me.is_super_admin`, as today. Its label carries a faint "all organisations" caption, and every page in it shows the scope strip (section 4.2).
-- **Every nav icon is unique:** home, person (Team), stack (Groups), sparkle (Models), grid (Apps), gauge (Agent limits), box (Profiles), terminal (Run commands), clock-sync (Background access), key (API keys), scale (Compliance), building (Organisations), crown (Super admins), puzzle (Add-ons), plug (Model connections), meter (Server limits), document-check (Licence). These are hand-drawn inline 16px SVGs with a 1.6 stroke.
+- **Every nav icon is unique:** home, person (Team), stack (Groups), sparkle (Models), grid (Apps), gauge (Agent limits), box (Profiles), terminal (Run commands), clock-sync (Background access), key (API keys), scale (Compliance), building (Organisations), crown (Super admins), puzzle (Extensions), plug (Model connections), meter (Server limits), document-check (Licence). These are hand-drawn inline 16px SVGs with a 1.6 stroke.
 - **No two nav items share a label.** `polish.spec.ts` asserts this.
 
 ```mermaid
@@ -98,7 +98,7 @@ flowchart LR
   subgraph Server - super admin, all organisations
     D1[Organisations]
     D2[Super admins]
-    D3[Add-ons]
+    D3[Extensions]
     D4[Model connections]
     D5[Server limits]
     D6[Licence]
@@ -124,7 +124,7 @@ Every old route keeps working. New aliases are added with `<Navigate replace>`: 
 | organisation | organization (except the existing "Switch organization" accessible name until its test is updated) |
 | cloud workspace | VM, microVM, producer |
 | model connection | node, inference backend |
-| add-on | service, module |
+| extension | service, module |
 | this server | install, deployment |
 | agent limits, step (tool use) | turn limits, run limits, tool call |
 | background access | VM credential |
@@ -334,19 +334,19 @@ Each page lists its purpose, the user's first action, layout, copy, the debate v
 
 **Super admins `/super-admins`** (super admin)
 - Purpose: see and change who manages this whole server. First action: read who has the role.
-- Layout: `ScopeStrip`, title "Super admins", subtitle "Super admins manage the whole igni server: every organisation, the licence and add-ons. Organisation admins manage one organisation. Keep this to one or two people." Primary button "Add super admin" opens a Dialog: Email, hint "They need an igni account first.", and a danger confirm "Give {email} full control of this server?". A `Table` "People who manage this server": name, email, "Added {date}" (only if the field exists), a "You" chip, and Remove (confirm "Remove {name} as super admin? They keep their organisation role."), disabled with the tooltip "The last super admin can't be removed" when only one remains. An unknown email gives the inline error "No account uses {email}. Ask them to sign in once, then add them here." plus "Copy sign-in link".
+- Layout: `ScopeStrip`, title "Super admins", subtitle "Super admins manage the whole igni server: every organisation, the licence and extensions. Organisation admins manage one organisation. Keep this to one or two people." Primary button "Add super admin" opens a Dialog: Email, hint "They need an igni account first.", and a danger confirm "Give {email} full control of this server?". A `Table` "People who manage this server": name, email, "Added {date}" (only if the field exists), a "You" chip, and Remove (confirm "Remove {name} as super admin? They keep their organisation role."), disabled with the tooltip "The last super admin can't be removed" when only one remains. An unknown email gives the inline error "No account uses {email}. Ask them to sign in once, then add them here." plus "Copy sign-in link".
 - Verdict: A 3/2, D 3/2. D won: no invite path (invites are org-scoped); the list exists in code, so fix its order and **investigate why it rendered empty for the seeded super admin**; "Added by" only if stored.
 
 **Licence `/licence`** (super admin)
-- Purpose: install the licence that turns on paid add-ons. First action: drop the licence file.
-- Layout: `ScopeStrip`, title "Licence", subtitle "Your licence turns on paid add-ons. igni is made by Ignite Ember; they send you the licence file." A secondary header button "Get a licence ↗" (URL from config; hidden if unset). A status block: "You're on the free plan. igni works without a licence; the add-ons below need one." or "Licensed to {licensee} until {date}". A `CardGrid` of add-ons, each with a name, one line of description, a status chip (Off / On until {date} / Expired), and seats used/allowed when licensed: CodeIndex "Search and index your git repositories", Artifacts "Shareable pages made by agents", Fleet "A cloud workspace for each person", Factory "Build and fine-tune your own models", Autopilot "Scheduled and unattended agent runs". **Check these descriptions against the module READMEs before shipping.** A `DropZone` for the licence file installs on drop. A "Paste the contents instead" disclosure has an empty textarea. Caption: "To renew, install the new file. Add-ons pick it up within a minute; nothing restarts."
+- Purpose: install the licence that turns on paid extensions. First action: drop the licence file.
+- Layout: `ScopeStrip`, title "Licence", subtitle "Your licence turns on paid extensions. igni is made by Ignite Ember; they send you the licence file." A secondary header button "Get a licence ↗" (URL from config; hidden if unset). A status block: "You're on the free plan. igni works without a licence; the extensions below need one." or "Licensed to {licensee} until {date}". A `CardGrid` of extensions, each with a name, one line of description, a status chip (Off / On until {date} / Expired), and seats used/allowed when licensed: CodeIndex "Search and index your git repositories", Artifacts "Shareable pages made by agents", Fleet "A cloud workspace for each person", Factory "Build and fine-tune your own models", Autopilot "Scheduled and unattended agent runs". **Check these descriptions against the module READMEs before shipping.** A `DropZone` for the licence file installs on drop. A "Paste the contents instead" disclosure has an empty textarea. Caption: "To renew, install the new file. Extensions pick it up within a minute; nothing restarts."
 - Verdict: A 3/3, D 3/3, understood in 5s (by both). D won: the pale button was Primer's disabled state, not a colour inconsistency; no "Learn more" without real docs.
 - Changes: remove the Message column (show a message only when it differs from the default).
 
-**Add-ons `/services`** (super admin)
-- Purpose: approve add-ons that connect to this server. First action: approve a pending add-on, or copy the server address.
-- Layout: `ScopeStrip`, title "Add-ons", subtitle "Add-ons such as Fleet and CodeIndex connect to this server when they start. Approve only the ones you started yourself." A faint line: "Anyone who can reach this server can ask to connect; nothing works until you approve it." A `CardGrid` of add-ons: name, status (Waiting for approval / Approved / Revoked), the thumbprint in monospace (kept on pending cards), and the licence state ("Licensed" / "Not licensed: it will connect but stay off"). A disclosure "How to check an add-on is yours" with 3 steps and a docs link. Approve opens `ConfirmDialog` "Approve {name}?", showing the thumbprint large, a required checkbox "This matches the thumbprint in {name}'s log", and what approval grants. `PageEmpty`: "No add-ons yet" / "Start an igni add-on (for example Fleet) with this server's address and it will wait here for your approval." with "Copy server address" and the link "Which add-ons does my licence include?". Keep the button name `Approve App {name}` wherever e2e uses it (verify which page; it may be the app detail page).
-- Verdict: A 1/1, D 1/1. D won: no toggle to block self-registration; say registration is harmless and make approval deliberate; "Add-ons", not "Connected modules".
+**Extensions `/services`** (super admin)
+- Purpose: approve extensions that connect to this server. First action: approve a pending extension, or copy the server address.
+- Layout: `ScopeStrip`, title "Extensions", subtitle "Extensions such as Fleet and CodeIndex connect to this server when they start. Approve only the ones you started yourself." A faint line: "Anyone who can reach this server can ask to connect; nothing works until you approve it." A `CardGrid` of extensions: name, status (Waiting for approval / Approved / Revoked), the thumbprint in monospace (kept on pending cards), and the licence state ("Licensed" / "Not licensed: it will connect but stay off"). A disclosure "How to check an extension is yours" with 3 steps and a docs link. Approve opens `ConfirmDialog` "Approve {name}?", showing the thumbprint large, a required checkbox "This matches the thumbprint in {name}'s log", and what approval grants. `PageEmpty`: "No extensions yet" / "Start an igni extension (for example Fleet) with this server's address and it will wait here for your approval." with "Copy server address" and the link "Which extensions does my licence include?". Keep the button name `Approve App {name}` wherever e2e uses it (verify which page; it may be the app detail page).
+- Verdict: A 1/1, D 1/1. D won: no toggle to block self-registration; say registration is harmless and make approval deliberate; "Extensions", not "Connected modules".
 
 **Service detail `/services/:clientId`** (not in shots): reskin into `DetailSection`s; Revoke and Remove keep their confirms.
 
@@ -382,7 +382,7 @@ gantt
 4. **Phase 3, highest-traffic pages:** Dashboard, Welcome, Team, Groups, New group, Group detail.
 5. **Phase 4:** Models / Model connections, Your account, API keys.
 6. **Phase 5:** Apps (+ detail), Profiles, Run commands, Background access, Agent limits.
-7. **Phase 6:** Compliance (with Retention, which brings the new retention and legal-hold UI), Organisations, Super admins, Licence, Add-ons (+ detail), Server limits, and the edit pages. Plus the server change: audit event sentences and resolved names.
+7. **Phase 6:** Compliance (with Retention, which brings the new retention and legal-hold UI), Organisations, Super admins, Licence, Extensions (+ detail), Server limits, and the edit pages. Plus the server change: audit event sentences and resolved names.
 8. **Phase 7, cleanup.** Delete Primer, octicons, primitives, styled-components and the old page CSS, once `grep -r "@primer" portal/src` returns nothing. Regenerate the visual snapshots.
 
 Each phase is one PR. Each must pass lint, unit tests and the portal e2e suite, and every commit carries the DCO sign-off.
@@ -712,7 +712,7 @@ Branch `redesign/portal-claude-ui`. The checks below were read from the server c
 
 ## Not confirmed (TODO before shipping)
 
-- [ ] **Licence add-on descriptions.** CodeIndex, Artifacts and Fleet match their READMEs. Factory is carried in the licence but nothing enforces it yet. Autopilot has no code or README in the repo, so "Scheduled and unattended agent runs" is unbacked: confirm with the owner before the Licence card grid uses it.
+- [ ] **Licence extension descriptions.** CodeIndex, Artifacts and Fleet match their READMEs. Factory is carried in the licence but nothing enforces it yet. Autopilot has no code or README in the repo, so "Scheduled and unattended agent runs" is unbacked: confirm with the owner before the Licence card grid uses it.
 - [ ] **Models status for members.** `/portal/inference` is admin-only, so a member's Models page and Home tile say "Only admins can see whether the model is answering" instead of the read-only status the spec wants. A member-readable status needs a server change.
 - [ ] **Team groups column.** `/portal/team` does not return each member's group, so the spec's Groups column is not shown.
 - [ ] **Audit sentences.** The spec's client-side route-to-sentence map for Compliance › Activity is not built yet; the Activity tab is still the old table inside the new frame.
@@ -721,5 +721,5 @@ Branch `redesign/portal-claude-ui`. The checks below were read from the server c
 
 - [ ] **`@ignite-ember/ui-css`.** The owner asked for the portal to take its tokens and base classes from the SDK's published stylesheet (`@ignite-ember/ui-css` ^0.2.4) instead of the copied `ui/theme.css`. Installing the package was refused by this session's permission check, so `ui/theme.css` is still the copy from the app. Once it is installed: import it once in `main.tsx`, delete every token in `ui/theme.css` that it defines, build `ui/kit.css` on its classes, give host-pushed tokens (e.g. `--inset-top`) their standalone fallbacks, and list here the portal-only tokens and classes that remain. Today's portal-only additions, as candidates for ui-css: `--warning-text`, `--radius-md`, `--measure`, `--control-h`, `--control-h-sm`, `--ease-quick`, `--ease-pop`, and the classes `.checklist*`, `.tiles`/`.tile`, `.scope-strip`, `.radio-card*`, `.segmented`, `.drop-zone`, `.code-block`, `.callout`, `.auth-*`.
 - [ ] **Remove Primer.** `ui/primer-bridge.css` keeps un-migrated parts looking right. Primer, octicons and styled-components are still imported by the page bodies and components listed below; `ThemeProvider` stays (in `ui/PortalThemeProvider.tsx`) until the last import is gone.
-- [ ] **Page bodies still on Primer:** Profiles, Run commands, Background access, Apps and App detail, Agent limits, the Server pages (Organisations, Super admins, Add-ons and detail, Model connections' list and dialogs, Server limits, Licence), Compliance's four tabs, Retention (no retention period or legal-hold controls yet), the group tabs' contents (People, Configuration, Extensions, Model, Where igni runs), the edit pages, reset password, CLI authorisation and Authorize.
+- [ ] **Page bodies still on Primer:** Profiles, Run commands, Background access, Apps and App detail, Agent limits, the Server pages (Organisations, Super admins, Extensions and detail, Model connections' list and dialogs, Server limits, Licence), Compliance's four tabs, Retention (no retention period or legal-hold controls yet), the group tabs' contents (People, Configuration, Extensions, Model, Where igni runs), the edit pages, reset password, CLI authorisation and Authorize.
 - [ ] **Visual baselines** (`tests/e2e/visual.spec.ts-snapshots`) need regenerating in the Linux Playwright container; every page changed.

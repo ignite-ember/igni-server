@@ -128,7 +128,7 @@ export function SuperAdminsPage() {
   return (
     <PageShell
       title="Super admins"
-      subtitle="Super admins manage the whole igni server: every organisation, the licence and add-ons. Organisation admins manage one organisation. Keep this to one or two people."
+      subtitle="Super admins manage the whole igni server: every organisation, the licence and extensions. Organisation admins manage one organisation. Keep this to one or two people."
       serverScope
       actions={
         <Button ref={addRef} variant="primary" icon={<Icon name="plus" />} onClick={() => setAdding(true)}>
@@ -180,7 +180,7 @@ export function SuperAdminsPage() {
       {confirmingAdd && (
         <ConfirmDialog
           title={`Give ${confirmingAdd} full control of this server?`}
-          consequence="They will manage every organisation, the licence and add-ons, and can add or remove super admins."
+          consequence="They will manage every organisation, the licence and extensions, and can add or remove super admins."
           confirmLabel="Make super admin"
           danger
           busy={make.isPending}

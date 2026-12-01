@@ -81,7 +81,7 @@ describe('who sees which rows', () => {
     expect(heading).toHaveTextContent('all organisations')
     expect(screen.getByRole('link', { name: 'Organisations' })).toHaveAttribute('href', '/organisations')
     expect(screen.getByRole('link', { name: 'Super admins' })).toHaveAttribute('href', '/super-admins')
-    expect(screen.getByRole('link', { name: 'Add-ons' })).toHaveAttribute('href', '/services')
+    expect(screen.getByRole('link', { name: 'Extensions' })).toHaveAttribute('href', '/services')
     expect(screen.getByRole('link', { name: 'Model connections' })).toHaveAttribute('href', '/inference')
     expect(screen.getByRole('link', { name: 'Server limits' })).toHaveAttribute('href', '/cloud-limits')
     expect(screen.getByRole('link', { name: 'Licence' })).toHaveAttribute('href', '/licence')

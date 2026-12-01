@@ -386,14 +386,14 @@ describe('PageShell', () => {
   test('one h1, the purpose line, the actions and, on server pages, the scope strip', () => {
     render(
       <MemoryRouter>
-        <PageShell title="Licence" subtitle="Your licence turns on paid add-ons." actions={<button>Get a licence</button>} serverScope>
+        <PageShell title="Licence" subtitle="Your licence turns on paid extensions." actions={<button>Get a licence</button>} serverScope>
           <h2>Body</h2>
         </PageShell>
       </MemoryRouter>,
     )
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Licence')
-    expect(screen.getByText('Your licence turns on paid add-ons.')).toBeInTheDocument()
+    expect(screen.getByText('Your licence turns on paid extensions.')).toBeInTheDocument()
     expect(screen.getByText('Server settings · apply to every organisation')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Get a licence' })).toBeInTheDocument()
   })
