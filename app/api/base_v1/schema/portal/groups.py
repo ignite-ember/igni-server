@@ -310,3 +310,10 @@ class GroupExtensionList(BaseModel):
 
 class SetGroupExtension(BaseModel):
     enabled: bool
+
+
+class GroupMembershipAudit(BaseModel):
+    """What the audit row of a person moved into or out of a group says beyond who and whom."""
+
+    person: str
+    group_id: str

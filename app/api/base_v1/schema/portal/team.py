@@ -144,3 +144,10 @@ class AccountIssued(BaseModel):
 
     role: str
     invitation_converted: bool
+
+
+class MemberInvited(BaseModel):
+    """What the audit row of an invitation says beyond who and whom: the person, by id, and the role."""
+
+    person: str
+    role: str

@@ -18,18 +18,13 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from app.middlewares.request_audit import RequestAudit
-from app.services.auth.jwt_service import JWTService, TokenUse
+from app.security.registered_caller import RegisteredCaller, require_registered_client
 from app.services.deployment_licence import deployment_licence, DeploymentLicence
-from app.services.identity.registry import ClientRegistry
 
 router = APIRouter()
-
-_bearer = OAuth2PasswordBearer(tokenUrl='/v1/oauth/token', auto_error=False)
 
 
 class CentralMark(BaseModel):
@@ -38,34 +33,9 @@ class CentralMark(BaseModel):
     seen: datetime | None = None
 
 
-#: The token kinds that may read the mark: the Fleet gateway (`platform`), and the paid modules,
-#: which call igni with their `client_credentials` token (`service`, or an `app` token per organisation).
-_READERS = ((TokenUse.PLATFORM, 'platform'), (TokenUse.SERVICE, 'service'), (TokenUse.APP, 'app'))
-
-
-async def require_registered_client(request: Request, token: str | None = Depends(_bearer)) -> str:
-    """Any approved client calling igni for itself — the gateway, or a paid module. Returns the
-    client id. Refuses an unapproved or revoked client (the mark is approval-gated, not public)."""
-    tokens = JWTService()
-    registry = ClientRegistry()
-    for use, kind in _READERS:
-        payload = tokens.verify(token or '', audience=tokens.issuer, use=use)
-        if payload is None:
-            continue
-        client = await registry.approved(payload.sub, kind=kind)
-        if client is not None:
-            RequestAudit.of(request).attribute_to(user_id=f'client:{client.client_id}')
-            return client.client_id
-    raise HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail='An approved platform, service or app client is required',
-        headers={'WWW-Authenticate': 'Bearer'},
-    )
-
-
 @router.get('/licence/clock', response_model=CentralMark)
 async def central_mark(
-    _client: str = Depends(require_registered_client),
+    _client: RegisteredCaller = Depends(require_registered_client),
     licence: DeploymentLicence = Depends(deployment_licence),
 ) -> CentralMark:
     return CentralMark(seen=licence.high_water.seen)
