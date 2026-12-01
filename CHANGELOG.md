@@ -137,12 +137,16 @@ igni's cat mark.
   URL: it works air-gapped. The cat is the Cat from Open Bot Avatar (MIT, ©
   2026 Dominik Scholz), credited in NOTICE and in the SVG.
 
-- **The bundle carries Fleet 0.1.3.** `containers/release/artefacts.tsv`
-  pins `igni-fleet` 0.1.3 in place of 0.1.2. Fleet 0.1.3's gateway reads
-  licence payload format 2, so the band binds in a deployment on this
+- **The bundle carries Fleet 0.1.4.** `containers/release/artefacts.tsv`
+  pins `igni-fleet` 0.1.4 in place of 0.1.2. Fleet's gateway reads licence
+  payload format 2 since 0.1.3, so the band binds in a deployment on this
   release; 0.1.2's gateway does not know the format. Its guest base is
   built from our own copy of the pinned Ubuntu snapshot, and its signing
-  step finds the checksum list again.
+  step finds the checksum list again. 0.1.4's artefact also carries its
+  deployment manifests as `deploy.tar.gz` — the gateway's Helm chart,
+  Compose file and image recipe, the node agent's systemd unit and
+  `fetch-release.sh` — under the same signature, so an air-gapped site has
+  everything it deploys Fleet with in this bundle.
 
 ## [0.8.1] - 2026-11-22
 
