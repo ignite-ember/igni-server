@@ -57,7 +57,6 @@ const CEILINGS: Record<string, number> = {
   'ui/kit.css': 67,
   'auth/CLIAuthPage.css': 42,
   'pages/GroupsPage.css': 17,
-  'pages/WelcomePage.css': 6,
   // Component widths and fixed heights, kept deliberately: Primer
   // publishes no token for "how wide a filter dropdown should be", and a
   // spacing token used as a width is a token used for the wrong thing.
@@ -65,7 +64,6 @@ const CEILINGS: Record<string, number> = {
   'pages/GroupDetailPage.css': 1,
   'pages/SettingsPage.css': 1,
   'components/ContentEditor.css': 1,
-  'pages/DashboardPage.css': 1,
   'pages/NewGroupPage.css': 1,
   'pages/CompliancePage.css': 1,
   'auth/LoginPage.css': 2,

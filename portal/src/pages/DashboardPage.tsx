@@ -1,22 +1,31 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import {
-  Banner,
-  Heading,
-  PageHeader,
-  SegmentedControl,
-  SkeletonBox,
-  Stack,
-  Text,
-  CounterLabel,
-} from '@primer/react'
+/**
+ * Home: is the organisation set up, and is it healthy? An admin sees the
+ * setup checklist until it is done; everyone sees three quiet tiles, and
+ * usage once there is some.
+ */
+
 import { useState } from 'react'
-import { SkeletonText } from '@primer/react/experimental'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
+import { Link } from 'react-router-dom'
+
 import client from '../api/client'
+import { useOrg } from '../auth/useOrg'
 import { AreaChart } from '../components/charts/AreaChart'
+import { SetupChecklist } from '../components/home/SetupChecklist'
+import { setupIncomplete, setupSteps } from '../components/home/setupSteps'
+import { INFERENCE_STATUS_KEY } from '../components/inference/fleet'
+import { teamAiStatus } from '../components/inference/teamAiStatus'
+import { DOCS_URL } from '../components/layout/sidebarResources'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { useGroups } from '../hooks/useGroups'
+import type { InferenceStatus, TeamMemberList, UsageDataPoint, UserMe } from '../types'
+import { Banner } from '../ui/Banner'
+import { DetailSection } from '../ui/DetailSection'
+import { Icon } from '../ui/Icon'
+import { PageLoading, PageShell } from '../ui/PageShell'
+import { StatusDot } from '../ui/StatusDot'
 import { formatTokens } from '../utils/formatTokens'
-import type { UserMe, UsageDataPoint, TeamMemberList } from '../types'
-import './DashboardPage.css'
 
 interface UsageResponse {
   data: UsageDataPoint[]
@@ -26,229 +35,147 @@ interface UsageResponse {
   total_requests: number
 }
 
-function StatCard({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
-  return (
-    <Stack className="stat-card" padding="normal" gap="condensed">
-      <Text size="small" weight="normal" className="stat-card-label">
-        {label}
-      </Text>
-      {/* A figure, not a section — see StatCard. F137. */}
-      <Text className="stat-card-value">
-        {value}
-      </Text>
-      {sub && (
-        <Text size="small" className="stat-card-sub">{sub}</Text>
-      )}
-    </Stack>
-  )
-}
-
 export function DashboardPage() {
-  useDocumentTitle('Dashboard', 'Your igni dashboard — usage and team overview.')
+  useDocumentTitle('Dashboard', 'Is your organisation set up, and is it working?')
+  const { activeOrg } = useOrg()
   const userQuery = useQuery({
     queryKey: ['me'],
     queryFn: () => client.get<UserMe>('/portal/me').then((r) => r.data),
   })
-
-  // Two independent scope toggles — flipping the Tokens card shouldn't move the
-  // Requests card and vice versa. Non-admins are pinned to ``personal``.
   const isAdmin = userQuery.data?.role === 'admin'
-  const [tokenScope, setTokenScope] = useState<'personal' | 'team'>('personal')
-  const [requestScope, setRequestScope] = useState<'personal' | 'team'>('personal')
-  const effectiveTokenScope = isAdmin ? tokenScope : 'personal'
-  const effectiveRequestScope = isAdmin ? requestScope : 'personal'
+  const [scope, setScope] = useState<'personal' | 'team'>('personal')
+  const effectiveScope = isAdmin ? scope : 'personal'
 
-  // ``keepPreviousData`` keeps the prior chart visible while a scope flip
-  // refetches, otherwise both cards momentarily collapse to their empty-state
-  // text and the page below jumps up.
-  const tokenUsageQuery = useQuery({
-    queryKey: ['usage', 30, effectiveTokenScope],
+  const usageQuery = useQuery({
+    queryKey: ['usage', 30, effectiveScope],
     queryFn: () =>
-      client
-        .get<UsageResponse>('/portal/usage', { params: { days: 30, scope: effectiveTokenScope } })
-        .then((r) => r.data),
+      client.get<UsageResponse>('/portal/usage', { params: { days: 30, scope: effectiveScope } }).then((r) => r.data),
     placeholderData: keepPreviousData,
   })
-
-  const requestUsageQuery = useQuery({
-    queryKey: ['usage', 30, effectiveRequestScope],
-    queryFn: () =>
-      client
-        .get<UsageResponse>('/portal/usage', { params: { days: 30, scope: effectiveRequestScope } })
-        .then((r) => r.data),
-    placeholderData: keepPreviousData,
-  })
-
   const teamQuery = useQuery({
     queryKey: ['team-members'],
     queryFn: () => client.get<TeamMemberList>('/portal/team').then((r) => r.data),
   })
+  const inferenceQuery = useQuery({
+    queryKey: INFERENCE_STATUS_KEY,
+    queryFn: () => client.get<InferenceStatus>('/portal/inference').then((r) => r.data),
+    enabled: userQuery.data !== undefined,
+  })
+  const groupsQuery = useGroups(0)
+  const inferenceHidden = isAxiosError(inferenceQuery.error) && inferenceQuery.error.response?.status === 403
 
-  if (userQuery.isLoading || tokenUsageQuery.isLoading) {
+  const orgName = activeOrg?.display_name ?? userQuery.data?.org_display_name ?? 'Your organisation'
+
+  if (userQuery.isLoading) {
     return (
-      <Stack gap="spacious">
-        <PageHeader>
-          <PageHeader.TitleArea>
-            <PageHeader.Title as="h1">Dashboard</PageHeader.Title>
-          </PageHeader.TitleArea>
-          <PageHeader.Description>
-            <SkeletonText size="bodyMedium" maxWidth={300} />
-          </PageHeader.Description>
-        </PageHeader>
-        <Stack direction="horizontal" gap="normal" wrap="wrap">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <Stack key={i} className="stat-card" padding="normal" gap="condensed">
-              <SkeletonText size="bodySmall" maxWidth={80} />
-              <SkeletonText size="titleMedium" maxWidth={60} />
-            </Stack>
-          ))}
-        </Stack>
-        <Stack className="chart-card" padding="normal" gap="normal">
-          <SkeletonText size="titleSmall" maxWidth={120} />
-          <SkeletonBox height={300} />
-        </Stack>
-      </Stack>
+      <PageShell title="Dashboard" testId="dashboard">
+        <PageLoading />
+      </PageShell>
     )
   }
 
-  const hasError = userQuery.isError || tokenUsageQuery.isError || requestUsageQuery.isError
+  const members = teamQuery.data?.members ?? []
+  const active = members.filter((m) => m.status === 'active').length
+  const invited = members.filter((m) => m.status === 'invited').length
+  const ai = inferenceQuery.data ? teamAiStatus(inferenceQuery.data) : null
 
-  const user = userQuery.data
-  const tokenUsage = tokenUsageQuery.data
-  const requestUsage = requestUsageQuery.data
-  const team = teamQuery.data
-
-  const activeMembers = team?.members?.filter((m) => m.status === 'active').length ?? 0
+  const facts = {
+    modelWorking: ai ? ai.status === 'ok' || ai.status === 'attention' : null,
+    customGroups: groupsQuery.data ? groupsQuery.data.groups.filter((g) => !g.is_default).length : null,
+    othersInTeam: teamQuery.data ? Math.max(0, members.length - 1) : null,
+  }
+  const showChecklist = isAdmin && setupIncomplete(facts)
+  const usage = usageQuery.data
+  const hasUsage = (usage?.data.length ?? 0) > 0 || (usage?.total_tokens ?? 0) > 0
 
   return (
-    <Stack gap="spacious">
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <PageHeader.Title as="h1">Dashboard</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Description>
-          <Text size="medium">
-            Welcome{user?.full_name ? `, ${user.full_name}` : ''}. Here is your 30-day overview.
-          </Text>
-        </PageHeader.Description>
-      </PageHeader>
-
-      {hasError && (
-        <Banner
-          variant="warning"
-          title="Some data could not be loaded"
-          description="Parts of the dashboard may be incomplete. Try refreshing the page."
-        />
+    <PageShell
+      title="Dashboard"
+      subtitle={`${orgName} · last 30 days${userQuery.data?.full_name ? ` · signed in as ${userQuery.data.full_name}` : ''}`}
+      testId="dashboard"
+    >
+      {(usageQuery.isError || teamQuery.isError) && (
+        <Banner title="Some data could not be loaded">Parts of this page may be incomplete. Try refreshing.</Banner>
       )}
 
-      {/* Key metrics */}
-      <Stack direction="horizontal" gap="normal" wrap="wrap">
-        <StatCard
-          label="Total Tokens"
-          value={formatTokens(tokenUsage?.total_tokens ?? 0)}
-          sub={`${formatTokens(tokenUsage?.total_input_tokens ?? 0)} in · ${formatTokens(tokenUsage?.total_output_tokens ?? 0)} out`}
-        />
-        <StatCard
-          label="Requests"
-          value={requestUsage?.total_requests ?? 0}
-        />
-        <StatCard
-          label="Team Members"
-          value={teamQuery.isLoading ? '…' : activeMembers}
-        />
-      </Stack>
-
-      {/* Token usage chart */}
-      <Stack className="chart-card" padding="normal" gap="normal">
-        <Stack direction="horizontal" align="center" justify="space-between" gap="condensed">
-          <Stack direction="horizontal" align="center" gap="condensed">
-            <Heading as="h2" variant="small">Token Usage</Heading>
-            <CounterLabel>30d</CounterLabel>
-          </Stack>
-          {isAdmin && (
-            <SegmentedControl aria-label="Token usage scope" size="small">
-              <SegmentedControl.Button
-                selected={tokenScope === 'personal'}
-                onClick={() => setTokenScope('personal')}
-              >
-                You
-              </SegmentedControl.Button>
-              <SegmentedControl.Button
-                selected={tokenScope === 'team'}
-                onClick={() => setTokenScope('team')}
-              >
-                Team
-              </SegmentedControl.Button>
-            </SegmentedControl>
-          )}
-        </Stack>
-        {tokenUsage?.data && tokenUsage.data.length > 0 ? (
-          <AreaChart
-            data={tokenUsage.data}
-            height={300}
-            dataKey="total_tokens"
-            series={[
-              {
-                label: 'Input',
-                color: '#0969da',
-                data: tokenUsage.data.map((d) => ({ ...d, total_tokens: d.input_tokens })),
-              },
-              {
-                label: 'Output',
-                color: '#1a7f37',
-                data: tokenUsage.data.map((d) => ({ ...d, total_tokens: d.output_tokens })),
-              },
-              // Total surfaces in the hover card only — it would otherwise
-              // dominate the y-axis and flatten the Input/Output lines.
-              { label: 'Total', color: '#8250df', data: tokenUsage.data, tooltipOnly: true },
-            ]}
+      {showChecklist && (
+        <DetailSection title={`Set up ${orgName}`}>
+          <SetupChecklist
+            steps={setupSteps(facts)}
+            extra={
+              <li className="checklist-row">
+                <span className="checklist-mark" aria-hidden="true" />
+                <span className="checklist-text">
+                  <a className="checklist-title" style={{ textDecoration: 'none' }} href={`${DOCS_URL}/installing-igni`} target="_blank" rel="noreferrer">
+                    Install the desktop app
+                  </a>
+                  <span className="checklist-hint">Each person installs it on their own computer.</span>
+                </span>
+                <Icon name="external" className="faint" />
+              </li>
+            }
           />
-        ) : (
-          <Text size="medium" className="dashboard-subtitle">
-            No usage data yet. Start using igni to see your analytics here.
-          </Text>
-        )}
-      </Stack>
+        </DetailSection>
+      )}
 
-      {/* Requests-per-day chart — same scope toggle as the Token Usage card */}
-      <Stack className="chart-card" padding="normal" gap="normal">
-        <Stack direction="horizontal" align="center" justify="space-between" gap="condensed">
-          <Stack direction="horizontal" align="center" gap="condensed">
-            <Heading as="h2" variant="small">Requests</Heading>
-            <CounterLabel>30d</CounterLabel>
-          </Stack>
-          {isAdmin && (
-            <SegmentedControl aria-label="Requests scope" size="small">
-              <SegmentedControl.Button
-                selected={requestScope === 'personal'}
-                onClick={() => setRequestScope('personal')}
-              >
-                You
-              </SegmentedControl.Button>
-              <SegmentedControl.Button
-                selected={requestScope === 'team'}
-                onClick={() => setRequestScope('team')}
-              >
-                Team
-              </SegmentedControl.Button>
-            </SegmentedControl>
+      <div className="tiles">
+        <Link className="tile" to="/team">
+          <span className="tile-label">People</span>
+          <span className="tile-value">
+            {teamQuery.data ? `${active} active${invited ? ` · ${invited} invited` : ''}` : '—'}
+          </span>
+        </Link>
+        <Link className="tile" to="/models">
+          <span className="tile-label">Model</span>
+          <span className="tile-value">
+            {ai ? (
+              <StatusDot status={ai.status}>
+                {ai.models[0] ? `${ai.models[0]} · ${ai.word}` : ai.word}
+              </StatusDot>
+            ) : inferenceHidden ? (
+              <span className="muted small">Managed by your admin</span>
+            ) : (
+              '—'
+            )}
+          </span>
+        </Link>
+      </div>
+
+      {hasUsage && usage && (
+        <DetailSection
+          title="Usage"
+          actions={
+            isAdmin ? (
+              <div className="segmented" role="group" aria-label="Whose usage">
+                <button type="button" aria-pressed={scope === 'personal'} onClick={() => setScope('personal')}>
+                  You
+                </button>
+                <button type="button" aria-pressed={scope === 'team'} onClick={() => setScope('team')}>
+                  Team
+                </button>
+              </div>
+            ) : undefined
+          }
+        >
+          <p className="small muted" style={{ margin: 0 }}>
+            <strong className="usage-total">{formatTokens(usage.total_tokens)}</strong> tokens (≈ words the model read
+            and wrote) · {formatTokens(usage.total_input_tokens)} read, {formatTokens(usage.total_output_tokens)} written ·{' '}
+            <strong>{usage.total_requests}</strong> requests to the model
+          </p>
+          {usage.data.length > 0 && (
+            <AreaChart
+              data={usage.data}
+              height={260}
+              dataKey="total_tokens"
+              series={[
+                { label: 'Read', color: 'var(--accent-blue)', data: usage.data.map((d) => ({ ...d, total_tokens: d.input_tokens })) },
+                { label: 'Written', color: 'var(--success)', data: usage.data.map((d) => ({ ...d, total_tokens: d.output_tokens })) },
+                { label: 'Total', color: 'var(--fg-muted)', data: usage.data, tooltipOnly: true },
+              ]}
+            />
           )}
-        </Stack>
-        {requestUsage?.data && requestUsage.data.length > 0 ? (
-          <AreaChart
-            data={requestUsage.data}
-            height={240}
-            dataKey="request_count"
-            singleLabel="Requests"
-          />
-        ) : (
-          <Text size="medium" className="dashboard-subtitle">
-            No requests yet.
-          </Text>
-        )}
-      </Stack>
-
-    </Stack>
+        </DetailSection>
+      )}
+    </PageShell>
   )
 }
-

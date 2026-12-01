@@ -116,6 +116,8 @@ test.describe('WelcomePage (authenticated)', () => {
     // says "Welcome to igni" — a spec that would have caught the rename, had
     // anything been running it.
     await expect(page.getByRole('heading', { name: /Welcome to igni/i })).toBeVisible()
+    // The command line is for developers, behind a disclosure.
+    await page.getByText('For developers: the command line').click()
     await expect(page.getByText(/brew install ignite-ember/i)).toBeVisible()
     await expect(page.getByText(/pip install ignite-ember/i)).toBeVisible()
   })
@@ -169,7 +171,7 @@ test.describe('WelcomePage (authenticated)', () => {
 })
 
 test.describe('DashboardPage (authenticated)', () => {
-  test('renders welcome heading + stat cards', async ({ page }) => {
+  test('renders the heading, who is signed in, and usage', async ({ page }) => {
     await authenticate(page)
     await mockBackend(page, {
       'GET /v1/portal/me': (r) =>
@@ -189,13 +191,10 @@ test.describe('DashboardPage (authenticated)', () => {
 
     await page.goto('/dashboard')
 
-    await expect(page.getByText(/Welcome, Alice Chen/i)).toBeVisible()
-    await expect(page.getByText('Total Tokens')).toBeVisible()
-    await expect(page.getByText(/1\.5M/)).toBeVisible()
-    // Scoped to the stat card: "Requests" also appears as a section
-    // heading and a chart label, and an unscoped getByText is a strict-mode
-    // violation ("resolved to 2 elements") rather than a pass.
-    await expect(page.locator('.stat-card-label', { hasText: 'Requests' })).toBeVisible()
-    await expect(page.getByText('42')).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Dashboard/i, level: 1 })).toBeVisible()
+    await expect(page.getByText(/signed in as Alice Chen/i)).toBeVisible()
+    await expect(page.locator('.usage-total', { hasText: /1\.5M/ })).toBeVisible()
+    await expect(page.getByText(/requests to the model/)).toBeVisible()
+    await expect(page.getByText('42', { exact: true })).toBeVisible()
   })
 })
