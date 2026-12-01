@@ -1,4 +1,4 @@
-/** Two letters standing in for a face, on a colour derived from the name: the app's `Monogram` (ui-react), drawn the same way. */
+/** Two letters standing in for a face, on a colour derived from the name: the app's `Monogram` (ui-react), dark enough for white text at 4.5:1 on every hue. */
 
 import { initialsOf } from './initials'
 
@@ -14,7 +14,7 @@ export function Monogram({ name, size = 18 }: { name: string; size?: number }) {
     <span
       className="monogram"
       aria-hidden="true"
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.46), background: `hsl(${hueOf(name)} 42% 42%)` }}
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.46), background: `hsl(${hueOf(name)} 42% 33%)` }}
     >
       {name.trim() ? initialsOf(name) || '?' : ''}
     </span>

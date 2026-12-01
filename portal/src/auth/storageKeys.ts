@@ -18,6 +18,8 @@
 
 export const TOKEN_KEY = 'igni_token'
 export const ACTIVE_ORG_KEY = 'igni_active_org'
+/** sessionStorage: a fingerprint of the session whose `/me` org hint was applied, so a reload keeps the person's choice. */
+export const ORG_HINT_SESSION_KEY = 'igni_org_hint_applied'
 
 const LEGACY: Array<[string, string]> = [
   ['ember_token', TOKEN_KEY],

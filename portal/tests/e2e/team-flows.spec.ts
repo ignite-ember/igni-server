@@ -136,7 +136,8 @@ test.describe('TeamPage invite flow', () => {
     })
 
     await page.goto('/team')
-    await expect(page.getByText('admin@x.com')).toBeVisible()
+    // In the team list, not the account chip, which shows the same address.
+    await expect(page.getByRole('main').getByText('admin@x.com')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Add people' })).not.toBeVisible()
     await expect(page.getByPlaceholder(/colleague@company.com/i)).not.toBeVisible()
     await expect(page.getByRole('button', { name: /Send invite/i })).not.toBeVisible()

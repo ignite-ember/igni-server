@@ -67,7 +67,7 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('link', { name: /Forgot password/i })).toHaveAttribute('href', '/reset-password')
     expect(screen.getByRole('link', { name: /Create an account/i })).toHaveAttribute('href', '/signup')
     expect(screen.getByText(/New to igni\?/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Sign in with email code instead/i })).toHaveTextContent('Email me a sign-in code')
+    expect(screen.getByRole('button', { name: 'Email me a sign-in code' })).toBeInTheDocument()
   })
 
   test('successful sign-in stores token and navigates to /dashboard', async () => {
@@ -131,7 +131,7 @@ describe('LoginPage', () => {
     )
 
     renderLogin()
-    await userEvent.click(screen.getByRole('button', { name: /Sign in with email code instead/i }))
+    await userEvent.click(screen.getByRole('button', { name: /Email me a sign-in code/i }))
     await userEvent.type(screen.getByLabelText(/Email address/i), 'a@b.com')
     await userEvent.click(screen.getByRole('button', { name: /Send sign-in code/i }))
 

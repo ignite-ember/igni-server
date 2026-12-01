@@ -125,7 +125,7 @@ export function LoginPage() {
         <>
           <PasswordSignInForm email={email} onEmailChange={setEmail} onSignedIn={signedIn} onRefused={setFormError} />
           <div className="auth-divider">or</div>
-          <Button block aria-label="Sign in with email code instead" onClick={() => show('request-code')}>
+          <Button block onClick={() => show('request-code')}>
             Email me a sign-in code
           </Button>
           <OtherWaysIn methods={methods} returnTo={returnTo} />

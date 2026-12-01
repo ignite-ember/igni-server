@@ -91,7 +91,7 @@ describe('the sign-in code exchange', () => {
     renderLogin({ search: '?code=already-used' })
 
     await waitFor(() => expect(screen.getByText(/already been used or has expired/i)).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: /sign in with email code instead/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Email me a sign-in code/i }))
     expect(screen.queryByText(/already been used or has expired/i)).toBeNull()
   })
 
@@ -109,7 +109,7 @@ describe('the sign-in code exchange', () => {
 
     renderLogin({ search: '?code=already-used' })
 
-    fireEvent.click(screen.getByRole('button', { name: /sign in with email code instead/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Email me a sign-in code/i }))
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'a@b.co' } })
     refuseExchange(new Error('400'))
     await waitFor(() => expect(screen.getByText(/already been used or has expired/i)).toBeTruthy())

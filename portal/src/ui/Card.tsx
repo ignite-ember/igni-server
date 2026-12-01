@@ -65,9 +65,9 @@ export function Card({ name, tile, description, chips, meta, actions, to, proble
     </>
   )
   return (
-    <article className="card" role="listitem" aria-label={name}>
+    <div className="card" role="listitem" aria-label={name}>
       {tileNode}
       <div className="card-body">{body}</div>
-    </article>
+    </div>
   )
 }

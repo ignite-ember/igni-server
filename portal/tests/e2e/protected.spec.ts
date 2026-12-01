@@ -143,6 +143,8 @@ test.describe('WelcomePage (authenticated)', () => {
     })
 
     await page.goto('/welcome')
+    // The commands sit behind the developers' disclosure.
+    await page.getByText('For developers: the command line').click()
 
     const commands = await page.locator('.welcome-command, code, pre').allInnerTexts()
     const runnable = commands.map((c) => c.trim()).filter(Boolean)
@@ -192,9 +194,13 @@ test.describe('DashboardPage (authenticated)', () => {
     await page.goto('/dashboard')
 
     await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible()
-    await expect(page.getByText(/signed in as Alice Chen/i)).toBeVisible()
-    await expect(page.locator('.usage-total', { hasText: /1\.5M/ })).toBeVisible()
-    await expect(page.getByText(/requests to the model/)).toBeVisible()
-    await expect(page.getByText('42', { exact: true })).toBeVisible()
+    // Who is signed in: the account chip at the foot of the sidebar.
+    await expect(page.getByRole('button', { name: /Alice Chen.*Account menu/ })).toBeVisible()
+    // The Usage tab's own totals.
+    await page.getByRole('button', { name: 'Usage', exact: true }).click()
+    const tokens = page.locator('.home-stat', { hasText: 'Tokens' })
+    await expect(tokens.locator('.home-stat-value')).toHaveText('1.5M')
+    const requests = page.locator('.home-stat', { hasText: 'Requests to the model' })
+    await expect(requests.locator('.home-stat-value')).toHaveText('42')
   })
 })

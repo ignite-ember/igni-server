@@ -143,6 +143,19 @@ test.describe('layout', () => {
     await page.addInitScript(() => {
       localStorage.setItem('igni_token', 'tok-e2e-polish')
     })
+    // A super admin who administers the organisation: every section and
+    // every row the sidebar has, so a duplicate anywhere is in view.
+    await page.route('**/v1/portal/me', (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          user_id: 'u1', email: 'alice@example.com', full_name: 'Alice', created_at: '2026-01-01T00:00:00Z',
+          role: 'admin', is_super_admin: true, org_id: 'org-1',
+          organizations: [{ id: 'org-1', slug: 'demo', display_name: 'Demo', role: 'admin' }],
+        }),
+      }),
+    )
     await page.goto('/dashboard')
     await page.waitForLoadState('networkidle')
     await page.waitForTimeout(400)
