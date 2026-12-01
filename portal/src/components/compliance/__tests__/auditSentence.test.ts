@@ -9,6 +9,11 @@ describe('audit sentences', () => {
     expect(auditAction({ method: 'POST', route: '/v1/sign-in' })).toBe('signed in')
   })
 
+  test("an organisation's own extension decisions read as such", () => {
+    expect(auditAction({ method: 'POST', route: '/v1/portal/orgs/{org_id}/extensions/{client_id}/approve' })).toBe('approved an extension for the organisation')
+    expect(auditAction({ method: 'POST', route: '/v1/portal/orgs/{org_id}/extensions/{client_id}/revoke' })).toBe('revoked an extension for the organisation')
+  })
+
   test('the method matters, not only the route', () => {
     expect(auditAction({ method: 'PATCH', route: '/v1/portal/groups/{group_id}' })).toBe('changed a group')
     expect(auditAction({ method: 'DELETE', route: '/v1/portal/groups/{group_id}' })).toBe('deleted a group')

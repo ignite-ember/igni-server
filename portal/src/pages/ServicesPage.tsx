@@ -108,6 +108,11 @@ function InstalledCard({
         <span key="when" title={formatExact(registration.created_at)}>
           Registered {formatRelative(registration.created_at)}
         </span>,
+        registration.state === 'approved' && registration.kind === 'service' && registration.approved_organisations !== undefined
+          ? registration.approved_organisations === 1
+            ? 'Approved by 1 organisation'
+            : `Approved by ${registration.approved_organisations} organisations`
+          : undefined,
         ...(licence ? licenceMeta(licence) : []),
       ]}
       actions={

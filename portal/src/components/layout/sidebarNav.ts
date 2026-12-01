@@ -37,6 +37,8 @@ export const NAV_SECTIONS: NavSection[] = [
       // Everyone sees whether the team's AI works; managing it is a server page.
       { label: 'Models', path: 'models', icon: 'sparkle' },
       { label: 'Apps', path: 'apps', icon: 'grid', adminOnly: true },
+      // What the server offers, and which of it this organisation lets act here.
+      { label: 'Allowed extensions', path: 'extensions', icon: 'shield', adminOnly: true },
       // A member runs commands on, and sees the background access of, their own workspace.
       { label: 'Cloud workspaces', path: 'cloud-workspaces', icon: 'box' },
       // Every endpoint behind it is `require_admin`: hidden for a member rather than shown and refused.

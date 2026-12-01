@@ -34,6 +34,7 @@ import {
   licenceRows,
   passwordNeeds,
   peopleSummary,
+  orgExtensionNeeds,
   pendingClientNeeds,
   profileRequestNeeds,
   profileUse,
@@ -84,6 +85,20 @@ describe('Needs you', () => {
     expect(many.title).toBe('3 workspace setup requests are waiting')
     expect(many.body).toBe('From “A”, “B” and 1 more.')
     expect(many.action.label).toBe('Review 3 requests')
+  })
+
+  test('an extension the organisation never decided on is offered for approval; a revoked one is not nagged', () => {
+    const entry = (name: string, approved: boolean, decided_at: string | null) => ({
+      client_id: name, name, service_url: 'https://x', extension: null, service_grants: [], approved, decided_at,
+    })
+    expect(orgExtensionNeeds(undefined)).toEqual([])
+    expect(orgExtensionNeeds('unavailable')).toEqual([])
+    const [one] = orgExtensionNeeds({ org_id: 'o', awaiting: 2, extensions: [entry('CodeIndex', false, null), entry('Notes', false, ago(1)), entry('Fleet', true, ago(2))] })
+    expect(one.title).toBe('CodeIndex is available to approve')
+    expect(one.action).toEqual({ label: 'Review CodeIndex', to: '/extensions' })
+    const [many] = orgExtensionNeeds({ org_id: 'o', awaiting: 2, extensions: [entry('A', false, null), entry('B', false, null)] })
+    expect(many.title).toBe('2 extensions are available to approve')
+    expect(orgExtensionNeeds({ org_id: 'o', awaiting: 0, extensions: [entry('Fleet', true, ago(2))] })).toEqual([])
   })
 
   test('a waiting extension goes to its own page', () => {

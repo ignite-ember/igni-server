@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
@@ -53,8 +54,8 @@ function ExtensionCard({ groupId, extension }: { groupId: string; extension: Gro
 }
 
 /**
- * Which approved extensions this group's people get. A super admin
- * approving a service is trust; whether a group uses its extension is the
+ * Which approved extensions this group's people get. The server and the
+ * organisation approving a service is trust; whether a group uses its extension is the
  * organisation admin's, and it is off until they switch it on. The Default
  * group can have extensions too: they are not part of what igni ships.
  */
@@ -77,7 +78,12 @@ export function ExtensionsTab({ groupId, isAdmin }: { groupId: string; isAdmin: 
       <PageEmpty
         icon="puzzle"
         title="No extensions to give"
-        hint="An extension appears here once a super admin approves it under Extensions."
+        hint="An extension appears here once your organisation approves it under Allowed extensions."
+        action={
+          <Link className="text-link" to="/extensions">
+            Open Allowed extensions
+          </Link>
+        }
       />
     )
   }
@@ -90,7 +96,7 @@ export function ExtensionsTab({ groupId, isAdmin }: { groupId: string; isAdmin: 
         ))}
       </CardGrid>
       <p className="help-line">
-        An approved extension reaches nobody until you switch it on for a group. People in this group get the ones
+        Only extensions your organisation approved are listed. An approved extension reaches nobody until you switch it on for a group. People in this group get the ones
         switched on here.
       </p>
     </>

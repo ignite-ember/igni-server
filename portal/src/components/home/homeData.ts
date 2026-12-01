@@ -16,6 +16,7 @@ import type {
   OrgGroupDetail,
   OrgGroupMembership,
   OrgSpaceQuota,
+  OrganisationExtensionList,
   ProducerExport,
   RegisteredClient,
   TeamMember,
@@ -76,6 +77,24 @@ export function profileRequestNeeds(requests: VmProfileRequest[]): NeedItem[] {
       title: one ? `${one.subject.name} asks for a workspace setup` : `${pending.length} workspace setup requests are waiting`,
       body: one ? 'It names the packages and the size it wants. Nothing runs until you approve it.' : `From ${listNames(pending.map((r) => r.subject.name))}.`,
       action: { label: one ? `Review ${one.subject.name}'s request` : `Review ${pending.length} requests`, to: '/cloud-workspaces?tab=profiles' },
+    },
+  ]
+}
+
+/** Extensions the server offers that this organisation has not approved: nothing reaches it until an admin does. */
+export function orgExtensionNeeds(list: OrganisationExtensionList | 'unavailable' | undefined): NeedItem[] {
+  if (!list || list === 'unavailable') return []
+  const waiting = list.extensions.filter((e) => !e.approved && e.decided_at === null)
+  if (waiting.length === 0) return []
+  const one = waiting.length === 1 ? waiting[0] : null
+  return [
+    {
+      id: 'org-extensions',
+      tone: 'live',
+      category: 'Extensions',
+      title: one ? `${one.extension?.name ?? one.name} is available to approve` : `${waiting.length} extensions are available to approve`,
+      body: one ? 'It acts in your organisation only once you approve it.' : `${listNames(waiting.map((e) => e.extension?.name ?? e.name))}. None acts here until you approve it.`,
+      action: { label: one ? `Review ${one.extension?.name ?? one.name}` : `Review ${waiting.length} extensions`, to: '/extensions' },
     },
   ]
 }

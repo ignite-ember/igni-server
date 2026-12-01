@@ -35,6 +35,7 @@ import { CloudWorkspacesPage } from "./pages/CloudWorkspacesPage";
 import { ModelsAndLimitsPage } from "./pages/ModelsAndLimitsPage";
 import { ServerCommandsPage } from "./pages/ServerCommandsPage";
 import { MovedTo } from "./components/layout/MovedTo";
+import { OrgExtensionsPage } from "./pages/OrgExtensionsPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -96,6 +97,7 @@ export default function App() {
                       />
                       <Route path="apps" element={<AppsPage />} />
                       <Route path="apps/:appId" element={<AppDetailPage />} />
+                      <Route path="extensions" element={<OrgExtensionsPage />} />
                       <Route path="cloud-workspaces" element={<CloudWorkspacesPage />} />
                       {/* Old addresses keep working, landing on the page and tab they became: e2e, docs and the desktop app link to them. */}
                       <Route path="vm-profiles" element={<MovedTo to="/cloud-workspaces" tab="profiles" />} />

@@ -43,6 +43,8 @@ const PHRASES: Record<string, string> = {
   'PUT /orgs/{org_id}/legal-holds/apps/{app_id}': 'put an app on hold',
   'DELETE /orgs/{org_id}/legal-holds/apps/{app_id}': 'released a hold on an app',
   'POST /orgs/{org_id}/members/{user_id}/discard': "deleted a former member's workspace",
+  'POST /orgs/{org_id}/extensions/{client_id}/approve': 'approved an extension for the organisation',
+  'POST /orgs/{org_id}/extensions/{client_id}/revoke': 'revoked an extension for the organisation',
   'POST /orgs/{org_id}/vm-profiles': 'created a cloud workspace profile',
   'PUT /orgs/{org_id}/vm-profiles/{profile_id}': 'changed a cloud workspace profile',
   'DELETE /orgs/{org_id}/vm-profiles/{profile_id}': 'deleted a cloud workspace profile',

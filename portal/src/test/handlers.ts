@@ -160,6 +160,7 @@ export const defaultHandlers = [
   http.get('/v1/portal/me/group', () => HttpResponse.json(null)),
   // No app or extension has asked for a VM profile.
   http.get('/v1/portal/orgs/:orgId/vm-profile-requests', () => HttpResponse.json({ requests: [] })),
+  http.get('/v1/portal/orgs/:orgId/extensions', ({ params }) => HttpResponse.json({ org_id: params.orgId, extensions: [], awaiting: 0 })),
   http.get('/v1/portal/me/group/pack', () => HttpResponse.json(null)),
 
   // The inference page polls this; a deployment with no GPUs configured

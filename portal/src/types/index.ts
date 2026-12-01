@@ -412,6 +412,8 @@ export interface RegisteredClient {
   extension: ServiceExtensionSummary | null
   /** A newer version that asks for more, waiting for a super admin. */
   held_version?: string | null
+  /** How many organisations approve it for themselves; absent from an older server. */
+  approved_organisations?: number
 }
 
 /** The extension a service ships, as the list of services shows it. */
@@ -818,6 +820,26 @@ export interface GroupExtension {
 
 export interface GroupExtensionList {
   extensions: GroupExtension[]
+}
+
+/** One extension approved for the server, with this organisation's own decision. */
+export interface OrganisationExtension {
+  client_id: string
+  /** The service's name. */
+  name: string
+  service_url: string
+  extension: ServiceExtensionSummary | null
+  /** What its service may send people's agents beyond events. */
+  service_grants: string[]
+  approved: boolean
+  decided_at: string | null
+}
+
+export interface OrganisationExtensionList {
+  org_id: string
+  extensions: OrganisationExtension[]
+  /** Available but not approved here. */
+  awaiting: number
 }
 
 export interface OrgGroupSummary {

@@ -25,6 +25,7 @@ import {
   type NeedItem,
   passwordNeeds,
   peopleSummary,
+  orgExtensionNeeds,
   pendingClientNeeds,
   profileRequestNeeds,
   sortNeeds,
@@ -50,6 +51,7 @@ import {
   useMemberships,
   useModelUsage,
   useMyGroup,
+  useOrgExtensions,
   useProfileRequests,
   useProfiles,
   useRunCaps,
@@ -123,6 +125,7 @@ function AdminHome({ me, orgId, isSuper, tab, frame }: HomeProps) {
   const inference = useInference(true)
   const keys = useApiKeys(true)
   const requests = useProfileRequests(orgId, true)
+  const orgExtensions = useOrgExtensions(orgId, true)
   const profiles = useProfiles(orgId, true)
   const spaces = useSpaceQuota(orgId, true)
   const credentials = useCredentials(true)
@@ -145,6 +148,7 @@ function AdminHome({ me, orgId, isSuper, tab, frame }: HomeProps) {
 
   const needs = gather([
     { label: 'workspace requests', isLoading: requests.isLoading, isError: requests.isError, items: profileRequestNeeds(requests.data ?? []) },
+    { label: 'extensions to approve', isLoading: orgExtensions.isLoading, isError: orgExtensions.isError, items: orgExtensionNeeds(orgExtensions.data) },
     { label: 'model connections', isLoading: inference.isLoading, isError: inference.isError, items: inference.data ? connectionNeeds(inference.data, isSuper) : [] },
     {
       label: 'data requests',

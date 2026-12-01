@@ -9,7 +9,7 @@ export type ServiceDecision = 'approve' | 'revoke' | 'remove'
 
 const CONSEQUENCE: Record<ServiceDecision, string> = {
   approve:
-    "It can get tokens for this server, and its extension reaches every person's machine in every organisation the next time they look for updates.",
+    "It becomes available to every organisation on this server. It acts in an organisation only once that organisation's admin approves it there, and reaches the groups they switch it on for.",
   revoke:
     "It can no longer get tokens, and every person's machine removes its extension the next time it looks for updates. Tokens it already holds stop working within ten minutes.",
   remove: 'The registration is forgotten. If the extension is still running, it registers again the next time it starts and waits here for approval.',

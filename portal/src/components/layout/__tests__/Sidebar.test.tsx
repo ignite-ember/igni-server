@@ -63,6 +63,7 @@ describe('who sees which rows', () => {
         'Groups',
         'Models',
         'Apps',
+        'Allowed extensions',
         'Cloud workspaces',
         'Activity & compliance',
       ]),
@@ -94,6 +95,9 @@ describe('who sees which rows', () => {
     const labels = (sections: ReturnType<typeof visibleSections>) => sections.flatMap((s) => s.items.map((i) => i.label))
     expect(labels(visibleSections(false, false))).not.toContain('Apps')
     expect(labels(visibleSections(true, false))).toContain('Apps')
+    // An org admin approves extensions for the organisation; a member does not see the row.
+    expect(visibleSections(true, false)[0].items.map((i) => i.path)).toContain('extensions')
+    expect(visibleSections(false, false)[0].items.map((i) => i.path)).not.toContain('extensions')
     expect(visibleSections(true, false).map((s) => s.id)).not.toContain('server')
     expect(visibleSections(false, true).map((s) => s.id)).toContain('server')
     expect(labels(visibleSections(true, false))).not.toContain('Run across organisations')

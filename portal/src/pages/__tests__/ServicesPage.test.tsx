@@ -86,6 +86,36 @@ const LICENSED = (module: string, extra: object = {}) => ({
 })
 
 describe('ServicesPage', () => {
+  test('counts the organisations that approved an approved service', async () => {
+    serve([{ ...APPROVED, approved_organisations: 3 }, { ...PENDING, approved_organisations: 0 }])
+
+    renderWithProviders(<ServicesPage />)
+
+    const artifacts = await screen.findByRole('listitem', { name: 'Artifacts' })
+    expect(within(artifacts).getByText('Approved by 3 organisations')).toBeInTheDocument()
+    expect(within(screen.getByRole('listitem', { name: 'CodeIndex' })).queryByText(/Approved by/)).toBeNull()
+  })
+
+  test('an older server without the count shows none', async () => {
+    serve([APPROVED])
+
+    renderWithProviders(<ServicesPage />)
+
+    const artifacts = await screen.findByRole('listitem', { name: 'Artifacts' })
+    expect(within(artifacts).queryByText(/Approved by/)).toBeNull()
+  })
+
+  test('approving says each organisation approves it for itself', async () => {
+    serve([PENDING])
+    const user = userEvent.setup()
+
+    renderWithProviders(<ServicesPage />)
+
+    await user.click(await screen.findByRole('button', { name: 'Approve CodeIndex' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText(/only once that organisation's admin approves it there/)).toBeInTheDocument()
+  })
+
   test("badges Fleet's gateway as a platform client, not an app", async () => {
     serve([{ ...PENDING, client_id: 'client-gateway', kind: 'platform', name: 'igni-gateway' }])
 
@@ -188,7 +218,7 @@ describe('ServicesPage', () => {
     // will not approve until the thumbprint is said to match.
     const dialog = await screen.findByRole('alertdialog')
     expect(within(dialog).getByText(PENDING.thumbprint)).toBeInTheDocument()
-    expect(dialog).toHaveTextContent("every person's machine in every organisation")
+    expect(dialog).toHaveTextContent('available to every organisation on this server')
     expect(within(dialog).getByRole('button', { name: 'Approve' })).toBeDisabled()
     expect(approved).toBeNull()
     await user.click(within(dialog).getByRole('checkbox', { name: "This matches the thumbprint in CodeIndex's log" }))

@@ -23,6 +23,7 @@ import type {
   OrgAwakeTime,
   OrgGroupSummary,
   OrgSpaceQuota,
+  OrganisationExtensionList,
   PlatformRunCaps,
   PlatformVmCaps,
   ProducerExport,
@@ -118,6 +119,15 @@ export const useInference = (enabled: boolean) =>
 
 export const useApiKeys = (enabled: boolean) =>
   useQuery({ queryKey: ['api-keys'], queryFn: () => get<{ keys: ApiKey[] }>('/portal/api-keys').then((d) => d.keys), enabled })
+
+/** What the server offers and this organisation approved; an older server without the route is `UNAVAILABLE`. */
+export const useOrgExtensions = (orgId: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['org-extensions', orgId],
+    queryFn: () =>
+      getOptional<OrganisationExtensionList>(`/portal/orgs/${orgId}/extensions`, (d) => isObject(d) && Array.isArray(d.extensions)),
+    enabled: enabled && !!orgId,
+  })
 
 export const useProfileRequests = (orgId: string, enabled: boolean) =>
   useQuery({

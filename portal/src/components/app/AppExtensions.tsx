@@ -21,7 +21,7 @@ export function AppExtensions({ appId, onFeedback }: { appId: string; onFeedback
       title="Extensions"
       description="An approved extension reaches this app only once you switch it on here. Groups' switches do not apply to apps."
     >
-      {extensions.isSuccess && list.length === 0 && <p className="help-line">No approved extensions yet.</p>}
+      {extensions.isSuccess && list.length === 0 && <p className="help-line">No extensions approved for your organisation yet. Approve them under Allowed extensions.</p>}
       {list.map((extension) => (
         <ExtensionRow key={extension.extension_id} appId={appId} extension={extension} onFeedback={onFeedback} />
       ))}
