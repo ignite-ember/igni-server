@@ -22,12 +22,13 @@ const BASE_USER: UserMe = {
 }
 
 describe('ProfileForm', () => {
-  test('renders current name + email and disables Save when pristine', async () => {
+  test('renders current name + email, with no Save until something changes', async () => {
     renderWithProviders(<ProfileForm user={BASE_USER} />)
 
     expect(screen.getByDisplayValue('Old Name')).toBeInTheDocument()
     expect(screen.getByDisplayValue('old@ember.sh')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Save changes/i })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /Save changes/i })).not.toBeInTheDocument()
+    expect(screen.getByText('Ask a server admin to change your email.')).toBeInTheDocument()
   })
 
   test('Save enables after edit, PATCHes /portal/me with new full_name', async () => {
@@ -88,5 +89,15 @@ describe('ProfileForm', () => {
     await userEvent.click(screen.getByRole('button', { name: /Save changes/i }))
 
     expect(await screen.findByText(/Failed to update profile/i)).toBeInTheDocument()
+  })
+})
+
+describe('the sign-in method', () => {
+  test('an SSO account says how it signs in; a password account shows nothing', async () => {
+    const { unmount } = renderWithProviders(<ProfileForm user={{ ...BASE_USER, auth_provider: 'google' }} />)
+    expect(screen.getByText(/Signed in with Google/)).toBeInTheDocument()
+    unmount()
+    renderWithProviders(<ProfileForm user={{ ...BASE_USER, auth_provider: 'email' }} />)
+    expect(screen.queryByText(/Signed in with/)).not.toBeInTheDocument()
   })
 })
