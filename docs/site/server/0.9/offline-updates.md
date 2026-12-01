@@ -134,6 +134,12 @@ cosign verify-blob --key cosign.pub --insecure-ignore-tlog=true \
 sha256sum -c SHA256SUMS
 ```
 
+Fleet's artefact also carries its deployment manifests, `deploy.tar.gz`, under
+the same signature: the gateway's Helm chart, Compose file and image recipe,
+the node agent's systemd unit and `fetch-release.sh`. `tar -xzf deploy.tar.gz`
+in `artefacts/igni-fleet` unpacks them; `deploy/README.md` says how to deploy
+Fleet from there, with no access to its repository.
+
 ## Verify in your registry
 
 Images keep their digests through the import, so their cosign signatures and attestations remain valid in your registry. igni's images and `MANIFEST` are signed with a key and deliberately not recorded in the public Rekor log, so there is no log entry to check — hence `--insecure-ignore-tlog`:
