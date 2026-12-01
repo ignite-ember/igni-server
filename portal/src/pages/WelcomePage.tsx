@@ -37,15 +37,14 @@ export function WelcomePage() {
   return (
     <PageShell title="Welcome to igni" subtitle={`${orgName} is ready. Here's how to get started.`} testId="welcome">
       {isAdmin && (
-        <DetailSection title={`Set up ${orgName}`}>
-          <SetupChecklist
-            steps={setupSteps({
+        <SetupChecklist
+          title={`Set up ${orgName}`}
+          items={setupSteps({
               modelWorking: null,
               customGroups: groups.data ? groups.data.groups.filter((g) => !g.is_default).length : null,
               othersInTeam: team.data ? Math.max(0, team.data.members.length - 1) : null,
             })}
-          />
-        </DetailSection>
+        />
       )}
 
       <DetailSection title="Use igni">

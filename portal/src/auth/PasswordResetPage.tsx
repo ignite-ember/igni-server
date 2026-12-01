@@ -1,34 +1,42 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import {
-  Banner,
-  Button,
-  FormControl,
-  Heading,
-  Link,
-  Spinner,
-  Stack,
-  Text,
-  TextInput,
-} from '../ui/legacy'
+import { Link, useNavigate } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
+
 import client from '../api/client'
 import { formRefusalOf, refusalOf } from '../api/refusal'
-import { IgniLogo } from '../components/IgniLogo'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { AuthShell } from '../ui/AuthShell'
+import { Banner } from '../ui/Banner'
+import { Button } from '../ui/Button'
+import { Field } from '../ui/Field'
+import { Icon } from '../ui/Icon'
+import { PasswordInput, TextInput } from '../ui/inputs'
+import { CodeStep } from './CodeStep'
+import { PasswordRuleList } from './PasswordRuleList'
 import { missingPasswordRules } from './passwordRules'
-import './LoginPage.css'
 
+type Step = 'email' | 'code' | 'password'
+
+const HEADINGS: Record<Step, string> = {
+  email: 'Reset your password',
+  code: 'Enter reset code',
+  password: 'Set new password',
+}
+
+/** Forgot password: an email, the six-digit code sent to it, then a new password. */
 export function PasswordResetPage() {
   useDocumentTitle('Reset Password', 'Reset your igni account password.')
   const navigate = useNavigate()
 
-  const [step, setStep] = useState<'email' | 'code' | 'password'>('email')
+  const [step, setStep] = useState<Step>('email')
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [emailError, setEmailError] = useState<string | null>(null)
+  const [passwordError, setPasswordError] = useState<string | null>(null)
+  const [confirmError, setConfirmError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
 
   const sendResetCode = useMutation({
@@ -37,220 +45,138 @@ export function PasswordResetPage() {
       setError(null)
       setStep('code')
     },
-    onError: (err: unknown) => {
-      setError(refusalOf(err, 'Failed to send reset code'))
-    },
+    onError: (err: unknown) => setError(refusalOf(err, 'Failed to send reset code')),
   })
 
   const resetPassword = useMutation({
-    mutationFn: () =>
-      client.post('/reset-password', {
-        email,
-        code,
-        new_password: newPassword,
-      }),
+    mutationFn: () => client.post('/reset-password', { email, code, new_password: newPassword }),
     onSuccess: (response) => {
       setError(null)
       setSuccess(response.data.message || 'Password reset successfully')
       setTimeout(() => navigate('/login', { replace: true }), 2000)
     },
-    onError: (err: unknown) => {
-      setError(formRefusalOf(err, 'Failed to reset password'))
-    },
+    onError: (err: unknown) => setError(formRefusalOf(err, 'Failed to reset password')),
   })
-
-  const passwordErrors = missingPasswordRules(newPassword)
 
   const handleSendCode = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!email.trim()) return
+    if (!email.trim()) return setEmailError('Enter your email')
     sendResetCode.mutate()
-  }
-
-  const handleSubmitCode = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!code.trim()) return
-    setError(null)
-    setStep('password')
   }
 
   const handleResetPassword = (e: React.FormEvent) => {
     e.preventDefault()
-    if (passwordErrors.length > 0) {
-      setError('Password missing: ' + passwordErrors.join(', '))
-      return
-    }
-    if (newPassword !== confirmPassword) {
-      setError('Passwords do not match')
-      return
-    }
+    const missing = missingPasswordRules(newPassword)
+    const tooWeak = !newPassword ? 'Choose a new password' : missing.length > 0 ? `Still missing: ${missing.join(', ').toLowerCase()}` : null
+    const mismatch = newPassword !== confirmPassword ? "The two passwords don't match" : null
+    setPasswordError(tooWeak)
+    setConfirmError(tooWeak ? null : mismatch)
+    if (tooWeak || mismatch) return
     resetPassword.mutate()
   }
 
-  const isLoading = sendResetCode.isPending || resetPassword.isPending
-
-  const heading =
+  const subtitle =
     step === 'email'
-      ? 'Reset your password'
+      ? "Enter your account's email and we'll send you a 6-digit code."
       : step === 'code'
-        ? 'Enter reset code'
-        : 'Set new password'
+        ? `We sent a 6-digit code to ${email}.`
+        : success
+          ? 'You can sign in with it now.'
+          : 'Choose the password you will sign in with.'
 
   return (
-    <Stack align="center" justify="center" className="login-page">
-      <IgniLogo size={48} />
+    <AuthShell
+      title={success ? 'Password changed' : HEADINGS[step]}
+      subtitle={subtitle}
+      footer={
+        step === 'code' ? (
+          <>
+            Didn&apos;t receive a code?{' '}
+            <button type="button" className="link-button" onClick={() => sendResetCode.mutate()} disabled={sendResetCode.isPending}>
+              Resend
+            </button>
+          </>
+        ) : (
+          <>
+            Remember your password? <Link to="/login">Sign in</Link>
+          </>
+        )
+      }
+    >
+      {error && <Banner title={error} onDismiss={() => setError(null)} />}
 
-      <Heading as="h1" className="login-heading">
-        {heading}
-      </Heading>
+      {step === 'email' && (
+        <form className="form-stack" noValidate onSubmit={handleSendCode}>
+          <Field label="Email address" error={emailError}>
+            <TextInput
+              type="email"
+              value={email}
+              autoComplete="username"
+              autoFocus
+              onChange={(e) => {
+                setEmail(e.target.value)
+                setEmailError(null)
+              }}
+            />
+          </Field>
+          <Button type="submit" variant="primary" block busy={sendResetCode.isPending}>
+            Send reset code
+          </Button>
+        </form>
+      )}
 
-      {/* Main card */}
-      <Stack className="login-card" gap="normal" padding="normal">
-        {error && (
-          <Banner
-            variant="critical"
-            title={error}
-            onDismiss={() => setError(null)}
-          />
-        )}
+      {step === 'code' && (
+        <CodeStep
+          label="Reset code"
+          submitLabel="Continue"
+          onCode={(value) => {
+            setCode(value)
+            setError(null)
+            setStep('password')
+          }}
+        />
+      )}
 
-        {success && (
-          <Banner variant="success" title={success} />
-        )}
+      {step === 'password' && !success && (
+        <form className="form-stack" noValidate onSubmit={handleResetPassword}>
+          <Field label="New password" error={passwordError}>
+            <PasswordInput
+              value={newPassword}
+              autoComplete="new-password"
+              autoFocus
+              onChange={(e) => {
+                setNewPassword(e.target.value)
+                setPasswordError(null)
+              }}
+            />
+          </Field>
+          <PasswordRuleList password={newPassword} />
+          <Field label="Confirm password" error={confirmError}>
+            <PasswordInput
+              value={confirmPassword}
+              autoComplete="new-password"
+              onChange={(e) => {
+                setConfirmPassword(e.target.value)
+                setConfirmError(null)
+              }}
+            />
+          </Field>
+          <Button type="submit" variant="primary" block busy={resetPassword.isPending}>
+            Reset password
+          </Button>
+        </form>
+      )}
 
-        {step === 'email' && (
-          <form onSubmit={handleSendCode}>
-            <Stack gap="normal">
-              <Text as="p" size="medium" className="login-hint">
-                Enter the email address associated with your account and
-                we&apos;ll send you a code to reset your password.
-              </Text>
-
-              <FormControl>
-                <FormControl.Label>Email address</FormControl.Label>
-                <TextInput
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  block
-                  autoFocus
-                  aria-label="Email address"
-                  contrast
-                />
-              </FormControl>
-
-              <Button
-                type="submit"
-                variant="primary"
-                block
-                disabled={isLoading || !email.trim()}
-              >
-                {isLoading ? <Spinner size="small" /> : 'Send reset code'}
-              </Button>
-            </Stack>
-          </form>
-        )}
-
-        {step === 'code' && (
-          <form onSubmit={handleSubmitCode}>
-            <Stack gap="normal">
-              <Text as="p" size="medium" className="login-hint">
-                We sent a reset code to{' '}
-                <Text weight="semibold">{email}</Text>.
-              </Text>
-
-              <FormControl>
-                <FormControl.Label>Reset code</FormControl.Label>
-                <TextInput
-                  type="text"
-                  placeholder="XXXXXX"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  block
-                  autoFocus
-                  autoComplete="one-time-code"
-                  aria-label="Reset code"
-                  contrast
-                  className="login-code-input"
-                />
-              </FormControl>
-
-              <Button
-                type="submit"
-                variant="primary"
-                block
-                disabled={!code.trim()}
-              >
-                Continue
-              </Button>
-            </Stack>
-          </form>
-        )}
-
-        {step === 'password' && !success && (
-          <form onSubmit={handleResetPassword}>
-            <Stack gap="normal">
-              <FormControl>
-                <FormControl.Label>New password</FormControl.Label>
-                <TextInput
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  block
-                  autoFocus
-                  aria-label="New password"
-                  contrast
-                  validationStatus={newPassword && passwordErrors.length > 0 ? 'error' : undefined}
-                />
-                {newPassword && passwordErrors.length > 0 && (
-                  <FormControl.Validation variant="error">
-                    Missing: {passwordErrors.join(', ')}
-                  </FormControl.Validation>
-                )}
-              </FormControl>
-
-              <FormControl>
-                <FormControl.Label>Confirm password</FormControl.Label>
-                <TextInput
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  block
-                  aria-label="Confirm password"
-                  contrast
-                />
-              </FormControl>
-
-              <Button
-                type="submit"
-                variant="primary"
-                block
-                disabled={isLoading || !newPassword || !confirmPassword}
-              >
-                {isLoading ? <Spinner size="small" /> : 'Reset password'}
-              </Button>
-            </Stack>
-          </form>
-        )}
-
-        {success && (
-          <Text as="p" size="medium" className="login-hint">
-            <Link href="/login" inline>
-              Back to sign in
-            </Link>
-          </Text>
-        )}
-      </Stack>
-
-      {/* Footer */}
-      <Stack className="login-footer" align="center" padding="normal">
-        <Text as="p" size="medium">
-          Remember your password?{' '}
-          <Link href="/login" inline>
-            Sign in
+      {success && (
+        <>
+          <p role="status" className="small" style={{ margin: 0, display: 'flex', gap: 'var(--space-3)', alignItems: 'center' }}>
+            <Icon name="check" /> {success}
+          </p>
+          <Link className="button button--primary button--md button--block" to="/login">
+            Back to sign in
           </Link>
-        </Text>
-      </Stack>
-    </Stack>
+        </>
+      )}
+    </AuthShell>
   )
 }

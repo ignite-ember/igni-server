@@ -125,22 +125,21 @@ test.describe('where igni runs for a group', () => {
     const groupId: string = (await created.json()).id
     try {
       await page.goto(`/groups/${groupId}`)
-      const card = page.locator('.settings-card', { hasText: 'Where igni runs for this group' })
+      const card = page.getByRole('region', { name: 'Where igni runs' })
 
       // New groups keep today's behaviour.
-      await card.getByRole('button', { name: 'This computer and the cloud' }).click()
+      await expect(card.getByRole('radio', { name: 'This computer and the cloud' })).toBeChecked()
       await clickAndAwait(
         page,
-        page.getByRole('menuitemradio', { name: /^Cloud only/ }),
+        card.getByRole('radio', { name: 'Cloud only' }),
         'PATCH',
         /\/v1\/portal\/groups\/[^/]+$/,
       )
       await page.reload()
-      await expect(card.getByRole('button', { name: 'Cloud only' })).toBeVisible({ timeout: 10_000 })
+      await expect(card.getByRole('radio', { name: 'Cloud only' })).toBeChecked({ timeout: 10_000 })
 
       // To computers only, through the warning; read back from the server.
-      await card.getByRole('button', { name: 'Cloud only' }).click()
-      await page.getByRole('menuitemradio', { name: /^This computer only/ }).click()
+      await card.getByRole('radio', { name: 'This computer only' }).click()
       await clickAndAwait(
         page,
         page.getByRole('alertdialog').getByRole('button', { name: 'Switch off the cloud' }),
@@ -148,7 +147,7 @@ test.describe('where igni runs for a group', () => {
         /\/v1\/portal\/groups\/[^/]+$/,
       )
       await page.reload()
-      await expect(card.getByRole('button', { name: 'This computer only' })).toBeVisible({ timeout: 10_000 })
+      await expect(card.getByRole('radio', { name: 'This computer only' })).toBeChecked({ timeout: 10_000 })
       const stored = await (await page.request.get(`/v1/portal/groups/${groupId}`)).json()
       expect(stored.mode).toBe('local')
     } finally {
@@ -170,15 +169,22 @@ test.describe('settings', () => {
     const original = (await field.inputValue()).replace(new RegExp(`( ${MARK})+$`), '').trim()
     const changed = `${original} ${MARK}`
 
+    // The name saves itself on Enter (or on leaving the field); there is no Save button.
     await field.fill(changed)
-    await clickAndAwait(page, page.getByRole('button', { name: /Save changes/i }), 'PATCH', /\/v1\/portal\/me$/)
+    await Promise.all([
+      page.waitForResponse((r) => r.request().method() === 'PATCH' && /\/v1\/portal\/me$/.test(r.url())),
+      field.press('Enter'),
+    ])
 
     await page.reload()
     await expect(page.getByLabel(/Full name/i).first()).toHaveValue(changed, { timeout: 10_000 })
 
     // Put it back.
     await page.getByLabel(/Full name/i).first().fill(original)
-    await clickAndAwait(page, page.getByRole('button', { name: /Save changes/i }), 'PATCH', /\/v1\/portal\/me$/)
+    await Promise.all([
+      page.waitForResponse((r) => r.request().method() === 'PATCH' && /\/v1\/portal\/me$/.test(r.url())),
+      page.getByLabel(/Full name/i).first().press('Enter'),
+    ])
     await page.reload()
     // Asserted, not assumed: an unverified cleanup is how the leak
     // above survived several runs unnoticed.

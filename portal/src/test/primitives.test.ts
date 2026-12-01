@@ -57,18 +57,15 @@ const CEILINGS: Record<string, number> = {
   // feed badge and header search, dialog padding, menu and card
   // widths, a few 1px hairlines and the scrim.
   'ui/kit.css': 89,
-  'auth/CLIAuthPage.css': 42,
   'pages/GroupsPage.css': 17,
   // Component widths and fixed heights, kept deliberately: there is no
   // token for "how wide a filter dropdown should be", and a
   // spacing token used as a width is a token used for the wrong thing.
-  'pages/GroupDetailPage.css': 1,
   'components/ContentEditor.css': 1,
   // The status chip's 6px dot and its hollow ring, the meter's 4px track.
   'ui/status.css': 5,
   // The Check button lines up with the address field under its label.
   'components/inference/inference.css': 1,
-  'auth/LoginPage.css': 2,
   'pages/cards.css': 0,
 }
 
@@ -140,7 +137,7 @@ describe('design tokens', () => {
     // Every assertion above is "this list is empty", so a scan that
     // found no files would pass in silence.
     const found = stylesheets(SRC)
-    expect(found.length).toBeGreaterThan(15)
+    expect(found.length).toBeGreaterThan(5)
     expect(literals('color: #ff0000; padding: 8px;')).toBe(2)
     expect(literals('color: var(--fg-muted);')).toBe(0)
   })

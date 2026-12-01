@@ -1,16 +1,4 @@
-import {
-  CopilotIcon,
-  FileCodeIcon,
-  LawIcon,
-  PlayIcon,
-  PlugIcon,
-  ServerIcon,
-  SlidersIcon,
-  TerminalIcon,
-  TypographyIcon,
-  WorkflowIcon,
-  type Icon,
-} from '../ui/legacyIcons'
+import type { IconName } from '../ui/Icon'
 import type { ContentType, EntryKind } from '../types'
 
 /**
@@ -32,7 +20,7 @@ export interface EntryKindSpec {
   /** Singular, for "New <thing>" and confirmations. */
   singular: string
   contentType: ContentType
-  icon: Icon
+  icon: IconName
   /** What the admin is choosing, in one line. */
   description: string
   /** Where igni reads it, shown so the effect is not a mystery. */
@@ -139,7 +127,7 @@ export const ENTRY_KINDS: EntryKindSpec[] = [
     label: 'Agents',
     singular: 'agent',
     contentType: 'markdown',
-    icon: CopilotIcon,
+    icon: 'sparkle',
     description: 'A named agent with its own prompt, tools and model.',
     path: '.igni/agents/<name>.md',
     template: AGENT_TEMPLATE,
@@ -149,7 +137,7 @@ export const ENTRY_KINDS: EntryKindSpec[] = [
     label: 'Skills',
     singular: 'skill',
     contentType: 'markdown',
-    icon: FileCodeIcon,
+    icon: 'docCheck',
     description: 'A reusable routine, invoked as /name.',
     path: '.igni/skills/<name>/SKILL.md',
     template: SKILL_TEMPLATE,
@@ -159,7 +147,7 @@ export const ENTRY_KINDS: EntryKindSpec[] = [
     label: 'Slash commands',
     singular: 'command',
     contentType: 'markdown',
-    icon: TerminalIcon,
+    icon: 'terminal',
     description: 'A prompt behind /name, with arguments and shell interpolation.',
     path: '.igni/commands/<name>.md',
     template: COMMAND_TEMPLATE,
@@ -169,7 +157,7 @@ export const ENTRY_KINDS: EntryKindSpec[] = [
     label: 'Workflows',
     singular: 'workflow',
     contentType: 'javascript',
-    icon: WorkflowIcon,
+    icon: 'clockSync',
     description: 'An ES module that orchestrates agents across phases.',
     path: '.igni/workflows/<name>.mjs',
     template: WORKFLOW_TEMPLATE,
@@ -179,7 +167,7 @@ export const ENTRY_KINDS: EntryKindSpec[] = [
     label: 'Rules',
     singular: 'rule',
     contentType: 'markdown',
-    icon: LawIcon,
+    icon: 'scale',
     description: 'Standing instructions, optionally scoped to paths.',
     path: '.igni/rules/<name>.md',
     template: RULE_TEMPLATE,
@@ -189,7 +177,7 @@ export const ENTRY_KINDS: EntryKindSpec[] = [
     label: 'Output styles',
     singular: 'output style',
     contentType: 'markdown',
-    icon: TypographyIcon,
+    icon: 'pencil',
     description: 'How answers are written — tone, format, length.',
     path: '.igni/output-styles/<name>.md',
     template: OUTPUT_STYLE_TEMPLATE,
@@ -199,7 +187,7 @@ export const ENTRY_KINDS: EntryKindSpec[] = [
     label: 'Hooks',
     singular: 'hook',
     contentType: 'json',
-    icon: PlugIcon,
+    icon: 'plug',
     // F39: the trust relationship an admin takes on by writing one. igni
     // runs it with `bash -c` on every member's machine, on a path no
     // permission gates — a developer's --strict constrains the agent, not this.
@@ -223,7 +211,7 @@ export const ENTRY_KINDS: EntryKindSpec[] = [
     label: 'Tools',
     singular: 'tool',
     contentType: 'python',
-    icon: SlidersIcon,
+    icon: 'gauge',
     description: 'A Python toolkit the group’s agents can call.',
     path: '.igni/tools/<name>.py',
     template: TOOL_TEMPLATE,
@@ -233,7 +221,7 @@ export const ENTRY_KINDS: EntryKindSpec[] = [
     label: 'MCP Servers',
     singular: 'MCP server',
     contentType: 'json',
-    icon: ServerIcon,
+    icon: 'puzzle',
     description: 'An MCP server the group can call.',
     path: '.igni/.mcp.json',
     template: JSON.stringify(
@@ -247,7 +235,7 @@ export const ENTRY_KINDS: EntryKindSpec[] = [
     label: 'Plugins',
     singular: 'plugin',
     contentType: 'yaml',
-    icon: PlugIcon,
+    icon: 'plug',
     description: 'A plugin bundle, inline or installed from git.',
     path: '.igni/plugins/<name>/',
     template: ['name: <entry-name>', 'description: <what it bundles>', '', 'commands: []'].join('\n'),
@@ -259,7 +247,7 @@ export const ENTRY_KINDS: EntryKindSpec[] = [
     contentType: 'shell',
     // Not TerminalIcon: commands already own that, and telling kinds
     // apart at a glance is the point of the column.
-    icon: PlayIcon,
+    icon: 'play',
     description: 'A shell script a hook can run.',
     path: '~/.igni/group-policy/scripts/<name>.sh',
     template: [
@@ -281,7 +269,7 @@ export const ENTRY_KINDS: EntryKindSpec[] = [
     label: 'Settings',
     singular: 'settings file',
     contentType: 'json',
-    icon: SlidersIcon,
+    icon: 'gauge',
     description: 'Settings merged into every session in the group, above each member\u2019s own config.',
     // The template shows the two switches an admin reaches for most,
     // set to their defaults — so it teaches the shape and the key names

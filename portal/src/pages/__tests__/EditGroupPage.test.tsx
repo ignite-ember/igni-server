@@ -1,5 +1,5 @@
 /**
- * EditGroupPage — the form, and the three things it refuses to do.
+ * EditGroupPage: fields that save as they change, and the three things it refuses to do.
  *
  * Editing a group is a small screen with a large number of ways to be
  * quietly wrong, and every one of them shows the user something
@@ -113,7 +113,7 @@ describe('what it refuses', () => {
     renderPage()
 
     await user.clear(await screen.findByDisplayValue('Engineering'))
-    await user.click(screen.getByRole('button', { name: /save/i }))
+    await user.tab()
 
     expect(await screen.findByText(/A group needs a name/i)).toBeInTheDocument()
     expect(patched).toBe(false)
@@ -129,75 +129,122 @@ describe('what it refuses', () => {
   })
 })
 
-describe('saving', () => {
-  test('sends the trimmed values and leaves for the group', async () => {
-    const user = userEvent.setup()
-    let body: unknown = null
+describe('saving as you go', () => {
+  function recordPatches(answer: () => Response = () => HttpResponse.json(GROUP)) {
+    const sent: Record<string, unknown>[] = []
     server.use(
       http.patch('/v1/portal/groups/:groupId', async ({ request }) => {
-        body = await request.json()
-        return HttpResponse.json(GROUP)
+        sent.push((await request.json()) as Record<string, unknown>)
+        return answer()
       }),
     )
+    return sent
+  }
+
+  test('there is no Save button', async () => {
+    renderPage()
+    await screen.findByDisplayValue('Engineering')
+
+    expect(screen.queryByRole('button', { name: /^save/i })).not.toBeInTheDocument()
+  })
+
+  test('leaving the name sends the trimmed values, the whole record, and says Saved', async () => {
+    const user = userEvent.setup()
+    const sent = recordPatches()
     renderPage()
 
     const name = await screen.findByDisplayValue('Engineering')
     await user.clear(name)
     await user.type(name, '  Platform  ')
-    await user.click(screen.getByRole('button', { name: /save/i }))
+    await user.tab()
 
-    // Navigating away is how the user knows it worked.
-    expect(await screen.findByText('group detail stub')).toBeInTheDocument()
-    expect(body).toMatchObject({ name: 'Platform' })
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toEqual({ name: 'Platform', description: 'Engineering team', theme: {} })
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    // Saving keeps you here: there is nothing to submit.
+    expect(screen.queryByText('group detail stub')).not.toBeInTheDocument()
+  })
+
+  test('Enter in the name saves it too', async () => {
+    const user = userEvent.setup()
+    const sent = recordPatches()
+    renderPage()
+
+    const name = await screen.findByDisplayValue('Engineering')
+    await user.type(name, ' team{Enter}')
+
+    await waitFor(() => expect(sent[0]).toMatchObject({ name: 'Engineering team' }))
+  })
+
+  test('leaving a field unchanged sends nothing', async () => {
+    const user = userEvent.setup()
+    const sent = recordPatches()
+    renderPage()
+
+    await user.click(await screen.findByDisplayValue('Engineering'))
+    await user.tab()
+    await user.tab()
+
+    expect(sent).toEqual([])
   })
 
   test('an empty description is sent as null, not as an empty string', async () => {
-    // The page does `description.trim() || null`. Worth pinning because
-    // the two are different to a database column and the difference is
-    // invisible on screen.
     const user = userEvent.setup()
-    let body: { description?: unknown } = {}
-    server.use(
-      http.patch('/v1/portal/groups/:groupId', async ({ request }) => {
-        body = (await request.json()) as { description?: unknown }
-        return HttpResponse.json(GROUP)
-      }),
-    )
+    const sent = recordPatches()
     renderPage()
 
     await user.clear(await screen.findByDisplayValue('Engineering team'))
-    await user.click(screen.getByRole('button', { name: /save/i }))
+    await user.tab()
 
-    await waitFor(() => expect(body.description).not.toBeUndefined())
-    expect(body.description).toBeNull()
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].description).toBeNull()
   })
 
-  test("a refusal shows the server's own reason", async () => {
+  test('a brand name saves on leaving it, inside the theme', async () => {
     const user = userEvent.setup()
-    server.use(
-      http.patch('/v1/portal/groups/:groupId', () =>
-        HttpResponse.json({ detail: 'A group called Platform already exists' }, { status: 409 }),
-      ),
-    )
+    const sent = recordPatches()
     renderPage()
 
-    await screen.findByDisplayValue('Engineering')
-    await user.click(screen.getByRole('button', { name: /save/i }))
+    await user.type(await screen.findByRole('textbox', { name: 'Brand name' }), 'Acme')
+    await user.tab()
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].theme).toEqual({ brand_name: 'Acme' })
+  })
+
+  test('a colour is cleared at once, and a cleared theme is sent empty', async () => {
+    const user = userEvent.setup()
+    server.use(http.get('/v1/portal/groups/:groupId', () => HttpResponse.json({ ...GROUP, theme: { accent: '#112233' } })))
+    const sent = recordPatches()
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Clear accent' }))
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].theme).toEqual({})
+  })
+
+  test("a refusal shows the server's own reason, and the edit stays", async () => {
+    const user = userEvent.setup()
+    recordPatches(() => HttpResponse.json({ detail: 'A group called Platform already exists' }, { status: 409 }))
+    renderPage()
+
+    const name = await screen.findByDisplayValue('Engineering')
+    await user.clear(name)
+    await user.type(name, 'Platform')
+    await user.tab()
 
     expect(await screen.findByText(/A group called Platform already exists/i)).toBeInTheDocument()
-    // Still on the form, because the edit is not lost.
-    expect(screen.getByDisplayValue('Engineering')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('Platform')).toBeInTheDocument()
   })
 
   test('a refusal with no detail still says something', async () => {
     const user = userEvent.setup()
-    server.use(
-      http.patch('/v1/portal/groups/:groupId', () => new HttpResponse(null, { status: 500 })),
-    )
+    recordPatches(() => new HttpResponse(null, { status: 500 }))
     renderPage()
 
-    await screen.findByDisplayValue('Engineering')
-    await user.click(screen.getByRole('button', { name: /save/i }))
+    await user.type(await screen.findByDisplayValue('Engineering'), 'x')
+    await user.tab()
 
     expect(await screen.findByText(/Could not save the group/i)).toBeInTheDocument()
   })

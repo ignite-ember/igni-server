@@ -22,7 +22,6 @@ import { useGroups } from '../hooks/useGroups'
 import type { InferenceStatus, TeamMemberList, UsageDataPoint, UserMe } from '../types'
 import { Banner } from '../ui/Banner'
 import { DetailSection } from '../ui/DetailSection'
-import { Icon } from '../ui/Icon'
 import { PageLoading, PageShell } from '../ui/PageShell'
 import { StatusDot } from '../ui/StatusDot'
 import { formatTokens } from '../utils/formatTokens'
@@ -99,23 +98,20 @@ export function DashboardPage() {
       )}
 
       {showChecklist && (
-        <DetailSection title={`Set up ${orgName}`}>
-          <SetupChecklist
-            steps={setupSteps(facts)}
-            extra={
-              <li className="checklist-row">
-                <span className="checklist-mark" aria-hidden="true" />
-                <span className="checklist-text">
-                  <a className="checklist-title" href={DOWNLOAD_URL} target="_blank" rel="noopener noreferrer">
-                    Install the desktop app
-                  </a>
-                  <span className="checklist-hint">Each person installs it on their own computer.</span>
-                </span>
-                <Icon name="external" className="faint" />
-              </li>
-            }
-          />
-        </DetailSection>
+        <SetupChecklist
+          title={`Set up ${orgName}`}
+          items={[
+            ...setupSteps(facts),
+            {
+              id: 'desktop',
+              title: 'Install the desktop app',
+              hint: 'Each person installs it on their own computer.',
+              icon: 'download',
+              href: DOWNLOAD_URL,
+              done: null,
+            },
+          ]}
+        />
       )}
 
       <div className="tiles">

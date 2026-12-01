@@ -115,8 +115,8 @@ test.describe('SignUpPage', () => {
 
     // Step 2: verification code
     await expect(page.getByRole('heading', { name: /Enter verification code/i })).toBeVisible()
+    // The sixth digit sends the code; there is nothing to click.
     await page.getByLabel(/Verification code/i).fill('123456')
-    await page.getByRole('button', { name: /^Verify$/i }).click()
 
     // Step 3: profile details
     await expect(page.getByRole('heading', { name: /Complete your profile/i })).toBeVisible()
@@ -136,12 +136,14 @@ test.describe('SignUpPage', () => {
     await page.goto('/signup')
     await page.getByLabel(/Email address/i).fill('a@b.com')
     await page.getByRole('button', { name: /Send verification code/i }).click()
+    // The sixth digit sends the code; there is nothing to click.
     await page.getByLabel(/Verification code/i).fill('123456')
-    await page.getByRole('button', { name: /^Verify$/i }).click()
 
     await page.getByLabel(/^Password$/i).fill('weak')
-    await expect(page.getByText(/Missing:/i)).toBeVisible()
-    await expect(page.getByText(/Missing:/i)).toContainText(/uppercase/i)
+    const rules = page.getByRole('list', { name: 'Password rules' })
+    await expect(rules).toBeVisible()
+    await expect(rules.getByRole('listitem').filter({ hasText: 'One uppercase letter' })).toHaveAttribute('data-met', 'false')
+    await expect(rules.getByRole('listitem').filter({ hasText: 'One lowercase letter' })).toHaveAttribute('data-met', 'true')
   })
 })
 
@@ -157,8 +159,8 @@ test.describe('PasswordResetPage', () => {
     await page.getByRole('button', { name: /Send reset code/i }).click()
 
     await expect(page.getByLabel(/Reset code/i)).toBeVisible()
+    // The sixth digit moves on by itself.
     await page.getByLabel(/Reset code/i).fill('123456')
-    await page.getByRole('button', { name: /Continue/i }).click()
 
     await page.getByLabel(/New password/i).fill('Str0ng!Pass')
     await page.getByLabel(/Confirm password/i).fill('Str0ng!Pass')

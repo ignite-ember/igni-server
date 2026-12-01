@@ -7,15 +7,11 @@
 
 import {
   Children,
-  cloneElement,
   createContext,
   forwardRef,
   isValidElement,
   useContext,
-  useEffect,
   useId,
-  useRef,
-  useState,
   type CSSProperties,
   type ComponentType,
   type ReactElement,
@@ -161,13 +157,6 @@ export const Button = forwardRef<HTMLButtonElement, LegacyButtonProps>(function 
   )
 })
 
-export const IconButton = forwardRef<
-  HTMLButtonElement,
-  Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & { icon: Visual; 'aria-label': string; variant?: string; size?: string }
->(function IconButton({ icon, variant, size, ...rest }, ref) {
-  return <KitButton ref={ref} {...rest} variant={variant === 'danger' ? 'danger' : 'icon'} size={size === 'small' ? 'sm' : 'md'} label={rest['aria-label']} icon={visual(icon)} />
-})
-
 export function Link({ as, to, href, inline, muted, className, children, ...rest }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { as?: unknown; to?: string; inline?: boolean; muted?: boolean; onClick?: () => void }) {
   void inline
   void muted
@@ -226,7 +215,7 @@ function useField(id?: string) {
 }
 
 function isChoice(node: ReactNode): boolean {
-  return isValidElement(node) && (node.type === Checkbox || node.type === Radio)
+  return isValidElement(node) && node.type === Checkbox
 }
 
 function FormControlRoot({ children, disabled, required, id, className }: { children: ReactNode; disabled?: boolean; required?: boolean; id?: string; className?: string }) {
@@ -344,43 +333,6 @@ export const Select = Object.assign(SelectRoot, {
 export function Checkbox({ id, disabled, ...rest }: React.InputHTMLAttributes<HTMLInputElement>) {
   const f = useField(id)
   return <input type="checkbox" {...rest} id={f.id} disabled={disabled ?? f.disabled} style={{ accentColor: 'var(--accent)' }} />
-}
-
-const RadioContext = createContext<{ name: string; onChange?: (value: string | null) => void } | null>(null)
-
-function RadioGroupRoot({ name, onChange, children }: { name: string; onChange?: (value: string | null) => void; children: ReactNode }) {
-  return (
-    <RadioContext.Provider value={{ name, onChange }}>
-      <fieldset className="ui-field" style={{ border: 0, padding: 0, margin: 0 }}>
-        {children}
-      </fieldset>
-    </RadioContext.Provider>
-  )
-}
-
-export const RadioGroup = Object.assign(RadioGroupRoot, {
-  Label: ({ children }: { children: ReactNode }) => <legend className="ui-label">{children}</legend>,
-  Caption: ({ children }: { children: ReactNode }) => <span className="ui-hint">{children}</span>,
-})
-
-export function Radio({ value, checked, id, onChange, name, ...rest }: React.InputHTMLAttributes<HTMLInputElement> & { value: string }) {
-  const f = useField(id)
-  const group = useContext(RadioContext)
-  return (
-    <input
-      type="radio"
-      {...rest}
-      id={f.id}
-      name={name ?? group?.name}
-      value={value}
-      checked={checked}
-      style={{ accentColor: 'var(--accent)' }}
-      onChange={(e) => {
-        onChange?.(e)
-        group?.onChange?.(value)
-      }}
-    />
-  )
 }
 
 export function ToggleSwitch({
@@ -676,208 +628,6 @@ export function Dialog({
     </KitDialog>
   )
 }
-
-/* ── Menus ────────────────────────────────────────────────────── */
-
-interface MenuState {
-  open: boolean
-  setOpen: (open: boolean) => void
-  focusAnchor: () => void
-  id: string
-}
-const MenuContext = createContext<MenuState | null>(null)
-const ListContext = createContext<{ single: boolean }>({ single: false })
-
-function ActionMenuRoot({ children, open: controlled, onOpenChange }: { children: ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void }) {
-  const [own, setOwn] = useState(false)
-  const root = useRef<HTMLSpanElement>(null)
-  const id = useId()
-  const open = controlled ?? own
-  const setOpen = (next: boolean) => {
-    setOwn(next)
-    onOpenChange?.(next)
-  }
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-    // setOpen is stable enough for an outside-click listener.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
-  return (
-    <MenuContext.Provider
-      value={{
-        open,
-        setOpen,
-        focusAnchor: () => root.current?.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.focus(),
-        id,
-      }}
-    >
-      <span ref={root} className="menu-anchor">
-        {children}
-      </span>
-    </MenuContext.Provider>
-  )
-}
-
-function ActionMenuAnchor({ children }: { children: ReactElement<Record<string, unknown>> }) {
-  const menu = useContext(MenuContext)!
-  return cloneElement(children, {
-    'aria-haspopup': 'menu',
-    'aria-expanded': menu.open,
-    'aria-controls': menu.open ? menu.id : undefined,
-    onClick: (e: React.MouseEvent) => {
-      ;(children.props.onClick as ((e: React.MouseEvent) => void) | undefined)?.(e)
-      menu.setOpen(!menu.open)
-    },
-  })
-}
-
-function ActionMenuButton({ children, disabled, loading, size }: { children: ReactNode; disabled?: boolean; loading?: boolean; size?: string }) {
-  const menu = useContext(MenuContext)!
-  return (
-    <KitButton
-      size={size === 'small' ? 'sm' : 'md'}
-      disabled={disabled}
-      busy={loading}
-      aria-haspopup="menu"
-      aria-expanded={menu.open}
-      onClick={() => menu.setOpen(!menu.open)}
-    >
-      {children}
-      <Icon name="chevronDown" size={12} />
-    </KitButton>
-  )
-}
-
-function ActionMenuOverlay({ children }: { children: ReactNode; width?: string; align?: string }) {
-  const menu = useContext(MenuContext)!
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (menu.open) ref.current?.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])')?.focus()
-  }, [menu.open])
-  if (!menu.open) return null
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])]
-    const at = items.indexOf(document.activeElement as HTMLElement)
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      e.stopPropagation()
-      menu.setOpen(false)
-      menu.focusAnchor()
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      items[(at + 1) % items.length]?.focus()
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      items[(at - 1 + items.length) % items.length]?.focus()
-    } else if (e.key === 'Tab') {
-      menu.setOpen(false)
-    }
-  }
-  return (
-    <div ref={ref} id={menu.id} role="menu" className="overflow-list menu" onKeyDown={onKeyDown}>
-      {children}
-    </div>
-  )
-}
-
-export const ActionMenu = Object.assign(ActionMenuRoot, { Anchor: ActionMenuAnchor, Button: ActionMenuButton, Overlay: ActionMenuOverlay })
-
-function ActionListRoot({ children, selectionVariant }: { children: ReactNode; selectionVariant?: 'single' | 'multiple' }) {
-  return <ListContext.Provider value={{ single: selectionVariant === 'single' }}>{children}</ListContext.Provider>
-}
-
-const LeadingVisual = ({ children }: { children: ReactNode }) => <span className="menu-lead">{children}</span>
-const TrailingVisual = ({ children }: { children: ReactNode }) => <span className="menu-trail">{children}</span>
-const Description = ({ children }: { children: ReactNode; variant?: string }) => <span className="menu-item-desc">{children}</span>
-
-function itemParts(children: ReactNode) {
-  const lead: ReactNode[] = []
-  const trail: ReactNode[] = []
-  const desc: ReactNode[] = []
-  const text: ReactNode[] = []
-  Children.forEach(children, (c) => {
-    if (isValidElement(c) && c.type === LeadingVisual) lead.push(c)
-    else if (isValidElement(c) && c.type === TrailingVisual) trail.push(c)
-    else if (isValidElement(c) && c.type === Description) desc.push(c)
-    else text.push(c)
-  })
-  return { lead, trail, desc, text }
-}
-
-function ActionListItem({
-  children,
-  onSelect,
-  selected,
-  disabled,
-  variant,
-}: {
-  children: ReactNode
-  onSelect?: (e: React.SyntheticEvent) => void
-  onClick?: (e: React.SyntheticEvent) => void
-  selected?: boolean
-  disabled?: boolean
-  variant?: 'default' | 'danger'
-}) {
-  const menu = useContext(MenuContext)
-  const list = useContext(ListContext)
-  const { lead, trail, desc, text } = itemParts(children)
-  const radio = list.single || selected !== undefined
-  return (
-    <button
-      type="button"
-      role={radio ? 'menuitemradio' : 'menuitem'}
-      aria-checked={radio ? !!selected : undefined}
-      aria-disabled={disabled || undefined}
-      tabIndex={-1}
-      className={variant === 'danger' ? 'overflow-item menu-item overflow-item-danger' : 'overflow-item menu-item'}
-      onClick={(e) => {
-        if (disabled) return
-        menu?.setOpen(false)
-        menu?.focusAnchor()
-        onSelect?.(e)
-      }}
-    >
-      {radio ? <span className="menu-check">{selected && <Icon name="check" />}</span> : lead}
-      <span className="menu-item-text">
-        <span>{text}</span>
-        {desc}
-      </span>
-      {trail}
-    </button>
-  )
-}
-
-function ActionListLinkItem({ children, href }: { children: ReactNode; href: string }) {
-  return (
-    <a role="menuitem" tabIndex={-1} className="overflow-item menu-item" href={href}>
-      {children}
-    </a>
-  )
-}
-
-function ActionListGroup({ title, children, selectionVariant }: { title?: ReactNode; children: ReactNode; selectionVariant?: 'single' | 'multiple' }) {
-  return (
-    <ListContext.Provider value={{ single: selectionVariant === 'single' }}>
-      {title && <div className="menu-label">{title}</div>}
-      {children}
-    </ListContext.Provider>
-  )
-}
-
-export const ActionList = Object.assign(ActionListRoot, {
-  Item: ActionListItem,
-  LinkItem: ActionListLinkItem,
-  Group: ActionListGroup,
-  Divider: () => <div role="separator" className="overflow-sep" data-component="ActionList.Divider" />,
-  LeadingVisual,
-  TrailingVisual,
-  Description,
-})
 
 /* ── Data table ───────────────────────────────────────────────── */
 

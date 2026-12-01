@@ -1,92 +1,73 @@
 import { useState } from 'react'
+
 import { Button } from '../../ui/Button'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { Dialog } from '../../ui/Dialog'
 import { Icon } from '../../ui/Icon'
 import { TextInput } from '../../ui/inputs'
+import { useGroupPeople } from './useGroupPeople'
+import { useMoveMember, type Move } from './useMoveMember'
 
-import type { TeamMember } from '../../types'
-
-export function AddMemberMenu({
-  members,
-  memberUserIds,
-  currentGroupOf,
-  onMove,
-  movePending,
-}: {
-  members: TeamMember[]
-  memberUserIds: Set<string>
-  /** Everybody not in this group → the one group they are in now. */
-  currentGroupOf: Map<string, string>
-  onMove: (userId: string) => void
-  movePending: boolean
-}) {
+/** The People tab's one action: pick someone from the organisation and move them into this group. */
+export function AddMemberMenu({ groupId, groupName }: { groupId: string; groupName: string }) {
+  const { members, team, memberships } = useGroupPeople(groupId, { active: true, isAdmin: true })
+  const move = useMoveMember()
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState('')
-  const [confirmMove, setConfirmMove] = useState<{ id: string; name: string; fromGroup: string | undefined } | null>(
-    null
+  const [confirmMove, setConfirmMove] = useState<(Move & { fromGroup: string | undefined }) | null>(null)
+
+  const here = new Set((members.data?.members ?? []).map((m) => m.user_id))
+  const currentGroupOf = new Map(
+    (memberships.data?.memberships ?? []).filter((x) => x.group_id !== groupId).map((x) => [x.user_id, x.group_name]),
   )
+  const f = filter.trim().toLowerCase()
+  const people = (team.data?.members ?? [])
+    .filter((m) => m.status === 'active')
+    .filter((m) => !f || (m.full_name?.toLowerCase().includes(f) ?? false) || m.email.toLowerCase().includes(f))
 
-  const filtered = members.filter((m) => {
-    const f = filter.toLowerCase()
-    return (
-      !f ||
-      (m.full_name?.toLowerCase().includes(f) ?? false) ||
-      (m.email?.toLowerCase().includes(f) ?? false)
-    )
-  })
-
-  function handleSelect(userId: string) {
-    const user = members.find((m) => m.id === userId)
-    if (!user) return
-    if (memberUserIds.has(userId)) return
-    setConfirmMove({ id: userId, name: user.full_name ?? user.email ?? userId, fromGroup: currentGroupOf.get(userId) })
-  }
-
-  function doMove(userId: string) {
-    onMove(userId)
+  const close = () => {
     setOpen(false)
     setFilter('')
   }
 
   return (
     <>
-      <Button onClick={() => setOpen(true)} icon={<Icon name="person" />}>
+      <Button variant="primary" busy={memberships.isPending} onClick={() => setOpen(true)} icon={<Icon name="person" />}>
         Move someone here
       </Button>
 
       {open && (
-        <Dialog
-          title="Move someone here"
-          onClose={() => {
-            setOpen(false)
-            setFilter('')
-          }}
-        >
-          <p>Everybody is in exactly one group. Moving someone here takes them out of the group they are in now.</p>
-          <TextInput aria-label="Search members" placeholder="Filter by name or email" value={filter} onChange={(e) => setFilter(e.target.value)} />
-          {filtered.length === 0 ? (
-            <p className="faint small">No matches. Try a different search.</p>
+        <Dialog title={`Move someone to ${groupName}`} onClose={close}>
+          <p style={{ margin: 0 }}>Each person is in exactly one group. Moving someone here takes them out of the group they are in now.</p>
+          <TextInput aria-label="Search people" placeholder="Filter by name or email" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          {people.length === 0 ? (
+            <p className="faint small">No one matches. Try a different search.</p>
           ) : (
-            <div role="listbox" aria-label="Members" className="form-stack" style={{ gap: 'var(--space-1)' }}>
-              {filtered.map((m) => {
-                const here = memberUserIds.has(m.id)
-                const where = currentGroupOf.get(m.id)
+            <div role="listbox" aria-label="People" className="form-stack" style={{ gap: 'var(--space-1)' }}>
+              {people.map((m) => {
+                const isHere = here.has(m.user_id)
+                const where = currentGroupOf.get(m.user_id)
+                const name = m.full_name ?? m.email
                 return (
                   <button
                     key={m.id}
                     type="button"
                     role="option"
                     aria-selected={false}
-                    aria-disabled={here || undefined}
-                    className="overflow-item menu-item"
-                    disabled={here || (!m.full_name && !m.email)}
-                    onClick={() => handleSelect(m.id)}
+                    aria-disabled={isHere || undefined}
+                    className="menu-item"
+                    disabled={isHere}
+                    onClick={() => {
+                      close()
+                      setConfirmMove({ userId: m.user_id, name, toGroupId: groupId, toGroupName: groupName, fromGroup: where })
+                    }}
                   >
                     <span className="menu-item-text">
-                      <span>{m.full_name ?? m.email ?? m.id}</span>
+                      <span>{name}</span>
                       <span className="menu-item-desc">
-                        {[m.full_name ? m.email : null, here ? 'Already here' : where ? `Currently in ${where}` : null].filter(Boolean).join(' · ')}
+                        {[m.full_name ? m.email : null, isHere ? 'Already here' : where ? `Currently in ${where}` : null]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </span>
                     </span>
                   </button>
@@ -99,21 +80,16 @@ export function AddMemberMenu({
 
       {confirmMove && (
         <ConfirmDialog
-          title={`Move "${confirmMove.name}" to this group?`}
+          title={`Move ${confirmMove.name} to ${groupName}?`}
           consequence={
-            confirmMove.fromGroup ? (
-              <>
-                This member is in <strong>{confirmMove.fromGroup}</strong>. Moving them here takes them out of it.
-              </>
-            ) : (
-              'Moving them here takes them out of the group they are in now.'
-            )
+            confirmMove.fromGroup
+              ? `${confirmMove.name} leaves ${confirmMove.fromGroup} and gets ${groupName}’s tools and agents instead, on their next sync.`
+              : `${confirmMove.name} leaves the group they are in now and gets ${groupName}’s tools and agents instead, on their next sync.`
           }
-          confirmLabel={movePending ? 'Moving…' : 'Move member'}
-          busy={movePending}
+          confirmLabel="Move"
           onCancel={() => setConfirmMove(null)}
           onConfirm={() => {
-            doMove(confirmMove.id)
+            move.mutate(confirmMove)
             setConfirmMove(null)
           }}
         />

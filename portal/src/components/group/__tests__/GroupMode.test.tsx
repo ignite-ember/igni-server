@@ -1,19 +1,20 @@
 /**
- * Where igni runs for a group: three choices, and a warning before the
- * one that disconnects people from the cloud.
+ * Where igni runs for a group: three explained choices that save as they
+ * are picked, and a warning, naming who is affected, before the one that
+ * disconnects people from the cloud.
  */
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { renderWithProviders } from '../../../test/render'
 import { server } from '../../../test/server'
 import { GroupMode } from '../GroupMode'
-import { SettingsTab } from '../SettingsTab'
+import { GeneralTab } from '../GeneralTab'
 import type { GroupMode as Mode, OrgGroupDetail } from '../../../types'
 
-/** Every PATCH body the card sends, in order. */
+/** Every PATCH body the control sends, in order. */
 function recordPatches(answer: () => Response = () => HttpResponse.json({})) {
   const sent: unknown[] = []
   server.use(
@@ -26,36 +27,32 @@ function recordPatches(answer: () => Response = () => HttpResponse.json({})) {
 }
 
 function renderMode(current: Mode | undefined, { isAdmin = true } = {}) {
-  const onFeedback = vi.fn()
-  renderWithProviders(<GroupMode groupId="g-1" current={current} isAdmin={isAdmin} onFeedback={onFeedback} />)
-  return onFeedback
+  renderWithProviders(<GroupMode groupId="g-1" groupName="Platform" memberCount={4} current={current} isAdmin={isAdmin} />)
 }
 
-async function pick(current: string, choice: string) {
-  await userEvent.click(await screen.findByRole('button', { name: current }))
-  await userEvent.click(await screen.findByRole('menuitemradio', { name: new RegExp(`^${choice}`) }))
+async function pick(choice: string) {
+  await userEvent.click(await screen.findByRole('radio', { name: choice }))
 }
 
 describe('GroupMode', () => {
-  test('offers the three places igni can run, each saying what it means, the current one selected', async () => {
+  test('offers the three places igni can run, each saying what it means, the current one checked', async () => {
     renderMode('local_and_cloud')
-    await userEvent.click(await screen.findByRole('button', { name: 'This computer and the cloud' }))
 
-    const both = await screen.findByRole('menuitemradio', { name: /^This computer and the cloud/ })
-    const local = screen.getByRole('menuitemradio', { name: /^This computer only/ })
-    const cloud = screen.getByRole('menuitemradio', { name: /^Cloud only/ })
-    expect(both).toHaveAttribute('aria-checked', 'true')
-    expect(local).toHaveAttribute('aria-checked', 'false')
-    expect(cloud).toHaveAttribute('aria-checked', 'false')
-    expect(local).toHaveTextContent(/cloud igni is switched off/i)
-    expect(cloud).toHaveTextContent(/nothing runs on their computers/i)
-    expect(both).toHaveTextContent(/choose in the desktop app/i)
+    const both = await screen.findByRole('radio', { name: 'This computer and the cloud' })
+    const local = screen.getByRole('radio', { name: 'This computer only' })
+    const cloud = screen.getByRole('radio', { name: 'Cloud only' })
+    expect(both).toBeChecked()
+    expect(local).not.toBeChecked()
+    expect(cloud).not.toBeChecked()
+    expect(local.closest('label')).toHaveTextContent(/cloud igni is switched off/i)
+    expect(cloud.closest('label')).toHaveTextContent(/nothing runs on their computers/i)
+    expect(both.closest('label')).toHaveTextContent(/choose in the desktop app/i)
   })
 
   test('a group from a server older than the field reads as both, which is what it is', async () => {
     renderMode(undefined)
 
-    expect(await screen.findByRole('button', { name: 'This computer and the cloud' })).toBeInTheDocument()
+    expect(await screen.findByRole('radio', { name: 'This computer and the cloud' })).toBeChecked()
   })
 
   test('a member sees the choice and what it means, with nothing to change', async () => {
@@ -64,105 +61,90 @@ describe('GroupMode', () => {
 
     expect(await screen.findByText('Cloud only')).toBeInTheDocument()
     expect(screen.getByText(/nothing runs on their computers/i)).toBeInTheDocument()
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(sent).toEqual([])
   })
 
-  test('a change that disconnects nobody is saved at once', async () => {
+  test('a change that disconnects nobody is saved at once, with an inline Saved', async () => {
     const sent = recordPatches()
-    const onFeedback = renderMode('local')
+    renderMode('local')
 
-    await pick('This computer only', 'This computer and the cloud')
+    await pick('This computer and the cloud')
 
     await waitFor(() => expect(sent).toEqual([{ mode: 'local_and_cloud' }]))
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    await waitFor(() =>
-      expect(onFeedback).toHaveBeenCalledWith('success', 'People in this group choose between their computer and the cloud'),
-    )
+    expect(await screen.findByText('Saved: people choose between their computer and the cloud')).toBeInTheDocument()
   })
 
   test('moving to the cloud only says people on their computer move when their run ends', async () => {
     const sent = recordPatches()
-    const onFeedback = renderMode('local_and_cloud')
+    renderMode('local_and_cloud')
 
-    await pick('This computer and the cloud', 'Cloud only')
+    await pick('Cloud only')
 
     await waitFor(() => expect(sent).toEqual([{ mode: 'cloud' }]))
-    await waitFor(() =>
-      expect(onFeedback).toHaveBeenCalledWith('success', expect.stringMatching(/move when their current run ends/)),
-    )
+    expect(await screen.findByText(/move to the cloud when their current run ends/)).toBeInTheDocument()
   })
 
   test('moving to the cloud from computers only says so plainly', async () => {
     const sent = recordPatches()
-    const onFeedback = renderMode('local')
+    renderMode('local')
 
-    await pick('This computer only', 'Cloud only')
+    await pick('Cloud only')
 
     await waitFor(() => expect(sent).toEqual([{ mode: 'cloud' }]))
-    await waitFor(() => expect(onFeedback).toHaveBeenCalledWith('success', 'Group runs igni in the cloud only'))
+    expect(await screen.findByText('Saved: igni runs in the cloud only')).toBeInTheDocument()
   })
 
-  test('moving to computers only warns first, and Cancel saves nothing', async () => {
+  test('moving to computers only warns first, naming who is affected, and Cancel saves nothing', async () => {
     const sent = recordPatches()
-    const onFeedback = renderMode('cloud')
+    renderMode('cloud')
 
-    await pick('Cloud only', 'This computer only')
+    await pick('This computer only')
 
     const dialog = await screen.findByRole('alertdialog', { name: /computers only/i })
     expect(dialog).toHaveTextContent(/disconnected at once/i)
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(dialog).toHaveTextContent('Anyone of the 4 people in Platform')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
     expect(sent).toEqual([])
-    expect(onFeedback).not.toHaveBeenCalled()
+    expect(screen.getByRole('radio', { name: 'Cloud only' })).toBeChecked()
   })
 
   test('confirming the warning saves the change', async () => {
     const sent = recordPatches()
-    const onFeedback = renderMode('local_and_cloud')
+    renderMode('local_and_cloud')
 
-    await pick('This computer and the cloud', 'This computer only')
+    await pick('This computer only')
     await screen.findByRole('alertdialog')
     await userEvent.click(screen.getByRole('button', { name: 'Switch off the cloud' }))
 
     await waitFor(() => expect(sent).toEqual([{ mode: 'local' }]))
-    await waitFor(() =>
-      expect(onFeedback).toHaveBeenCalledWith('success', "Group runs igni on people's computers only"),
-    )
-  })
-
-  test('choosing what it already is sends nothing', async () => {
-    const sent = recordPatches()
-    const onFeedback = renderMode('local')
-
-    await pick('This computer only', 'This computer only')
-
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(sent).toEqual([])
-    expect(onFeedback).not.toHaveBeenCalled()
+    expect(await screen.findByText("Saved: igni runs on people's computers only")).toBeInTheDocument()
   })
 
   test("a refusal says the server's sentence", async () => {
     recordPatches(() => HttpResponse.json({ detail: 'Only an admin can change that.' }, { status: 403 }))
-    const onFeedback = renderMode('local_and_cloud')
+    renderMode('local_and_cloud')
 
-    await pick('This computer and the cloud', 'Cloud only')
+    await pick('Cloud only')
 
-    await waitFor(() => expect(onFeedback).toHaveBeenCalledWith('critical', 'Only an admin can change that.'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Only an admin can change that.')
   })
 
   test('a refusal with no sentence says what failed', async () => {
     recordPatches(() => new HttpResponse(null, { status: 500 }))
-    const onFeedback = renderMode('local_and_cloud')
+    renderMode('local_and_cloud')
 
-    await pick('This computer and the cloud', 'Cloud only')
+    await pick('Cloud only')
 
-    await waitFor(() => expect(onFeedback).toHaveBeenCalledWith('critical', 'Failed to change where igni runs'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to change where igni runs')
   })
 })
 
-describe('the card on the Settings tab', () => {
+describe('the section on the General tab', () => {
   const GROUP: OrgGroupDetail = {
     id: 'g-1',
     org_id: 'demo-org-001',
@@ -186,33 +168,27 @@ describe('the card on the Settings tab', () => {
     )
     renderWithProviders(
       <Routes>
-        <Route
-          path="/groups/:id"
-          element={<SettingsTab group={GROUP} isAdmin={isAdmin} active onFeedback={vi.fn()} />}
-        />
+        <Route path="/groups/:id" element={<GeneralTab group={GROUP} isAdmin={isAdmin} tabHref={(t) => `?tab=${t}`} onAddTools={() => {}} />} />
       </Routes>,
       { route: '/groups/g-1' },
     )
   }
 
-  test('an admin may change it on the Default group, whose other settings stay read-only', async () => {
+  test('an admin may change it on the Default group, whose model stays read-only', async () => {
     const sent = recordPatches()
     renderTab(true)
 
-    expect(await screen.findByText('Where igni runs for this group')).toBeInTheDocument()
-    // The Default group's description has no Edit, and its model no menu…
-    expect(screen.queryByRole('link', { name: /edit/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Deployment default' })).not.toBeInTheDocument()
-    // …but where igni runs is a deployment choice, not what igni ships.
-    await pick('This computer and the cloud', 'Cloud only')
+    const section = await screen.findByRole('region', { name: 'Where igni runs' })
+    expect(screen.queryByRole('combobox', { name: 'Default model' })).not.toBeInTheDocument()
+    await userEvent.click(within(section).getByRole('radio', { name: 'Cloud only' }))
     await waitFor(() => expect(sent).toEqual([{ mode: 'cloud' }]))
   })
 
   test('a member sees where igni runs and cannot change it', async () => {
     renderTab(false)
 
-    expect(await screen.findByText('Where igni runs for this group')).toBeInTheDocument()
-    expect(screen.getByText('This computer and the cloud')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'This computer and the cloud' })).not.toBeInTheDocument()
+    const section = await screen.findByRole('region', { name: 'Where igni runs' })
+    expect(within(section).getByText('This computer and the cloud')).toBeInTheDocument()
+    expect(within(section).queryByRole('radio')).not.toBeInTheDocument()
   })
 })
