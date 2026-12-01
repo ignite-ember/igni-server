@@ -27,11 +27,12 @@ export function Sidebar() {
       </div>
       <nav className="sidebar-scroll" aria-label="Main navigation">
         {sections.map((section) => (
-          <div key={section.id}>
+          <div key={section.id} className={section.superAdminOnly ? 'sidebar-zone sidebar-zone--server' : 'sidebar-zone'}>
             {section.title && (
               <h2 className="sidebar-section" id={`nav-${section.id}`}>
                 {section.title}
-                {section.caption && <span className="sidebar-section-caption">{section.caption}</span>}
+                {/* A scope chip, not a run-on caption: these rows act on every organisation. */}
+                {section.caption && <span className="sidebar-scope-chip">{section.caption}</span>}
               </h2>
             )}
             <ul className="sidebar-list" aria-labelledby={section.title ? `nav-${section.id}` : undefined}>

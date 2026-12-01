@@ -46,7 +46,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     id: 'server',
     title: 'Server',
-    caption: 'all organisations',
+    caption: 'All organisations',
     superAdminOnly: true,
     items: [
       { label: 'Organisations', path: 'organisations', icon: 'building' },

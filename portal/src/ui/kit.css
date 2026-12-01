@@ -73,11 +73,54 @@
   color: var(--fg-faint);
 }
 
-.sidebar-section-caption {
+/* The Server zone: a hairline with room above it, its label and scope
+   chip, and a faint band behind its rows, so acting server-wide never
+   looks like acting on the organisation. */
+.sidebar-zone--server {
+  position: relative;
+  margin-top: var(--space-8);
+  padding-top: var(--space-6);
+}
+
+.sidebar-zone--server::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(-1 * var(--space-4));
+  right: calc(-1 * var(--space-4));
+  height: 1px;
+  background: var(--border-soft);
+}
+
+.sidebar-zone--server .sidebar-section {
+  align-items: center;
+  padding-top: 0;
+}
+
+.sidebar-zone--server .sidebar-list {
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+}
+
+.sidebar-zone--server .nav-row:hover,
+.sidebar-zone--server .nav-row[aria-current="page"] {
+  /* Stays distinct from the band in both themes. */
+  background: color-mix(in srgb, var(--fg) 9%, transparent);
+}
+
+.sidebar-scope-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-pill);
   font-size: var(--text-2xs);
   font-weight: 500;
+  line-height: 1.6;
   letter-spacing: 0;
   text-transform: none;
+  color: var(--fg-muted);
 }
 
 .sidebar-list {

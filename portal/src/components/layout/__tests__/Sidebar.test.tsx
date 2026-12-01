@@ -70,11 +70,12 @@ describe('who sees which rows', () => {
     expect(screen.queryByText('Server')).not.toBeInTheDocument()
   })
 
-  test('a super admin gets the Server section, captioned "all organisations"', async () => {
+  test('a super admin gets the Server section, set apart with an "All organisations" scope chip', async () => {
     server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('member', true))))
     renderWithProviders(<Sidebar />)
     const heading = await screen.findByRole('heading', { name: /Server/ })
-    expect(heading).toHaveTextContent('all organisations')
+    expect(heading).toHaveTextContent('All organisations')
+    expect(heading.closest('.sidebar-zone--server')).not.toBeNull()
     expect(screen.getByRole('link', { name: 'Organisations' })).toHaveAttribute('href', '/organisations')
     expect(screen.getByRole('link', { name: 'Super admins' })).toHaveAttribute('href', '/super-admins')
     expect(screen.getByRole('link', { name: 'Extensions' })).toHaveAttribute('href', '/services')
