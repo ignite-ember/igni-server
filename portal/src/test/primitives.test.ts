@@ -64,6 +64,10 @@ const CEILINGS: Record<string, number> = {
   // spacing token used as a width is a token used for the wrong thing.
   'pages/GroupDetailPage.css': 1,
   'components/ContentEditor.css': 1,
+  // The status chip's 6px dot and its hollow ring, the meter's 4px track.
+  'ui/status.css': 5,
+  // The Check button lines up with the address field under its label.
+  'components/inference/inference.css': 1,
   'auth/LoginPage.css': 2,
   'pages/cards.css': 0,
 }

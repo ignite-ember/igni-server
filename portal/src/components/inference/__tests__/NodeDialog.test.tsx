@@ -31,14 +31,20 @@ async function openAs(kind: RegExp) {
   const user = userEvent.setup()
   renderWithProviders(<NodeDialog onClose={vi.fn()} />)
   await user.selectOptions(
-    screen.getByRole('combobox', { name: /kind/i }),
+    screen.getByRole('combobox', { name: /provider$/i }),
     await screen.findByRole('option', { name: kind }),
   )
   return user
 }
 
+/** Add is never greyed out: pressing it too early says what is missing, and sends nothing. */
+async function refusedAt(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(submit())
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+}
+
 function submit() {
-  return screen.getByRole('button', { name: /add node/i })
+  return screen.getByRole('button', { name: /add connection/i })
 }
 
 describe('Adding a cloud backend', () => {
@@ -53,7 +59,7 @@ describe('Adding a cloud backend', () => {
       screen.getByRole('combobox', { name: /authentication/i }),
       screen.getByRole('option', { name: /user-assigned managed identity/i }),
     )
-    expect(submit()).toBeDisabled()
+    await refusedAt(user)
     await user.type(screen.getByRole('textbox', { name: /client id/i }), 'uami-1')
     await user.type(screen.getByRole('textbox', { name: /^name/i }), 'azure-eu')
     await user.click(submit())
@@ -72,9 +78,12 @@ describe('Adding a cloud backend', () => {
     } satisfies PinnedNodeInput)
   })
 
-  test('Add says why it is disabled, and a provider-name line it cannot read keeps it so', async () => {
+  test('Add says what is missing, and a provider-name line it cannot read keeps it refused', async () => {
+    const sent = captureAdd()
     const user = await openAs(/azure openai/i)
 
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await user.click(submit())
     expect(screen.getByText('The address has to start with http:// or https://')).toBeInTheDocument()
     await user.type(screen.getByRole('textbox', { name: /endpoint/i }), 'https://acme.openai.azure.com/openai/v1')
     await user.type(screen.getByRole('textbox', { name: /^models/i }), 'gpt-5')
@@ -84,7 +93,8 @@ describe('Adding a cloud backend', () => {
     expect(
       screen.getByText('Each provider name is a line "name = provider-name", and this is not: gpt-5: acme-gpt5'),
     ).toBeInTheDocument()
-    expect(submit()).toBeDisabled()
+    await refusedAt(user)
+    expect(sent).toHaveLength(0)
   })
 
   test("Azure offers every method the server lists, the server's own identity first", async () => {
@@ -111,7 +121,7 @@ describe('Adding a cloud backend', () => {
       screen.getByRole('combobox', { name: /authentication/i }),
       screen.getByRole('option', { name: /service-account key/i }),
     )
-    expect(submit()).toBeDisabled()
+    await refusedAt(user)
     await user.click(screen.getByRole('textbox', { name: /service-account key/i }))
     await user.paste('{"type": "service_account"}')
     await user.type(screen.getByRole('textbox', { name: /^name/i }), 'vertex-eu')
@@ -163,8 +173,8 @@ describe('Adding a cloud backend', () => {
     renderWithProviders(<NodeDialog onClose={vi.fn()} />)
 
     expect(await screen.findByText(/cloud providers are unavailable/i)).toBeInTheDocument()
-    const kinds = within(screen.getByRole('combobox', { name: /kind/i })).getAllByRole('option')
-    expect(kinds.map((o) => o.textContent)).toEqual(['GPU node or OpenAI-compatible API'])
+    const kinds = within(screen.getByRole('combobox', { name: /provider$/i })).getAllByRole('option')
+    expect(kinds.map((o) => o.textContent)).toEqual(['Your own GPU server or an OpenAI-compatible API'])
   })
 })
 
@@ -184,10 +194,9 @@ describe('Adding Claude', () => {
       screen.getByRole('combobox', { name: /authentication/i }),
       screen.getByRole('option', { name: /assume an iam role/i }),
     )
-    expect(submit()).toBeDisabled()
+    await refusedAt(user)
     await user.type(screen.getByRole('textbox', { name: /role arn/i }), 'arn:aws:iam::123456789012:role/igni')
     await user.type(screen.getByRole('textbox', { name: /^name/i }), 'bedrock-eu')
-    expect(submit()).toBeEnabled()
     await user.click(submit())
 
     await waitFor(() => expect(sent).toHaveLength(1))
@@ -228,7 +237,7 @@ describe('Adding Claude', () => {
     const user = await openAs(/^anthropic/i)
 
     await user.type(screen.getByRole('textbox', { name: /^models/i }), 'claude-opus-5-5')
-    expect(submit()).toBeDisabled()
+    await refusedAt(user)
     await user.type(screen.getByLabelText(/api key/i), 'sk-ant-KEY')
     await user.type(screen.getByRole('textbox', { name: /^name/i }), 'anthropic')
     await user.click(submit())

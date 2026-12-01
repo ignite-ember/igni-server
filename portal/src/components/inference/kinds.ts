@@ -25,7 +25,7 @@ export interface KindForm {
 /** One row per kind: the single place the portal's knowledge of a kind lives. */
 export const KINDS: Record<BackendKind, KindForm> = {
   openai: {
-    label: 'GPU node or OpenAI-compatible API',
+    label: 'Your own GPU server or an OpenAI-compatible API',
     cloud: false,
     address: 'url',
     endpointPlaceholder: 'http://gpu-rack-01.internal:8000/v1',

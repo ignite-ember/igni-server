@@ -19,8 +19,16 @@ function me(isSuperAdmin: boolean) {
   }
 }
 
+function node(health: object) {
+  return {
+    id: 'n1', base_url: 'http://n1:8000/v1', kind: 'openai', models: ['igni-1'], multimodal: false, source: 'static',
+    in_flight: 0, max_concurrent: 8, utilization: 0, health, metrics: null, last_seen_seconds_ago: null,
+    registered_at: null, drain: null,
+  }
+}
+
 const healthy = {
-  nodes: [{ id: 'n1', models: ['igni-1'], health: { state: 'healthy', detail: null, latency_ms: 20 } }],
+  nodes: [node({ state: 'healthy', detail: null, latency_ms: 20 })],
   total_in_flight: 0,
   total_capacity: 8,
   utilization: 0,
@@ -40,6 +48,10 @@ describe('Models', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.queryByRole('link', { name: 'Manage connections' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    // Each connection is a read-only card with its own chip.
+    const card = screen.getByRole('listitem', { name: 'n1' })
+    expect(card).toHaveTextContent('Connected')
+    expect(screen.queryByRole('button', { name: /Test n1/ })).not.toBeInTheDocument()
   })
 
   test('a super admin also gets the way to manage connections', async () => {
@@ -64,11 +76,13 @@ describe('Models', () => {
     server.use(
       http.get('/v1/portal/me', () => HttpResponse.json(me(false))),
       http.get('/v1/portal/inference', () =>
-        HttpResponse.json({ ...healthy, nodes: [{ id: 'n1', models: ['igni-1'], health: { state: 'unhealthy', detail: 'No response within 3s', latency_ms: null } }] }),
+        HttpResponse.json({ ...healthy, nodes: [node({ state: 'unreachable', detail: 'No response within 3s', latency_ms: null })] }),
       ),
     )
     renderWithProviders(<ModelsPage />)
     expect(await screen.findByText('Not responding')).toBeInTheDocument()
-    expect(screen.getByText('No response within 3s')).toBeInTheDocument()
+    // The summary and the failing card both say why.
+    expect(screen.getAllByText('No response within 3s')).toHaveLength(2)
+    expect(screen.getByRole('listitem', { name: 'n1' })).toHaveTextContent('Failed')
   })
 })
