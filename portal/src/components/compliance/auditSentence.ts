@@ -61,6 +61,8 @@ const PHRASES: Record<string, string> = {
   'PATCH /team/{user_id}/status': 'deactivated or reactivated someone',
   'POST /team/{user_id}/revoke-sessions': 'signed someone out everywhere',
   'POST /team/{user_id}/reset-password': "reset someone's password",
+  'GET /access-review': 'opened the access review',
+  'GET /orgs/{org_id}/exports/{export_id}/download': "downloaded a former member's data",
   'POST /sign-in': 'signed in',
   'POST /oauth/authorize': 'signed in to an extension',
 }

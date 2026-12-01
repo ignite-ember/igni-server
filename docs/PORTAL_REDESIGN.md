@@ -216,7 +216,7 @@ Each page lists its purpose, the user's first action, layout, copy, the debate v
 
 ### 5.2 Overview, people and access
 
-**Home `/dashboard`**
+**Home `/dashboard`** (superseded by Part 3, "Home uses what the portal has")
 - Purpose: see whether the organisation is set up and healthy. First action: the next unfinished setup step.
 - Layout: title "Dashboard" in the `h1` (the e2e heading test expects /Dashboard/; nav label "Home"), subtitle "{Org} · last 30 days". (1) While setup is incomplete, a "Set up {Org}" checklist `DetailSection` with 4 ticked rows: Connect a model, Decide what people get, Invite your team ("5 joined · 2 invited"), Install the desktop app ↗. (2) A row of three quiet status tiles: People "5 active · 2 invited" → Team; Model "{name} · StatusDot" → Models; Licence "N of M seats" (only when a licence band exists). (3) Usage, only when it exists: one `DetailSection` "Usage" with a single chart, the You/Team tabs inside it, the axis "Tokens (≈ words the model read and wrote)", and "Requests to the model" as a secondary number.
 - Verdict: A 2/2, D 2/2. D won: 5 vs 7 is a missing qualifier, not bad data; "Requests to the model", not "conversations"; the gloss goes in the visible label, not a tooltip.
@@ -768,8 +768,40 @@ Your account (`/settings`, account menu) has tabs account / keys (API keys) / ev
 - Every dialog was opened and checked in light and dark (add people, new / delete profile, register app, add / remove connection, create / revoke key, sign out everywhere, delete account, copy Default, create / rename organisation, add super admin, move someone into a group, remove a member).
 - Checked by eye from screenshots of every route and tab, light and dark, at 1440×900.
 
+## Home uses what the portal has (2026-12-01)
+
+Owner: "the dashboard could have been way more helpful. We have a ton of information and we just do not use it at all." Home now reads from the GET endpoints the portal already calls; no server change. Where the server does not send a number, it is left out rather than estimated.
+
+**Header tabs** (`?tab=`, `components/home/homeTabs.ts`). Org admin: Overview · Usage · People & access · Cloud & models. Super admin adds Extensions & licence · Server. Member: Overview · Usage. The Overview tab carries the Needs-you count; a tab a role does not get falls back to the Overview.
+
+| Tab | What it shows | From |
+|---|---|---|
+| Overview | **Needs you**, only while something waits (else one line, "Nothing needs you"): app/extension workspace requests pending; model connections degraded or unreachable with the server's reason; exports in progress (`requested`, `handed_out`) and workspaces waiting to be deleted (`scheduled`, `erasing`); invites older than 7 days; temporary passwords not changed (`must_change_password`); API keys expiring within 14 days (yours by name, others together). Super admin also: extensions waiting for approval, held extension updates, licence warnings and a clock behind, server warnings. Each row has one button naming its target. Then **at-a-glance tiles** (usage, people, cloud workspaces, models, licence days left for a super admin), each linking to its tab; **recent activity** (last 8, a run of the same act folded into "· N times", Activity's sentences); the **setup checklist**. | `vm-profile-requests`, `inference`, `orgs/{id}/exports`, `orgs/{id}/erasures`, `team`, `api-keys`, `clients`, `held-updates`, `licence/notice`, `deployment/notices`, `audit-events?limit=8` |
+| Usage | Totals (tokens with read/written, requests, days used of 30, busiest day), a hand-drawn SVG trend (tokens as the app's orange line over a soft area, faint grid, the latest day emphasised, requests as bars on the same days, hover readout), and for the team the busiest people (rank pips, 30-day tokens from the team list) and usage by group. You / Team toggle; an admin starts on Team. | `usage?days=30&scope=…`, `team`, `group-memberships` |
+| People & access | Used igni in the last 7 days of those who joined, invited, password not set, rank mix (each a link to its Team tab); API keys in use and the ones expiring within 14 days with owners. | `team`, `api-keys` |
+| Cloud & models | Each profile with the groups, people and apps on it (a group or app without one uses the default), "Over server limits" when `within_caps` is false; app spaces against the smaller of the org's and the server's limit; background access count and how many are not picked up. Each model connection with its chip (Connected / Having trouble / Not checked yet / Failed) and reason. | `orgs/{id}/vm-profiles`, `group-memberships`, `orgs/{id}/space-quota`, `vm-credentials`, `inference` |
+| Extensions & licence | Licence holder; each paid module's state chip, days left (valid: "Expires in", grace: "Read-only in"), the band ("Up to N people"), and the registration's state when one matches. | `licence`, `clients` |
+| Server | Organisations and their people, server-wide model health, workspace and agent-turn limits, whether this org's profiles fit, and the server's warnings as sentences. | `deployment/organizations`, `inference`, `vm-caps`, `run-caps`, `orgs/{id}/vm-profiles`, `deployment/notices` |
+| Member Overview | Their own key expiries (Needs you), their 30-day usage tile, their group (description, tools & agents, where igni runs, model, people in it), their keys, and the desktop app. | `usage?scope=personal`, `me/group` + `groups` (members may read the list), `api-keys` |
+
+**Setup checklist** (Home and Welcome, `components/home/SetupChecklist.tsx`): steps still to do first, each with an empty circle and its one action ("Connect a model ›"); the desktop app as each person's step (info mark, "Each person", Download ↗, not counted); done steps last, dimmed, with a filled green check and "Done". The head says "2 of 3 done". Once every countable step is done it folds to one line, "Setup complete", with "Show steps".
+
+**Each section reads on its own** (`homeQueries.ts`, keys shared with the other pages), with a skeleton while loading, "Could not load … · Try again" on failure and a calm empty state, so one failing endpoint costs one card. Needs you names the sources it could not check. Super-admin endpoints are never asked for by anyone else.
+
+**Left out for lack of data**
+
+- Most-used models: `/usage` has no per-model breakdown.
+- Cloud time used against the monthly quota: `vm-quota` stores `awake_vm_seconds_per_month` but it is not measured or enforced yet, so neither a used figure nor a meter is shown. `run-quota` is a per-turn limit, not a quota with usage, so it appears only as the server's agent-turn limit.
+- People counted against the licence band: `/licence` gives the band (`users`) but not the count it is checked against; only "Up to N people" is shown (an over-band warning still arrives through `licence/notice`).
+- Licence warnings for an org admin who is not a super admin: they cannot act on them (the shell's banner still shows them).
+- "Password not set" on the demo stack: its image predates `must_change_password` on `/team`; the item appears on a current server.
+- A member's model status: `/inference` is admin-only (unchanged from Part 3).
+
+**Checked**: unit tests for every mapping (`homeData.test.ts`, `setupSteps.test.ts`, `SetupChecklist.test.tsx`) and the page by role and tab (`DashboardPage.test.tsx`); 79 hand-written mutants against them, 77 killed, the 2 survivors equivalent (a super-admin gate behind a query that is already disabled for others, and the Server tab gate behind `useTabParam`'s own fallback). Screenshots light and dark per role and tab at 1440, and at 900.
+
 ## Still to do on this branch
 
 - [ ] **Visual baselines** (`tests/e2e/visual.spec.ts-snapshots`) need regenerating in the Linux Playwright container; every page changed. The e2e specs' selectors were updated by hand and have not been run.
 - [ ] Server-sent problem text still says "node" ("The node rejected our credentials"); the wording lives in the server, not the portal.
+- [ ] Below about 640px the fixed 260px sidebar leaves the page too little room (every page, not only Home); the shell has no narrow layout yet.
 - [ ] The CLI sign-in organisation picker (`auth/CLIAuthPage.tsx`) still uses the older `entity-card` row.

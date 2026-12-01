@@ -1109,6 +1109,33 @@ export interface Erasure {
   discarded_at: string | null
 }
 
+/** A removed member's data on its way out (`GET /portal/orgs/{id}/exports`). */
+export interface ProducerExport {
+  export_id: string
+  org_id: string
+  producer: ProducerRef
+  incarnation: string
+  state: 'requested' | 'handed_out' | 'ready' | 'failed'
+  requested_by_user_id: string
+  requested_at: string
+  handed_out_at: string | null
+  finished_at: string | null
+  size: number | null
+  error: string | null
+  expires_at: string | null
+}
+
+/** The organisation's app spaces against its own limit and the server's (`GET /portal/orgs/{id}/space-quota`). */
+export interface OrgSpaceQuota {
+  org_id: string
+  max_spaces_per_app: number | null
+  max_spaces: number | null
+  caps: { max_spaces_per_app: number | null; max_spaces_per_org: number | null; updated_at: string | null }
+  /** How many spaces the organisation has now. */
+  spaces: number
+  updated_at: string | null
+}
+
 export interface ErasureList {
   org_id: string
   erasures: Erasure[]

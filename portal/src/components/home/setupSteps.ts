@@ -16,6 +16,8 @@ export interface SetupStep {
   title: string
   hint: string
   to: string
+  /** The one thing to do while it is not done, as its link says it. */
+  action: string
   icon: IconName
   done: boolean
 }
@@ -27,6 +29,7 @@ export function setupSteps(facts: SetupFacts): SetupStep[] {
       title: 'Connect a model',
       hint: 'Choose which model your team uses.',
       to: '/models',
+      action: 'Connect a model',
       icon: 'sparkle',
       done: facts.modelWorking === true,
     },
@@ -35,6 +38,7 @@ export function setupSteps(facts: SetupFacts): SetupStep[] {
       title: 'Decide what people get',
       hint: 'A group sets the agents, tools and connections its members can use.',
       to: '/groups',
+      action: 'Make a group',
       icon: 'stack',
       done: (facts.customGroups ?? 0) > 0,
     },
@@ -43,6 +47,7 @@ export function setupSteps(facts: SetupFacts): SetupStep[] {
       title: 'Invite your team',
       hint: 'Add people by email.',
       to: '/team',
+      action: 'Invite people',
       icon: 'person',
       done: (facts.othersInTeam ?? 0) > 0,
     },
@@ -53,4 +58,21 @@ export function setupSteps(facts: SetupFacts): SetupStep[] {
 export function setupIncomplete(facts: SetupFacts): boolean {
   if (facts.modelWorking === null && facts.customGroups === null && facts.othersInTeam === null) return false
   return setupSteps(facts).some((s) => !s.done)
+}
+
+/** What a checklist row needs to be ordered and counted: done, to do, or each person's own (null). */
+export interface Checkable {
+  done: boolean | null
+}
+
+/** Steps still to do first, then each person's own, then the done ones; each group keeps its order. */
+export function orderSteps<T extends Checkable>(items: T[]): T[] {
+  return [...items.filter((i) => i.done === false), ...items.filter((i) => i.done === null), ...items.filter((i) => i.done === true)]
+}
+
+/** "2 of 3 done": only steps the server can tick are counted. */
+export function stepProgress(items: Checkable[]): { done: number; tracked: number; complete: boolean } {
+  const tracked = items.filter((i) => i.done !== null)
+  const done = tracked.filter((i) => i.done).length
+  return { done, tracked: tracked.length, complete: tracked.length > 0 && done === tracked.length }
 }

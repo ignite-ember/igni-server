@@ -1,6 +1,8 @@
 /**
- * Home (DashboardPage): the setup checklist from real state, the quiet
- * tiles, and usage only when there is some.
+ * Home (DashboardPage): what needs you, usage, people, cloud workspaces,
+ * models, licence, recent activity and setup for an admin; the server
+ * strip for a super admin; a member's own Home. Each section reads on its
+ * own, so one failing endpoint costs one section.
  */
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
@@ -10,6 +12,11 @@ import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { DashboardPage } from '../DashboardPage'
 
+const DAY = 86_400_000
+const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString()
+const ahead = (days: number) => new Date(Date.now() + days * DAY).toISOString()
+const today = new Date().toISOString().slice(0, 10)
+
 const ME = {
   user_id: 'u1',
   email: 'alex@ember.sh',
@@ -17,155 +24,454 @@ const ME = {
   created_at: '2026-01-01T00:00:00Z',
   role: 'admin',
   org_id: 'org-1',
+  org_display_name: 'Demo',
   organizations: [{ id: 'org-1', slug: 'demo', display_name: 'Demo', role: 'admin' }],
+  is_super_admin: false,
 }
 
-const HEALTHY = {
-  nodes: [{ id: 'n1', models: ['igni-1'], health: { state: 'healthy', detail: null, latency_ms: 10 } }],
-  total_in_flight: 0,
-  total_capacity: 8,
-  utilization: 0,
-  registration_enabled: false,
-  heartbeat_interval_seconds: 30,
+const HEALTHY = { id: 'n1', models: ['igni-1'], health: { state: 'healthy', detail: null, latency_ms: 10 } }
+const TROUBLE = { id: 'openai-main', models: ['gpt-5.1'], health: { state: 'degraded', detail: 'The node rejected our credentials', latency_ms: 10 } }
+
+function person(id: string, over: Record<string, unknown> = {}) {
+  return { id, user_id: id, email: `${id}@x.com`, full_name: null, role: 'member', status: 'active', total_requests: 0, total_tokens: 0, last_active: null, joined_at: ago(30), ...over }
 }
 
-function groups(custom: number) {
-  const list = [{ id: 'g0', name: 'Default', is_default: true, member_count: 3, entry_count: 20 }]
-  for (let i = 0; i < custom; i++) list.push({ id: `g${i + 1}`, name: `g${i + 1}`, is_default: false, member_count: 0, entry_count: 0 })
-  return { groups: list, total: list.length }
+const TEAM = [
+  person('u1', { full_name: 'Alex', role: 'admin', total_tokens: 900, total_requests: 9, last_active: ago(1) }),
+  person('u2', { full_name: 'Bob', total_tokens: 300, total_requests: 3, last_active: ago(2) }),
+  person('u3', { status: 'invited', joined_at: ago(10) }),
+  person('u4', { full_name: 'Cara', must_change_password: true }),
+]
+
+interface Opts {
+  role?: 'admin' | 'member'
+  superAdmin?: boolean
+  usage?: 'some' | 'none' | 'error'
+  customGroups?: number
+  nodes?: unknown[] | 'error'
+  team?: unknown[] | 'error'
+  calm?: boolean
 }
 
-function useDashboardHandlers(opts?: { usageEmpty?: boolean; usageError?: boolean; role?: 'admin' | 'member'; customGroups?: number; inference?: 'healthy' | 'none' | 'forbidden' }) {
+function useHome(opts: Opts = {}) {
+  const fail = () => HttpResponse.json({ detail: 'boom' }, { status: 500 })
+  const groups = [{ id: 'g0', name: 'Default', description: 'What igni ships.', is_default: true, member_count: 3, entry_count: 20, mode: 'local_and_cloud', default_model: null as string | null }]
+  for (let i = 0; i < (opts.customGroups ?? 1); i++) groups.push({ id: `g${i + 1}`, name: `Group ${i + 1}`, description: '', is_default: false, member_count: 1, entry_count: 4, mode: 'cloud', default_model: 'igni-1' })
+  const calm = opts.calm ?? false
   server.use(
-    http.get('/v1/portal/me', () => HttpResponse.json({ ...ME, role: opts?.role ?? 'admin' })),
-    http.get('/v1/portal/groups', () => HttpResponse.json(groups(opts?.customGroups ?? 0))),
-    http.get('/v1/portal/inference', () => {
-      if (opts?.inference === 'forbidden') return HttpResponse.json({ detail: 'no' }, { status: 403 })
-      return HttpResponse.json(opts?.inference === 'none' ? { ...HEALTHY, nodes: [] } : HEALTHY)
-    }),
-    http.get('/v1/portal/usage', () => {
-      if (opts?.usageError) return HttpResponse.json({ detail: 'boom' }, { status: 500 })
+    http.get('/v1/portal/me', () => HttpResponse.json({ ...ME, role: opts.role ?? 'admin', is_super_admin: opts.superAdmin ?? false })),
+    http.get('/v1/portal/usage', ({ request }) => {
+      if (opts.usage === 'error') return fail()
+      const scope = new URL(request.url).searchParams.get('scope')
+      const none = opts.usage === 'none'
       return HttpResponse.json({
-        data: opts?.usageEmpty
-          ? []
-          : [{ date: '2026-05-01', input_tokens: 1000, output_tokens: 500, total_tokens: 1500, request_count: 7 }],
-        total_tokens: opts?.usageEmpty ? 0 : 1_500_000,
-        total_input_tokens: opts?.usageEmpty ? 0 : 1_000_000,
-        total_output_tokens: opts?.usageEmpty ? 0 : 500_000,
-        total_requests: opts?.usageEmpty ? 0 : 42,
+        data: none ? [] : [{ date: today, input_tokens: 1000, output_tokens: 500, total_tokens: 1500, request_count: 7 }],
+        total_tokens: none ? 0 : scope === 'team' ? 2_500_000 : 1_500_000,
+        total_input_tokens: none ? 0 : 1_000_000,
+        total_output_tokens: none ? 0 : 500_000,
+        total_requests: none ? 0 : 42,
       })
     }),
-    http.get('/v1/portal/team', () =>
+    http.get('/v1/portal/team', () => (opts.team === 'error' ? fail() : HttpResponse.json({ members: calm ? TEAM.slice(0, 2) : (opts.team ?? TEAM), total: 4 }))),
+    http.get('/v1/portal/group-memberships', () =>
       HttpResponse.json({
-        members: [
-          { id: 'u1', user_id: 'u1', email: ME.email, full_name: 'Alex', role: 'admin', tier: 'pro', status: 'active', total_requests: 0, total_tokens: 0, last_active: null, joined_at: '2026-01-01T00:00:00Z', assigned_by: null },
-          { id: 'u2', user_id: 'u2', email: 'b@x.com', full_name: 'Bob', role: 'member', tier: 'lite', status: 'active', total_requests: 0, total_tokens: 0, last_active: null, joined_at: '2026-02-01T00:00:00Z', assigned_by: 'u1' },
-          { id: 'u3', user_id: 'u3', email: 'i@x.com', full_name: null, role: 'member', tier: 'lite', status: 'invited', total_requests: 0, total_tokens: 0, last_active: null, joined_at: '2026-03-01T00:00:00Z', assigned_by: 'u1' },
+        memberships: [
+          { user_id: 'u1', group_id: 'g0', group_name: 'Default', is_default: true },
+          { user_id: 'u2', group_id: 'g1', group_name: 'Group 1', is_default: false },
         ],
-        total: 3,
       }),
     ),
+    http.get('/v1/portal/groups', () => HttpResponse.json({ groups, total: groups.length })),
+    http.get('/v1/portal/me/group', () => HttpResponse.json({ id: 'g1', org_id: 'org-1', name: 'Group 1' })),
+    http.get('/v1/portal/inference', () => {
+      if (opts.nodes === 'error') return fail()
+      return HttpResponse.json({ nodes: opts.nodes ?? (calm ? [HEALTHY] : [HEALTHY, TROUBLE]), total_in_flight: 0, total_capacity: 8, utilization: 0, registration_enabled: false, heartbeat_interval_seconds: 30 })
+    }),
+    http.get('/v1/portal/api-keys', () =>
+      HttpResponse.json({
+        keys: calm
+          ? []
+          : [
+              { key_id: 'k1', name: 'CI runner', user_id: 'u1', created_at: ago(80), expires_at: ahead(5), last_used_at: null, expired: false },
+              { key_id: 'k2', name: 'Bob laptop', user_id: 'u2', created_at: ago(80), expires_at: ahead(3), last_used_at: null, expired: false },
+            ],
+      }),
+    ),
+    http.get('/v1/portal/orgs/:orgId/vm-profile-requests', () =>
+      HttpResponse.json({ requests: calm ? [] : [{ id: 'r1', subject: { kind: 'app', id: 'a1', name: 'Triage bot' }, state: 'pending' }] }),
+    ),
+    http.get('/v1/portal/orgs/:orgId/vm-profiles', () =>
+      HttpResponse.json({
+        org_id: 'org-1',
+        default_profile_id: 'p1',
+        caps: {},
+        quota: {},
+        profiles: [
+          { id: 'p1', name: 'Standard', within_caps: true },
+          { id: 'p2', name: 'Data science', within_caps: false },
+        ],
+        groups: [
+          { id: 'g0', name: 'Default', vm_profile_id: null },
+          { id: 'g1', name: 'Group 1', vm_profile_id: 'p2' },
+        ],
+        apps: [{ id: 'a1', name: 'Bot', vm_profile_id: null }],
+      }),
+    ),
+    http.get('/v1/portal/orgs/:orgId/space-quota', () => HttpResponse.json({ org_id: 'org-1', max_spaces: 10, max_spaces_per_app: null, caps: { max_spaces_per_org: 50 }, spaces: 4, updated_at: null })),
+    http.get('/v1/portal/vm-credentials', () => HttpResponse.json({ credentials: [{ credential_id: 'c1', awaiting_pickup: true }, { credential_id: 'c2', awaiting_pickup: false }] })),
+    http.get('/v1/portal/orgs/:orgId/exports', () => HttpResponse.json({ exports: calm ? [] : [{ export_id: 'e1', state: 'requested' }] })),
+    http.get('/v1/portal/orgs/:orgId/erasures', () => HttpResponse.json({ org_id: 'org-1', erasures: [] })),
+    http.get('/v1/portal/audit-events', () =>
+      HttpResponse.json({
+        events: [{ id: 'ev1', occurred_at: ago(0.01), actor_email: 'alex@ember.sh', actor_user_id: 'u1', method: 'POST', route: '/v1/portal/groups', outcome: 'success', status_code: 201 }],
+        next_before: null,
+      }),
+    ),
+    http.get('/v1/portal/clients', () => HttpResponse.json(calm ? [] : [{ client_id: 'c9', name: 'CodeIndex', state: 'pending', kind: 'service' }])),
+    http.get('/v1/portal/held-updates', () => HttpResponse.json([])),
+    http.get('/v1/portal/licence', () =>
+      HttpResponse.json({
+        installed: true,
+        customer: 'Acme',
+        modules: [{ module: 'fleet', state: 'valid', users: 50, days_left: 40, expires: ahead(40), message: null }],
+      }),
+    ),
+    http.get('/v1/portal/licence/notice', () => HttpResponse.json({ warnings: [] })),
+    http.get('/v1/portal/deployment/notices', () => HttpResponse.json({ notices: calm ? [] : ['Sign-in codes are written to the log.'] })),
+    http.get('/v1/portal/deployment/organizations', () => HttpResponse.json([{ id: 'org-1', members: 4 }, { id: 'org-2', members: 3 }])),
+    http.get('/v1/portal/vm-caps', () => HttpResponse.json({ max_memory_mib: 8192, max_vcpus: 4, max_volume_gib: 200 })),
+    http.get('/v1/portal/run-caps', () => HttpResponse.json({ effective: { max_tool_calls: 40, max_turn_seconds: 300, max_turn_tokens: 0, detect_loops: true } })),
   )
 }
 
+const needsList = () => screen.findByRole('list', { name: 'Needs you' })
+const tabNames = () => within(screen.getByRole('group', { name: 'Home' })).getAllByRole('button').map((b) => b.textContent)
+
 describe('Home', () => {
-  test('one h1 that says Home, as the nav does, with the org and the period beneath', async () => {
-    useDashboardHandlers()
+  test('one h1, the org and the period beneath, the test id kept', async () => {
+    useHome()
     renderWithProviders(<DashboardPage />)
-    expect(await screen.findByText(/Demo · last 30 days/)).toBeInTheDocument()
+    expect(await screen.findByText('Demo · last 30 days')).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Home')
     expect(screen.getByTestId('dashboard')).toBeInTheDocument()
   })
 
-  test('an admin with setup left sees the checklist, ticked from real state', async () => {
-    useDashboardHandlers({ customGroups: 0 })
+  test('says so when the account itself cannot be read', async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json({ detail: 'x' }, { status: 500 })))
     renderWithProviders(<DashboardPage />)
-    const list = await screen.findByRole('list', { name: 'Setup steps' })
-    expect(await within(list).findByRole('link', { name: /^Connect a model\s*\(done\)$/ })).toHaveAttribute('href', '/models')
-    expect(within(list).getByRole('link', { name: /^Decide what people get\s*\(to do\)$/ })).toHaveAttribute('href', '/groups')
-    // Two others are in the team (one active, one invited).
-    expect(within(list).getByRole('link', { name: /^Invite your team\s*\(done\)$/ })).toHaveAttribute('href', '/team')
-    const install = within(list).getByRole('link', { name: 'Install the desktop app' })
-    expect(install).toHaveAttribute('href', 'https://igni.sh/download')
-    expect(install).toHaveAttribute('target', '_blank')
-    expect(install).toHaveAttribute('rel', 'noopener noreferrer')
-    expect(screen.getByRole('heading', { name: 'Set up Demo' })).toBeInTheDocument()
+    expect(await screen.findByText('Could not load your account')).toBeInTheDocument()
+  })
+})
+
+describe('Needs you (admin)', () => {
+  test('each waiting thing is a row with one action to the exact place', async () => {
+    useHome()
+    renderWithProviders(<DashboardPage />)
+    const list = await needsList()
+    const link = async (name: string) => within(list).findByRole('link', { name })
+    expect(await link("Review Triage bot's request")).toHaveAttribute('href', '/cloud-workspaces?tab=profiles')
+    expect(await link('Open Models')).toHaveAttribute('href', '/models')
+    expect(within(list).getByText('The node rejected our credentials')).toBeInTheDocument()
+    expect(await link('Open Retention')).toHaveAttribute('href', '/compliance?tab=retention')
+    expect(await link('Open Invited')).toHaveAttribute('href', '/team?tab=invited')
+    expect(await link('Open Password not set')).toHaveAttribute('href', '/team?tab=password')
+    expect(await link('Open your API keys')).toHaveAttribute('href', '/settings?tab=keys')
+    expect(await link("Open everyone's keys")).toHaveAttribute('href', '/settings?tab=everyone')
+    expect(within(list).getByText('Your key “CI runner” expires in 5 days')).toBeInTheDocument()
+    // Only a super admin is asked about extensions and server warnings.
+    expect(within(list).queryByText(/CodeIndex/)).not.toBeInTheDocument()
+    expect(within(list).queryByText(/Sign-in codes/)).not.toBeInTheDocument()
+    expect(within(list).getAllByRole('listitem')).toHaveLength(7)
   })
 
-  test('each step is a card whose state is a chip, and the panel counts what is done', async () => {
-    useDashboardHandlers({ customGroups: 0 })
+  test('one calm line when nothing waits', async () => {
+    useHome({ calm: true })
+    renderWithProviders(<DashboardPage />)
+    expect(await screen.findByTestId('nothing-needs-you')).toHaveTextContent('Nothing needs you')
+    expect(screen.queryByRole('list', { name: 'Needs you' })).not.toBeInTheDocument()
+  })
+
+  test('a source that fails is named, and the others still show', async () => {
+    useHome({ nodes: 'error' })
+    renderWithProviders(<DashboardPage />)
+    const list = await needsList()
+    expect(await within(list).findByRole('link', { name: 'Open Invited' })).toBeInTheDocument()
+    expect(await screen.findByText(/Could not check model connections/)).toBeInTheDocument()
+  })
+})
+
+describe('Usage', () => {
+  test('totals with their gloss, the trend, and the busiest people and groups for the team', async () => {
+    useHome()
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=usage' })
+    expect(await screen.findByText('2.5M')).toBeInTheDocument()
+    expect(screen.getByText('Tokens (≈ words the model read and wrote)')).toBeInTheDocument()
+    expect(screen.getByText('Requests to the model')).toBeInTheDocument()
+    expect(screen.getByText('42')).toBeInTheDocument()
+    expect(screen.getByText('1 of 30')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Tokens and requests per day/ })).toBeInTheDocument()
+    const people = await screen.findByRole('list', { name: 'Busiest people' })
+    expect(within(people).getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringContaining('Alex'), expect.stringContaining('Bob')])
+    const groups = await screen.findByRole('list', { name: 'Usage by group' })
+    expect(within(groups).getByText('75%')).toBeInTheDocument()
+  })
+
+  test('an admin starts on the team and can switch to their own usage, which has no people list', async () => {
+    useHome()
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=usage' })
+    const team = await screen.findByRole('button', { name: 'Team' })
+    expect(team).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'You' }))
+    expect(await screen.findByText('1.5M')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Busiest people' })).not.toBeInTheDocument()
+  })
+
+  test('no usage says what will fill it', async () => {
+    useHome({ usage: 'none' })
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=usage' })
+    expect(await screen.findByText('Nobody has used igni yet')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /Tokens and requests/ })).not.toBeInTheDocument()
+  })
+
+  test('a failing usage read costs only its card, with a retry', async () => {
+    useHome({ usage: 'error' })
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=usage' })
+    expect(await screen.findByText('Could not load usage.')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Home' })).toBeInTheDocument()
+    let calls = 0
+    server.use(
+      http.get('/v1/portal/usage', () => {
+        calls += 1
+        return HttpResponse.json({ data: [], total_tokens: 5000, total_input_tokens: 0, total_output_tokens: 0, total_requests: 1 })
+      }),
+    )
+    const usage = screen.getByRole('region', { name: 'Usage, last 30 days' })
+    await userEvent.click(within(usage).getByRole('button', { name: 'Try again' }))
+    expect(await within(usage).findByText('5.0K')).toBeInTheDocument()
+    expect(calls).toBe(1)
+  })
+})
+
+describe('People, workspaces, models, activity', () => {
+  test('people: active this week of those who joined, the invited, passwords, and the rank mix linking to Team tabs', async () => {
+    useHome()
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=people' })
+    const region = await screen.findByRole('region', { name: 'People' })
+    expect(await within(region).findByRole('link', { name: /2 of 3\s*Used igni in the last 7 days/ })).toHaveAttribute('href', '/team?tab=all')
+    expect(within(region).getByRole('link', { name: /1\s*Invited, not joined/ })).toHaveAttribute('href', '/team?tab=invited')
+    // The stat and the rank chip both lead to the same tab.
+    for (const l of within(region).getAllByRole('link', { name: /^1\s*Password not set$/ })) expect(l).toHaveAttribute('href', '/team?tab=password')
+    const mix = within(region).getByRole('list', { name: 'Who is who' })
+    expect(within(mix).getByRole('link', { name: /1\s*Admin$/ })).toHaveAttribute('href', '/team?tab=admins')
+    expect(within(mix).getByRole('link', { name: /1\s*Member$/ })).toHaveAttribute('href', '/team?tab=members')
+  })
+
+  test('a failing team read says so in People and keeps the rest', async () => {
+    useHome({ team: 'error' })
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=people' })
+    const region = await screen.findByRole('region', { name: 'People' })
+    expect(await within(region).findByText('Could not load the team.')).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'API keys' })).toBeInTheDocument()
+  })
+
+  test('workspaces: each profile with who uses it, app spaces against the limit, background access', async () => {
+    useHome()
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=cloud' })
+    const profiles = await screen.findByRole('list', { name: 'Profiles' })
+    const rows = within(profiles).getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('Standard')
+    expect(rows[0]).toHaveTextContent('Default')
+    expect(await within(profiles).findByText('1 group · 1 person · 1 app')).toBeInTheDocument()
+    expect(rows[1]).toHaveTextContent('Over server limits')
+    expect(await screen.findByRole('progressbar', { name: 'App spaces: 4 of 10' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '2 workspaces · 1 not picked up' })).toHaveAttribute('href', '/cloud-workspaces?tab=access')
+  })
+
+  test('models: each connection with its health chip and reason', async () => {
+    useHome()
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=cloud' })
+    const list = await screen.findByRole('list', { name: 'Model connections' })
+    expect(within(list).getByText('Connected')).toBeInTheDocument()
+    expect(within(list).getByText('Having trouble')).toBeInTheDocument()
+    expect(within(list).getByText('The node rejected our credentials')).toBeInTheDocument()
+  })
+
+  test('no connection says nobody can use igni yet', async () => {
+    useHome({ nodes: [] })
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=cloud' })
+    expect(await screen.findByText('No model is connected')).toBeInTheDocument()
+  })
+
+  test('recent activity reads as sentences and links to all of it', async () => {
+    useHome()
+    renderWithProviders(<DashboardPage />)
+    const region = await screen.findByRole('region', { name: 'Recent activity' })
+    expect(await within(region).findByText('alex@ember.sh created a group')).toBeInTheDocument()
+    expect(within(region).getByRole('link', { name: 'See all' })).toHaveAttribute('href', '/compliance')
+  })
+})
+
+describe('Setup', () => {
+  test('incomplete: what is left first with its action, done steps after, the desktop app as each person\'s step', async () => {
+    useHome({ customGroups: 0 })
     renderWithProviders(<DashboardPage />)
     const list = await screen.findByRole('list', { name: 'Setup steps' })
-
-    await within(list).findByRole('link', { name: /^Connect a model\s*\(done\)$/ })
-    expect(within(within(list).getByRole('listitem', { name: 'Connect a model' })).getByText('Done')).toBeInTheDocument()
-    expect(within(within(list).getByRole('listitem', { name: 'Decide what people get' })).getByText('To do')).toBeInTheDocument()
-    // The app install is each person's, so the server cannot tick it and it is not counted.
-    expect(within(within(list).getByRole('listitem', { name: 'Install the desktop app' })).getByText('Each person')).toBeInTheDocument()
+    const rows = within(list).getAllByRole('listitem')
+    expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['Decide what people get', 'Install the desktop app', 'Connect a model', 'Invite your team'])
+    expect(within(rows[0]).getByRole('link', { name: 'Make a group' })).toHaveAttribute('href', '/groups')
+    expect(within(rows[1]).getByRole('link', { name: 'Download' })).toHaveAttribute('href', 'https://igni.sh/download')
+    expect(within(rows[2]).getByText('Done')).toBeInTheDocument()
     expect(screen.getByText('2 of 3 done')).toBeInTheDocument()
   })
 
-  test('the checklist goes once every step is done', async () => {
-    useDashboardHandlers({ customGroups: 1 })
+  test('complete: one line, with the steps behind Show steps', async () => {
+    useHome({ customGroups: 1 })
     renderWithProviders(<DashboardPage />)
-    expect(await screen.findByText('igni-1 · Working')).toBeInTheDocument()
+    const line = await screen.findByTestId('setup-complete')
+    expect(line).toHaveTextContent('Setup complete')
     expect(screen.queryByRole('list', { name: 'Setup steps' })).not.toBeInTheDocument()
+    await userEvent.click(within(line).getByRole('button', { name: 'Show steps' }))
+    expect(screen.getByRole('list', { name: 'Setup steps' })).toBeInTheDocument()
   })
 
-  test('no model connected leaves the first step open', async () => {
-    useDashboardHandlers({ customGroups: 1, inference: 'none' })
+  test('no model connected leaves the first step to do', async () => {
+    useHome({ nodes: [] })
     renderWithProviders(<DashboardPage />)
     const list = await screen.findByRole('list', { name: 'Setup steps' })
-    expect(await within(list).findByRole('link', { name: /^Connect a model\s*\(to do\)$/ })).toBeInTheDocument()
+    expect(await within(list).findByRole('link', { name: 'Connect a model' })).toHaveAttribute('href', '/models')
+  })
+})
+
+describe('Tabs', () => {
+  test('an org admin gets four tabs; the Overview counts what waits', async () => {
+    useHome()
+    renderWithProviders(<DashboardPage />)
+    await screen.findByRole('button', { name: 'Overview7' })
+    expect(tabNames()).toEqual(['Overview7', 'Usage', 'People & access', 'Cloud & models'])
+    expect(screen.getByRole('button', { name: /Overview/ })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  test('a member never sees the checklist, and a hidden model status says who manages it', async () => {
-    useDashboardHandlers({ role: 'member', inference: 'forbidden' })
+  test('nothing waiting, no count', async () => {
+    useHome({ calm: true })
     renderWithProviders(<DashboardPage />)
-    expect(await screen.findByText('Managed by your admin')).toBeInTheDocument()
-    expect(screen.queryByRole('list', { name: 'Setup steps' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: 'Whose usage' })).not.toBeInTheDocument()
+    await screen.findByTestId('nothing-needs-you')
+    expect(tabNames()[0]).toBe('Overview')
   })
 
-  test('the People tile counts active and invited people', async () => {
-    useDashboardHandlers()
+  test('a tab is kept in the address and shows only its own sections', async () => {
+    useHome()
     renderWithProviders(<DashboardPage />)
-    expect(await screen.findByText('2 active · 1 invited')).toBeInTheDocument()
+    await needsList()
+    await userEvent.click(screen.getByRole('button', { name: 'Cloud & models' }))
+    expect(await screen.findByRole('list', { name: 'Profiles' })).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Needs you' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cloud & models' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  test('usage shows tokens with their gloss and requests to the model', async () => {
-    useDashboardHandlers()
+  test('a tab the role does not get falls back to the Overview', async () => {
+    useHome()
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=server' })
+    expect(await needsList()).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'This server · every organisation' })).not.toBeInTheDocument()
+  })
+
+  test('the at-a-glance tiles each lead to their tab', async () => {
+    useHome()
     renderWithProviders(<DashboardPage />)
+    const tiles = await screen.findByRole('list', { name: 'At a glance' })
+    expect(await within(tiles).findByRole('link', { name: /Usage\s*2\.5M\s*tokens · 42 requests/ })).toHaveAttribute('href', '/dashboard?tab=usage')
+    expect(await within(tiles).findByRole('link', { name: /People\s*2 of 3\s*used igni this week · 1 invited/ })).toHaveAttribute('href', '/dashboard?tab=people')
+    expect(await within(tiles).findByRole('link', { name: /Cloud workspaces\s*4 of 10\s*app spaces · 2 with background access/ })).toHaveAttribute('href', '/dashboard?tab=cloud')
+    expect(await within(tiles).findByRole('link', { name: /Models\s*Working\s*1 of 2 connected/ })).toHaveAttribute('href', '/dashboard?tab=cloud')
+    expect(within(tiles).queryByRole('link', { name: /Licence/ })).not.toBeInTheDocument()
+  })
+
+  test('people & access lists the keys that expire within 14 days with their owners', async () => {
+    useHome()
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=people' })
+    const list = await screen.findByRole('list', { name: 'Keys expiring soon' })
+    const rows = within(list).getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('Bob laptop')
+    expect(rows[0]).toHaveTextContent('Owner: Bob')
+    expect(rows[1]).toHaveTextContent('Owner: You')
+  })
+})
+
+describe('Roles', () => {
+  test("an org admin is not shown the licence's warnings, which only a super admin can act on", async () => {
+    useHome({ calm: true })
+    server.use(http.get('/v1/portal/licence/notice', () => HttpResponse.json({ warnings: [{ module: 'fleet', state: 'grace', message: 'Fleet lapsed.' }] })))
+    renderWithProviders(<DashboardPage />)
+    expect(await screen.findByTestId('nothing-needs-you')).toBeInTheDocument()
+  })
+
+  test('a super admin gets the licence and server tabs, and extensions and server warnings to act on', async () => {
+    useHome({ superAdmin: true })
+    renderWithProviders(<DashboardPage />)
+    const list = await needsList()
+    await screen.findByRole('button', { name: 'Overview9' })
+    expect(tabNames()).toEqual(['Overview9', 'Usage', 'People & access', 'Cloud & models', 'Extensions & licence', 'Server'])
+    expect(await within(list).findByRole('link', { name: 'Review CodeIndex' })).toHaveAttribute('href', '/services/c9')
+    expect(within(list).getByRole('link', { name: /Open the self-hosting guide/ })).toHaveAttribute('target', '_blank')
+    // A super admin manages connections, so the action opens the connection itself.
+    expect(within(list).getByRole('link', { name: 'Open openai-main' })).toHaveAttribute('href', '/inference/nodes/openai-main/edit')
+    const tiles = screen.getByRole('list', { name: 'At a glance' })
+    expect(await within(tiles).findByRole('link', { name: /Licence\s*40 days left\s*Fleet · 1 extension licensed/ })).toHaveAttribute('href', '/dashboard?tab=licence')
+  })
+
+  test('the server tab: organisations, model health, limits and warnings', async () => {
+    useHome({ superAdmin: true })
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=server' })
+    const strip = await screen.findByRole('region', { name: 'This server · every organisation' })
+    expect(await within(strip).findByText('7 people')).toBeInTheDocument()
+    expect(within(strip).getByText('2')).toBeInTheDocument()
+    expect(await within(strip).findByText(/8 GB · 4 CPUs · 200 GB per workspace/)).toBeInTheDocument()
+    expect(await within(strip).findByText('40 steps · 5 min per agent turn')).toBeInTheDocument()
+    expect(await within(strip).findByText('1 profile here asks for more')).toBeInTheDocument()
+    expect(within(strip).getByText('1 warning')).toBeInTheDocument()
+    expect(within(strip).getByText('1 of 2 connected')).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Server warnings' })).getByText('Sign-in codes are written to the log.')).toBeInTheDocument()
+  })
+
+  test('the licence tab: each module, its days left and its band', async () => {
+    useHome({ superAdmin: true })
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=licence' })
+    const licence = await screen.findByRole('region', { name: 'Extensions & licence' })
+    expect(await within(licence).findByText('Acme')).toBeInTheDocument()
+    expect(within(licence).getByText('Expires in 40 days · Up to 50 people')).toBeInTheDocument()
+    expect(within(licence).getByText('Licensed')).toBeInTheDocument()
+  })
+
+  test("a member sees their own Home: two tabs, their group, the app and their keys, nobody else's", async () => {
+    useHome({ role: 'member' })
+    const seen: string[] = []
+    server.events.on('request:start', ({ request }) => seen.push(new URL(request.url).pathname))
+    renderWithProviders(<DashboardPage />)
+    const list = await needsList()
+    await screen.findByRole('button', { name: 'Overview1' })
+    expect(tabNames()).toEqual(['Overview1', 'Usage'])
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(list).getByText('Your key “CI runner” expires in 5 days')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /Your usage\s*1\.5M\s*tokens · 42 requests, last 30 days/ })).toHaveAttribute('href', '/dashboard?tab=usage')
+    const group = screen.getByRole('region', { name: 'Your group' })
+    expect(await within(group).findByText('Group 1')).toBeInTheDocument()
+    expect(within(group).getByText('In the cloud')).toBeInTheDocument()
+    expect(within(group).getByText('igni-1')).toBeInTheDocument()
+    expect(within(group).getByText('4')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'The desktop app' })).toBeInTheDocument()
+    const keys = screen.getByRole('region', { name: 'Your API keys' })
+    expect(await within(keys).findByText('Key in use')).toBeInTheDocument()
+    for (const admin of ['People', 'Cloud workspaces', 'Models', 'Recent activity']) expect(screen.queryByRole('region', { name: admin })).not.toBeInTheDocument()
+    expect(seen.filter((p) => /\/portal\/(team|inference|audit-events|group-memberships|orgs\/|clients|licence$)/.test(p))).toEqual([])
+    server.events.removeAllListeners()
+  })
+
+  test("a member's usage tab is their own, with no toggle", async () => {
+    useHome({ role: 'member' })
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=usage' })
     expect(await screen.findByText('1.5M')).toBeInTheDocument()
-    expect(screen.getByText(/≈ words the model read/)).toBeInTheDocument()
-    expect(screen.getByText('42')).toBeInTheDocument()
-    expect(screen.getByText(/requests to the model/)).toBeInTheDocument()
-  })
-
-  test('an admin can switch usage between You and Team', async () => {
-    useDashboardHandlers({ customGroups: 1 })
-    renderWithProviders(<DashboardPage />)
-    const you = await screen.findByRole('button', { name: 'You' })
-    const team = screen.getByRole('button', { name: 'Team' })
-    expect(you).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(team)
-    expect(team).toHaveAttribute('aria-pressed', 'true')
-    expect(you).toHaveAttribute('aria-pressed', 'false')
-  })
-
-  test('no usage means no usage section and no toggle', async () => {
-    useDashboardHandlers({ usageEmpty: true })
-    renderWithProviders(<DashboardPage />)
-    await screen.findByText(/last 30 days/)
-    await screen.findByText('2 active · 1 invited')
-    expect(screen.queryByRole('heading', { name: 'Usage' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Team' })).not.toBeInTheDocument()
-  })
-
-  test('says so when some data could not load', async () => {
-    useDashboardHandlers({ usageError: true })
-    renderWithProviders(<DashboardPage />)
-    expect(await screen.findByText(/Some data could not be loaded/i)).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Whose usage' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Busiest people' })).not.toBeInTheDocument()
   })
 })
