@@ -13,7 +13,7 @@ export function SetupChecklist({ steps, extra }: { steps: SetupStep[]; extra?: R
             {step.done && <Icon name="check" size={12} />}
           </span>
           <span className="checklist-text">
-            <Link to={step.to} className="checklist-title" style={{ textDecoration: 'none' }}>
+            <Link to={step.to} className="checklist-title">
               {step.title}
               <span className="visually-hidden">{step.done ? ' (done)' : ' (to do)'}</span>
             </Link>

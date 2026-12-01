@@ -71,7 +71,7 @@ test.describe('LoginPage', () => {
     await page.getByRole('button', { name: /^Sign in$/i }).click()
 
     await expect(page).toHaveURL(/\/dashboard$/)
-    await expect(page.getByRole('heading', { name: /Dashboard/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible()
   })
 
   test('"Sign in with email code instead" toggles to code method', async ({ page }) => {

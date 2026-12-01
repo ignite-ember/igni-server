@@ -1738,3 +1738,77 @@ a.tile:hover {
   height: 1px;
   background: var(--border-soft);
 }
+
+/* ── Links that are not text links ─────────────────────────────────
+   Primer's BaseStyles colours every bare <a> link-blue at specificity
+   0,1,0 and loads after this sheet, so a kit class alone loses the tie.
+   Naming the element (0,1,1) wins; only .text-link is meant to look
+   like a link. Goes with Primer. */
+
+a.nav-row,
+a.chip {
+  color: var(--fg-muted);
+}
+
+a.nav-row:hover,
+a.nav-row[aria-current="page"],
+a.chip:hover,
+a.entity-card,
+a.tile,
+a.menu-item,
+a.checklist-title,
+a.button--secondary,
+a.button--ghost:hover,
+.auth-foot a,
+.auth-card a,
+.field-label-action a {
+  color: var(--fg);
+}
+
+a.tab {
+  color: var(--fg-faint);
+}
+
+a.tab:hover,
+a.tab[aria-current="page"] {
+  color: var(--fg);
+}
+
+a.button--primary {
+  color: var(--bg);
+}
+
+a.button--ghost {
+  color: var(--fg-muted);
+}
+
+a.menu-item--danger {
+  color: var(--danger-text);
+}
+
+a.text-link {
+  color: var(--accent-orange-text);
+}
+
+a.nav-row,
+a.chip,
+a.entity-card,
+a.tile,
+a.tab,
+a.menu-item,
+a.button,
+a.checklist-title {
+  text-decoration: none;
+}
+
+a.checklist-title:hover {
+  text-decoration: underline;
+}
+
+.checklist-row svg.faint {
+  color: var(--fg-faint);
+}
+
+.checklist-row[data-done="false"] svg.faint {
+  color: var(--accent);
+}

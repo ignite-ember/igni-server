@@ -69,12 +69,12 @@ function useDashboardHandlers(opts?: { usageEmpty?: boolean; usageError?: boolea
 }
 
 describe('Home', () => {
-  test('one h1 that says Dashboard, the org and the period beneath', async () => {
+  test('one h1 that says Home, as the nav does, with the org and the period beneath', async () => {
     useDashboardHandlers()
     renderWithProviders(<DashboardPage />)
     expect(await screen.findByText(/Demo · last 30 days/)).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Dashboard')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Home')
     expect(screen.getByTestId('dashboard')).toBeInTheDocument()
   })
 

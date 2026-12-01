@@ -191,7 +191,7 @@ test.describe('DashboardPage (authenticated)', () => {
 
     await page.goto('/dashboard')
 
-    await expect(page.getByRole('heading', { name: /Dashboard/i, level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible()
     await expect(page.getByText(/signed in as Alice Chen/i)).toBeVisible()
     await expect(page.locator('.usage-total', { hasText: /1\.5M/ })).toBeVisible()
     await expect(page.getByText(/requests to the model/)).toBeVisible()

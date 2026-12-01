@@ -36,7 +36,7 @@ interface UsageResponse {
 }
 
 export function DashboardPage() {
-  useDocumentTitle('Dashboard', 'Is your organisation set up, and is it working?')
+  useDocumentTitle('Home', 'Is your organisation set up, and is it working?')
   const { activeOrg } = useOrg()
   const userQuery = useQuery({
     queryKey: ['me'],
@@ -68,7 +68,7 @@ export function DashboardPage() {
 
   if (userQuery.isLoading) {
     return (
-      <PageShell title="Dashboard" testId="dashboard">
+      <PageShell title="Home" testId="dashboard">
         <PageLoading />
       </PageShell>
     )
@@ -90,7 +90,7 @@ export function DashboardPage() {
 
   return (
     <PageShell
-      title="Dashboard"
+      title="Home"
       subtitle={`${orgName} · last 30 days${userQuery.data?.full_name ? ` · signed in as ${userQuery.data.full_name}` : ''}`}
       testId="dashboard"
     >
@@ -106,7 +106,7 @@ export function DashboardPage() {
               <li className="checklist-row">
                 <span className="checklist-mark" aria-hidden="true" />
                 <span className="checklist-text">
-                  <a className="checklist-title" style={{ textDecoration: 'none' }} href={`${DOCS_URL}/installing-igni`} target="_blank" rel="noreferrer">
+                  <a className="checklist-title" href={`${DOCS_URL}/installing-igni`} target="_blank" rel="noreferrer">
                     Install the desktop app
                   </a>
                   <span className="checklist-hint">Each person installs it on their own computer.</span>
