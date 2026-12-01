@@ -1,385 +1,363 @@
+/**
+ * Extensions: a catalog like the app's Plugins page.
+ *
+ * Installed holds what registered itself with this server — an extension
+ * registers on start with nothing but its public key, and is given
+ * nothing until a super admin approves it. The thumbprint is how they
+ * know it is theirs: the extension prints it in its own log, and the two
+ * must match before approving, because anybody who can reach igni can
+ * ask. Available holds the paid extensions this server's licence knows
+ * about that have not connected yet. Each card carries its licence state
+ * as a chip and its expiry as meta.
+ */
+
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link as RouterLink } from 'react-router-dom'
-import {
-  Banner,
-  Button,
-  Label,
-  Link,
-  RelativeTime,
-  Stack,
-  Text,
-} from '../ui/legacy'
-import { Blankslate } from '../ui/legacy'
-import { ArrowDownIcon, ArrowUpIcon, PackageIcon } from '../ui/legacyIcons'
+import { Link } from 'react-router-dom'
+
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
+import { LicenceChip } from '../components/extensions/LicenceChip'
+import { CLIENT_STATE, licenceMeta, MODULE_DESCRIPTIONS, MODULE_NAMES, moduleOf } from '../components/extensions/modules'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { useServiceDecision, type ServiceDecision } from '../hooks/useServiceDecision'
-import { KIND_LABEL, STATE_LABEL, STATE_ORDER } from '../lib/registeredClients'
-import type { ExtensionPriority, RegisteredClient, UserMe } from '../types'
-import './cards.css'
-import './ServicesPage.css'
+import { useServiceDecision } from '../hooks/useServiceDecision'
+import { KIND_LABEL, STATE_ORDER } from '../lib/registeredClients'
+import type { ExtensionPriority, LicenceModuleStatus, LicenceOverview, RegisteredClient, UserMe } from '../types'
+import { Banner } from '../ui/Banner'
+import { Button } from '../ui/Button'
+import { Card } from '../ui/Card'
+import { CardGrid } from '../ui/CardGrid'
+import { Chip } from '../ui/Chip'
+import { formatExact, formatRelative } from '../ui/dates'
+import { DetailSection } from '../ui/DetailSection'
+import { HeaderTabs } from '../ui/HeaderTabs'
+import { Icon } from '../ui/Icon'
+import { PageEmpty } from '../ui/PageEmpty'
 import { PageShell } from '../ui/PageShell'
+import { SavedTick } from '../ui/SavedTick'
+import { SearchTool } from '../ui/SearchTool'
+import { StatusChip } from '../ui/StatusChip'
+import { useSavedFlash } from '../ui/useSavedFlash'
+import { useTabParam } from '../ui/useTabParam'
+import '../components/extensions/extensions.css'
 
-/** Pending first; newest first within each state. */
+const TABS = ['installed', 'available'] as const
+
+/** Waiting first; newest first within each state. */
 function inOrder(clients: RegisteredClient[]): RegisteredClient[] {
-  return [...clients].sort(
-    (a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || b.created_at.localeCompare(a.created_at),
-  )
+  return [...clients].sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || b.created_at.localeCompare(a.created_at))
 }
 
-function ClientCard({
+function matches(words: (string | null | undefined)[], query: string): boolean {
+  const q = query.trim().toLowerCase()
+  return q === '' || words.some((w) => w?.toLowerCase().includes(q))
+}
+
+function InstalledCard({
   registration,
+  licence,
   busy,
-  onDecide,
+  onApprove,
+  onRevoke,
+  onRemove,
 }: {
   registration: RegisteredClient
+  licence: LicenceModuleStatus | undefined
   busy: boolean
-  onDecide: (decision: ServiceDecision) => void
+  onApprove: () => void
+  onRevoke: () => void
+  onRemove: () => void
 }) {
-  const state = STATE_LABEL[registration.state]
+  const state = CLIENT_STATE[registration.state]
   const pending = registration.state === 'pending'
-
-  return (
-    <Stack
-      gap="normal"
-      padding="normal"
-      role="listitem"
-      aria-label={registration.name}
-      className={`settings-card services-card${pending ? ' services-card-pending' : ''}`}
-    >
-      <Stack direction="horizontal" align="center" justify="space-between" wrap="wrap" gap="condensed">
-        <Stack direction="horizontal" align="center" gap="condensed" wrap="wrap">
-          <Text weight="semibold">{registration.name}</Text>
-          <Label variant="secondary">{KIND_LABEL[registration.kind]}</Label>
-          <Label variant={state.variant}>{state.text}</Label>
-          {registration.held_version && (
-            <Label variant="attention">Update asks for more: {registration.held_version}</Label>
-          )}
-        </Stack>
-        <Stack direction="horizontal" gap="condensed">
-          {registration.state !== 'approved' && (
-            <Button
-              variant={pending ? 'primary' : 'default'}
-              onClick={() => onDecide('approve')}
-              disabled={busy}
-              aria-label={`Approve ${registration.name}`}
-            >
-              Approve
-            </Button>
-          )}
-          {registration.state === 'approved' && (
-            <Button
-              variant="danger"
-              onClick={() => onDecide('revoke')}
-              disabled={busy}
-              aria-label={`Revoke ${registration.name}`}
-            >
-              Revoke
-            </Button>
-          )}
-          {registration.state !== 'approved' && (
-            <Button
-              variant="danger"
-              onClick={() => onDecide('remove')}
-              disabled={busy}
-              aria-label={`Remove ${registration.name}`}
-            >
-              Remove
-            </Button>
-          )}
-        </Stack>
-      </Stack>
-
-      <ExtensionSummary registration={registration} />
-
-      <Stack gap="condensed">
-        <Text size="small" weight="semibold" id={`thumbprint-${registration.client_id}`}>
-          Key thumbprint
-        </Text>
-        <code className="services-thumbprint" aria-labelledby={`thumbprint-${registration.client_id}`}>
-          {registration.thumbprint}
-        </code>
-        {pending && (
-          <Text size="small" className="settings-section-caption">
-            Approve only if this matches, character for character, the thumbprint {registration.name} printed in
-            its own log when it started.
-          </Text>
-        )}
-      </Stack>
-
-      <Stack gap="none">
-        <Text size="small">
-          Web:{' '}
-          <Link className="services-detail" href={registration.base_url} target="_blank" rel="noopener noreferrer">
-            {registration.base_url}
-          </Link>
-        </Text>
-        {registration.redirect_uris.length > 0 && (
-          <Text size="small">
-            Returns people to:{' '}
-            <span className="services-detail">{registration.redirect_uris.join(', ')}</span>
-          </Text>
-        )}
-        <Text size="small">
-          Client ID: <span className="services-detail">{registration.client_id}</span>
-        </Text>
-        <Text size="small" className="settings-section-caption">
-          Registered <RelativeTime datetime={registration.created_at} />
-          {registration.decided_at && (
-            <>
-              {' '}
-              · {registration.state === 'revoked' ? 'revoked' : 'approved'}{' '}
-              <RelativeTime datetime={registration.decided_at} />
-            </>
-          )}
-        </Text>
-      </Stack>
-    </Stack>
-  )
-}
-
-/**
- * What the service ships to people's machines, in a line or two, and the
- * way to all of it. Approving is approving this as much as the key, so
- * it sits above the thumbprint rather than below the addresses.
- */
-function ExtensionSummary({ registration }: { registration: RegisteredClient }) {
   const extension = registration.extension
-  const opens = extension ? 'See the whole extension' : 'Details'
+  const name = registration.name
   return (
-    <Stack direction="horizontal" align="start" justify="space-between" wrap="wrap" gap="condensed">
-      <Stack direction="horizontal" align="start" gap="condensed" className="services-extension">
-        <span className="services-extension-icon">
-          <PackageIcon />
-        </span>
-        {extension ? (
-          <Stack gap="none">
-            <Stack direction="horizontal" align="center" gap="condensed" wrap="wrap">
-              <Text size="small" weight="semibold">
-                Extension: {extension.name}
-              </Text>
-              <Label variant="secondary">{extension.version}</Label>
-            </Stack>
-            {extension.description && (
-              <Text size="small" className="settings-section-caption">
-                {extension.description}
-              </Text>
-            )}
-          </Stack>
-        ) : (
-          <Text size="small" className="settings-section-caption">
-            {registration.kind === 'platform'
+    <Card
+      variant="catalog"
+      name={name}
+      to={`/services/${encodeURIComponent(registration.client_id)}`}
+      tile={<Icon name="puzzle" />}
+      description={
+        <>
+          {extension
+            ? extension.description || `Ships ${extension.name}.`
+            : registration.kind === 'platform'
               ? 'A platform client ships no extension.'
               : 'Has not uploaded its extension yet.'}
-          </Text>
-        )}
-      </Stack>
-      <Button
-        as={RouterLink}
-        to={`/services/${encodeURIComponent(registration.client_id)}`}
-        size="small"
-        aria-label={`${opens}: ${registration.name}`}
-      >
-        {opens}
-      </Button>
-    </Stack>
+          {pending && (
+            <span className="extension-thumbprint">
+              <span className="faint small">Key thumbprint: compare with its log</span>
+              <code className="mono" aria-label={`Thumbprint of ${name}`}>
+                {registration.thumbprint}
+              </code>
+            </span>
+          )}
+        </>
+      }
+      problem={registration.held_version ? `Its update ${registration.held_version} asks for more than you approved. Open it to decide.` : undefined}
+      chips={
+        <>
+          <StatusChip status={state.status}>{state.word}</StatusChip>
+          {licence && <LicenceChip status={licence} />}
+          <Chip>{KIND_LABEL[registration.kind]}</Chip>
+        </>
+      }
+      meta={[
+        extension?.version,
+        <span key="when" title={formatExact(registration.created_at)}>
+          Registered {formatRelative(registration.created_at)}
+        </span>,
+        ...(licence ? licenceMeta(licence) : []),
+      ]}
+      actions={
+        <>
+          {registration.state !== 'approved' && (
+            <Button variant="icon" size="sm" label={`Approve ${name}`} icon={<Icon name="check" />} disabled={busy} onClick={onApprove} />
+          )}
+          {registration.state === 'approved' && (
+            <Button variant="icon" size="sm" label={`Revoke ${name}`} icon={<Icon name="slash" />} disabled={busy} onClick={onRevoke} />
+          )}
+          {registration.state !== 'approved' && (
+            <Button variant="icon" size="sm" label={`Remove ${name}`} icon={<Icon name="trash" />} disabled={busy} onClick={onRemove} />
+          )}
+          <a
+            className="button button--icon button--sm"
+            href={registration.base_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open ${name}'s website`}
+            title={registration.base_url}
+          >
+            <Icon name="external" />
+          </a>
+        </>
+      }
+    />
+  )
+}
+
+function AvailableCard({ status }: { status: LicenceModuleStatus }) {
+  const name = MODULE_NAMES[status.module]
+  return (
+    <Card
+      variant="catalog"
+      name={name}
+      tile={<Icon name="puzzle" />}
+      description={MODULE_DESCRIPTIONS[status.module] ?? undefined}
+      problem={status.state === 'grace' || status.state === 'read_only' ? status.message : undefined}
+      chips={<LicenceChip status={status} />}
+      meta={licenceMeta(status)}
+    />
   )
 }
 
 /**
- * Services and apps that registered themselves with this install.
- *
- * A service registers on start with nothing but its public key, and is
- * given nothing until a super admin approves it here. The thumbprint is
- * how they know it is theirs: the service prints it in its own log, and
- * the two must match before approving — registration is unauthenticated,
- * so anybody who can reach igni can ask.
- */
-/**
- * The priority order of extensions, highest first.
- *
- * When two extensions want one thing — the same prompt, the same section,
- * the same slash command — the higher one has it, on every machine, with
- * nothing to decide case by case and nothing held back. Edits stack and
- * extensions' hooks are asked in the same order. Unset, it is the order the
- * services were approved in. Saving sends the whole order; every machine
- * receives it with the extensions.
+ * The priority order of extensions, highest first: when two want one
+ * thing — a prompt, a section of one, a slash command — the higher one has
+ * it, on every machine. Each move saves at once with "Saved".
  */
 function Priority() {
   const queryClient = useQueryClient()
+  const [saved, flash] = useSavedFlash()
   const order = useQuery({
     queryKey: ['extension-priority'],
     queryFn: () => client.get<ExtensionPriority>('/portal/extension-priority').then((r) => r.data),
   })
-  const [draft, setDraft] = useState<string[] | null>(null)
   const save = useMutation({
-    mutationFn: (ids: string[]) =>
-      client.put<ExtensionPriority>('/portal/extension-priority', { order: ids }).then((r) => r.data),
-    onSuccess: (saved) => {
-      queryClient.setQueryData(['extension-priority'], saved)
-      setDraft(null)
+    mutationFn: (ids: string[]) => client.put<ExtensionPriority>('/portal/extension-priority', { order: ids }).then((r) => r.data),
+    onSuccess: (next) => {
+      queryClient.setQueryData(['extension-priority'], next)
+      flash()
     },
   })
   const entries = order.data?.entries ?? []
   if (entries.length < 2) return null
-  const names = new Map(entries.map((entry) => [entry.extension_id, entry]))
-  const ids = draft ?? entries.map((entry) => entry.extension_id)
+  const ids = entries.map((entry) => entry.extension_id)
   const move = (index: number, by: -1 | 1) => {
     const next = [...ids]
     const [moved] = next.splice(index, 1)
     next.splice(index + by, 0, moved)
-    setDraft(next)
+    save.mutate(next)
   }
-
   return (
-    <Stack gap="condensed" padding="normal" className="settings-card" aria-label="Priority of extensions">
-      <Stack gap="none">
-        <Text weight="semibold">Priority, highest first</Text>
-        <Text size="small" className="settings-section-caption">
-          When two extensions want the same thing — a prompt, a section of one, a slash command — the higher one has
-          it, on every machine. Several extensions&apos; prompt edits stack in this order, and igni asks their
-          hooks in it, each handed what the one before left.{' '}
-          {order.data?.set_by ? (
-            <>
-              Set by {order.data.set_by}
-              {order.data.set_at && (
-                <>
-                  {' '}
-                  <RelativeTime datetime={order.data.set_at} />
-                </>
-              )}
-              .
-            </>
-          ) : (
-            'Nobody has set it, so it is the order their services were approved in.'
-          )}
-        </Text>
-      </Stack>
-      {save.isError && <Banner variant="critical" title="Not saved" description={refusalOf(save.error)} />}
-      <ol className="services-priority">
-        {ids.map((id, index) => (
-          <li key={id}>
-            <Stack direction="horizontal" align="center" justify="space-between" gap="condensed">
-              <Text>
-                {names.get(id)?.name ?? id} <Text size="small" className="settings-section-caption">from {names.get(id)?.service}</Text>
-              </Text>
-              <Stack direction="horizontal" gap="condensed">
-                <Button
-                  size="small"
-                  leadingVisual={ArrowUpIcon}
-                  disabled={index === 0 || save.isPending}
-                  onClick={() => move(index, -1)}
-                  aria-label={`Move ${names.get(id)?.name ?? id} higher`}
-                >
-                  Higher
-                </Button>
-                <Button
-                  size="small"
-                  leadingVisual={ArrowDownIcon}
-                  disabled={index === ids.length - 1 || save.isPending}
-                  onClick={() => move(index, 1)}
-                  aria-label={`Move ${names.get(id)?.name ?? id} lower`}
-                >
-                  Lower
-                </Button>
-              </Stack>
-            </Stack>
+    <DetailSection
+      title="Priority, highest first"
+      actions={<SavedTick shown={saved} />}
+      description={
+        <>
+          When two extensions want the same thing, the higher one has it on every machine. Prompt edits stack in this order,
+          and igni asks their hooks in it.{' '}
+          {order.data?.set_by
+            ? `Set by ${order.data.set_by}${order.data.set_at ? `, ${formatRelative(order.data.set_at)}` : ''}.`
+            : 'Nobody has set it, so it is the order they were approved in.'}
+        </>
+      }
+    >
+      {save.isError && <Banner title="Not saved">{refusalOf(save.error)}</Banner>}
+      <ol className="priority-list" aria-label="Priority of extensions">
+        {entries.map((entry, index) => (
+          <li key={entry.extension_id} className="setting-row">
+            <span className="setting-row-text">
+              <span className="setting-row-label">{entry.name}</span>
+              <span className="setting-row-hint">from {entry.service}</span>
+            </span>
+            <span className="setting-row-control">
+              <Button
+                variant="icon"
+                size="sm"
+                label={`Move ${entry.name} higher`}
+                icon={<Icon name="arrowUp" />}
+                disabled={index === 0 || save.isPending}
+                onClick={() => move(index, -1)}
+              />
+              <Button
+                variant="icon"
+                size="sm"
+                label={`Move ${entry.name} lower`}
+                icon={<Icon name="arrowDown" />}
+                disabled={index === entries.length - 1 || save.isPending}
+                onClick={() => move(index, 1)}
+              />
+            </span>
           </li>
         ))}
       </ol>
-      {draft && (
-        <Stack direction="horizontal" gap="condensed">
-          <Button variant="primary" disabled={save.isPending} onClick={() => save.mutate(draft)}>
-            Save this order
-          </Button>
-          <Button disabled={save.isPending} onClick={() => setDraft(null)}>
-            Discard
-          </Button>
-        </Stack>
-      )}
-    </Stack>
+    </DetailSection>
   )
 }
 
 export function ServicesPage() {
   useDocumentTitle('Extensions')
   const { decide, request, dialog } = useServiceDecision()
-
+  const [tab, setTab] = useTabParam(TABS, 'installed')
+  const [query, setQuery] = useState('')
   const me = useQuery({
     queryKey: ['me'],
     queryFn: () => client.get<UserMe>('/portal/me').then((r) => r.data),
     staleTime: 5 * 60 * 1000,
   })
+  const allowed = me.data?.is_super_admin === true
   const clients = useQuery({
     queryKey: ['registered-clients'],
     queryFn: () => client.get<RegisteredClient[]>('/portal/clients').then((r) => r.data),
-    enabled: me.data?.is_super_admin === true,
+    enabled: allowed,
+  })
+  const licence = useQuery({
+    queryKey: ['licence'],
+    queryFn: () => client.get<LicenceOverview>('/portal/licence').then((r) => r.data),
+    enabled: allowed,
   })
 
-  if (me.data && me.data.is_super_admin !== true) {
+  if (me.data && !allowed) {
     return (
-      <Blankslate>
-        <Blankslate.Heading>Super admins only</Blankslate.Heading>
-        <Blankslate.Description>This page is for the people who own this igni install.</Blankslate.Description>
-      </Blankslate>
+      <PageShell title="Extensions" serverScope>
+        <PageEmpty icon="lock" title="Super admins only" hint="This page is for the people who run this igni server." />
+      </PageShell>
     )
   }
 
   const registrations = inOrder(clients.data ?? [])
+  const statuses = new Map((licence.data?.modules ?? []).map((m) => [m.module, m]))
+  const installedModules = new Set(registrations.map(moduleOf).filter((m) => m !== null))
+  const available = (licence.data?.modules ?? []).filter((m) => !installedModules.has(m.module))
   const waiting = registrations.filter((r) => r.state === 'pending').length
   const held = registrations.filter((r) => r.held_version).length
+  const shownInstalled = registrations.filter((r) => matches([r.name, r.extension?.name, r.extension?.description], query))
+  const shownAvailable = available.filter((m) => matches([MODULE_NAMES[m.module], MODULE_DESCRIPTIONS[m.module]], query))
 
   return (
-    <PageShell title="Extensions" subtitle="Extensions such as Fleet and CodeIndex connect to this server when they start. Approve only the ones you started yourself." serverScope>
-
-      {waiting > 0 && (
-        <Banner
-          variant="warning"
-          title={waiting === 1 ? '1 service is waiting for approval' : `${waiting} services are waiting for approval`}
-          description="Check each thumbprint against the service's log. If it does not match, remove the registration."
+    <PageShell
+      title="Extensions"
+      serverScope
+      subtitle="Extensions such as Fleet and CodeIndex connect to this server when they start. Approve only the ones you started yourself."
+      tabs={
+        <HeaderTabs
+          label="Which extensions"
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { value: 'installed', label: 'Installed', count: clients.isSuccess ? registrations.length : undefined },
+            { value: 'available', label: 'Available', count: licence.isSuccess && clients.isSuccess ? available.length : undefined },
+          ]}
         />
-      )}
+      }
+      tools={(registrations.length > 0 || available.length > 0) && <SearchTool value={query} onChange={setQuery} placeholder="Search extensions" />}
+    >
+      {decide.isError && <Banner title="Not changed">{refusalOf(decide.error)}</Banner>}
 
-      {held > 0 && (
-        <Banner
-          variant="warning"
-          title={
-            held === 1
-              ? "1 service's update asks for more than you approved"
-              : `${held} services' updates ask for more than you approved`
-          }
-          description="Machines keep receiving the approved version. Open the service to see what the update adds, then approve or reject it."
-        />
-      )}
-
-      {decide.isError && <Banner variant="critical" title="Not changed" description={refusalOf(decide.error)} />}
-      {clients.isError && (
-        <Banner variant="critical" title="Could not load services" description={refusalOf(clients.error)} />
-      )}
-
-      {clients.isSuccess && registrations.length === 0 ? (
-        <Blankslate>
-          <Blankslate.Heading>No services have registered</Blankslate.Heading>
-          <Blankslate.Description>
-            A service registers when it starts with this install&apos;s address, and waits here for approval.
-          </Blankslate.Description>
-        </Blankslate>
-      ) : (
-        <Stack gap="normal" role="list" aria-label="Services">
-          {registrations.map((registration) => (
-            <ClientCard
-              key={registration.client_id}
-              registration={registration}
-              busy={decide.isPending}
-              onDecide={(decision) => request(registration, decision)}
+      {tab === 'installed' && (
+        <>
+          {waiting > 0 && (
+            <Banner tone="live" title={waiting === 1 ? '1 extension is waiting for approval' : `${waiting} extensions are waiting for approval`}>
+              Check each thumbprint against the extension&apos;s own log. If it does not match, remove it.
+            </Banner>
+          )}
+          {held > 0 && (
+            <Banner
+              tone="live"
+              title={held === 1 ? "1 extension's update asks for more than you approved" : `${held} extensions' updates ask for more than you approved`}
+            >
+              Machines keep receiving the approved version. Open it to see what the update adds, then approve or reject it.
+            </Banner>
+          )}
+          {clients.isError && <Banner title="Could not load the extensions">{refusalOf(clients.error)}</Banner>}
+          {clients.isSuccess && registrations.length === 0 ? (
+            <PageEmpty
+              icon="puzzle"
+              title="No extensions yet"
+              hint="Start an igni extension, for example Fleet, with this server's address and it waits here for your approval. Anyone who can reach this server can ask to connect; nothing works until you approve it."
+              action={
+                available.length > 0 ? (
+                  <Button onClick={() => setTab('available')}>See what your licence includes</Button>
+                ) : undefined
+              }
             />
-          ))}
-        </Stack>
+          ) : (
+            shownInstalled.length > 0 && (
+              <CardGrid label="Installed extensions">
+                {shownInstalled.map((registration) => {
+                  const mod = moduleOf(registration)
+                  return (
+                    <InstalledCard
+                      key={registration.client_id}
+                      registration={registration}
+                      licence={mod ? statuses.get(mod) : undefined}
+                      busy={decide.isPending}
+                      onApprove={() => request(registration, 'approve')}
+                      onRevoke={() => request(registration, 'revoke')}
+                      onRemove={() => request(registration, 'remove')}
+                    />
+                  )
+                })}
+              </CardGrid>
+            )
+          )}
+          {query && shownInstalled.length === 0 && registrations.length > 0 && <p className="help-line">Nothing installed matches “{query}”.</p>}
+          {clients.isSuccess && <Priority />}
+        </>
       )}
 
-      {clients.isSuccess && <Priority />}
+      {tab === 'available' && (
+        <>
+          {licence.isError && <Banner title="Could not load the licence">{refusalOf(licence.error)}</Banner>}
+          {licence.isSuccess && available.length === 0 ? (
+            <PageEmpty
+              icon="puzzle"
+              title="Nothing more to add"
+              hint="Every extension your licence knows about has connected. They are under Installed."
+            />
+          ) : (
+            shownAvailable.length > 0 && <CardGrid label="Available extensions">{shownAvailable.map((m) => <AvailableCard key={m.module} status={m} />)}</CardGrid>
+          )}
+          {licence.isSuccess && (
+            <p className="help-line">
+              Start one with this server&apos;s address and it appears under Installed for your approval. A paid extension
+              connects without a licence but stays off. <Link className="text-link" to="/licence">Licence</Link>
+            </p>
+          )}
+        </>
+      )}
 
       {dialog}
     </PageShell>

@@ -7,7 +7,7 @@
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { NO_LICENCE } from '../../test/handlers'
@@ -74,18 +74,22 @@ describe('LicencePage', () => {
     expect(within(licence).getByText('Commercial')).toBeInTheDocument()
     expect(within(licence).getByText(day('2026-10-29T00:00:00Z'))).toBeInTheDocument()
 
-    const table = screen.getByRole('table', { name: 'Paid modules' })
-    const rows = within(table).getAllByRole('row').slice(1)
-    expect(rows).toHaveLength(5)
-    const codeindex = within(table).getByRole('rowheader', { name: 'CodeIndex' }).closest('tr')!
-    expect(within(codeindex).getByText('Valid')).toBeInTheDocument()
-    expect(within(codeindex).getByText(day(EXPIRES))).toBeInTheDocument()
-    expect(within(codeindex).getByText('100')).toBeInTheDocument()
-    const artifacts = within(table).getByRole('rowheader', { name: 'Artifacts' }).closest('tr')!
+    // Each paid extension is a card: a licence chip, the expiry and the band as meta.
+    const grid = screen.getByRole('list', { name: 'Paid extensions' })
+    expect(within(grid).getAllByRole('listitem')).toHaveLength(5)
+    const codeindex = within(grid).getByRole('listitem', { name: 'CodeIndex' })
+    expect(within(codeindex).getByText('Licensed')).toBeInTheDocument()
+    expect(within(codeindex).getByText(`Expires ${day(EXPIRES)}`)).toBeInTheDocument()
+    expect(within(codeindex).getByText('Up to 100 people')).toBeInTheDocument()
+    expect(within(codeindex).getByText('Search and index your git repositories.')).toBeInTheDocument()
+    const artifacts = within(grid).getByRole('listitem', { name: 'Artifacts' })
     expect(within(artifacts).getByText('Grace period')).toBeInTheDocument()
+    // Not valid any more: the reason is said on the card.
     expect(within(artifacts).getByText(GRACE)).toBeInTheDocument()
-    const fleet = within(table).getByRole('rowheader', { name: 'Fleet' }).closest('tr')!
+    const fleet = within(grid).getByRole('listitem', { name: 'Fleet' })
     expect(within(fleet).getByText('Not licensed')).toBeInTheDocument()
+    expect(within(fleet).queryByText(/^Expires/)).not.toBeInTheDocument()
+    expect(within(fleet).queryByText(/people/)).not.toBeInTheDocument()
   })
 
   test('says so when no licence is installed', async () => {
@@ -127,7 +131,8 @@ describe('LicencePage', () => {
 
     renderWithProviders(<LicencePage />)
     await screen.findByText(/The free base needs none/)
-    await userEvent.click(screen.getByRole('textbox', { name: 'Or paste its contents' }))
+    await userEvent.click(screen.getByText('Paste the contents instead'))
+    await userEvent.click(screen.getByRole('textbox', { name: 'Licence contents' }))
     await userEvent.paste(JSON.stringify(ENVELOPE, null, 2))
     await userEvent.click(screen.getByRole('button', { name: 'Install licence' }))
 
@@ -150,14 +155,12 @@ describe('LicencePage', () => {
     renderWithProviders(<LicencePage />)
     await screen.findByText(/The free base needs none/)
     const file = new File([JSON.stringify(ENVELOPE)], 'example-bank.licence.json', { type: 'application/json' })
-    await userEvent.upload(screen.getByLabelText('Licence file'), file)
-    // What is about to be sent is on the screen.
-    await waitFor(() =>
-      expect(screen.getByRole('textbox', { name: 'Or paste its contents' })).toHaveValue(JSON.stringify(ENVELOPE)),
-    )
-    await userEvent.click(screen.getByRole('button', { name: 'Install licence' }))
+    expect(screen.getByRole('button', { name: 'Drop the licence file here, or choose it' })).toBeInTheDocument()
+    // Choosing (or dropping) the file installs it at once.
+    await userEvent.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, file)
 
     await expect.poll(() => sent).toEqual(ENVELOPE)
+    expect(await screen.findByText('Licence IE-2026-0042 for Example Bank N.V. is installed.')).toBeInTheDocument()
   })
 
   test('shows why a file was refused, and what to do about it', async () => {
@@ -178,7 +181,8 @@ describe('LicencePage', () => {
 
     renderWithProviders(<LicencePage />)
     await screen.findByText(/The free base needs none/)
-    await userEvent.click(screen.getByRole('textbox', { name: 'Or paste its contents' }))
+    await userEvent.click(screen.getByText('Paste the contents instead'))
+    await userEvent.click(screen.getByRole('textbox', { name: 'Licence contents' }))
     await userEvent.paste(JSON.stringify(ENVELOPE))
     await userEvent.click(screen.getByRole('button', { name: 'Install licence' }))
 
@@ -201,7 +205,8 @@ describe('LicencePage', () => {
 
     renderWithProviders(<LicencePage />)
     await screen.findByText(/The free base needs none/)
-    await userEvent.click(screen.getByRole('textbox', { name: 'Or paste its contents' }))
+    await userEvent.click(screen.getByText('Paste the contents instead'))
+    await userEvent.click(screen.getByRole('textbox', { name: 'Licence contents' }))
     await userEvent.paste(JSON.stringify(ENVELOPE))
     await userEvent.click(screen.getByRole('button', { name: 'Install licence' }))
 
@@ -221,7 +226,8 @@ describe('LicencePage', () => {
 
     renderWithProviders(<LicencePage />)
     await screen.findByText(/The free base needs none/)
-    await userEvent.click(screen.getByRole('textbox', { name: 'Or paste its contents' }))
+    await userEvent.click(screen.getByText('Paste the contents instead'))
+    await userEvent.click(screen.getByRole('textbox', { name: 'Licence contents' }))
     await userEvent.paste('"igni_licence": 1, "key_id"')
     await userEvent.click(screen.getByRole('button', { name: 'Install licence' }))
 
