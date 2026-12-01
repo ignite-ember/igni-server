@@ -61,7 +61,7 @@ describe('ApiKeysPage', () => {
     expect(screen.getByText(/only time the key is shown/)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(made).toEqual({ name: 'CI', expires_in_days: 30 })
-    expect(await screen.findByRole('cell', { name: 'CI' })).toBeInTheDocument()
+    expect(await screen.findByRole('listitem', { name: 'CI' })).toBeInTheDocument()
   })
 
   test('asks what a key is for before creating one, and sends nothing', async () => {
@@ -132,7 +132,7 @@ describe('ApiKeysPage', () => {
     const soon = new Date(Date.now() + 3 * 86_400_000).toISOString()
     server.use(http.get('/v1/portal/api-keys', () => HttpResponse.json({ keys: [{ ...NIGHTLY, expires_at: soon }] })))
     renderWithProviders(<ApiKeysPage />)
-    const chip = await screen.findByText('in 3 days')
+    const chip = await screen.findByText('Expires in 3 days')
     expect(chip.closest('.hero-chip--attention')).not.toBeNull()
   })
 
@@ -146,13 +146,14 @@ describe('ApiKeysPage', () => {
     )
 
     renderWithProviders(<ApiKeysPage />)
-    expect(await screen.findByRole('button', { name: 'Mine' })).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByRole('button', { name: /^Mine/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /^Everyone/ })).toHaveTextContent('2')
     expect(screen.getByText('Nightly review')).toBeInTheDocument()
     expect(screen.queryByText("Bo's bot")).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Everyone' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Everyone/ }))
     expect(screen.getByText("Bo's bot")).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'Owner' })).toBeInTheDocument()
-    expect(await screen.findByText('Bo')).toBeInTheDocument()
+    expect(await screen.findByText('Owner: Bo')).toBeInTheDocument()
+    expect(screen.getByText('Owner: You')).toBeInTheDocument()
   })
 
   test('a member gets no Mine / Everyone filter', async () => {

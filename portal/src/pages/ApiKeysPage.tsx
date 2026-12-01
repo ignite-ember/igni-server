@@ -27,7 +27,10 @@ import { Icon } from '../ui/Icon'
 import { Select, TextInput } from '../ui/inputs'
 import { PageEmpty } from '../ui/PageEmpty'
 import { PageShell } from '../ui/PageShell'
-import { Table, type Column } from '../ui/Table'
+import { Card } from '../ui/Card'
+import { HeaderTabs } from '../ui/HeaderTabs'
+import { Panel } from '../ui/Panel'
+import { countOf } from '../utils/plural'
 import { useToast } from '../ui/useToast'
 
 const LIFETIMES: ApiKeyLifetime[] = [30, 90, 365]
@@ -133,9 +136,8 @@ function expiresSoon(iso: string): boolean {
 
 function Expiry({ apiKey }: { apiKey: ApiKey }) {
   if (apiKey.expired) return <Chip tone="danger">Expired</Chip>
-  const soon = expiresSoon(apiKey.expires_at)
-  const text = <span title={formatExact(apiKey.expires_at)}>{formatRelative(apiKey.expires_at)}</span>
-  return soon ? <Chip tone="attention">{text}</Chip> : text
+  const text = <span title={formatExact(apiKey.expires_at)}>Expires {formatRelative(apiKey.expires_at)}</span>
+  return <Chip tone={expiresSoon(apiKey.expires_at) ? 'attention' : 'neutral'}>{text}</Chip>
 }
 
 export function ApiKeysPage() {
@@ -182,31 +184,37 @@ export function ApiKeysPage() {
   const showWhose = isAdmin && all.some((k) => k.user_id !== me.data?.user_id)
   const list = showWhose && whose === 'mine' ? all.filter((k) => k.user_id === me.data?.user_id) : all
 
-  const columns: Column<ApiKey>[] = [
-    { key: 'name', header: 'Name', width: showWhose && whose === 'everyone' ? '26%' : '34%', render: (k) => <span className="cell-truncate" title={k.name}>{k.name}</span> },
-    ...(showWhose && whose === 'everyone'
-      ? [{ key: 'owner', header: 'Owner', width: '20%', render: (k: ApiKey) => <span className="cell-truncate">{ownerOf(k)}</span> }]
-      : []),
-    { key: 'created', header: 'Created', width: '16%', render: (k) => formatDay(k.created_at) },
-    { key: 'used', header: 'Last used', width: '16%', render: (k) => <span title={formatExact(k.last_used_at)}>{formatRelative(k.last_used_at)}</span> },
-    { key: 'expires', header: 'Expires', width: '16%', render: (k) => <Expiry apiKey={k} /> },
-    {
-      key: 'actions',
-      header: <span className="ui-visually-hidden">Actions</span>,
-      width: '90px',
-      actions: true,
-      render: (k) => (
-        <Button size="sm" variant="danger" onClick={() => setRevoking(k)} aria-label={`Revoke the key “${k.name}”`}>
-          Revoke
-        </Button>
-      ),
-    },
-  ]
+  const keyCard = (k: ApiKey) => (
+    <Card
+      key={k.key_id}
+      name={k.name}
+      tile={<Icon name="key" />}
+      description={showWhose && whose === 'everyone' ? `Owner: ${ownerOf(k)}` : undefined}
+      actions={
+        <Button variant="icon" size="sm" label={`Revoke the key “${k.name}”`} icon={<Icon name="trash" />} onClick={() => setRevoking(k)} />
+      }
+      chips={<Expiry apiKey={k} />}
+      meta={[`Created ${formatDay(k.created_at)}`, k.last_used_at ? `Used ${formatRelative(k.last_used_at)}` : 'Never used']}
+    />
+  )
 
   return (
     <PageShell
       title="API keys"
       subtitle="Give a script or a CI job your access, without your password."
+      tabs={
+        showWhose && (
+          <HeaderTabs
+            label="Whose keys"
+            value={whose}
+            onChange={setWhose}
+            tabs={[
+              { value: 'mine', label: 'Mine', count: all.filter((k) => k.user_id === me.data?.user_id).length },
+              { value: 'everyone', label: 'Everyone', count: all.length },
+            ]}
+          />
+        )
+      }
       actions={
         <Button ref={createRef} variant="primary" icon={<Icon name="plus" />} onClick={() => setCreating(true)}>
           Create key
@@ -221,17 +229,6 @@ export function ApiKeysPage() {
       {created && <NewKey created={created} onDismiss={() => setCreated(null)} />}
       {keys.isError && <Banner title="Could not load keys">{refusalOf(keys.error)}</Banner>}
 
-      {showWhose && (
-        <div className="segmented" role="group" aria-label="Whose keys">
-          <button type="button" aria-pressed={whose === 'mine'} onClick={() => setWhose('mine')}>
-            Mine
-          </button>
-          <button type="button" aria-pressed={whose === 'everyone'} onClick={() => setWhose('everyone')}>
-            Everyone
-          </button>
-        </div>
-      )}
-
       {list.length === 0 && !keys.isLoading ? (
         <PageEmpty
           icon="key"
@@ -239,7 +236,9 @@ export function ApiKeysPage() {
           hint="Create one for a script, a CI job or anything else that should act as you."
         />
       ) : (
-        <Table label="API keys" columns={columns} rows={list} rowKey={(k) => k.key_id} />
+        <Panel title={whose === 'everyone' && showWhose ? 'Every key in this organisation' : 'Your keys'} count={countOf(list.length, 'key')} layout="grid">
+          {list.map(keyCard)}
+        </Panel>
       )}
 
       {creating && (
