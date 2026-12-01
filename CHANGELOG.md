@@ -15,6 +15,24 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Changed
+
+- **Each organisation approves an extension for itself.** A super admin's
+  approval of a service now makes it *available* on the server; an
+  organisation's admin then approves it for their organisation
+  (`GET /v1/portal/orgs/{org_id}/extensions`, `POST
+  .../extensions/{client_id}/approve` and `/revoke`; a super admin may decide
+  for any organisation). Without that approval the service gets no token for
+  the organisation (`400 invalid_target`), its service tokens for it are
+  refused on every route at once (`401`), people there get no token for its
+  URL and are not offered it at `/authorize`, and its extension is not listed,
+  served or offered to the organisation's groups and apps. Erasure, export
+  and an organisation's deletion still reach a service the organisation once
+  approved. Server revocation and held updates still win. Migration `0035`
+  keeps every service approved today approved in every existing
+  organisation; a new organisation starts with none.
+  `GET /v1/portal/clients` gives each service's `approved_organisations`.
+
 ## [0.9.0] - 2026-12-01
 
 A release that changes an interface: the licence payload's second format,

@@ -109,6 +109,9 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     ('GET', '/portal/orgs/{org_b}/vm-profile-requests'),
     ('POST', '/portal/orgs/{org_b}/vm-profile-requests/{other}/approve'),
     ('POST', '/portal/orgs/{org_b}/vm-profile-requests/{other}/reject'),
+    ('GET', '/portal/orgs/{org_b}/extensions'),
+    ('POST', '/portal/orgs/{org_b}/extensions/{other}/approve'),
+    ('POST', '/portal/orgs/{org_b}/extensions/{other}/revoke'),
     ('GET', '/portal/orgs/{org_b}/vm-quota'),
     ('PUT', '/portal/orgs/{org_b}/vm-quota'),
     # So do the limits on an app's spaces (§17.4).

@@ -178,14 +178,15 @@ class OrganizationDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
     async def delete(self, org_id: str) -> None:
         """Delete an organization and all its memberships.
 
-        Every approved service is owed the news, in the same transaction
+        Every approved service the organisation ever approved is owed the news,
+        in the same transaction and before its approvals go
         (`OrganisationDeletionNoticeDB.owe`); it is delivered afterwards.
         Its own database is the caller's to detach (`TenantRegistryDB.detach`).
         """
         async with self.session_scope() as session:
+            await self._deletion_notices.owe(session, [org_id], now=datetime.now(timezone.utc))
             await session.execute(OrgMembership.__table__.delete().where(OrgMembership.org_id == org_id))
             await session.execute(Organization.__table__.delete().where(Organization.id == org_id))
-            await self._deletion_notices.owe(session, [org_id], now=datetime.now(timezone.utc))
             await session.flush()
 
     async def update(

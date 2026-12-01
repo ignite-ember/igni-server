@@ -8,12 +8,13 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from pydantic import BaseModel
-from sqlalchemy import delete, literal, select, update
+from sqlalchemy import delete, exists, literal, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.sql import SQLAlchemySessionManager
 from app.db.sql.models.organisation_deletion_notice import OrganisationDeletionNotice
+from app.db.sql.models.organisation_extension_approval import OrganisationExtensionApproval
 from app.db.sql.models.registered_client import APPROVED, RegisteredClient, SERVICE
 from app.utils.singleton import SingletonMeta
 
@@ -31,7 +32,9 @@ class DueNotice(BaseModel):
 class OrganisationDeletionNoticeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
     @staticmethod
     async def owe(session: AsyncSession, org_ids: list[str], *, now: datetime) -> None:
-        """Owe every approved service the news that `org_ids` are deleted.
+        """Owe every approved service each organisation ever approved the news that `org_ids` are deleted.
+
+        Called before the organisations' rows go, while their approvals are still there to read.
 
         Takes the caller's session on purpose: written in the transaction
         that deletes the organisations, so a deletion that commits is a
@@ -52,6 +55,10 @@ class OrganisationDeletionNoticeDB(SQLAlchemySessionManager, metaclass=Singleton
                 RegisteredClient.state == APPROVED,
                 RegisteredClient.kind == SERVICE,
                 RegisteredClient.base_url != '',
+                exists().where(
+                    OrganisationExtensionApproval.org_id == org_id,
+                    OrganisationExtensionApproval.client_id == RegisteredClient.client_id,
+                ),
             )
             await session.execute(
                 insert(OrganisationDeletionNotice)

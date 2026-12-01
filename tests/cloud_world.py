@@ -25,9 +25,10 @@ async def shipped(
     permissions: dict[str, object] | None = None,
     vm: dict[str, object] | None = None,
 ) -> RegisteredService:
-    """An approved service that has uploaded its extension, declaring `permissions` and `vm` if given."""
+    """An approved service that has uploaded its extension, approved by every organisation that exists now."""
     service = RegisteredService(name=extension_id, base_url=f'https://{extension_id.split(".")[-1]}.example.com')
     await service.approve()
+    await service.approve_everywhere()
     response = await upload(client, service, extension_id, '1.0.0', permissions=permissions, vm=vm)
     assert response.status_code == 200, response.text
     return service
@@ -150,6 +151,20 @@ class CloudOrg:
 
     async def app_token(self, app: RegisteredService) -> dict[str, str]:
         return await token_for(self.client, app)
+
+    async def approve(self, service: RegisteredService) -> None:
+        """The org admin approves the service for this organisation, through the portal."""
+        response = await self.client.post(
+            f'/portal/orgs/{self.org_id}/extensions/{service.client_id}/approve', headers=self.admin
+        )
+        assert response.status_code == 200, response.text
+
+    async def approve_all(self) -> None:
+        """The org admin approves for this organisation every extension the server offers."""
+        offered = await self.client.get(f'/portal/orgs/{self.org_id}/extensions', headers=self.admin)
+        assert offered.status_code == 200, offered.text
+        for entry in offered.json()['extensions']:
+            await self.approve(RegisteredService.of_client_id(entry['client_id']))
 
     async def switch_group(self, group_id: str, extension_id: str, enabled: bool = True) -> None:
         response = await self.client.put(

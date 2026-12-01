@@ -5,6 +5,7 @@ from __future__ import annotations
 from app.api.base_v1.schema.portal.groups import GroupExtension, GroupExtensionList
 from app.db.sql.apps import AppExtensionsDB
 from app.db.sql.service_extensions import ServiceExtensionDB
+from app.services.identity.organisation_extension_gate import OrganisationExtensionGate
 from app.services.portal.app_errors import ExtensionNotShipped
 from app.services.portal.apps import OrgApps
 
@@ -18,13 +19,15 @@ class AppExtensions:
         apps: OrgApps | None = None,
         extensions: AppExtensionsDB | None = None,
         shipped: ServiceExtensionDB | None = None,
+        gate: OrganisationExtensionGate | None = None,
     ) -> None:
         self._apps = apps or OrgApps()
         self._extensions = extensions or AppExtensionsDB()
         self._shipped = shipped or ServiceExtensionDB()
+        self._gate = gate or OrganisationExtensionGate(extensions=self._shipped)
 
     async def all(self, org_id: str, app_id: str) -> GroupExtensionList:
-        """Every approved extension, each with whether this app has it on."""
+        """Every extension this organisation approved, each with whether this app has it on."""
         await self._apps.client(org_id, app_id)
         on = await self._extensions.enabled_in(org_id, app_id)
         return GroupExtensionList(
@@ -36,7 +39,7 @@ class AppExtensions:
                     service_url=service.base_url,
                     enabled=extension.extension_id in on,
                 )
-                for extension, service in await self._shipped.distributed()
+                for extension, service in await self._gate.distributed_in(org_id)
             ]
         )
 
@@ -45,6 +48,6 @@ class AppExtensions:
         if not enabled:
             await self._extensions.disable(org_id, app_id, extension_id)
             return
-        if await self._shipped.archive_of(extension_id) is None:
+        if extension_id not in await self._gate.extension_ids(org_id):
             raise ExtensionNotShipped()
         await self._extensions.enable(org_id, app_id, extension_id, by_user_id)

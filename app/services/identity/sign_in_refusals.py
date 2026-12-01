@@ -15,6 +15,7 @@ from app.services.identity.portal_sign_in import (
     ChallengeMethodRefused,
     ClientNotApproved,
     NotAnOrganisationMember,
+    NotApprovedByOrganisation,
     RedirectNotRegistered,
 )
 
@@ -35,5 +36,5 @@ class SignInRefusals:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
         if isinstance(exc, RedirectNotRegistered | ChallengeMethodRefused):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-        if isinstance(exc, NotAnOrganisationMember):
+        if isinstance(exc, NotAnOrganisationMember | NotApprovedByOrganisation):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc

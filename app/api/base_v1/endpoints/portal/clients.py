@@ -1,9 +1,9 @@
 """Registered clients: what is waiting, and a super admin's decision.
 
 Deployment-wide, so `require_deployment_admin`: a super admin, or the
-break-glass key when nobody can sign in. Approving lets the client
-obtain tokens for any organisation on the install, which is why it is
-not an organisation admin's to give.
+break-glass key when nobody can sign in. Approving makes the client
+available to the server; each organisation's admin then approves it for
+theirs (`app.api.base_v1.endpoints.portal.organisation_extensions`).
 
 An approved service's new version that asks for more than the approved
 one is held (`app.services.identity.extensions`); the super admin

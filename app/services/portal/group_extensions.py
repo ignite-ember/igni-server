@@ -1,6 +1,7 @@
 """Which approved extensions a group's people get, and which a producer gets.
 
-A super admin approves a *service* once — that is trust. An org admin
+A super admin approves a *service* for the server, and each organisation's
+admin approves it for their organisation — that is trust. An org admin
 then decides which groups use its extension — that is enablement, and it
 is off until they do (`docs/service-identity.md` §8.3). A person gets an
 extension when it is on for their group — a person is in exactly one; igni server serves its
@@ -23,6 +24,7 @@ from app.db.sql.schemas.group import GroupSummary
 from app.db.sql.service_extensions import ServiceExtensionDB
 from app.db.sql.spaces import SpacesDB
 from app.security.producer import ProducerCaller
+from app.services.identity.organisation_extension_gate import OrganisationExtensionGate
 from app.services.portal.default_group import DefaultGroup
 
 
@@ -57,18 +59,20 @@ class GroupExtensions:
         groups: GroupsDB | None = None,
         extensions: ServiceExtensionDB | None = None,
         default_group: DefaultGroup | None = None,
+        gate: OrganisationExtensionGate | None = None,
     ) -> None:
         self._enabled = enabled or GroupExtensionsDB()
         self._groups = groups or GroupsDB()
         self._extensions = extensions or ServiceExtensionDB()
         self._default_group = default_group or DefaultGroup(groups=self._groups)
+        self._gate = gate or OrganisationExtensionGate(extensions=self._extensions)
 
     async def _group_in_org(self, org_id: str, group_id: str) -> None:
         if await self._groups.get_group(org_id, group_id=group_id) is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Group not found')
 
     async def of_group(self, org_id: str, group_id: str) -> GroupExtensionList:
-        """Every approved extension, each with whether this group has it on."""
+        """Every extension this organisation approved, each with whether this group has it on."""
         await self._group_in_org(org_id, group_id)
         on = await self._enabled.enabled_in(org_id, group_id)
         return GroupExtensionList(
@@ -80,7 +84,7 @@ class GroupExtensions:
                     service_url=client.base_url,
                     enabled=extension.extension_id in on,
                 )
-                for extension, client in await self._extensions.distributed()
+                for extension, client in await self._gate.distributed_in(org_id)
             ]
         )
 
@@ -93,9 +97,10 @@ class GroupExtensions:
         """
         await self._group_in_org(org_id, group_id)
         if enabled:
-            if await self._extensions.archive_of(extension_id) is None:
+            if extension_id not in await self._gate.extension_ids(org_id):
                 raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND, detail='No approved service ships this extension'
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail='No service this organisation approved ships this extension',
                 )
             await self._enabled.enable(org_id, group_id, extension_id, by_user_id)
         else:
@@ -109,7 +114,8 @@ class GroupExtensions:
         group = summary.id
         every = await self._enabled.groups_enabling(org_id)
         apps = await AppExtensionsDB().apps_enabling(org_id)
-        mine = [extension_id for extension_id, groups in every.items() if group in groups]
+        approved = await self._gate.extension_ids(org_id)
+        mine = [extension_id for extension_id, groups in every.items() if group in groups and extension_id in approved]
         return Entitlement(
             group=group,
             group_name=summary.name,
@@ -121,7 +127,8 @@ class GroupExtensions:
         """What an app gets: the extensions on its own list. It is in no group."""
         apps = await AppExtensionsDB().apps_enabling(org_id)
         every = await self._enabled.groups_enabling(org_id)
-        mine = [extension_id for extension_id, ids in apps.items() if app_id in ids]
+        approved = await self._gate.extension_ids(org_id)
+        mine = [extension_id for extension_id, ids in apps.items() if app_id in ids and extension_id in approved]
         return Entitlement(
             enabled={extension_id: every.get(extension_id, []) for extension_id in mine},
             apps={extension_id: apps[extension_id] for extension_id in mine},

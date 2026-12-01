@@ -16,6 +16,7 @@ from app.services.identity.portal_sign_in import (
     ChallengeMethodRefused,
     ClientNotApproved,
     NotAnOrganisationMember,
+    NotApprovedByOrganisation,
     PortalSignIn,
     RedirectNotRegistered,
     SignInRefused,
@@ -39,6 +40,16 @@ class _Organisations:
         return [(SimpleNamespace(id='org-1', display_name='Acme'), object())]
 
 
+class _Gate:
+    """Every organisation approves the client, unless named in `refusing`."""
+
+    def __init__(self, refusing: tuple[str, ...] = ()) -> None:
+        self.refusing = refusing
+
+    async def allows(self, org_id: str, client_id: str) -> bool:
+        return org_id not in self.refusing
+
+
 class _Codes:
     def __init__(self) -> None:
         self.issued: list[PendingAuthorization] = []
@@ -49,10 +60,16 @@ class _Codes:
 
 
 def _sign_in(
-    *, approved: bool = True, codes: _Codes | None = None, redirect_uris: list[str] | None = [REDIRECT_URI]
+    *,
+    approved: bool = True,
+    codes: _Codes | None = None,
+    redirect_uris: list[str] | None = [REDIRECT_URI],
+    refusing: tuple[str, ...] = (),
 ) -> PortalSignIn:
     client = SimpleNamespace(client_id='svc', name='CodeIndex', redirect_uris=redirect_uris) if approved else None
-    return PortalSignIn(registry=_Registry(client), organisations=_Organisations(), codes=codes or _Codes())  # type: ignore[arg-type]
+    return PortalSignIn(  # type: ignore[arg-type]
+        registry=_Registry(client), organisations=_Organisations(), codes=codes or _Codes(), gate=_Gate(refusing)
+    )
 
 
 def _request(**overrides: str) -> Authorize:
@@ -73,6 +90,12 @@ async def test_it_describes_the_client_and_the_organisations():
     ask = await _sign_in().describe(ACCOUNT, client_id='svc', redirect_uri=REDIRECT_URI)
 
     assert ask.model_dump() == {'client_name': 'CodeIndex', 'organisations': [{'org_id': 'org-1', 'name': 'Acme'}]}
+
+
+async def test_an_organisation_that_has_not_approved_the_client_is_not_offered():
+    ask = await _sign_in(refusing=('org-1',)).describe(ACCOUNT, client_id='svc', redirect_uri=REDIRECT_URI)
+
+    assert ask.organisations == []
 
 
 async def test_the_code_is_bound_to_the_choice_and_appended_to_the_redirect():
@@ -101,6 +124,7 @@ async def test_the_code_is_bound_to_the_choice_and_appended_to_the_redirect():
         (_sign_in, _request(redirect_uri='https://evil.example.com/cb'), RedirectNotRegistered),
         (_sign_in, _request(code_challenge_method='plain'), ChallengeMethodRefused),
         (_sign_in, _request(organisation='org-2'), NotAnOrganisationMember),
+        (lambda: _sign_in(refusing=('org-1',)), _request(), NotApprovedByOrganisation),
     ],
 )
 async def test_each_rule_refuses(sign_in, request_, refusal):
@@ -171,6 +195,7 @@ async def test_the_first_rule_broken_is_the_one_given_and_no_code_is_issued(sign
         (RedirectNotRegistered(), 400, 'This redirect address was not registered by the application'),
         (ChallengeMethodRefused(), 400, 'Only S256 code challenges are accepted'),
         (NotAnOrganisationMember(), 403, 'Not a member of this organisation'),
+        (NotApprovedByOrganisation(), 403, 'This organisation has not approved this application'),
     ],
 )
 def test_each_refusal_is_the_portals_answer(refusal, status_code, detail):

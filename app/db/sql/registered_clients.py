@@ -87,6 +87,16 @@ class RegisteredClientDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
             )
             return list(result.scalars().all())
 
+    async def services_at(self, base_url: str) -> list[RegisteredClient]:
+        """Every service registered at this URL, whatever its state."""
+        async with self.session_scope() as session:
+            result = await session.execute(
+                select(RegisteredClient).where(
+                    RegisteredClient.kind == 'service', RegisteredClient.base_url == base_url
+                )
+            )
+            return list(result.scalars().all())
+
     async def pending_count(self) -> int:
         async with self.session_scope() as session:
             result = await session.execute(

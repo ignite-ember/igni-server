@@ -365,6 +365,7 @@ class TestAnExtensionAsks:
     async def test_through_its_manifest_once_per_organisation(self, client, acme):
         await shipped(client, EXTENSION, vm=MANIFEST_VM)
         other = await CloudOrg(client, 'globex').create()
+        await other.approve_all()
 
         [here] = await _listed(client, acme)
         [there] = await _listed(client, other)

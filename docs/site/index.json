@@ -304,6 +304,11 @@
         },
         {
           "level": 3,
+          "id": "which-extensions-your-organisation-allows",
+          "title": "Which extensions your organisation allows"
+        },
+        {
+          "level": 3,
           "id": "which-extensions-a-group-gets",
           "title": "Which extensions a group gets"
         },

@@ -56,6 +56,7 @@ from .endpoints.portal import (
     groups,
     inference,
     licence,
+    organisation_extensions,
     organizations,
     producer_exports as portal_producer_exports,
     producer_volumes,
@@ -133,6 +134,7 @@ portal_router.include_router(super_admins.router, tags=['Portal - Super admins']
 portal_router.include_router(licence.router, tags=['Portal - Licence'])
 portal_router.include_router(portal_deployment.router, tags=['Portal - Deployment'])
 portal_router.include_router(portal_clients.router, tags=['Portal - Registered clients'])
+portal_router.include_router(organisation_extensions.router, tags=['Portal - Registered clients'])
 portal_router.include_router(extension_priority.router, tags=['Portal - Extension priority'])
 portal_router.include_router(portal_authorize.router, tags=['Portal - Sign in to a client'])
 router.include_router(portal_router, prefix='/portal')

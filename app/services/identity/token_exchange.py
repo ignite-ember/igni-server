@@ -1,8 +1,9 @@
 """Token exchange (RFC 8693): a session, an app's token or a space's traded for a token a service will accept.
 
-No client authentication and no registration needed: the presented token
-is the credential, and the result is only ever for the named audience —
-the service's URL (`docs/service-identity.md` §9). An app may also trade
+No client authentication: the presented token is the credential, and the
+result is only ever for the named audience — the service's URL
+(`docs/service-identity.md` §9) — and never a registered service's that
+the organisation has not approved. An app may also trade
 its own token for one of its spaces' (§17.2).
 """
 
@@ -14,6 +15,7 @@ from app.db.sql.models.registered_client import APP
 from app.services.auth.jwt_service import JWTService, TokenUse
 from app.services.auth.token_claims import CustomClaims, VerifiedClaims
 from app.services.identity.errors import OAuthError
+from app.services.identity.organisation_extension_gate import OrganisationExtensionGate
 from app.services.identity.people_in_organisations import PeopleInOrganisations
 from app.services.identity.person_tokens import PersonTokens
 from app.services.identity.registry import ClientRegistry
@@ -42,12 +44,14 @@ class TokenExchangeGrant:
         person_tokens: PersonTokens | None = None,
         spaces: SpaceTokens | None = None,
         registry: ClientRegistry | None = None,
+        gate: OrganisationExtensionGate | None = None,
     ) -> None:
         self._tokens = tokens or JWTService()
         self._people = people or PeopleInOrganisations()
         self._person_tokens = person_tokens or PersonTokens(self._tokens)
         self._spaces = spaces or SpaceTokens(self._tokens)
         self._registry = registry or ClientRegistry()
+        self._gate = gate or OrganisationExtensionGate()
 
     async def grant(self, request: TokenRequest) -> IssuedTokens:
         if request.subject_token_type not in (ACCESS_TOKEN_TYPE, JWT_TOKEN_TYPE):
@@ -57,15 +61,14 @@ class TokenExchangeGrant:
         claims = self._tokens.decode_token(request.subject_token or '')
         if not claims.user_id:
             return await self._producer_for_service(request)
-        # Any service URL, approved or not: the session is the
-        # credential, and whoever holds it has everything already.
-        # The URL only says which service the token is for.
+        # Any URL but a registered service's that the organisation has not approved.
         audience = self._audience(request)
         org_id = request.organisation or claims.org_id
         if not org_id:
             raise OAuthError.invalid_request('organisation is required: this session is not pinned to one')
         if claims.org_id and org_id != claims.org_id:
             raise OAuthError.invalid_target('this session is pinned to a different organisation')
+        await self._approved_here(org_id, audience)
         person = await self._people.check(claims.user_id, org_id, issued_at=claims.issued_at)
         return IssuedTokens.access(self._person_tokens.access(audience, person), issued_token_type=ACCESS_TOKEN_TYPE)
 
@@ -86,6 +89,7 @@ class TokenExchangeGrant:
         if request.organisation and request.organisation != org_id:
             raise OAuthError.invalid_target('this token is for a different organisation')
         audience = self._audience(request)
+        await self._approved_here(org_id, audience)
         access = (
             await self._app_for(org_id, app, audience=audience)
             if app is not None
@@ -124,6 +128,10 @@ class TokenExchangeGrant:
         return IssuedTokens.access(
             self._spaces.sign(org_id, space, lifetime=ACCESS_LIFETIME), issued_token_type=ACCESS_TOKEN_TYPE
         )
+
+    async def _approved_here(self, org_id: str, audience: str) -> None:
+        if not await self._gate.allows_audience(org_id, audience):
+            raise OAuthError.invalid_target('this organisation has not approved the service at this URL')
 
     @staticmethod
     def _audience(request: TokenRequest) -> str:

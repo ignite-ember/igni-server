@@ -24,6 +24,11 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'registered_clients.state',
         'registered_clients.created_at',
         'registered_clients.decided_at',
+        # An organisation's own approval of an extension: software and a decision; who decided is personal.
+        'organisation_extension_approvals.org_id',
+        'organisation_extension_approvals.client_id',
+        'organisation_extension_approvals.state',
+        'organisation_extension_approvals.decided_at',
         # The priority order of extensions, which settles their collisions.
         # Software; who set it is in `personal_columns.py`.
         'extension_priority.extension_id',

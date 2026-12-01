@@ -297,20 +297,22 @@ ACTIVITIES: tuple[Activity, ...] = (
         purpose=(
             'Decide which services and apps may obtain tokens from this '
             'deployment, and record which super admin approved or revoked '
-            'each one. A registration describes software — its name, where '
+            'each one, and which organisation admin approved or revoked a '
+            'service for their organisation. A registration describes software — its name, where '
             'it is reached, its public key — and the one column naming a '
             'person is who made the decision. The extension a service ships '
             'is held beside its registration and holds no personal data; '
             'see *Tables that hold no personal data* below.'
         ),
         subjects=(
-            'The super admin who approved or revoked a registration, or set '
-            'the priority order of extensions that decides which of two '
+            'The super admin who approved or revoked a registration, the '
+            'organisation admin who approved or revoked it for their '
+            'organisation, or set the priority order of extensions that decides which of two '
             'colliding extensions has a contested part of igni.'
         ),
-        tables=('registered_clients', 'extension_priority'),
+        tables=('registered_clients', 'organisation_extension_approvals', 'extension_priority'),
         retention=(
-            'Until the registration is removed. Deleting the account that '
+            'Until the registration is removed, or its organisation deleted. Deleting the account that '
             'decided sets the column to NULL rather than removing the '
             'registration, and leaves the priority order standing, set by '
             'nobody in particular. The address shown with either is read '

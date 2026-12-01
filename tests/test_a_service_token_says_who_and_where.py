@@ -78,7 +78,7 @@ async def world(db):
     other = await create_user(db, email='someone@globex.com')
     globex = await create_org(db, owner_user_id=str(other.user_id), slug='globex', display_name='Globex')
     service = RegisteredService()
-    await service.approve()
+    await service.approve(in_orgs=(str(org.id), str(globex.id)))
     return {
         'org': str(org.id),
         'globex': str(globex.id),

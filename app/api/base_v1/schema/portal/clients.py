@@ -77,6 +77,8 @@ class ClientSummary(BaseModel):
     extension: ExtensionSummary | None = None
     #: A newer version that asks for more, waiting for a super admin.
     held_version: str | None = None
+    approved_organisations: int = 0
+    """How many organisations approve it for themselves."""
 
     @classmethod
     def of(cls, reviewed: ReviewedClient) -> ClientSummary:
@@ -93,6 +95,7 @@ class ClientSummary(BaseModel):
             decided_at=client.decided_at,
             extension=ExtensionSummary.of(reviewed.extension) if reviewed.extension is not None else None,
             held_version=reviewed.held.version if reviewed.held is not None else None,
+            approved_organisations=reviewed.approved_organisations,
         )
 
 

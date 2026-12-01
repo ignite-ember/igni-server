@@ -76,6 +76,8 @@ async def admin(db):
 async def _registered(name: str, host: str, *, state: str = 'approved') -> RegisteredService:
     service = RegisteredService(name=name, base_url=f'https://{host}')
     await service.approve(state=state)
+    # Each organisation there approved it, as an upgraded deployment has it.
+    await service.approve_everywhere()
     return service
 
 

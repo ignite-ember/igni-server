@@ -28,6 +28,7 @@ from app.security.service_caller import ServiceCaller
 from app.services.cloud.vm_caps import VmCaps
 from app.services.cloud.vm_profile_request_records import EXTENSION, SERVICE, VmProfileRequestRecords
 from app.services.cloud.vm_profiles import VmProfiles
+from app.services.identity.organisation_extension_gate import OrganisationExtensionGate
 
 logger = logging.getLogger(__name__)
 
@@ -42,11 +43,13 @@ class ExtensionVmRequests:
         extensions: ServiceExtensionDB | None = None,
         profiles_db: VmProfilesDB | None = None,
         caps: VmCaps | None = None,
+        gate: OrganisationExtensionGate | None = None,
     ) -> None:
         self._db = db or VmProfileRequestsDB()
         self._extensions = extensions or ServiceExtensionDB()
         self._profiles_db = profiles_db or VmProfilesDB()
         self._caps = caps or VmCaps()
+        self._gate = gate or OrganisationExtensionGate(extensions=self._extensions)
 
     @staticmethod
     def manifest_vm(extension: ServiceExtension) -> VmProfileRequestSettings | None:
@@ -82,12 +85,12 @@ class ExtensionVmRequests:
         """Bring the organisation's extension requests in line with what the distributed extensions ask.
 
         Answers each asking extension's name, by id. An extension that
-        asks for nothing any more — its service gone, or a version without
-        `vm` — has its request forgotten; a profile an approval made stays
+        asks for nothing any more — its service gone or not approved here, or
+        a version without `vm` — has its request forgotten; a profile an approval made stays
         the organisation's.
         """
         names: dict[str, str] = {}
-        for extension, _client in await self._extensions.distributed():
+        for extension, _client in await self._gate.distributed_in(org_id):
             settings = self.manifest_vm(extension)
             if settings is None:
                 continue

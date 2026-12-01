@@ -48,13 +48,13 @@ class AccountDeletionDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
             leaving = (await session.execute(select(User).where(User.user_id == user_id))).scalars().first()
             await roster.refuse_losing_last(leaving)
             if delete_org_ids:
+                # Owed before the approvals go, in this transaction: see `OrganizationDB.delete`.
+                await OrganisationDeletionNoticeDB.owe(session, delete_org_ids, now=datetime.now(timezone.utc))
                 # Memberships first: `organizations` has no cascade to
                 # them, which is why `OrganizationDB.delete` deletes
                 # both in that order too.
                 await session.execute(OrgMembership.__table__.delete().where(OrgMembership.org_id.in_(delete_org_ids)))
                 await session.execute(Organization.__table__.delete().where(Organization.id.in_(delete_org_ids)))
-                # Every service owed the news, in this transaction: see `OrganizationDB.delete`.
-                await OrganisationDeletionNoticeDB.owe(session, delete_org_ids, now=datetime.now(timezone.utc))
             if leave_org_ids:
                 await session.execute(
                     OrgMembership.__table__.delete().where(

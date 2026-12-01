@@ -29,6 +29,10 @@ implements one in another language.
    extension (§8) and logs its key's thumbprint.
 3. A super admin opens *Services* in the portal, compares the thumbprint,
    reads what the extension would put on people's machines, and approves.
+   That makes it **available** on the server.
+4. Each organisation's admin approves it for their organisation (§8.4).
+   Only then does it act there: tokens, the directory, notifications, its
+   extension on people's machines.
 
 Nothing else is configured anywhere — no secret, no client id, no key.
 
@@ -128,7 +132,9 @@ client_assertion=<JWT signed with the registered key:
                   jti unique, exp at most 300 s ahead>
 ```
 
-Each `jti` is accepted once. **Every token names one organisation.**
+Each `jti` is accepted once. **Every token names one organisation.** A
+service gets one only for an organisation that approved it (§8.4):
+otherwise `400 {"error": "invalid_target"}`.
 
 A client that cannot authenticate gets `401 {"error": "invalid_client",
 "error_description": ...}`. When the reason is the registration's state,
@@ -167,6 +173,9 @@ answers the same.
 The token exchange needs no registration of the audience: the session is
 the credential, and whoever holds it can already act as that person
 everywhere. Naming a URL only says which service will accept the result.
+The one exception is a **registered service's URL**: the exchange is
+refused (`invalid_target`) unless that service is approved for the server
+and by the token's organisation (§8.4).
 
 Access tokens live **ten minutes**. That is how revocation reaches a
 service: it never asks igni whether somebody is still allowed, it holds a
@@ -241,12 +250,17 @@ where the person's session is:
 3. The service's backend posts the code, the verifier and its client
    assertion to the token endpoint. Codes are single-use and live 60 s.
 
-No consent screen: a super admin approved the client for the install.
+No consent screen: a super admin approved the client for the install and
+the organisation's admin for the organisation. Step 2 offers only the
+person's organisations that approved it; a code for any other is refused
+(403), and a code or a refresh token is not redeemed once the organisation
+has revoked its approval (`invalid_grant`).
 
 ## 6. igni calling a service: erasure and subject access
 
 An organisation admin's GDPR request fans out to every approved service
-with a `base_url`, with a token igni signs for that service
+with a `base_url` that the organisation approved at some time — still
+approved, or revoked since (it may hold data from before) — with a token igni signs for that service
 (`token_use` = `igni`, `aud` = its URL, `org` = the organisation):
 
 | Call | Must |
@@ -293,7 +307,8 @@ Deletion must not depend on every service being up at that moment, so it
 goes through an outbox in the shared plane, `organisation_deletion_notices`:
 
 - **Written with the deletion.** The transaction that removes the
-  organisation writes one row per approved service. A deletion that
+  organisation writes one row per approved service the organisation
+  approved at some time (§8.4), before its approvals go with it. A deletion that
   commits is one every service will hear about; one that rolls back tells
   nobody anything.
 - **Delivered by a round** that runs in every replica every 30 s, and at
@@ -336,7 +351,10 @@ they were here; an organisation that wants its leavers named deactivates
 them rather than removing them.
 
 
-A revoked client's service token is refused at once, not after it expires.
+A revoked client's service token is refused at once, not after it expires —
+and so is one for an organisation that has revoked its approval (§8.4):
+`401 {"detail": "This organisation has not approved this client"}`. The
+approval is read on every call, as the client's state is.
 
 ## 8. The extension a service ships
 
@@ -643,14 +661,15 @@ the service uploads the ones igni does not hold before the bundle.
 
 ### 8.3 Who gets an extension: per group, off by default
 
-A super admin approving a service is **trust**. Whether anybody *uses* its
-extension is the org admin's, per group, and it is **off** until they
-switch it on — a newly approved service reaches nobody.
+A super admin approving a service, and the organisation approving it (§8.4),
+is **trust**. Whether anybody *uses* its extension is the org admin's, per
+group, and it is **off** until they switch it on — a newly approved service
+reaches nobody.
 
 | Call (org admin) | Does |
 |---|---|
-| `GET /v1/portal/groups/{group_id}/extensions` | `{"extensions": [{extension_id, name, description, service_url, enabled}]}` — every approved extension, with this group's switch |
-| `PUT /v1/portal/groups/{group_id}/extensions/{extension_id}` | `{"enabled": true \| false}` → 204. Only an approved service's extension can be switched on (404 otherwise); switching on what is on, or off what is off, changes nothing |
+| `GET /v1/portal/groups/{group_id}/extensions` | `{"extensions": [{extension_id, name, description, service_url, enabled}]}` — every extension the organisation approved, with this group's switch |
+| `PUT /v1/portal/groups/{group_id}/extensions/{extension_id}` | `{"enabled": true \| false}` → 204. Only an extension the organisation approved can be switched on (404 otherwise); switching on what is on, or off what is off, changes nothing |
 
 The Default group can have extensions too: it is read-only as the copy of
 what igni ships, but whether its people get an extension is not part of
@@ -670,6 +689,51 @@ lasts 30 days and a person moves groups. `GET /v1/extensions` answers
 with the group read at the time, and that is what a machine installs by.
 One group, not a list: `org_group_members` holds one row per person
 (`uq_org_group_members_user_one_group`).
+
+### 8.4 Each organisation approves it for itself
+
+The super admin's approval makes a service **available**: it is the
+server's trust in its key and its extension, and the super admin keeps
+the thumbprint check, held updates (§8), the priority order and revocation
+for the whole server. Each organisation then **approves** it for itself,
+and only an organisation that has approved it is one it acts in. A new
+organisation starts with none approved; the portal invites its admin to
+look.
+
+| Call (an admin of the organisation, or a super admin for any) | Does |
+|---|---|
+| `GET /v1/portal/orgs/{org_id}/extensions` | `{org_id, awaiting, extensions: [{client_id, name, service_url, extension, service_grants, approved, decided_at}]}` — every service approved for the server; `awaiting` counts those not approved here |
+| `POST /v1/portal/orgs/{org_id}/extensions/{client_id}/approve` | the entry, `approved: true`. 404 for a service not approved for the server |
+| `POST /v1/portal/orgs/{org_id}/extensions/{client_id}/revoke` | the entry, `approved: false`; revoking what was never approved writes nothing |
+
+Each decision is audited in the organisation's own trail, with the
+service, its extension and the organisation. An admin of another
+organisation gets 403. `GET /v1/portal/clients` shows each service's
+`approved_organisations`.
+
+**What an organisation's approval governs**, each checked on every request,
+so a revocation is felt at once:
+
+| Path | Without the organisation's approval |
+|---|---|
+| `client_credentials` naming it (§3) | `400 invalid_target` |
+| any route a service token for it reaches — the directory, notifications, events, items, attachments, the VM profile, revocations (§7, §10, §15, §21) | `401`, tokens issued before the revocation included |
+| `GET /v1/organisations/served`, `GET /v1/revocations?scope=served` | the organisation is not served |
+| the portal's `/authorize`, the code and refresh grants (§5) | not offered; 403; `invalid_grant` |
+| the token exchange for its URL — a person's session, an app's or a space's token (§3, §9) | `400 invalid_target` |
+| `GET /v1/extensions`, the bundle and assets (§8) | not listed, not in `priority`, 404 — whatever its groups or apps have switched on, which is kept for when it is approved again |
+| the group and app extension tabs (§8.3, §11) | not offered; switching it on is a 404 |
+| an extension's VM profile request (§12.3) | not asked there |
+| erasure, export and an organisation's deletion (§6) | still told if the organisation approved it once: it may hold data; never told if it never did |
+
+The server's decision still wins: a service the super admin revoked acts
+nowhere, whatever organisations approved, and a held update reaches no
+machine until the super admin approves it.
+
+**Upgrading.** Migration `0035` approves every service approved for the
+server at that moment in every organisation that exists at that moment, so
+nothing an organisation uses stops. Pending and revoked services, and
+organisations created afterwards, start with nothing approved.
 
 ## 9. An extension's token for its service
 
@@ -2127,7 +2191,8 @@ GET /v1/revocations?scope=served&since=<cursor>&wait=25           (any of its to
   (any of its service tokens, or — at start-up, before it knows an
   organisation to name — one with `scope=revocations` and no
   organisation, §3) → `{"organisations": [{"org_id", "name"}]}`
-  — every organisation with its extension on for a group or an app — so
+  — every organisation that approved it (§8.4) with its extension on for a
+  group or an app — so
   its SDK follows them from the start. `scope=served` gives all of their
   revocations (and those for every organisation) on one cursor and one
   long poll.

@@ -1,4 +1,4 @@
-"""The organisations a service serves: where its extension is switched on (`docs/service-identity.md` §21).
+"""The organisations a service serves: where they approved it and its extension is switched on (§21).
 
 So a service's SDK can follow every one of them from the start — their
 revocations above all — rather than learning of each at its first token.
@@ -12,6 +12,7 @@ from app.db.sql.group_extensions import GroupExtensionsDB
 from app.db.sql.organizations import OrganizationDB
 from app.db.sql.service_extensions import ServiceExtensionDB
 from app.db.sql.tenant_registry import TenantRegistryDB
+from app.services.identity.organisation_extension_gate import OrganisationExtensionGate
 
 
 class Served:
@@ -19,12 +20,15 @@ class Served:
         self._tenants = tenants or TenantRegistryDB()
 
     async def org_ids(self, client_id: str) -> list[str]:
-        """Each organisation with the service's extension on for a group or an app."""
+        """Each organisation that approved the service and has its extension on for a group or an app."""
         extension = await ServiceExtensionDB().of(client_id)
         if extension is None:
             return []
+        approving = await OrganisationExtensionGate().org_ids(client_id)
         served = []
         for org_id in await self._tenants.active_org_ids():
+            if org_id not in approving:
+                continue
             if extension.extension_id in await GroupExtensionsDB().groups_enabling(org_id) or (
                 extension.extension_id in await AppExtensionsDB().apps_enabling(org_id)
             ):

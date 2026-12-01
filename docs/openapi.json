@@ -1862,6 +1862,11 @@
       },
       "ClientDetail": {
         "properties": {
+          "approved_organisations": {
+            "default": 0,
+            "title": "Approved Organisations",
+            "type": "integer"
+          },
           "base_url": {
             "title": "Base Url",
             "type": "string"
@@ -2016,6 +2021,11 @@
       },
       "ClientSummary": {
         "properties": {
+          "approved_organisations": {
+            "default": 0,
+            "title": "Approved Organisations",
+            "type": "integer"
+          },
           "base_url": {
             "title": "Base Url",
             "type": "string"
@@ -8037,6 +8047,89 @@
           "name"
         ],
         "title": "OrganisationChoice",
+        "type": "object"
+      },
+      "OrganisationExtension": {
+        "description": "One service approved for the server, with this organisation's decision.",
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "extension": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtensionSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "service_grants": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Service Grants",
+            "type": "array"
+          },
+          "service_url": {
+            "title": "Service Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_id",
+          "name",
+          "service_url",
+          "approved"
+        ],
+        "title": "OrganisationExtension",
+        "type": "object"
+      },
+      "OrganisationExtensionList": {
+        "properties": {
+          "awaiting": {
+            "default": 0,
+            "title": "Awaiting",
+            "type": "integer"
+          },
+          "extensions": {
+            "items": {
+              "$ref": "#/components/schemas/OrganisationExtension"
+            },
+            "title": "Extensions",
+            "type": "array"
+          },
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id"
+        ],
+        "title": "OrganisationExtensionList",
         "type": "object"
       },
       "OrganisationMembershipRow": {
@@ -22565,6 +22658,168 @@
         "summary": "Download",
         "tags": [
           "Portal - Retention"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/extensions": {
+      "get": {
+        "description": "Every extension approved for the server, each with whether this organisation approved it.",
+        "operationId": "list_organisation_extensions_v1_portal_orgs__org_id__extensions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganisationExtensionList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Organisation Extensions",
+        "tags": [
+          "Portal - Registered clients"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/extensions/{client_id}/approve": {
+      "post": {
+        "description": "Let the extension act in this organisation; its groups may then switch it on.",
+        "operationId": "approve_organisation_extension_v1_portal_orgs__org_id__extensions__client_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganisationExtension"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Approve Organisation Extension",
+        "tags": [
+          "Portal - Registered clients"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/extensions/{client_id}/revoke": {
+      "post": {
+        "description": "Stop the extension acting in this organisation at once; its tokens for it are refused.",
+        "operationId": "revoke_organisation_extension_v1_portal_orgs__org_id__extensions__client_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganisationExtension"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Revoke Organisation Extension",
+        "tags": [
+          "Portal - Registered clients"
         ]
       }
     },
