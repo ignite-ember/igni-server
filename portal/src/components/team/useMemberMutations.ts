@@ -2,7 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import client from '../../api/client'
 import type { FeedbackVariant } from '../../hooks/useTransientFeedback'
-import type { TeamMember, TeamMemberStatus, TeamRole } from '../../types'
+import { refusalOf } from '../../api/refusal'
+import type { MemberPasswordReset, TeamMember, TeamMemberStatus, TeamRole } from '../../types'
 
 interface RoleChange {
   userId: string
@@ -62,6 +63,13 @@ export function useMemberMutations(report: (variant: FeedbackVariant, message: s
     onError: () => report('critical', 'Failed to sign that member out. Please try again.'),
   })
 
+  // The temporary password is in this one response; `onIssued` shows it.
+  const resetMutation = useMutation({
+    mutationFn: (userId: string) =>
+      client.post<MemberPasswordReset>(`/portal/team/${userId}/reset-password`).then((r) => r.data),
+    onError: (err) => report('critical', refusalOf(err, 'Failed to reset the password. Please try again.')),
+  })
+
   const removeMutation = useMutation({
     mutationFn: (userId: string) => client.delete(`/portal/team/${userId}`),
     onSuccess: () => {
@@ -76,6 +84,8 @@ export function useMemberMutations(report: (variant: FeedbackVariant, message: s
     toggleStatus: (member: TeamMember) =>
       statusMutation.mutate({ userId: member.id, status: toggledStatus(member.status) }),
     revokeSessions: (member: TeamMember, onSettled: () => void) => revokeMutation.mutate(member.id, { onSettled }),
+    resetPassword: (member: TeamMember, onIssued: (password: string) => void, onSettled: () => void) =>
+      resetMutation.mutate(member.id, { onSuccess: (reset) => onIssued(reset.temporary_password), onSettled }),
     remove: (member: TeamMember) => removeMutation.mutate(member.id),
   }
 }

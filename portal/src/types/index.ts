@@ -275,6 +275,13 @@ export interface UserMe {
 }
 
 /** POST /v1/cli/token. The page forwards only `handoff_code`; the CLI redeems it. */
+/** A session from /sign-in, /sign-in-with-code or /change-password. */
+export interface SignInResponse {
+  access_token: string
+  /** The account holds an admin-issued password: every route but /change-password refuses until it is replaced. */
+  password_change_required?: boolean
+}
+
 export interface CLITokenResponse {
   access_token: string
   handoff_code: string
@@ -608,6 +615,19 @@ export interface InvitedMember extends TeamMember {
 export interface TeamMemberList {
   members: TeamMember[]
   total: number
+}
+
+/** The answer to POST /portal/team/accounts: the temporary password is in this response and nowhere else. */
+export interface CreatedAccount extends TeamMember {
+  temporary_password: string
+  invitation_converted: boolean
+}
+
+/** The answer to POST /portal/team/{id}/reset-password: shown once, and every session they held has ended. */
+export interface MemberPasswordReset {
+  user_id: string
+  temporary_password: string
+  tokens_valid_after: string
 }
 
 // ─── Groups ─────────────────────────────────────────────────────────

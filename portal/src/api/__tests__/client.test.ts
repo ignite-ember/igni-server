@@ -292,3 +292,48 @@ describe('401 handling is scoped to the session', () => {
     expect(localStorage.getItem('igni_token')).toBe('a-real-session')
   })
 })
+
+describe('a password an admin issued is replaced before anything else', () => {
+  const refusal = { detail: { code: 'password_change_required', message: 'Choose a new password before you continue.' } }
+
+  beforeEach(() => {
+    localStorage.setItem('igni_token', 'temporary-session')
+    ;(stubLocation as { search: string }).search = ''
+  })
+
+  test('the refusal sends the person to choose one, keeping where they were and the session', async () => {
+    ;(stubLocation as { pathname: string }).pathname = '/cli-auth'
+    ;(stubLocation as { search: string }).search = '?port=51234'
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json(refusal, { status: 403 })))
+
+    try {
+      await expect(client.get('/portal/me')).rejects.toThrow()
+    } finally {
+      ;(stubLocation as { search: string }).search = ''
+    }
+
+    expect(hrefHistory).toEqual([`/choose-password?returnTo=${encodeURIComponent('/cli-auth?port=51234')}`])
+    expect(localStorage.getItem('igni_token')).toBe('temporary-session')
+  })
+
+  test('not again from the choose-password page itself', async () => {
+    ;(stubLocation as { pathname: string }).pathname = '/choose-password'
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json(refusal, { status: 403 })))
+
+    await expect(client.get('/portal/me')).rejects.toThrow()
+
+    expect(hrefHistory).toEqual([])
+  })
+
+  test('any other 403 is left to the page that asked', async () => {
+    ;(stubLocation as { pathname: string }).pathname = '/team'
+    server.use(
+      http.get('/v1/portal/team', () => HttpResponse.json({ detail: 'Admin access required' }, { status: 403 })),
+    )
+
+    await expect(client.get('/portal/team')).rejects.toThrow()
+
+    expect(hrefHistory).toEqual([])
+    expect(localStorage.getItem('igni_token')).toBe('temporary-session')
+  })
+})
