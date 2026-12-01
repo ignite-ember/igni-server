@@ -222,4 +222,107 @@ describe('VmCommandsPage', () => {
 
     expect(await screen.findByText('Nothing has run yet')).toBeInTheDocument()
   })
+
+  test('the command is a script: Enter is a new line, ⌘/Ctrl+Enter runs it, line breaks and all', async () => {
+    serve()
+    const sent: unknown[] = []
+    server.use(
+      http.post('/v1/vm/commands', async ({ request }) => {
+        sent.push(await request.json())
+        return HttpResponse.json(FINISHED, { status: 202 })
+      }),
+    )
+    renderWithProviders(<VmCommandsPage />)
+    const box = await screen.findByRole('textbox', { name: 'Command' })
+    expect(box.tagName).toBe('TEXTAREA')
+    expect(box).toHaveAttribute('rows', '1')
+
+    await userEvent.type(box, 'set -e{Enter}apt-get update')
+    expect(sent).toEqual([])
+    expect(box).toHaveAttribute('rows', '2')
+    expect(screen.queryByTestId('command-gutter')).not.toBeInTheDocument()
+
+    await userEvent.type(box, '{Enter}apt-get install -y jq{Enter}jq --version')
+    expect(box).toHaveAttribute('rows', '4')
+    expect(screen.getByTestId('command-gutter')).toHaveTextContent('1234')
+
+    await userEvent.keyboard('{Control>}{Enter}{/Control}')
+    await expect.poll(() => sent).toEqual([
+      { producer: { kind: 'person', id: 'demo-user-001' }, command: 'set -e\napt-get update\napt-get install -y jq\njq --version' },
+    ])
+    expect(screen.getByText(/to run · Enter is a new line/)).toBeInTheDocument()
+  })
+
+  test('⌘+Enter runs it too', async () => {
+    serve()
+    let sent: unknown = null
+    server.use(
+      http.post('/v1/vm/commands', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json(FINISHED, { status: 202 })
+      }),
+    )
+    renderWithProviders(<VmCommandsPage />)
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Command' }), 'uptime')
+    await userEvent.keyboard('{Meta>}{Enter}{/Meta}')
+    await expect.poll(() => sent).toEqual({ producer: { kind: 'person', id: 'demo-user-001' }, command: 'uptime' })
+  })
+
+  test('it grows to sixteen lines, then scrolls', async () => {
+    serve()
+    renderWithProviders(<VmCommandsPage />)
+    const box = await screen.findByRole('textbox', { name: 'Command' })
+    await userEvent.click(box)
+    await userEvent.paste(Array.from({ length: 30 }, (_, i) => `echo ${i}`).join('\n'))
+    expect(box).toHaveAttribute('rows', '16')
+  })
+
+  test('the limit: a counter near 16 KB, and a longer command is refused before sending', async () => {
+    serve()
+    const sent: unknown[] = []
+    server.use(
+      http.post('/v1/vm/commands', async ({ request }) => {
+        sent.push(await request.json())
+        return HttpResponse.json(FINISHED, { status: 202 })
+      }),
+    )
+    renderWithProviders(<VmCommandsPage />)
+    const box = await screen.findByRole('textbox', { name: 'Command' })
+    expect(screen.getByText(/Runs as root with \/bin\/sh in each workspace · up to 16 KB/)).toBeInTheDocument()
+    expect(screen.queryByText(/\/ 16,384/)).not.toBeInTheDocument()
+
+    await userEvent.click(box)
+    await userEvent.paste('x'.repeat(15360))
+    expect(screen.getByText(/15,360 \/ 16,384/)).toBeInTheDocument()
+
+    await userEvent.paste('x'.repeat(1025))
+    expect(screen.getByText(/16,385 \/ 16,384/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Run' }))
+    expect(await screen.findByText(/longer than 16 KB, the most the server takes/)).toBeInTheDocument()
+    expect(sent).toEqual([])
+  })
+
+  test('a long command in the history shows its first three lines until opened', async () => {
+    serve()
+    const script = 'set -e\napt-get update\napt-get install -y jq\njq --version\necho done'
+    server.use(http.get('/v1/vm/commands', () => HttpResponse.json({ commands: [{ ...FINISHED, command: script }] })))
+    renderWithProviders(<VmCommandsPage />)
+
+    const feed = await screen.findByLabelText('Commands')
+    const shown = await within(feed).findByText(/set -e/)
+    expect(shown.textContent).toBe('set -e\napt-get update\napt-get install -y jq')
+    await userEvent.click(within(feed).getByRole('button', { name: 'Show all 5 lines' }))
+    expect(within(feed).getByText(/set -e/).textContent).toBe(script)
+    await userEvent.click(within(feed).getByRole('button', { name: 'Show less' }))
+    expect(within(feed).getByText(/set -e/).textContent).toBe('set -e\napt-get update\napt-get install -y jq')
+  })
+
+  test('a short command has no Show all', async () => {
+    serve()
+    server.use(http.get('/v1/vm/commands', () => HttpResponse.json({ commands: [{ ...FINISHED, command: 'a\nb\nc' }] })))
+    renderWithProviders(<VmCommandsPage />)
+    const feed = await screen.findByLabelText('Commands')
+    expect((await within(feed).findByText(/^a/)).textContent).toBe('a\nb\nc')
+    expect(within(feed).queryByRole('button', { name: /Show all/ })).not.toBeInTheDocument()
+  })
 })

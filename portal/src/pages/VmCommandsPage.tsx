@@ -15,6 +15,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
+import { CommandEditor, CommandLimit } from '../components/commands/CommandEditor'
+import { MAX_COMMAND, PREVIEW_LINES, previewOf } from '../components/commands/commandText'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { JobScopeKind, OrgAppList, OrgGroupList, TeamMemberList, UserMe, VmCommandRecord, VmJobRecord, VmProfilesOverview } from '../types'
 import { Banner } from '../ui/Banner'
@@ -26,7 +28,7 @@ import { Feed, type FeedItem } from '../ui/Feed'
 import { Field } from '../ui/Field'
 import { HeaderTabs } from '../ui/HeaderTabs'
 import { Icon } from '../ui/Icon'
-import { Select, TextInput } from '../ui/inputs'
+import { Select } from '../ui/inputs'
 import { PageEmpty } from '../ui/PageEmpty'
 import { PageShell, type PageFrame } from '../ui/PageShell'
 import { StatusChip } from '../ui/StatusChip'
@@ -45,6 +47,25 @@ const SCOPE_WORD: Record<JobScopeKind, string> = {
   profile: 'Profile',
   org: 'The whole organisation',
   platform: 'Every organisation',
+}
+
+/** ⌘ on a Mac, Ctrl elsewhere. */
+const RUN_KEY = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ Enter' : 'Ctrl+Enter'
+
+/** A command in the history with its line breaks; a long one shows its first lines until opened. */
+function CommandText({ command, full }: { command: string; full: boolean }) {
+  return <span className="command-text">{previewOf(command, full).text}</span>
+}
+
+/** "Show all 7 lines" beside a long command's meta, and back. */
+function ShowAll({ command, full, onToggle }: { command: string; full: boolean; onToggle: () => void }) {
+  const { hidden } = previewOf(command, false)
+  if (hidden === 0) return null
+  return (
+    <button type="button" className="link-button" aria-expanded={full} onClick={onToggle}>
+      {full ? 'Show less' : `Show all ${hidden + PREVIEW_LINES} lines`}
+    </button>
+  )
 }
 
 /** A command's outcome as a chip: a dot and a word. */
@@ -72,6 +93,15 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
   // The page's own tab is in `?tab=`; this split of the history is local.
   const [history, setHistory] = useState<'commands' | 'jobs'>('commands')
   const [open, setOpen] = useState<string | null>(null)
+  // Long commands in the history, opened to all their lines.
+  const [shownInFull, setShownInFull] = useState<ReadonlySet<string>>(new Set())
+  const toggleFull = (id: string) =>
+    setShownInFull((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
 
   const me = useQuery({
     queryKey: ['me'],
@@ -170,6 +200,8 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
 
   function submit() {
     if (!command.trim()) return setProblem('Type the command to run.')
+    if (command.length > MAX_COMMAND)
+      return setProblem("This is longer than 16 KB, the most the server takes. Shorten it, or put it in a profile's setup script.")
     if (where === 'one' && !target) return setProblem('Choose whose workspace.')
     if (where === 'many' && (scopeKind === 'group' || scopeKind === 'profile') && !scopeId)
       return setProblem(scopeKind === 'group' ? 'Choose the group.' : 'Choose the profile.')
@@ -190,7 +222,7 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
     id: r.command_id,
     at: r.created_at,
     badge: <Icon name="terminal" size={14} />,
-    title: <span className="mono">{r.command}</span>,
+    title: <CommandText command={r.command} full={shownInFull.has(r.command_id)} />,
     body: (
       <>
         {nameOf(r.producer)}
@@ -204,6 +236,7 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
       <span key="t" title={formatExact(r.created_at)}>
         {formatRelative(r.created_at)}
       </span>,
+      <ShowAll key="all" command={r.command} full={shownInFull.has(r.command_id)} onToggle={() => toggleFull(r.command_id)} />,
     ],
     detail: (
       <div className="form-stack" style={{ marginTop: 'var(--space-4)' }}>
@@ -227,7 +260,7 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
     id: j.job_id,
     at: j.created_at,
     badge: <Icon name="stack" size={14} />,
-    title: <span className="mono">{j.command}</span>,
+    title: <CommandText command={j.command} full={shownInFull.has(j.job_id)} />,
     body: (
       <>
         {SCOPE_WORD[j.scope.kind]}
@@ -239,6 +272,7 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
     meta: [
       j.cancelled_at ? <StatusChip key="s" status="off">cancelled</StatusChip> : <StatusChip key="s" status="live">open</StatusChip>,
       `${j.handed_out} handed out · ${j.finished} finished`,
+      <ShowAll key="all" command={j.command} full={shownInFull.has(j.job_id)} onToggle={() => toggleFull(j.job_id)} />,
       !j.cancelled_at && (
         <Button key="c" size="sm" variant="ghost" onClick={() => cancelJob.mutate(j.job_id)} aria-label={`Cancel ${j.command}`}>
           Cancel
@@ -332,13 +366,16 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
           <p className="help-line" data-testid="when-line">
             {where === 'many' ? 'Nobody is woken: each workspace runs it the next time it wakes.' : 'Runs now, waking the workspace if it is asleep.'}
           </p>
-          <Field label="Command" error={problem}>
-            <TextInput mono value={command} onChange={(e) => setCommand(e.target.value)} placeholder="apt-get install -y jq" />
+          <Field label="Command" error={problem} hint={<CommandLimit value={command} />}>
+            <CommandEditor value={command} onChange={setCommand} onRun={submit} placeholder="apt-get install -y jq" />
           </Field>
-          <div>
+          <div className="command-actions">
             <Button type="submit" variant="primary" busy={run.isPending || queue.isPending}>
               {where === 'many' ? 'Queue' : 'Run'}
             </Button>
+            <span className="command-hint">
+              <kbd>{RUN_KEY}</kbd> to {where === 'many' ? 'queue' : 'run'} · Enter is a new line
+            </span>
           </div>
         </form>
       </DetailSection>
