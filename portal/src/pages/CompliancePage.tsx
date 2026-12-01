@@ -8,7 +8,7 @@
  * member.
  */
 
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 
 import { AccessReviewTab } from '../components/compliance/AccessReviewTab'
 import { AuditTrailTab } from '../components/compliance/AuditTrailTab'
@@ -16,7 +16,7 @@ import { ErasureTab } from '../components/compliance/ErasureTab'
 import { SubjectAccessTab } from '../components/compliance/SubjectAccessTab'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { PageShell } from '../ui/PageShell'
-import { Tabs } from '../ui/Tabs'
+import { HeaderTabs } from '../ui/HeaderTabs'
 import { ErasuresPage } from './ErasuresPage'
 
 function DataRequests() {
@@ -47,20 +47,22 @@ function complianceTabOf(search: string, hash: string): Tab['id'] {
 }
 
 export function CompliancePage() {
-  useDocumentTitle('Compliance', 'Who did what, who has access, a person’s data, and how long it is kept.')
+  useDocumentTitle('Activity & compliance', 'Who did what, who has access, a person’s data, and how long it is kept.')
   const location = useLocation()
+  const navigate = useNavigate()
   const current = complianceTabOf(location.search, location.hash)
   const tab = TABS.find((t) => t.id === current)!
 
   return (
     <PageShell
-      title="Compliance"
+      title="Activity & compliance"
       subtitle="What auditors and GDPR requests ask for: who did what, who has access, a person's data, and how long it's kept."
-      below={
-        <Tabs
-          label="Compliance sections"
-          current={current}
-          items={TABS.map((t) => ({ id: t.id, label: t.label, to: `/compliance?tab=${t.id}` }))}
+      tabs={
+        <HeaderTabs
+          label="Activity & compliance"
+          value={current}
+          onChange={(id) => navigate(id === 'activity' ? '/compliance' : `/compliance?tab=${id}`, { replace: true })}
+          tabs={TABS.map((t) => ({ value: t.id, label: t.label }))}
         />
       }
     >

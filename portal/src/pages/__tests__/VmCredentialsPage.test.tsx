@@ -86,7 +86,7 @@ describe('VmCredentialsPage', () => {
 
     renderWithProviders(<VmCredentialsPage />)
 
-    expect(await screen.findByText('No VM credentials')).toBeInTheDocument()
+    expect(await screen.findByText('No background access yet')).toBeInTheDocument()
     expect(screen.getByText(/This is normal until someone uses scheduled tasks/)).toBeInTheDocument()
   })
 })

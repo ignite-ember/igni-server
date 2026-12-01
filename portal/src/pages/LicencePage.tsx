@@ -1,50 +1,36 @@
 /**
- * The server's licence: whose it is, where each paid extension stands (as
- * cards with a licence chip and the expiry as meta), and installing a new one.
+ * The Licence tab of Extensions: whose licence this is, and installing a
+ * new one. Where each paid extension stands is the licence chip on its
+ * card under Installed or Available.
  *
  * Ignite Ember protects its paid modules with a signed licence file, a
  * contract and traceability, not DRM. igni server does not enforce the
- * licence — each module verifies the same file itself — so this page
+ * licence — each module verifies the same file itself — so this tab
  * reports and installs; it decides nothing (docs/licence-file.md).
  *
- * ## Super admins only, and so is the nav entry
+ * `GET` and `PUT /portal/licence` are `require_super_admin`, as is the
+ * Extensions page around it.
  *
- * `GET` and `PUT /portal/licence` are `require_super_admin`. The entry
- * sits in the sidebar's Deployment group with Organisations and Super
- * admins, shown only to a super admin, for the reason the Compliance
- * entry is hidden from a member: a link that 403s is the flaw F103 found.
- *
- * ## Installing
- *
- * Choose the `.json` file Ignite Ember sent, or paste it. Choosing a file
- * puts its contents in the box, so what is about to be sent is on the
- * screen. igni server verifies it against the keys built into this
- * release before writing anything, and the two refusals are shown in
- * words an admin can act on: a `422` says why the file is not a licence
- * this release accepts, and a `409` says the file is good but the licence
- * is a mounted Secret, which is where it has to go instead.
+ * Installing: choose the `.json` file Ignite Ember sent, or paste it. igni
+ * server verifies it against the keys built into this release before
+ * writing anything, and the two refusals are shown in words an admin can
+ * act on: a `422` says why the file is not a licence this release accepts,
+ * and a `409` says the file is good but the licence is a mounted Secret,
+ * which is where it has to go instead.
  */
 
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
-import { LicenceChip } from '../components/extensions/LicenceChip'
-import { licenceDay, licenceMeta, MODULE_DESCRIPTIONS, MODULE_NAMES } from '../components/extensions/modules'
-import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import type { LicenceKind, LicenceModuleStatus, LicenceOverview, UserMe } from '../types'
+import { licenceDay } from '../components/extensions/modules'
+import type { LicenceKind, LicenceOverview } from '../types'
 import { Banner } from '../ui/Banner'
 import { Button } from '../ui/Button'
-import { Card } from '../ui/Card'
-import { CardGrid } from '../ui/CardGrid'
 import { DetailSection } from '../ui/DetailSection'
 import { DropZone } from '../ui/DropZone'
-import { Icon } from '../ui/Icon'
 import { Textarea } from '../ui/inputs'
-import { PageEmpty } from '../ui/PageEmpty'
-import { PageShell } from '../ui/PageShell'
 
 const KIND_NAMES: Record<LicenceKind, string> = {
   commercial: 'Commercial',
@@ -130,20 +116,6 @@ function Licensee({ overview }: { overview: LicenceOverview }) {
       <dt>File</dt>
       <dd className="mono">{overview.path}</dd>
     </dl>
-  )
-}
-
-function ModuleCard({ status }: { status: LicenceModuleStatus }) {
-  return (
-    <Card
-      variant="catalog"
-      name={MODULE_NAMES[status.module]}
-      tile={<Icon name="puzzle" />}
-      description={MODULE_DESCRIPTIONS[status.module] ?? undefined}
-      problem={status.state === 'grace' || status.state === 'read_only' ? status.message : undefined}
-      chips={<LicenceChip status={status} />}
-      meta={licenceMeta(status)}
-    />
   )
 }
 
@@ -237,50 +209,22 @@ function Install() {
   )
 }
 
-export function LicencePage() {
-  useDocumentTitle('Licence')
-  const me = useQuery({
-    queryKey: ['me'],
-    queryFn: () => client.get<UserMe>('/portal/me').then((r) => r.data),
-    staleTime: 5 * 60 * 1000,
-  })
+/** The Licence tab of Extensions: whose licence this is, and installing a new one. Each extension's licence state is on its card. */
+export function LicenceTab() {
   const overview = useQuery({
     queryKey: ['licence'],
     queryFn: () => client.get<LicenceOverview>('/portal/licence').then((r) => r.data),
-    enabled: me.data?.is_super_admin === true,
   })
 
-  if (me.data && me.data.is_super_admin !== true) {
-    return (
-      <PageShell title="Licence" serverScope>
-        <PageEmpty icon="lock" title="Super admins only" hint="This page is for the people who run this igni server." />
-      </PageShell>
-    )
-  }
-
   return (
-    <PageShell
-      title="Licence"
-      serverScope
-      subtitle="Your licence turns on paid extensions. igni is made by Ignite Ember; they send you the licence file."
-    >
+    <>
       {overview.isError && <Banner title="Could not load the licence">{refusalOf(overview.error)}</Banner>}
       {overview.data && (
-        <>
-          <DetailSection title="Your licence">
-            <Licensee overview={overview.data} />
-          </DetailSection>
-          <CardGrid label="Paid extensions">
-            {overview.data.modules.map((status) => (
-              <ModuleCard key={status.module} status={status} />
-            ))}
-          </CardGrid>
-          <p className="help-line">
-            Whether each one has connected is on <Link className="text-link" to="/services">Extensions</Link>.
-          </p>
-        </>
+        <DetailSection title="Your licence">
+          <Licensee overview={overview.data} />
+        </DetailSection>
       )}
       <Install />
-    </PageShell>
+    </>
   )
 }

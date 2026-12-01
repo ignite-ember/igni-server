@@ -40,8 +40,9 @@ import { StatusChip } from '../ui/StatusChip'
 import { useSavedFlash } from '../ui/useSavedFlash'
 import { useTabParam } from '../ui/useTabParam'
 import '../components/extensions/extensions.css'
+import { LicenceTab } from './LicencePage'
 
-const TABS = ['installed', 'available'] as const
+const TABS = ['installed', 'available', 'licence'] as const
 
 /** Waiting first; newest first within each state. */
 function inOrder(clients: RegisteredClient[]): RegisteredClient[] {
@@ -270,7 +271,11 @@ export function ServicesPage() {
     <PageShell
       title="Extensions"
       serverScope
-      subtitle="Extensions such as Fleet and CodeIndex connect to this server when they start. Approve only the ones you started yourself."
+      subtitle={
+        tab === 'licence'
+          ? 'Your licence turns on paid extensions. igni is made by Ignite Ember; they send you the licence file.'
+          : 'Extensions such as Fleet and CodeIndex connect to this server when they start. Approve only the ones you started yourself.'
+      }
       tabs={
         <HeaderTabs
           label="Which extensions"
@@ -279,10 +284,11 @@ export function ServicesPage() {
           tabs={[
             { value: 'installed', label: 'Installed', count: clients.isSuccess ? registrations.length : undefined },
             { value: 'available', label: 'Available', count: licence.isSuccess && clients.isSuccess ? available.length : undefined },
+            { value: 'licence', label: 'Licence' },
           ]}
         />
       }
-      tools={(registrations.length > 0 || available.length > 0) && <SearchTool value={query} onChange={setQuery} placeholder="Search extensions" />}
+      tools={tab !== 'licence' && (registrations.length > 0 || available.length > 0) && <SearchTool value={query} onChange={setQuery} placeholder="Search extensions" />}
     >
       {decide.isError && <Banner title="Not changed">{refusalOf(decide.error)}</Banner>}
 
@@ -353,11 +359,13 @@ export function ServicesPage() {
           {licence.isSuccess && (
             <p className="help-line">
               Start one with this server&apos;s address and it appears under Installed for your approval. A paid extension
-              connects without a licence but stays off. <Link className="text-link" to="/licence">Licence</Link>
+              connects without a licence but stays off. <Link className="text-link" to="/services?tab=licence">Install a licence</Link>
             </p>
           )}
         </>
       )}
+
+      {tab === 'licence' && <LicenceTab />}
 
       {dialog}
     </PageShell>

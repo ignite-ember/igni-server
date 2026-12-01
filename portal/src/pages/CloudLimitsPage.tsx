@@ -15,7 +15,7 @@ import type { PlatformVmCaps, UserMe } from '../types'
 import { DetailSection } from '../ui/DetailSection'
 import { TextInput } from '../ui/inputs'
 import { PageEmpty } from '../ui/PageEmpty'
-import { PageShell } from '../ui/PageShell'
+import { PageShell, type PageFrame } from '../ui/PageShell'
 import { SettingRow } from '../ui/SettingRow'
 import { useSavedFlash } from '../ui/useSavedFlash'
 
@@ -185,8 +185,9 @@ function WorkspaceLimits({ caps }: { caps: PlatformVmCaps }) {
   )
 }
 
-export function CloudLimitsPage() {
-  useDocumentTitle('Server limits')
+/** The Server limits tab of Models & limits. */
+export function CloudLimitsPage({ frame }: { frame?: PageFrame }) {
+  useDocumentTitle(frame?.title ?? 'Server limits')
   const me = useQuery({
     queryKey: ['me'],
     queryFn: () => client.get<UserMe>('/portal/me').then((r) => r.data),
@@ -200,7 +201,7 @@ export function CloudLimitsPage() {
   })
 
   return (
-    <PageShell title="Server limits" subtitle="The ceilings every organisation on this server works within." serverScope narrow>
+    <PageShell title={frame?.title ?? 'Server limits'} tabs={frame?.tabs} subtitle="The ceilings every organisation on this server works within." serverScope>
       {me.data && !isSuperAdmin ? (
         <PageEmpty title="Super admins only" hint="These limits belong to the whole server." />
       ) : (

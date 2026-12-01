@@ -184,7 +184,7 @@ describe('VmCommandsPage', () => {
     expect(sent).toBe(false)
   })
 
-  test('batch jobs are a tab, kept in ?tab=, with cancel', async () => {
+  test('batch jobs are a split of the history, with cancel', async () => {
     serve()
     let cancelled = ''
     server.use(
@@ -193,7 +193,8 @@ describe('VmCommandsPage', () => {
       ),
       http.post('/v1/vm/jobs/:id/cancel', ({ params }) => { cancelled = String(params.id); return HttpResponse.json({}) }),
     )
-    renderWithProviders(<VmCommandsPage />, { route: '/vm-commands?tab=jobs' })
+    renderWithProviders(<VmCommandsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: /^Batch jobs/ }))
 
     const feed = await screen.findByLabelText('Batch jobs')
     expect(await within(feed).findByText('Group: Legal · asked by You')).toBeInTheDocument()

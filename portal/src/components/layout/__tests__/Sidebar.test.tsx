@@ -47,12 +47,12 @@ describe('who sees which rows', () => {
     renderWithProviders(<Sidebar />)
     await screen.findByText('Demo Org')
     await waitFor(async () =>
-      expect(await navLabels()).toEqual(['Home', 'Team', 'Groups', 'Models', 'Run commands', 'Background access', 'API keys']),
+      expect(await navLabels()).toEqual(['Home', 'Team', 'Groups', 'Models', 'Cloud workspaces']),
     )
     expect(screen.queryByText('Server')).not.toBeInTheDocument()
   })
 
-  test('an org admin also gets Apps, Agent limits, Profiles and Compliance, but no Server section', async () => {
+  test('an org admin also gets Apps and Activity & compliance, but no Server section', async () => {
     server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('admin'))))
     renderWithProviders(<Sidebar />)
     await screen.findByText('Demo Org')
@@ -63,15 +63,11 @@ describe('who sees which rows', () => {
         'Groups',
         'Models',
         'Apps',
-        'Agent limits',
-        'Profiles',
-        'Run commands',
-        'Background access',
-        'API keys',
-        'Compliance',
+        'Cloud workspaces',
+        'Activity & compliance',
       ]),
     )
-    expect(screen.queryByRole('link', { name: 'Licence' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Server')).not.toBeInTheDocument()
   })
 
   test('a super admin gets the Server section, captioned "all organisations"', async () => {
@@ -82,11 +78,12 @@ describe('who sees which rows', () => {
     expect(screen.getByRole('link', { name: 'Organisations' })).toHaveAttribute('href', '/organisations')
     expect(screen.getByRole('link', { name: 'Super admins' })).toHaveAttribute('href', '/super-admins')
     expect(screen.getByRole('link', { name: 'Extensions' })).toHaveAttribute('href', '/services')
-    expect(screen.getByRole('link', { name: 'Model connections' })).toHaveAttribute('href', '/inference')
-    expect(screen.getByRole('link', { name: 'Server limits' })).toHaveAttribute('href', '/cloud-limits')
-    expect(screen.getByRole('link', { name: 'Licence' })).toHaveAttribute('href', '/licence')
+    expect(screen.getByRole('link', { name: 'Models & limits' })).toHaveAttribute('href', '/inference')
+    // Licence folds into Extensions, Server limits into Models & limits.
+    expect(screen.queryByRole('link', { name: 'Licence' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Server limits' })).not.toBeInTheDocument()
     // A super admin who is a member of the org still does not get its admin rows.
-    expect(screen.queryByRole('link', { name: 'Compliance' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Activity & compliance' })).not.toBeInTheDocument()
   })
 
   test('the rules hold as data too', () => {
@@ -106,10 +103,10 @@ describe('who sees which rows', () => {
 })
 
 describe('the current row', () => {
-  test('the open page is marked, and an old address lights its new row', async () => {
+  test('the open page is marked, whatever its tab', async () => {
     server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('admin'))))
-    renderWithProviders(<Sidebar />, { route: '/run-limits' })
-    expect(await screen.findByRole('link', { name: 'Agent limits' })).toHaveAttribute('aria-current', 'page')
+    renderWithProviders(<Sidebar />, { route: '/cloud-workspaces?tab=access' })
+    expect(await screen.findByRole('link', { name: 'Cloud workspaces' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current')
   })
 

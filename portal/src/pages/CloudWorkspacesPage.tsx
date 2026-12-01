@@ -1,0 +1,61 @@
+/**
+ * Cloud workspaces: one page, three tabs. Profiles (an admin's) set each
+ * workspace's size; Commands run something on them; Background access is
+ * what lets them work while nobody is signed in. A member sees the last two,
+ * for their own workspace.
+ */
+
+import { useQuery } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
+
+import client from '../api/client'
+import { useMe } from '../hooks/useMe'
+import type { VmCredential, VmProfilesOverview } from '../types'
+import { HeaderTabs, type HeaderTab } from '../ui/HeaderTabs'
+import { PageLoading, PageShell } from '../ui/PageShell'
+import { useTabParam } from '../ui/useTabParam'
+import { VmCommandsPage } from './VmCommandsPage'
+import { VmCredentialsPage } from './VmCredentialsPage'
+import { VmProfilesPage } from './VmProfilesPage'
+
+const CLOUD_TABS = ['profiles', 'commands', 'access'] as const
+type CloudTab = (typeof CLOUD_TABS)[number]
+
+export function CloudWorkspacesPage() {
+  const me = useMe()
+  const [params] = useSearchParams()
+  const isAdmin = me.data?.role === 'admin' || me.data?.is_super_admin === true
+  const orgId = params.get('org') ?? me.data?.org_id ?? ''
+  const [tab, setTab] = useTabParam<CloudTab>(isAdmin ? CLOUD_TABS : ['commands', 'access'], isAdmin ? 'profiles' : 'commands')
+
+  const profiles = useQuery({
+    queryKey: ['vm-profiles', orgId],
+    queryFn: () => client.get<VmProfilesOverview>(`/portal/orgs/${orgId}/vm-profiles`).then((r) => r.data),
+    enabled: isAdmin && !!orgId,
+  })
+  const access = useQuery({
+    queryKey: ['vm-credentials'],
+    queryFn: () => client.get<{ credentials: VmCredential[] }>('/portal/vm-credentials').then((r) => r.data.credentials),
+  })
+
+  const items: HeaderTab<CloudTab>[] = [
+    ...(isAdmin ? [{ value: 'profiles' as const, label: 'Profiles', count: profiles.data?.profiles.length }] : []),
+    { value: 'commands', label: 'Commands' },
+    { value: 'access', label: 'Background access', count: access.data?.length },
+  ]
+  const frame = {
+    title: 'Cloud workspaces',
+    tabs: <HeaderTabs label="Cloud workspaces" value={tab} onChange={setTab} tabs={items} />,
+  }
+
+  if (!me.data) {
+    return (
+      <PageShell title={frame.title}>
+        <PageLoading />
+      </PageShell>
+    )
+  }
+  if (tab === 'profiles') return <VmProfilesPage frame={frame} />
+  if (tab === 'access') return <VmCredentialsPage frame={frame} />
+  return <VmCommandsPage frame={frame} />
+}

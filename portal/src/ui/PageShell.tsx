@@ -8,6 +8,12 @@ export interface Crumb {
   to?: string
 }
 
+/** One tab of a page with header tabs: the page's title and tabs, worn by the tab's own frame. */
+export interface PageFrame {
+  title: string
+  tabs: ReactNode
+}
+
 interface PageShellProps {
   title: ReactNode
   /** One plain sentence saying what the page is for. */

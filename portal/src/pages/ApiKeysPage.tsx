@@ -26,9 +26,8 @@ import { Field } from '../ui/Field'
 import { Icon } from '../ui/Icon'
 import { Select, TextInput } from '../ui/inputs'
 import { PageEmpty } from '../ui/PageEmpty'
-import { PageShell } from '../ui/PageShell'
+import { PageShell, type PageFrame } from '../ui/PageShell'
 import { Card } from '../ui/Card'
-import { HeaderTabs } from '../ui/HeaderTabs'
 import { CardGrid } from '../ui/CardGrid'
 import { useToast } from '../ui/useToast'
 
@@ -139,15 +138,15 @@ function Expiry({ apiKey }: { apiKey: ApiKey }) {
   return <Chip tone={expiresSoon(apiKey.expires_at) ? 'attention' : 'neutral'}>{text}</Chip>
 }
 
-export function ApiKeysPage() {
-  useDocumentTitle('API keys')
+/** The API keys tabs of Your account: your own keys, or (for an admin) everyone's. */
+export function ApiKeysPage({ frame, whose = 'mine' }: { frame?: PageFrame; whose?: 'mine' | 'everyone' }) {
+  useDocumentTitle(frame?.title ?? 'API keys')
   const queryClient = useQueryClient()
   const toast = useToast()
   const createRef = useRef<HTMLButtonElement>(null)
   const [creating, setCreating] = useState(false)
   const [created, setCreated] = useState<CreatedApiKey | null>(null)
   const [revoking, setRevoking] = useState<ApiKey | null>(null)
-  const [whose, setWhose] = useState<'mine' | 'everyone'>('mine')
 
   const me = useQuery({
     queryKey: ['me'],
@@ -180,44 +179,38 @@ export function ApiKeysPage() {
   }
 
   const all = keys.data ?? []
-  const showWhose = isAdmin && all.some((k) => k.user_id !== me.data?.user_id)
-  const list = showWhose && whose === 'mine' ? all.filter((k) => k.user_id === me.data?.user_id) : all
+  const everyone = whose === 'everyone' && isAdmin
+  const list = everyone ? all : all.filter((k) => k.user_id === me.data?.user_id)
 
   const keyCard = (k: ApiKey) => (
     <Card
       key={k.key_id}
       name={k.name}
       tile={<Icon name="key" />}
-      description={showWhose && whose === 'everyone' ? `Owner: ${ownerOf(k)}` : undefined}
+      description={everyone ? `Owner: ${ownerOf(k)}` : undefined}
       actions={
         <Button variant="icon" size="sm" label={`Revoke the key “${k.name}”`} icon={<Icon name="trash" />} onClick={() => setRevoking(k)} />
       }
       chips={<Expiry apiKey={k} />}
-      meta={[`Created ${formatDay(k.created_at)}`, k.last_used_at ? `Used ${formatRelative(k.last_used_at)}` : 'Never used']}
+      meta={[`Created ${formatDay(k.created_at)}`, k.last_used_at ? `Used ${formatRelative(k.last_used_at)}` : 'Not used yet']}
     />
   )
 
   return (
     <PageShell
-      title="API keys"
-      subtitle="Give a script or a CI job your access, without your password."
-      tabs={
-        showWhose && (
-          <HeaderTabs
-            label="Whose keys"
-            value={whose}
-            onChange={setWhose}
-            tabs={[
-              { value: 'mine', label: 'Mine', count: all.filter((k) => k.user_id === me.data?.user_id).length },
-              { value: 'everyone', label: 'Everyone', count: all.length },
-            ]}
-          />
-        )
+      title={frame?.title ?? 'API keys'}
+      tabs={frame?.tabs}
+      subtitle={
+        everyone
+          ? 'Every key in the organisation, with its owner. Revoke one that should no longer work.'
+          : 'Give a script or a CI job your access, without your password.'
       }
       actions={
-        <Button ref={createRef} variant="primary" icon={<Icon name="plus" />} onClick={() => setCreating(true)}>
-          Create key
-        </Button>
+        !everyone && (
+          <Button ref={createRef} variant="primary" icon={<Icon name="plus" />} onClick={() => setCreating(true)}>
+            Create key
+          </Button>
+        )
       }
     >
       <Callout>
@@ -231,8 +224,12 @@ export function ApiKeysPage() {
       {list.length === 0 && !keys.isLoading ? (
         <PageEmpty
           icon="key"
-          title="No API keys"
-          hint="Create one for a script, a CI job or anything else that should act as you."
+          title={everyone ? 'Nobody has an API key' : 'No API keys'}
+          hint={
+            everyone
+              ? 'Keys people in the organisation create appear here.'
+              : 'Create one for a script, a CI job or anything else that should act as you.'
+          }
         />
       ) : (
         <CardGrid label="API keys">{list.map(keyCard)}</CardGrid>

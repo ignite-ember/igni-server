@@ -27,7 +27,7 @@ import { DetailSection } from '../ui/DetailSection'
 import { Icon } from '../ui/Icon'
 import { Select } from '../ui/inputs'
 import { PageEmpty } from '../ui/PageEmpty'
-import { PageShell } from '../ui/PageShell'
+import { PageShell, type PageFrame } from '../ui/PageShell'
 import { SettingRow } from '../ui/SettingRow'
 import { useSavedFlash } from '../ui/useSavedFlash'
 import { useToast } from '../ui/useToast'
@@ -158,8 +158,8 @@ function AssignmentRow({
   )
 }
 
-export function VmProfilesPage() {
-  useDocumentTitle('Cloud workspace profiles')
+export function VmProfilesPage({ frame }: { frame?: PageFrame }) {
+  useDocumentTitle(frame?.title ?? 'Cloud workspace profiles')
   const queryClient = useQueryClient()
   const toast = useToast()
   const [params] = useSearchParams()
@@ -216,7 +216,7 @@ export function VmProfilesPage() {
 
   if (overview.isError) {
     return (
-      <PageShell title="Cloud workspace profiles">
+      <PageShell title={frame?.title ?? 'Cloud workspace profiles'} tabs={frame?.tabs}>
         <PageEmpty icon="lock" title="Organisation admins only" hint={refusalOf(overview.error, 'This page is not available to you.')} />
       </PageShell>
     )
@@ -228,7 +228,8 @@ export function VmProfilesPage() {
 
   return (
     <PageShell
-      title="Cloud workspace profiles"
+      title={frame?.title ?? 'Cloud workspace profiles'}
+      tabs={frame?.tabs}
       subtitle="Each person's assistant works in its own isolated cloud workspace. A profile sets its size and whether it can reach the internet."
       actions={
         <Button variant="primary" icon={<Icon name="plus" />} onClick={() => setEditing('new')} disabled={!data}>

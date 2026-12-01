@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
@@ -59,19 +59,31 @@ describe('CompliancePage tabs', () => {
     renderAt('?tab=data-requests')
 
     await waitFor(() => expect(screen.getByText(/cannot be undone/i)).toBeTruthy())
-    expect(screen.getByRole('link', { name: 'Data requests' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('link', { name: 'Activity' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('button', { name: 'Data requests' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Activity' })).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('names the four sections as links, with one h1', async () => {
+  it('names the four sections as header tabs under one h1 that matches the nav', async () => {
     vi.spyOn(client, 'get').mockResolvedValue({ data: EMPTY_AUDIT } as never)
 
     renderAt()
 
+    const tabs = screen.getByRole('group', { name: 'Activity & compliance' })
     for (const name of ['Activity', 'Who has access', 'Data requests', 'Retention']) {
-      expect(screen.getByRole('link', { name })).toHaveAttribute('href', expect.stringContaining('/compliance?tab='))
+      expect(within(tabs).getByRole('button', { name })).toBeInTheDocument()
     }
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Activity & compliance')
+  })
+
+  it('choosing a tab keeps it in ?tab=', async () => {
+    vi.spyOn(client, 'get').mockResolvedValue({ data: EMPTY_AUDIT } as never)
+
+    renderAt()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Data requests' }))
+    await waitFor(() => expect(screen.getByText(/cannot be undone/i)).toBeTruthy())
+    expect(screen.getByRole('button', { name: 'Data requests' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('the Retention tab lists what is scheduled for deletion, inside the page', async () => {

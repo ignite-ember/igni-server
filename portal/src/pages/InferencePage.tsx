@@ -26,7 +26,7 @@ import { Button } from '../ui/Button'
 import { CardGrid } from '../ui/CardGrid'
 import { Icon } from '../ui/Icon'
 import { PageEmpty } from '../ui/PageEmpty'
-import { PageLoading, PageShell } from '../ui/PageShell'
+import { PageLoading, PageShell, type PageFrame } from '../ui/PageShell'
 import { useToast } from '../ui/useToast'
 import { countOf } from '../utils/plural'
 
@@ -35,8 +35,9 @@ const REFRESH_MS = 10_000
 
 const fetchStatus = () => client.get<InferenceStatus>('/portal/inference').then((r) => r.data)
 
-export function InferencePage() {
-  useDocumentTitle('Model connections')
+/** The Model connections tab of Models & limits. */
+export function InferencePage({ frame }: { frame?: PageFrame }) {
+  useDocumentTitle(frame?.title ?? 'Model connections')
   const queryClient = useQueryClient()
   const toast = useToast()
   const [adding, setAdding] = useState(false)
@@ -81,7 +82,8 @@ export function InferencePage() {
 
   return (
     <PageShell
-      title="Model connections"
+      title={frame?.title ?? 'Model connections'}
+      tabs={frame?.tabs}
       subtitle="Where igni sends requests. At least one connection must be working."
       serverScope
       tools={

@@ -28,14 +28,11 @@ import { HeaderTabs } from '../ui/HeaderTabs'
 import { Icon } from '../ui/Icon'
 import { Select, TextInput } from '../ui/inputs'
 import { PageEmpty } from '../ui/PageEmpty'
-import { PageShell } from '../ui/PageShell'
+import { PageShell, type PageFrame } from '../ui/PageShell'
 import { StatusChip } from '../ui/StatusChip'
-import { useTabParam } from '../ui/useTabParam'
 import { useToast } from '../ui/useToast'
 
 type Where = 'mine' | 'one' | 'many'
-
-const HISTORY_TABS = ['commands', 'jobs'] as const
 
 const ACTING_AS: Record<string, string> = {
   producer: 'in their own workspace',
@@ -60,8 +57,9 @@ function Outcome({ record }: { record: VmCommandRecord }) {
   return <StatusChip status="attention">{record.state.replace('_', ' ')}</StatusChip>
 }
 
-export function VmCommandsPage() {
-  useDocumentTitle('Run commands')
+/** The Commands tab of Cloud workspaces. */
+export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
+  useDocumentTitle(frame?.title ?? 'Run commands')
   const queryClient = useQueryClient()
   const toast = useToast()
   const [where, setWhere] = useState<Where>('mine')
@@ -71,7 +69,8 @@ export function VmCommandsPage() {
   const [command, setCommand] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
-  const [history, setHistory] = useTabParam(HISTORY_TABS, 'commands')
+  // The page's own tab is in `?tab=`; this split of the history is local.
+  const [history, setHistory] = useState<'commands' | 'jobs'>('commands')
   const [open, setOpen] = useState<string | null>(null)
 
   const me = useQuery({
@@ -250,7 +249,8 @@ export function VmCommandsPage() {
 
   return (
     <PageShell
-      title="Run commands"
+      title={frame?.title ?? 'Run commands'}
+      tabs={frame?.tabs}
       subtitle={
         isAdmin
           ? 'Run a fix or install on cloud workspaces with full admin (root) rights. To keep something installed, add it to a profile.'

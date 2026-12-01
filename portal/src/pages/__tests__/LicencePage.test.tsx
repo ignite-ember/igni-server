@@ -1,5 +1,5 @@
 /**
- * The licence page: whose licence it is and where each module stands,
+ * The Licence tab of Extensions: whose licence it is,
  * installing one from a file or a paste, and the server's two refusals —
  * not a licence this release accepts (422), and valid but a mounted
  * Secret (409) — shown so an admin knows what to do next.
@@ -11,7 +11,8 @@ import { screen, within } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { NO_LICENCE } from '../../test/handlers'
-import { LicencePage } from '../LicencePage'
+import { LicenceTab as LicencePage } from '../LicencePage'
+import { ServicesPage } from '../ServicesPage'
 
 const ME = {
   user_id: 'boss',
@@ -62,8 +63,8 @@ function day(value: string) {
   return new Date(value).toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' })
 }
 
-describe('LicencePage', () => {
-  test('says whose licence it is, and where each module stands', async () => {
+describe('Extensions › Licence', () => {
+  test('says whose licence it is', async () => {
     serve()
 
     renderWithProviders(<LicencePage />)
@@ -74,22 +75,8 @@ describe('LicencePage', () => {
     expect(within(licence).getByText('Commercial')).toBeInTheDocument()
     expect(within(licence).getByText(day('2026-10-29T00:00:00Z'))).toBeInTheDocument()
 
-    // Each paid extension is a card: a licence chip, the expiry and the band as meta.
-    const grid = screen.getByRole('list', { name: 'Paid extensions' })
-    expect(within(grid).getAllByRole('listitem')).toHaveLength(5)
-    const codeindex = within(grid).getByRole('listitem', { name: 'CodeIndex' })
-    expect(within(codeindex).getByText('Licensed')).toBeInTheDocument()
-    expect(within(codeindex).getByText(`Expires ${day(EXPIRES)}`)).toBeInTheDocument()
-    expect(within(codeindex).getByText('Up to 100 people')).toBeInTheDocument()
-    expect(within(codeindex).getByText('Search and index your git repositories.')).toBeInTheDocument()
-    const artifacts = within(grid).getByRole('listitem', { name: 'Artifacts' })
-    expect(within(artifacts).getByText('Grace period')).toBeInTheDocument()
-    // Not valid any more: the reason is said on the card.
-    expect(within(artifacts).getByText(GRACE)).toBeInTheDocument()
-    const fleet = within(grid).getByRole('listitem', { name: 'Fleet' })
-    expect(within(fleet).getByText('Not licensed')).toBeInTheDocument()
-    expect(within(fleet).queryByText(/^Expires/)).not.toBeInTheDocument()
-    expect(within(fleet).queryByText(/people/)).not.toBeInTheDocument()
+    // Each extension's licence state is the chip on its card under Installed / Available, not repeated here.
+    expect(screen.queryByRole('list', { name: 'Paid extensions' })).not.toBeInTheDocument()
   })
 
   test('says so when no licence is installed', async () => {
@@ -235,10 +222,10 @@ describe('LicencePage', () => {
     expect(asked).toBe(false)
   })
 
-  test('is not for anybody else', async () => {
+  test('is a tab of Extensions, and not for anybody but a super admin', async () => {
     server.use(http.get('/v1/portal/me', () => HttpResponse.json({ ...ME, is_super_admin: false })))
 
-    renderWithProviders(<LicencePage />)
+    renderWithProviders(<ServicesPage />, { route: '/services?tab=licence' })
 
     expect(await screen.findByText('Super admins only')).toBeInTheDocument()
   })

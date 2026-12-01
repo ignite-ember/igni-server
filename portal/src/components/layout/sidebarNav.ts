@@ -28,43 +28,19 @@ export interface NavSection {
 }
 
 export const NAV_SECTIONS: NavSection[] = [
-  { id: 'home', items: [{ label: 'Home', path: 'dashboard', icon: 'home' }] },
   {
-    id: 'people',
-    title: 'People',
+    id: 'org',
     items: [
+      { label: 'Home', path: 'dashboard', icon: 'home' },
       { label: 'Team', path: 'team', icon: 'person' },
       { label: 'Groups', path: 'groups', icon: 'stack' },
-    ],
-  },
-  {
-    id: 'ai',
-    title: 'AI',
-    items: [
       // Everyone sees whether the team's AI works; managing it is a server page.
       { label: 'Models', path: 'models', icon: 'sparkle' },
       { label: 'Apps', path: 'apps', icon: 'grid', adminOnly: true },
-      { label: 'Agent limits', path: 'agent-limits', icon: 'gauge', adminOnly: true },
-    ],
-  },
-  {
-    id: 'cloud',
-    title: 'Cloud workspaces',
-    items: [
-      { label: 'Profiles', path: 'vm-profiles', icon: 'box', adminOnly: true },
-      // A member runs commands on, and sees the access of, their own workspace.
-      { label: 'Run commands', path: 'vm-commands', icon: 'terminal' },
-      { label: 'Background access', path: 'vm-credentials', icon: 'clockSync' },
-    ],
-  },
-  {
-    id: 'security',
-    title: 'Security',
-    items: [
-      // Your access, handed to a program; an admin sees everybody's.
-      { label: 'API keys', path: 'api-keys', icon: 'key' },
+      // A member runs commands on, and sees the background access of, their own workspace.
+      { label: 'Cloud workspaces', path: 'cloud-workspaces', icon: 'box' },
       // Every endpoint behind it is `require_admin`: hidden for a member rather than shown and refused.
-      { label: 'Compliance', path: 'compliance', icon: 'scale', adminOnly: true },
+      { label: 'Activity & compliance', path: 'compliance', icon: 'scale', adminOnly: true },
     ],
   },
   {
@@ -76,9 +52,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: 'Organisations', path: 'organisations', icon: 'building' },
       { label: 'Super admins', path: 'super-admins', icon: 'crown' },
       { label: 'Extensions', path: 'services', icon: 'puzzle' },
-      { label: 'Model connections', path: 'inference', icon: 'plug' },
-      { label: 'Server limits', path: 'cloud-limits', icon: 'meter' },
-      { label: 'Licence', path: 'licence', icon: 'docCheck' },
+      { label: 'Models & limits', path: 'inference', icon: 'plug' },
     ],
   },
 ]

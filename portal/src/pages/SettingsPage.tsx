@@ -7,18 +7,21 @@ import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { useAuth } from '../auth/useAuth'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import type { UserMe } from '../types'
+import type { ApiKey, UserMe } from '../types'
 import { Banner } from '../ui/Banner'
 import { Button } from '../ui/Button'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { DetailSection } from '../ui/DetailSection'
 import { Icon } from '../ui/Icon'
 import { TextInput } from '../ui/inputs'
+import { HeaderTabs, type HeaderTab } from '../ui/HeaderTabs'
 import { PageLoading, PageShell } from '../ui/PageShell'
 import { SettingRow } from '../ui/SettingRow'
 import type { ThemePreference } from '../ui/themePreference'
 import { useSavedFlash } from '../ui/useSavedFlash'
+import { useTabParam } from '../ui/useTabParam'
 import { useThemePreference } from '../ui/useThemePreference'
+import { ApiKeysPage } from './ApiKeysPage'
 
 const PROVIDERS: Record<string, string> = { google: 'Google', oidc: 'your organisation’s single sign-on', scim: 'your organisation’s directory' }
 
@@ -169,15 +172,41 @@ export function SessionsSection() {
   )
 }
 
+const ACCOUNT_TABS = ['account', 'keys', 'everyone'] as const
+type AccountTab = (typeof ACCOUNT_TABS)[number]
+
+/** Your account: who you are and your sessions, your API keys, and (for an admin) everyone's keys. */
 export function SettingsPage() {
   useDocumentTitle('Your account')
   const meQuery = useQuery({
     queryKey: ['me'],
     queryFn: () => client.get<UserMe>('/portal/me').then((r) => r.data),
   })
+  const isAdmin = meQuery.data?.role === 'admin'
+  const [tab, setTab] = useTabParam<AccountTab>(isAdmin || !meQuery.data ? ACCOUNT_TABS : ['account', 'keys'], 'account')
+  const keys = useQuery({
+    queryKey: ['api-keys'],
+    queryFn: () => client.get<{ keys: ApiKey[] }>('/portal/api-keys').then((r) => r.data.keys),
+    enabled: !!meQuery.data,
+  })
+  const all = keys.data ?? []
+  const mine = all.filter((k) => k.user_id === meQuery.data?.user_id).length
+  const items: HeaderTab<AccountTab>[] = [
+    { value: 'account', label: 'Account' },
+    { value: 'keys', label: 'API keys', count: keys.data ? mine : undefined },
+    ...(isAdmin ? [{ value: 'everyone' as const, label: "Everyone's keys", count: keys.data ? all.length : undefined }] : []),
+  ]
+  const frame = { title: 'Your account', tabs: meQuery.data && <HeaderTabs label="Your account" value={tab} onChange={setTab} tabs={items} /> }
+
+  if (meQuery.data && tab === 'keys') return <ApiKeysPage frame={frame} />
+  if (meQuery.data && tab === 'everyone') return <ApiKeysPage frame={frame} whose="everyone" />
 
   return (
-    <PageShell title="Your account" subtitle="Your name, how you sign in, how the portal looks, and your sessions. Changes save as you make them." narrow>
+    <PageShell
+      title={frame.title}
+      tabs={frame.tabs}
+      subtitle="Your name, how you sign in, how the portal looks, and your sessions. Changes save as you make them."
+    >
       {meQuery.isLoading && <PageLoading />}
       {!meQuery.isLoading && !meQuery.data && <Banner title="Failed to load profile" />}
       {meQuery.data && (

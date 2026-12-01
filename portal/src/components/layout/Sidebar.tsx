@@ -9,12 +9,6 @@ import { Licensee } from './Licensee'
 import { OrgMenu } from './OrgMenu'
 import { visibleSections } from './sidebarNav'
 
-/** Paths that light up a nav row besides its own (aliases and sub-pages). */
-const ALSO_CURRENT: Record<string, string[]> = {
-  'agent-limits': ['/run-limits'],
-  compliance: ['/erasures'],
-}
-
 /**
  * The sidebar: org switcher on top, the sections, the account at the foot.
  *
@@ -48,10 +42,8 @@ export function Sidebar() {
             <ul className="sidebar-list" aria-labelledby={section.title ? `nav-${section.id}` : undefined}>
               {section.items.map((item) => {
                 const href = `/${item.path}`
-                const current =
-                  pathname === href ||
-                  pathname.startsWith(`${href}/`) ||
-                  (ALSO_CURRENT[item.path] ?? []).some((p) => pathname.startsWith(p))
+                // Old addresses redirect to their page, so a row lights up for its own path and sub-pages.
+                const current = pathname === href || pathname.startsWith(`${href}/`)
                 return (
                   <li key={item.path}>
                     <Link to={href} className="nav-row" aria-current={current ? 'page' : undefined}>

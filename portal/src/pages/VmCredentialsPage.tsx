@@ -13,7 +13,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { formatDay, formatRelative } from '../ui/dates'
 import { Icon } from '../ui/Icon'
 import { PageEmpty } from '../ui/PageEmpty'
-import { PageShell } from '../ui/PageShell'
+import { PageShell, type PageFrame } from '../ui/PageShell'
 import { useToast } from '../ui/useToast'
 
 /**
@@ -22,8 +22,8 @@ import { useToast } from '../ui/useToast'
  * tokens until the person signs in again or an admin re-issues the app's.
  * Yours, or — for an org admin — the organisation's people's and apps'.
  */
-export function VmCredentialsPage() {
-  useDocumentTitle('Background access')
+export function VmCredentialsPage({ frame }: { frame?: PageFrame }) {
+  useDocumentTitle(frame?.title ?? 'Background access')
   const queryClient = useQueryClient()
   const toast = useToast()
   const [revoking, setRevoking] = useState<VmCredential | null>(null)
@@ -71,7 +71,8 @@ export function VmCredentialsPage() {
 
   return (
     <PageShell
-      title="Background access"
+      title={frame?.title ?? 'Background access'}
+      tabs={frame?.tabs}
       subtitle={
         isAdmin
           ? 'Lets an assistant keep working while nobody is signed in, for example for scheduled tasks. Unused access ends after 90 days, and you can revoke it at any time.'
@@ -82,7 +83,7 @@ export function VmCredentialsPage() {
 
       {list.length === 0 && !credentials.isLoading ? (
         <PageEmpty
-          title="No VM credentials"
+          title="No background access yet"
           hint="Nothing here yet. This is normal until someone uses scheduled tasks or an app runs in the cloud: a person's cloud workspace gets access when they sign in through the cloud, an app's when an admin turns on the cloud for it."
         />
       ) : (

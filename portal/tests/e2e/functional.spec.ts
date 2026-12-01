@@ -307,7 +307,7 @@ test.describe('VM profile requests', () => {
       const before = await (await page.request.get(`/v1/apps/${appId}/vm-profile`, { headers: app })).json()
       expect(before.packages.npm).toEqual([])
 
-      await page.goto('/vm-profiles')
+      await page.goto('/cloud-workspaces?tab=profiles')
       await expect(page.getByLabel(`Setup script of App ${name}`)).toHaveText('true')
       // Approving asks first, saying what runs with admin rights.
       await page.getByRole('button', { name: `Approve App ${name}` }).click()

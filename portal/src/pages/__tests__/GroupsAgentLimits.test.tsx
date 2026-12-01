@@ -1,6 +1,7 @@
 /**
- * Turn limits: an org admin's own limits on an agent's turn, under the
- * platform's caps, which the page shows as the ceiling.
+ * Agent limits, the admin's tab of Groups: the organisation's own limits on
+ * an agent's turn, under the platform's caps, which the tab shows as the
+ * ceiling. They reach every member's sessions in their group's pack.
  */
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
@@ -8,7 +9,7 @@ import userEvent from '@testing-library/user-event'
 import { screen } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
-import { RunLimitsPage } from '../RunLimitsPage'
+import { GroupsPage } from '../GroupsPage'
 
 const DEFAULTS = { max_tool_calls: 40, max_turn_seconds: 300, max_turn_tokens: 0, detect_loops: true }
 const UNSET = { max_tool_calls: null, max_turn_seconds: null, max_turn_tokens: null, detect_loops: null }
@@ -28,7 +29,7 @@ function quota(extra: Record<string, unknown> = {}) {
   return { ...UNSET, org_id: 'o1', caps: CAPS, effective: CAPS.effective, updated_by: null, updated_at: null, ...extra }
 }
 
-describe('RunLimitsPage', () => {
+describe('Groups › Agent limits', () => {
   test("each limit is a row that saves on its own, inheriting the rest, with the server's ceiling said", async () => {
     const sent: unknown[] = []
     server.use(
@@ -40,7 +41,7 @@ describe('RunLimitsPage', () => {
       }),
     )
 
-    renderWithProviders(<RunLimitsPage />)
+    renderWithProviders(<GroupsPage />, { route: '/groups?tab=limits' })
 
     expect(await screen.findByText(/The server allows at most: 40 tool calls, 300 s, 50000 tokens/)).toBeInTheDocument()
     expect(screen.getByText('0 means no limit. Default: 50000 (the server).')).toBeInTheDocument()
@@ -66,7 +67,7 @@ describe('RunLimitsPage', () => {
         return HttpResponse.json(quota())
       }),
     )
-    renderWithProviders(<RunLimitsPage />)
+    renderWithProviders(<GroupsPage />, { route: '/groups?tab=limits' })
     const steps = await screen.findByRole('spinbutton', { name: 'Max steps per answer' })
     await userEvent.click(steps)
     await userEvent.tab()
@@ -85,7 +86,7 @@ describe('RunLimitsPage', () => {
       ),
     )
 
-    renderWithProviders(<RunLimitsPage />)
+    renderWithProviders(<GroupsPage />, { route: '/groups?tab=limits' })
     await userEvent.type(await screen.findByRole('spinbutton', { name: 'Max steps per answer' }), '99')
     await userEvent.tab()
 
@@ -93,11 +94,13 @@ describe('RunLimitsPage', () => {
     expect(screen.queryByText('Saved')).not.toBeInTheDocument()
   })
 
-  test('is not for a member', async () => {
+  test('is not a tab for a member', async () => {
     server.use(http.get('/v1/portal/me', () => HttpResponse.json({ ...ADMIN, role: 'member' })))
 
-    renderWithProviders(<RunLimitsPage />)
+    renderWithProviders(<GroupsPage />, { route: '/groups?tab=limits' })
 
-    expect(await screen.findByText('Organisation admins only')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Your groups/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Agent limits' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('spinbutton', { name: 'Max steps per answer' })).not.toBeInTheDocument()
   })
 })

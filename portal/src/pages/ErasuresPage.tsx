@@ -14,7 +14,6 @@ import { useSearchParams } from 'react-router-dom'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
-import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { Erasure, ErasureList, UserMe } from '../types'
 import { Banner } from '../ui/Banner'
 import { Button } from '../ui/Button'
@@ -135,7 +134,6 @@ type Pending =
   | { kind: 'delete'; row: Erasure }
 
 export function ErasuresPage() {
-  useDocumentTitle('Compliance')
   const queryClient = useQueryClient()
   const toast = useToast()
   const [params] = useSearchParams()

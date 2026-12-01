@@ -8,6 +8,7 @@ import { screen, within } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { ApiKeysPage } from '../ApiKeysPage'
+import { SettingsPage } from '../SettingsPage'
 import type { ApiKey, CreatedApiKey } from '../../types'
 
 const NIGHTLY: ApiKey = {
@@ -136,7 +137,7 @@ describe('ApiKeysPage', () => {
     expect(chip.closest('.hero-chip--attention')).not.toBeNull()
   })
 
-  test("an admin sees Mine by default and can show everyone's, with the owner", async () => {
+  test("Your account: an admin's API keys tab shows their own, and Everyone's keys shows all with the owner", async () => {
     server.use(
       http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
       http.get('/v1/portal/team', () =>
@@ -145,24 +146,28 @@ describe('ApiKeysPage', () => {
       http.get('/v1/portal/api-keys', () => HttpResponse.json({ keys: [NIGHTLY, { ...NIGHTLY, key_id: 'k9', name: "Bo's bot", user_id: 'u2' }] })),
     )
 
-    renderWithProviders(<ApiKeysPage />)
-    expect(await screen.findByRole('button', { name: /^Mine/ })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: /^Everyone/ })).toHaveTextContent('2')
-    expect(screen.getByText('Nightly review')).toBeInTheDocument()
+    renderWithProviders(<SettingsPage />, { route: '/settings?tab=keys' })
+    expect(await screen.findByRole('button', { name: /^API keys/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByRole('button', { name: /^Everyone's keys/ })).toHaveTextContent('2')
+    expect(await screen.findByText('Nightly review')).toBeInTheDocument()
     expect(screen.queryByText("Bo's bot")).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /^Everyone/ }))
-    expect(screen.getByText("Bo's bot")).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Your account')
+
+    await userEvent.click(screen.getByRole('button', { name: /^Everyone's keys/ }))
+    expect(await screen.findByText("Bo's bot")).toBeInTheDocument()
     expect(await screen.findByText('Owner: Bo')).toBeInTheDocument()
     expect(screen.getByText('Owner: You')).toBeInTheDocument()
+    // Creating makes your own key, so it is offered on your tab only.
+    expect(screen.queryByRole('button', { name: 'Create key' })).not.toBeInTheDocument()
   })
 
-  test('a member gets no Mine / Everyone filter', async () => {
+  test("a member gets no Everyone's keys tab", async () => {
     server.use(
       http.get('/v1/portal/me', () => HttpResponse.json(meAs('member'))),
       http.get('/v1/portal/api-keys', () => HttpResponse.json({ keys: [NIGHTLY] })),
     )
-    renderWithProviders(<ApiKeysPage />)
-    await screen.findByText('Nightly review')
-    expect(screen.queryByRole('group', { name: 'Whose keys' })).not.toBeInTheDocument()
+    renderWithProviders(<SettingsPage />, { route: '/settings?tab=everyone' })
+    expect(await screen.findByRole('button', { name: /^API keys/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Everyone's keys/ })).not.toBeInTheDocument()
   })
 })
