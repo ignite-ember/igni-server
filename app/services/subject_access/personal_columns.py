@@ -56,6 +56,8 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
         # person, and what they may do to everybody else's organisations
         # follows from it.
         'users.is_super_admin': INCLUDED,
+        # Whether they still hold a temporary password an admin issued. Included: an action taken on their account.
+        'users.must_change_password': INCLUDED,
         'users.hashed_password': ColumnClassification.withheld(
             'A password hash, excluded deliberately. It is not meaningful '
             'personal data and disclosing it would help an attacker who '
