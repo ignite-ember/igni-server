@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useOrg } from '../../auth/useOrg'
 import { useMe } from '../../hooks/useMe'
 import { Icon } from '../../ui/Icon'
+import { IgniLogo } from '../IgniLogo'
 import { AccountMenu } from './AccountMenu'
 import { Licensee } from './Licensee'
 import { OrgMenu } from './OrgMenu'
@@ -28,8 +29,12 @@ export function Sidebar() {
 
   return (
     <aside className="sidebar">
+      <Link to="/dashboard" className="sidebar-brand" aria-label="igni home">
+        <IgniLogo size={22} label="" />
+        <span className="sidebar-brand-name">igni</span>
+      </Link>
       <div className="sidebar-org">
-        <OrgMenu isSuperAdmin={meQuery.data?.is_super_admin === true} />
+        <OrgMenu isSuperAdmin={meQuery.data?.is_super_admin === true} loading={meQuery.isLoading} />
       </div>
       <nav className="sidebar-scroll" aria-label="Main navigation">
         {sections.map((section) => (

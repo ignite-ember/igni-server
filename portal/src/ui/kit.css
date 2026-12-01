@@ -99,7 +99,7 @@
 }
 
 .sidebar-org {
-  padding: var(--space-6) var(--space-4) 0;
+  padding: var(--space-4) var(--space-4) 0;
 }
 
 .sidebar-foot {
@@ -1643,4 +1643,24 @@ a.checklist-title:hover {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--space-6);
+}
+
+/* The mark at the top of the sidebar, sized like the app's header mark. */
+a.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-7) 0;
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.sidebar-brand img {
+  border-radius: 5px;
+}
+
+.sidebar-brand-name {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
