@@ -106,9 +106,7 @@ class TestACompletion:
         monkeypatch.setattr(settings.ai, 'upstream_timeout', 12.5)
         recorder = _Recorder(httpx.Response(200, json=_COMPLETION))
 
-        await _client(recorder, complete_timeout=5).complete(
-            lease=_lease(), request=request()
-        )
+        await _client(recorder, complete_timeout=5).complete(lease=_lease(), request=request())
 
         assert recorder.timeouts == [5]
 
@@ -118,9 +116,7 @@ class TestAStream:
         recorder = _Recorder(httpx.Response(200, text='data: [DONE]\n\n'))
         sent_request = request(stream=True)
 
-        lines = await drain(
-            _client(recorder).stream(lease=_lease(api_key='sk-node'), request=sent_request)
-        )
+        lines = await drain(_client(recorder).stream(lease=_lease(api_key='sk-node'), request=sent_request))
 
         assert [line.frame for line in lines] == ['data: [DONE]\n\n']
         (sent,) = recorder.requests

@@ -57,7 +57,7 @@ class GroupEntriesService:
         """
         await self._access.writable(org_id=org_id, group_id=group_id)
         self._rules.refuse_bad_kind(body)
-        await self._served.refuse_unserved(body.model)
+        await self._served.refuse_unserved(body.model, org_id=org_id)
         new_entry = self._rules.entry_from(body)
 
         entry = await self._entries.create_entry(org_id, group_id=group_id, entry=new_entry, by_user_id=by_user_id)
@@ -72,7 +72,7 @@ class GroupEntriesService:
             existing = await self._entries.get_entry(org_id, group_id=group_id, entry_id=entry_id)
             if existing:
                 self._rules.refuse_model_on(str(existing.kind))
-            await self._served.refuse_unserved(body.model)
+            await self._served.refuse_unserved(body.model, org_id=org_id)
 
         entry = await self._entries.update_entry(org_id, group_id=group_id, entry_id=entry_id, patch=body.to_patch())
         return OrgGroupEntryResponse.of(entry)

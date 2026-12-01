@@ -38,7 +38,7 @@ MODELS = [('igni-1.0-27b', 'http://gpu-01:8000/v1'), ('legal-reviewer', 'http://
 def served_models(monkeypatch):
     """A pool serving a base model and one adapter."""
 
-    async def _list(self):
+    async def _list(self, *, org_id):
         return MODELS
 
     monkeypatch.setattr('app.services.ai.backend_pool.InferenceBackendPool.list_available_models', _list)
@@ -119,7 +119,7 @@ class TestRefusingWhatNothingServes:
     async def test_a_broken_pool_does_not_block_group_edits(self, client, admin, monkeypatch):
         """Group administration should not require the GPUs to be up."""
 
-        async def _boom(self):
+        async def _boom(self, *, org_id):
             raise ConnectionError('redis is down')
 
         monkeypatch.setattr('app.services.ai.backend_pool.InferenceBackendPool.list_available_models', _boom)
@@ -134,7 +134,7 @@ class TestRefusingWhatNothingServes:
         the served check is skipped and the group is still saved. Group
         administration must not require the GPUs to be up."""
 
-        async def _broken(self):
+        async def _broken(self, *, org_id):
             raise RuntimeError('the node registry returned something unreadable')
 
         monkeypatch.setattr('app.services.ai.backend_pool.InferenceBackendPool.list_available_models', _broken)
@@ -306,6 +306,20 @@ class TestWhatTheChatProxyAsksFor:
         acquire.assert_awaited_once()
         assert acquire.await_args.kwargs['model'] == 'legal-reviewer'
 
+    async def test_the_chat_route_checks_the_pin_and_leases_for_the_callers_organisation(self, client, lawyer):
+        pool = AsyncMock()
+        pool.acquire = AsyncMock(side_effect=ModelNotAvailableError(model='any', available=[]))
+        pool.models_on = AsyncMock(return_value={name for name, _ in MODELS})
+        with patch('app.services.ai.pool_manager.PoolManager.get_pool', new=lambda _self: pool):
+            await client.post(
+                '/chat/completions',
+                headers=auth_header(make_token(lawyer.user_id, org_id=lawyer.org_id)),
+                json={'messages': [{'role': 'user', 'content': 'hi'}]},
+            )
+
+        assert pool.models_on.await_args.kwargs['org_id'] == lawyer.org_id
+        assert pool.acquire.await_args.kwargs['org_id'] == lawyer.org_id
+
     async def test_the_chat_route_asks_for_the_model_named_over_the_groups(self, client, lawyer):
         acquire = await self._chat(client, lawyer, {'model': 'igni-1.0-27b'})
 
@@ -436,7 +450,7 @@ class TestPerAgentModel:
         """However the pool fails to answer, an agent's model is saved
         unchecked, on create and on edit alike."""
 
-        async def _broken(self):
+        async def _broken(self, *, org_id):
             raise RuntimeError('the node registry returned something unreadable')
 
         monkeypatch.setattr('app.services.ai.backend_pool.InferenceBackendPool.list_available_models', _broken)
@@ -521,10 +535,10 @@ class TestOnlyAChatCompletionsModelCanBePinned:
 
     @pytest.fixture(autouse=True)
     def a_messages_only_model(self, monkeypatch):
-        async def _all(self):
+        async def _all(self, *, org_id):
             return [*MODELS, ('MiniMax-M3.1-Flash', 'https://api.minimax.io/anthropic')]
 
-        async def _on(self, wire):
+        async def _on(self, wire, *, org_id):
             return {'igni-1.0-27b', 'legal-reviewer'} if wire == 'openai' else {'MiniMax-M3.1-Flash'}
 
         monkeypatch.setattr('app.services.ai.backend_pool.InferenceBackendPool.list_available_models', _all)
@@ -565,5 +579,5 @@ class TestOnlyAChatCompletionsModelCanBePinned:
             callers=None, pools=PoolManager(), queue=None, usage_db=None, streamer=None, completions=None
         )  # type: ignore[arg-type]
 
-        assert await proxy._routable_pin('MiniMax-M3.1-Flash') is None  # noqa: SLF001
-        assert await proxy._routable_pin('legal-reviewer') == 'legal-reviewer'  # noqa: SLF001
+        assert await proxy._routable_pin('MiniMax-M3.1-Flash', org_id='org-1') is None  # noqa: SLF001
+        assert await proxy._routable_pin('legal-reviewer', org_id='org-1') == 'legal-reviewer'  # noqa: SLF001

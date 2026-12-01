@@ -39,8 +39,11 @@ import redis.asyncio as aioredis
 
 from app.config import settings
 from app.db.redis.keys import key as redis_key
+from app.monitoring import CHAT_LEASES
 from app.services.ai.backend import BackendLease, InferenceBackend
-from app.services.ai.backend_provider import InferenceBackendProvider
+from app.services.ai.backend_provider import BackendConfigError, InferenceBackendProvider
+from app.services.ai.connection_scope import ConnectionScope
+from app.services.ai.connection_viewer import ConnectionViewer
 from app.services.ai.health import combine
 from app.services.ai.node_drain import NodeDrainRegistry
 from app.services.ai.providers.kinds import Wire
@@ -125,6 +128,7 @@ class InferenceBackendPool:
         self,
         user_id: str,
         *,
+        org_id: str | None = None,
         model: str | None = None,
         exclude_backend_id: str | None = None,
         wire: Wire = Wire.OPENAI,
@@ -138,7 +142,7 @@ class InferenceBackendPool:
         up after each one would mean the gauge is wrong for as long as
         the lease timeout, which is exactly when scheduling matters.
         """
-        held = await self.acquire(user_id, model=model, exclude_backend_id=exclude_backend_id, wire=wire)
+        held = await self.acquire(user_id, org_id=org_id, model=model, exclude_backend_id=exclude_backend_id, wire=wire)
         try:
             yield held
         finally:
@@ -148,15 +152,22 @@ class InferenceBackendPool:
         self,
         user_id: str,
         *,
+        org_id: str | None = None,
         model: str | None = None,
         exclude_backend_id: str | None = None,
         wire: Wire = Wire.OPENAI,
     ) -> BackendLease:
-        """Claim the least-loaded backend that speaks *wire*.
+        """Claim a backend speaking *wire* that *org_id* may use: its own first, then a shared one.
 
         Prefer :meth:`lease`. Use this directly only when the release
         point is genuinely elsewhere — a streaming response released when
         the stream closes, for instance.
+
+        Only shared connections and *org_id*'s own are candidates; None
+        (no organisation) gets shared ones only. Among them, the
+        organisation's own are tried first — sticky, then least loaded —
+        and the shared ones only when none of its own can take the request:
+        none serves the model, every one is full, drained, or just failed.
 
         ``exclude_backend_id`` skips a node that just failed and bypasses
         stickiness, so a retry does not land back on the broken one.
@@ -165,19 +176,20 @@ class InferenceBackendPool:
         backends = await self._provider.load()
         await self._flush_sticky_if_config_changed(redis_client, backends)
 
+        visible = self._visible(backends, org_id)
+
         # An operator's decision, applied at selection rather than by
         # hiding the node: a drained node still appears in the portal, or
         # the switch could not be switched back. In-flight work is not
         # touched — a request holding a lease finishes on its node, which
         # is what makes this usable before maintenance.
         drained = await self._drains.drained_ids()
-        # ``load`` has already refused an empty list (``BackendConfigError``),
-        # so no candidates means every node was drained: distinguished from
-        # "nothing is configured" because the fix is entirely different —
-        # somebody turned these off and can turn them back on.
-        candidates = [backend for backend in backends if backend.id not in drained]
+        # No candidates means every node this organisation may use was
+        # drained: distinguished from "nothing is configured" because the
+        # fix is entirely different — somebody turned these off.
+        candidates = [backend for backend in visible if backend.id not in drained]
         if not candidates:
-            raise AllBackendsDrainedError([backend.id for backend in backends])
+            raise AllBackendsDrainedError([backend.id for backend in visible])
 
         # A request speaks one API; a backend speaking the other could not
         # answer it — Claude on /chat/completions, or a vLLM node on
@@ -203,27 +215,28 @@ class InferenceBackendPool:
             # single-node deployment retrying is better served by trying
             # the same node again than by failing outright.
             candidates = remaining or candidates
-        else:
-            sticky = await self._sticky_pick(redis_client, candidates, user_id=user_id, model=model)
-            if sticky is not None:
-                return await self._claim(redis_client, sticky, model=model)
 
-        chosen = await self._least_loaded(redis_client, candidates)
-        if chosen is None:
-            raise NoBackendAvailableError()
-
-        if exclude_backend_id is None:
-            await redis_client.set(self._sticky_key(user_id=user_id, model=model), chosen.id, ex=_STICKY_TTL)
-        return await self._claim(redis_client, chosen, model=model)
+        for tier in self._tiers(candidates):
+            if exclude_backend_id is None:
+                sticky = await self._sticky_pick(redis_client, tier, user_id=user_id, model=model)
+                if sticky is not None:
+                    return await self._claim(redis_client, sticky, model=model)
+            chosen = await self._least_loaded(redis_client, tier)
+            if chosen is None:
+                continue
+            if exclude_backend_id is None:
+                await redis_client.set(self._sticky_key(user_id=user_id, model=model), chosen.id, ex=_STICKY_TTL)
+            return await self._claim(redis_client, chosen, model=model)
+        raise NoBackendAvailableError()
 
     async def release(self, lease: BackendLease) -> None:
         """Give a backend's slot back. Safe to call twice."""
         redis_client = await self._get_redis()
         await redis_client.zrem(f'{self._inflight_prefix}{lease.backend_id}', lease.lease_id)
 
-    async def models_by_wire(self) -> dict[str, Wire]:
-        """Each model a routable backend serves, once, and the API it is served on."""
-        backends = await self._provider.load()
+    async def models_by_wire(self, *, org_id: str | None = None) -> dict[str, Wire]:
+        """Each model a backend *org_id* may use serves, once, and the API it is served on."""
+        backends = self._visible(await self._provider.load(), org_id)
         drained = await self._drains.drained_ids()
         served: dict[str, Wire] = {}
         for backend in backends:
@@ -232,9 +245,9 @@ class InferenceBackendPool:
                     served.setdefault(name, backend.wire)
         return served
 
-    async def models_on(self, wire: Wire) -> set[str]:
-        """Every model a routable backend serves on `wire` — a model may be served on both."""
-        backends = await self._provider.load()
+    async def models_on(self, wire: Wire, *, org_id: str | None = None) -> set[str]:
+        """Every model a backend *org_id* may use serves on `wire` — a model may be served on both."""
+        backends = self._visible(await self._provider.load(), org_id)
         drained = await self._drains.drained_ids()
         return {
             name
@@ -243,13 +256,13 @@ class InferenceBackendPool:
             for name in backend.models
         }
 
-    async def list_available_models(self) -> list[tuple[str, str]]:
-        """Distinct ``(model, base_url)`` pairs.
+    async def list_available_models(self, *, org_id: str | None = None) -> list[tuple[str, str]]:
+        """Distinct ``(model, base_url)`` pairs over the backends *org_id* may use: its own and the shared.
 
         The CLI asks so it can advertise which model identifiers this
         deployment accepts.
         """
-        backends = await self._provider.load()
+        backends = self._visible(await self._provider.load(), org_id)
         # Drained nodes are not advertised: offering a model that only a
         # drained node serves produces a request that cannot be routed.
         drained = await self._drains.drained_ids()
@@ -269,15 +282,16 @@ class InferenceBackendPool:
         sources: dict[str, str],
         health: dict[str, NodeHealth],
         metrics: dict[str, NodeMetrics] | None = None,
+        viewer: ConnectionViewer,
     ) -> list[BackendStatus]:
-        """Every backend, with its load and its health.
+        """Every backend *viewer* may see, with its load and its health.
 
         The portal's node view. Everything cross-cutting is passed in
         rather than read here, so the caller decides how often to read the
         registry, look up sources and probe.
         """
         redis_client = await self._get_redis()
-        backends = await self._provider.load()
+        backends = [backend for backend in await self._provider.load() if viewer.sees(backend)]
         drains = await self._drains.all()
         now = time.time()
 
@@ -312,6 +326,7 @@ class InferenceBackendPool:
                     last_seen_seconds_ago=last_seen_ago,
                     registered_at=node.registered_at if node is not None else None,
                     drain=drains.get(backend.id),
+                    owner_org_id=backend.owner_org_id,
                 )
             )
         return statuses
@@ -330,6 +345,28 @@ class InferenceBackendPool:
         logger.info('Inference backends — %d node(s), %d concurrent', len(backends), capacity)
 
     # ── Internals ────────────────────────────────────────────────────
+
+    @staticmethod
+    def _visible(backends: list[InferenceBackend], org_id: str | None) -> list[InferenceBackend]:
+        """The backends *org_id* may use; `BackendConfigError` when there are none.
+
+        Another organisation's own connections are never among them, so
+        nothing below — selection, refusals, model lists — can name one.
+        """
+        visible = [backend for backend in backends if backend.visible_to(org_id)]
+        if not visible:
+            raise BackendConfigError(
+                'No inference backends are available to this organisation. A super admin can add a shared '
+                'one, or an organisation admin one of its own, from the portal.'
+            )
+        return visible
+
+    @staticmethod
+    def _tiers(candidates: list[InferenceBackend]) -> list[list[InferenceBackend]]:
+        """The organisation's own candidates, then the shared ones; an empty tier is dropped."""
+        own = [backend for backend in candidates if backend.scope is ConnectionScope.ORGANIZATION]
+        shared = [backend for backend in candidates if backend.scope is ConnectionScope.SHARED]
+        return [tier for tier in (own, shared) if tier]
 
     def _sticky_key(self, *, user_id: str, model: str | None) -> str:
         # The model is part of the key so switching model yields a fresh
@@ -405,6 +442,7 @@ class InferenceBackendPool:
         # leases are outstanding; pruning handles the normal case.
         pipe.expire(key, self.lease_timeout * 2)
         await pipe.execute()
+        CHAT_LEASES.labels(scope=backend.scope.value).inc()
         return BackendLease.for_backend(backend, lease_id=lease_id, model=model or backend.primary_model)
 
     async def _flush_sticky_if_config_changed(

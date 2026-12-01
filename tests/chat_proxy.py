@@ -47,16 +47,20 @@ class SpyPool:
     model: str = 'fake-model'
     #: The backend every lease is on, numbered per acquire; a GPU node at `node.invalid` when None.
     on: BackendLease | None = None
+    #: The organisation each acquire was for.
+    orgs: list[str | None] = field(default_factory=list)
 
     async def acquire(
         self,
         user_id: str,
         *,
+        org_id: str | None = None,
         model: str | None = None,
         exclude_backend_id: str | None = None,
         wire: Wire = Wire.OPENAI,
     ) -> BackendLease:
         self.wires.append(wire)
+        self.orgs.append(org_id)
         nxt = len(self.acquired) + 1
         self.acquired.append(f'lease-{nxt}')
         if self.on is not None:

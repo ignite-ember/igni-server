@@ -1,4 +1,4 @@
-"""InferenceNode — a GPU node an admin added from the portal.
+"""InferenceNode — a model connection an admin added from the portal: shared, or one organisation's.
 
 The third source of backends, alongside the static JSON file and the
 self-registering runtime registry. It exists because the other two both
@@ -43,6 +43,7 @@ class InferenceNode(Base):
     __tablename__ = 'inference_nodes'
     __table_args__ = (
         Index('idx_inference_nodes_org', 'org_id'),
+        Index('idx_inference_nodes_owner_org', 'owner_org_id'),
         # Ids namespace Redis keys for the concurrency gauge, so two
         # nodes sharing one would each appear half as loaded as they are.
         UniqueConstraint('node_id', name='uq_inference_nodes_node_id'),
@@ -55,9 +56,8 @@ class InferenceNode(Base):
     # rename nothing and the key stays stable.
     node_id: Mapped[str] = Column(Text, nullable=False)
 
-    # Provenance, not ownership — see ``InferenceNodeDB.list_all``: the
-    # fleet belongs to the deployment, and ``org_id`` records who added a
-    # node rather than who may use it.
+    # Provenance, not ownership: ``org_id`` records the organisation of
+    # whoever added the node. Who may use it is ``owner_org_id``.
     #
     # ``SET NULL`` and nullable for exactly that reason. This was ``NOT
     # NULL`` with ``ON DELETE CASCADE``, so deleting an organisation
@@ -66,6 +66,12 @@ class InferenceNode(Base):
     # org. Verified against a real database before it was changed, and
     # reachable through ``DELETE /v1/portal/organizations/{org_id}``.
     org_id: Mapped[str | None] = Column(Text, ForeignKey('organizations.id', ondelete='SET NULL'), nullable=True)
+
+    #: The organisation that owns the connection: only its admins see it and
+    #: only its traffic routes to it. Null is shared — every organisation's.
+    #: ``CASCADE``, unlike ``org_id``: an owned connection serves nobody once
+    #: its organisation is gone, and its credentials must not outlive it.
+    owner_org_id: Mapped[str | None] = Column(Text, ForeignKey('organizations.id', ondelete='CASCADE'), nullable=True)
 
     base_url: Mapped[str] = Column(Text, nullable=False)
     # Every id this node answers to: the base model, plus one entry per

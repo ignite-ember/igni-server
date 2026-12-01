@@ -180,13 +180,12 @@ class InferenceBackendProvider:
             logger.warning('Could not read pinned inference nodes, skipping them: %s', exc)
             return []
 
-        nodes = InferenceNodeDB()
         backends: list[InferenceBackend] = []
         for row in rows:
             if not row.enabled or str(row.node_id) in taken:
                 continue
             try:
-                backends.append(nodes.to_backend(row))
+                backends.append(self._pinned.to_backend(row))
             except (SecretDecryptError, SecretCipherUnavailable) as exc:
                 # Its key will not decrypt (rotated without keeping the
                 # old one, or no key configured): this node goes, the
@@ -210,7 +209,10 @@ class InferenceBackendProvider:
             )
 
         try:
-            backends = [InferenceBackend.model_validate(entry) for entry in payload]
+            # Shared, whatever an entry says: only the portal makes an organisation's own connection.
+            backends = [
+                InferenceBackend.model_validate(entry).model_copy(update={'owner_org_id': None}) for entry in payload
+            ]
         except ValidationError as exc:
             raise BackendConfigError(f'Inference backend config is invalid: {exc}') from exc
 
@@ -237,7 +239,12 @@ class InferenceBackendProvider:
             logger.warning('Could not read the node registry, using static backends only: %s', exc)
             return []
 
-        return [node.backend for node in nodes if node.backend.id not in static_ids]
+        # Shared: a registering node is the install's capacity, not one organisation's.
+        return [
+            node.backend.model_copy(update={'owner_org_id': None})
+            for node in nodes
+            if node.backend.id not in static_ids
+        ]
 
     def _read_raw(self) -> str | None:
         """The static JSON, or None when this deployment configures none."""

@@ -53,7 +53,7 @@ class ChatProxy:
         """
         model = await self._callers.preferred_model(caller=caller, requested=body.model)
         if model and not body.model:
-            model = await self._routable_pin(model)
+            model = await self._routable_pin(model, org_id=caller.org_id)
         lease = await presence.unless_it_closes(self._admission().admit(caller=caller, model=model))
         if lease is None:
             return CallerLeft()
@@ -66,7 +66,7 @@ class ChatProxy:
             return CallerLeft()
         return CompletedAnswer(response=response)
 
-    async def _routable_pin(self, pinned: str) -> str | None:
+    async def _routable_pin(self, pinned: str, *, org_id: str | None) -> str | None:
         """A group's pin, or the deployment default when this endpoint does not serve it.
 
         Saving refuses a pin `/v1/chat/completions` cannot serve, but the
@@ -74,7 +74,7 @@ class ChatProxy:
         serves must cost the group its pin, not every member's request.
         """
         try:
-            served = await self._pools.get_pool().models_on(Wire.OPENAI)
+            served = await self._pools.get_pool().models_on(Wire.OPENAI, org_id=org_id)
         except BackendConfigError:
             return pinned
         return pinned if pinned in served else None

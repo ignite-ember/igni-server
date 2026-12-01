@@ -982,9 +982,9 @@ class TestTheReleaseSignsWhatItShips:
         assert 'tools/release/igni-bundle seal' in script
         seal = script[script.index('tools/release/igni-bundle seal') :].replace('\\\n', ' ')
         assert re.match(r'tools/release/igni-bundle seal [^\n]*--key "\$\{COSIGN_KMS_KEY\}"', seal), seal
-        assert re.match(r'tools/release/igni-bundle seal [^\n]*--public-key "\$\{RUNNER_TEMP\}/cosign\.pub"', seal), (
-            'the bundle job does not check its own signature against the public key'
-        )
+        assert re.match(
+            r'tools/release/igni-bundle seal [^\n]*--public-key "\$\{RUNNER_TEMP\}/cosign\.pub"', seal
+        ), 'the bundle job does not check its own signature against the public key'
         assert '--commit "${{ needs.resolve.outputs.sha }}"' in script, 'the MANIFEST does not name the commit built'
         uploads = [s for s in job['steps'] if str(s.get('uses', '')).startswith('actions/upload-artifact')]
         assert uploads and 'igni-bundle-' in str(uploads[0]['with']['path'])
@@ -1460,9 +1460,9 @@ class TestTheThirdPartyImagesAreCarried:
         # A map (repository, tag), or the full reference it was before.
         tag = str(backup['tag']) if isinstance(backup, dict) else backup.rsplit(':', 1)[1]
 
-        assert ['postgres', tag] in [[name, row_tag] for name, _, row_tag in _third_party()], (
-            f'the chart runs postgres:{tag} for backups and the bundle does not carry it'
-        )
+        assert ['postgres', tag] in [
+            [name, row_tag] for name, _, row_tag in _third_party()
+        ], f'the chart runs postgres:{tag} for backups and the bundle does not carry it'
 
     def _script(self) -> str:
         job = yaml.safe_load(_RELEASE.read_text())['jobs']['offline-bundle']

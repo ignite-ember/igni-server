@@ -13,6 +13,7 @@ import json
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator, ValidationError
 
+from app.services.ai.connection_scope import ConnectionScope
 from app.services.ai.providers.auth import AuthMethod, default_method, METHODS
 from app.services.ai.providers.credentials import Signer
 from app.services.ai.providers.kinds import BackendKind, Wire
@@ -106,6 +107,10 @@ class InferenceBackend(BaseModel):
     # text-only node when the request carries images.
     multimodal: bool = False
 
+    #: The organisation that owns this connection; None is shared. Only a
+    #: portal-added row sets it: the static list and registration are shared.
+    owner_org_id: str | None = None
+
     @classmethod
     def validated(cls, **fields: object) -> InferenceBackend:
         """A backend from *fields*, or `BackendInvalid` naming every rule it breaks."""
@@ -122,6 +127,15 @@ class InferenceBackend(BaseModel):
         adapters are opt-in by name.
         """
         return self.models[0]
+
+    @property
+    def scope(self) -> ConnectionScope:
+        """Shared, or one organisation's own."""
+        return ConnectionScope.of(self.owner_org_id)
+
+    def visible_to(self, org_id: str | None) -> bool:
+        """Whether *org_id*'s traffic may be routed here: shared, or its own."""
+        return self.owner_org_id is None or (org_id is not None and self.owner_org_id == org_id)
 
     def serves(self, model: str | None) -> bool:
         """Whether this node can answer for ``model``.
@@ -274,6 +288,8 @@ class BackendLease(BaseModel):
     auth_settings: dict[str, str] = Field(default_factory=dict)
     credential: str | None = Field(default=None, repr=False)
     model_ids: dict[str, str] = Field(default_factory=dict)
+    #: The organisation owning the connection; None is shared.
+    owner_org_id: str | None = None
 
     @classmethod
     def for_backend(cls, backend: InferenceBackend, *, lease_id: str, model: str) -> BackendLease:
@@ -291,7 +307,13 @@ class BackendLease(BaseModel):
             auth_settings=dict(backend.auth_settings),
             credential=backend.credential,
             model_ids=dict(backend.model_ids),
+            owner_org_id=backend.owner_org_id,
         )
+
+    @property
+    def scope(self) -> ConnectionScope:
+        """The serving connection's scope, recorded with the request's usage."""
+        return ConnectionScope.of(self.owner_org_id)
 
     def upstream_model(self, model: str) -> str:
         """The name the provider knows *model* by."""

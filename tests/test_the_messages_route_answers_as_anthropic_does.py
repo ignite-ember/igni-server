@@ -51,7 +51,10 @@ async def _usage_row(org_db, org: str) -> tuple:
     async with org_db(org) as session:
         row = (
             await session.execute(
-                text('SELECT model, input_tokens, output_tokens, cache_read_tokens, backend_id, kind FROM chat_usage')
+                text(
+                    'SELECT model, input_tokens, output_tokens, cache_read_tokens, backend_id, kind, backend_scope '
+                    'FROM chat_usage'
+                )
             )
         ).one()
     return tuple(row)
@@ -77,8 +80,8 @@ async def person(db) -> tuple[str, str]:
 def route(app):
     """The app's chat services over a pool of Claude backends and a scripted provider."""
 
-    def build(*answers: httpx.Response) -> tuple[SpyPool, ScriptedProvider]:
-        pool, provider = SpyPool(acquired=[], on=_CLAUDE), ScriptedProvider(*answers)
+    def build(*answers: httpx.Response, on: BackendLease = _CLAUDE) -> tuple[SpyPool, ScriptedProvider]:
+        pool, provider = SpyPool(acquired=[], on=on), ScriptedProvider(*answers)
         upstream = MessagesUpstream(credentials=FakeCloud().credentials(), client_factory=provider)
         services = ChatServices(pools=pools(pool), messages_upstream=upstream, retry=NO_BACKOFF)  # type: ignore[arg-type]
         app.dependency_overrides[chat_services] = lambda: services
@@ -104,7 +107,7 @@ class TestAMessage:
         assert resp.json() == message
         assert (pool.wires, pool.acquired, pool.released) == ([Wire.ANTHROPIC], ['lease-1'], ['lease-1'])
         assert provider.sent[0].headers['x-api-key'] == 'sk-ant'
-        assert await _usage_row(org_db, org) == ('claude', 105, 7, 100, 'claude-1', 'anthropic')
+        assert await _usage_row(org_db, org) == ('claude', 105, 7, 100, 'claude-1', 'anthropic', 'shared')
 
     async def test_fails_over_to_another_backend_and_gives_the_first_slot_back(self, client, person, route):
         token, _org = person
@@ -120,6 +123,17 @@ class TestAMessage:
             ['lease-1', 'lease-2'],
             [Wire.ANTHROPIC, Wire.ANTHROPIC],
         )
+
+    async def test_an_organisations_own_connection_is_taken_for_it_and_recorded(self, client, person, route, org_db):
+        token, org = person
+        message = {'type': 'message', 'content': [], 'usage': {'input_tokens': 5, 'output_tokens': 7}}
+        pool, _provider = route(httpx.Response(200, json=message), on=_CLAUDE.model_copy(update={'owner_org_id': org}))
+
+        resp = await client.post('/messages', headers=auth_header(token), json=_BODY)
+
+        assert resp.status_code == 200, resp.text
+        assert pool.orgs == [org]
+        assert (await _usage_row(org_db, org))[-2:] == ('anthropic', 'organization')
 
     async def test_that_every_backend_refuses_is_anthropics_error_and_every_slot_comes_back(
         self, client, person, route
@@ -143,7 +157,15 @@ class TestAMessage:
 
         assert resp.status_code == 200, resp.text
         estimated = MessagesUsage.estimated(TokenEstimator(), request=MessagesRequest(**_BODY))
-        assert await _usage_row(org_db, org) == ('claude', estimated.input_tokens, 0, 0, 'claude-1', 'anthropic')
+        assert await _usage_row(org_db, org) == (
+            'claude',
+            estimated.input_tokens,
+            0,
+            0,
+            'claude-1',
+            'anthropic',
+            'shared',
+        )
 
     async def test_a_model_served_only_on_the_openai_api_is_refused_saying_where_it_is(
         self, app, client, person, tmp_path
@@ -201,7 +223,7 @@ class TestAStream:
         assert resp.status_code == 200
         assert resp.text == _sse(_START, _END)
         assert pool.released == ['lease-1']
-        assert await _usage_row(org_db, org) == ('claude', 105, 7, 100, 'claude-1', 'anthropic')
+        assert await _usage_row(org_db, org) == ('claude', 105, 7, 100, 'claude-1', 'anthropic', 'shared')
 
     async def test_fails_over_before_its_first_event_and_gives_the_first_slot_back(self, client, person, route):
         token, _org = person
