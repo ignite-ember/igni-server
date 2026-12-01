@@ -4,95 +4,22 @@
  * ceiling are served clamped to it.
  */
 
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
+import { CapRow } from '../components/limits/CapRow'
 import { RunCapsSection } from '../components/limits/RunCapsSection'
+import { SpaceCapsSection } from '../components/limits/SpaceCapsSection'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { PlatformVmCaps, UserMe } from '../types'
 import { DetailSection } from '../ui/DetailSection'
-import { TextInput } from '../ui/inputs'
 import { PageEmpty } from '../ui/PageEmpty'
 import { PageShell, type PageFrame } from '../ui/PageShell'
-import { SettingRow } from '../ui/SettingRow'
 import { useSavedFlash } from '../ui/useSavedFlash'
 
 type Change = Partial<PlatformVmCaps>
-
-/** A number setting that commits when the field is left; empty commits null when `optional`. */
-function CapRow({
-  label,
-  hint,
-  initial,
-  min,
-  step,
-  optional = false,
-  emptyLabel = 'None',
-  extra,
-  disabled,
-  onCommit,
-}: {
-  label: string
-  hint: ReactNode
-  initial: number | null
-  min: number
-  step?: number
-  optional?: boolean
-  emptyLabel?: string
-  extra?: ReactNode
-  disabled?: boolean
-  onCommit: (value: number | null) => Promise<void>
-}) {
-  const start = initial === null ? '' : String(initial)
-  const [value, setValue] = useState(start)
-  const [committed, setCommitted] = useState(start)
-  const [error, setError] = useState<string | null>(null)
-  const [saved, flash] = useSavedFlash()
-  const commit = async () => {
-    if (value === committed) return
-    if (value.trim() === '' && !optional) return setError('This one needs a value.')
-    const next = value.trim() === '' ? null : Number(value)
-    if (next !== null && (Number.isNaN(next) || next < min)) return setError(`At least ${min}.`)
-    setError(null)
-    try {
-      await onCommit(next)
-      setCommitted(value)
-      flash()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    }
-  }
-  return (
-    <SettingRow
-      label={label}
-      hint={hint}
-      saved={saved}
-      error={error}
-      control={
-        <>
-          {extra}
-          <TextInput
-            type="number"
-            aria-label={label}
-            min={min}
-            step={step}
-            value={value}
-            disabled={disabled}
-            placeholder={optional ? emptyLabel : undefined}
-            style={{ width: 120 }}
-            onChange={(e) => setValue(e.target.value)}
-            onBlur={() => void commit()}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void commit()
-            }}
-          />
-        </>
-      }
-    />
-  )
-}
 
 function WorkspaceLimits({ caps }: { caps: PlatformVmCaps }) {
   const queryClient = useQueryClient()
@@ -207,6 +134,7 @@ export function CloudLimitsPage({ frame }: { frame?: PageFrame }) {
       ) : (
         <>
           {caps.data && <WorkspaceLimits key={caps.data.updated_at ?? 'defaults'} caps={caps.data} />}
+          {isSuperAdmin && <SpaceCapsSection />}
           {isSuperAdmin && <RunCapsSection />}
         </>
       )}

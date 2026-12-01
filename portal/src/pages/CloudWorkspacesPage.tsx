@@ -1,14 +1,16 @@
 /**
- * Cloud workspaces: one page, four tabs. Profiles (an admin's) set each
+ * Cloud workspaces: one page, five tabs. Profiles (an admin's) set each
  * workspace's size; Live (an admin's) shows who is awake right now; Commands run something on them; Background access is
- * what lets them work while nobody is signed in. A member sees the last two,
- * for their own workspace.
+ * what lets them work while nobody is signed in; Limits (an admin's) are
+ * this organisation's own, within the server's. A member sees Commands
+ * and Background access, for their own workspace.
  */
 
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 
 import client from '../api/client'
+import { OrgLimitsTab } from '../components/cloud/limits/OrgLimitsTab'
 import { LiveTab } from '../components/cloud/live/LiveTab'
 import { useMe } from '../hooks/useMe'
 import type { VmCredential, VmProfilesOverview } from '../types'
@@ -19,7 +21,7 @@ import { VmCommandsPage } from './VmCommandsPage'
 import { VmCredentialsPage } from './VmCredentialsPage'
 import { VmProfilesPage } from './VmProfilesPage'
 
-const CLOUD_TABS = ['profiles', 'live', 'commands', 'access'] as const
+const CLOUD_TABS = ['profiles', 'live', 'commands', 'access', 'limits'] as const
 type CloudTab = (typeof CLOUD_TABS)[number]
 
 export function CloudWorkspacesPage() {
@@ -44,6 +46,7 @@ export function CloudWorkspacesPage() {
     ...(isAdmin ? [{ value: 'live' as const, label: 'Live' }] : []),
     { value: 'commands', label: 'Commands' },
     { value: 'access', label: 'Background access', count: access.data?.length },
+    ...(isAdmin ? [{ value: 'limits' as const, label: 'Limits' }] : []),
   ]
   const frame = {
     title: 'Cloud workspaces',
@@ -60,5 +63,6 @@ export function CloudWorkspacesPage() {
   if (tab === 'profiles') return <VmProfilesPage frame={frame} />
   if (tab === 'live') return <LiveTab frame={frame} orgId={orgId} />
   if (tab === 'access') return <VmCredentialsPage frame={frame} />
+  if (tab === 'limits') return <OrgLimitsTab frame={frame} orgId={orgId} isSuperAdmin={me.data.is_super_admin === true} />
   return <VmCommandsPage frame={frame} />
 }

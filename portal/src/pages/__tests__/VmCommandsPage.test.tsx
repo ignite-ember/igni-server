@@ -12,7 +12,7 @@ import { server } from '../../test/server'
 import { VmCommandsPage } from '../VmCommandsPage'
 import { OVERVIEW } from '../../test/fixtures/vmProfiles'
 import type { VmCommandRecord } from '../../types'
-import { chooseOption, offered } from '../../test/chooseOption'
+import { chooseOption, offered, optionsOf } from '../../test/chooseOption'
 
 const FINISHED: VmCommandRecord = {
   command_id: 'c1',
@@ -135,10 +135,10 @@ describe('VmCommandsPage', () => {
     const user = userEvent.setup()
     renderWithProviders(<VmCommandsPage />)
 
-    await user.click(await screen.findByRole('button', { name: 'Many workspaces' }))
+    await user.click(await screen.findByRole('button', { name: 'A group or profile' }))
     expect(screen.getByTestId('when-line')).toHaveTextContent('each workspace runs it the next time it wakes')
-    await offered('Legal')
-    await chooseOption(screen.getByRole('combobox', { name: 'Group' }), 'g-legal')
+    await offered('Group: Legal')
+    await chooseOption(screen.getByRole('combobox', { name: 'Group or profile' }), 'group:g-legal')
     await user.type(screen.getByRole('textbox', { name: 'Command' }), 'pip install x')
     await user.click(screen.getByRole('button', { name: 'Queue' }))
 
@@ -148,30 +148,48 @@ describe('VmCommandsPage', () => {
     await expect.poll(() => sent).toEqual({ scope: { kind: 'group', id: 'g-legal' }, command: 'pip install x' })
   })
 
-  test('every organisation needs the command typed again', async () => {
+  test('the whole organisation queues for this organisation only, after a confirm', async () => {
     serve()
-    server.use(
-      http.get('/v1/portal/me', () =>
-        HttpResponse.json({ user_id: 'demo-user-001', email: 'a@x.io', full_name: 'A', role: 'admin', is_super_admin: true, org_id: 'demo-org-001', organizations: [] }),
-      ),
-    )
     let sent: unknown = null
-    server.use(http.post('/v1/vm/jobs', async ({ request }) => { sent = await request.json(); return HttpResponse.json({}, { status: 202 }) }))
+    server.use(http.post('/v1/vm/jobs', async ({ request }) => { sent = await request.json(); return HttpResponse.json({ jobs: [] }, { status: 202 }) }))
     const user = userEvent.setup()
     renderWithProviders(<VmCommandsPage />)
 
-    await user.click(await screen.findByRole('button', { name: 'Many workspaces' }))
-    await chooseOption(screen.getByRole('combobox', { name: 'For' }), 'platform')
+    await user.click(await screen.findByRole('button', { name: 'The whole organisation' }))
     await user.type(screen.getByRole('textbox', { name: 'Command' }), 'apt-get update')
     await user.click(screen.getByRole('button', { name: 'Queue' }))
 
-    const dialog = screen.getByRole('alertdialog')
-    expect(dialog).toHaveTextContent('every workspace in every organisation on this server')
-    const go = within(dialog).getByRole('button', { name: 'Queue' })
-    expect(go).toBeDisabled()
-    await user.type(within(dialog).getByRole('textbox'), 'apt-get update')
-    await user.click(go)
-    await expect.poll(() => sent).toEqual({ scope: { kind: 'platform', id: null }, command: 'apt-get update' })
+    const dialog = screen.getByRole('alertdialog', { name: 'Run as admin on every workspace in this organisation?' })
+    expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Queue' }))
+    await expect.poll(() => sent).toEqual({ scope: { kind: 'org', id: null }, command: 'apt-get update' })
+  })
+
+  test.each([
+    ['an org admin', false],
+    ['a super admin', true],
+  ])('%s never gets a target beyond this organisation', async (_who, superAdmin) => {
+    serve()
+    server.use(
+      http.get('/v1/portal/me', () =>
+        HttpResponse.json({ user_id: 'demo-user-001', email: 'a@x.io', full_name: 'A', role: 'admin', is_super_admin: superAdmin, org_id: 'demo-org-001', organizations: [] }),
+      ),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<VmCommandsPage />)
+
+    const where = await screen.findByRole('group', { name: 'Where' })
+    expect(within(where).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'My workspace',
+      'One person or app',
+      'A group or profile',
+      'The whole organisation',
+    ])
+    await user.click(within(where).getByRole('button', { name: 'A group or profile' }))
+    await offered('Group: Legal')
+    const rows = await optionsOf(screen.getByRole('combobox', { name: 'Group or profile' }))
+    expect(rows.map((r) => r.textContent)).toEqual(['Choose…', 'Group: Legal', ...OVERVIEW.profiles.map((p) => `Profile: ${p.name}`)])
+    expect(screen.queryByText(/every organisation/i)).not.toBeInTheDocument()
   })
 
   test('Run says what is missing instead of sending nothing', async () => {
@@ -211,7 +229,8 @@ describe('VmCommandsPage', () => {
     renderWithProviders(<VmCommandsPage />)
 
     expect(await screen.findByText('Run a command on your own cloud workspace, with full admin (root) rights.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Many workspaces' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Where' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'A group or profile' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Batch jobs/ })).not.toBeInTheDocument()
   })
 

@@ -3,11 +3,13 @@
  * the app's detail pages: one "Run a command" section and the history.
  *
  * A member runs one in their own workspace; an org admin in anyone's in
- * the organisation, now (waking it), or for many workspaces at once, which
- * each run it at their next wake. Running in someone else's workspace or in
- * many asks first and names who is affected; every organisation also needs
- * the command typed again. The history's commands and batch jobs are header
- * tabs kept in ?tab=, each a day-grouped feed whose rows open to the result.
+ * the organisation, now (waking it), or in a group's, a profile's or the
+ * whole organisation's workspaces, which each run it at their next wake.
+ * Running in someone else's workspace or in many asks first and names who
+ * is affected. This page only ever acts within its own organisation, even
+ * for a super admin: running across organisations is a Server page
+ * (ServerCommandsPage). The history's commands and batch jobs are header
+ * tabs, each a day-grouped feed whose rows open to the result.
  */
 
 import { useState } from 'react'
@@ -16,7 +18,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { CommandEditor, CommandLimit } from '../components/commands/CommandEditor'
-import { MAX_COMMAND, PREVIEW_LINES, previewOf } from '../components/commands/commandText'
+import { MAX_COMMAND, PREVIEW_LINES, RUN_KEY, previewOf } from '../components/commands/commandText'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { JobScopeKind, OrgAppList, OrgGroupList, TeamMemberList, UserMe, VmCommandRecord, VmJobRecord, VmProfilesOverview } from '../types'
 import { Banner } from '../ui/Banner'
@@ -34,7 +36,15 @@ import { PageShell, type PageFrame } from '../ui/PageShell'
 import { StatusChip } from '../ui/StatusChip'
 import { useToast } from '../ui/useToast'
 
-type Where = 'mine' | 'one' | 'many'
+/** The targets, all within this organisation: never another one. */
+type Where = 'mine' | 'one' | 'some' | 'org'
+
+const WHERE: readonly (readonly [Where, string])[] = [
+  ['mine', 'My workspace'],
+  ['one', 'One person or app'],
+  ['some', 'A group or profile'],
+  ['org', 'The whole organisation'],
+]
 
 const ACTING_AS: Record<string, string> = {
   producer: 'in their own workspace',
@@ -46,11 +56,9 @@ const SCOPE_WORD: Record<JobScopeKind, string> = {
   group: 'Group',
   profile: 'Profile',
   org: 'The whole organisation',
-  platform: 'Every organisation',
+  // A super admin's run across organisations reaches this one too; its copy here is listed, and cancelled, here.
+  platform: 'Every organisation, from the server',
 }
-
-/** ⌘ on a Mac, Ctrl elsewhere. */
-const RUN_KEY = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ Enter' : 'Ctrl+Enter'
 
 /** A command in the history with its line breaks; a long one shows its first lines until opened. */
 function CommandText({ command, full }: { command: string; full: boolean }) {
@@ -85,8 +93,8 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
   const toast = useToast()
   const [where, setWhere] = useState<Where>('mine')
   const [target, setTarget] = useState('')
-  const [scopeKind, setScopeKind] = useState<JobScopeKind>('group')
-  const [scopeId, setScopeId] = useState('')
+  // `group:<id>` or `profile:<id>`.
+  const [scope, setScope] = useState('')
   const [command, setCommand] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -109,7 +117,6 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
     staleTime: 5 * 60 * 1000,
   })
   const isAdmin = me.data?.role === 'admin'
-  const isSuperAdmin = me.data?.is_super_admin === true
   const orgId = me.data?.org_id ?? ''
   const team = useQuery({
     queryKey: ['team'],
@@ -154,12 +161,10 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
     onSuccess: () => settled('Queued', 'The workspace is woken to run it.'),
     onError: () => setConfirming(false),
   })
+  const many = where === 'some' || where === 'org'
+  const [scopeKind, scopeId] = where === 'org' ? (['org', null] as const) : (scope.split(':') as [JobScopeKind, string])
   const queue = useMutation({
-    mutationFn: () =>
-      client.post('/vm/jobs', {
-        scope: { kind: scopeKind, id: scopeKind === 'group' || scopeKind === 'profile' ? scopeId : null },
-        command,
-      }),
+    mutationFn: () => client.post('/vm/jobs', { scope: { kind: scopeKind, id: scopeId }, command }),
     onSuccess: () => settled('Queued for many workspaces', 'Each runs it the next time it wakes.'),
     onError: () => setConfirming(false),
   })
@@ -176,13 +181,9 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
   }
   const nameOf = (ref: { kind: string; id: string }) =>
     ref.kind === 'app' ? `App ${apps.data?.apps.find((a) => a.app_id === ref.id)?.name ?? ref.id}` : nameOfPerson(ref.id)
-  const scopeChoices =
-    scopeKind === 'group'
-      ? (groups.data?.groups ?? []).map((g) => ({ id: g.id, name: g.name }))
-      : scopeKind === 'profile'
-        ? (profiles.data?.profiles ?? []).map((p) => ({ id: p.id, name: p.name }))
-        : []
-  const scopeName = scopeChoices.find((c) => c.id === scopeId)?.name
+  const groupChoices = groups.data?.groups ?? []
+  const profileChoices = profiles.data?.profiles ?? []
+  const scopeName = (scopeKind === 'group' ? groupChoices : profileChoices).find((c) => c.id === scopeId)?.name
   const targetName = (() => {
     const [kind, ...rest] = target.split(':')
     return target ? nameOf({ kind, id: rest.join(':') }) : ''
@@ -194,17 +195,14 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
         ? `every workspace in the group ${scopeName}`
         : scopeKind === 'profile'
           ? `every workspace on the profile ${scopeName}`
-          : scopeKind === 'org'
-            ? 'every workspace in this organisation'
-            : 'every workspace in every organisation on this server'
+          : 'every workspace in this organisation'
 
   function submit() {
     if (!command.trim()) return setProblem('Type the command to run.')
     if (command.length > MAX_COMMAND)
       return setProblem("This is longer than 16 KB, the most the server takes. Shorten it, or put it in a profile's setup script.")
     if (where === 'one' && !target) return setProblem('Choose whose workspace.')
-    if (where === 'many' && (scopeKind === 'group' || scopeKind === 'profile') && !scopeId)
-      return setProblem(scopeKind === 'group' ? 'Choose the group.' : 'Choose the profile.')
+    if (where === 'some' && !scope) return setProblem('Choose the group or profile.')
     setProblem(null)
     if (where === 'mine') run.mutate({ kind: 'person', id: me.data?.user_id ?? '' })
     else setConfirming(true)
@@ -305,13 +303,7 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
         >
           {isAdmin && (
             <div className="segmented" role="group" aria-label="Where">
-              {(
-                [
-                  ['mine', 'My workspace'],
-                  ['one', 'One person or app'],
-                  ['many', 'Many workspaces'],
-                ] as const
-              ).map(([value, label]) => (
+              {WHERE.map(([value, label]) => (
                 <button key={value} type="button" aria-pressed={where === value} onClick={() => setWhere(value)}>
                   {label}
                 </button>
@@ -333,48 +325,31 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
               </Select>
             </Field>
           )}
-          {where === 'many' && (
-            <div className="form-row">
-              <Field label="For">
-                <Select
-                  value={scopeKind}
-                  onChange={(e) => {
-                    setScopeKind(e.target.value as JobScopeKind)
-                    setScopeId('')
-                  }}
-                >
-                  <option value="group">A group</option>
-                  <option value="profile">A profile</option>
-                  <option value="org">The whole organisation</option>
-                  {isSuperAdmin && <option value="platform">Every organisation</option>}
-                </Select>
-              </Field>
-              {(scopeKind === 'group' || scopeKind === 'profile') && (
-                <Field label={scopeKind === 'group' ? 'Group' : 'Profile'}>
-                  <Select value={scopeId} onChange={(e) => setScopeId(e.target.value)}>
-                    <option value="">Choose…</option>
-                    {scopeChoices.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              )}
-            </div>
+          {where === 'some' && (
+            <Field label="Group or profile">
+              <Select value={scope} onChange={(e) => setScope(e.target.value)}>
+                <option value="">Choose…</option>
+                {groupChoices.map((g) => (
+                  <option key={g.id} value={`group:${g.id}`}>{`Group: ${g.name}`}</option>
+                ))}
+                {profileChoices.map((p) => (
+                  <option key={p.id} value={`profile:${p.id}`}>{`Profile: ${p.name}`}</option>
+                ))}
+              </Select>
+            </Field>
           )}
           <p className="help-line" data-testid="when-line">
-            {where === 'many' ? 'Nobody is woken: each workspace runs it the next time it wakes.' : 'Runs now, waking the workspace if it is asleep.'}
+            {many ? 'Nobody is woken: each workspace runs it the next time it wakes.' : 'Runs now, waking the workspace if it is asleep.'}
           </p>
           <Field label="Command" error={problem} hint={<CommandLimit value={command} />}>
             <CommandEditor value={command} onChange={setCommand} onRun={submit} placeholder="apt-get install -y jq" />
           </Field>
           <div className="command-actions">
             <Button type="submit" variant="primary" busy={run.isPending || queue.isPending}>
-              {where === 'many' ? 'Queue' : 'Run'}
+              {many ? 'Queue' : 'Run'}
             </Button>
             <span className="command-hint">
-              <kbd>{RUN_KEY}</kbd> to {where === 'many' ? 'queue' : 'run'} · Enter is a new line
+              <kbd>{RUN_KEY}</kbd> to {many ? 'queue' : 'run'} · Enter is a new line
             </span>
           </div>
         </form>
@@ -406,7 +381,7 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
         {history === 'jobs' &&
           isAdmin &&
           (jobs.isSuccess && jobItems.length === 0 ? (
-            <PageEmpty icon="stack" title="No batch jobs" hint="Choose Many workspaces above to queue one." />
+            <PageEmpty icon="stack" title="No batch jobs" hint="Choose a group or profile, or the whole organisation, above to queue one." />
           ) : (
             <Feed label="Batch jobs" items={jobItems} />
           ))}
@@ -416,8 +391,7 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
         <ConfirmDialog
           danger
           title={where === 'one' ? `Run as admin on ${targetName}'s workspace?` : `Run as admin on ${affected}?`}
-          confirmLabel={where === 'many' ? 'Queue' : 'Run'}
-          typeToConfirm={where === 'many' && scopeKind === 'platform' ? command.trim() : undefined}
+          confirmLabel={many ? 'Queue' : 'Run'}
           busy={run.isPending || queue.isPending}
           onConfirm={confirm}
           onCancel={() => setConfirming(false)}
@@ -426,7 +400,7 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
               <pre className="code-block">{command}</pre>
               <p>
                 It runs with full admin (root) rights in {affected}
-                {where === 'many' ? ', each the next time it wakes.' : ', waking it if it is asleep.'}
+                {many ? ', each the next time it wakes.' : ', waking it if it is asleep.'}
               </p>
             </>
           }

@@ -27,9 +27,11 @@ interface CardProps {
   badge?: ReactNode
   /** A dashed, faded tile: someone who has not joined yet. */
   tileDashed?: boolean
+  /** More under the meta line: a result, a disclosure. */
+  extra?: ReactNode
 }
 
-export function Card({ name, tile, description, chips, meta, actions, to, problem, badge, tileDashed = false }: CardProps) {
+export function Card({ name, tile, description, chips, meta, actions, to, problem, badge, tileDashed = false, extra }: CardProps) {
   const title = to ? (
     <Link to={to} className="card-name card-link">
       {name}
@@ -62,6 +64,7 @@ export function Card({ name, tile, description, chips, meta, actions, to, proble
           ))}
         </div>
       )}
+      {extra && <div className="card-extra">{extra}</div>}
     </>
   )
   return (

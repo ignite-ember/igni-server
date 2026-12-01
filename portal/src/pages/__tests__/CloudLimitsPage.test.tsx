@@ -42,6 +42,7 @@ function serve(onPut: (body: unknown) => void) {
       return HttpResponse.json(CAPS)
     }),
     ...turnLimitsUnset,
+    http.get('/v1/portal/space-caps', () => HttpResponse.json({ max_spaces_per_app: 5, max_spaces_per_org: null, updated_at: null })),
   )
 }
 
@@ -111,5 +112,29 @@ describe('CloudLimitsPage', () => {
     server.use(http.get('/v1/portal/me', () => HttpResponse.json({ ...BOSS, is_super_admin: false })))
     renderWithProviders(<CloudLimitsPage />)
     expect(await screen.findByText('Super admins only')).toBeInTheDocument()
+  })
+
+  test("the server's caps on app spaces are set here, each row saving with the other as it was", async () => {
+    serve(() => {})
+    const sent: unknown[] = []
+    server.use(
+      http.put('/v1/portal/space-caps', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>
+        sent.push(body)
+        return HttpResponse.json({ ...body, updated_at: '2026-12-01T00:00:00Z' })
+      }),
+    )
+    renderWithProviders(<CloudLimitsPage />)
+    const perApp = await screen.findByRole('spinbutton', { name: 'Most spaces per app' })
+    expect(perApp).toHaveValue(5)
+    await userEvent.clear(perApp)
+    await userEvent.type(perApp, '8')
+    await userEvent.tab()
+    await expect.poll(() => sent).toEqual([{ max_spaces_per_app: 8, max_spaces_per_org: null }])
+    const perOrg = screen.getByRole('spinbutton', { name: 'Most spaces per organisation' })
+    await userEvent.type(perOrg, '50')
+    await userEvent.tab()
+    await expect.poll(() => sent.length).toBe(2)
+    expect(sent[1]).toEqual({ max_spaces_per_app: 8, max_spaces_per_org: 50 })
   })
 })

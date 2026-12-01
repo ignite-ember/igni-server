@@ -1146,12 +1146,19 @@ export interface ProducerExport {
   expires_at: string | null
 }
 
+/** The server's caps on app spaces (`GET /portal/space-caps`); null is none. */
+export interface PlatformSpaceCaps {
+  max_spaces_per_app: number | null
+  max_spaces_per_org: number | null
+  updated_at: string | null
+}
+
 /** The organisation's app spaces against its own limit and the server's (`GET /portal/orgs/{id}/space-quota`). */
 export interface OrgSpaceQuota {
   org_id: string
   max_spaces_per_app: number | null
   max_spaces: number | null
-  caps: { max_spaces_per_app: number | null; max_spaces_per_org: number | null; updated_at: string | null }
+  caps: PlatformSpaceCaps
   /** How many spaces the organisation has now. */
   spaces: number
   updated_at: string | null

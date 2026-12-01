@@ -104,4 +104,25 @@ describe('Groups › Agent limits', () => {
     expect(screen.queryByRole('button', { name: 'Agent limits' })).not.toBeInTheDocument()
     expect(screen.queryByRole('spinbutton', { name: 'Max steps per answer' })).not.toBeInTheDocument()
   })
+
+  test("reads and sets the active organisation's own limits, never the server's", async () => {
+    const seen: string[] = []
+    server.events.on('request:start', ({ request }) => {
+      seen.push(`${request.method} ${new URL(request.url).pathname}`)
+    })
+    server.use(
+      http.get('/v1/portal/me', () => HttpResponse.json({ ...ADMIN, org_id: 'o2', org_display_name: 'Beta' })),
+      http.get('/v1/portal/orgs/o2/run-quota', () => HttpResponse.json(quota({ org_id: 'o2' }))),
+      http.put('/v1/portal/orgs/o2/run-quota', () => HttpResponse.json(quota({ org_id: 'o2' }))),
+    )
+    renderWithProviders(<GroupsPage />, { route: '/groups?tab=limits' })
+
+    expect(await screen.findByText('Beta: agent limits')).toBeInTheDocument()
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Max steps per answer' }), '20')
+    await userEvent.tab()
+    await expect.poll(() => seen).toContain('PUT /v1/portal/orgs/o2/run-quota')
+    expect(seen).toContain('GET /v1/portal/orgs/o2/run-quota')
+    expect(seen.filter((r) => r.includes('run-caps') || r.includes('/orgs/o1/'))).toEqual([])
+    server.events.removeAllListeners()
+  })
 })

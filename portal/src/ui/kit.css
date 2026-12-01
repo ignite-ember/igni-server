@@ -2189,6 +2189,32 @@ a.card-link:focus-visible {
   color: var(--danger-text);
 }
 
+.card-extra {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--fg-muted);
+}
+
+.card-extra:empty {
+  display: none;
+}
+
+.card-extra p {
+  margin: 0;
+}
+
+/* One card per row: the data requests, newest first. */
+.request-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
 .card-meta {
   display: flex;
   flex-wrap: wrap;

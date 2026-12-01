@@ -29,3 +29,6 @@ export function previewOf(command: string, expanded: boolean): { text: string; h
   if (expanded || lines.length <= PREVIEW_LINES) return { text: lines.join('\n'), hidden: 0 }
   return { text: lines.slice(0, PREVIEW_LINES).join('\n'), hidden: lines.length - PREVIEW_LINES }
 }
+
+/** ⌘ on a Mac, Ctrl elsewhere. */
+export const RUN_KEY = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ Enter' : 'Ctrl+Enter'

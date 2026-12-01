@@ -33,6 +33,7 @@ import { AppDetailPage } from "./pages/AppDetailPage";
 import { ModelsPage } from "./pages/ModelsPage";
 import { CloudWorkspacesPage } from "./pages/CloudWorkspacesPage";
 import { ModelsAndLimitsPage } from "./pages/ModelsAndLimitsPage";
+import { ServerCommandsPage } from "./pages/ServerCommandsPage";
 import { MovedTo } from "./components/layout/MovedTo";
 
 const queryClient = new QueryClient({
@@ -117,6 +118,7 @@ export default function App() {
                       <Route path="super-admins" element={<SuperAdminsPage />} />
                       <Route path="organisations" element={<OrganisationsPage />} />
                       <Route path="services" element={<ServicesPage />} />
+                      <Route path="server-commands" element={<ServerCommandsPage />} />
                       <Route path="services/:clientId" element={<ServiceDetailPage />} />
                       <Route path="welcome" element={<WelcomePage />} />
                     </Route>

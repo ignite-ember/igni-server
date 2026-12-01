@@ -80,6 +80,9 @@ describe('who sees which rows', () => {
     expect(screen.getByRole('link', { name: 'Super admins' })).toHaveAttribute('href', '/super-admins')
     expect(screen.getByRole('link', { name: 'Extensions' })).toHaveAttribute('href', '/services')
     expect(screen.getByRole('link', { name: 'Models & limits' })).toHaveAttribute('href', '/inference')
+    // Running across organisations lives here and nowhere in an organisation's own rows.
+    expect(screen.getByRole('link', { name: 'Run across organisations' })).toHaveAttribute('href', '/server-commands')
+    expect(screen.getByRole('link', { name: 'Run across organisations' }).closest('.sidebar-zone--server')).not.toBeNull()
     // Licence folds into Extensions, Server limits into Models & limits.
     expect(screen.queryByRole('link', { name: 'Licence' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Server limits' })).not.toBeInTheDocument()
@@ -93,6 +96,10 @@ describe('who sees which rows', () => {
     expect(labels(visibleSections(true, false))).toContain('Apps')
     expect(visibleSections(true, false).map((s) => s.id)).not.toContain('server')
     expect(visibleSections(false, true).map((s) => s.id)).toContain('server')
+    expect(labels(visibleSections(true, false))).not.toContain('Run across organisations')
+    expect(labels(visibleSections(false, false))).not.toContain('Run across organisations')
+    expect(labels(visibleSections(false, true))).toContain('Run across organisations')
+    expect(NAV_SECTIONS.find((s) => s.id === 'org')?.items.map((i) => i.path)).not.toContain('server-commands')
   })
 
   test('no two rows share a label or an icon', () => {

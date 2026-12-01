@@ -8,30 +8,24 @@
  * member.
  */
 
+import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { AccessReviewTab } from '../components/compliance/AccessReviewTab'
 import { AuditTrailTab } from '../components/compliance/AuditTrailTab'
-import { ErasureTab } from '../components/compliance/ErasureTab'
-import { SubjectAccessTab } from '../components/compliance/SubjectAccessTab'
+import { DataRequestsTab } from '../components/compliance/DataRequestsTab'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { Button } from '../ui/Button'
 import { PageShell } from '../ui/PageShell'
 import { HeaderTabs } from '../ui/HeaderTabs'
 import { ErasuresPage } from './ErasuresPage'
 
-function DataRequests() {
-  return (
-    <div className="form-stack">
-      <SubjectAccessTab />
-      <ErasureTab />
-    </div>
-  )
-}
 
 const TABS = [
   { id: 'activity', label: 'Activity', Panel: AuditTrailTab, hashes: ['audit'] },
   { id: 'access', label: 'Who has access', Panel: AccessReviewTab, hashes: ['access-review'] },
-  { id: 'data-requests', label: 'Data requests', Panel: DataRequests, hashes: ['subject-access', 'erasure'] },
+  // No panel: the page renders it, because the page owns its header action (New request).
+  { id: 'data-requests', label: 'Data requests', Panel: null, hashes: ['subject-access', 'erasure'] },
   { id: 'retention', label: 'Retention', Panel: ErasuresPage, hashes: [] as string[] },
 ] as const
 
@@ -52,11 +46,19 @@ export function CompliancePage() {
   const navigate = useNavigate()
   const current = complianceTabOf(location.search, location.hash)
   const tab = TABS.find((t) => t.id === current)!
+  const [creating, setCreating] = useState(false)
 
   return (
     <PageShell
       title="Activity & compliance"
       subtitle="What auditors and GDPR requests ask for: who did what, who has access, a person's data, and how long it's kept."
+      actions={
+        current === 'data-requests' && (
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            New request
+          </Button>
+        )
+      }
       tabs={
         <HeaderTabs
           label="Activity & compliance"
@@ -66,7 +68,7 @@ export function CompliancePage() {
         />
       }
     >
-      <tab.Panel />
+      {tab.Panel ? <tab.Panel /> : <DataRequestsTab creating={creating} onCreatingChange={setCreating} />}
     </PageShell>
   )
 }

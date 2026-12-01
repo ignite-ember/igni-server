@@ -15,9 +15,8 @@ import { chooseOption } from '../../test/chooseOption'
  *
  * - the audit trail is keyset-paginated, so "Older" has to send the
  *   cursor the server handed back and a filter change has to discard it;
- * - erasure edits stored rows and cannot be undone, so the button must
- *   stay disabled until the address is typed twice;
- * - a report of nothing and a report that failed must not look alike.
+ * - data requests (DataRequests.test.tsx) cannot be undone, so each asks
+ *   first and names who is affected.
  */
 
 const EMPTY_AUDIT = { events: [], next_before: null }
@@ -50,8 +49,9 @@ describe('CompliancePage tabs', () => {
 
     renderAt('#erasure')
 
-    // The erasure tab asks for the address twice and issues no request.
-    await waitFor(() => expect(screen.getByText(/cannot be undone/i)).toBeTruthy())
+    // The old erasure anchor lands on Data requests, whose header action starts one.
+    expect(await screen.findByRole('button', { name: 'New request' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Data requests' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('opens the tab named in ?tab=, and marks it current', async () => {
@@ -59,7 +59,7 @@ describe('CompliancePage tabs', () => {
 
     renderAt('?tab=data-requests')
 
-    await waitFor(() => expect(screen.getByText(/cannot be undone/i)).toBeTruthy())
+    expect(await screen.findByRole('button', { name: 'New request' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Data requests' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Activity' })).toHaveAttribute('aria-pressed', 'false')
   })
@@ -82,8 +82,9 @@ describe('CompliancePage tabs', () => {
 
     renderAt()
 
+    expect(screen.queryByRole('button', { name: 'New request' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Data requests' }))
-    await waitFor(() => expect(screen.getByText(/cannot be undone/i)).toBeTruthy())
+    expect(await screen.findByRole('button', { name: 'New request' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Data requests' })).toHaveAttribute('aria-pressed', 'true')
   })
 
@@ -312,112 +313,5 @@ describe('the audit trail', () => {
 
     expect(await screen.findByText('Alex moved new@x.io into “Design”')).toBeTruthy()
     expect(screen.getByText('Alex invited new@x.io')).toBeTruthy()
-  })
-})
-
-describe('erasure', () => {
-  it('refuses to run until the address is typed twice', async () => {
-    vi.spyOn(client, 'get').mockResolvedValue({ data: EMPTY_AUDIT } as never)
-    const post = vi.spyOn(client, 'post')
-
-    renderAt('#erasure')
-
-    const button = await screen.findByRole('button', { name: /Redact/i })
-    expect(button).toBeDisabled()
-
-    await userEvent.type(screen.getByLabelText('Email address to redact'), 'jane@example.com')
-    // One field filled is not enough — this is the whole guard.
-    expect(await screen.findByRole('button', { name: /Redact/i })).toBeDisabled()
-
-    await userEvent.type(screen.getByLabelText('Type it again to confirm'), 'jane@example.com')
-    await waitFor(() => expect(screen.getByRole('button', { name: /Redact/i })).toBeEnabled())
-
-    expect(post).not.toHaveBeenCalled()
-  })
-
-  it('stays disabled when the two addresses differ by one character', async () => {
-    vi.spyOn(client, 'get').mockResolvedValue({ data: EMPTY_AUDIT } as never)
-
-    renderAt('#erasure')
-
-    await userEvent.type(screen.getByLabelText('Email address to redact'), 'jane@example.com')
-    await userEvent.type(screen.getByLabelText('Type it again to confirm'), 'jane@example.co')
-
-    expect(screen.getByRole('button', { name: /Redact/i })).toBeDisabled()
-    expect(screen.getByText(/do not match yet/i)).toBeTruthy()
-  })
-
-  it('distinguishes "redacted nothing" from "did not run"', async () => {
-    // Both are a green-ish outcome to a naive implementation, and they
-    // mean opposite things: one is a spelling mistake, the other is a
-    // request that was already satisfied.
-    vi.spyOn(client, 'get').mockResolvedValue({ data: EMPTY_AUDIT } as never)
-    vi.spyOn(client, 'post').mockResolvedValue({
-      data: { email: 'jane@example.com', events_redacted: 0, logins_included: 0 },
-    } as never)
-
-    renderAt('#erasure')
-
-    await userEvent.type(screen.getByLabelText('Email address to redact'), 'jane@example.com')
-    await userEvent.type(screen.getByLabelText('Type it again to confirm'), 'jane@example.com')
-    await userEvent.click(screen.getByRole('button', { name: /Redact/i }))
-
-    await waitFor(() => expect(screen.getByText('Nothing to redact')).toBeTruthy())
-    expect(screen.getByText(/Check the spelling/i)).toBeTruthy()
-  })
-
-  it("shows the server's reason when the redaction is refused", async () => {
-    vi.spyOn(client, 'get').mockResolvedValue({ data: EMPTY_AUDIT } as never)
-    vi.spyOn(client, 'post').mockRejectedValue({
-      response: { status: 422, data: { detail: 'That is not an email address.' } },
-    })
-
-    renderAt('#erasure')
-
-    await userEvent.type(screen.getByLabelText('Email address to redact'), 'jane@example.com')
-    await userEvent.type(screen.getByLabelText('Type it again to confirm'), 'jane@example.com')
-    await userEvent.click(screen.getByRole('button', { name: /Redact/i }))
-
-    await waitFor(() => expect(screen.getByText('The redaction did not run')).toBeTruthy())
-    expect(screen.getByText('That is not an email address.')).toBeTruthy()
-  })
-})
-
-describe('subject access', () => {
-  it('will not submit an empty address', async () => {
-    vi.spyOn(client, 'get').mockResolvedValue({ data: EMPTY_AUDIT } as never)
-
-    renderAt('#subject-access')
-
-    const post = vi.spyOn(client, 'post')
-    await userEvent.click(await screen.findByRole('button', { name: /Produce report/i }))
-    expect(await screen.findByText('Enter the address the request is about.')).toBeInTheDocument()
-    expect(post).not.toHaveBeenCalled()
-  })
-
-  it('shows the whole report rather than a summary of it', async () => {
-    // A subject access response is a legal artefact. Rendering only the
-    // parts the portal knows about would quietly drop whatever the
-    // schema grows next.
-    vi.spyOn(client, 'get').mockResolvedValue({ data: EMPTY_AUDIT } as never)
-    vi.spyOn(client, 'post').mockResolvedValue({
-      data: {
-        subject: 'jane@example.com',
-        processing: { controller: 'The organisation operating this igni deployment' },
-        withheld: ['users.hashed_password'],
-        sections: { account: [{ email: 'jane@example.com' }] },
-      },
-    } as never)
-
-    renderAt('#subject-access')
-
-    await userEvent.type(screen.getByLabelText('Email address'), 'jane@example.com')
-    await userEvent.click(screen.getByRole('button', { name: /Produce report/i }))
-
-    const report = await screen.findByLabelText('Subject access report')
-    const text = (report as HTMLTextAreaElement).value
-    expect(text).toContain('users.hashed_password')
-    expect(text).toContain('controller')
-    expect(text).toContain('jane@example.com')
   })
 })

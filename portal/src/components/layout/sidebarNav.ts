@@ -53,6 +53,8 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: 'Super admins', path: 'super-admins', icon: 'crown' },
       { label: 'Extensions', path: 'services', icon: 'puzzle' },
       { label: 'Models & limits', path: 'inference', icon: 'plug' },
+      // The only place a command reaches every organisation; an org's Commands tab stays within it.
+      { label: 'Run across organisations', path: 'server-commands', icon: 'terminal' },
     ],
   },
 ]

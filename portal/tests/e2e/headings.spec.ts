@@ -48,6 +48,7 @@ const ROUTES = [
   '/compliance',
   '/inference',
   '/cloud-workspaces',
+  '/server-commands',
   '/settings',
   '/welcome',
 ]
