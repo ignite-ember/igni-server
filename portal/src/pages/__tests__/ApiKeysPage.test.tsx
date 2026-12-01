@@ -10,6 +10,7 @@ import { server } from '../../test/server'
 import { ApiKeysPage } from '../ApiKeysPage'
 import { SettingsPage } from '../SettingsPage'
 import type { ApiKey, CreatedApiKey } from '../../types'
+import { chooseOption } from '../../test/chooseOption'
 
 const NIGHTLY: ApiKey = {
   key_id: 'k1',
@@ -54,7 +55,7 @@ describe('ApiKeysPage', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Create key' })
     expect(dialog).toHaveTextContent("You'll see the key once")
     await userEvent.type(within(dialog).getByLabelText(/What it is for/), 'CI')
-    await userEvent.selectOptions(within(dialog).getByLabelText('Expires after'), '30')
+    await chooseOption(within(dialog).getByLabelText('Expires after'), '30')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create key' }))
 
     expect(await screen.findByDisplayValue('igpak1.org.k2.s3cr3t')).toBeInTheDocument()

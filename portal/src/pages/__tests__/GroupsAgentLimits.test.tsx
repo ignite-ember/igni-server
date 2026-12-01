@@ -10,6 +10,7 @@ import { screen } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { GroupsPage } from '../GroupsPage'
+import { chooseOption } from '../../test/chooseOption'
 
 const DEFAULTS = { max_tool_calls: 40, max_turn_seconds: 300, max_turn_tokens: 0, detect_loops: true }
 const UNSET = { max_tool_calls: null, max_turn_seconds: null, max_turn_tokens: null, detect_loops: null }
@@ -52,7 +53,7 @@ describe('Groups › Agent limits', () => {
     await expect.poll(() => sent).toEqual([{ ...UNSET, max_turn_seconds: 90 }])
     expect(await screen.findByText('Saved')).toBeInTheDocument()
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Stop if it repeats the same action' }), 'On')
+    await chooseOption(screen.getByRole('combobox', { name: 'Stop if it repeats the same action' }), 'On')
     await expect.poll(() => sent.length).toBe(2)
     expect(sent[1]).toEqual({ ...UNSET, max_turn_seconds: 90, detect_loops: true })
   })

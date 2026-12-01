@@ -118,7 +118,7 @@ export function AccountMenu({ me, isLoading }: { me: UserMe | undefined; isLoadi
               </>
             )}
             <div className="popup-item account-menu-theme">
-              <span className="cmd">Appearance</span>
+              <span className="account-menu-label">Appearance</span>
               <ThemeToggle />
             </div>
             <div className="account-menu-sep" role="separator" />

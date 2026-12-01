@@ -17,6 +17,7 @@ import { screen, cleanup, waitFor } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { NewGroupPage } from '../NewGroupPage'
+import { chooseOption, offered } from '../../test/chooseOption'
 
 afterEach(() => {
   cleanup()
@@ -75,16 +76,16 @@ describe('starting from a template', () => {
   test('every existing group is offered, with what it holds', async () => {
     renderPage()
 
-    expect(await screen.findByRole('option', { name: /Default \(what igni ships\) · 19 tools & agents/ })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: /Legal · 2 tools & agents/ })).toBeInTheDocument()
+    await offered(/Default \(what igni ships\) · 19 tools & agents/)
+    await offered(/Legal · 2 tools & agents/)
   })
 
   test('copying is the default choice, and Default is the group it copies', async () => {
     renderPage()
 
     expect(screen.getByRole('radio', { name: /Copy an existing group/ })).toBeChecked()
-    await screen.findByRole('option', { name: /Legal/ })
-    expect((screen.getByLabelText('Group to copy') as HTMLSelectElement).value).toBe('g-default')
+    await offered(/Legal/)
+    expect(screen.getByRole('combobox', { name: 'Group to copy' })).toHaveTextContent(/Default \(what igni ships\)/)
   })
 
   test('the default choice sends Default as the template', async () => {
@@ -92,7 +93,7 @@ describe('starting from a template', () => {
     const user = userEvent.setup()
     renderPage()
 
-    await screen.findByRole('option', { name: /Legal/ })
+    await offered(/Legal/)
     await user.type(screen.getByLabelText(/^name$/i), 'Platform')
     await user.click(screen.getByRole('button', { name: /create group/i }))
 
@@ -121,8 +122,8 @@ describe('starting from a template', () => {
     renderPage()
 
     await user.type(await screen.findByLabelText(/^name$/i), 'Platform')
-    await screen.findByRole('option', { name: /Legal/ })
-    await user.selectOptions(screen.getByLabelText('Group to copy'), 'g-legal')
+    await offered(/Legal/)
+    await chooseOption(screen.getByLabelText('Group to copy'), 'g-legal')
     await user.click(screen.getByRole('button', { name: /create group/i }))
 
     await waitFor(() => expect(captured.body).not.toBeNull())

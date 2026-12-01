@@ -1,6 +1,6 @@
 /** Text controls on the inset fill: input, textarea, select, password with an eye, a six-digit code. */
 
-import { forwardRef, useState, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { forwardRef, useState, type InputHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 
 import { Button } from './Button'
 import { Icon } from './Icon'
@@ -19,12 +19,8 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
   )
 })
 
-export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select(
-  { className, ...rest },
-  ref,
-) {
-  return <select ref={ref} {...rest} className={['ui-select', className].filter(Boolean).join(' ')} />
-})
+/** The app's picker, not the OS's select. */
+export { Select } from './Select'
 
 /** A password field with a show/hide toggle. */
 export const PasswordInput = forwardRef<HTMLInputElement, Omit<InputProps, 'type'>>(function PasswordInput(props, ref) {

@@ -12,6 +12,7 @@ import { server } from '../../test/server'
 import { AppsPage } from '../AppsPage'
 import { parsePublicJwks } from '../../lib/publicJwks'
 import type { OrgApp } from '../../types'
+import { chooseOption } from '../../test/chooseOption'
 
 const BOT: OrgApp = {
   app_id: 'app-1',
@@ -59,7 +60,7 @@ describe('AppsPage', () => {
     expect(await screen.findByText('No apps yet')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Register app' }))
     await userEvent.type(await screen.findByRole('textbox', { name: /Name/ }), 'Review bot')
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: /Owner/ }), await screen.findByRole('option', { name: 'Alex Chen' }))
+    await chooseOption(screen.getByRole('combobox', { name: /Owner/ }), 'Alex Chen')
     await userEvent.click(screen.getByRole('textbox', { name: /public key/ }))
     await userEvent.paste(PUBLIC_KEY)
     await userEvent.click(screen.getByRole('button', { name: 'Register' }))

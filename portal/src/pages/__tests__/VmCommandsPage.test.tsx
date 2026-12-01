@@ -12,6 +12,7 @@ import { server } from '../../test/server'
 import { VmCommandsPage } from '../VmCommandsPage'
 import { OVERVIEW } from '../../test/fixtures/vmProfiles'
 import type { VmCommandRecord } from '../../types'
+import { chooseOption, offered } from '../../test/chooseOption'
 
 const FINISHED: VmCommandRecord = {
   command_id: 'c1',
@@ -111,8 +112,8 @@ describe('VmCommandsPage', () => {
     renderWithProviders(<VmCommandsPage />)
 
     await user.click(await screen.findByRole('button', { name: 'One person or app' }))
-    await screen.findByRole('option', { name: 'App: Review bot' })
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Whose workspace' }), 'app:app-1')
+    await offered('App: Review bot')
+    await chooseOption(screen.getByRole('combobox', { name: 'Whose workspace' }), 'app:app-1')
     await user.type(screen.getByRole('textbox', { name: 'Command' }), 'echo hi')
     await user.click(screen.getByRole('button', { name: 'Run' }))
 
@@ -136,8 +137,8 @@ describe('VmCommandsPage', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Many workspaces' }))
     expect(screen.getByTestId('when-line')).toHaveTextContent('each workspace runs it the next time it wakes')
-    await screen.findByRole('option', { name: 'Legal' })
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Group' }), 'g-legal')
+    await offered('Legal')
+    await chooseOption(screen.getByRole('combobox', { name: 'Group' }), 'g-legal')
     await user.type(screen.getByRole('textbox', { name: 'Command' }), 'pip install x')
     await user.click(screen.getByRole('button', { name: 'Queue' }))
 
@@ -160,7 +161,7 @@ describe('VmCommandsPage', () => {
     renderWithProviders(<VmCommandsPage />)
 
     await user.click(await screen.findByRole('button', { name: 'Many workspaces' }))
-    await user.selectOptions(screen.getByRole('combobox', { name: 'For' }), 'platform')
+    await chooseOption(screen.getByRole('combobox', { name: 'For' }), 'platform')
     await user.type(screen.getByRole('textbox', { name: 'Command' }), 'apt-get update')
     await user.click(screen.getByRole('button', { name: 'Queue' }))
 

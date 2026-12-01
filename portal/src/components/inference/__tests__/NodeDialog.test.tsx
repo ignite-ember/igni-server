@@ -7,7 +7,7 @@
  * of another method, no secret that was not typed.
  */
 import { http, HttpResponse } from 'msw'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
 
@@ -15,6 +15,7 @@ import { renderWithProviders } from '../../../test/render'
 import { server } from '../../../test/server'
 import type { PinnedNodeInput } from '../../../types'
 import { NodeDialog } from '../NodeDialog'
+import { chooseOption, optionsOf } from '../../../test/chooseOption'
 
 function captureAdd(): PinnedNodeInput[] {
   const sent: PinnedNodeInput[] = []
@@ -30,10 +31,8 @@ function captureAdd(): PinnedNodeInput[] {
 async function openAs(kind: RegExp) {
   const user = userEvent.setup()
   renderWithProviders(<NodeDialog onClose={vi.fn()} />)
-  await user.selectOptions(
-    screen.getByRole('combobox', { name: /provider$/i }),
-    await screen.findByRole('option', { name: kind }),
-  )
+  await chooseOption(
+    screen.getByRole('combobox', { name: /provider$/i }), kind)
   return user
 }
 
@@ -55,10 +54,8 @@ describe('Adding a cloud backend', () => {
     await user.type(screen.getByRole('textbox', { name: /endpoint/i }), 'https://acme.openai.azure.com/openai/v1')
     await user.type(screen.getByRole('textbox', { name: /^models/i }), 'gpt-5')
     await user.type(screen.getByRole('textbox', { name: /provider/i }), 'gpt-5 = acme-gpt5')
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: /authentication/i }),
-      screen.getByRole('option', { name: /user-assigned managed identity/i }),
-    )
+    await chooseOption(
+      screen.getByRole('combobox', { name: /authentication/i }), /user-assigned managed identity/i)
     await refusedAt(user)
     await user.type(screen.getByRole('textbox', { name: /client id/i }), 'uami-1')
     await user.type(screen.getByRole('textbox', { name: /^name/i }), 'azure-eu')
@@ -100,7 +97,7 @@ describe('Adding a cloud backend', () => {
   test("Azure offers every method the server lists, the server's own identity first", async () => {
     await openAs(/azure openai/i)
 
-    const options = within(screen.getByRole('combobox', { name: /authentication/i })).getAllByRole('option')
+    const options = await optionsOf(screen.getByRole('combobox', { name: /authentication/i }))
     expect(options.map((o) => o.textContent)).toEqual([
       "The server's own identity",
       'User-assigned managed identity',
@@ -117,10 +114,8 @@ describe('Adding a cloud backend', () => {
     await user.type(screen.getByRole('textbox', { name: /project/i }), 'acme-ai')
     await user.type(screen.getByRole('textbox', { name: /region/i }), 'europe-west4')
     await user.type(screen.getByRole('textbox', { name: /^models/i }), 'gemini-pro')
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: /authentication/i }),
-      screen.getByRole('option', { name: /service-account key/i }),
-    )
+    await chooseOption(
+      screen.getByRole('combobox', { name: /authentication/i }), /service-account key/i)
     await refusedAt(user)
     await user.click(screen.getByRole('textbox', { name: /service-account key/i }))
     await user.paste('{"type": "service_account"}')
@@ -173,7 +168,7 @@ describe('Adding a cloud backend', () => {
     renderWithProviders(<NodeDialog onClose={vi.fn()} />)
 
     expect(await screen.findByText(/cloud providers are unavailable/i)).toBeInTheDocument()
-    const kinds = within(screen.getByRole('combobox', { name: /provider$/i })).getAllByRole('option')
+    const kinds = await optionsOf(screen.getByRole('combobox', { name: /provider$/i }))
     expect(kinds.map((o) => o.textContent)).toEqual(['Your own GPU server or an OpenAI-compatible API'])
   })
 })
@@ -190,10 +185,8 @@ describe('Adding Claude', () => {
       screen.getByRole('textbox', { name: /provider/i }),
       'claude-opus-5-5 = eu.anthropic.claude-opus-5-5-v1:0',
     )
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: /authentication/i }),
-      screen.getByRole('option', { name: /assume an iam role/i }),
-    )
+    await chooseOption(
+      screen.getByRole('combobox', { name: /authentication/i }), /assume an iam role/i)
     await refusedAt(user)
     await user.type(screen.getByRole('textbox', { name: /role arn/i }), 'arn:aws:iam::123456789012:role/igni')
     await user.type(screen.getByRole('textbox', { name: /^name/i }), 'bedrock-eu')
@@ -219,10 +212,8 @@ describe('Adding Claude', () => {
 
     await user.type(screen.getByRole('textbox', { name: /region/i }), 'us-east-1')
     await user.type(screen.getByRole('textbox', { name: /^models/i }), 'claude')
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: /authentication/i }),
-      screen.getByRole('option', { name: /assume an iam role/i }),
-    )
+    await chooseOption(
+      screen.getByRole('combobox', { name: /authentication/i }), /assume an iam role/i)
     await user.type(screen.getByRole('textbox', { name: /role arn/i }), 'arn:aws:iam::1:role/r')
     await user.type(screen.getByRole('textbox', { name: /external id/i }), 'shared-ext-id')
     await user.type(screen.getByRole('textbox', { name: /^name/i }), 'bedrock-us')

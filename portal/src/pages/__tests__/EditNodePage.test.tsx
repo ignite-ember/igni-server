@@ -17,6 +17,7 @@ import type { PinnedNode, PinnedNodeUpdate } from '../../types'
 import { EditNodePage } from '../EditNodePage'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
+import { chooseOption } from '../../test/chooseOption'
 
 const STORED: PinnedNode = {
   node_id: 'gpu-01',
@@ -274,7 +275,7 @@ describe('The node edit page', () => {
 
       expect(await screen.findByDisplayValue('tenant-1')).toBeInTheDocument()
       expect(screen.getByDisplayValue('client-1')).toBeInTheDocument()
-      expect(screen.getByRole('combobox', { name: /authentication/i })).toHaveValue('client_secret')
+      expect(screen.getByRole('combobox', { name: /authentication/i })).toHaveTextContent('App registration (client secret)')
       expect(screen.getByPlaceholderText(/stored — leave blank to keep it/i)).toHaveValue('')
       expect(screen.getByDisplayValue('gpt-5 = acme-gpt5')).toBeInTheDocument()
     })
@@ -303,10 +304,8 @@ describe('The node edit page', () => {
       renderPage()
       const user = userEvent.setup()
 
-      await user.selectOptions(
-        await screen.findByRole('combobox', { name: /authentication/i }),
-        await screen.findByRole('option', { name: /user-assigned managed identity/i }),
-      )
+      await chooseOption(
+        await screen.findByRole('combobox', { name: /authentication/i }), /user-assigned managed identity/i)
       await user.type(screen.getByRole('textbox', { name: /client id/i }), 'uami-1')
       await leave(user)
 
@@ -320,10 +319,8 @@ describe('The node edit page', () => {
       renderPage()
       const user = userEvent.setup()
 
-      await user.selectOptions(
-        await screen.findByRole('combobox', { name: /authentication/i }),
-        await screen.findByRole('option', { name: /client secret/i }),
-      )
+      await chooseOption(
+        await screen.findByRole('combobox', { name: /authentication/i }), /client secret/i)
       await user.type(screen.getByRole('textbox', { name: /tenant id/i }), 't')
       await user.type(screen.getByRole('textbox', { name: /client id/i }), 'c')
       await leave(user)

@@ -12,6 +12,7 @@ import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { AppDetailPage } from '../AppDetailPage'
 import { OVERVIEW } from '../../test/fixtures/vmProfiles'
+import { chooseOption, offered } from '../../test/chooseOption'
 
 const BOT = {
   app_id: 'app-1',
@@ -73,8 +74,8 @@ describe('AppDetailPage', () => {
 
     page()
     const select = await screen.findByRole('combobox', { name: 'Cloud workspace profile' })
-    await screen.findByRole('option', { name: 'Browser' })
-    await userEvent.selectOptions(select, 'p-browser')
+    await offered('Browser')
+    await chooseOption(select, 'p-browser')
 
     await expect.poll(() => assigned).toEqual({ profile_id: 'p-browser' })
     expect(await screen.findByText('Saved')).toBeInTheDocument()
@@ -242,8 +243,8 @@ describe('AppDetailPage', () => {
     )
     page()
 
-    await screen.findByRole('option', { name: 'Browser' })
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Cloud workspace profile' }), 'p-browser')
+    await offered('Browser')
+    await chooseOption(screen.getByRole('combobox', { name: 'Cloud workspace profile' }), 'p-browser')
 
     expect(await screen.findByText('Not changed')).toBeInTheDocument()
     expect(screen.getByText('That profile is gone.')).toBeInTheDocument()

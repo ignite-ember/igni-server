@@ -5,9 +5,23 @@
 /* ── Shell ─────────────────────────────────────────────────────── */
 
 .shell {
+  position: relative;
   display: flex;
   min-height: 100vh;
   background: var(--bg);
+}
+
+/* The sidebar's hairline runs the page's whole height, however long; the
+   sidebar itself stays put (sticky, one viewport tall) as the page scrolls. */
+.shell::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--sidebar-w) - 1px);
+  width: 1px;
+  background: var(--border-soft);
+  pointer-events: none;
 }
 
 .shell-main {
@@ -170,15 +184,15 @@
 }
 
 .account-chip .avatar-wrap .rank-pip {
-  right: calc(-1 * var(--space-2));
-  bottom: calc(-1 * var(--space-2));
-  width: var(--space-6);
-  height: var(--space-6);
+  right: calc(-1 * var(--space-3));
+  bottom: calc(-1 * var(--space-3));
+  width: var(--space-5);
+  height: var(--space-5);
 }
 
 .account-chip .avatar-wrap .rank-pip svg {
-  width: var(--space-4);
-  height: var(--space-4);
+  width: var(--space-3);
+  height: var(--space-3);
 }
 
 /* The app's `.dropdown.account-menu`: rises out of the foot, the strip's width. */
@@ -235,9 +249,7 @@
   flex: 1;
 }
 
-.account-menu .popup-item .cmd {
-  font-family: var(--font-mono);
-  font-weight: 600;
+.account-menu .popup-item .account-menu-label {
   flex-shrink: 0;
 }
 
@@ -2460,14 +2472,15 @@ button.tab[aria-pressed="true"] .count-pill {
 }
 
 .rank-pip {
+  /* On the tile's corner edge, like the app's badges, clear of the initials. */
   position: absolute;
-  right: -5px;
-  bottom: 1px;
+  right: -7px;
+  bottom: -7px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   border-radius: var(--radius-circle);
   background: var(--rank-hue);
   color: var(--bg-surface);
@@ -2491,8 +2504,130 @@ button.tab[aria-pressed="true"] .count-pill {
 }
 
 .avatar-wrap .rank-pip {
-  right: -4px;
-  bottom: -3px;
+  right: -6px;
+  bottom: -6px;
   width: 14px;
   height: 14px;
+}
+
+/* ── Select: the app's picker (a field-shaped trigger, the app's .control-menu list) ── */
+
+.select {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ui-field > .select,
+.ui-field .select {
+  display: flex;
+}
+
+.select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.select-trigger svg {
+  flex: none;
+  color: var(--fg-faint);
+}
+
+.select-trigger[aria-expanded="true"] {
+  border-color: var(--accent-blue);
+}
+
+.select-trigger:disabled {
+  cursor: default;
+}
+
+.select-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.control-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.control-menu {
+  position: absolute;
+  top: calc(100% + var(--space-3));
+  right: 0;
+  z-index: 41;
+  min-width: 184px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: var(--space-3);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-pop);
+  animation: menu-pop 0.14s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+
+.select-menu {
+  left: 0;
+  right: auto;
+  min-width: 100%;
+}
+
+.control-menu-item {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3);
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.control-menu-item:hover,
+.control-menu-item:focus-visible {
+  background: var(--bg-raised);
+  outline: none;
+}
+
+.control-menu-item:disabled {
+  color: var(--fg-faint);
+  background: transparent;
+  cursor: default;
+}
+
+.control-menu-item svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.control-menu-item-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .control-menu {
+    animation: none;
+  }
 }

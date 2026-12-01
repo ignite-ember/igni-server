@@ -9,6 +9,7 @@ import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { GroupDetailPage } from '../GroupDetailPage'
 import { Routes, Route } from 'react-router-dom'
+import { chooseOption, offered } from '../../test/chooseOption'
 
 afterEach(() => {
   cleanup()
@@ -377,7 +378,7 @@ describe('Group model', () => {
     renderSettings()
 
     await screen.findByRole('combobox', { name: 'Default model' })
-    await screen.findByRole('option', { name: 'legal-reviewer' })
+    await offered('legal-reviewer')
     expect(calledClientEndpoint).toBe(false)
     expect(localStorage.getItem('igni_token')).not.toBeNull()
   })
@@ -386,15 +387,15 @@ describe('Group model', () => {
     withGroup()
     renderSettings()
 
-    expect(await screen.findByRole('combobox', { name: 'Default model' })).toHaveDisplayValue('Server default')
+    expect(await screen.findByRole('combobox', { name: 'Default model' })).toHaveTextContent('Server default')
   })
 
   test('shows the pinned adapter when there is one', async () => {
     withGroup({ default_model: 'legal-reviewer' })
     renderSettings()
 
-    await screen.findByRole('option', { name: 'legal-reviewer' })
-    expect(screen.getByRole('combobox', { name: 'Default model' })).toHaveDisplayValue('legal-reviewer')
+    await offered('legal-reviewer')
+    expect(screen.getByRole('combobox', { name: 'Default model' })).toHaveTextContent('legal-reviewer')
   })
 
   test('picking one sends it to the group', async () => {
@@ -408,9 +409,8 @@ describe('Group model', () => {
     )
 
     renderSettings()
-    const user = userEvent.setup()
-    await screen.findByRole('option', { name: 'legal-reviewer' })
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Default model' }), 'legal-reviewer')
+    await offered('legal-reviewer')
+    await chooseOption(screen.getByRole('combobox', { name: 'Default model' }), 'legal-reviewer')
 
     await waitFor(() => expect(patched).toEqual({ default_model: 'legal-reviewer' }))
   })
@@ -428,9 +428,8 @@ describe('Group model', () => {
     )
 
     renderSettings()
-    const user = userEvent.setup()
-    await screen.findByRole('option', { name: 'legal-reviewer' })
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Default model' }), 'Server default')
+    await offered('legal-reviewer')
+    await chooseOption(screen.getByRole('combobox', { name: 'Default model' }), 'Server default')
 
     await waitFor(() => expect(patched).toEqual({ default_model: '' }))
   })

@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { CompliancePage } from '../CompliancePage'
 import client from '../../api/client'
+import { chooseOption } from '../../test/chooseOption'
 
 /**
  * F105. Four admin tools that existed only as endpoints.
@@ -278,7 +279,7 @@ describe('the audit trail', () => {
     await waitFor(() => expect(get).toHaveBeenCalledWith(expect.stringContaining('before=')))
 
     get.mockClear()
-    await userEvent.selectOptions(screen.getByLabelText('Result'), 'denied')
+    await chooseOption(screen.getByLabelText('Result'), 'denied')
 
     await waitFor(() => expect(get).toHaveBeenCalledWith(expect.stringContaining('outcome=denied')))
     const withCursor = get.mock.calls.filter(([url]) => String(url).includes('before='))

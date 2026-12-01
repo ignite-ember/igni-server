@@ -760,11 +760,12 @@ Your account (`/settings`, account menu) has tabs account / keys (API keys) / ev
 - The app's actual components: the sidebar foot is the app's AccountChip and `.dropdown.account-menu` (Signed in as, Appearance with the cycling theme toggle, then Your account, help links, Delete account, Sign out as a secondary button); no igni mark in the sidebar (only the favicon and the signed-out pages); text inputs are the app's `.panel-input` exactly; menus tick the chosen row at the far end with small-capital section labels.
 - Consistency: one title-row height on every page; the server scope line sits in the floating header row so titles do not move; every page has a one-line subtitle; form pages keep the column's left edge; one card layout (tile beside the name) everywhere including Home's steps and Welcome; every empty state has a glyph; no link-blue chips; plain words (Server default, steps, Password, Admin / Member).
 - `ui/legacy.tsx`, `ui/legacyIcons.tsx`, their CSS, `StatCard` and the `react-is` dependency are gone.
+- No native `<select>` anywhere: `ui/Select.tsx` is the app's picker (a field-shaped trigger and the app's `.control-menu` list, chosen row ticked), a select-only combobox opening a listbox, keyboard-operable, written with `<option>` children like a native select. Tests pick through `test/chooseOption.ts`.
+- The sidebar's hairline runs the page's full height while the sidebar stays sticky; rank pips sit on the tile's corner edge, clear of the initials; the account menu's Appearance label uses the rows' own type.
 - Checked by eye from screenshots of every route and tab, light and dark, at 1440×900.
 
 ## Still to do on this branch
 
 - [ ] **Visual baselines** (`tests/e2e/visual.spec.ts-snapshots`) need regenerating in the Linux Playwright container; every page changed. The e2e specs' selectors were updated by hand and have not been run.
-- [ ] The account menu leaves out the app's brand row (mark, wordmark, version) because the owner asked for no igni mark outside the favicon and signed-out pages; confirm with the owner.
 - [ ] Server-sent problem text still says "node" ("The node rejected our credentials"); the wording lives in the server, not the portal.
 - [ ] The CLI sign-in organisation picker (`auth/CLIAuthPage.tsx`) still uses the older `entity-card` row.

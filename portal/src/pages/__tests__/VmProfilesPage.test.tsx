@@ -12,6 +12,7 @@ import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { VmProfilesPage } from '../VmProfilesPage'
 import { BROWSER, BROWSER_REQUEST, EXTENSION_REQUEST, INTERNET_REQUEST, OVERVIEW } from '../../test/fixtures/vmProfiles'
+import { chooseOption } from '../../test/chooseOption'
 
 describe('VmProfilesPage', () => {
   test('lists the profiles, the default marked and one over the limits flagged', async () => {
@@ -224,7 +225,7 @@ describe('VmProfilesPage', () => {
     )
 
     renderWithProviders(<VmProfilesPage />)
-    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Profile of Legal' }), 'p-browser')
+    await chooseOption(await screen.findByRole('combobox', { name: 'Profile of Legal' }), 'p-browser')
     await expect.poll(() => assigned).toEqual({ profile_id: 'p-browser' })
     expect(await screen.findByText('Saved')).toBeInTheDocument()
   })
@@ -385,7 +386,7 @@ describe('VmProfilesPage', () => {
     )
     renderWithProviders(<VmProfilesPage />)
 
-    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Profile of Legal' }), 'p-browser')
+    await chooseOption(await screen.findByRole('combobox', { name: 'Profile of Legal' }), 'p-browser')
     const dialog = await screen.findByRole('alertdialog', { name: 'Give Legal internet access?' })
     expect(dialog).toHaveTextContent('Everyone in Legal gets a cloud workspace on Browser')
     expect(assigned).toBeNull()
