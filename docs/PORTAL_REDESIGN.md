@@ -715,11 +715,31 @@ Branch `redesign/portal-claude-ui`. The checks below were read from the server c
 - [ ] **Licence extension descriptions.** CodeIndex, Artifacts and Fleet match their READMEs. Factory is carried in the licence but nothing enforces it yet. Autopilot has no code or README in the repo, so "Scheduled and unattended agent runs" is unbacked: confirm with the owner before the Licence card grid uses it.
 - [ ] **Models status for members.** `/portal/inference` is admin-only, so a member's Models page and Home tile say "Only admins can see whether the model is answering" instead of the read-only status the spec wants. A member-readable status needs a server change.
 - [ ] **Team groups column.** `/portal/team` does not return each member's group, so the spec's Groups column is not shown.
-- [ ] **Audit sentences.** The spec's client-side route-to-sentence map for Compliance › Activity is not built yet; the Activity tab is still the old table inside the new frame.
+- [ ] **Audit sentences.** Built client-side (`components/compliance/auditSentence.ts`) from the server's route templates; the server ask for real sentences and resolved names stands. The audit API has no date-range or person filter, so Activity filters by result and target only.
+- [ ] **Organisations' cloud time.** The spec's read-only "Cloud time this month" column needs each organisation's quota usage, which `/deployment/organizations` does not return; the per-organisation quota inputs were removed from Server limits.
+
+## Tokens: what the portal adds to ui-css
+
+`@ignite-ember/ui-css` (^0.2.4) is imported once in `main.tsx` and supplies igni's tokens and base classes. `ui/theme.css` keeps only what it lacks; each is a candidate to move into ui-css:
+
+- **The light theme.** ui-css has dark fallbacks only, because inside the app the host pushes live values. A standalone page needs both themes.
+- **Tokens:** `--accent`, `--igni-gradient-soft`, `--warning-text`, `--radius-md` (the app's 10px button corner), `--sidebar-w`, `--measure`, `--control-h`, `--control-h-sm`, `--header-h`, `--ease-quick`, `--ease-pop`, the feed hues `--notify-hue-*`, and the rank hues `--rank-*` (gold, blue, purple, teal, neutral; both themes).
+- **Classes in `ui/kit.css`** that ui-css lacks: the app's page kit (`.button--*`, whose primary is the inverse of the page, where ui-css's `.btn-primary` is the extension gradient; `.page-*`, `.detail-section*`, `.page-empty*`, `.tab`, `.hero-chip`, `.count-pill`), the page model (`.panel-group*`, `.panel-shelf`, `.panel-grid`, `.card*`, `.header-tabs`, `.page-search*`, `.ncard*` feed rows, `.setting-row*`), and `.rank-pip`, `.rank-chip`, `.checklist*`, `.tiles`, `.scope-strip`, `.radio-card*`, `.segmented`, `.drop-zone`, `.code-block`, `.callout`, `.auth-*`, `.sidebar*`.
+- `--inset-top` stays at ui-css's own standalone fallback (0px).
 
 ## Still to do on this branch
 
-- [ ] **`@ignite-ember/ui-css`.** The owner asked for the portal to take its tokens and base classes from the SDK's published stylesheet (`@ignite-ember/ui-css` ^0.2.4) instead of the copied `ui/theme.css`. Installing the package was refused by this session's permission check, so `ui/theme.css` is still the copy from the app. Once it is installed: import it once in `main.tsx`, delete every token in `ui/theme.css` that it defines, build `ui/kit.css` on its classes, give host-pushed tokens (e.g. `--inset-top`) their standalone fallbacks, and list here the portal-only tokens and classes that remain. Today's portal-only additions, as candidates for ui-css: `--warning-text`, `--radius-md`, `--measure`, `--control-h`, `--control-h-sm`, `--ease-quick`, `--ease-pop`, and the classes `.checklist*`, `.tiles`/`.tile`, `.scope-strip`, `.radio-card*`, `.segmented`, `.drop-zone`, `.code-block`, `.callout`, `.auth-*`.
-- [ ] **Remove Primer.** `ui/primer-bridge.css` keeps un-migrated parts looking right. Primer, octicons and styled-components are still imported by the page bodies and components listed below; `ThemeProvider` stays (in `ui/PortalThemeProvider.tsx`) until the last import is gone.
-- [ ] **Page bodies still on Primer:** Profiles, Run commands, Background access, Apps and App detail, Agent limits, the Server pages (Organisations, Super admins, Extensions and detail, Model connections' list and dialogs, Server limits, Licence), Compliance's four tabs, Retention (no retention period or legal-hold controls yet), the group tabs' contents (People, Configuration, Extensions, Model, Where igni runs), the edit pages, reset password, CLI authorisation and Authorize.
-- [ ] **Visual baselines** (`tests/e2e/visual.spec.ts-snapshots`) need regenerating in the Linux Playwright container; every page changed.
+- [ ] **Remove Primer.** `ui/primer-bridge.css`, Primer's `ThemeProvider` (`ui/PortalThemeProvider.tsx`) and the Primer CSS imports in `main.tsx` stay until the last import is gone. These 75 files under `portal/src` still import `@primer/react`, `@primer/octicons-react` or `styled-components`:
+  - auth: `AuthorizePage`, `CLIAuthPage`, `ChoosePasswordPage` (its fields), `PasswordResetPage`, `SignInCodeRequestForm`, `SignInCodeVerifyForm`, `SignUpDetailsForm`, `SignUpPage` (its fields); tests `CLIAuthPage.hooks`, `LoginPage.exchange`, `LoginPage.providers`
+  - components: `AgentModelField`, `ContentEditor`, `HeldUpdatePanel`, `StatCard`, `VmProfileRequests`; `app/*` (6); `entry/*` (4); `group/*` (8: AddMemberMenu, CopyGroupDialog, EntriesTab, ExtensionsTab, GroupMode, GroupModel, MembersTab, SettingsTab); `inference/*` (15); `layout/DeploymentBanner`, `LicenceBanner`, `NoOrganisation`; `team/RemoveMemberDialog`, `ResetPasswordDialog`, `RevokeSessionsDialog`, `TemporaryPasswordNotice`, `UnsentInvite`, `roles.ts`
+  - `hooks/useServiceDecision`, `lib/entryKinds`, `main.tsx`, `test/setup.tsx`, `ui/PortalThemeProvider`, `pages/__tests__/CompliancePage.test`
+  - pages: `AppDetailPage`, `AppsPage`, `EditEntryPage`, `EditGroupPage`, `EditNodePage`, `InferencePage`, `LicencePage`, `NewEntryPage`, `ServiceDetailPage`, `ServicesPage`, `VmCommandsPage`, `VmProfilesPage`
+- [ ] **The app's page model, still to apply** (the owner's direction of 2026-12-01: cards, panels only for groups of different things, header tabs with counts, a feed for activity, setting rows):
+  - Model connections as cards with a connected/failed chip and the reason on the card.
+  - Extensions and Licence as a catalog with Installed / Available header tabs and the licence state as a chip.
+  - Apps and Cloud workspace profiles as card grids.
+  - Run commands, and the group page's tabs laid out like the app's detail pages.
+  - Your account as setting rows, and Home's checklist in the card language.
+  - The rank insignia on the group People tab.
+- [ ] **Done in the new model:** Team (header tabs with counts in `?tab=`, rank insignia), Groups, API keys, Organisations, Super admins, Background access, Compliance (activity feed, retention with holds), Agent limits, Server limits.
+- [ ] **Visual baselines** (`tests/e2e/visual.spec.ts-snapshots`) need regenerating in the Linux Playwright container; every page changed. The e2e specs' selectors were updated by hand and have not been run.
