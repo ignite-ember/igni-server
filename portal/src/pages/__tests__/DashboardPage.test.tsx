@@ -123,7 +123,12 @@ function useHome(opts: Opts = {}) {
     http.get('/v1/portal/orgs/:orgId/erasures', () => HttpResponse.json({ org_id: 'org-1', erasures: [] })),
     http.get('/v1/portal/audit-events', () =>
       HttpResponse.json({
-        events: [{ id: 'ev1', occurred_at: ago(0.01), actor_email: 'alex@ember.sh', actor_user_id: 'u1', method: 'POST', route: '/v1/portal/groups', outcome: 'success', status_code: 201 }],
+        events: [
+          { id: 'ev1', occurred_at: ago(0.01), actor_email: 'alex@ember.sh', actor_user_id: 'u1', method: 'POST', route: '/v1/portal/groups', outcome: 'success', status_code: 201 },
+          { id: 'ev2', occurred_at: ago(0.02), actor_email: 'alex@ember.sh', actor_user_id: 'u1', method: 'POST', route: '/v1/portal/team/{user_id}/reset-password', target_id: 'u2', outcome: 'success', status_code: 200 },
+          { id: 'ev3', occurred_at: ago(0.03), actor_email: 'gone@x.com', actor_user_id: 'u9', method: 'DELETE', route: '/v1/portal/apps/{app_id}', outcome: 'denied', status_code: 403 },
+          { id: 'ev4', occurred_at: ago(0.04), actor_email: 'alex@ember.sh', actor_user_id: 'u1', method: 'POST', route: '/v1/portal/api-keys', outcome: 'error', status_code: 500 },
+        ],
         next_before: null,
       }),
     ),
@@ -307,7 +312,14 @@ describe('People, workspaces, models, activity', () => {
     useHome()
     renderWithProviders(<DashboardPage />)
     const region = await screen.findByRole('region', { name: 'Recent activity' })
-    expect(await within(region).findByText('alex@ember.sh created a group')).toBeInTheDocument()
+    // The actor and the person acted on read as their names from the team; someone not in it keeps their address.
+    expect(await within(region).findByText('Alex created a group')).toBeInTheDocument()
+    expect(within(region).getByText("Alex reset Bob's password")).toBeInTheDocument()
+    expect(within(region).getByText('gone@x.com deleted an app')).toBeInTheDocument()
+    expect(within(region).queryByText('Allowed')).not.toBeInTheDocument()
+    // Refused is amber, Failed is red; each a chip.
+    expect(within(region).getByText('Refused')).toHaveClass('hero-chip--attention')
+    expect(within(region).getByText('Failed')).toHaveClass('hero-chip--danger')
     expect(within(region).getByRole('link', { name: 'See all' })).toHaveAttribute('href', '/compliance')
   })
 })

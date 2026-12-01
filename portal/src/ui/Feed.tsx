@@ -16,6 +16,8 @@ export interface FeedItem {
   meta?: ReactNode[]
   /** Shown when the row is opened. */
   detail?: ReactNode
+  /** The normal case, said quietly: a small neutral dot in place of the hued tile. */
+  quiet?: boolean
 }
 
 export function Feed({ items, open, onToggle, label }: { items: FeedItem[]; open?: string | null; onToggle?: (id: string) => void; label: string }) {
@@ -33,9 +35,9 @@ export function Feed({ items, open, onToggle, label }: { items: FeedItem[]; open
           <h2 className="feed-day-label">{g.day}</h2>
           <ul className="feed-list">
             {g.items.map((item) => (
-              <li key={item.id} className="ncard ncard--row" style={item.hue ? ({ '--ncard-hue': item.hue } as React.CSSProperties) : undefined}>
+              <li key={item.id} className={item.quiet ? 'ncard ncard--row ncard--quiet' : 'ncard ncard--row'} style={item.hue ? ({ '--ncard-hue': item.hue } as React.CSSProperties) : undefined}>
                 <span className="ncard-badge" aria-hidden="true">
-                  {item.badge}
+                  {item.quiet ? <span className="ncard-quiet-dot" /> : item.badge}
                 </span>
                 <div className="ncard-col">
                   <button

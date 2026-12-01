@@ -247,6 +247,7 @@ describe('the audit trail', () => {
       data: {
         events: [
           { id: 'e1', occurred_at: '2026-09-01T10:00:00Z', actor_email: 'ada@x.io', actor_user_id: 'u', method: 'POST', route: '/v1/portal/groups', target_type: null, target_id: null, status_code: 403, outcome: 'denied', client_host: '10.0.0.4', detail: null },
+          { id: 'e2', occurred_at: '2026-09-01T09:00:00Z', actor_email: 'ada@x.io', actor_user_id: 'u', method: 'POST', route: '/v1/portal/apps', target_type: 'app', target_id: 'a1', status_code: 201, outcome: 'success', client_host: '10.0.0.4', detail: { app: 'Triage bot' } },
         ],
         next_before: null,
       },
@@ -255,7 +256,12 @@ describe('the audit trail', () => {
     renderAt('?tab=activity')
 
     expect(await screen.findByText('ada@x.io created a group')).toBeTruthy()
-    expect(screen.getByText('Refused', { selector: '.ncard-category' })).toBeTruthy()
+    // A refusal gets a chip; an allowed action is the quiet normal case, with no word for it.
+    expect(screen.getByText('Refused', { selector: '.hero-chip' })).toBeTruthy()
+    expect(screen.queryByText('Allowed')).toBeNull()
+    const allowed = screen.getByText('ada@x.io registered an app “Triage bot”').closest('li')!
+    expect(allowed.className).toContain('ncard--quiet')
+    expect(screen.getByText('ada@x.io created a group').closest('li')!.className).not.toContain('ncard--quiet')
     expect(screen.getByRole('heading', { name: '1 Sept 2026' })).toBeTruthy()
     expect(screen.queryByText('POST /v1/portal/groups')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'ada@x.io created a group' }))

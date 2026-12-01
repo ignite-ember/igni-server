@@ -88,9 +88,51 @@ export function auditAction(event: Pick<AuditEvent, 'method' | 'route'>): string
   return verb === 'did' ? `acted on ${nounOf(event.route)}` : `${verb} ${nounOf(event.route)}`
 }
 
-/** "Alex Chen created a group"; someone signed out is "Someone not signed in". */
-export function auditSentence(event: Pick<AuditEvent, 'method' | 'route' | 'actor_email'>): string {
-  return `${event.actor_email ?? 'Someone not signed in'} ${auditAction(event)}`
+/** Who people are, by user id, for the actor and a person acted on: their name, or their address when they have none. */
+export type PeopleNames = ReadonlyMap<string, string>
+
+type SentenceEvent = Pick<AuditEvent, 'method' | 'route' | 'actor_email'> & Partial<Pick<AuditEvent, 'actor_user_id' | 'target_id' | 'detail'>>
+
+const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null)
+
+/**
+ * What was acted on, when the event says: a person (by id, resolved to
+ * their name) or a named thing from the event's detail (an app, an
+ * extension and its version, a profile, a request's subject).
+ */
+export function auditObject(event: Pick<SentenceEvent, 'target_id' | 'detail'>, names?: PeopleNames): { person: string } | { thing: string } | null {
+  const d = event.detail ?? {}
+  const personId = text(d.person) ?? event.target_id ?? null
+  const person = personId ? names?.get(personId) : undefined
+  if (person) return { person }
+  const extension = text(d.extension)
+  const thing = text(d.app) ?? (extension ? [extension, text(d.version)].filter(Boolean).join(' ') : null) ?? text(d.client) ?? text(d.name) ?? text(d.subject)
+  return thing ? { thing } : null
+}
+
+/**
+ * "Alex Chen created a group"; "Alex Chen reset Bob's password"; "Alex
+ * Chen registered an app “Triage bot”". The actor is their name when it
+ * is known, else their address; someone signed out is "Someone not signed in".
+ */
+export function auditSentence(event: SentenceEvent, names?: PeopleNames): string {
+  const actor = (event.actor_user_id ? names?.get(event.actor_user_id) : undefined) ?? event.actor_email ?? 'Someone not signed in'
+  let action = auditAction(event)
+  const object = auditObject(event, names)
+  if (object && 'person' in object) {
+    action = /\bsomeone\b/.test(action) ? action.replace(/\bsomeone\b/, object.person) : `${action} (${object.person})`
+  } else if (object) {
+    action = `${action} “${object.thing}”`
+  }
+  return `${actor} ${action}`
+}
+
+/** Each person's name by user id, from the team list; the address stands in for a missing name. */
+export function namesFrom(members: { user_id: string; full_name: string | null; email: string | null }[] | undefined): PeopleNames {
+  return new Map((members ?? []).flatMap((m) => {
+    const name = m.full_name || m.email
+    return name ? [[m.user_id, name] as const] : []
+  }))
 }
 
 /** The result as a word, the same in the filter and the table. */

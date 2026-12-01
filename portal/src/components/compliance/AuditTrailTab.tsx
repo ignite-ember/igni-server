@@ -3,21 +3,19 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
-import type { AuditEventPage, AuditOutcome } from '../../types'
+import type { AuditEventPage, AuditOutcome, TeamMemberList } from '../../types'
 import { Banner } from '../../ui/Banner'
 import { Button } from '../../ui/Button'
-import { formatExact, formatRelative } from '../../ui/dates'
+import { formatExact } from '../../ui/dates'
 import { Field } from '../../ui/Field'
 import { Icon } from '../../ui/Icon'
 import { Select, TextInput } from '../../ui/inputs'
 import { PageEmpty } from '../../ui/PageEmpty'
 import { PageLoading } from '../../ui/PageShell'
 import { Feed, type FeedItem } from '../../ui/Feed'
-import type { IconName } from '../../ui/Icon'
-import { auditSentence, RESULT_WORD } from './auditSentence'
+import { auditFeedItem } from './auditFeed'
+import { namesFrom } from './auditSentence'
 
-const RESULT_ICON: Record<AuditOutcome, IconName> = { success: 'check', denied: 'lock', error: 'alert' }
-const RESULT_HUE: Record<AuditOutcome, string> = { success: 'var(--notify-hue-done)', denied: 'var(--warning)', error: 'var(--danger)' }
 
 /** Every change an admin made, newest first, as a day-grouped feed of sentences; a row opens to the raw request. */
 export function AuditTrailTab() {
@@ -28,6 +26,10 @@ export function AuditTrailTab() {
   const [cursors, setCursors] = useState<string[]>([])
   const before = cursors[cursors.length - 1]
 
+  const team = useQuery({
+    queryKey: ['team-members'],
+    queryFn: () => client.get<TeamMemberList>('/portal/team').then((r) => r.data),
+  })
   const query = useQuery({
     queryKey: ['audit-events', outcome, targetId, before],
     placeholderData: keepPreviousData,
@@ -46,31 +48,22 @@ export function AuditTrailTab() {
     change()
   }
 
-  const items: FeedItem[] = (query.data?.events ?? []).map((e) => ({
-    id: e.id,
-    at: e.occurred_at,
-    badge: <Icon name={RESULT_ICON[e.outcome]} size={14} />,
-    hue: RESULT_HUE[e.outcome],
-    title: auditSentence(e),
-    meta: [
-      <span key="r" className="ncard-category">
-        {RESULT_WORD[e.outcome]}
-      </span>,
-      <span key="t" title={formatExact(e.occurred_at)}>
-        {formatRelative(e.occurred_at)}
-      </span>,
-      e.target_id ? (
-        <button
-          key="id"
-          type="button"
-          className="link-button tiny mono"
-          title={`Show only actions on ${e.target_id}`}
-          onClick={() => resetTo(() => setTargetId(e.target_id!))}
-        >
-          {e.target_id}
-        </button>
-      ) : null,
-    ].filter(Boolean),
+  const names = namesFrom(team.data?.members)
+  const items: FeedItem[] = (query.data?.events ?? []).map((e) =>
+    auditFeedItem(e, names, {
+      meta: e.target_id
+        ? [
+            <button
+              key="id"
+              type="button"
+              className="link-button tiny mono"
+              title={`Show only actions on ${e.target_id}`}
+              onClick={() => resetTo(() => setTargetId(e.target_id!))}
+            >
+              {e.target_id}
+            </button>,
+          ]
+        : [],
     detail: (
       <dl className="facts small">
         <dt>Request</dt>
@@ -84,8 +77,9 @@ export function AuditTrailTab() {
         <dt>Exact time</dt>
         <dd>{formatExact(e.occurred_at)}</dd>
       </dl>
-    ),
-  }))
+      ),
+    }),
+  )
 
   return (
     <div className="form-stack">

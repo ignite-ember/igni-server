@@ -2392,6 +2392,20 @@ button.tab[aria-pressed="true"] .count-pill {
   box-shadow: 0 2px 8px color-mix(in srgb, var(--ncard-hue, #a5a49e) 30%, transparent);
 }
 
+/* The normal case in a feed: no hued tile, a small neutral dot where it would be. */
+.ncard--quiet .ncard-badge {
+  background: none;
+  box-shadow: none;
+}
+
+.ncard-quiet-dot {
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius-circle);
+  background: var(--fg-faint);
+  opacity: 0.6;
+}
+
 .ncard--row {
   transition: background-color 0.12s ease;
 }

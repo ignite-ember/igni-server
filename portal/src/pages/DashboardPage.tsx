@@ -10,6 +10,7 @@ import { useState, type ReactNode } from 'react'
 
 import { useOrg } from '../auth/useOrg'
 import { ActivitySection } from '../components/home/ActivitySection'
+import { namesFrom } from '../components/compliance/auditSentence'
 import { type Glance, GlanceTiles } from '../components/home/GlanceTiles'
 import {
   connectionNeeds,
@@ -252,7 +253,7 @@ function AdminHome({ me, orgId, isSuper, tab, frame }: HomeProps) {
       <>
         <NeedsYou items={needs.items} loading={needs.loading} unread={needs.unread} />
         <GlanceTiles tiles={glance} />
-        <ActivitySection events={audit.data?.events} loading={audit.isLoading} error={audit.isError} retry={() => void audit.refetch()} />
+        <ActivitySection events={audit.data?.events} names={namesFrom(members)} loading={audit.isLoading} error={audit.isError} retry={() => void audit.refetch()} />
         {setupKnown && (
           <SetupChecklist
             title={`Set up ${me.org_display_name ?? 'your organisation'}`}

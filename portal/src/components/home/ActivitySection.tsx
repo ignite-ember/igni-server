@@ -1,24 +1,22 @@
 /** The last few things admins did, as Activity's own sentences; the rest is on Activity & compliance. */
 
-import type { AuditEvent, AuditOutcome } from '../../types'
-import { formatExact, formatRelative } from '../../ui/dates'
+import type { AuditEvent } from '../../types'
 import { Feed } from '../../ui/Feed'
-import { Icon, type IconName } from '../../ui/Icon'
-import { auditSentence, RESULT_WORD } from '../compliance/auditSentence'
+import { auditFeedItem } from '../compliance/auditFeed'
+import type { PeopleNames } from '../compliance/auditSentence'
 import { HomeSection } from './HomeSection'
 import { recentEvents } from './homeData'
 
-const RESULT_ICON: Record<AuditOutcome, IconName> = { success: 'check', denied: 'lock', error: 'alert' }
-const RESULT_HUE: Record<AuditOutcome, string> = { success: 'var(--notify-hue-done)', denied: 'var(--warning)', error: 'var(--danger)' }
-
 interface ActivitySectionProps {
   events: AuditEvent[] | undefined
+  /** Names by user id, so the actor and the person acted on read as people. */
+  names: PeopleNames
   loading: boolean
   error: boolean
   retry: () => void
 }
 
-export function ActivitySection({ events, loading, error, retry }: ActivitySectionProps) {
+export function ActivitySection({ events, names, loading, error, retry }: ActivitySectionProps) {
   const recent = events ? recentEvents(events, 8) : []
   return (
     <HomeSection
@@ -37,21 +35,7 @@ export function ActivitySection({ events, loading, error, retry }: ActivitySecti
     >
       <Feed
         label="Recent activity"
-        items={recent.map(({ event: e, times }) => ({
-          id: e.id,
-          at: e.occurred_at,
-          badge: <Icon name={RESULT_ICON[e.outcome]} size={14} />,
-          hue: RESULT_HUE[e.outcome],
-          title: times > 1 ? `${auditSentence(e)} · ${times} times` : auditSentence(e),
-          meta: [
-            <span key="r" className="ncard-category">
-              {RESULT_WORD[e.outcome]}
-            </span>,
-            <span key="t" title={formatExact(e.occurred_at)}>
-              {formatRelative(e.occurred_at)}
-            </span>,
-          ],
-        }))}
+        items={recent.map(({ event, times }) => auditFeedItem(event, names, { times }))}
       />
     </HomeSection>
   )
