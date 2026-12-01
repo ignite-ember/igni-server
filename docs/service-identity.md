@@ -1104,7 +1104,18 @@ none by default). The Standard profile, and the value a
 profile body leaves out, are the deployment's too (`CLOUD_VM__STANDARD_*`:
 name, memory, normal memory, vCPUs, idle, volume and its maximum). An organisation's **quota** of awake VM time
 (`awake_vm_seconds_per_month`, null unlimited) is set by a super admin
-and **stored, not enforced** — nothing counts awake time yet.
+and **reported against, never enforced**: nothing refuses a wake for it.
+The Fleet gateway measures the time its producers' VMs spend awake and
+reports it per organisation in aligned five-minute intervals
+(`POST /v1/platform/awake-time`, a platform call, body
+`{"interval_start", "interval_end", "orgs": [{"org_id", "awake_vm_seconds"}]}`).
+An interval lies within one UTC day, covers at most an hour, ends no more
+than five minutes ahead and starts no more than 35 days back (422
+otherwise). It is counted once per reporting client: the same interval
+again answers `recorded: false` and adds nothing; one that overlaps an
+interval already reported with other bounds is 409. Organisations igni
+server does not know are skipped and named. igni server keeps a total per
+organisation per UTC day (`org_awake_days`), and the month is the sum of its days.
 
 | Call | Who | Does |
 |---|---|---|
@@ -1114,6 +1125,19 @@ and **stored, not enforced** — nothing counts awake time yet.
 | `POST` / `PUT` / `DELETE /v1/portal/orgs/{org_id}/vm-profiles[/{profile_id}]` | the same | define (201), replace whole, delete (204; its groups and apps go back to the default) |
 | `PUT /v1/portal/orgs/{org_id}/groups/{group_id}/vm-profile`, `.../apps/{app_id}/vm-profile` `{"profile_id": id \| null}` | the same | assign; null is the default |
 | `GET` / `PUT /v1/portal/orgs/{org_id}/vm-quota` `{"awake_vm_seconds_per_month"}` | read: the same; write: super admin | the quota, with `enforced: false` |
+| `GET /v1/portal/orgs/{org_id}/awake-time[?month=YYYY-MM]` | that org's admins, super admin | `{org_id, month, used_vm_seconds, allowance_vm_seconds, enforced: false, today_vm_seconds, reported_at}` — the month (this one by default) against the quota |
+| `GET /v1/portal/orgs/{org_id}/cloud-live` | that org's admins, super admin | the live view: `{reported_at, stale, interval_s, summary, producers, nodes}` — every active person and app with a cloud workspace (and any awake space), awake or asleep, in an order that never depends on state; `nodes` only for a super admin |
+
+**The live view.** Every five seconds the gateway sends a snapshot of the
+VMs that are not asleep (`PUT /v1/platform/cloud-live`, a platform call:
+`{taken_at, interval_s, vms: [{org_id, kind, producer_id, state, awake_since,
+node_id, cpu_pct, memory_used_mib, memory_limit_mib}], nodes: [{node_id, vms,
+memory_used_mib, memory_capacity_mib}]}`, `state` one of `working`, `idle`,
+`waking`, `suspending`). A newer snapshot replaces the last; an older or
+equal one is ignored (`recorded: false`). It is kept in Redis only, for 15
+minutes, never in Postgres. The portal lays it over the producers feed, so
+a producer the snapshot does not name is `asleep`; a snapshot older than
+three of its intervals, or none at all, is `stale`.
 
 The organisation is in the path because the super admin defines and
 assigns profiles in any organisation without being a member of it.
