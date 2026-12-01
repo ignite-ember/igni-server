@@ -1,6 +1,8 @@
 /* Cloud workspaces · Live: the stat row, the tile grid, the hover card. */
 
 .live {
+  /* White icon ink on the filled accent tiles, in both themes. */
+  --live-on-accent: #fff;
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
@@ -44,7 +46,7 @@
   flex-direction: column;
   gap: var(--space-7);
   padding: var(--space-8);
-  border: 1px solid var(--border-soft);
+  border: var(--border-thin) solid var(--border-soft);
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
 }
@@ -86,14 +88,14 @@
 }
 
 .live-tile {
-  --tile-accent: #ee6138;
+  --tile-accent: var(--igni-orange);
   display: grid;
   place-items: center;
   width: 100%;
   aspect-ratio: 1;
   padding: 0;
-  border-radius: 12px;
-  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  border: var(--border-thin) solid var(--border);
   background: color-mix(in srgb, var(--bg) 70%, black 30%);
   color: color-mix(in srgb, var(--fg-faint) 70%, transparent);
   cursor: pointer;
@@ -101,18 +103,18 @@
 }
 
 .live-tile:hover {
-  transform: translateY(-1px);
+  transform: translateY(calc(-1 * var(--border-thin)));
   border-color: var(--fg-faint);
 }
 
 .live-tile:focus-visible {
-  outline: 2px solid var(--accent-blue);
-  outline-offset: 2px;
+  outline: var(--border-thick) solid var(--accent-blue);
+  outline-offset: var(--border-thick);
 }
 
 .live-tile.is-selected {
-  outline: 2px solid var(--fg);
-  outline-offset: 2px;
+  outline: var(--border-thick) solid var(--fg);
+  outline-offset: var(--border-thick);
 }
 
 .live-tile--app,
@@ -123,14 +125,14 @@
 .live-tile--working {
   background: var(--tile-accent);
   border-color: transparent;
-  color: #fff;
+  color: var(--live-on-accent);
   box-shadow: 0 0 18px color-mix(in srgb, var(--tile-accent) 45%, transparent);
 }
 
 .live-tile--idle {
   background: color-mix(in srgb, var(--tile-accent) 38%, var(--bg-surface));
   border-color: color-mix(in srgb, var(--tile-accent) 55%, transparent);
-  color: #fff;
+  color: var(--live-on-accent);
 }
 
 .live-tile--waking,
@@ -143,7 +145,7 @@
 
 .live-tile--app.live-tile--working,
 .live-tile--app.live-tile--idle {
-  border-color: color-mix(in srgb, #fff 55%, transparent);
+  border-color: color-mix(in srgb, var(--live-on-accent) 55%, transparent);
 }
 
 @keyframes live-pulse {
@@ -170,7 +172,7 @@
 .live-tip {
   position: absolute;
   z-index: 20;
-  top: calc(100% + 8px);
+  top: calc(100% + var(--space-4));
   left: 50%;
   transform: translateX(calc(-50% + var(--tip-shift, 0px)));
   width: 240px;
@@ -182,7 +184,7 @@
   flex-direction: column;
   gap: var(--space-4);
   padding: var(--space-6) var(--space-7);
-  border: 1px solid var(--border);
+  border: var(--border-thin) solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--bg-raised);
   color: var(--fg);
@@ -226,7 +228,7 @@
 
 .live-tip--above {
   top: auto;
-  bottom: calc(100% + 8px);
+  bottom: calc(100% + var(--space-4));
 }
 
 /* Legend */
@@ -249,20 +251,20 @@
 
 .live-swatch {
   display: inline-block;
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
-  border: 1px solid var(--border);
+  width: var(--space-7);
+  height: var(--space-7);
+  border-radius: var(--space-2);
+  border: var(--border-thin) solid var(--border);
 }
 
 .live-swatch--working {
-  background: #ee6138;
+  background: var(--igni-orange);
   border-color: transparent;
 }
 
 .live-swatch--idle {
-  background: color-mix(in srgb, #ee6138 38%, var(--bg-surface));
-  border-color: color-mix(in srgb, #ee6138 55%, transparent);
+  background: color-mix(in srgb, var(--igni-orange) 38%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--igni-orange) 55%, transparent);
 }
 
 .live-swatch--asleep {
@@ -286,7 +288,7 @@
 :root[data-theme="light"] .live-swatch--asleep {
   background: var(--bg);
   border-color: var(--border);
-  color: #a3a29c;
+  color: color-mix(in srgb, var(--fg-faint) 60%, transparent);
 }
 
 @media (prefers-color-scheme: light) {
@@ -294,25 +296,25 @@
   :root:not([data-theme="dark"]) .live-swatch--asleep {
     background: var(--bg);
     border-color: var(--border);
-    color: #a3a29c;
+    color: color-mix(in srgb, var(--fg-faint) 60%, transparent);
   }
 }
 
 :root[data-theme="light"] .live-tile--working {
   background: var(--tile-accent);
   border-color: transparent;
-  color: #fff;
+  color: var(--live-on-accent);
 }
 
 :root[data-theme="light"] .live-tile--idle {
-  background: color-mix(in srgb, var(--tile-accent) 45%, #fff);
+  background: color-mix(in srgb, var(--tile-accent) 45%, var(--bg-surface));
   border-color: color-mix(in srgb, var(--tile-accent) 60%, transparent);
-  color: #fff;
+  color: var(--live-on-accent);
 }
 
 :root[data-theme="light"] .live-tile--waking,
 :root[data-theme="light"] .live-tile--suspending {
-  background: color-mix(in srgb, var(--tile-accent) 22%, #fff);
+  background: color-mix(in srgb, var(--tile-accent) 22%, var(--bg-surface));
   border-color: color-mix(in srgb, var(--tile-accent) 45%, transparent);
   color: var(--fg);
 }
@@ -321,16 +323,16 @@
   :root:not([data-theme="dark"]) .live-tile--working {
     background: var(--tile-accent);
     border-color: transparent;
-    color: #fff;
+    color: var(--live-on-accent);
   }
   :root:not([data-theme="dark"]) .live-tile--idle {
-    background: color-mix(in srgb, var(--tile-accent) 45%, #fff);
+    background: color-mix(in srgb, var(--tile-accent) 45%, var(--bg-surface));
     border-color: color-mix(in srgb, var(--tile-accent) 60%, transparent);
-    color: #fff;
+    color: var(--live-on-accent);
   }
   :root:not([data-theme="dark"]) .live-tile--waking,
   :root:not([data-theme="dark"]) .live-tile--suspending {
-    background: color-mix(in srgb, var(--tile-accent) 22%, #fff);
+    background: color-mix(in srgb, var(--tile-accent) 22%, var(--bg-surface));
     border-color: color-mix(in srgb, var(--tile-accent) 45%, transparent);
     color: var(--fg);
   }

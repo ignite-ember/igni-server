@@ -71,6 +71,10 @@ const CEILINGS: Record<string, number> = {
   // The Check button lines up with the address field under its label.
   'components/inference/inference.css': 1,
   'pages/cards.css': 0,
+  // The Live grid: the tile's 52px minimum and its 44px phone size, the
+  // white icon ink on accent tiles, the working tile's 18px glow, the hover
+  // card's 240px width (placeTip measures it) and the 560px phone breakpoint.
+  'components/cloud/live/live.css': 6,
 }
 
 function stylesheets(dir: string, found: string[] = []): string[] {
