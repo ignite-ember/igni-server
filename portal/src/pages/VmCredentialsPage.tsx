@@ -1,16 +1,20 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Banner, Button, Label } from '@primer/react'
-import { Blankslate, DataTable, Table } from '@primer/react/experimental'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { OrgAppList, TeamMemberList, UserMe, VmCredential } from '../types'
+import { Banner } from '../ui/Banner'
+import { Button } from '../ui/Button'
+import { Card } from '../ui/Card'
+import { CardGrid } from '../ui/CardGrid'
+import { Chip } from '../ui/Chip'
+import { ConfirmDialog } from '../ui/ConfirmDialog'
+import { formatDay, formatRelative } from '../ui/dates'
+import { Icon } from '../ui/Icon'
+import { PageEmpty } from '../ui/PageEmpty'
 import { PageShell } from '../ui/PageShell'
-
-function when(value: string | null): string {
-  return value ? new Date(value).toLocaleString() : 'never'
-}
+import { useToast } from '../ui/useToast'
 
 /**
  * The credentials producers' VMs hold of their own. Each rotates on every
@@ -21,7 +25,8 @@ function when(value: string | null): string {
 export function VmCredentialsPage() {
   useDocumentTitle('Background access')
   const queryClient = useQueryClient()
-  const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null)
+  const toast = useToast()
+  const [revoking, setRevoking] = useState<VmCredential | null>(null)
 
   const me = useQuery({
     queryKey: ['me'],
@@ -47,9 +52,9 @@ export function VmCredentialsPage() {
     mutationFn: (credentialId: string) => client.delete(`/portal/vm-credentials/${credentialId}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vm-credentials'] })
-      setFeedback({ ok: true, message: 'Revoked. That VM gets no more tokens with it.' })
+      setRevoking(null)
+      toast({ title: 'Background access revoked' })
     },
-    onError: (error) => setFeedback({ ok: false, message: refusalOf(error) }),
   })
 
   const nameOf = (credential: VmCredential): string => {
@@ -65,58 +70,55 @@ export function VmCredentialsPage() {
   const list = credentials.data ?? []
 
   return (
-    <PageShell title="Background access" subtitle="Lets an assistant keep working while nobody is signed in, for example for scheduled tasks. Unused access ends after 90 days, and you can revoke it at any time.">
-
-      {feedback && (
-        <Banner
-          variant={feedback.ok ? 'success' : 'critical'}
-          title={feedback.ok ? 'Done' : 'Not revoked'}
-          description={feedback.message}
-          onDismiss={() => setFeedback(null)}
-        />
-      )}
+    <PageShell
+      title="Background access"
+      subtitle={
+        isAdmin
+          ? 'Lets an assistant keep working while nobody is signed in, for example for scheduled tasks. Unused access ends after 90 days, and you can revoke it at any time.'
+          : 'Lets your assistant keep working while you are signed out, for example for scheduled tasks. Unused access ends after 90 days.'
+      }
+    >
+      {credentials.isError && <Banner title="Could not load background access">{refusalOf(credentials.error)}</Banner>}
 
       {list.length === 0 && !credentials.isLoading ? (
-        <Blankslate>
-          <Blankslate.Heading>No VM credentials</Blankslate.Heading>
-          <Blankslate.Description>
-            A person&apos;s VM gets one when they sign in through the cloud; an app&apos;s when an admin enables the
-            cloud for it.
-          </Blankslate.Description>
-        </Blankslate>
+        <PageEmpty
+          title="No VM credentials"
+          hint="Nothing here yet. This is normal until someone uses scheduled tasks or an app runs in the cloud: a person's cloud workspace gets access when they sign in through the cloud, an app's when an admin turns on the cloud for it."
+        />
       ) : (
-        <Table.Container>
-          <DataTable
-            aria-label="VM credentials"
-            data={list.map((credential) => ({ id: credential.credential_id, ...credential }))}
-            columns={[
-              { header: 'VM of', field: 'producer', rowHeader: true, renderCell: (row) => nameOf(row) },
-              { header: 'Issued', field: 'created_at', renderCell: (row) => when(row.created_at) },
-              { header: 'Last used', field: 'last_used_at', renderCell: (row) => when(row.last_used_at) },
-              { header: 'Expires if unused', field: 'idle_expires_at', renderCell: (row) => when(row.idle_expires_at) },
-              {
-                header: 'State',
-                field: 'awaiting_pickup',
-                renderCell: (row) =>
-                  row.awaiting_pickup ? <Label variant="attention">waiting for its VM</Label> : <Label>in use</Label>,
-              },
-              {
-                header: '',
-                field: 'generation',
-                renderCell: (row) => (
-                  <Button
-                    size="small"
-                    variant="danger"
-                    onClick={() => revoke.mutate(row.credential_id)}
-                    aria-label={`Revoke the credential of ${nameOf(row)}`}
-                  >
-                    Revoke
-                  </Button>
-                ),
-              },
-            ]}
-          />
-        </Table.Container>
+        <CardGrid label="Background access">
+          {list.map((c) => (
+            <Card
+              key={c.credential_id}
+              name={nameOf(c)}
+              tile={<Icon name={c.producer.kind === 'app' ? 'grid' : 'person'} />}
+              description={c.producer.kind === 'app' ? "The app's cloud workspace" : 'Their cloud workspace'}
+              chips={c.awaiting_pickup ? <Chip tone="attention">waiting for its VM</Chip> : <Chip>In use</Chip>}
+              meta={[
+                c.last_used_at ? `Used ${formatRelative(c.last_used_at)}` : 'Not used yet',
+                `Ends if unused on ${formatDay(c.idle_expires_at)}`,
+              ]}
+              actions={<Button variant="icon" size="sm" label={`Revoke the credential of ${nameOf(c)}`} icon={<Icon name="trash" />} onClick={() => setRevoking(c)} />}
+            />
+          ))}
+        </CardGrid>
+      )}
+
+      {revoking && (
+        <ConfirmDialog
+          title={`Revoke background access for ${nameOf(revoking)}?`}
+          consequence={
+            revoking.producer.kind === 'app'
+              ? 'The app stops working in the cloud until an admin turns the cloud on for it again.'
+              : `Scheduled tasks for ${nameOf(revoking)} stop until they sign in again.`
+          }
+          confirmLabel="Revoke"
+          danger
+          busy={revoke.isPending}
+          error={revoke.isError ? refusalOf(revoke.error) : undefined}
+          onCancel={() => setRevoking(null)}
+          onConfirm={() => revoke.mutate(revoking.credential_id)}
+        />
       )}
     </PageShell>
   )
