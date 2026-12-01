@@ -55,8 +55,9 @@ const CEILINGS: Record<string, number> = {
   // The kit's fixed component sizes, taken from the app: switch track
   // and knob, avatar, glyph and card tiles, the 250px shelf card, the
   // feed badge and header search, dialog padding, menu and card
-  // widths, a few 1px hairlines and the scrim.
-  'ui/kit.css': 89,
+  // widths, a few 1px hairlines and the scrim; the app's account chip,
+  // menu and theme-toggle hairlines, and its 7px field padding.
+  'ui/kit.css': 93,
   'pages/GroupsPage.css': 17,
   // Component widths and fixed heights, kept deliberately: there is no
   // token for "how wide a filter dropdown should be", and a

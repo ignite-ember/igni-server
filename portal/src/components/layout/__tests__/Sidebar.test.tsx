@@ -171,23 +171,35 @@ describe('the account menu', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Account menu/ }))
     const menu = await screen.findByRole('menu', { name: 'Account' })
     expect(within(menu).getByRole('menuitem', { name: /Documentation/ })).toHaveAttribute('target', '_blank')
-    expect(within(menu).getByRole('menuitemradio', { name: 'System' })).toHaveAttribute('aria-checked', 'true')
+    expect(within(menu).getByText(/Signed in as/)).toHaveTextContent('Signed in as Alex Chen · Demo Org')
+    expect(within(menu).getByRole('menuitem', { name: 'Theme: system · click for light' })).toBeInTheDocument()
     expect(within(menu).getByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument()
     expect(within(menu).getByRole('menuitem', { name: 'Delete account' })).toBeInTheDocument()
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Your account' }))
     expect(await screen.findByText('account page')).toBeInTheDocument()
   })
 
-  test('choosing a theme applies it', async () => {
+  test('the Appearance toggle cycles system, light, dark, as in the app', async () => {
     server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('member'))))
     renderWithProviders(<Sidebar />)
     await userEvent.click(await screen.findByRole('button', { name: /Account menu/ }))
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Light' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Theme: system · click for light' }))
     expect(document.documentElement).toHaveAttribute('data-theme', 'light')
-    await userEvent.click(screen.getByRole('button', { name: /Account menu/ }))
-    expect(screen.getByRole('menuitemradio', { name: 'Light' })).toHaveAttribute('aria-checked', 'true')
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'System' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Theme: light · click for dark' }))
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Theme: dark · click for system' }))
     expect(document.documentElement).not.toHaveAttribute('data-theme')
+  })
+
+  test('Escape closes it and hands focus back to the chip', async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('member'))))
+    renderWithProviders(<Sidebar />)
+    const chip = await screen.findByRole('button', { name: /Account menu/ })
+    await userEvent.click(chip)
+    await screen.findByRole('menu', { name: 'Account' })
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('menu', { name: 'Account' })).not.toBeInTheDocument()
+    expect(chip).toHaveFocus()
   })
 
   test('names the licensee at its foot, for everybody', async () => {

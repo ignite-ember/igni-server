@@ -102,16 +102,14 @@ export function Menu({ trigger, items, label, placement = 'end', block = false, 
             const radio = item.checked !== undefined
             const inner = (
               <>
-                {radio ? (
-                  <span className="menu-check">{item.checked && <Icon name="check" />}</span>
-                ) : (
-                  item.icon && <Icon name={item.icon} />
-                )}
+                {!radio && item.icon && <Icon name={item.icon} size={14} />}
                 <span className="menu-item-text">
                   <span>{item.label}</span>
                   {item.description && <span className="menu-item-desc">{item.description}</span>}
                 </span>
                 {item.external && <Icon name="external" size={12} />}
+                {/* The app's menus tick the chosen row at its far end. */}
+                {radio && item.checked && <span className="menu-check"><Icon name="check" size={14} /></span>}
               </>
             )
             const className = item.danger ? 'overflow-item menu-item overflow-item-danger' : 'overflow-item menu-item'

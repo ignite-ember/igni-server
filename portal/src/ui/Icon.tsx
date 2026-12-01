@@ -128,6 +128,7 @@ const PATHS = {
   expand: <path d="M2.8 6V2.8H6M10 2.8h3.2V6M13.2 10v3.2H10M6 13.2H2.8V10" />,
   collapse: <path d="M6 2.8V6H2.8M13.2 6H10V2.8M10 13.2V10h3.2M2.8 10H6v3.2" />,
   chevronDown: <path d="m4 6 4 4 4-4" />,
+  chevronUp: <path d="m4 10 4-4 4 4" />,
   chevronRight: <path d="m6 4 4 4-4 4" />,
   chevronUpDown: <path d="m5 6 3-3 3 3M5 10l3 3 3-3" />,
   check: <path d="m3.2 8.4 3 3 6.6-6.8" />,
