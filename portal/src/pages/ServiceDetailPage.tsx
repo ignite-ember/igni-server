@@ -13,9 +13,9 @@ import {
   Spinner,
   Stack,
   Text,
-} from '@primer/react'
-import { Blankslate } from '@primer/react/experimental'
-import { ArrowLeftIcon, PackageIcon, ServerIcon } from '@primer/octicons-react'
+} from '../ui/legacy'
+import { Blankslate } from '../ui/legacy'
+import { ArrowLeftIcon, PackageIcon, ServerIcon } from '../ui/legacyIcons'
 import client from '../api/client'
 import { HeldUpdatePanel } from '../components/HeldUpdatePanel'
 import { refusalOf } from '../api/refusal'

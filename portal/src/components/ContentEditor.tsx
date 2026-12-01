@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useDropzone } from 'react-dropzone'
-import { Button, FormControl, Stack, Text } from '@primer/react'
-import { ScreenFullIcon, ScreenNormalIcon, UploadIcon } from '@primer/octicons-react'
+import { Button, FormControl, Stack, Text } from '../ui/legacy'
+import { ScreenFullIcon, ScreenNormalIcon, UploadIcon } from '../ui/legacyIcons'
 
 import { CONTENT_EXTENSION, EDITOR_LANGUAGE } from '../lib/entryKinds'
 import type { ContentType } from '../types'

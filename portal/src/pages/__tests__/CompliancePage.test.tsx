@@ -3,7 +3,6 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { ThemeProvider } from '@primer/react'
 import { CompliancePage } from '../CompliancePage'
 import client from '../../api/client'
 
@@ -27,11 +26,11 @@ function renderAt(hash = '') {
     initialEntries: [`/compliance${hash}`],
   })
   render(
-    <ThemeProvider>
+    <>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <RouterProvider router={router} />
       </QueryClientProvider>
-    </ThemeProvider>,
+    </>,
   )
   return router
 }

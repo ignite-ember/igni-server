@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ActionList, ActionMenu, ConfirmationDialog, Stack, Text } from '@primer/react'
+import { ActionList, ActionMenu, ConfirmationDialog, Stack, Text } from '../../ui/legacy'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'

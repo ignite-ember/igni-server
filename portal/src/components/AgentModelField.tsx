@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ActionList, ActionMenu, FormControl, Stack, Text } from '@primer/react'
+import { ActionList, ActionMenu, FormControl, Stack, Text } from '../ui/legacy'
 
 import client from '../api/client'
 import type { AvailableModels } from '../types'

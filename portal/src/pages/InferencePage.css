@@ -14,11 +14,11 @@
 /* A write that did not land. Danger rather than muted: the point is
    that what you see is not what the deployment is doing. */
 .inference-error {
-  color: var(--fgColor-danger, #cf222e);
+  color: var(--danger-text);
 }
 
 .inference-muted {
-  color: var(--fgColor-muted);
+  color: var(--fg-muted);
 }
 
 /* Counts and addresses. Tabular figures stop "8/64" jittering as the
@@ -35,13 +35,13 @@
 /* ── The node list ────────────────────────────────────────────────── */
 
 .inference-nodes {
-  border: var(--borderWidth-thin) solid var(--borderColor-default);
-  border-radius: var(--borderRadius-medium);
+  border: var(--border-thin) solid var(--border-soft);
+  border-radius: var(--radius-sm);
   overflow: hidden;
 }
 
 .inference-node + .inference-node {
-  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
+  border-top: var(--border-thin) solid var(--border-soft);
 }
 
 .inference-node-summary {
@@ -60,15 +60,15 @@
      so content-sized tracks resolve against that row's own content and
      the columns step in and out down the page. */
   grid-template-columns:
-    var(--base-size-16)  /* caret */
-    var(--base-size-16)  /* dot   */
+    var(--space-8)  /* caret */
+    var(--space-8)  /* dot   */
     10rem                /* name  */
     5.5rem               /* queue */
     9rem                 /* load  */
     minmax(0, 1fr);      /* models */
   align-items: center;
-  gap: var(--stack-gap-condensed);
-  padding: var(--base-size-8) var(--stack-padding-normal);
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-8);
   cursor: pointer;
   list-style: none;
 }
@@ -79,12 +79,12 @@
 }
 
 .inference-node-summary:hover {
-  background-color: var(--bgColor-muted);
+  background-color: var(--bg-surface);
 }
 
 .inference-node-caret {
   display: flex;
-  color: var(--fgColor-muted);
+  color: var(--fg-muted);
   transition: transform 0.15s ease;
 }
 
@@ -93,15 +93,15 @@
 }
 
 .inference-dot--ok {
-  color: var(--fgColor-success);
+  color: var(--accent-green-text);
 }
 
 .inference-dot--warn {
-  color: var(--fgColor-attention);
+  color: var(--warning-text);
 }
 
 .inference-dot--bad {
-  color: var(--fgColor-danger);
+  color: var(--danger-text);
 }
 
 .inference-node-name {
@@ -134,7 +134,7 @@
 .inference-node-load {
   display: flex;
   align-items: center;
-  gap: var(--stack-gap-condensed);
+  gap: var(--space-4);
 }
 
 .inference-node-load > span:first-child {
@@ -145,7 +145,7 @@
 .inference-node-percent {
   flex: 0 0 auto;
   text-align: right;
-  min-width: var(--base-size-32);
+  min-width: var(--space-16);
 }
 
 /* ── The expanded panel ───────────────────────────────────────────── */
@@ -154,25 +154,25 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--stack-gap-normal);
-  padding: var(--stack-padding-condensed) var(--stack-padding-normal) var(--stack-padding-normal)
-    var(--base-size-40);
-  background-color: var(--bgColor-muted);
-  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
+  gap: var(--space-8);
+  padding: var(--space-4) var(--space-8) var(--space-8)
+    var(--size-40);
+  background-color: var(--bg-surface);
+  border-top: var(--border-thin) solid var(--border-soft);
 }
 
 /* Bars across the top: two columns where there is room, one when not. */
 .inference-gauges {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: var(--stack-gap-normal) var(--stack-gap-spacious);
+  gap: var(--space-8) var(--space-12);
   width: 100%;
 }
 
 .inference-facts {
   display: grid;
-  grid-template-columns: minmax(var(--base-size-96), max-content) minmax(0, 1fr);
-  gap: var(--base-size-4) var(--stack-gap-normal);
+  grid-template-columns: minmax(var(--size-96), max-content) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-8);
   margin: 0;
   width: 100%;
 }

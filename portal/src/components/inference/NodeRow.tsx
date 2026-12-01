@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Button, Details, Stack } from '@primer/react'
-import { PencilIcon, TrashIcon } from '@primer/octicons-react'
+import { Button, Details, Stack } from '../../ui/legacy'
+import { PencilIcon, TrashIcon } from '../../ui/legacyIcons'
 import { Link as RouterLink } from 'react-router-dom'
 
 import type { NodeStatus } from '../../types'

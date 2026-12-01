@@ -1,5 +1,5 @@
 /**
- * Every value in product CSS should be a Primer primitive.
+ * Every value in product CSS should be a design token.
  *
  * Not a rule that can be applied all at once. A sweep of the portal's
  * stylesheets found **1,172** hardcoded colours and sizes, and 823 of
@@ -29,7 +29,7 @@ import { describe, expect, test } from 'vitest'
 const SRC = join(process.cwd(), 'src')
 
 /**
- * Literals that are Primer's job to decide.
+ * Literals that are the tokens' job to decide.
  *
  * A value inside `var(--token, fallback)` is not counted: the fallback
  * is the token's own published value, written for the case where the
@@ -51,7 +51,7 @@ const CEILINGS: Record<string, number> = {
   // The tokens ui-css lacks: the app's light theme, the rank and feed
   // hues (both themes), and a few portal-only
   // sizes. Everything else comes from @ignite-ember/ui-css.
-  'ui/theme.css': 69,
+  'ui/theme.css': 74,
   // The kit's fixed component sizes, taken from the app: switch track
   // and knob, avatar, glyph and card tiles, the 250px shelf card, the
   // feed badge and header search, dialog padding, menu and card
@@ -59,8 +59,8 @@ const CEILINGS: Record<string, number> = {
   'ui/kit.css': 89,
   'auth/CLIAuthPage.css': 42,
   'pages/GroupsPage.css': 17,
-  // Component widths and fixed heights, kept deliberately: Primer
-  // publishes no token for "how wide a filter dropdown should be", and a
+  // Component widths and fixed heights, kept deliberately: there is no
+  // token for "how wide a filter dropdown should be", and a
   // spacing token used as a width is a token used for the wrong thing.
   'pages/GroupDetailPage.css': 1,
   'components/ContentEditor.css': 1,
@@ -89,7 +89,7 @@ function literals(source: string): number {
   return count
 }
 
-describe('Primer primitives', () => {
+describe('design tokens', () => {
   test('no stylesheet has more literals than it is allowed', () => {
     const over: string[] = []
     for (const path of stylesheets(SRC)) {
@@ -102,10 +102,9 @@ describe('Primer primitives', () => {
     }
 
     expect(over, [
-      'These use hardcoded colours or sizes where a Primer primitive exists.',
-      'Spacing is --base-size-*, text is --text-*-size-*, colour is a functional',
-      'role like --fgColor-muted, borders are --borderWidth-* and --borderRadius-*.',
-      'See https://primer.style/product/primitives/.',
+      'These use hardcoded colours or sizes where a token exists.',
+      'Spacing is --space-*, text is --text-*, colour is a role like --fg-muted,',
+      'radii are --radius-*: the tokens of @ignite-ember/ui-css and ui/theme.css.',
       '',
       'If a value genuinely has no token — a component width, a fixed height —',
       'raise the ceiling in this file with the reason.',
@@ -139,6 +138,6 @@ describe('Primer primitives', () => {
     const found = stylesheets(SRC)
     expect(found.length).toBeGreaterThan(15)
     expect(literals('color: #ff0000; padding: 8px;')).toBe(2)
-    expect(literals('color: var(--fgColor-muted, #656d76);')).toBe(0)
+    expect(literals('color: var(--fg-muted);')).toBe(0)
   })
 })

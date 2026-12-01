@@ -23,7 +23,7 @@ import { ToastProvider } from '../ToastProvider'
 import { useToast } from '../useToast'
 import { initialsOf } from '../initials'
 import { formatDay, formatRelative } from '../dates'
-import { applyThemePreference, primerColorMode, readThemePreference, storeThemePreference, THEME_STORAGE_KEY } from '../themePreference'
+import { applyThemePreference, readThemePreference, storeThemePreference, THEME_STORAGE_KEY } from '../themePreference'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -489,11 +489,6 @@ describe('theme preference', () => {
     localStorage.removeItem(THEME_STORAGE_KEY)
   })
 
-  test("Primer's colour mode follows it", () => {
-    expect(primerColorMode('system')).toBe('auto')
-    expect(primerColorMode('light')).toBe('day')
-    expect(primerColorMode('dark')).toBe('night')
-  })
 })
 
 describe('Dialog focus target', () => {

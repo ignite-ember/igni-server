@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Banner, Stack, Text } from '@primer/react'
+import { Banner, Stack, Text } from '../../ui/legacy'
 
 import client from '../../api/client'
 import { KIND_BY_ID, KIND_ORDER } from '../../lib/entryKinds'

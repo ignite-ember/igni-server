@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Label, Stack, Text, TextInput } from '@primer/react'
+import { Button, Label, Stack, Text, TextInput } from '../ui/legacy'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import type { VmProfileRequest } from '../types'

@@ -48,8 +48,8 @@ export function formatWhen(iso: string): string {
 }
 
 /**
- * Load colour by headroom, as a Primer token *name*: ProgressBar builds
- * the `var(--bgColor-…)` itself, and a finished `var(...)` renders grey.
+ * Load colour by headroom, as a role name: the progress bar maps it onto
+ * the kit's paint tokens itself.
  */
 export function loadColor(ratio: number): string {
   if (ratio >= 0.9) return 'danger.emphasis'

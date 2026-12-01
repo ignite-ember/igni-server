@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Banner, Button, FormControl, Spinner, Stack, TextInput } from '@primer/react'
+import { Banner, Button, FormControl, Spinner, Stack, TextInput } from '../ui/legacy'
 import { useMutation } from '@tanstack/react-query'
 import client from '../api/client'
 import { formRefusalOf } from '../api/refusal'

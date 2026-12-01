@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { Button, ConfirmationDialog, SelectPanel, Text } from '@primer/react'
-import type { SelectPanelItemInput } from '@primer/react'
-import { PersonAddIcon, TriangleDownIcon } from '@primer/octicons-react'
+import { Button } from '../../ui/Button'
+import { ConfirmDialog } from '../../ui/ConfirmDialog'
+import { Dialog } from '../../ui/Dialog'
+import { Icon } from '../../ui/Icon'
+import { TextInput } from '../../ui/inputs'
 
 import type { TeamMember } from '../../types'
 
@@ -49,68 +51,72 @@ export function AddMemberMenu({
 
   return (
     <>
-      <SelectPanel
-        // The anchor says what it does — its own children replace the
-        // placeholder SelectPanel hands it: nothing stays selected after a move.
-        renderAnchor={(anchorProps) => (
-          <Button {...anchorProps} trailingAction={TriangleDownIcon}>
-            <PersonAddIcon /> Move someone here
-          </Button>
-        )}
-        title="Move someone here"
-        subtitle="Everybody is in exactly one group. Moving someone here takes them out of the group they are in now."
-        placeholder="Select a member"
-        open={open}
-        onOpenChange={(o) => { setOpen(o); if (!o) setFilter('') }}
-        items={filtered.map((m) => ({
-          text: m.full_name ?? m.email ?? m.id,
-          description: [
-            m.full_name ? m.email : null,
-            memberUserIds.has(m.id)
-              ? 'Already here'
-              : currentGroupOf.get(m.id)
-                ? `Currently in ${currentGroupOf.get(m.id)}`
-                : null,
-          ].filter(Boolean).join(' · ') || undefined,
-          id: m.id,
-          disabled: memberUserIds.has(m.id) || !m.full_name && !m.email,
-        }))}
-        filterValue={filter}
-        onFilterChange={setFilter}
-        placeholderText="Filter by name or email"
-        inputLabel="Search members"
-        message={filtered.length === 0 ? { title: 'No matches', body: 'Try a different search.', variant: 'empty' } : undefined}
-        selected={undefined}
-        onSelectedChange={(item: SelectPanelItemInput | undefined) => {
-          if (!item || item.id === undefined) return
-          handleSelect(String(item.id))
-        }}
-      />
+      <Button onClick={() => setOpen(true)} icon={<Icon name="person" />}>
+        Move someone here
+      </Button>
 
-      {confirmMove && (
-        <ConfirmationDialog
-          title={`Move "${confirmMove.name}" to this group?`}
-          confirmButtonContent={movePending ? 'Moving…' : 'Move member'}
-          cancelButtonContent="Cancel"
-          confirmButtonType="primary"
-          onClose={(gesture) => {
-            if (gesture === 'confirm') {
-              doMove(confirmMove.id)
-            }
-            setConfirmMove(null)
+      {open && (
+        <Dialog
+          title="Move someone here"
+          onClose={() => {
+            setOpen(false)
+            setFilter('')
           }}
         >
-          <Text size="medium">
-            {confirmMove.fromGroup ? (
+          <p>Everybody is in exactly one group. Moving someone here takes them out of the group they are in now.</p>
+          <TextInput aria-label="Search members" placeholder="Filter by name or email" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          {filtered.length === 0 ? (
+            <p className="faint small">No matches. Try a different search.</p>
+          ) : (
+            <div role="listbox" aria-label="Members" className="form-stack" style={{ gap: 'var(--space-1)' }}>
+              {filtered.map((m) => {
+                const here = memberUserIds.has(m.id)
+                const where = currentGroupOf.get(m.id)
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    role="option"
+                    aria-selected={false}
+                    aria-disabled={here || undefined}
+                    className="overflow-item menu-item"
+                    disabled={here || (!m.full_name && !m.email)}
+                    onClick={() => handleSelect(m.id)}
+                  >
+                    <span className="menu-item-text">
+                      <span>{m.full_name ?? m.email ?? m.id}</span>
+                      <span className="menu-item-desc">
+                        {[m.full_name ? m.email : null, here ? 'Already here' : where ? `Currently in ${where}` : null].filter(Boolean).join(' · ')}
+                      </span>
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </Dialog>
+      )}
+
+      {confirmMove && (
+        <ConfirmDialog
+          title={`Move "${confirmMove.name}" to this group?`}
+          consequence={
+            confirmMove.fromGroup ? (
               <>
-                This member is in <Text weight="semibold">{confirmMove.fromGroup}</Text>. Moving them here takes them
-                out of it.
+                This member is in <strong>{confirmMove.fromGroup}</strong>. Moving them here takes them out of it.
               </>
             ) : (
               'Moving them here takes them out of the group they are in now.'
-            )}
-          </Text>
-        </ConfirmationDialog>
+            )
+          }
+          confirmLabel={movePending ? 'Moving…' : 'Move member'}
+          busy={movePending}
+          onCancel={() => setConfirmMove(null)}
+          onConfirm={() => {
+            doMove(confirmMove.id)
+            setConfirmMove(null)
+          }}
+        />
       )}
     </>
   )

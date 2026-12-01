@@ -1,4 +1,4 @@
-import { Banner, Stack } from '@primer/react'
+import { Banner, Stack } from '../../ui/legacy'
 import { useQuery } from '@tanstack/react-query'
 import client from '../../api/client'
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Banner, Button, Stack, Text, TextInput } from '@primer/react'
-import { CheckIcon, CopyIcon } from '@primer/octicons-react'
+import { Banner, Button, Stack, Text, TextInput } from '../../ui/legacy'
+import { CheckIcon, CopyIcon } from '../../ui/legacyIcons'
 
 const COPIED_FOR_MS = 2000
 

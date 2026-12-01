@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link as RouterLink } from 'react-router-dom'
-import { ActionList, ActionMenu, Banner, Button, ConfirmationDialog, IconButton, Label, Stack, Text } from '@primer/react'
-import { Blankslate, DataTable, Table } from '@primer/react/experimental'
+import { ActionList, ActionMenu, Banner, Button, ConfirmationDialog, IconButton, Label, Stack, Text } from '../../ui/legacy'
+import { Blankslate, DataTable, Table } from '../../ui/legacy'
 import {
   CheckCircleIcon,
   CircleSlashIcon,
@@ -11,7 +11,7 @@ import {
   PencilIcon,
   PlusIcon,
   TrashIcon,
-} from '@primer/octicons-react'
+} from '../../ui/legacyIcons'
 
 import client from '../../api/client'
 import { KIND_BY_ID, KIND_ORDER, prettySource } from '../../lib/entryKinds'

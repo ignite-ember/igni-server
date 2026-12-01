@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { Button, Checkbox, ConfirmationDialog, FormControl, Stack, Text } from '@primer/react'
+import { Button, Checkbox, ConfirmationDialog, FormControl, Stack, Text } from '../../ui/legacy'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'

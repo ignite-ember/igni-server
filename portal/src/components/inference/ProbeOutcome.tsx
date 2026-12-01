@@ -1,4 +1,4 @@
-import { Banner, Checkbox, FormControl, Stack, Text } from '@primer/react'
+import { Banner, Checkbox, FormControl, Stack, Text } from '../../ui/legacy'
 
 import type { NodeProbeResult } from '../../types'
 import { countOf } from '../../utils/plural'

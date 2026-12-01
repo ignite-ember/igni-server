@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Stack, Text, ToggleSwitch } from '@primer/react'
-import { DataTable, Table } from '@primer/react/experimental'
+import { Stack, Text, ToggleSwitch } from '../../ui/legacy'
+import { DataTable, Table } from '../../ui/legacy'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'

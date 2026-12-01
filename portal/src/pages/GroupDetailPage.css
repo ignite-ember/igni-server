@@ -1,12 +1,12 @@
 @import './cards.css';
 
 .group-detail-muted {
-  color: var(--fgColor-muted, #57606a);
+  color: var(--fg-muted);
 }
 
 .group-detail-card {
-  border: var(--borderWidth-thin, 1px) solid var(--borderColor-default);
-  border-radius: var(--borderRadius-medium, 6px);
+  border: var(--border-thin) solid var(--border-soft);
+  border-radius: var(--radius-sm);
 }
 
 .group-detail-metric {
@@ -15,9 +15,9 @@
 
 /* One table, so the box around it reads as the table's edge. */
 .group-detail-table {
-  border: var(--borderWidth-thin, 1px) solid var(--borderColor-muted);
-  border-radius: var(--borderRadius-medium, 0.375rem);
-  margin-top: var(--base-size-8, 0.5rem);
+  border: var(--border-thin) solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  margin-top: var(--space-4);
 }
 
 /* The configuration tab stacks one of these per kind, and a box around
@@ -25,7 +25,7 @@
  * header row below already say where one starts.
  */
 .group-entries-table {
-  margin-top: var(--base-size-8, 0.5rem);
+  margin-top: var(--space-4);
 }
 
 .group-detail-table td,

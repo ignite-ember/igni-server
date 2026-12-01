@@ -23,7 +23,7 @@
  * of rotation is a different thing and stays on the list, for every node
  * however it arrived — see F117.
  */
-import { ArrowLeftIcon } from "@primer/octicons-react";
+import { ArrowLeftIcon } from "../ui/legacyIcons";
 import {
   Banner,
   Breadcrumbs,
@@ -35,7 +35,7 @@ import {
   Stack,
   Text,
   TextInput,
-} from "@primer/react";
+} from "../ui/legacy";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { useState } from "react";

@@ -108,6 +108,19 @@ const PATHS = {
       <path d="M9.2 1.9v3.7h3.7M5.6 9.6l1.6 1.6 3.2-3.2" />
     </>
   ),
+  arrowUp: <path d="M8 13V3M4 7l4-4 4 4" />,
+  arrowDown: <path d="M8 3v10M4 9l4 4 4-4" />,
+  arrowLeft: <path d="M13 8H3M7 4 3 8l4 4" />,
+  slash: (
+    <>
+      <circle cx="8" cy="8" r="5.6" />
+      <path d="m4 12 8-8" />
+    </>
+  ),
+  dot: <circle cx="8" cy="8" r="2.4" fill="currentColor" />,
+  play: <path d="M5 3.2v9.6L12.6 8z" />,
+  expand: <path d="M2.8 6V2.8H6M10 2.8h3.2V6M13.2 10v3.2H10M6 13.2H2.8V10" />,
+  collapse: <path d="M6 2.8V6H2.8M13.2 6H10V2.8M10 13.2V10h3.2M2.8 10H6v3.2" />,
   chevronDown: <path d="m4 6 4 4 4-4" />,
   chevronRight: <path d="m6 4 4 4-4 4" />,
   chevronUpDown: <path d="m5 6 3-3 3 3M5 10l3 3 3-3" />,

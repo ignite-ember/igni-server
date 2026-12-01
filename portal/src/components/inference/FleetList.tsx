@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Banner, Stack } from '@primer/react'
-import { Blankslate } from '@primer/react/experimental'
-import { ServerIcon } from '@primer/octicons-react'
+import { Banner, Stack } from '../../ui/legacy'
+import { Blankslate } from '../../ui/legacy'
+import { ServerIcon } from '../../ui/legacyIcons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import client from '../../api/client'

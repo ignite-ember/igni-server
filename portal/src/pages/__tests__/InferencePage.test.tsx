@@ -140,10 +140,8 @@ describe('The node list', () => {
   })
 
   test('the bars are actually filled, and coloured by a real token', async () => {
-    // The regression this exists for: ProgressBar splits `bg` on the dot
-    // and builds `var(--bgColor-<role>-<variant>)` itself. Handing it a
-    // finished `var(...)` yields nested nonsense that the browser drops,
-    // and every bar renders grey with no error anywhere.
+    // The regression this exists for: a bar handed a colour the stylesheet
+    // does not define renders grey with no error anywhere.
     respondWith(
       status({
         nodes: [node({ in_flight: 8, metrics: { running: 8, waiting: 0, kv_cache_percent: 95, prefix_cache_hit_percent: 90, preemptions: 0 } })],
@@ -160,12 +158,12 @@ describe('The node list', () => {
     // carrying the custom properties.
     const routed = await screen.findByRole('progressbar', { name: 'Routed by igni: 8 / 64' })
     expect(routed.style.getPropertyValue('--progress-width')).toBe('12.5%')
-    expect(routed.style.getPropertyValue('--progress-bg')).toBe('var(--bgColor-success-emphasis)')
+    expect(routed.style.getPropertyValue('--progress-bg')).toBe('var(--success)')
 
     // A nearly-full KV cache turns the bar red rather than leaving it
     // the default green.
     const cache = screen.getByRole('progressbar', { name: 'KV cache: 95%' })
-    expect(cache.style.getPropertyValue('--progress-bg')).toBe('var(--bgColor-danger-emphasis)')
+    expect(cache.style.getPropertyValue('--progress-bg')).toBe('var(--danger)')
   })
 
   test('expanding shows every gauge the node reported', async () => {

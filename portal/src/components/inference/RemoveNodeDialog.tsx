@@ -1,4 +1,4 @@
-import { ConfirmationDialog, Text } from '@primer/react'
+import { ConfirmationDialog, Text } from '../../ui/legacy'
 
 import type { NodeStatus } from '../../types'
 import { countOf } from '../../utils/plural'

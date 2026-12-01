@@ -1,6 +1,6 @@
 .login-page {
   min-height: 100vh;
-  background-color: var(--bgColor-default);
+  background-color: var(--bg);
 }
 
 .login-heading {
@@ -10,19 +10,19 @@
 .login-card {
   width: 100%;
   max-width: 308px;
-  border: var(--borderWidth-thin, 1px) solid var(--borderColor-default);
-  border-radius: var(--borderRadius-medium, 6px);
-  background-color: var(--bgColor-muted);
+  border: var(--border-thin) solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-surface);
 }
 
 .login-hint {
-  color: var(--fgColor-muted);
+  color: var(--fg-muted);
   margin: 0;
 }
 
 .login-code-input input {
   letter-spacing: 0.15em;
-  font-family: var(--fontStack-monospace);
+  font-family: var(--font-mono);
 }
 
 /* Social login buttons */
@@ -37,12 +37,12 @@
 
 .login-divider-line {
   flex: 1;
-  height: var(--borderWidth-thin, 1px);
-  background-color: var(--borderColor-default);
+  height: var(--border-thin);
+  background-color: var(--border-soft);
 }
 
 .login-divider-text {
-  color: var(--fgColor-muted);
+  color: var(--fg-muted);
   white-space: nowrap;
 }
 

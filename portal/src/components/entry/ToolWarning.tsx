@@ -1,4 +1,4 @@
-import { Text } from '@primer/react'
+import { Text } from '../../ui/legacy'
 import { closestTool } from '../../lib/agentTools'
 
 /** The inline note under the editor naming tools igni does not know, or nothing. */

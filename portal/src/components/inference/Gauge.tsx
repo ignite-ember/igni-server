@@ -1,4 +1,4 @@
-import { ProgressBar, Stack, Text } from '@primer/react'
+import { ProgressBar, Stack, Text } from '../../ui/legacy'
 
 /** A labelled bar with its value beside it, so a screen reader hears the number too. */
 export function Gauge({

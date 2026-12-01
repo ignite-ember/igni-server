@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
-import { ThemeProvider } from '@primer/react'
 import { LoginPage } from '../LoginPage'
 import client from '../../api/client'
 
@@ -11,13 +10,13 @@ vi.mock('../useAuth', () => ({ useAuth: () => ({ login: vi.fn(), isAuthenticated
 function renderLogin() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <ThemeProvider>
+    <>
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={['/login']}>
           <LoginPage />
         </MemoryRouter>
       </QueryClientProvider>
-    </ThemeProvider>,
+    </>,
   )
 }
 

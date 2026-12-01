@@ -25,8 +25,8 @@ import {
   Banner,
   Spinner,
   Text,
-} from '@primer/react'
-import { ChevronRightIcon, CheckCircleIcon, ShieldLockIcon, TerminalIcon } from '@primer/octicons-react'
+} from '../ui/legacy'
+import { ChevronRightIcon, CheckCircleIcon, ShieldLockIcon, TerminalIcon } from '../ui/legacyIcons'
 import client from '../api/client'
 import { IgniLogo } from '../components/IgniLogo'
 import type { CLITokenResponse, UserMe, OrgSummary } from '../types'

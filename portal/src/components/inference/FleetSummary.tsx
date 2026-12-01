@@ -1,4 +1,4 @@
-import { Stack } from '@primer/react'
+import { Stack } from '../../ui/legacy'
 
 import { StatCard } from '../StatCard'
 import type { InferenceStatus } from '../../types'

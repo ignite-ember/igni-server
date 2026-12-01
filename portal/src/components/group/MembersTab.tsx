@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ActionList, ActionMenu, Banner, Button, ConfirmationDialog, Stack, Text } from '@primer/react'
-import { Blankslate, DataTable, Table } from '@primer/react/experimental'
-import { PersonAddIcon, TrashIcon } from '@primer/octicons-react'
+import { ActionList, ActionMenu, Banner, Button, ConfirmationDialog, Stack, Text } from '../../ui/legacy'
+import { Blankslate, DataTable, Table } from '../../ui/legacy'
+import { PersonAddIcon, TrashIcon } from '../../ui/legacyIcons'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'

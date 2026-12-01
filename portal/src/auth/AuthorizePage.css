@@ -10,8 +10,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--base-size-16, 1rem);
-  background-color: var(--bgColor-default);
+  padding: var(--space-8);
+  background-color: var(--bg);
 }
 
 .authorize-container {
@@ -20,12 +20,12 @@
 }
 
 .authorize-card {
-  padding: var(--base-size-24, 1.5rem);
-  border: var(--borderWidth-thin, 1px) solid var(--borderColor-default);
-  border-radius: var(--borderRadius-large, 12px);
-  background-color: var(--bgColor-muted);
+  padding: var(--space-12);
+  border: var(--border-thin) solid var(--border-soft);
+  border-radius: var(--radius);
+  background-color: var(--bg-surface);
 }
 
 .authorize-muted {
-  color: var(--fgColor-muted);
+  color: var(--fg-muted);
 }

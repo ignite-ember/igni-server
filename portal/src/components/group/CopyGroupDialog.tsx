@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { Dialog, FormControl, Stack, Text, TextInput } from '@primer/react'
+import { Dialog, FormControl, Stack, Text, TextInput } from '../../ui/legacy'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'

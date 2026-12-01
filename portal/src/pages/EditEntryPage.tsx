@@ -10,8 +10,8 @@ import {
   Stack,
   Text,
   TextInput,
-} from '@primer/react'
-import { ArrowLeftIcon } from '@primer/octicons-react'
+} from '../ui/legacy'
+import { ArrowLeftIcon } from '../ui/legacyIcons'
 import { useNavigate, useParams, Link as RouterLink } from 'react-router-dom'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'

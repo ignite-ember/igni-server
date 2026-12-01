@@ -1,4 +1,4 @@
-import { FormControl, Stack, Text, TextInput } from '@primer/react'
+import { FormControl, Stack, Text, TextInput } from '../../ui/legacy'
 import type { PluginSource } from '../../lib/newEntryForm'
 
 interface PluginSourceFieldsProps {

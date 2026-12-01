@@ -52,7 +52,7 @@ describe('AppDetailPage', () => {
     )
 
     page()
-    await userEvent.click(await screen.findByRole('button', { name: 'CodeIndex' }))
+    await userEvent.click(await screen.findByRole('switch', { name: 'CodeIndex' }))
 
     await expect.poll(() => switched).toEqual({ enabled: true })
   })

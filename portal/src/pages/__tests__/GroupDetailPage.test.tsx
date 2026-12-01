@@ -692,8 +692,8 @@ describe('GroupDetailPage extensions tab', () => {
 
     expect(await screen.findByText('CodeIndex')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'https://codeindex.example.com' })).toBeInTheDocument()
-    const toggle = screen.getByRole('button', { name: 'CodeIndex' })
-    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    const toggle = screen.getByRole('switch', { name: 'CodeIndex' })
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
 
     await userEvent.click(toggle)
 

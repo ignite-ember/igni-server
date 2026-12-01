@@ -24,7 +24,7 @@
 import { useState } from 'react'
 import { Link as RouterLink, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Banner, Button, FormControl, Heading, Link, Radio, RadioGroup, Spinner, Stack, Text } from '@primer/react'
+import { Banner, Button, FormControl, Heading, Link, Radio, RadioGroup, Spinner, Stack, Text } from '../ui/legacy'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { IgniLogo } from '../components/IgniLogo'

@@ -1,4 +1,4 @@
-import { Text } from '@primer/react'
+import { Text } from '../../ui/legacy'
 
 /** One fact, as a term and its description. */
 export function Fact({ term, children }: { term: string; children: React.ReactNode }) {

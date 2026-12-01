@@ -1,5 +1,5 @@
-import { Details, Label, ProgressBar, Text } from '@primer/react'
-import { ChevronRightIcon, DotFillIcon } from '@primer/octicons-react'
+import { Details, Label, ProgressBar, Text } from '../../ui/legacy'
+import { ChevronRightIcon, DotFillIcon } from '../../ui/legacyIcons'
 
 import type { NodeStatus } from '../../types'
 import { countOf } from '../../utils/plural'

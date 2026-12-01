@@ -1,4 +1,4 @@
-import { ShieldCheckIcon, ShieldIcon } from '@primer/octicons-react'
+import { ShieldCheckIcon, ShieldIcon } from '../../ui/legacyIcons'
 
 import type { TeamRole } from '../../types'
 

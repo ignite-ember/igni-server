@@ -10,7 +10,7 @@ import {
   TypographyIcon,
   WorkflowIcon,
   type Icon,
-} from '@primer/octicons-react'
+} from '../ui/legacyIcons'
 import type { ContentType, EntryKind } from '../types'
 
 /**

@@ -2264,3 +2264,61 @@ button.tab[aria-pressed="true"] .count-pill {
   width: 14px;
   height: 14px;
 }
+
+/* ── Stand-ins for Primer's API (ui/legacy.tsx), until their pages move ── */
+
+.legacy-choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--space-4);
+  align-items: baseline;
+}
+
+.legacy-choice > .ui-hint,
+.legacy-choice > .ui-error {
+  grid-column: 2;
+}
+
+.legacy-choice > .ui-label {
+  font-weight: 500;
+}
+
+.legacy-banner {
+  border: 0;
+  border-radius: var(--radius);
+  padding: var(--space-5) var(--space-7);
+  gap: var(--space-5);
+}
+
+.legacy-banner--danger {
+  background: color-mix(in srgb, var(--danger) 13%, transparent);
+}
+
+.legacy-banner--warning {
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+}
+
+.legacy-banner--success {
+  background: color-mix(in srgb, var(--success) 11%, transparent);
+}
+
+.legacy-banner--info {
+  background: color-mix(in srgb, var(--accent-blue) 9%, transparent);
+}
+
+.legacy-banner > svg {
+  flex: none;
+  margin-top: var(--space-1);
+}
+
+.menu-lead,
+.menu-trail {
+  display: inline-flex;
+  color: var(--fg-faint);
+}
+
+.legacy-page-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}

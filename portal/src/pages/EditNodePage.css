@@ -19,9 +19,9 @@
 }
 
 .node-form-muted {
-  color: var(--fgColor-muted);
+  color: var(--fg-muted);
 }
 
 .node-form-heading {
-  color: var(--fgColor-default);
+  color: var(--fg);
 }

@@ -3,28 +3,8 @@
  * and the process-wide MSW server.
  */
 import '@testing-library/jest-dom/vitest'
-import { LiveRegionElement } from '@primer/live-region-element'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 import { server } from './server'
-
-// Register Primer's <live-region> custom element.
-//
-// The package defines it at module load, but that `customElements.define`
-// does not take effect here — after importing the package,
-// `customElements.get('live-region')` is still undefined, while a class
-// defined directly in a test upgrades fine. So jsdom is not the problem;
-// the package's registration simply does not reach this realm.
-//
-// The cost of it missing is not a missing announcement. Primer's `node`
-// build has a NODE_ENV === 'test' branch that calls
-// `liveRegion.announceFromElement(...)` on the element it just created,
-// assuming it was upgraded. Un-upgraded, that is a plain HTMLElement, the
-// call throws, and because it runs inside a `useEffectOnce` the whole
-// page render goes down with it — which is why page tests have reported
-// "unable to find the text": nothing had rendered at all.
-if (!customElements.get('live-region')) {
-  customElements.define('live-region', LiveRegionElement)
-}
 
 // jsdom in vitest 4 stripped browser storage by default — restore an
 // in-memory shim so AuthProvider's `localStorage.getItem('igni_token')`
@@ -49,8 +29,8 @@ if (typeof window.localStorage === 'undefined' || typeof window.localStorage.get
   Object.defineProperty(window, 'sessionStorage', { value: storage, writable: true })
 }
 
-// jsdom doesn't implement matchMedia / ResizeObserver — Primer's responsive
-// layout queries crash without these stubs. Force-set unconditionally
+// jsdom doesn't implement matchMedia / ResizeObserver; the theme and charts
+// read them. Force-set unconditionally
 // because jsdom in vitest 4 sometimes presents matchMedia as `undefined`
 // rather than missing.
 Object.defineProperty(window, 'matchMedia', {
@@ -97,20 +77,6 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
-// Cancel every pending live-region announcement when a test ends.
-//
-// A <live-region> stays on document.body after the test that announced
-// into it, with a timer that announces the next message after its delay.
-// On a slow runner that timer can fire after the file's jsdom is torn
-// down, where it calls `window.setTimeout` with no `window`: an uncaught
-// ReferenceError, reported against whichever file ran last, which fails
-// the run although every test passed. `clear()` is the element's own way
-// to drop its queue and its timer.
-function clearLiveRegions() {
-  document.querySelectorAll<LiveRegionElement>('live-region').forEach((region) => region.clear())
-}
-afterEach(clearLiveRegions)
-afterAll(clearLiveRegions)
 
 /**
  * Monaco, as a textarea.

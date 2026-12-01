@@ -1,4 +1,4 @@
-import { Button, Stack, Text } from '@primer/react'
+import { Button, Stack, Text } from '../../ui/legacy'
 
 import type { NodeStatus } from '../../types'
 import { formatWhen } from './display'

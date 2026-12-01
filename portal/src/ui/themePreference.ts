@@ -28,8 +28,3 @@ export function storeThemePreference(preference: ThemePreference): void {
     // Private windows may refuse storage; the choice then lasts the session.
   }
 }
-
-/** Primer's colour mode for the same choice, while Primer is still in use. */
-export function primerColorMode(preference: ThemePreference): 'auto' | 'day' | 'night' {
-  return preference === 'system' ? 'auto' : preference === 'light' ? 'day' : 'night'
-}

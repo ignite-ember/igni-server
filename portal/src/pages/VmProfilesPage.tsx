@@ -12,8 +12,8 @@ import {
   Text,
   Textarea,
   TextInput,
-} from '@primer/react'
-import { Blankslate, DataTable, Table } from '@primer/react/experimental'
+} from '../ui/legacy'
+import { Blankslate, DataTable, Table } from '../ui/legacy'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'

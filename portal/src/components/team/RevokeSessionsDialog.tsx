@@ -1,4 +1,4 @@
-import { ConfirmationDialog, Text } from '@primer/react'
+import { ConfirmationDialog, Text } from '../../ui/legacy'
 
 import type { TeamMember } from '../../types'
 

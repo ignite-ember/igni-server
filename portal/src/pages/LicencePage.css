@@ -5,12 +5,12 @@
 .licence-facts {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: var(--base-size-8, 8px) var(--base-size-24, 24px);
+  gap: var(--space-4) var(--space-12);
   margin: 0;
 }
 
 .licence-facts dt {
-  color: var(--fgColor-muted);
+  color: var(--fg-muted);
 }
 
 .licence-facts dd {
@@ -21,16 +21,16 @@
 /* An identifier somebody may read out to Ignite Ember character by
    character, and a path. */
 .licence-mono {
-  font-family: var(--fontStack-monospace, ui-monospace, monospace);
+  font-family: var(--font-mono);
 }
 
 .licence-hint {
-  color: var(--fgColor-muted);
+  color: var(--fg-muted);
   max-width: 68ch;
 }
 
 /* The pasted file is JSON with long base64 strings: monospace, so a
    truncated paste is visible as one. */
 .licence-paste {
-  font-family: var(--fontStack-monospace, ui-monospace, monospace);
+  font-family: var(--font-mono);
 }

@@ -151,3 +151,12 @@ body {
     --rank-neutral: #6e6d68;
   }
 }
+
+/* Sizes the older page stylesheets use. */
+:root {
+  --border-thin: 1px;
+  --border-thick: 2px;
+  --size-40: 40px;
+  --size-96: 96px;
+  --size-128: 128px;
+}

@@ -9,9 +9,9 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
-import { Banner, Stack, Text } from '@primer/react'
-import { Blankslate, SkeletonText } from '@primer/react/experimental'
-import { CpuIcon } from '@primer/octicons-react'
+import { Banner, Stack, Text } from '../ui/legacy'
+import { Blankslate, SkeletonText } from '../ui/legacy'
+import { CpuIcon } from '../ui/legacyIcons'
 
 import client from '../api/client'
 import { FleetList } from '../components/inference/FleetList'

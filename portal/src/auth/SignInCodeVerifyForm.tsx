@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, FormControl, Spinner, Stack, Text, TextInput } from '@primer/react'
+import { Button, FormControl, Spinner, Stack, Text, TextInput } from '../ui/legacy'
 import { useMutation } from '@tanstack/react-query'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'

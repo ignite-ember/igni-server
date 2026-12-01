@@ -9,9 +9,9 @@ import {
   RelativeTime,
   Stack,
   Text,
-} from '@primer/react'
-import { Blankslate } from '@primer/react/experimental'
-import { ArrowDownIcon, ArrowUpIcon, PackageIcon } from '@primer/octicons-react'
+} from '../ui/legacy'
+import { Blankslate } from '../ui/legacy'
+import { ArrowDownIcon, ArrowUpIcon, PackageIcon } from '../ui/legacyIcons'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'

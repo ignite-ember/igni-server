@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, FormControl, Spinner, Stack, TextInput } from '@primer/react'
+import { Button, FormControl, Spinner, Stack, TextInput } from '../ui/legacy'
 import { missingPasswordRules } from './passwordRules'
 
 /** The profile half of a sign-up, once the address is verified. */

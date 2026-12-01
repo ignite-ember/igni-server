@@ -5,7 +5,7 @@
  */
 
 .service-section {
-  padding: var(--base-size-16, 1rem);
+  padding: var(--space-8);
 }
 
 /* A heading in the document outline, at body size: the parts of a
@@ -19,13 +19,13 @@
 .service-facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--base-size-8, 0.5rem) var(--base-size-16, 1rem);
+  gap: var(--space-4) var(--space-8);
   margin: 0;
 }
 
 .service-facts dt {
-  color: var(--fgColor-muted);
-  font-size: var(--text-body-size-small, 0.75rem);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
   line-height: var(--text-body-lineHeight-medium, 1.4285);
 }
 
@@ -38,49 +38,49 @@
 .service-list {
   display: flex;
   flex-direction: column;
-  gap: var(--base-size-8, 0.5rem);
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .service-code {
-  font-family: var(--fontStack-monospace, ui-monospace, monospace);
-  font-size: var(--text-body-size-small, 0.75rem);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 
 /* An agent standing in for one of igni's own is the line a super admin
  * most needs not to skim past. */
 .service-replaces {
-  padding-left: var(--base-size-8, 0.5rem);
-  border-left: var(--borderWidth-thick, 2px) solid var(--borderColor-attention-emphasis);
+  padding-left: var(--space-4);
+  border-left: var(--border-thick) solid var(--warning);
 }
 
 .service-manifest summary {
   cursor: pointer;
-  color: var(--fgColor-accent);
+  color: var(--accent-blue-text);
 }
 
 .service-manifest pre {
-  margin: var(--base-size-8, 0.5rem) 0 0;
-  padding: var(--base-size-12, 0.75rem);
+  margin: var(--space-4) 0 0;
+  padding: var(--space-6);
   overflow-x: auto;
-  font-family: var(--fontStack-monospace, ui-monospace, monospace);
-  font-size: var(--text-body-size-small, 0.75rem);
-  border: var(--borderWidth-thin, 1px) solid var(--borderColor-default);
-  border-radius: var(--borderRadius-medium, 6px);
-  background-color: var(--bgColor-default);
-  color: var(--fgColor-default);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  border: var(--border-thin) solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg);
+  color: var(--fg);
 }
 
 @media (max-width: 34rem) {
   .service-facts {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--base-size-4, 0.25rem);
+    gap: var(--space-2);
   }
 
   .service-facts dd {
-    margin-bottom: var(--base-size-8, 0.5rem);
+    margin-bottom: var(--space-4);
   }
 }

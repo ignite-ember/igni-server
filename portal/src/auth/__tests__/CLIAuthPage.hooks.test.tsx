@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router-dom'
-import { ThemeProvider } from '@primer/react'
 import { CLIAuthPage } from '../CLIAuthPage'
 import client from '../../api/client'
 
@@ -24,7 +23,7 @@ vi.mock('../useAuth', () => ({ useAuth: () => ({ login: vi.fn(), isAuthenticated
 function renderAt(search: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <ThemeProvider>
+    <>
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={[`/cli-auth${search}`]}>
           <Routes>
@@ -32,7 +31,7 @@ function renderAt(search: string) {
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>
-    </ThemeProvider>,
+    </>,
   )
 }
 
@@ -59,11 +58,11 @@ describe('CLIAuthPage', () => {
     )
 
     render(
-      <ThemeProvider>
+      <>
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
           <RouterProvider router={router} />
         </QueryClientProvider>
-      </ThemeProvider>,
+      </>,
     )
 
     await act(async () => {

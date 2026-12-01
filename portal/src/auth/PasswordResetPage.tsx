@@ -11,7 +11,7 @@ import {
   Stack,
   Text,
   TextInput,
-} from '@primer/react'
+} from '../ui/legacy'
 import { useMutation } from '@tanstack/react-query'
 import client from '../api/client'
 import { formRefusalOf, refusalOf } from '../api/refusal'

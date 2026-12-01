@@ -27,8 +27,8 @@
 
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Banner, Button, FormControl, Heading, Label, Stack, Text, Textarea } from '@primer/react'
-import { Blankslate, DataTable, Table } from '@primer/react/experimental'
+import { Banner, Button, FormControl, Heading, Label, Stack, Text, Textarea } from '../ui/legacy'
+import { Blankslate, DataTable, Table } from '../ui/legacy'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'

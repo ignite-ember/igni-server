@@ -2,7 +2,7 @@
 
 .cli-auth-page {
   min-height: 100vh;
-  background-color: var(--bgColor-default);
+  background-color: var(--bg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -24,7 +24,7 @@
   font-weight: 800;
   letter-spacing: -0.03em;
   margin: 0 0 8px;
-  color: var(--fgColor-default);
+  color: var(--fg);
 }
 
 .cli-auth-gradient {
@@ -37,7 +37,7 @@
 
 .cli-auth-subtitle {
   font-size: 16px;
-  color: var(--fgColor-muted);
+  color: var(--fg-muted);
   margin: 0 0 32px;
   line-height: 1.5;
 }
@@ -46,9 +46,9 @@
 
 .cli-auth-card {
   width: 100%;
-  border: 1px solid var(--borderColor-default);
+  border: 1px solid var(--border-soft);
   border-radius: 12px;
-  background-color: var(--bgColor-muted);
+  background-color: var(--bg-surface);
   overflow: hidden;
   margin-bottom: 24px;
 }
@@ -64,17 +64,17 @@
   border: none;
   cursor: pointer;
   font: inherit;
-  color: var(--fgColor-default);
+  color: var(--fg);
   text-align: left;
   transition: background 0.15s;
 }
 
 .cli-auth-row:hover {
-  background: var(--bgColor-neutral-muted, rgba(175, 184, 193, 0.2));
+  background: var(--bg-raised);
 }
 
 .cli-auth-row-border {
-  border-bottom: 1px solid var(--borderColor-default);
+  border-bottom: 1px solid var(--border-soft);
 }
 
 .cli-auth-row-icon {
@@ -108,11 +108,11 @@
 .cli-auth-row-meta {
   display: block;
   font-size: 13px;
-  color: var(--fgColor-muted);
+  color: var(--fg-muted);
 }
 
 .cli-auth-chevron {
-  color: var(--fgColor-muted);
+  color: var(--fg-muted);
   flex-shrink: 0;
   transition: transform 0.15s;
 }
@@ -142,12 +142,12 @@
   font-size: 24px;
   font-weight: 700;
   margin: 0 0 8px;
-  color: var(--fgColor-default);
+  color: var(--fg);
 }
 
 .cli-auth-success-hint {
   font-size: 15px;
-  color: var(--fgColor-muted);
+  color: var(--fg-muted);
   margin: 0 0 32px;
   line-height: 1.5;
 }
@@ -157,12 +157,12 @@
   align-items: center;
   gap: 8px;
   padding: 12px 24px;
-  border: 1px solid var(--borderColor-default);
+  border: 1px solid var(--border-soft);
   border-radius: 12px;
-  background-color: var(--bgColor-muted);
+  background-color: var(--bg-surface);
   font-family: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
   font-size: 14px;
-  color: var(--fgColor-muted);
+  color: var(--fg-muted);
 }
 
 /* ── Error banner ─────────────────────────────────────────────────── */
@@ -176,12 +176,12 @@
 
 .cli-auth-security {
   font-size: 12px;
-  color: var(--fgColor-muted);
+  color: var(--fg-muted);
   margin: 0;
 }
 
 .cli-auth-security strong {
-  color: var(--fgColor-default);
+  color: var(--fg);
 }
 
 /* ── Fireworks canvas ─────────────────────────────────────────────── */

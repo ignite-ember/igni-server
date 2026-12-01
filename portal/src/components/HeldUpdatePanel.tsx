@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Banner, Button, Heading, Label, RelativeTime, Stack, Text } from '@primer/react'
+import { Banner, Button, Heading, Label, RelativeTime, Stack, Text } from '../ui/legacy'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import type { HeldExtensionUpdate, RegisteredClient } from '../types'

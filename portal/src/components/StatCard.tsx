@@ -1,4 +1,4 @@
-import { Stack, Text } from '@primer/react'
+import { Stack, Text } from '../ui/legacy'
 
 import './StatCard.css'
 

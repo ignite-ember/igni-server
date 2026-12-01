@@ -11,8 +11,8 @@ import {
   Text,
   TextInput,
   Textarea,
-} from '@primer/react'
-import { ArrowLeftIcon } from '@primer/octicons-react'
+} from '../ui/legacy'
+import { ArrowLeftIcon } from '../ui/legacyIcons'
 
 import client from '../api/client'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'

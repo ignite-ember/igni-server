@@ -1,4 +1,4 @@
-import { Button, FormControl, Spinner, Stack, TextInput } from '@primer/react'
+import { Button, FormControl, Spinner, Stack, TextInput } from '../ui/legacy'
 
 /**
  * The email half of signing in with a one-time code. The request itself

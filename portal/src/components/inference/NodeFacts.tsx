@@ -1,4 +1,4 @@
-import { Stack, Text, Token, Truncate } from '@primer/react'
+import { Stack, Text, Token, Truncate } from '../../ui/legacy'
 
 import type { NodeStatus } from '../../types'
 import { countOf } from '../../utils/plural'

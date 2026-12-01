@@ -1,6 +1,6 @@
 /* Bump confirmation dialog title one step up */
 .confirm-dialog-lg h1 {
-  font-size: var(--text-body-size-large, 1rem);
+  font-size: var(--text-lg);
 }
 
 /* The claim link an admin has to copy when there is no relay. Wide
@@ -9,5 +9,5 @@
 .invite-url-field {
   flex: 1 1 22rem;
   min-width: 0;
-  font-family: var(--fontStack-monospace);
+  font-family: var(--font-mono);
 }

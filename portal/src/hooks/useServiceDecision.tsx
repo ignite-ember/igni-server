@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ConfirmationDialog } from '@primer/react'
+import { ConfirmationDialog } from '../ui/legacy'
 import client from '../api/client'
 import type { RegisteredClient } from '../types'
 

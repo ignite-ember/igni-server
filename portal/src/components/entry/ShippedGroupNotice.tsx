@@ -1,5 +1,5 @@
 import { Link as RouterLink } from 'react-router-dom'
-import { Banner, Button, Stack } from '@primer/react'
+import { Banner, Button, Stack } from '../../ui/legacy'
 
 /**
  * In place of the new-entry form for the group that holds what igni ships.

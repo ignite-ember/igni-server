@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Banner, Button, Checkbox, Dialog, FormControl, Select, Stack, Text, TextInput } from '@primer/react'
+import { Banner, Button, Checkbox, Dialog, FormControl, Select, Stack, Text, TextInput } from '../../ui/legacy'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import client from '../../api/client'

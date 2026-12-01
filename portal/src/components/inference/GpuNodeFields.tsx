@@ -1,4 +1,4 @@
-import { Button, FormControl, Stack, TextInput } from '@primer/react'
+import { Button, FormControl, Stack, TextInput } from '../../ui/legacy'
 import { useMutation } from '@tanstack/react-query'
 
 import client from '../../api/client'

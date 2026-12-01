@@ -1,4 +1,4 @@
-import { FormControl, Stack, Textarea, TextInput } from '@primer/react'
+import { FormControl, Stack, Textarea, TextInput } from '../../ui/legacy'
 
 import type { AuthMethodInfo } from '../../types'
 import { AuthFields } from './AuthFields'

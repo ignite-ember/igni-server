@@ -1,10 +1,9 @@
-/** Holds the theme choice, writes it to <html>, and keeps Primer's colour mode in step. */
+/** Holds the theme choice and writes it to <html>. */
 
 import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
-import { BaseStyles, ThemeProvider } from '@primer/react'
 
 import { ThemeContext } from './themeContext'
-import { applyThemePreference, primerColorMode, readThemePreference, storeThemePreference, type ThemePreference } from './themePreference'
+import { applyThemePreference, readThemePreference, storeThemePreference, type ThemePreference } from './themePreference'
 
 export function PortalThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreferenceState] = useState<ThemePreference>(readThemePreference)
@@ -24,9 +23,7 @@ export function PortalThemeProvider({ children }: { children: ReactNode }) {
 
   return (
     <ThemeContext.Provider value={value}>
-      <ThemeProvider colorMode={primerColorMode(preference)}>
-        <BaseStyles>{children}</BaseStyles>
-      </ThemeProvider>
+      {children}
     </ThemeContext.Provider>
   )
 }
