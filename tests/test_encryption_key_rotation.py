@@ -403,6 +403,8 @@ class TestTheToolCoversEveryEncryptedColumn:
 _SECRET_NAMED_BUT_NOT_A_SECRET = {
     # bcrypt: what is stored cannot be used to sign in.
     ('users', 'hashed_password'): 'a bcrypt hash',
+    # Whether an admin-issued password still has to be replaced.
+    ('users', 'must_change_password'): 'a flag',
     # SHA-256 of the credential and of its superseded generations.
     ('vm_credentials', 'secret_hash'): 'a hash',
     ('vm_credentials', 'previous_hashes'): 'hashes',

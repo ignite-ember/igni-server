@@ -8,6 +8,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { IgniLogo } from '../components/IgniLogo'
 import { useAuth } from './useAuth'
 import { safeReturnTo } from './returnTo'
+import { choosePasswordPath } from './passwordChange'
 import { OtherWaysIn } from './OtherWaysIn'
 import { useAuthMethods } from './useAuthMethods'
 import { useSignInCodeExchange } from './useSignInCodeExchange'
@@ -39,10 +40,11 @@ export function LoginPage() {
   // refuses and why this does not rely on that.
   const returnTo = safeReturnTo(searchParams.get('returnTo'))
 
+  // An admin-issued password is replaced first, then the person carries on to `returnTo`.
   const signedIn = useCallback(
-    (token: string) => {
+    (token: string, passwordChangeRequired = false) => {
       login(token)
-      navigate(returnTo, { replace: true })
+      navigate(passwordChangeRequired ? choosePasswordPath(returnTo) : returnTo, { replace: true })
     },
     [login, navigate, returnTo],
   )

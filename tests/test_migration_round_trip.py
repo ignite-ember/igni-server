@@ -376,3 +376,49 @@ class TestTheNodeKeyMigrationCarriesTheRowsThere:
 
         command.upgrade(scratch_db, 'head')
         assert decrypt_secret(self._key()) == 'plain-node-key'
+
+
+class TestThePasswordChangeFlagMigration:
+    """0033: every existing account arrives with no change pending, and a downgrade drops the column."""
+
+    def _columns(self) -> set[str]:
+        engine = create_engine(_scratch_url())
+        try:
+            with engine.connect() as conn:
+                return set(
+                    conn.execute(
+                        text("SELECT column_name FROM information_schema.columns WHERE table_name = 'users'")
+                    ).scalars()
+                )
+        finally:
+            engine.dispose()
+
+    def test_upgrade_leaves_existing_accounts_unflagged_and_downgrade_removes_it(self, scratch_db):
+        command.upgrade(scratch_db, 'head')
+        command.downgrade(scratch_db, '0032')
+        assert 'must_change_password' not in self._columns()
+        engine = create_engine(_scratch_url())
+        try:
+            with engine.begin() as conn:
+                conn.execute(
+                    text(
+                        'INSERT INTO users (id, user_id, email, hashed_password, created_at, updated_at) '
+                        "VALUES ('i1', 'u1', 'old@acme.io', 'x', now(), now())"
+                    )
+                )
+        finally:
+            engine.dispose()
+
+        command.upgrade(scratch_db, '0033')
+        engine = create_engine(_scratch_url())
+        try:
+            with engine.connect() as conn:
+                flag = conn.execute(text("SELECT must_change_password FROM users WHERE user_id = 'u1'")).scalar_one()
+        finally:
+            engine.dispose()
+        assert flag is False
+
+        command.downgrade(scratch_db, '0032')
+        assert 'must_change_password' not in self._columns()
+        command.upgrade(scratch_db, 'head')
+        assert 'must_change_password' in self._columns()

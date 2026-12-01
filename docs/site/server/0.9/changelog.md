@@ -12,7 +12,7 @@ The **Helm chart** version (`0.3.0`) moves independently of the server app versi
 
 ## What is published
 
-As of 2026-11-30:
+As of 2026-12-01:
 
 | | Published |
 |---|---|

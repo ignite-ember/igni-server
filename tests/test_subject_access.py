@@ -794,6 +794,7 @@ def _account(*, email: str = 'someone@example.com') -> AccountRow:
         tokens_valid_after=None,
         deactivated_at=None,
         is_super_admin=False,
+        must_change_password=False,
     )
 
 

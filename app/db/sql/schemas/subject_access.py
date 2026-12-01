@@ -38,6 +38,7 @@ class AccountRow(SubjectRow):
     tokens_valid_after: datetime | None
     deactivated_at: datetime | None
     is_super_admin: bool
+    must_change_password: bool
 
 
 class DeploymentRoleRow(SubjectRow):

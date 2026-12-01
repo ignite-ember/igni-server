@@ -63,15 +63,14 @@ class TeamService:
         user_ids: list[str] = [r.user_id for r in rows]  # type: ignore[misc]
 
         # Names and emails from the users table, in one query rather than one per member.
-        user_profiles: dict[str, tuple[str | None, str | None]] = {
-            str(user.user_id): (user.full_name, user.email) for user in await self._user_db.by_user_ids(user_ids)
-        }
+        accounts = {str(user.user_id): user for user in await self._user_db.by_user_ids(user_ids)}
 
         usage = await self._usage.per_person(org_id=org_id, user_ids=user_ids, days=_USAGE_WINDOW_DAYS)
 
         members = []
         for r in rows:
-            full_name, email = user_profiles.get(r.user_id, (None, None))  # type: ignore[call-overload]
+            account = accounts.get(str(r.user_id))
+            full_name, email = (account.full_name, account.email) if account else (None, None)
             used = usage.get(str(r.user_id), PersonUsage())
             # Fall back to invited_email if no user profile
             display_email = email or r.invited_email
@@ -88,6 +87,7 @@ class TeamService:
                     last_active=used.last_active,
                     joined_at=r.created_at,
                     assigned_by=r.invited_by,
+                    must_change_password=account.must_change_password if account else False,
                 )
             )
 

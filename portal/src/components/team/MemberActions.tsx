@@ -3,6 +3,7 @@ import {
   ArrowSwitchIcon,
   CheckCircleIcon,
   KebabHorizontalIcon,
+  KeyIcon,
   NoEntryIcon,
   SignOutIcon,
   TrashIcon,
@@ -15,6 +16,7 @@ export interface MemberActionHandlers {
   onChangeRole: (member: TeamMember, role: TeamRole) => void
   onToggleStatus: (member: TeamMember) => void
   onRevokeSessions: (member: TeamMember) => void
+  onResetPassword: (member: TeamMember) => void
   onRemove: (member: TeamMember) => void
 }
 
@@ -87,6 +89,20 @@ function MemberActionItems({ member, handlers }: { member: TeamMember; handlers:
               {isActive ? <NoEntryIcon size={16} /> : <ArrowSwitchIcon size={16} />}
             </ActionList.LeadingVisual>
             {isActive ? 'Deactivate' : 'Reactivate'}
+          </ActionList.Item>
+        </>
+      )}
+      {canToggleStatus && (
+        <>
+          <ActionList.Divider />
+          <ActionList.Item onSelect={() => handlers.onResetPassword(member)}>
+            <ActionList.LeadingVisual>
+              <KeyIcon size={16} />
+            </ActionList.LeadingVisual>
+            Reset password
+            <ActionList.Description variant="block">
+              Issues a temporary password and signs them out everywhere.
+            </ActionList.Description>
           </ActionList.Item>
         </>
       )}

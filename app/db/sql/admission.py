@@ -70,13 +70,14 @@ class Admission:
             raise NotSetUpYet()
         return None
 
-    async def admit(self, *, org: Organization, user_id: str, email: str) -> OrgMembership:
+    async def admit(self, *, org: Organization, user_id: str, email: str, role: str | None = None) -> OrgMembership:
         """Make this account a member of the organisation owning its domain.
 
         A pending invitation to that organisation is claimed, so the
         role an admin chose stands. Otherwise they join as a member —
         or as admin, when the organisation has none yet: the first
-        person to join an organisation administers it.
+        person to join an organisation administers it. A `role` given
+        by an admin creating the account wins over both.
         """
         now = datetime.now(timezone.utc)
         pending = await self._pending_invites(org_id=str(org.id), email=email)
@@ -88,6 +89,7 @@ class Admission:
             claimed = keep[str(org.id)]
             claimed.user_id = user_id
             claimed.status = 'active'
+            claimed.role = role or claimed.role
             claimed.updated_at = now
             await self._session.flush()
             return claimed
@@ -96,7 +98,7 @@ class Admission:
             id=str(uuid.uuid4()),
             org_id=org.id,
             user_id=user_id,
-            role='member' if await self._has_admin(str(org.id)) else 'admin',
+            role=role or ('member' if await self._has_admin(str(org.id)) else 'admin'),
             status='active',
             created_at=now,
             updated_at=now,

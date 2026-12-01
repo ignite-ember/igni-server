@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { ACTIVE_ORG_KEY, TOKEN_KEY } from '../auth/storageKeys'
+import { CHOOSE_PASSWORD_PATH, choosePasswordPath, isPasswordChangeRefusal } from '../auth/passwordChange'
 
 const client = axios.create({
   baseURL: '/v1',
@@ -75,6 +76,14 @@ function sentWithTheCurrentToken(config: { headers?: unknown } | undefined): boo
 client.interceptors.response.use(
   (response) => response,
   (error) => {
+    // An admin-issued password must be replaced before anything else works.
+    if (
+      error.response?.status === 403 &&
+      isPasswordChangeRefusal(error.response?.data) &&
+      window.location.pathname !== CHOOSE_PASSWORD_PATH
+    ) {
+      window.location.href = choosePasswordPath(`${window.location.pathname}${window.location.search}`)
+    }
     if (error.response?.status === 401) {
       // A session can only be *over* if we thought we had one.
       //

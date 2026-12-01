@@ -34,7 +34,7 @@ const COLUMNS: Column<TeamMember>[] = [
   {
     header: 'Status',
     field: 'status',
-    renderCell: (row) => <StatusBadge status={row.status} />,
+    renderCell: (row) => <StatusBadge status={row.status} passwordNotSet={row.must_change_password === true} />,
   },
   {
     // Requests, not sessions: each chat request is a row in chat usage,

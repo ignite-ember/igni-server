@@ -13,7 +13,7 @@ from app.db.sql.user import UserDB
 from app.middlewares.request_audit import RequestAudit
 from app.security.bypass_identity import BYPASS_EMAIL, BYPASS_FULL_NAME, BYPASS_ORG_ID, BYPASS_USER_ID
 from app.security.membership_sessions import MembershipSessions
-from app.security.subject import Subjects
+from app.security.subject import PasswordChangePending, Subjects
 from app.services.auth.jwt_service import JWTService
 
 logger = logging.getLogger(__name__)
@@ -209,11 +209,13 @@ async def get_current_account_optional(
     request: Request,
     authorization: str | None = Depends(_optional_oauth2),
 ) -> PortalAccount | None:
-    """The signed-in account, or ``None`` when there is no usable session."""
+    """The signed-in account, or ``None`` when there is no usable session; a pending password change still refuses."""
     if not settings.portal_auth_bypass and not authorization:
         return None
     try:
         return await get_current_account(request, authorization)
+    except PasswordChangePending:
+        raise
     except HTTPException:
         return None
 

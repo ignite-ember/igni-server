@@ -26,3 +26,17 @@ class NotAMember(AuthRefused):
 
     def __init__(self) -> None:
         super().__init__('Not a member of this organization')
+
+
+class WrongCurrentPassword(AuthRefused):
+    """A password change named a current password that is not the account's."""
+
+    def __init__(self) -> None:
+        super().__init__('Your current password is not right.')
+
+
+class PasswordUnchanged(AuthRefused):
+    """A password change chose the password it was meant to replace."""
+
+    def __init__(self) -> None:
+        super().__init__('Choose a password different from the one you signed in with.')

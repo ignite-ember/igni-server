@@ -34,9 +34,14 @@ class SessionWithdrawal:
 
     async def withdraw(self, user_id: str) -> datetime:
         """Withdraw every session for `user_id`; returns the new watermark."""
-        with AccountRefusals():
-            watermark = await self._sessions.withdraw_sessions(user_id)
+        watermark = await self.end_sign_ins(user_id)
         await self._vm_credentials.revoke_person(user_id)
         await self._api_keys.revoke_person(user_id)
+        return watermark
+
+    async def end_sign_ins(self, user_id: str) -> datetime:
+        """Refuse every token minted from a sign-in so far, leaving VM credentials and API keys alone."""
+        with AccountRefusals():
+            watermark = await self._sessions.withdraw_sessions(user_id)
         await self._revocations.sessions_withdrawn(user_id, watermark)
         return watermark

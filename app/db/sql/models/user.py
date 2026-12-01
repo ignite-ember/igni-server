@@ -73,3 +73,6 @@ class User(Base):
     #: fresh install has somebody who can set it up; nobody else gets
     #: an organisation of their own. See the portal guide, ADMINISTERING_YOUR_ORGANISATION.md.
     is_super_admin: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('false'))
+
+    #: Holds a temporary password an admin set: every session is refused until they choose their own.
+    must_change_password: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('false'))

@@ -15,12 +15,13 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
-## [0.9.0] - 2026-11-30
+## [0.9.0] - 2026-12-01
 
 A release that changes an interface: the licence payload's second format,
 whose band binds (see **Changed**), which is why this is a minor release
-and not a patch. It also carries the limits an admin may put on one turn,
-the sign-in stack a scheduled run needs, and igni's cat mark.
+and not a patch. It also carries accounts an admin creates, the limits an
+admin may put on one turn, the sign-in stack a scheduled run needs, and
+igni's cat mark.
 
 ### Added
 
@@ -32,6 +33,26 @@ the sign-in stack a scheduled run needs, and igni's cat mark.
   effective limits reach igni in the signed group pack, as a `run-limits`
   settings entry merged into igni's `limits` block. Set on the portal's Cloud
   limits page, and on Turn limits (linked from VM profiles) by an org admin.
+
+- **Accounts an admin creates.** An org admin creates an account on one of
+  the organisation's domains (`POST /v1/portal/team/accounts`: email,
+  display name, role) and resets a member's password (`POST
+  /v1/portal/team/{user_id}/reset-password`). Each returns a temporary
+  password once; only its bcrypt hash is stored, and a reset ends every
+  session the member holds. A pending invitation for the address becomes
+  the account, with the role asked for. Until the person chooses their
+  own password with `POST /v1/change-password` (which ends every earlier
+  session and returns a fresh one), sign-in succeeds and reports
+  `password_change_required: true`, and every other route, `/v1/cli/token`
+  included, answers `403` with `{"detail": {"code":
+  "password_change_required", "message": "..."}}`. The team listing
+  carries `must_change_password` per member. On the portal's Team page,
+  one "Add team member" card either emails an invite or sets a temporary
+  password, each member row offers "Reset password", and a member who has
+  not chosen a password yet shows as "Password not set". Sign-in goes to
+  "Choose your password" first, then on to where it was going — the
+  desktop app's hand-off included, so the app needs no change.
+  Migration `0033` adds `users.must_change_password`.
 
 - **A scheduled task binds the VM with a live sign-in.** The `vm-sign-in` grant
   takes `occasion=scheduled_task`: the gateway may bind a person's VM with the

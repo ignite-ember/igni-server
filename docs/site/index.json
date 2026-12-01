@@ -279,6 +279,11 @@
         },
         {
           "level": 3,
+          "id": "creating-an-account-for-somebody",
+          "title": "Creating an account for somebody"
+        },
+        {
+          "level": 3,
           "id": "provisioning-from-a-directory",
           "title": "Provisioning from a directory"
         },

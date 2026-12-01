@@ -362,7 +362,7 @@ drifted the same way). The shape of it:
 | Prefix | What lives there |
 |---|---|
 | `/v1/portal/*` | Everything the admin portal calls |
-| `/v1/auth/*`, `/v1/sign-in{,-with-code}`, `/v1/sign-up`, `/v1/send-*-code`, `/v1/reset-password`, `/v1/cli/*` | Authentication |
+| `/v1/auth/*`, `/v1/sign-in{,-with-code}`, `/v1/sign-up`, `/v1/send-*-code`, `/v1/reset-password`, `/v1/change-password`, `/v1/cli/*` | Authentication |
 | `/.well-known/*`, `/v1/clients`, `/v1/oauth/*`, `/v1/directory/*`, `/v1/revocations`, `/v1/service-*`, `/v1/extensions` | Services such as Artifacts and CodeIndex: registration, tokens, the directory, notifications, and the extensions they ship — see [service-identity.md](docs/service-identity.md) |
 | `/v1/platform/*`, `/v1/apps/*`, `/v1/vm/*` | What a service's producers and their VMs pull and report |
 | `/v1/nodes/*` | Inference-node registration and heartbeat |
