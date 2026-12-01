@@ -6,6 +6,11 @@ import '@primer/primitives/dist/css/primitives.css'
 // Primer color themes
 import '@primer/primitives/dist/css/functional/themes/light.css'
 import '@primer/primitives/dist/css/functional/themes/dark.css'
+// The portal's own tokens and kit (the igni app's look), then the bridge
+// that points Primer's variables at them for pages not yet on the kit.
+import './ui/theme.css'
+import './ui/kit.css'
+import './ui/primer-bridge.css'
 
 import App from './App'
 import { adoptLegacyKeys } from './auth/storageKeys'

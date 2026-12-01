@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BaseStyles, ThemeProvider } from "@primer/react";
+import { PortalThemeProvider } from "./ui/PortalThemeProvider";
+import { ToastProvider } from "./ui/ToastProvider";
 import { AuthProvider } from "./auth/AuthProvider";
 import { OrgProvider } from "./auth/OrgProvider";
 import { AuthRoute, ProtectedRoute } from "./auth/ProtectedRoute";
@@ -51,8 +52,8 @@ const queryClient = new QueryClient({
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider colorMode="auto">
-        <BaseStyles>
+      <PortalThemeProvider>
+        <ToastProvider>
           <AuthProvider>
             <OrgProvider>
               <BrowserRouter>
@@ -131,8 +132,8 @@ export default function App() {
               </BrowserRouter>
             </OrgProvider>
           </AuthProvider>
-        </BaseStyles>
-      </ThemeProvider>
+        </ToastProvider>
+      </PortalThemeProvider>
     </QueryClientProvider>
   );
 }

@@ -1,0 +1,169 @@
+/* The portal's tokens: a copy of the igni app's (igni-app
+   clients/web/src/theme.css), names unchanged, so the two products read
+   as one. Dark is the default; light comes from data-theme="light" on
+   <html> or, with no explicit choice, from the OS. */
+
+:root {
+  --igni-orange: #ee6138;
+  --igni-orange-hover: #f18160;
+  --accent: #ee6138;
+  --igni-red: #dc2626;
+  --igni-gradient: linear-gradient(135deg, #ee6138, #dc2626);
+  --igni-gradient-soft: linear-gradient(135deg, rgba(238, 97, 56, 0.1), rgba(220, 38, 38, 0.06));
+
+  --bg: #262624;
+  --bg-surface: #30302e;
+  --bg-raised: #3a3a37;
+  --bg-inset: #1f1f1d;
+  --fg: #f0efea;
+  --fg-muted: #b8b5ad;
+  --fg-faint: #a5a49e;
+  --border: #4a4a45;
+  --border-soft: #3d3d39;
+  --scroll-thumb: #4a4a45;
+
+  --accent-blue: #6aa3f7;
+  --success: #4cb05c;
+  --danger: #ef6a5a;
+  --warning: #d9a644;
+
+  /* The same hues as text: one value for ink, one for paint. */
+  --accent-blue-text: #8eb9f9;
+  --accent-green-text: #7cc57f;
+  --accent-red-text: #f09393;
+  --accent-orange-text: #f5a088;
+  --danger-text: #f28376;
+  --warning-text: #e3bb6c;
+
+  --text-2xs: 10px;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 14px;
+  --text-xl: 17px;
+  --text-2xl: 20px;
+  --text-3xl: 30px;
+  --text-4xl: 42px;
+
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 10px;
+  --space-6: 12px;
+  --space-7: 14px;
+  --space-8: 16px;
+  --space-10: 20px;
+  --space-12: 24px;
+  --space-16: 32px;
+
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+  --radius-circle: 50%;
+  --shadow-pop: 0 12px 40px rgba(0, 0, 0, 0.45);
+
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+
+  --sidebar-w: 260px;
+  --measure: 900px;
+  --control-h: 32px;
+  --control-h-sm: 28px;
+
+  --ease-quick: 0.12s ease;
+  --ease-pop: 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --bg: #faf9f5;
+  --bg-surface: #ffffff;
+  --bg-raised: #f1efe9;
+  --bg-inset: #f1efe9;
+  --fg: #1f1e1c;
+  --fg-muted: #64635d;
+  --fg-faint: #64635f;
+  --border: #dedcd3;
+  --border-soft: #e9e7df;
+  --accent-blue: #0969da;
+  --success: #1a7f37;
+  --danger: #cf222e;
+  --accent-blue-text: #085dc2;
+  --accent-green-text: #177332;
+  --accent-red-text: #be1f2a;
+  --accent-orange-text: #9d4025;
+  --danger-text: #be1f2a;
+  --warning-text: #7d5a12;
+  --shadow-pop: 0 12px 40px rgba(0, 0, 0, 0.14);
+  --scroll-thumb: #b8b5ad;
+  color-scheme: light;
+}
+
+/* No explicit choice: follow the OS, exactly as the explicit light theme. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #faf9f5;
+    --bg-surface: #ffffff;
+    --bg-raised: #f1efe9;
+    --bg-inset: #f1efe9;
+    --fg: #1f1e1c;
+    --fg-muted: #64635d;
+    --fg-faint: #64635f;
+    --border: #dedcd3;
+    --border-soft: #e9e7df;
+    --accent-blue: #0969da;
+    --success: #1a7f37;
+    --danger: #cf222e;
+    --accent-blue-text: #085dc2;
+    --accent-green-text: #177332;
+    --accent-red-text: #be1f2a;
+    --accent-orange-text: #9d4025;
+    --danger-text: #be1f2a;
+    --warning-text: #7d5a12;
+    --shadow-pop: 0 12px 40px rgba(0, 0, 0, 0.14);
+    --scroll-thumb: #b8b5ad;
+    color-scheme: light;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+}
+
+body {
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: var(--text-lg);
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent-blue) 30%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
