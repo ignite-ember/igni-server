@@ -19,7 +19,7 @@
 
 igni runs in the customer's own infrastructure and no data reaches the vendor, so the customer is the controller and there is no processor relationship to describe. What a controller cannot write without the vendor is the inventory: what the software stores, why, and for how long. That is what follows.
 
-It covers **232 classified personal-data columns across 43 tables**, plus one table whose personal data lives in a JSON payload, grouped into 8 processing activities.
+It covers **233 classified personal-data columns across 43 tables**, plus one table whose personal data lives in a JSON payload, grouped into 8 processing activities.
 
 ## Documents are processed by a paired service
 
@@ -67,7 +67,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 | Table | Held | Returned on a subject-access request | Withheld | Not personal |
 |---|---|---|---|---|
-| `users` | 11 | `auth_provider`, `created_at`, `deactivated_at`, `email`, `full_name`, `is_super_admin`, `last_sign_in_at`, `tokens_valid_after`, `updated_at`, `user_id` | `hashed_password` | 1 |
+| `users` | 12 | `auth_provider`, `created_at`, `deactivated_at`, `email`, `full_name`, `is_super_admin`, `last_sign_in_at`, `must_change_password`, `tokens_valid_after`, `updated_at`, `user_id` | `hashed_password` | 1 |
 | `user_roles` | 10 | `assigned_by`, `created_at`, `email`, `full_name`, `pending_email`, `role`, `status`, `updated_at`, `user_id` | `email_verification_token` | 1 |
 | `org_memberships` | 8 | `created_at`, `invited_by`, `invited_email`, `org_id`, `role`, `status`, `updated_at`, `user_id` | — | 1 |
 | `org_invitations` | 9 | — | — | 0 |
