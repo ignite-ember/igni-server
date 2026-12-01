@@ -93,6 +93,19 @@ describe('Home', () => {
     expect(screen.getByRole('heading', { name: 'Set up Demo' })).toBeInTheDocument()
   })
 
+  test('each step is a card whose state is a chip, and the panel counts what is done', async () => {
+    useDashboardHandlers({ customGroups: 0 })
+    renderWithProviders(<DashboardPage />)
+    const list = await screen.findByRole('list', { name: 'Setup steps' })
+
+    await within(list).findByRole('link', { name: /^Connect a model\s*\(done\)$/ })
+    expect(within(within(list).getByRole('listitem', { name: 'Connect a model' })).getByText('Done')).toBeInTheDocument()
+    expect(within(within(list).getByRole('listitem', { name: 'Decide what people get' })).getByText('To do')).toBeInTheDocument()
+    // The app install is each person's, so the server cannot tick it and it is not counted.
+    expect(within(within(list).getByRole('listitem', { name: 'Install the desktop app' })).getByText('Each person')).toBeInTheDocument()
+    expect(screen.getByText('2 of 3 done')).toBeInTheDocument()
+  })
+
   test('the checklist goes once every step is done', async () => {
     useDashboardHandlers({ customGroups: 1 })
     renderWithProviders(<DashboardPage />)

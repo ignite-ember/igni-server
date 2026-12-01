@@ -1,5 +1,7 @@
 /** The admin's first-run checklist, worked out from what the server already holds. */
 
+import type { IconName } from '../../ui/Icon'
+
 export interface SetupFacts {
   /** null while unknown (still loading, or the server would not say). */
   modelWorking: boolean | null
@@ -14,6 +16,7 @@ export interface SetupStep {
   title: string
   hint: string
   to: string
+  icon: IconName
   done: boolean
 }
 
@@ -24,6 +27,7 @@ export function setupSteps(facts: SetupFacts): SetupStep[] {
       title: 'Connect a model',
       hint: 'Choose which model your team uses.',
       to: '/models',
+      icon: 'sparkle',
       done: facts.modelWorking === true,
     },
     {
@@ -31,6 +35,7 @@ export function setupSteps(facts: SetupFacts): SetupStep[] {
       title: 'Decide what people get',
       hint: 'A group sets the agents, tools and connections its members can use.',
       to: '/groups',
+      icon: 'stack',
       done: (facts.customGroups ?? 0) > 0,
     },
     {
@@ -38,6 +43,7 @@ export function setupSteps(facts: SetupFacts): SetupStep[] {
       title: 'Invite your team',
       hint: 'Add people by email.',
       to: '/team',
+      icon: 'person',
       done: (facts.othersInTeam ?? 0) > 0,
     },
   ]
