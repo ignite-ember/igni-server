@@ -77,7 +77,7 @@ export function ExtensionsTab({ groupId, isAdmin }: { groupId: string; isAdmin: 
       <PageEmpty
         icon="puzzle"
         title="No extensions to give"
-        hint="An extension appears here once a super admin approves the service that ships it."
+        hint="An extension appears here once a super admin approves it under Extensions."
       />
     )
   }

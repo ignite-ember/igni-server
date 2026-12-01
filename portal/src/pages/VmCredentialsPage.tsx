@@ -85,7 +85,7 @@ export function VmCredentialsPage({ frame }: { frame?: PageFrame }) {
         <PageEmpty
           icon="clockSync"
           title="No background access yet"
-          hint="Nothing here yet. This is normal until someone uses scheduled tasks or an app runs in the cloud: a person's cloud workspace gets access when they sign in through the cloud, an app's when an admin turns on the cloud for it."
+          hint="This is normal until someone uses scheduled tasks or an app runs in the cloud. Access appears here when it is first given."
         />
       ) : (
         <CardGrid label="Background access">

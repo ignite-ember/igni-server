@@ -16,6 +16,8 @@ import { useGroups } from '../hooks/useGroups'
 import type { TeamMemberList, UserMe } from '../types'
 import { Button } from '../ui/Button'
 import { CodeBlock } from '../ui/CodeBlock'
+import { Card } from '../ui/Card'
+import { CardGrid } from '../ui/CardGrid'
 import { DetailSection } from '../ui/DetailSection'
 import { Icon } from '../ui/Icon'
 import { PageShell } from '../ui/PageShell'
@@ -48,19 +50,19 @@ export function WelcomePage() {
       )}
 
       <DetailSection title="Use igni">
-        <div className="entity-card" style={{ background: 'var(--bg-inset)' }}>
-          <span className="entity-glyph" aria-hidden="true">
-            <Icon name="monitor" />
-          </span>
-          <span className="entity-body">
-            <span className="entity-name">Desktop app</span>
-            <span className="entity-desc">Where you chat with igni and its agents work. Sign in with this account.</span>
-          </span>
-          <a className="button button--secondary button--sm" href={DOWNLOAD_URL} target="_blank" rel="noopener noreferrer">
-            Install the app
-            <Icon name="external" size={12} />
-          </a>
-        </div>
+        <CardGrid label="Use igni">
+          <Card
+            name="Desktop app"
+            tile={<Icon name="monitor" />}
+            description="Where you chat with igni and its agents work. Sign in with this account."
+            meta={['macOS, Windows and Linux']}
+            actions={
+              <a className="button button--icon button--sm" href={DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" aria-label="Install the app" title="Install the app">
+                <Icon name="external" />
+              </a>
+            }
+          />
+        </CardGrid>
 
         <details className="disclosure">
           <summary>For developers: the command line</summary>

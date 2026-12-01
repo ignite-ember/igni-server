@@ -21,7 +21,7 @@ const FLAG_LABEL: Record<AccessFlag, { text: string; tone: ChipTone }> = {
 
 /** Who has access, how they got it, and whether they are using it. */
 /** Sign-in methods in plain words. */
-const PROVIDER_NAMES: Record<string, string> = { email: 'Email and password', google: 'Google', oidc: 'Single sign-on', saml: 'Single sign-on', code: 'Email code' }
+const PROVIDER_NAMES: Record<string, string> = { email: 'Password', google: 'Google', oidc: 'Single sign-on', saml: 'Single sign-on', code: 'Email code' }
 
 export function AccessReviewTab() {
   const [days, setDays] = useState(90)

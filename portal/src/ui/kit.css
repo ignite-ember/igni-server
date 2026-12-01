@@ -804,6 +804,12 @@
   color: var(--fg-faint);
 }
 
+.rule-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .rule-list [data-met="true"] {
   color: var(--accent-green-text);
 }
@@ -1130,11 +1136,6 @@ a.hero-chip:hover {
 .hero-chip--danger {
   background: color-mix(in srgb, var(--danger) 13%, transparent);
   color: var(--danger-text);
-}
-
-.hero-chip--info {
-  background: color-mix(in srgb, var(--accent-blue) 13%, transparent);
-  color: var(--accent-blue-text);
 }
 
 .hero-chip--live {

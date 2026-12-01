@@ -710,7 +710,7 @@ describe('GroupDetailPage extensions tab', () => {
       { route: '/groups/g-1?tab=extensions' },
     )
 
-    expect(await screen.findByText(/once a super admin approves the service/i)).toBeInTheDocument()
+    expect(await screen.findByText(/once a super admin approves it under Extensions/i)).toBeInTheDocument()
   })
 })
 

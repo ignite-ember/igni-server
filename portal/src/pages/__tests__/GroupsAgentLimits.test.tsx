@@ -43,7 +43,7 @@ describe('Groups › Agent limits', () => {
 
     renderWithProviders(<GroupsPage />, { route: '/groups?tab=limits' })
 
-    expect(await screen.findByText(/The server allows at most: 40 tool calls, 300 s, 50000 tokens/)).toBeInTheDocument()
+    expect(await screen.findByText(/The server allows at most: 40 steps, 300 s, 50000 tokens/)).toBeInTheDocument()
     expect(screen.getByText('0 means no limit. Default: 50000 (the server).')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
 

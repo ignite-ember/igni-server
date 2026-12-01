@@ -66,7 +66,7 @@ function ProfileCard({ profile, data, onEdit, onDelete }: { profile: VmProfile; 
       problem={profile.within_caps ? undefined : "It asks for more than this server allows; workspaces get the server's limits instead."}
       chips={
         <>
-          {profile.is_default && <Chip tone="info">Org default</Chip>}
+          {profile.is_default && <Chip>Org default</Chip>}
           {profile.internet ? (
             <Chip tone="attention">
               <span aria-label={`${profile.name} grants internet access`}>Internet on</span>

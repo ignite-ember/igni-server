@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react'
 
-export type ChipTone = 'neutral' | 'attention' | 'danger' | 'info' | 'live' | 'faint'
+export type ChipTone = 'neutral' | 'attention' | 'danger' | 'live' | 'faint'
 
 export function Chip({ tone = 'neutral', children, title }: { tone?: ChipTone; children: ReactNode; title?: string }) {
   return (
