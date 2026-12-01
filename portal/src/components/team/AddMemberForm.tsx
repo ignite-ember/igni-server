@@ -1,21 +1,13 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import {
-  ActionList,
-  ActionMenu,
-  Button,
-  FormControl,
-  Heading,
-  Radio,
-  RadioGroup,
-  Stack,
-  TextInput,
-} from '@primer/react'
-import { KeyIcon, PersonAddIcon } from '@primer/octicons-react'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
 import type { CreatedAccount, InvitedMember, TeamRole } from '../../types'
+import { Button } from '../../ui/Button'
+import { Field } from '../../ui/Field'
+import { Select, TextInput } from '../../ui/inputs'
+import { RadioCards } from '../../ui/RadioCards'
 import { roleLabel } from './roles'
 import { UnsentInvite } from './UnsentInvite'
 
@@ -38,7 +30,7 @@ function emailProblem(email: string): string | null {
 }
 
 /**
- * The one card for adding somebody to the team.
+ * The form for adding somebody to the team (in the Team page's dialog).
  *
  * "Email an invite" is the default: the portal cannot tell beforehand
  * whether this deployment sends mail, and an invite still works without
@@ -50,10 +42,12 @@ export function AddMemberForm({
   onSuccess,
   onCreated,
   onError,
+  onCancel,
 }: {
   onSuccess: (msg: string) => void
   onCreated: (account: CreatedAccount) => void
   onError: (msg: string) => void
+  onCancel?: () => void
 }) {
   const queryClient = useQueryClient()
   const [email, setEmail] = useState('')
@@ -111,78 +105,79 @@ export function AddMemberForm({
   }
 
   return (
-    <Stack className="invite-card" padding="normal" gap="normal">
-      <Heading as="h2" variant="small">
-        Add team member
-      </Heading>
+    <form
+      className="form-stack"
+      noValidate
+      aria-label="Add team member"
+      onSubmit={(e) => {
+        e.preventDefault()
+        handleSubmit()
+      }}
+    >
       {unsent && <UnsentInvite invite={unsent} onDismiss={() => setUnsent(null)} />}
-      <Stack direction="horizontal" gap="normal" align="end" wrap="wrap">
-        <FormControl className="invite-email-field" required>
-          <FormControl.Label>Email address</FormControl.Label>
-          <TextInput
-            type="email"
-            placeholder="colleague@company.com"
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value)
-              if (emailError) setEmailError(null)
-            }}
-            validationStatus={emailError ? 'error' : undefined}
-            contrast
-          />
-          {emailError && <FormControl.Validation variant="error">{emailError}</FormControl.Validation>}
-        </FormControl>
-        <FormControl disabled={access === 'invite'}>
-          <FormControl.Label>Display name</FormControl.Label>
+      <Field label="Email address" error={emailError}>
+        <TextInput
+          type="email"
+          placeholder="colleague@company.com"
+          value={email}
+          autoComplete="off"
+          onChange={(e) => {
+            setEmail(e.target.value)
+            if (emailError) setEmailError(null)
+          }}
+        />
+      </Field>
+      <div className="form-row">
+        <Field label="Role" hint="Admins manage people, groups, models and settings. Members use igni.">
+          <Select value={role} onChange={(e) => setRole(e.target.value as TeamRole)}>
+            {ADD_ROLES.map((option) => (
+              <option key={option} value={option}>
+                {roleLabel(option)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Display name">
           <TextInput
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             placeholder={access === 'invite' ? 'Set when they sign up' : 'Optional'}
-            contrast
+            disabled={access === 'invite'}
           />
-        </FormControl>
-        <FormControl>
-          <FormControl.Label>Role</FormControl.Label>
-          <ActionMenu>
-            <ActionMenu.Button>{roleLabel(role)}</ActionMenu.Button>
-            <ActionMenu.Overlay>
-              <ActionList selectionVariant="single">
-                {ADD_ROLES.map((option) => (
-                  <ActionList.Item key={option} selected={role === option} onSelect={() => setRole(option)}>
-                    {roleLabel(option)}
-                  </ActionList.Item>
-                ))}
-              </ActionList>
-            </ActionMenu.Overlay>
-          </ActionMenu>
-        </FormControl>
-      </Stack>
-      <RadioGroup name="access" onChange={(value) => setAccess(value === 'password' ? 'password' : 'invite')}>
-        <RadioGroup.Label>How they get in</RadioGroup.Label>
-        <FormControl>
-          <Radio value="invite" checked={access === 'invite'} />
-          <FormControl.Label>Email an invite</FormControl.Label>
-          <FormControl.Caption>They sign up with a code sent to this address and choose their password.</FormControl.Caption>
-        </FormControl>
-        <FormControl>
-          <Radio value="password" checked={access === 'password'} />
-          <FormControl.Label>Set a temporary password</FormControl.Label>
-          <FormControl.Caption>
-            The account is created now. You pass the password on; they choose their own at first sign-in.
-          </FormControl.Caption>
-        </FormControl>
-      </RadioGroup>
-      <Stack direction="horizontal">
-        <Button
-          variant="primary"
-          leadingVisual={access === 'invite' ? PersonAddIcon : KeyIcon}
-          onClick={handleSubmit}
-          loading={pending}
-          disabled={pending}
-        >
+        </Field>
+      </div>
+      <div className="field">
+        <span className="field-label">How they get in</span>
+        <RadioCards<Access>
+          legend="How they get in"
+          value={access}
+          onChange={setAccess}
+          options={[
+            {
+              value: 'invite',
+              label: 'Email an invite',
+              title: 'Email an invite',
+              description: 'They sign up with a code sent to this address and choose their password.',
+            },
+            {
+              value: 'password',
+              label: 'Set a temporary password',
+              title: 'Set a temporary password',
+              description: 'The account is created now. You pass the password on; they choose their own at first sign-in.',
+            },
+          ]}
+        />
+      </div>
+      <div className="form-actions">
+        {onCancel && (
+          <Button onClick={onCancel} disabled={pending}>
+            Cancel
+          </Button>
+        )}
+        <Button type="submit" variant="primary" busy={pending}>
           {access === 'invite' ? 'Send invite' : 'Create account'}
         </Button>
-      </Stack>
-    </Stack>
+      </div>
+    </form>
   )
 }

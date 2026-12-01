@@ -66,6 +66,13 @@ async function openMenuFor(name: RegExp) {
   return screen.findByRole('menu')
 }
 
+/** The team has loaded; open the Add people dialog. */
+async function openAdd() {
+  await screen.findByText('Bob')
+  await userEvent.click(screen.getByRole('button', { name: 'Add people' }))
+  await screen.findByRole('dialog', { name: 'Add people' })
+}
+
 async function chooseTemporaryPassword() {
   await userEvent.click(screen.getByLabelText('Set a temporary password'))
 }
@@ -75,9 +82,9 @@ describe('Add team member: how they get in', () => {
     serveTeam()
 
     renderWithProviders(<TeamPage />)
-    await screen.findByText('Bob')
+    await openAdd()
 
-    expect(screen.getByRole('heading', { name: 'Add team member' })).toBeInTheDocument()
+    expect(screen.getByRole('form', { name: 'Add team member' })).toBeInTheDocument()
     expect(screen.getByLabelText('Email an invite')).toBeChecked()
     expect(screen.getByRole('button', { name: /^Send invite$/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Create account$/ })).not.toBeInTheDocument()
@@ -90,7 +97,7 @@ describe('Add team member: how they get in', () => {
     serveTeam()
 
     renderWithProviders(<TeamPage />)
-    await screen.findByText('Bob')
+    await openAdd()
     await chooseTemporaryPassword()
 
     expect(screen.getByRole('button', { name: /^Create account$/ })).toBeInTheDocument()
@@ -113,7 +120,7 @@ describe('Add team member: how they get in', () => {
     )
 
     renderWithProviders(<TeamPage />)
-    await screen.findByText('Bob')
+    await openAdd()
     await chooseTemporaryPassword()
     await userEvent.click(screen.getByLabelText('Email an invite'))
     await userEvent.type(screen.getByPlaceholderText('colleague@company.com'), 'nia@acme.io')
@@ -144,9 +151,9 @@ describe('The members list', () => {
     const ada = screen.getByText('Ada').closest('tr') as HTMLElement
 
     expect(within(nia).getByText('Password not set')).toBeInTheDocument()
-    expect(within(nia).queryByText('Active')).not.toBeInTheDocument()
-    expect(within(ada).getByText('Active')).toBeInTheDocument()
+    // An ordinary active account carries no state chip at all.
     expect(within(ada).queryByText('Password not set')).not.toBeInTheDocument()
+    expect(within(ada).queryByText('Active')).not.toBeInTheDocument()
   })
 })
 
@@ -167,7 +174,7 @@ describe('Create account', () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
 
     renderWithProviders(<TeamPage />)
-    await screen.findByText('Bob')
+    await openAdd()
     await chooseTemporaryPassword()
     await userEvent.type(screen.getByPlaceholderText('colleague@company.com'), ' nia@acme.io ')
     await userEvent.type(screen.getByPlaceholderText('Optional'), ' Nia ')
@@ -195,7 +202,7 @@ describe('Create account', () => {
     )
 
     renderWithProviders(<TeamPage />)
-    await screen.findByText('Bob')
+    await openAdd()
     await chooseTemporaryPassword()
     await userEvent.type(screen.getByPlaceholderText('colleague@company.com'), 'nia@acme.io')
     await userEvent.click(screen.getByRole('button', { name: /^Create account$/ }))
@@ -218,7 +225,7 @@ describe('Create account', () => {
     )
 
     renderWithProviders(<TeamPage />)
-    await screen.findByText('Bob')
+    await openAdd()
     await chooseTemporaryPassword()
     await userEvent.type(screen.getByPlaceholderText('colleague@company.com'), 'bob@acme.io')
     await userEvent.click(screen.getByRole('button', { name: /^Create account$/ }))
@@ -240,7 +247,7 @@ describe('Create account', () => {
     )
 
     renderWithProviders(<TeamPage />)
-    await screen.findByText('Bob')
+    await openAdd()
     await chooseTemporaryPassword()
     await userEvent.type(screen.getByPlaceholderText('colleague@company.com'), 'not-an-address')
     await userEvent.click(screen.getByRole('button', { name: /^Create account$/ }))
@@ -255,7 +262,7 @@ describe('Create account', () => {
     renderWithProviders(<TeamPage />)
     await screen.findByText('Bob')
 
-    expect(screen.queryByRole('heading', { name: 'Add team member' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add people' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Set a temporary password')).not.toBeInTheDocument()
   })
 })

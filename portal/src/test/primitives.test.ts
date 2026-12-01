@@ -60,7 +60,6 @@ const CEILINGS: Record<string, number> = {
   // Component widths and fixed heights, kept deliberately: Primer
   // publishes no token for "how wide a filter dropdown should be", and a
   // spacing token used as a width is a token used for the wrong thing.
-  'pages/TeamPage.css': 4,
   'pages/GroupDetailPage.css': 1,
   'pages/SettingsPage.css': 1,
   'components/ContentEditor.css': 1,

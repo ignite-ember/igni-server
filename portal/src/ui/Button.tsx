@@ -1,6 +1,6 @@
 /** The one button: `primary` is the inverse of the page, never orange; validate on submit rather than disabling. */
 
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'danger-solid' | 'ghost' | 'icon'
 
@@ -15,6 +15,7 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   /** Accessible name; required for `icon`. */
   label?: string
   children?: ReactNode
+  ref?: Ref<HTMLButtonElement>
 }
 
 export function Button({
