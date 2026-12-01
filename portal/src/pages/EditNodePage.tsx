@@ -1,334 +1,477 @@
 /**
- * Editing one node — a GPU node or a cloud backend — on its own page.
+ * One model connection's page, in the app's detail layout: what it is doing
+ * now, whether it serves, and — for one added here — its settings, which
+ * save as you leave them with an inline "Saved".
  *
- * The fleet list used to be editable in place: two checkboxes that
- * PATCHed on change, with no Save. That is a defensible shape for a
- * single toggle and the wrong one here — a node has many fields, and
- * changing "what it serves" without changing "how many at once" is not
- * the common case. Half-applied edits are also unreviewable: you cannot
- * see what you are about to do before it is done.
- *
- * So: the row is read-only, Edit comes here, everything changes
- * together, Save writes once. The form is the add dialog's draft
- * (`nodeDraft.ts`) and, for a cloud backend, its fields
- * (`CloudBackendFields`), so the two cannot drift apart.
- *
- * ## Only nodes added here
- *
- * A registered node is defined by whatever started the cluster and
- * re-announces itself every 60 seconds; a static one lives in the
- * deployment's config. Neither can be edited from a browser, so
- * `GET /portal/inference/nodes/{id}` answers 404 for them and this page
- * says so rather than offering a form that cannot save. Taking one out
- * of rotation is a different thing and stays on the list, for every node
- * however it arrived — see F117.
+ * A connection is saved whole (`pinnedNodeUpdateOf`), so an address and its
+ * key, or a method and its secret, never land half-applied: the settings
+ * section saves when focus leaves it, and only once what it holds would be
+ * accepted. A connection that registered itself, or one in the server's
+ * config, cannot be changed from a browser — `GET /portal/inference/nodes/{id}`
+ * answers 404 for them — so the page says where it is defined instead.
+ * Stopping and resuming routing works for every connection however it
+ * arrived (F117).
  */
-import { ArrowLeftIcon } from "@primer/octicons-react";
-import {
-  Banner,
-  Breadcrumbs,
-  Button,
-  Checkbox,
-  FormControl,
-  PageHeader,
-  Spinner,
-  Stack,
-  Text,
-  TextInput,
-} from "@primer/react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
-import { useState } from "react";
-import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
 
-import client from "../api/client";
-import { refusalOf } from "../api/refusal";
-import {
-  methodsOf,
-  SECRET_STORED,
-  useAuthMethods,
-} from "../components/inference/auth";
-import { CloudBackendFields } from "../components/inference/CloudBackendFields";
-import { INFERENCE_STATUS_KEY } from "../components/inference/fleet";
-import { isCloud, KINDS } from "../components/inference/kinds";
-import {
-  draftOf,
-  draftProblem,
-  type NodeDraft,
-  pinnedNodeUpdateOf,
-} from "../components/inference/nodeDraft";
-import type { PinnedNode } from "../types";
-import "./EditNodePage.css";
+import { useRef, useState, type ReactNode } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
+import { useNavigate, useParams } from 'react-router-dom'
+
+import client from '../api/client'
+import { refusalOf } from '../api/refusal'
+import { methodsOf, SECRET_STORED, useAuthMethods } from '../components/inference/auth'
+import { CloudBackendFields } from '../components/inference/CloudBackendFields'
+import { CONNECTION_STATE, formatAge, occupancy, problemOf, SOURCE_DETAIL } from '../components/inference/display'
+import { INFERENCE_STATUS_KEY } from '../components/inference/fleet'
+import { isCloud, KINDS } from '../components/inference/kinds'
+import { draftOf, draftProblem, type NodeDraft, pinnedNodeUpdateOf } from '../components/inference/nodeDraft'
+import { RemoveConnectionDialog } from '../components/inference/RemoveConnectionDialog'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { useMe } from '../hooks/useMe'
+import type { InferenceStatus, NodeStatus, PinnedNode } from '../types'
+import { Banner } from '../ui/Banner'
+import { Button } from '../ui/Button'
+import { Callout } from '../ui/Callout'
+import { Chip } from '../ui/Chip'
+import { ConfirmDialog } from '../ui/ConfirmDialog'
+import { formatExact, formatRelative } from '../ui/dates'
+import { DetailSection } from '../ui/DetailSection'
+import { Field } from '../ui/Field'
+import { PasswordInput, TextInput } from '../ui/inputs'
+import { Meter } from '../ui/Meter'
+import { PageLoading, PageShell } from '../ui/PageShell'
+import { SavedTick } from '../ui/SavedTick'
+import { SettingRow } from '../ui/SettingRow'
+import { StatusChip } from '../ui/StatusChip'
+import { Switch } from '../ui/Switch'
+import { useSavedFlash } from '../ui/useSavedFlash'
+import { useToast } from '../ui/useToast'
+import { countOf } from '../utils/plural'
+
+const BACK = '/inference'
 
 export function EditNodePage() {
-  const { nodeId = "" } = useParams<{ nodeId: string }>();
+  const { nodeId = '' } = useParams<{ nodeId: string }>()
+  useDocumentTitle(nodeId)
+  const navigate = useNavigate()
+  const me = useMe()
+  const canManage = me.data?.is_super_admin === true
 
-  const query = useQuery<PinnedNode>({
-    queryKey: ["inference-node", nodeId],
-    queryFn: () =>
-      client
-        .get<PinnedNode>(`/portal/inference/nodes/${nodeId}`)
-        .then((r) => r.data),
+  const live = useQuery({
+    queryKey: INFERENCE_STATUS_KEY,
+    queryFn: () => client.get<InferenceStatus>('/portal/inference').then((r) => r.data),
+    refetchInterval: 10_000,
+  })
+  const node = live.data?.nodes.find((n) => n.id === nodeId)
+
+  const stored = useQuery<PinnedNode>({
+    queryKey: ['inference-node', nodeId],
+    queryFn: () => client.get<PinnedNode>(`/portal/inference/nodes/${nodeId}`).then((r) => r.data),
     retry: false,
-  });
+  })
+  const definedElsewhere = isAxiosError(stored.error) && stored.error.response?.status === 404
 
-  if (query.isLoading) {
-    return <Spinner aria-label="Loading the node" />;
-  }
+  const kind = stored.data?.kind ?? node?.kind
+  const state = node ? CONNECTION_STATE[node.health.state] : null
 
-  if (query.isError || !query.data) {
-    const notHere =
-      isAxiosError(query.error) && query.error.response?.status === 404;
-    return (
-      <Stack gap="normal">
-        <Breadcrumbs>
-          <Breadcrumbs.Item href="/inference">Inference</Breadcrumbs.Item>
-          <Breadcrumbs.Item selected>{nodeId}</Breadcrumbs.Item>
-        </Breadcrumbs>
-        {notHere ? (
-          <Banner
-            variant="warning"
-            title="This node cannot be edited here"
-            description={
-              <Text size="small">
-                It was not added from the portal. A registered node is defined
-                by whatever started the cluster and re-announces itself every
-                minute; a configured one lives in this deployment&apos;s
-                settings. You can still take it out of rotation from the fleet
-                list.
-              </Text>
-            }
-          />
-        ) : (
-          <Banner
-            variant="critical"
-            title="The node could not be loaded"
-            description={refusalOf(query.error, "Reload to try again.")}
+  return (
+    <PageShell
+      title={nodeId}
+      crumbs={[{ label: 'Model connections', to: BACK }, { label: nodeId }]}
+      onEscape={() => navigate(BACK)}
+      serverScope
+      subtitle={kind ? KINDS[kind].label : undefined}
+      below={
+        state && (
+          <div className="chip-row">
+            <StatusChip status={state.status}>{state.word}</StatusChip>
+            {node?.drain && <Chip tone="faint">Not serving</Chip>}
+          </div>
+        )
+      }
+    >
+      {(live.isPending || stored.isPending) && <PageLoading label="Loading the connection…" />}
+
+      {live.isError && <Banner title="Could not load what it is doing">{refusalOf(live.error)}</Banner>}
+
+      {node && <LiveSection node={node} />}
+      {node && <ServingSection node={node} canManage={canManage} />}
+
+      {stored.data && <NodeForm key={nodeId} node={stored.data} live={node} />}
+
+      {!stored.isPending && definedElsewhere && (
+        <Callout>
+          This connection cannot be changed here. {node ? SOURCE_DETAIL[node.source] : 'It was not added from the portal.'} You
+          can still stop it serving above.
+        </Callout>
+      )}
+      {stored.isError && !definedElsewhere && (
+        <Banner title="The connection could not be loaded">{refusalOf(stored.error, 'Reload to try again.')}</Banner>
+      )}
+      {live.data && !node && !stored.data && !stored.isPending && (
+        <p className="help-line">There is no connection called {nodeId} on this server.</p>
+      )}
+    </PageShell>
+  )
+}
+
+/** What the connection is doing now: why it fails, how busy it is, what it reported. */
+function LiveSection({ node }: { node: NodeStatus }) {
+  const m = node.metrics
+  const problem = problemOf(node)
+  return (
+    <DetailSection title="Now">
+      {problem && <p className="card-problem">{problem}</p>}
+      <div className="meter-grid">
+        <Meter
+          label="Sent by igni"
+          readout={`${node.in_flight} of ${node.max_concurrent}`}
+          ratio={occupancy(node.in_flight, node.max_concurrent)}
+          caption="Requests igni has running here. It cannot see other users of this server."
+        />
+        {m?.running != null && (
+          <Meter
+            label="Running on the server"
+            readout={`${m.running} of ${node.max_concurrent}`}
+            ratio={occupancy(m.running, node.max_concurrent)}
+            tone={m.running === node.in_flight ? undefined : 'attention'}
+            caption={m.running === node.in_flight ? 'Agrees with igni’s count.' : 'Differs from igni’s count, so something else uses this server.'}
           />
         )}
-        <Button as={RouterLink} to="/inference">
-          Back to inference
-        </Button>
-      </Stack>
-    );
-  }
+        {m?.kv_cache_percent != null && (
+          <Meter
+            label="Memory for conversations"
+            readout={`${m.kv_cache_percent}%`}
+            ratio={m.kv_cache_percent / 100}
+            caption="The KV cache. Older conversations are dropped as it fills."
+          />
+        )}
+        {m?.prefix_cache_hit_percent != null && (
+          <Meter
+            label="Reused work"
+            readout={`${m.prefix_cache_hit_percent}%`}
+            ratio={m.prefix_cache_hit_percent / 100}
+            tone="ok"
+            caption="Requests that reused a cached start of a conversation."
+          />
+        )}
+      </div>
+      <dl className="facts" style={{ marginTop: 'var(--space-8)' }}>
+        <Fact term="Address">
+          <span className="mono" title={node.base_url}>
+            {node.base_url}
+          </span>
+        </Fact>
+        <Fact term="Models">{node.models.join(', ')}</Fact>
+        {node.health.latency_ms != null && <Fact term="Answers in">{Math.round(node.health.latency_ms)} ms</Fact>}
+        {m?.waiting != null && (
+          <Fact term="Waiting on the server">
+            {m.waiting === 0 ? 'Nothing' : `${countOf(m.waiting, 'request')}, piling up where igni cannot balance them`}
+          </Fact>
+        )}
+        {m?.preemptions != null && <Fact term="Redone for lack of memory">{`${m.preemptions} since it started`}</Fact>}
+        {!m && !isCloud(node.kind) && <Fact term="Its own numbers">None published (not vLLM, or /metrics is not exposed)</Fact>}
+        {node.source === 'registered' && node.last_seen_seconds_ago != null && (
+          <Fact term="Last checked in">{formatAge(node.last_seen_seconds_ago)}</Fact>
+        )}
+        <Fact term="Where it is set">{SOURCE_DETAIL[node.source]}</Fact>
+        {node.multimodal && <Fact term="Images">Accepted</Fact>}
+      </dl>
+    </DetailSection>
+  )
+}
 
-  // Keyed on the node id so navigating between two nodes remounts the
-  // form rather than showing the previous one's values.
-  return <NodeForm key={nodeId} node={query.data} />;
+function Fact({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <>
+      <dt>{term}</dt>
+      <dd>{children}</dd>
+    </>
+  )
 }
 
 /**
- * The form, mounted only once its row exists.
- *
- * Initialised from props rather than seeded by an effect — the effect
- * version is what eslint's `react-hooks/set-state-in-effect` refuses,
- * and it is right to: a render that sets state in an effect renders
- * once with empty fields and again with real ones, and any value the
- * admin has typed in between is discarded by the next refetch.
+ * Stop or resume routing, whatever the connection's source: this changes
+ * routing, not the definition. Stopping affects every organisation, so it
+ * asks first; resuming does not.
  */
-function NodeForm({ node }: { node: PinnedNode }) {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const table = useAuthMethods();
-  const [draft, setDraft] = useState<NodeDraft>(() => draftOf(node));
-  const [error, setError] = useState<string | null>(null);
-  const edit = (change: Partial<NodeDraft>) =>
-    setDraft((current) => ({ ...current, ...change }));
-
-  const cloud = isCloud(node.kind);
-  const methods = methodsOf(table.data, node.kind);
-  const method = methods.find((m) => m.method === draft.auth.method);
-  // Only the stored method's secret can be kept by leaving the field blank;
-  // a newly chosen method has none stored yet.
-  const secretStored =
-    draft.auth.method === node.auth &&
-    (method?.secret === "api_key" ? node.has_api_key : node.has_credential);
-
-  const save = useMutation({
-    mutationFn: () =>
-      client.patch(
-        `/portal/inference/nodes/${node.node_id}`,
-        pinnedNodeUpdateOf(draft, method),
-      ),
+function ServingSection({ node, canManage }: { node: NodeStatus; canManage: boolean }) {
+  const queryClient = useQueryClient()
+  const [asking, setAsking] = useState(false)
+  const [saved, flash] = useSavedFlash()
+  const setServing = useMutation({
+    mutationFn: (serving: boolean) =>
+      serving ? client.delete(`/portal/inference/nodes/${node.id}/drain`) : client.post(`/portal/inference/nodes/${node.id}/drain`, {}),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: INFERENCE_STATUS_KEY });
-      await queryClient.invalidateQueries({
-        queryKey: ["inference-node", node.node_id],
-      });
-      navigate("/inference");
+      await queryClient.invalidateQueries({ queryKey: INFERENCE_STATUS_KEY })
+      setAsking(false)
+      flash()
     },
-    onError: (err) => setError(refusalOf(err, "The node was not saved.")),
-  });
-
-  function submit(event: React.FormEvent) {
-    event.preventDefault();
-    // Checked here as well as by the API, so the answer comes first.
-    const found = draftProblem(draft, method, { adding: false, secretStored });
-    setError(found);
-    if (!found) save.mutate();
-  }
-
+  })
+  const serving = node.drain === null
+  const hint = node.drain
+    ? `Stopped by ${node.drain.by_email ?? node.drain.by}, ${formatRelative(node.drain.at)}${node.drain.reason ? `: ${node.drain.reason}` : ''}.`
+    : 'Running requests finish; new ones stop at once when you switch it off.'
   return (
-    <Stack gap="spacious">
-      <Breadcrumbs>
-        <Breadcrumbs.Item href="/inference">Inference</Breadcrumbs.Item>
-        <Breadcrumbs.Item selected>{node.node_id}</Breadcrumbs.Item>
-      </Breadcrumbs>
-
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <Button
-            variant="invisible"
-            as={RouterLink}
-            to="/inference"
-            aria-label="Back to inference"
-          >
-            <ArrowLeftIcon />
-          </Button>
-          <PageHeader.Title as="h1">{node.node_id}</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Description>
-          <Text size="medium">
-            {KINDS[node.kind].label}. Nothing changes until you press Save.
-          </Text>
-        </PageHeader.Description>
-      </PageHeader>
-
-      {error && (
-        <Banner variant="critical" title="Not saved" description={error} />
-      )}
-      {cloud && table.isError && (
-        <Banner
-          variant="critical"
-          title="How this provider signs in could not be loaded"
-          description="The server's list of auth methods did not load, so this backend cannot be saved. Reload to try again."
+    <DetailSection title="Serving">
+      <SettingRow
+        label="Send requests here"
+        hint={<span title={node.drain ? formatExact(node.drain.at) : undefined}>{hint}</span>}
+        saved={saved}
+        error={setServing.isError && !asking ? refusalOf(setServing.error, serving ? 'Could not stop it serving.' : 'Could not resume it.') : undefined}
+        control={
+          canManage ? (
+            <Switch
+              label={serving ? `Stop serving ${node.id}` : `Resume ${node.id}`}
+              checked={serving}
+              disabled={setServing.isPending}
+              onChange={(next) => (next ? setServing.mutate(true) : setAsking(true))}
+            />
+          ) : (
+            <span className="small muted">{serving ? 'On' : 'Off'}</span>
+          )
+        }
+      />
+      {asking && (
+        <ConfirmDialog
+          title={`Stop sending requests to ${node.id}?`}
+          confirmLabel="Stop serving"
+          busy={setServing.isPending}
+          error={setServing.isError ? refusalOf(setServing.error, 'Could not stop it serving.') : undefined}
+          onConfirm={() => setServing.mutate(false)}
+          onCancel={() => setAsking(false)}
+          consequence={
+            <p>
+              Every organisation&apos;s requests go to the other connections instead.{' '}
+              {node.in_flight > 0 ? `${countOf(node.in_flight, 'request')} running now will finish.` : 'Nothing is running on it now.'} It
+              stays listed, and the switch turns it back on.
+            </p>
+          }
         />
       )}
+    </DetailSection>
+  )
+}
 
-      <form onSubmit={submit}>
-        <Stack direction="vertical" gap="normal" className="node-form">
+/**
+ * The settings of a connection added here, initialised from props rather
+ * than seeded by an effect, so a refetch never discards what is being typed.
+ */
+function NodeForm({ node, live }: { node: PinnedNode; live: NodeStatus | undefined }) {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const table = useAuthMethods()
+  const [draft, setDraft] = useState<NodeDraft>(() => draftOf(node))
+  const [error, setError] = useState<string | null>(null)
+  const [where, setWhere] = useState<'connection' | 'capacity' | null>(null)
+  const [saved, flash] = useSavedFlash()
+  const [confirmOff, setConfirmOff] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  const removeRef = useRef<HTMLButtonElement>(null)
+  const lastSent = useRef<string | null>(null)
+
+  const cloud = isCloud(node.kind)
+  const methods = methodsOf(table.data, node.kind)
+  const method = methods.find((m) => m.method === draft.auth.method)
+  // Only the stored method's secret can be kept by leaving the field blank;
+  // a newly chosen method has none stored yet.
+  const secretStored = draft.auth.method === node.auth && (method?.secret === 'api_key' ? node.has_api_key : node.has_credential)
+
+  const save = useMutation({
+    mutationFn: (next: NodeDraft) => client.patch(`/portal/inference/nodes/${node.node_id}`, pinnedNodeUpdateOf(next, method)),
+    onSuccess: async (_, sent) => {
+      // A secret goes once; blank from now on keeps what was stored.
+      lastSent.current = JSON.stringify(pinnedNodeUpdateOf(withoutSecrets(sent), method))
+      setDraft(withoutSecrets)
+      flash()
+      await queryClient.invalidateQueries({ queryKey: INFERENCE_STATUS_KEY })
+      await queryClient.invalidateQueries({ queryKey: ['inference-node', node.node_id] })
+    },
+    onError: (err) => {
+      lastSent.current = null
+      setError(refusalOf(err, 'Not saved.'))
+    },
+  })
+
+  const remove = useMutation({
+    mutationFn: () => client.delete(`/portal/inference/nodes/${node.node_id}`),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: INFERENCE_STATUS_KEY })
+      toast({ title: `${node.node_id} removed`, body: 'No organisation sends requests to it any more.' })
+      navigate(BACK)
+    },
+  })
+
+  /** Saves the whole connection when it differs from what is stored and would be accepted. */
+  function commit(next: NodeDraft, at: 'connection' | 'capacity') {
+    if (cloud && !method) return
+    const found = draftProblem(next, method, { adding: false, secretStored })
+    setWhere(at)
+    setError(found)
+    if (found) return
+    const body = JSON.stringify(pinnedNodeUpdateOf(next, method))
+    lastSent.current ??= JSON.stringify(pinnedNodeUpdateOf(draftOf(node), method))
+    if (body === lastSent.current) return
+    lastSent.current = body
+    save.mutate(next)
+  }
+
+  const edit = (change: Partial<NodeDraft>) => setDraft((d) => ({ ...d, ...change }))
+  const editAndSave = (change: Partial<NodeDraft>) => {
+    const next = { ...draft, ...change }
+    setDraft(next)
+    commit(next, 'capacity')
+  }
+  const errorAt = (at: 'connection' | 'capacity') =>
+    error && where === at ? (
+      <p className="ui-error" role="alert">
+        {error}
+      </p>
+    ) : null
+
+  return (
+    <>
+      {cloud && table.isError && (
+        <Banner title="How this provider signs in could not be loaded">
+          The server&apos;s list of sign-in methods did not load, so this connection cannot be saved. Reload to try again.
+        </Banner>
+      )}
+
+      <DetailSection title="Connection" actions={<SavedTick shown={saved && where === 'connection'} />} description="Saves when you leave this section.">
+        <div
+          className="form-stack"
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) commit(draft, 'connection')
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') commit(draft, 'connection')
+          }}
+        >
           {cloud ? (
-            <CloudBackendFields
-              draft={draft}
-              methods={methods}
-              onChange={edit}
-              secretStored={secretStored}
-            />
+            <CloudBackendFields draft={draft} methods={methods} onChange={edit} secretStored={secretStored} />
           ) : (
             <GpuNodeEditFields draft={draft} node={node} onChange={edit} />
           )}
+        </div>
+        {errorAt('connection')}
+      </DetailSection>
 
-          <FormControl required>
-            <FormControl.Label>Concurrency</FormControl.Label>
-            <TextInput
-              type="number"
-              min={1}
-              value={String(draft.maxConcurrent)}
-              onChange={(e) =>
-                edit({ maxConcurrent: Number(e.currentTarget.value) })
-              }
-            />
-            <FormControl.Caption>
-              How many requests igni will have in flight here at once. It cannot
-              see any other client of the same backend.
-            </FormControl.Caption>
-          </FormControl>
-
-          <FormControl>
-            <Checkbox
-              checked={draft.multimodal}
-              onChange={(e) => edit({ multimodal: e.currentTarget.checked })}
-            />
-            <FormControl.Label>Accepts images</FormControl.Label>
-          </FormControl>
-
-          <FormControl>
-            <Checkbox
+      <DetailSection title="Capacity">
+        <CountRow initial={draft.maxConcurrent} saved={saved && where === 'capacity'} onCommit={(maxConcurrent) => editAndSave({ maxConcurrent })} />
+        <SettingRow
+          label="Accepts images"
+          hint="Send it requests that include pictures."
+          control={<Switch label="Accepts images" checked={draft.multimodal} disabled={save.isPending} onChange={(multimodal) => editAndSave({ multimodal })} />}
+        />
+        <SettingRow
+          label="Enabled"
+          hint="Off takes it out of routing entirely. For a short stop, before maintenance say, use Serving above, which records who and when."
+          control={
+            <Switch
+              label="Enabled"
               checked={draft.enabled}
-              onChange={(e) => edit({ enabled: e.currentTarget.checked })}
+              disabled={save.isPending}
+              onChange={(enabled) => (enabled ? editAndSave({ enabled }) : setConfirmOff(true))}
             />
-            <FormControl.Label>Enabled</FormControl.Label>
-            <FormControl.Caption>
-              Off removes it from routing entirely. For a temporary stop —
-              before maintenance, say — use Stop serving on the fleet list,
-              which records who did it and why.
-            </FormControl.Caption>
-          </FormControl>
+          }
+        />
+        {errorAt('capacity')}
+      </DetailSection>
 
-          <Stack direction="horizontal" gap="condensed" padding="none">
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={save.isPending || (cloud && !method)}
-            >
-              {save.isPending ? "Saving…" : "Save node"}
-            </Button>
-            <Button as={RouterLink} to="/inference" disabled={save.isPending}>
-              Cancel
-            </Button>
-          </Stack>
-        </Stack>
-      </form>
-    </Stack>
-  );
+      <DetailSection title="Remove connection" description="Every organisation stops getting answers from it. The machine or service itself is untouched.">
+        <div>
+          <Button ref={removeRef} variant="danger" onClick={() => setRemoving(true)}>
+            Remove {node.node_id}
+          </Button>
+        </div>
+      </DetailSection>
+
+      {confirmOff && (
+        <ConfirmDialog
+          danger
+          title={`Turn ${node.node_id} off?`}
+          confirmLabel="Turn off"
+          onConfirm={() => {
+            setConfirmOff(false)
+            editAndSave({ enabled: false })
+          }}
+          onCancel={() => setConfirmOff(false)}
+          consequence={<p>No organisation on this server gets answers from it until it is turned back on here.</p>}
+        />
+      )}
+      {removing && (
+        <RemoveConnectionDialog
+          id={node.node_id}
+          inFlight={live?.in_flight ?? 0}
+          busy={remove.isPending}
+          error={remove.isError ? refusalOf(remove.error, 'Could not remove the connection.') : null}
+          onConfirm={() => remove.mutate()}
+          onCancel={() => setRemoving(false)}
+          returnFocusRef={removeRef}
+        />
+      )}
+    </>
+  )
 }
 
-/** A GPU node's address, models and key: what a cloud backend's fields are to a cloud. */
-function GpuNodeEditFields({
-  draft,
-  node,
-  onChange,
-}: {
-  draft: NodeDraft;
-  node: PinnedNode;
-  onChange: (change: Partial<NodeDraft>) => void;
-}) {
+function withoutSecrets(d: NodeDraft): NodeDraft {
+  return { ...d, apiKey: '', auth: { ...d.auth, secret: '' } }
+}
+
+function CountRow({ initial, saved, onCommit }: { initial: number; saved: boolean; onCommit: (value: number) => void }) {
+  const [value, setValue] = useState(String(initial))
+  const valid = Number.isInteger(Number(value)) && Number(value) > 0
+  const commit = () => {
+    if (valid && Number(value) !== initial) onCommit(Number(value))
+  }
+  return (
+    <SettingRow
+      label="Requests at a time"
+      hint="How many requests igni has running here at once. It cannot see other users of the same server."
+      saved={saved}
+      error={valid ? undefined : 'Enter a whole number of at least 1.'}
+      control={
+        <TextInput
+          type="number"
+          min={1}
+          aria-label="Requests at a time"
+          value={value}
+          style={{ width: 120 }}
+          onChange={(e) => setValue(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commit()
+          }}
+        />
+      }
+    />
+  )
+}
+
+/** Your own server's address, models and key: what a cloud's fields are to a cloud. */
+function GpuNodeEditFields({ draft, node, onChange }: { draft: NodeDraft; node: PinnedNode; onChange: (change: Partial<NodeDraft>) => void }) {
   return (
     <>
-      <FormControl required>
-        <FormControl.Label>Address</FormControl.Label>
-        <TextInput
-          value={draft.baseUrl}
-          onChange={(e) => onChange({ baseUrl: e.currentTarget.value })}
-          block
-        />
-        <FormControl.Caption>
-          Where igni sends requests, including the <code>/v1</code> path if the
-          node serves one.
-        </FormControl.Caption>
-      </FormControl>
-
-      <FormControl required>
-        <FormControl.Label>Models</FormControl.Label>
-        <TextInput
-          value={draft.modelsText}
-          onChange={(e) => onChange({ modelsText: e.currentTarget.value })}
-          block
-        />
-        <FormControl.Caption>
-          Comma-separated, and every id has to match what the node answers to —
-          a mistyped one does not error, it simply never matches a request. On a
-          LoRA node list the adapters too.
-        </FormControl.Caption>
-      </FormControl>
-
-      <FormControl>
-        <FormControl.Label>API key</FormControl.Label>
-        <TextInput
-          type="password"
+      <Field label="Address" hint="Where igni sends requests, including the /v1 path if the server serves one.">
+        <TextInput value={draft.baseUrl} onChange={(e) => onChange({ baseUrl: e.currentTarget.value })} />
+      </Field>
+      <Field
+        label="Models"
+        hint="Comma-separated, each exactly as the server knows it: a mistyped one does not error, it simply never matches a request. On a LoRA server list the adapters too."
+      >
+        <TextInput value={draft.modelsText} onChange={(e) => onChange({ modelsText: e.currentTarget.value })} />
+      </Field>
+      <Field label="API key" hint="Sent as a bearer token. It is never shown again, so leaving this blank keeps whatever is stored.">
+        <PasswordInput
           value={draft.apiKey}
           onChange={(e) => onChange({ apiKey: e.currentTarget.value })}
-          placeholder={node.has_api_key ? SECRET_STORED : "none set"}
-          block
+          placeholder={node.has_api_key ? SECRET_STORED : 'None set'}
         />
-        <FormControl.Caption>
-          Sent as a bearer token to the node. It is never returned, so leaving
-          this blank keeps whatever is stored.
-        </FormControl.Caption>
-      </FormControl>
+      </Field>
     </>
-  );
+  )
 }
 
-export default EditNodePage;
+export default EditNodePage

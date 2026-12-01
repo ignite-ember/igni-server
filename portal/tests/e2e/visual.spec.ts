@@ -36,6 +36,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test, expect, type Page } from '@playwright/test'
 import { VISUAL_ROUTES } from './visual-routes'
+import { showWholePane } from './pane'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const FIXTURES = join(HERE, 'fixtures', 'api')
@@ -143,6 +144,8 @@ for (const mode of ['light', 'dark'] as const) {
         // The page it asked for, not wherever the router sent it.
         expect(new URL(page.url()).pathname).toBe(route.path)
 
+        const fold = page.viewportSize()
+        await showWholePane(page)
         await expect(page).toHaveScreenshot(`${snapshot}.png`, {
           fullPage: true,
           // Measured rather than guessed. Two full runs at
@@ -159,6 +162,7 @@ for (const mode of ['light', 'dark'] as const) {
           animations: 'disabled',
           caret: 'hide',
         })
+        if (fold) await page.setViewportSize(fold)
       })
     }
   })
@@ -209,7 +213,7 @@ for (const mode of ['light', 'dark'] as const) {
         await page.waitForTimeout(700)
         expect(unmatched, unmatched.join('\n')).toEqual([])
 
-        const card = page.locator('.settings-card', { hasText: 'Where igni runs for this group' })
+        const card = page.getByRole('region', { name: 'Where igni runs' })
         await expect(card).toBeVisible()
         if (shot === 'card') {
           await expect(card).toHaveScreenshot(`${snapshot}.png`, {
@@ -219,8 +223,7 @@ for (const mode of ['light', 'dark'] as const) {
           })
           return
         }
-        await card.getByRole('button', { name: 'Cloud only' }).click()
-        await page.getByRole('menuitemradio', { name: /^This computer only/ }).click()
+        await card.getByRole('radio', { name: 'This computer only' }).click()
         const dialog = page.getByRole('alertdialog')
         await expect(dialog).toBeVisible()
         // The page, not the dialog: the backdrop that fades in is its ancestor.

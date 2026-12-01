@@ -1,18 +1,14 @@
 /**
- * EditNodePage — the node's own page, reached by Edit.
+ * EditNodePage — one connection's page, opened from its card.
  *
- * The fleet row used to be editable in place: two checkboxes that
- * PATCHed on change, with no Save. On a node with seven fields that made
- * a half-applied edit both possible and invisible — you could not see
- * what you were about to do before it was done.
- *
- * So the properties worth testing are the ones that shape says out loud:
- * nothing is written until Save, everything is written together, and a
- * node that cannot be saved from here says so rather than offering a
- * form that fails.
+ * Settings save as they are left, with no Save button, but always whole:
+ * the connection section saves only when focus leaves it and what it holds
+ * would be accepted, so an address and its key never land half-applied.
+ * A connection that cannot be saved from here says so rather than
+ * offering a form that fails.
  */
 import { http, HttpResponse } from 'msw'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { describe, expect, test } from 'vitest'
@@ -21,6 +17,7 @@ import type { PinnedNode, PinnedNodeUpdate } from '../../types'
 import { EditNodePage } from '../EditNodePage'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
+import { chooseOption } from '../../test/chooseOption'
 
 const STORED: PinnedNode = {
   node_id: 'gpu-01',
@@ -101,6 +98,11 @@ function renderPage(nodeId = 'gpu-01') {
   )
 }
 
+/** Leaves the connection section, which is when it saves. */
+async function leave(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('heading', { level: 1 }))
+}
+
 function serveStored(overrides: Partial<PinnedNode> = {}) {
   server.use(http.get('/v1/portal/inference/nodes/gpu-01', () => HttpResponse.json({ ...STORED, ...overrides })))
 }
@@ -131,8 +133,7 @@ describe('The node edit page', () => {
     expect(screen.getByDisplayValue('64')).toBeInTheDocument()
   })
 
-  test('nothing is written until Save is pressed', async () => {
-    // The property the whole page exists for.
+  test('nothing is written while typing; leaving the field saves it', async () => {
     serveStored()
     let patched = false
     server.use(
@@ -149,17 +150,19 @@ describe('The node edit page', () => {
     await user.type(screen.getByRole('spinbutton'), '8')
 
     expect(patched).toBe(false)
+    await user.tab()
+    await waitFor(() => expect(patched).toBe(true))
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
   })
 
-  test('Save writes every field at once', async () => {
+  test('a switch saves at once, and every field goes with it', async () => {
     serveStored()
     const sent = capturePatch()
 
     renderPage()
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('checkbox', { name: 'Accepts images' }))
-    await user.click(screen.getByRole('button', { name: /Save node/i }))
+    await user.click(await screen.findByRole('switch', { name: 'Accepts images' }))
 
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0]).toEqual({
@@ -181,7 +184,8 @@ describe('The node edit page', () => {
     renderPage()
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: /Save node/i }))
+    await user.type(await screen.findByRole('textbox', { name: /^models/i }), ', third')
+    await leave(user)
 
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0]).not.toHaveProperty('api_key')
@@ -195,10 +199,15 @@ describe('The node edit page', () => {
     const user = userEvent.setup()
 
     await user.type(await screen.findByLabelText('API key'), 'a-new-key')
-    await user.click(screen.getByRole('button', { name: /Save node/i }))
+    await leave(user)
 
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0].api_key).toBe('a-new-key')
+    // Sent once: the field empties, and leaving again sends nothing.
+    await waitFor(() => expect(screen.getByLabelText('API key')).toHaveValue(''))
+    await user.click(screen.getByLabelText('API key'))
+    await leave(user)
+    expect(sent).toHaveLength(1)
   })
 
   test('an address without a scheme is refused before the round trip', async () => {
@@ -210,7 +219,7 @@ describe('The node edit page', () => {
     const address = await screen.findByDisplayValue('http://gpu-01.internal:8000/v1')
     await user.clear(address)
     await user.type(address, 'gpu-01.internal:8000')
-    await user.click(screen.getByRole('button', { name: /Save node/i }))
+    await leave(user)
 
     expect(await screen.findByText(/http:\/\/ or https:\/\//i)).toBeInTheDocument()
   })
@@ -226,7 +235,8 @@ describe('The node edit page', () => {
     renderPage()
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: /Save node/i }))
+    await user.type(await screen.findByRole('textbox', { name: /^models/i }), ', third')
+    await leave(user)
 
     expect(await screen.findByText(/already taken by a configured node/i)).toBeInTheDocument()
   })
@@ -243,16 +253,18 @@ describe('The node edit page', () => {
 
     renderPage('gpu-registered')
 
-    expect(await screen.findByText(/cannot be edited here/i)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Save node/i })).toBeNull()
+    expect(await screen.findByText(/cannot be changed here/i)).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: /address/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull()
   })
 
-  test('the breadcrumb leads back to the fleet', async () => {
+  test('the breadcrumb leads back to the connections, and the h1 is its name', async () => {
     serveStored()
 
     renderPage()
 
-    const crumb = await screen.findByRole('link', { name: 'Inference' })
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('gpu-01')
+    const crumb = await screen.findByRole('link', { name: 'Model connections' })
     expect(crumb).toHaveAttribute('href', '/inference')
   })
 
@@ -263,7 +275,7 @@ describe('The node edit page', () => {
 
       expect(await screen.findByDisplayValue('tenant-1')).toBeInTheDocument()
       expect(screen.getByDisplayValue('client-1')).toBeInTheDocument()
-      expect(screen.getByRole('combobox', { name: /authentication/i })).toHaveValue('client_secret')
+      expect(screen.getByRole('combobox', { name: /authentication/i })).toHaveTextContent('App registration (client secret)')
       expect(screen.getByPlaceholderText(/stored — leave blank to keep it/i)).toHaveValue('')
       expect(screen.getByDisplayValue('gpt-5 = acme-gpt5')).toBeInTheDocument()
     })
@@ -274,7 +286,8 @@ describe('The node edit page', () => {
       renderPage()
       const user = userEvent.setup()
 
-      await user.click(await screen.findByRole('button', { name: /save node/i }))
+      await user.type(await screen.findByRole('textbox', { name: /^models/i }), ', gpt-5-mini')
+      await leave(user)
 
       await waitFor(() => expect(sent).toHaveLength(1))
       expect(sent[0]).toMatchObject({
@@ -291,12 +304,10 @@ describe('The node edit page', () => {
       renderPage()
       const user = userEvent.setup()
 
-      await user.selectOptions(
-        await screen.findByRole('combobox', { name: /authentication/i }),
-        await screen.findByRole('option', { name: /user-assigned managed identity/i }),
-      )
+      await chooseOption(
+        await screen.findByRole('combobox', { name: /authentication/i }), /user-assigned managed identity/i)
       await user.type(screen.getByRole('textbox', { name: /client id/i }), 'uami-1')
-      await user.click(screen.getByRole('button', { name: /save node/i }))
+      await leave(user)
 
       await waitFor(() => expect(sent).toHaveLength(1))
       expect(sent[0]).toMatchObject({ auth: 'managed_identity', auth_settings: { client_id: 'uami-1' } })
@@ -308,13 +319,11 @@ describe('The node edit page', () => {
       renderPage()
       const user = userEvent.setup()
 
-      await user.selectOptions(
-        await screen.findByRole('combobox', { name: /authentication/i }),
-        await screen.findByRole('option', { name: /client secret/i }),
-      )
+      await chooseOption(
+        await screen.findByRole('combobox', { name: /authentication/i }), /client secret/i)
       await user.type(screen.getByRole('textbox', { name: /tenant id/i }), 't')
       await user.type(screen.getByRole('textbox', { name: /client id/i }), 'c')
-      await user.click(screen.getByRole('button', { name: /save node/i }))
+      await leave(user)
 
       expect(await screen.findByText(/needs every field/i)).toBeInTheDocument()
       expect(sent).toHaveLength(0)
@@ -329,7 +338,7 @@ describe('The node edit page', () => {
       expect(screen.getByRole('textbox', { name: /project/i })).toHaveValue('acme-ai')
       await user.clear(region)
       await user.type(region, 'us-central1')
-      await user.click(screen.getByRole('button', { name: /save node/i }))
+      await leave(user)
 
       await waitFor(() => expect(sent).toHaveLength(1))
       expect(sent[0]).toEqual({
@@ -352,7 +361,7 @@ describe('The node edit page', () => {
       const user = userEvent.setup()
 
       await user.clear(await screen.findByRole('textbox', { name: /region/i }))
-      await user.click(screen.getByRole('button', { name: /save node/i }))
+      await leave(user)
 
       expect(await screen.findByText('Google Vertex AI needs its project and region.')).toBeInTheDocument()
       expect(sent).toHaveLength(0)
@@ -366,7 +375,7 @@ describe('The node edit page', () => {
     const user = userEvent.setup()
 
     await user.clear(await screen.findByRole('textbox', { name: /endpoint/i }))
-    await user.click(screen.getByRole('button', { name: /save node/i }))
+    await leave(user)
 
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0]).toEqual({
@@ -391,7 +400,7 @@ describe('The node edit page', () => {
     await user.clear(region)
     await user.type(region, 'us-east-1')
     await user.type(screen.getByRole('textbox', { name: /external id/i }), 'ext-1')
-    await user.click(screen.getByRole('button', { name: /save node/i }))
+    await leave(user)
 
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0]).toEqual({
@@ -415,8 +424,143 @@ describe('The node edit page', () => {
 
     renderPage()
 
-    expect(await screen.findByText('The node could not be loaded')).toBeInTheDocument()
+    expect(await screen.findByText('The connection could not be loaded')).toBeInTheDocument()
     expect(screen.getByText('The database is not answering.')).toBeInTheDocument()
-    expect(screen.queryByText(/cannot be edited here/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/cannot be changed here/i)).not.toBeInTheDocument()
+  })
+
+  describe('what it is doing now', () => {
+    function serveLive(overrides: Record<string, unknown> = {}, me = { is_super_admin: true }) {
+      server.use(
+        http.get('/v1/portal/inference', () =>
+          HttpResponse.json({
+            nodes: [
+              {
+                id: 'gpu-01', base_url: 'http://gpu-01.internal:8000/v1', kind: 'openai', models: ['igni-1.0-27b'],
+                multimodal: false, source: 'pinned', in_flight: 3, max_concurrent: 4, utilization: 0.75,
+                health: { state: 'unreachable', detail: 'No response within 3s', latency_ms: null },
+                metrics: { running: 5, waiting: 2, kv_cache_percent: 40, prefix_cache_hit_percent: 60, preemptions: 1 },
+                last_seen_seconds_ago: null, registered_at: null, drain: null, ...overrides,
+              },
+            ],
+            total_in_flight: 3, total_capacity: 4, utilization: 0.75, registration_enabled: false, heartbeat_interval_seconds: 60,
+          }),
+        ),
+        http.get('/v1/portal/me', () => HttpResponse.json({ user_id: 'u', organizations: [{ id: 'o' }], ...me })),
+      )
+    }
+
+    test('the state is a chip, the failure says why, and the meters carry their numbers', async () => {
+      serveStored()
+      serveLive()
+      renderPage()
+
+      expect(await screen.findByText('Failed')).toBeInTheDocument()
+      expect(screen.getByText('No response within 3s')).toBeInTheDocument()
+      const bar = screen.getByRole('progressbar', { name: 'Sent by igni: 3 of 4' })
+      expect(bar).toHaveAttribute('aria-valuenow', '75')
+      expect(bar).toHaveClass('meter-fill--attention')
+      // The server's own count disagrees with igni's, which is called out.
+      expect(screen.getByRole('progressbar', { name: 'Running on the server: 5 of 4' })).toHaveClass('meter-fill--attention')
+      expect(screen.getByText(/something else uses this server/)).toBeInTheDocument()
+      expect(screen.getByText('2 requests, piling up where igni cannot balance them')).toBeInTheDocument()
+    })
+
+    test('stopping it serving asks first and names every organisation', async () => {
+      serveStored()
+      serveLive({ health: { state: 'healthy', detail: null, latency_ms: 5 } })
+      let drained = false
+      server.use(http.post('/v1/portal/inference/nodes/gpu-01/drain', () => { drained = true; return HttpResponse.json({}) }))
+      renderPage()
+      const user = userEvent.setup()
+
+      await user.click(await screen.findByRole('switch', { name: 'Stop serving gpu-01' }))
+      const dialog = screen.getByRole('alertdialog')
+      expect(dialog).toHaveTextContent("Every organisation's requests go to the other connections instead.")
+      expect(dialog).toHaveTextContent('3 requests running now will finish.')
+      expect(drained).toBe(false)
+      await user.click(within(dialog).getByRole('button', { name: 'Stop serving' }))
+      await waitFor(() => expect(drained).toBe(true))
+    })
+
+    test('resuming does not ask, and says who stopped it', async () => {
+      serveStored()
+      serveLive({ drain: { by: 'u', by_email: 'admin@example.com', at: '2026-11-30T10:00:00Z', reason: 'firmware update' } })
+      let resumed = false
+      server.use(http.delete('/v1/portal/inference/nodes/gpu-01/drain', () => { resumed = true; return HttpResponse.json({}) }))
+      renderPage()
+      const user = userEvent.setup()
+
+      expect(await screen.findByText(/admin@example.com.*firmware update/)).toBeInTheDocument()
+      expect(screen.getByText('Not serving')).toBeInTheDocument()
+      await user.click(screen.getByRole('switch', { name: 'Resume gpu-01' }))
+      await waitFor(() => expect(resumed).toBe(true))
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    })
+
+    test('someone who is not a super admin sees whether it serves, not the switch', async () => {
+      serveStored()
+      serveLive({}, { is_super_admin: false })
+      renderPage()
+
+      expect(await screen.findByText('Send requests here')).toBeInTheDocument()
+      expect(screen.queryByRole('switch', { name: /Stop serving/ })).not.toBeInTheDocument()
+    })
+  })
+
+  test('turning it off asks first, and Cancel sends nothing', async () => {
+    serveStored()
+    const sent = capturePatch()
+    renderPage()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('switch', { name: 'Enabled' }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('No organisation on this server gets answers from it')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(sent).toHaveLength(0)
+
+    await user.click(screen.getByRole('switch', { name: 'Enabled' }))
+    await user.click(screen.getByRole('button', { name: 'Turn off' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].enabled).toBe(false)
+  })
+
+  test('a count that is not a whole number says so and is not sent', async () => {
+    serveStored()
+    const sent = capturePatch()
+    renderPage()
+    const user = userEvent.setup()
+
+    await user.clear(await screen.findByRole('spinbutton', { name: 'Requests at a time' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Requests at a time' }), '0')
+    await user.tab()
+
+    expect(screen.getByText('Enter a whole number of at least 1.')).toBeInTheDocument()
+    expect(sent).toHaveLength(0)
+  })
+
+  test('leaving without a change sends nothing', async () => {
+    serveStored()
+    const sent = capturePatch()
+    renderPage()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('textbox', { name: /^models/i }))
+    await leave(user)
+    expect(sent).toHaveLength(0)
+  })
+
+  test('removing asks first, names every organisation, then removes', async () => {
+    serveStored()
+    let removed = false
+    server.use(http.delete('/v1/portal/inference/nodes/gpu-01', () => { removed = true; return new HttpResponse(null, { status: 204 }) }))
+    renderPage()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Remove gpu-01' }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Every organisation on this server stops getting answers from it')
+    expect(removed).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Remove connection' }))
+    await waitFor(() => expect(removed).toBe(true))
   })
 })

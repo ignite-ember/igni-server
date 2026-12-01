@@ -1,83 +1,74 @@
 /**
- * The admin tools an auditor, a regulator or a person exercising a right
- * asks for: the audit trail, the access review, subject access and
- * erasure.
+ * What auditors and GDPR requests ask for: who did what, who has access,
+ * a person's data, and how long it is kept.
  *
- * One page with four tabs, because all four are things an administrator
- * does *about* people rather than to the product, and none is used daily
- * enough to earn its own sidebar entry. The active tab lives in the URL
- * hash, so a runbook link to `#erasure` lands where it says.
- *
- * Every endpoint behind these tabs is admin-only, and the sidebar hides
- * the entry for a member rather than showing a link that would 403.
+ * The tab lives in `?tab=`, so a runbook link lands where it says; the
+ * old `#audit` / `#erasure` hashes still land on their tab. Every endpoint
+ * behind these tabs is admin-only, and the sidebar hides the entry for a
+ * member.
  */
 
+import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { PageHeader, Stack, Text, UnderlineNav } from '@primer/react'
-import { ListUnorderedIcon, PeopleIcon, PersonIcon, TrashIcon } from '@primer/octicons-react'
 
 import { AccessReviewTab } from '../components/compliance/AccessReviewTab'
 import { AuditTrailTab } from '../components/compliance/AuditTrailTab'
-import { ErasureTab } from '../components/compliance/ErasureTab'
-import { SubjectAccessTab } from '../components/compliance/SubjectAccessTab'
+import { DataRequestsTab } from '../components/compliance/DataRequestsTab'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import './CompliancePage.css'
+import { Button } from '../ui/Button'
+import { PageShell } from '../ui/PageShell'
+import { HeaderTabs } from '../ui/HeaderTabs'
+import { ErasuresPage } from './ErasuresPage'
+
 
 const TABS = [
-  { key: 'audit', label: 'Audit trail', icon: ListUnorderedIcon, Panel: AuditTrailTab },
-  { key: 'access-review', label: 'Access review', icon: PeopleIcon, Panel: AccessReviewTab },
-  { key: 'subject-access', label: 'Subject access', icon: PersonIcon, Panel: SubjectAccessTab },
-  { key: 'erasure', label: 'Erasure', icon: TrashIcon, Panel: ErasureTab },
+  { id: 'activity', label: 'Activity', Panel: AuditTrailTab, hashes: ['audit'] },
+  { id: 'access', label: 'Who has access', Panel: AccessReviewTab, hashes: ['access-review'] },
+  // No panel: the page renders it, because the page owns its header action (New request).
+  { id: 'data-requests', label: 'Data requests', Panel: null, hashes: ['subject-access', 'erasure'] },
+  { id: 'retention', label: 'Retention', Panel: ErasuresPage, hashes: [] as string[] },
 ] as const
 
 type Tab = (typeof TABS)[number]
 
-/** The tab a URL hash names, or the audit trail for anything else. */
-function tabOf(hash: string): Tab {
+/** The tab `?tab=` (or an old hash) names, or Activity for anything else. */
+function complianceTabOf(search: string, hash: string): Tab['id'] {
+  const asked = new URLSearchParams(search).get('tab')
+  const byQuery = TABS.find((t) => t.id === asked)
+  if (byQuery) return byQuery.id
   const key = hash.replace('#', '')
-  return TABS.find((t) => t.key === key) ?? TABS[0]
+  return TABS.find((t) => (t.hashes as readonly string[]).includes(key))?.id ?? 'activity'
 }
 
 export function CompliancePage() {
-  useDocumentTitle('Compliance', 'Audit trail, access review, subject access and erasure.')
+  useDocumentTitle('Activity & compliance', 'Who did what, who has access, a person’s data, and how long it is kept.')
   const location = useLocation()
   const navigate = useNavigate()
-
-  // Derived from the hash, never stored beside it: one source of truth.
-  const tab = tabOf(location.hash)
+  const current = complianceTabOf(location.search, location.hash)
+  const tab = TABS.find((t) => t.id === current)!
+  const [creating, setCreating] = useState(false)
 
   return (
-    <Stack gap="spacious">
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <PageHeader.Title as="h1">Compliance</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Description>
-          <Text>
-            The four things an auditor, a regulator or a person exercising a right will
-            ask for. Everything here stays in this deployment.
-          </Text>
-        </PageHeader.Description>
-      </PageHeader>
-
-      {/* `UnderlineNav` handles the keyboard and the current-page semantics. */}
-      <UnderlineNav aria-label="Compliance sections">
-        {TABS.map((entry) => (
-          <UnderlineNav.Item
-            key={entry.key}
-            icon={entry.icon}
-            aria-current={tab.key === entry.key ? 'page' : undefined}
-            onSelect={(e) => {
-              e.preventDefault()
-              navigate(`/compliance#${entry.key}`, { replace: true })
-            }}
-          >
-            {entry.label}
-          </UnderlineNav.Item>
-        ))}
-      </UnderlineNav>
-
-      <tab.Panel />
-    </Stack>
+    <PageShell
+      title="Activity & compliance"
+      subtitle="What auditors and GDPR requests ask for: who did what, who has access, a person's data, and how long it's kept."
+      actions={
+        current === 'data-requests' && (
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            New request
+          </Button>
+        )
+      }
+      tabs={
+        <HeaderTabs
+          label="Activity & compliance"
+          value={current}
+          onChange={(id) => navigate(id === 'activity' ? '/compliance' : `/compliance?tab=${id}`, { replace: true })}
+          tabs={TABS.map((t) => ({ value: t.id, label: t.label }))}
+        />
+      }
+    >
+      {tab.Panel ? <tab.Panel /> : <DataRequestsTab creating={creating} onCreatingChange={setCreating} />}
+    </PageShell>
   )
 }

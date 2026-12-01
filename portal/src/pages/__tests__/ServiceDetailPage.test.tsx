@@ -135,7 +135,7 @@ describe('ServiceDetailPage', () => {
 
     renderAt('client-gateway')
 
-    expect(await screen.findByRole('heading', { name: 'Ships no extension' })).toBeInTheDocument()
+    expect(await screen.findByText('Ships no extension')).toBeInTheDocument()
     expect(screen.queryByText(/Has not uploaded its extension/)).not.toBeInTheDocument()
     expect(screen.queryByText(/uploads its extension when it starts/)).not.toBeInTheDocument()
   })
@@ -457,6 +457,8 @@ describe('ServiceDetailPage', () => {
 
     renderAt('client-codeindex')
     await userEvent.click(await screen.findByRole('button', { name: 'Approve CodeIndex' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('checkbox', { name: "This matches the thumbprint in CodeIndex's log" }))
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Approve' }))
 
     await waitFor(() => expect(approved).toBe('client-codeindex'))
   })
@@ -471,6 +473,8 @@ describe('ServiceDetailPage', () => {
 
     renderAt('client-codeindex')
     await userEvent.click(await screen.findByRole('button', { name: 'Approve CodeIndex' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('checkbox', { name: "This matches the thumbprint in CodeIndex's log" }))
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Approve' }))
 
     expect(await screen.findByText('Not changed')).toBeInTheDocument()
     expect(screen.getByText('another approved service already ships igni.codeindex')).toBeInTheDocument()
@@ -490,7 +494,7 @@ describe('ServiceDetailPage', () => {
     renderAt('client-artifacts')
     await user.click(await screen.findByRole('button', { name: 'Revoke Artifacts' }))
     const dialog = await screen.findByRole('alertdialog')
-    expect(within(dialog).getByText(/remove its extension/i)).toBeInTheDocument()
+    expect(within(dialog).getByText(/removes its extension/i)).toBeInTheDocument()
     expect(revoked).toBeNull()
     await user.click(within(dialog).getByRole('button', { name: 'Revoke' }))
 
@@ -514,8 +518,8 @@ describe('ServiceDetailPage', () => {
 
     renderAt('client-gone')
 
-    expect(await screen.findByText('No such service')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Back to services' })).toHaveAttribute('href', '/services')
+    expect(await screen.findByRole('heading', { level: 1, name: 'No such extension' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Extensions' })).toHaveAttribute('href', '/services')
   })
 
   test('is not for anybody else', async () => {

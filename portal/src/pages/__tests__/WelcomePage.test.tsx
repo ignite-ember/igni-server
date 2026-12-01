@@ -65,4 +65,12 @@ describe('WelcomePage', () => {
     await userEvent.click(screen.getByRole('button', { name: /Continue to dashboard/i }))
     expect(await screen.findByTestId('landing')).toBeInTheDocument()
   })
+
+  test('Install the app opens igni.sh/download in a new tab', () => {
+    renderWithProviders(<WelcomePage />)
+    const link = screen.getByRole('link', { name: /Install the app/ })
+    expect(link).toHaveAttribute('href', 'https://igni.sh/download')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+  })
 })

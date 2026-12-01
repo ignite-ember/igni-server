@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import client from '../../api/client'
 import type { FeedbackVariant } from '../../hooks/useTransientFeedback'
 import { refusalOf } from '../../api/refusal'
-import type { MemberPasswordReset, TeamMember, TeamMemberStatus, TeamRole } from '../../types'
+import type { InvitedMember, MemberPasswordReset, TeamMember, TeamMemberStatus, TeamRole } from '../../types'
 
 interface RoleChange {
   userId: string
@@ -79,7 +79,21 @@ export function useMemberMutations(report: (variant: FeedbackVariant, message: s
     onError: () => report('critical', 'Failed to remove member. Please try again.'),
   })
 
+  // There is no resend endpoint, and inviting an address with a pending
+  // invite is refused (409), so a resend withdraws the invite and makes it
+  // again with the same role: the person gets a fresh email and link.
+  const resendMutation = useMutation({
+    mutationFn: async (member: TeamMember) => {
+      await client.delete(`/portal/team/${member.id}`)
+      return client.post<InvitedMember>('/portal/team/invite', { email: member.email, role: member.role }).then((r) => r.data)
+    },
+    onSettled: () => refreshTeam(),
+    onError: (err) => report('critical', refusalOf(err, 'The invite was not sent again. Try again.')),
+  })
+
   return {
+    resendInvite: (member: TeamMember, onSent: (invite: InvitedMember) => void) =>
+      resendMutation.mutate(member, { onSuccess: onSent }),
     changeRole: (member: TeamMember, role: TeamRole) => roleMutation.mutate({ userId: member.id, role }),
     toggleStatus: (member: TeamMember) =>
       statusMutation.mutate({ userId: member.id, status: toggledStatus(member.status) }),

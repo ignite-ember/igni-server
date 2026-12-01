@@ -9,7 +9,7 @@
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { Routes, Route } from 'react-router-dom'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
@@ -37,17 +37,22 @@ function renderSignup(initialRoute = '/signup') {
 describe('SignUpPage step 1 (email)', () => {
   test('renders heading + email field', async () => {
     renderSignup()
-    expect(await screen.findByRole('heading', { name: /Create your igni account/i })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Create your account/i })).toBeInTheDocument()
+    expect(screen.getByText('Step 1 of 3')).toBeInTheDocument()
+    expect(screen.getByText(/Joining your team\? Use the invite link/)).toBeInTheDocument()
     expect(screen.getByLabelText(/Email address/i)).toBeInTheDocument()
   })
 
-  test('Send verification code button is disabled until email is typed', async () => {
+  test('Send verification code is never disabled: an empty email is said on submit and sends nothing', async () => {
+    let sent = 0
+    server.use(http.post('/v1/send-sign-up-code', () => { sent += 1; return HttpResponse.json({ ok: true }) }))
     renderSignup()
     const btn = await screen.findByRole('button', { name: /Send verification code/i })
-    expect(btn).toBeDisabled()
-
-    await userEvent.type(screen.getByLabelText(/Email address/i), 'alice@example.com')
     expect(btn).toBeEnabled()
+
+    await userEvent.click(btn)
+    expect(await screen.findByText('Enter your email')).toBeInTheDocument()
+    expect(sent).toBe(0)
   })
 
   test('submitting email moves to code step', async () => {
@@ -74,7 +79,6 @@ describe('SignUpPage step 3 (password validation)', () => {
     await userEvent.click(screen.getByRole('button', { name: /Send verification code/i }))
     await screen.findByRole('heading', { name: /Enter verification code/i })
     await userEvent.type(screen.getByLabelText(/Verification code/i), '123456')
-    await userEvent.click(screen.getByRole('button', { name: /^Verify$/i }))
     await screen.findByRole('heading', { name: /Complete your profile/i })
   }
 
@@ -84,11 +88,19 @@ describe('SignUpPage step 3 (password validation)', () => {
     // Type a password that misses uppercase + digit + special
     await userEvent.type(screen.getByLabelText(/^Password$/i), 'abcabcab')
 
-    expect(await screen.findByText(/Missing:/i)).toBeInTheDocument()
-    const validation = screen.getByText(/Missing:/i)
-    expect(validation.textContent).toMatch(/uppercase/i)
-    expect(validation.textContent).toMatch(/digit/i)
-    expect(validation.textContent).toMatch(/special/i)
+    // The rules tick as they are met, under the field.
+    const rules = screen.getByRole('list', { name: 'Password rules' })
+    expect(within(rules).getByText(/At least 8 characters/).closest('li')).toHaveAttribute('data-met', 'true')
+    expect(within(rules).getByText(/One lowercase letter/).closest('li')).toHaveAttribute('data-met', 'true')
+    expect(within(rules).getByText(/One uppercase letter/).closest('li')).toHaveAttribute('data-met', 'false')
+    expect(within(rules).getByText(/One digit/).closest('li')).toHaveAttribute('data-met', 'false')
+    expect(within(rules).getByText(/One special character/).closest('li')).toHaveAttribute('data-met', 'false')
+
+    // And submitting says what is still missing, on the field, sending nothing.
+    await userEvent.type(screen.getByLabelText(/First name/i), 'A')
+    await userEvent.type(screen.getByLabelText(/Last name/i), 'B')
+    await userEvent.click(screen.getByRole('button', { name: /Create account/i }))
+    expect(await screen.findByText(/Still missing: one uppercase letter, one digit, one special character/)).toBeInTheDocument()
   })
 
   test('happy path: valid form POSTs /sign-up and navigates to /welcome', async () => {
@@ -105,7 +117,6 @@ describe('SignUpPage step 3 (password validation)', () => {
     await userEvent.type(screen.getByLabelText(/Email address/i), 'alice@example.com')
     await userEvent.click(screen.getByRole('button', { name: /Send verification code/i }))
     await userEvent.type(await screen.findByLabelText(/Verification code/i), '123456')
-    await userEvent.click(screen.getByRole('button', { name: /^Verify$/i }))
 
     await screen.findByRole('heading', { name: /Complete your profile/i })
     await userEvent.type(screen.getByLabelText(/First name/i), 'Alice')
@@ -131,7 +142,6 @@ describe('SignUpPage step 3 (password validation)', () => {
     await userEvent.type(screen.getByLabelText(/Email address/i), 'a@b.com')
     await userEvent.click(screen.getByRole('button', { name: /Send verification code/i }))
     await userEvent.type(await screen.findByLabelText(/Verification code/i), '123456')
-    await userEvent.click(screen.getByRole('button', { name: /^Verify$/i }))
 
     await screen.findByRole('heading', { name: /Complete your profile/i })
     await userEvent.type(screen.getByLabelText(/First name/i), 'A')
@@ -155,7 +165,6 @@ describe('SignUpPage step 3 (password validation)', () => {
     await userEvent.type(screen.getByLabelText(/Email address/i), 'a@b.com')
     await userEvent.click(screen.getByRole('button', { name: /Send verification code/i }))
     await userEvent.type(await screen.findByLabelText(/Verification code/i), '123456')
-    await userEvent.click(screen.getByRole('button', { name: /^Verify$/i }))
 
     await screen.findByRole('heading', { name: /Complete your profile/i })
     await userEvent.type(screen.getByLabelText(/First name/i), 'A')
@@ -179,7 +188,6 @@ describe('SignUpPage step 3 (password validation)', () => {
     await userEvent.type(screen.getByLabelText(/Email address/i), 'a@b.com')
     await userEvent.click(screen.getByRole('button', { name: /Send verification code/i }))
     await userEvent.type(await screen.findByLabelText(/Verification code/i), '000000')
-    await userEvent.click(screen.getByRole('button', { name: /^Verify$/i }))
 
     await screen.findByRole('heading', { name: /Complete your profile/i })
     await userEvent.type(screen.getByLabelText(/First name/i), 'A')
@@ -200,7 +208,7 @@ describe('SignUpPage step 3 (password validation)', () => {
     await userEvent.type(screen.getByLabelText(/Confirm password/i), 'Different1!')
     await userEvent.click(screen.getByRole('button', { name: /Create account/i }))
 
-    expect(await screen.findByText(/Passwords do not match/i)).toBeInTheDocument()
+    expect(await screen.findByText("The two passwords don't match")).toBeInTheDocument()
   })
 })
 

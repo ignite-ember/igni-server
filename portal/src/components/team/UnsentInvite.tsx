@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Banner, Button, Stack, Text, TextInput } from '@primer/react'
-import { CheckIcon, CopyIcon } from '@primer/octicons-react'
+import { Banner } from '../../ui/Banner'
+import { Button } from '../../ui/Button'
+import { Icon } from '../../ui/Icon'
+import { TextInput } from '../../ui/inputs'
 
 import type { InvitedMember } from '../../types'
 
@@ -29,24 +31,19 @@ export function UnsentInvite({ invite, onDismiss }: { invite: InvitedMember; onD
   }
 
   return (
-    <Banner
-      variant="warning"
-      title="No email was sent"
-      onDismiss={onDismiss}
-      description={
-        <Stack gap="condensed">
-          <Text size="small">
-            This deployment has no SMTP relay configured, so {invite.email} has not been notified. Send them this
-            link — it is how they claim the invite, and it is safe to share.
-          </Text>
-          <Stack direction="horizontal" gap="condensed" align="center" wrap="wrap">
-            <TextInput value={invite.invite_url} readOnly monospace className="invite-url-field" />
-            <Button leadingVisual={copied ? CheckIcon : CopyIcon} onClick={copy}>
-              {copied ? 'Copied' : 'Copy link'}
-            </Button>
-          </Stack>
-        </Stack>
-      }
-    />
+    <Banner tone="live" title="No email was sent" onDismiss={onDismiss}>
+      <div className="form-stack">
+        <p className="help-line">
+          This server has no email relay set up, so {invite.email} has not been notified. Send them this link: it is
+          how they claim the invite, and it is safe to share.
+        </p>
+        <div className="copy-row">
+          <TextInput value={invite.invite_url} readOnly mono className="invite-url-field" aria-label="Invite link" />
+          <Button icon={<Icon name={copied ? 'check' : 'copy'} />} onClick={copy}>
+            {copied ? 'Copied' : 'Copy link'}
+          </Button>
+        </div>
+      </div>
+    </Banner>
   )
 }

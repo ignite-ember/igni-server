@@ -5,7 +5,8 @@
 import type { ReactElement } from 'react'
 import { render, type RenderOptions, type RenderResult } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { BaseStyles, ThemeProvider } from '@primer/react'
+import { PortalThemeProvider } from '../ui/PortalThemeProvider'
+import { ToastProvider } from '../ui/ToastProvider'
 import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '../auth/AuthProvider'
 import { OrgProvider } from '../auth/OrgProvider'
@@ -32,15 +33,15 @@ export function renderWithProviders(
 
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={client}>
-      <ThemeProvider colorMode="auto">
-        <BaseStyles>
+      <PortalThemeProvider>
+        <ToastProvider>
           <AuthProvider>
             <OrgProvider>
               <MemoryRouter initialEntries={[route]}>{children}</MemoryRouter>
             </OrgProvider>
           </AuthProvider>
-        </BaseStyles>
-      </ThemeProvider>
+        </ToastProvider>
+      </PortalThemeProvider>
     </QueryClientProvider>
   )
 

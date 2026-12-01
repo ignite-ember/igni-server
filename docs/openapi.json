@@ -1309,6 +1309,70 @@
         "title": "AvailableModels",
         "type": "object"
       },
+      "AwakeTimeReportAck": {
+        "description": "Whether the interval was recorded now (false: it already was).",
+        "properties": {
+          "interval_end": {
+            "format": "date-time",
+            "title": "Interval End",
+            "type": "string"
+          },
+          "interval_start": {
+            "format": "date-time",
+            "title": "Interval Start",
+            "type": "string"
+          },
+          "recorded": {
+            "title": "Recorded",
+            "type": "boolean"
+          },
+          "skipped_org_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skipped Org Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "interval_start",
+          "interval_end",
+          "recorded",
+          "skipped_org_ids"
+        ],
+        "title": "AwakeTimeReportAck",
+        "type": "object"
+      },
+      "AwakeTimeReportBody": {
+        "description": "One interval of awake time, per organisation; the interval lies within one UTC day.",
+        "properties": {
+          "interval_end": {
+            "format": "date-time",
+            "title": "Interval End",
+            "type": "string"
+          },
+          "interval_start": {
+            "format": "date-time",
+            "title": "Interval Start",
+            "type": "string"
+          },
+          "orgs": {
+            "items": {
+              "$ref": "#/components/schemas/OrgAwakeSeconds"
+            },
+            "maxItems": 100000,
+            "title": "Orgs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "interval_start",
+          "interval_end",
+          "orgs"
+        ],
+        "title": "AwakeTimeReportBody",
+        "type": "object"
+      },
       "BackendKind": {
         "description": "Who serves a backend, which decides its address and its credentials.\n\n`openai` is every backend there was before kinds: the customer's vLLM\nnodes, OpenAI itself, anything OpenAI-compatible, with an optional\nBearer key. It is the default, so a configuration written before kinds\nexisted means what it always meant.",
         "enum": [
@@ -2216,6 +2280,105 @@
           "name"
         ],
         "title": "CloudGroup",
+        "type": "object"
+      },
+      "CloudLiveAck": {
+        "description": "Whether the snapshot replaced the stored one (false: the stored one is as new or newer).",
+        "properties": {
+          "recorded": {
+            "title": "Recorded",
+            "type": "boolean"
+          },
+          "taken_at": {
+            "format": "date-time",
+            "title": "Taken At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "taken_at",
+          "recorded"
+        ],
+        "title": "CloudLiveAck",
+        "type": "object"
+      },
+      "CloudLiveReport": {
+        "description": "The gateway's whole snapshot; it replaces the previous one.",
+        "properties": {
+          "interval_s": {
+            "maximum": 300.0,
+            "minimum": 1.0,
+            "title": "Interval S",
+            "type": "integer"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/LiveNode"
+            },
+            "maxItems": 1000,
+            "title": "Nodes",
+            "type": "array"
+          },
+          "taken_at": {
+            "format": "date-time",
+            "title": "Taken At",
+            "type": "string"
+          },
+          "vms": {
+            "items": {
+              "$ref": "#/components/schemas/LiveVm"
+            },
+            "maxItems": 20000,
+            "title": "Vms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "taken_at",
+          "interval_s"
+        ],
+        "title": "CloudLiveReport",
+        "type": "object"
+      },
+      "CloudLiveSummary": {
+        "description": "The organisation's cloud in a line.",
+        "properties": {
+          "awake": {
+            "title": "Awake",
+            "type": "integer"
+          },
+          "awake_seconds_today": {
+            "title": "Awake Seconds Today",
+            "type": "integer"
+          },
+          "memory_capacity_mib": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Capacity Mib"
+          },
+          "memory_used_mib": {
+            "title": "Memory Used Mib",
+            "type": "integer"
+          },
+          "producers_total": {
+            "title": "Producers Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "awake",
+          "producers_total",
+          "memory_used_mib",
+          "memory_capacity_mib",
+          "awake_seconds_today"
+        ],
+        "title": "CloudLiveSummary",
         "type": "object"
       },
       "Collision": {
@@ -5830,6 +5993,166 @@
         "title": "LicenceOverview",
         "type": "object"
       },
+      "LicenceSeatReport": {
+        "description": "A module's last report, with who sent it and when.",
+        "properties": {
+          "band": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "grace_ends": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grace Ends"
+          },
+          "module": {
+            "enum": [
+              "codeindex",
+              "artifacts",
+              "fleet"
+            ],
+            "title": "Module",
+            "type": "string"
+          },
+          "over_band": {
+            "default": false,
+            "title": "Over Band",
+            "type": "boolean"
+          },
+          "people": {
+            "minimum": 0.0,
+            "title": "People",
+            "type": "integer"
+          },
+          "reported_at": {
+            "format": "date-time",
+            "title": "Reported At",
+            "type": "string"
+          },
+          "term_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Term Start"
+          }
+        },
+        "required": [
+          "module",
+          "people",
+          "client_id",
+          "reported_at"
+        ],
+        "title": "LicenceSeatReport",
+        "type": "object"
+      },
+      "LicenceSeatReportBody": {
+        "description": "What a module sends: its count against the band in the licence's term.",
+        "properties": {
+          "band": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band"
+          },
+          "grace_ends": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grace Ends"
+          },
+          "module": {
+            "enum": [
+              "codeindex",
+              "artifacts",
+              "fleet"
+            ],
+            "title": "Module",
+            "type": "string"
+          },
+          "over_band": {
+            "default": false,
+            "title": "Over Band",
+            "type": "boolean"
+          },
+          "people": {
+            "minimum": 0.0,
+            "title": "People",
+            "type": "integer"
+          },
+          "term_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Term Start"
+          }
+        },
+        "required": [
+          "module",
+          "people"
+        ],
+        "title": "LicenceSeatReportBody",
+        "type": "object"
+      },
+      "LicenceSeatsResponse": {
+        "description": "Every module that has reported; a module absent here has not reported yet.",
+        "properties": {
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/LicenceSeatReport"
+            },
+            "title": "Modules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "modules"
+        ],
+        "title": "LicenceSeatsResponse",
+        "type": "object"
+      },
       "LicenceState": {
         "enum": [
           "valid",
@@ -5915,6 +6238,272 @@
           "id"
         ],
         "title": "ListedProducer",
+        "type": "object"
+      },
+      "LiveNode": {
+        "description": "One node: its VMs and its memory in use against its capacity.",
+        "properties": {
+          "memory_capacity_mib": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Capacity Mib"
+          },
+          "memory_used_mib": {
+            "minimum": 0.0,
+            "title": "Memory Used Mib",
+            "type": "integer"
+          },
+          "node_id": {
+            "minLength": 1,
+            "title": "Node Id",
+            "type": "string"
+          },
+          "vms": {
+            "minimum": 0.0,
+            "title": "Vms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "node_id",
+          "vms",
+          "memory_used_mib"
+        ],
+        "title": "LiveNode",
+        "type": "object"
+      },
+      "LiveProducer": {
+        "description": "One producer of the organisation with a cloud workspace, awake or asleep.",
+        "properties": {
+          "awake_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Awake Since"
+          },
+          "cpu_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu Pct"
+          },
+          "kind": {
+            "enum": [
+              "person",
+              "app",
+              "space"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "memory_ceiling_mib": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Ceiling Mib"
+          },
+          "memory_used_mib": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Used Mib"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
+          "producer_id": {
+            "title": "Producer Id",
+            "type": "string"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "working",
+                  "idle",
+                  "suspending",
+                  "waking"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "asleep",
+                "type": "string"
+              }
+            ],
+            "default": "asleep",
+            "title": "State"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "producer_id",
+          "kind",
+          "name"
+        ],
+        "title": "LiveProducer",
+        "type": "object"
+      },
+      "LiveVm": {
+        "description": "One VM that is not asleep, in the gateway's snapshot.",
+        "properties": {
+          "awake_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Awake Since"
+          },
+          "cpu_pct": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu Pct"
+          },
+          "kind": {
+            "enum": [
+              "person",
+              "app",
+              "space"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "memory_limit_mib": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Limit Mib"
+          },
+          "memory_used_mib": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Used Mib"
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
+          "org_id": {
+            "minLength": 1,
+            "title": "Org Id",
+            "type": "string"
+          },
+          "producer_id": {
+            "minLength": 1,
+            "title": "Producer Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "working",
+              "idle",
+              "suspending",
+              "waking"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "kind",
+          "producer_id",
+          "state"
+        ],
+        "title": "LiveVm",
         "type": "object"
       },
       "LivenessReport": {
@@ -6215,6 +6804,71 @@
           }
         },
         "title": "Meta",
+        "type": "object"
+      },
+      "ModelUsagePoint": {
+        "description": "One model's tokens and requests over the window.",
+        "properties": {
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "request_count": {
+            "title": "Request Count",
+            "type": "integer"
+          },
+          "total_tokens": {
+            "title": "Total Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "input_tokens",
+          "output_tokens",
+          "total_tokens",
+          "request_count"
+        ],
+        "title": "ModelUsagePoint",
+        "type": "object"
+      },
+      "ModelUsageResponse": {
+        "description": "The most-used models, most tokens first.",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelUsagePoint"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "scope": {
+            "enum": [
+              "personal",
+              "team"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "scope",
+          "models"
+        ],
+        "title": "ModelUsageResponse",
         "type": "object"
       },
       "ModelUsageRow": {
@@ -7245,6 +7899,138 @@
           "created_at"
         ],
         "title": "OrgAppResponse",
+        "type": "object"
+      },
+      "OrgAwakeSeconds": {
+        "description": "One organisation's awake VM-seconds in the interval.",
+        "properties": {
+          "awake_vm_seconds": {
+            "minimum": 0.0,
+            "title": "Awake Vm Seconds",
+            "type": "integer"
+          },
+          "org_id": {
+            "minLength": 1,
+            "title": "Org Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "awake_vm_seconds"
+        ],
+        "title": "OrgAwakeSeconds",
+        "type": "object"
+      },
+      "OrgAwakeTime": {
+        "description": "An organisation's awake time in a month against its quota. Reported only, never enforced.",
+        "properties": {
+          "allowance_vm_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowance Vm Seconds"
+          },
+          "enforced": {
+            "default": false,
+            "title": "Enforced",
+            "type": "boolean"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          },
+          "reported_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reported At"
+          },
+          "today_vm_seconds": {
+            "title": "Today Vm Seconds",
+            "type": "integer"
+          },
+          "used_vm_seconds": {
+            "title": "Used Vm Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "org_id",
+          "month",
+          "used_vm_seconds",
+          "allowance_vm_seconds",
+          "today_vm_seconds",
+          "reported_at"
+        ],
+        "title": "OrgAwakeTime",
+        "type": "object"
+      },
+      "OrgCloudLive": {
+        "description": "An organisation's producers and what each VM is doing, as of the last snapshot.",
+        "properties": {
+          "interval_s": {
+            "title": "Interval S",
+            "type": "integer"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/LiveNode"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "producers": {
+            "items": {
+              "$ref": "#/components/schemas/LiveProducer"
+            },
+            "title": "Producers",
+            "type": "array"
+          },
+          "reported_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reported At"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/CloudLiveSummary"
+          }
+        },
+        "required": [
+          "reported_at",
+          "stale",
+          "interval_s",
+          "summary",
+          "producers",
+          "nodes"
+        ],
+        "title": "OrgCloudLive",
         "type": "object"
       },
       "OrgDomains": {
@@ -17563,6 +18349,100 @@
         ]
       }
     },
+    "/v1/platform/awake-time": {
+      "post": {
+        "description": "Count the interval once: the same interval again is `recorded: false`; an overlapping one is 409.",
+        "operationId": "report_awake_time_v1_platform_awake_time_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AwakeTimeReportBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwakeTimeReportAck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Report Awake Time",
+        "tags": [
+          "Platform - Cloud use"
+        ]
+      }
+    },
+    "/v1/platform/cloud-live": {
+      "put": {
+        "description": "Keep the snapshot unless the one held is as new or newer (`recorded: false`).",
+        "operationId": "report_cloud_live_v1_platform_cloud_live_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloudLiveReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudLiveAck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Report Cloud Live",
+        "tags": [
+          "Platform - Cloud use"
+        ]
+      }
+    },
     "/v1/platform/exports/pull": {
       "post": {
         "description": "Exports to run, each handed to the caller for 30 minutes.",
@@ -17611,6 +18491,53 @@
           }
         ],
         "summary": "Central Mark",
+        "tags": [
+          "Platform - Licence"
+        ]
+      }
+    },
+    "/v1/platform/licence/seats": {
+      "put": {
+        "description": "Replace the module's last count; 403 when the caller is not the kind that reports for it.",
+        "operationId": "report_seats_v1_platform_licence_seats_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LicenceSeatReportBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenceSeatReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Report Seats",
         "tags": [
           "Platform - Licence"
         ]
@@ -21712,6 +22639,32 @@
         ]
       }
     },
+    "/v1/portal/licence/seats": {
+      "get": {
+        "operationId": "licence_seats_v1_portal_licence_seats_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenceSeatsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Licence Seats",
+        "tags": [
+          "Portal - Licence"
+        ]
+      }
+    },
     "/v1/portal/me": {
       "delete": {
         "description": "Delete current user account",
@@ -22453,6 +23406,120 @@
         "summary": "Assign App",
         "tags": [
           "Portal - VM profiles"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/awake-time": {
+      "get": {
+        "operationId": "get_awake_time_v1_portal_orgs__org_id__awake_time_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "YYYY-MM, UTC; this month when absent",
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^\\d{4}-\\d{2}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "YYYY-MM, UTC; this month when absent",
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgAwakeTime"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Awake Time",
+        "tags": [
+          "Portal - Cloud use"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/cloud-live": {
+      "get": {
+        "description": "Every producer, awake or asleep; the nodes only for a super admin.",
+        "operationId": "get_cloud_live_v1_portal_orgs__org_id__cloud_live_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgCloudLive"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Cloud Live",
+        "tags": [
+          "Portal - Cloud use"
         ]
       }
     },
@@ -25064,6 +26131,83 @@
           }
         ],
         "summary": "Get Usage",
+        "tags": [
+          "Portal - Usage"
+        ]
+      }
+    },
+    "/v1/portal/usage/models": {
+      "get": {
+        "description": "The most-used models over the window: tokens and requests per model",
+        "operationId": "get_model_usage_v1_portal_usage_models_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 365,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "personal",
+              "enum": [
+                "personal",
+                "team"
+              ],
+              "title": "Scope",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelUsageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Model Usage",
         "tags": [
           "Portal - Usage"
         ]

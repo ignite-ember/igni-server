@@ -1,19 +1,30 @@
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ConfirmationDialog } from '@primer/react'
+
 import client from '../api/client'
 import type { RegisteredClient } from '../types'
+import { ConfirmDialog } from '../ui/ConfirmDialog'
 
 export type ServiceDecision = 'approve' | 'revoke' | 'remove'
 
+const CONSEQUENCE: Record<ServiceDecision, string> = {
+  approve:
+    "It can get tokens for this server, and its extension reaches every person's machine in every organisation the next time they look for updates.",
+  revoke:
+    "It can no longer get tokens, and every person's machine removes its extension the next time it looks for updates. Tokens it already holds stop working within ten minutes.",
+  remove: 'The registration is forgotten. If the extension is still running, it registers again the next time it starts and waits here for approval.',
+}
+
+const CONFIRM: Record<ServiceDecision, string> = { approve: 'Approve', revoke: 'Revoke', remove: 'Remove' }
+
 /**
- * A super admin's decision on a registered service, from the list or
- * from its own page.
- *
- * Approving happens at once; revoking and removing ask first. Both pages
- * show `decide.error` the same way — a "Not changed" banner with the
- * server's reason, which is how a 409 for an extension id another
- * approved service already ships reaches the person.
+ * A super admin's decision on a registered extension, from the list or
+ * from its own page. Every decision asks first and says who it reaches;
+ * approving also needs the thumbprint checked against the extension's own
+ * log, because anyone who can reach this server can ask to connect.
+ * Both pages show `decide.error` the same way — a "Not changed" banner
+ * with the server's reason, which is how a 409 for an extension id
+ * another approved service already ships reaches the person.
  */
 export function useServiceDecision({ onRemoved }: { onRemoved?: () => void } = {}): {
   decide: ReturnType<typeof useDecideMutation>
@@ -21,36 +32,38 @@ export function useServiceDecision({ onRemoved }: { onRemoved?: () => void } = {
   dialog: ReactNode
 } {
   const decide = useDecideMutation(onRemoved)
-  const [confirming, setConfirming] = useState<{
-    registration: RegisteredClient
-    decision: 'revoke' | 'remove'
-  } | null>(null)
+  const [confirming, setConfirming] = useState<{ registration: RegisteredClient; decision: ServiceDecision } | null>(null)
 
   function request(registration: RegisteredClient, decision: ServiceDecision) {
-    if (decision === 'approve') decide.mutate({ registration, decision })
-    else setConfirming({ registration, decision })
+    decide.reset()
+    setConfirming({ registration, decision })
   }
 
   const dialog = confirming && (
-    <ConfirmationDialog
-      title={
-        confirming.decision === 'revoke'
-          ? `Revoke ${confirming.registration.name}?`
-          : `Remove ${confirming.registration.name}?`
+    <ConfirmDialog
+      title={`${CONFIRM[confirming.decision]} ${confirming.registration.name}?`}
+      confirmLabel={CONFIRM[confirming.decision]}
+      danger={confirming.decision !== 'approve'}
+      requiredCheck={
+        confirming.decision === 'approve' ? `This matches the thumbprint in ${confirming.registration.name}'s log` : undefined
       }
-      confirmButtonContent={confirming.decision === 'revoke' ? 'Revoke' : 'Remove'}
-      cancelButtonContent="Cancel"
-      confirmButtonType="danger"
-      onClose={(gesture) => {
+      onCancel={() => setConfirming(null)}
+      onConfirm={() => {
         const chosen = confirming
         setConfirming(null)
-        if (gesture === 'confirm') decide.mutate(chosen)
+        decide.mutate(chosen)
       }}
-    >
-      {confirming.decision === 'revoke'
-        ? "It can no longer get tokens, and people's machines remove its extension the next time they look for updates. Tokens it already holds stop working within ten minutes."
-        : 'The registration is forgotten. If the service is still running, it registers again the next time it starts and waits here for approval.'}
-    </ConfirmationDialog>
+      consequence={
+        <>
+          {confirming.decision === 'approve' && (
+            <code className="code-block" style={{ display: 'block', overflowWrap: 'anywhere' }}>
+              {confirming.registration.thumbprint}
+            </code>
+          )}
+          <p>{CONSEQUENCE[confirming.decision]}</p>
+        </>
+      }
+    />
   )
 
   return { decide, request, dialog }

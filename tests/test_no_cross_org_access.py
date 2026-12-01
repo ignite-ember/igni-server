@@ -114,6 +114,8 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     ('POST', '/portal/orgs/{org_b}/extensions/{other}/revoke'),
     ('GET', '/portal/orgs/{org_b}/vm-quota'),
     ('PUT', '/portal/orgs/{org_b}/vm-quota'),
+    ('GET', '/portal/orgs/{org_b}/awake-time'),
+    ('GET', '/portal/orgs/{org_b}/cloud-live'),
     # So do the limits on an app's spaces (§17.4).
     ('GET', '/portal/orgs/{org_b}/space-quota'),
     ('PUT', '/portal/orgs/{org_b}/space-quota'),

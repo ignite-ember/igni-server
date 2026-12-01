@@ -15,6 +15,29 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **Most-used models.** `GET /v1/portal/usage/models?days&scope&limit`: tokens
+  and requests per model over the window, busiest first; `team` needs an org
+  admin, as on `/usage`.
+- **People against the band.** The paid modules report their count of people
+  against their licence band (`PUT /v1/platform/licence/seats`; Fleet with its
+  platform token, CodeIndex and Artifacts with their service token), and a super
+  admin reads the last report of each (`GET /v1/portal/licence/seats`). A module
+  that has not reported is absent. Nothing the band enforces changes.
+- **Cloud time used.** The Fleet gateway reports awake VM-seconds per
+  organisation per five-minute interval (`POST /v1/platform/awake-time`,
+  counted once per interval), and an organisation's admins see the month
+  against its quota (`GET /v1/portal/orgs/{org_id}/awake-time`). Reported only:
+  the quota is still never enforced.
+- **Live cloud view.** The gateway's snapshot of awake VMs every few seconds
+  (`PUT /v1/platform/cloud-live`, kept in Redis only) and
+  `GET /v1/portal/orgs/{org_id}/cloud-live`: every producer with a cloud
+  workspace, awake or asleep, with CPU and memory for the awake ones; the
+  nodes for a super admin.
+- Migration `0034` adds `licence_seat_reports`, `org_awake_days` and
+  `awake_report_intervals`.
+
 ### Changed
 
 - **Each organisation approves an extension for itself.** A super admin's
@@ -32,6 +55,9 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   keeps every service approved today approved in every existing
   organisation; a new organisation starts with none.
   `GET /v1/portal/clients` gives each service's `approved_organisations`.
+- **The audit trail names the person.** Inviting someone, moving a person into
+  or out of a group and making a super admin now record the person as the
+  target (and the group in the detail), so the activity feed says who.
 
 ## [0.9.0] - 2026-12-01
 

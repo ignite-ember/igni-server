@@ -1,14 +1,16 @@
 """Portal group members: who is in which group, and moving people between groups."""
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 
 from app.api.base_v1.schema.portal.groups import (
     AddMemberRequest,
+    GroupMembershipAudit,
     OrgGroupMemberList,
     OrgGroupMembershipList,
     OrgGroupSummary,
 )
 from app.api.base_v1.schema.portal.user import PortalUser
+from app.middlewares.request_audit import RequestAudit
 from app.security.portal_auth import require_admin
 from app.services.portal.group_members_service import GroupMembersService
 from app.services.portal.group_refusals import GroupRefusals
@@ -50,6 +52,7 @@ async def list_group_members(
 async def add_group_member(
     group_id: str,
     body: AddMemberRequest,
+    request: Request,
     current_user: PortalUser = Depends(require_admin),
 ) -> OrgGroupMemberList:
     """Put an org member in this group, moving them out of their current one. Admin-only.
@@ -57,6 +60,9 @@ async def add_group_member(
     A person is in exactly one group, so this is the only way into one:
     there is no separate "move".
     """
+    audit = RequestAudit.of(request)
+    audit.set_target(target_type='user', target_id=body.user_id)
+    audit.add_detail(GroupMembershipAudit(person=body.user_id, group_id=group_id))
     members = GroupMembersService()
     with GroupRefusals():
         await members.add_member(
@@ -73,6 +79,7 @@ async def add_group_member(
 async def remove_group_member(
     group_id: str,
     user_id: str,
+    request: Request,
     current_user: PortalUser = Depends(require_admin),
 ) -> None:
     """Take a person out of this group, back into the Default one. Admin-only.
@@ -80,6 +87,7 @@ async def remove_group_member(
     409 on the Default group itself: nobody leaves it except by being
     put in another group.
     """
+    RequestAudit.of(request).add_detail(GroupMembershipAudit(person=user_id, group_id=group_id))
     with GroupRefusals():
         await GroupMembersService().remove_member(
             org_id=current_user.org_id, group_id=group_id, user_id=user_id, by_user_id=current_user.user_id

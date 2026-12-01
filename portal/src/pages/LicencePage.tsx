@@ -1,59 +1,40 @@
 /**
- * The deployment's licence: whose it is, where each paid module stands,
- * and installing a new one.
+ * The Licence tab of Extensions: whose licence this is, and installing a
+ * new one. Where each paid extension stands is the licence chip on its
+ * card under Installed or Available.
  *
  * Ignite Ember protects its paid modules with a signed licence file, a
  * contract and traceability, not DRM. igni server does not enforce the
- * licence — each module verifies the same file itself — so this page
+ * licence — each module verifies the same file itself — so this tab
  * reports and installs; it decides nothing (docs/licence-file.md).
  *
- * ## Super admins only, and so is the nav entry
+ * `GET` and `PUT /portal/licence` are `require_super_admin`, as is the
+ * Extensions page around it.
  *
- * `GET` and `PUT /portal/licence` are `require_super_admin`. The entry
- * sits in the sidebar's Deployment group with Organisations and Super
- * admins, shown only to a super admin, for the reason the Compliance
- * entry is hidden from a member: a link that 403s is the flaw F103 found.
- *
- * ## Installing
- *
- * Choose the `.json` file Ignite Ember sent, or paste it. Choosing a file
- * puts its contents in the box, so what is about to be sent is on the
- * screen. igni server verifies it against the keys built into this
- * release before writing anything, and the two refusals are shown in
- * words an admin can act on: a `422` says why the file is not a licence
- * this release accepts, and a `409` says the file is good but the licence
- * is a mounted Secret, which is where it has to go instead.
+ * Installing: choose the `.json` file Ignite Ember sent, or paste it. igni
+ * server verifies it against the keys built into this release before
+ * writing anything, and the two refusals are shown in words an admin can
+ * act on: a `422` says why the file is not a licence this release accepts,
+ * and a `409` says the file is good but the licence is a mounted Secret,
+ * which is where it has to go instead.
  */
 
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Banner, Button, FormControl, Heading, Label, PageHeader, Stack, Text, Textarea } from '@primer/react'
-import { Blankslate, DataTable, Table } from '@primer/react/experimental'
-import { LawIcon } from '@primer/octicons-react'
+
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
-import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import type { LicenceKind, LicenceModuleStatus, LicenceOverview, LicenceState, LicensedModule, UserMe } from '../types'
-import './LicencePage.css'
-
-const MODULE_NAMES: Record<LicensedModule, string> = {
-  codeindex: 'CodeIndex',
-  artifacts: 'Artifacts',
-  fleet: 'Fleet',
-  factory: 'Factory',
-  autopilot: 'Autopilot',
-}
+import { licenceDay } from '../components/extensions/modules'
+import type { LicenceKind, LicenceOverview } from '../types'
+import { Banner } from '../ui/Banner'
+import { Button } from '../ui/Button'
+import { DetailSection } from '../ui/DetailSection'
+import { DropZone } from '../ui/DropZone'
+import { Textarea } from '../ui/inputs'
 
 const KIND_NAMES: Record<LicenceKind, string> = {
   commercial: 'Commercial',
   evaluation: 'Evaluation',
-}
-
-const STATES: Record<LicenceState, { label: string; variant: 'success' | 'attention' | 'severe' | 'secondary' }> = {
-  valid: { label: 'Valid', variant: 'success' },
-  grace: { label: 'Grace period', variant: 'attention' },
-  read_only: { label: 'Read-only', variant: 'severe' },
-  unlicensed: { label: 'Not licensed', variant: 'secondary' },
 }
 
 /**
@@ -66,15 +47,6 @@ const WHAT_TO_DO: Record<string, string> = {
     'It was signed with a key this release does not know: a licence for another release, or a test licence. Ask Ignite Ember for a licence for this release.',
   invalid_signature:
     'It has been changed since Ignite Ember signed it, even by a character. Install the file exactly as it was sent.',
-}
-
-/**
- * The day a licence date falls on. In UTC, because the licence's dates
- * are UTC midnights: read in a time zone west of Greenwich, 29 October
- * would show as the 28th.
- */
-function day(value: string | null): string {
-  return value ? new Date(value).toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' }) : '—'
 }
 
 interface Refusal {
@@ -108,29 +80,27 @@ function refusalOfInstall(error: unknown): Refusal {
 function Licensee({ overview }: { overview: LicenceOverview }) {
   if (!overview.installed) {
     return (
-      <Text as="p" className="licence-hint">
-        No licence is installed. The free base needs none; each paid module needs one. Install the file Ignite Ember
-        sent below.
-      </Text>
+      <p className="help-line">
+        No licence is installed. The free base needs none; each paid extension needs one. Install the file Ignite Ember sent
+        below.
+      </p>
     )
   }
   if (overview.licence_id === null) {
-    // A file is there, and it does not verify: the modules treat it as no licence at all.
+    // A file is there, and it does not verify: the extensions treat it as no licence at all.
     const first = overview.modules.find((status) => status.message)
     return (
-      <Banner
-        variant="critical"
-        title="The installed file is not a valid licence"
-        description={`${first?.message ?? 'It could not be verified.'} Install the file exactly as Ignite Ember sent it.`}
-      />
+      <Banner title="The installed file is not a valid licence">
+        {`${first?.message ?? 'It could not be verified.'} Install the file exactly as Ignite Ember sent it.`}
+      </Banner>
     )
   }
   return (
-    <dl className="licence-facts" aria-label="Installed licence">
+    <dl className="facts" aria-label="Installed licence">
       <dt>Licensed to</dt>
       <dd>{overview.customer}</dd>
       <dt>Licence ID</dt>
-      <dd className="licence-mono">{overview.licence_id}</dd>
+      <dd className="mono">{overview.licence_id}</dd>
       {overview.kind && (
         <>
           <dt>Kind</dt>
@@ -140,43 +110,20 @@ function Licensee({ overview }: { overview: LicenceOverview }) {
       {overview.issued && (
         <>
           <dt>Issued</dt>
-          <dd>{day(overview.issued)}</dd>
+          <dd>{licenceDay(overview.issued)}</dd>
         </>
       )}
       <dt>File</dt>
-      <dd className="licence-mono">{overview.path}</dd>
+      <dd className="mono">{overview.path}</dd>
     </dl>
   )
 }
 
-function Modules({ modules }: { modules: LicenceModuleStatus[] }) {
-  return (
-    <Table.Container>
-      <Table.Title id="licence-modules">Paid modules</Table.Title>
-      <DataTable
-        aria-labelledby="licence-modules"
-        data={modules.map((status) => ({ id: status.module, ...status }))}
-        columns={[
-          { header: 'Module', field: 'module', rowHeader: true, renderCell: (row) => MODULE_NAMES[row.module] },
-          {
-            header: 'State',
-            field: 'state',
-            renderCell: (row) => <Label variant={STATES[row.state].variant}>{STATES[row.state].label}</Label>,
-          },
-          { header: 'Expires', field: 'expires', renderCell: (row) => day(row.expires) },
-          {
-            header: 'Users',
-            field: 'users',
-            // The Factory is not sold by the person, so a licensed one has no band.
-            renderCell: (row) => (row.users !== null ? row.users : row.state === 'unlicensed' ? '—' : 'Not banded'),
-          },
-          { header: 'Message', field: 'message', renderCell: (row) => row.message ?? '' },
-        ]}
-      />
-    </Table.Container>
-  )
-}
-
+/**
+ * Installing: drop or choose the file Ignite Ember sent and it installs at
+ * once; or paste its contents. igni server verifies it against the keys
+ * built into this release before writing anything.
+ */
 function Install() {
   const queryClient = useQueryClient()
   const [text, setText] = useState('')
@@ -188,19 +135,19 @@ function Install() {
     onSuccess: (overview) => {
       queryClient.setQueryData(['licence'], overview)
       // The banner and the licensee line everybody sees.
-      queryClient.invalidateQueries({ queryKey: ['licence-notice'] })
+      void queryClient.invalidateQueries({ queryKey: ['licence-notice'] })
       setText('')
       setInstalled(overview)
     },
     onError: (error) => setProblem(refusalOfInstall(error)),
   })
 
-  const submit = () => {
+  const send = (raw: string) => {
     setProblem(null)
     setInstalled(null)
     let envelope: unknown
     try {
-      envelope = JSON.parse(text)
+      envelope = JSON.parse(raw)
     } catch {
       setProblem({
         title: 'Not installed',
@@ -212,124 +159,72 @@ function Install() {
   }
 
   return (
-    <form
-      aria-label="Install a licence"
-      onSubmit={(e) => {
-        e.preventDefault()
-        submit()
-      }}
+    <DetailSection
+      title="Install a licence"
+      description="To renew, install the new file. It is checked before anything is written, and extensions pick it up within a minute; nothing restarts."
     >
-      <Stack gap="normal">
-        <Heading as="h2" variant="small">
-          Install a licence
-        </Heading>
-        <Text as="p" className="licence-hint">
-          Renewing is installing the new file. It is verified before anything is written, and each module picks it up
-          within a minute; nothing restarts.
-        </Text>
-
-        {problem && <Banner variant="critical" title={problem.title} description={problem.message} />}
+      <div className="form-stack">
+        {problem && <Banner title={problem.title}>{problem.message}</Banner>}
         {installed && (
-          <Banner
-            variant="success"
-            title="Installed"
-            description={`Licence ${installed.licence_id} for ${installed.customer} is installed.`}
-          />
+          <p className="help-line" role="status">
+            Licence {installed.licence_id} for {installed.customer} is installed.
+          </p>
         )}
-
-        {/* A native file input: FormControl labels it through the shared id. */}
-        <FormControl id="licence-file">
-          <FormControl.Label>Licence file</FormControl.Label>
-          <FormControl.Caption>The .json file Ignite Ember sent.</FormControl.Caption>
-          <input
-            id="licence-file"
-            type="file"
-            accept=".json,application/json"
-            onChange={(e) => {
-              const file = e.currentTarget.files?.[0]
-              if (!file) return
-              const reader = new FileReader()
-              reader.onload = () => setText(String(reader.result))
-              reader.onerror = () => setProblem({ title: 'Not read', message: 'Could not read that file.' })
-              reader.readAsText(file)
+        <DropZone
+          accept=".json,application/json"
+          label="Drop the licence file here, or choose it"
+          onFile={(file) => {
+            const reader = new FileReader()
+            reader.onload = () => send(String(reader.result))
+            reader.onerror = () => setProblem({ title: 'Not read', message: 'Could not read that file.' })
+            reader.readAsText(file)
+          }}
+        />
+        <details className="disclosure">
+          <summary>Paste the contents instead</summary>
+          <form
+            className="form-stack"
+            aria-label="Install a pasted licence"
+            onSubmit={(e) => {
+              e.preventDefault()
+              send(text)
             }}
-          />
-        </FormControl>
-
-        <FormControl>
-          <FormControl.Label>Or paste its contents</FormControl.Label>
-          <Textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            rows={6}
-            block
-            className="licence-paste"
-            placeholder='{"igni_licence": 1, "key_id": "…", "payload": "…", "signature": "…"}'
-          />
-        </FormControl>
-
-        <div>
-          <Button type="submit" variant="primary" disabled={!text.trim() || install.isPending}>
-            {install.isPending ? 'Installing…' : 'Install licence'}
-          </Button>
-        </div>
-      </Stack>
-    </form>
+          >
+            <Textarea
+              mono
+              aria-label="Licence contents"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              rows={6}
+            />
+            <div>
+              <Button type="submit" variant="primary" busy={install.isPending}>
+                Install licence
+              </Button>
+            </div>
+          </form>
+        </details>
+      </div>
+    </DetailSection>
   )
 }
 
-export function LicencePage() {
-  useDocumentTitle('Licence')
-
-  const me = useQuery({
-    queryKey: ['me'],
-    queryFn: () => client.get<UserMe>('/portal/me').then((r) => r.data),
-    staleTime: 5 * 60 * 1000,
-  })
+/** The Licence tab of Extensions: whose licence this is, and installing a new one. Each extension's licence state is on its card. */
+export function LicenceTab() {
   const overview = useQuery({
     queryKey: ['licence'],
     queryFn: () => client.get<LicenceOverview>('/portal/licence').then((r) => r.data),
-    enabled: me.data?.is_super_admin === true,
   })
 
-  if (me.data && me.data.is_super_admin !== true) {
-    return (
-      <Blankslate>
-        <Blankslate.Heading>Super admins only</Blankslate.Heading>
-        <Blankslate.Description>This page is for the people who own this igni install.</Blankslate.Description>
-      </Blankslate>
-    )
-  }
-
   return (
-    <Stack gap="spacious">
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <PageHeader.LeadingVisual>
-            <LawIcon />
-          </PageHeader.LeadingVisual>
-          <PageHeader.Title>Licence</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Description>
-          <Text>
-            The signed file that licenses the paid modules. Each module checks it itself; everybody signed in sees whose
-            it is.
-          </Text>
-        </PageHeader.Description>
-      </PageHeader>
-
-      {overview.isError && (
-        <Banner variant="critical" title="Could not load the licence" description={refusalOf(overview.error)} />
-      )}
-
+    <>
+      {overview.isError && <Banner title="Could not load the licence">{refusalOf(overview.error)}</Banner>}
       {overview.data && (
-        <Stack gap="normal">
+        <DetailSection title="Your licence">
           <Licensee overview={overview.data} />
-          <Modules modules={overview.data.modules} />
-        </Stack>
+        </DetailSection>
       )}
-
       <Install />
-    </Stack>
+    </>
   )
 }

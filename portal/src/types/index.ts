@@ -363,6 +363,27 @@ export interface LicenceOverview {
   modules: LicenceModuleStatus[]
 }
 
+/**
+ * One paid module's count against its band, as the module last reported it
+ * (`GET /portal/licence/seats`). A module that never reported is absent.
+ */
+export interface LicenceSeatReport {
+  module: LicensedModule
+  /** The people counted against the band in the licence's term. */
+  people: number
+  /** The band the module checks against; null: no band. */
+  band: number | null
+  over_band: boolean
+  grace_ends: string | null
+  term_start: string | null
+  client_id: string
+  reported_at: string
+}
+
+export interface LicenceSeatsResponse {
+  modules: LicenceSeatReport[]
+}
+
 // ─── Registered clients ─────────────────────────────────────────────
 
 /** `platform`: Fleet's gateway and node agents, approved by a super admin like a service. */
@@ -1109,6 +1130,40 @@ export interface Erasure {
   discarded_at: string | null
 }
 
+/** A removed member's data on its way out (`GET /portal/orgs/{id}/exports`). */
+export interface ProducerExport {
+  export_id: string
+  org_id: string
+  producer: ProducerRef
+  incarnation: string
+  state: 'requested' | 'handed_out' | 'ready' | 'failed'
+  requested_by_user_id: string
+  requested_at: string
+  handed_out_at: string | null
+  finished_at: string | null
+  size: number | null
+  error: string | null
+  expires_at: string | null
+}
+
+/** The server's caps on app spaces (`GET /portal/space-caps`); null is none. */
+export interface PlatformSpaceCaps {
+  max_spaces_per_app: number | null
+  max_spaces_per_org: number | null
+  updated_at: string | null
+}
+
+/** The organisation's app spaces against its own limit and the server's (`GET /portal/orgs/{id}/space-quota`). */
+export interface OrgSpaceQuota {
+  org_id: string
+  max_spaces_per_app: number | null
+  max_spaces: number | null
+  caps: PlatformSpaceCaps
+  /** How many spaces the organisation has now. */
+  spaces: number
+  updated_at: string | null
+}
+
 export interface ErasureList {
   org_id: string
   erasures: Erasure[]
@@ -1190,4 +1245,38 @@ export interface ErasureResult {
   email: string
   events_redacted: number
   logins_included: number
+}
+
+// ─── Home insights ──────────────────────────────────────────────────
+
+/** Tokens and requests for one model over the window (`GET /portal/usage/models`). */
+export interface ModelUsage {
+  model: string
+  input_tokens: number
+  output_tokens: number
+  total_tokens: number
+  request_count: number
+}
+
+export interface ModelUsageResponse {
+  days: number
+  scope: 'personal' | 'team'
+  /** Busiest first. */
+  models: ModelUsage[]
+}
+
+/** An organisation's cloud time this month against its allowance (`GET /portal/orgs/{id}/awake-time`). */
+export interface OrgAwakeTime {
+  org_id: string
+  /** `YYYY-MM`, UTC. */
+  month: string
+  used_vm_seconds: number
+  /** Null: no allowance set, unlimited. */
+  allowance_vm_seconds: number | null
+  /** Always false: the allowance is reported against, never enforced. */
+  enforced: boolean
+  /** The current UTC day's part; 0 for a past month. Absent on servers before it. */
+  today_vm_seconds?: number
+  /** The last report that added to this month; null: nothing reported yet. */
+  reported_at: string | null
 }

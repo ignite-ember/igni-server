@@ -125,22 +125,21 @@ test.describe('where igni runs for a group', () => {
     const groupId: string = (await created.json()).id
     try {
       await page.goto(`/groups/${groupId}`)
-      const card = page.locator('.settings-card', { hasText: 'Where igni runs for this group' })
+      const card = page.getByRole('region', { name: 'Where igni runs' })
 
       // New groups keep today's behaviour.
-      await card.getByRole('button', { name: 'This computer and the cloud' }).click()
+      await expect(card.getByRole('radio', { name: 'This computer and the cloud' })).toBeChecked()
       await clickAndAwait(
         page,
-        page.getByRole('menuitemradio', { name: /^Cloud only/ }),
+        card.getByRole('radio', { name: 'Cloud only' }),
         'PATCH',
         /\/v1\/portal\/groups\/[^/]+$/,
       )
       await page.reload()
-      await expect(card.getByRole('button', { name: 'Cloud only' })).toBeVisible({ timeout: 10_000 })
+      await expect(card.getByRole('radio', { name: 'Cloud only' })).toBeChecked({ timeout: 10_000 })
 
       // To computers only, through the warning; read back from the server.
-      await card.getByRole('button', { name: 'Cloud only' }).click()
-      await page.getByRole('menuitemradio', { name: /^This computer only/ }).click()
+      await card.getByRole('radio', { name: 'This computer only' }).click()
       await clickAndAwait(
         page,
         page.getByRole('alertdialog').getByRole('button', { name: 'Switch off the cloud' }),
@@ -148,7 +147,7 @@ test.describe('where igni runs for a group', () => {
         /\/v1\/portal\/groups\/[^/]+$/,
       )
       await page.reload()
-      await expect(card.getByRole('button', { name: 'This computer only' })).toBeVisible({ timeout: 10_000 })
+      await expect(card.getByRole('radio', { name: 'This computer only' })).toBeChecked({ timeout: 10_000 })
       const stored = await (await page.request.get(`/v1/portal/groups/${groupId}`)).json()
       expect(stored.mode).toBe('local')
     } finally {
@@ -170,15 +169,22 @@ test.describe('settings', () => {
     const original = (await field.inputValue()).replace(new RegExp(`( ${MARK})+$`), '').trim()
     const changed = `${original} ${MARK}`
 
+    // The name saves itself on Enter (or on leaving the field); there is no Save button.
     await field.fill(changed)
-    await clickAndAwait(page, page.getByRole('button', { name: /Save changes/i }), 'PATCH', /\/v1\/portal\/me$/)
+    await Promise.all([
+      page.waitForResponse((r) => r.request().method() === 'PATCH' && /\/v1\/portal\/me$/.test(r.url())),
+      field.press('Enter'),
+    ])
 
     await page.reload()
     await expect(page.getByLabel(/Full name/i).first()).toHaveValue(changed, { timeout: 10_000 })
 
     // Put it back.
     await page.getByLabel(/Full name/i).first().fill(original)
-    await clickAndAwait(page, page.getByRole('button', { name: /Save changes/i }), 'PATCH', /\/v1\/portal\/me$/)
+    await Promise.all([
+      page.waitForResponse((r) => r.request().method() === 'PATCH' && /\/v1\/portal\/me$/.test(r.url())),
+      page.getByLabel(/Full name/i).first().press('Enter'),
+    ])
     await page.reload()
     // Asserted, not assumed: an unverified cleanup is how the leak
     // above survived several runs unnoticed.
@@ -200,14 +206,14 @@ test.describe('navigation', () => {
     await page.goto('/dashboard')
     await page.waitForLoadState('networkidle')
 
-    const hrefs = await page.locator('.sidebar-root a').evaluateAll((els) =>
+    const hrefs = await page.locator('.sidebar a').evaluateAll((els) =>
       els.map((el) => el.getAttribute('href')),
     )
     expect(hrefs.length, 'no sidebar anchors found').toBeGreaterThan(4)
     expect(hrefs.filter((h) => !h), 'sidebar entries with no href').toEqual([])
 
     const before = context.pages().length
-    await page.locator('.sidebar-root a', { hasText: 'Team' }).first()
+    await page.locator('.sidebar a', { hasText: 'Team' }).first()
       // Cmd on macOS, Ctrl elsewhere: on Linux, Meta-click is not
       // "open in a new tab", and CI runs on Linux.
       .click({ modifiers: ['ControlOrMeta'] })
@@ -222,11 +228,10 @@ test.describe('navigation', () => {
     // The cheapest question nobody asks: does each nav item go
     // somewhere that is not a blank screen or an error boundary?
     await page.goto('/dashboard')
-    // Every internal link in the sidebar root. Not `nav a` — the
-    // sidebar is a `div.sidebar-root`, and scoping to `<nav>` found
-    // nothing at all, which the first version reported as a failure of
-    // the app rather than of the selector.
-    const links = await page.locator('.sidebar-root a[href^="/"]').evaluateAll((els) =>
+    // Every internal link in the sidebar (`aside.sidebar`): the org
+    // switcher and account menu sit outside its `<nav>`, so scope to the
+    // whole aside rather than the nav.
+    const links = await page.locator('.sidebar a[href^="/"]').evaluateAll((els) =>
       Array.from(new Set(els.map((el) => el.getAttribute('href') ?? ''))).filter(Boolean),
     )
     expect(links.length, 'no sidebar links found').toBeGreaterThan(4)
@@ -302,9 +307,11 @@ test.describe('VM profile requests', () => {
       const before = await (await page.request.get(`/v1/apps/${appId}/vm-profile`, { headers: app })).json()
       expect(before.packages.npm).toEqual([])
 
-      await page.goto('/vm-profiles')
+      await page.goto('/cloud-workspaces?tab=profiles')
       await expect(page.getByLabel(`Setup script of App ${name}`)).toHaveText('true')
-      await clickAndAwait(page, page.getByRole('button', { name: `Approve App ${name}` }), 'POST', /\/vm-profile-requests\/[^/]+\/approve$/)
+      // Approving asks first, saying what runs with admin rights.
+      await page.getByRole('button', { name: `Approve App ${name}` }).click()
+      await clickAndAwait(page, page.getByRole('alertdialog').getByRole('button', { name: 'Approve' }), 'POST', /\/vm-profile-requests\/[^/]+\/approve$/)
 
       await page.reload()
       await expect(page.getByText(new RegExp(`Approved: .*App ${name}`))).toBeVisible({ timeout: 10_000 })

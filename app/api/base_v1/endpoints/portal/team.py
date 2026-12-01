@@ -8,6 +8,7 @@ from app.api.base_v1.schema.portal.team import (
     CreatedAccountResponse,
     InvitedMemberResponse,
     InviteMemberRequest,
+    MemberInvited,
     PasswordResetResponse,
     RoleChangeRequest,
     RoleChangeResponse,
@@ -51,6 +52,7 @@ async def list_team_members(
 async def invite_member(
     body: InviteMemberRequest,
     bg: BackgroundTasks,
+    request: Request,
     current_user: PortalUser = Depends(require_admin),
 ) -> InvitedMemberResponse:
     """Create a new org member with status 'invited'. Admin-only.
@@ -64,6 +66,9 @@ async def invite_member(
         role=body.role,
         current_user=current_user,
     )
+    audit = RequestAudit.of(request)
+    audit.set_target(target_type='user', target_id=result.user_id)
+    audit.add_detail(MemberInvited(person=result.user_id, role=result.role))
 
     emailed = _delivery.enabled
     if emailed:

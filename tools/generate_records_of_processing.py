@@ -170,10 +170,12 @@ ACTIVITIES: tuple[Activity, ...] = (
             'Attribute token and request counts to a person so an operator can '
             'see what the deployment is spending and on whose behalf. This is '
             'the data behind the dashboard and the per-member figures on the '
-            'team page.'
+            'team page. Beside it, counts that name nobody: the paid modules\' '
+            'reported number of people against their licence band, and the time '
+            'each organisation\'s cloud VMs spent awake per day.'
         ),
         subjects='Developers whose requests the deployment served.',
-        tables=('chat_usage',),
+        tables=('chat_usage', 'licence_seat_reports', 'org_awake_days', 'awake_report_intervals'),
         retention=('No automatic window. Rows persist for the life of the deployment unless the operator prunes them.'),
     ),
     Activity(

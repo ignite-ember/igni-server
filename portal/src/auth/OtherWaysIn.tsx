@@ -5,8 +5,8 @@
  * The sign-up page used to hardcode a Google button, which in an
  * air-gapped deployment (Google off, B39) was a dead end.
  */
-import { Button, Stack, Text } from '@primer/react'
-import { ShieldLockIcon } from '@primer/octicons-react'
+import { Button } from '../ui/Button'
+import { Icon } from '../ui/Icon'
 import type { AuthMethods } from './useAuthMethods'
 import { oauthStartUrl, ssoStartUrl, type OAuthProvider } from './providerStart'
 
@@ -14,7 +14,7 @@ import { oauthStartUrl, ssoStartUrl, type OAuthProvider } from './providerStart'
 
 function GoogleIcon() {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4" />
       <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
       <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18A11.96 11.96 0 0 0 1 12c0 1.93.46 3.77 1.18 5.07l3.66-2.98z" fill="#FBBC05" />
@@ -40,9 +40,7 @@ const PROVIDER_BUTTONS: Record<OAuthProvider, { label: string; icon: typeof Goog
  *   to them, which for the only provider an air-gapped deployment can
  *   reach means the feature was unreachable by design.
  *
- * The divider is inside this component on purpose: with no providers and
- * no SSO, "Or continue with" above nothing is worse than showing
- * nothing.
+ * With no providers and no SSO it renders nothing at all.
  */
 export function OtherWaysIn({
   methods,
@@ -64,28 +62,19 @@ export function OtherWaysIn({
 
   return (
     <>
-      <Stack direction="horizontal" align="center" gap="normal" className="login-divider-row">
-        <span className="login-divider-line" />
-        <Text size="small" className="login-divider-text">Or continue with</Text>
-        <span className="login-divider-line" />
-      </Stack>
-
-      <Stack gap="condensed">
-        {methods.sso.enabled && (
-          <Button block variant="primary" leadingVisual={ShieldLockIcon} onClick={() => { window.location.href = ssoStartUrl(methods, returnTo) }}>
-            {methods.sso.label}
+      {methods.sso.enabled && (
+        <Button block icon={<Icon name="lock" />} onClick={() => { window.location.href = ssoStartUrl(methods, returnTo) }}>
+          {methods.sso.label}
+        </Button>
+      )}
+      {providers.map((name) => {
+        const button = PROVIDER_BUTTONS[name]
+        return (
+          <Button key={name} block icon={<button.icon />} onClick={() => { window.location.href = oauthStartUrl(name, returnTo) }}>
+            {button.label}
           </Button>
-        )}
-
-        {providers.map((name) => {
-          const button = PROVIDER_BUTTONS[name]
-          return (
-            <Button key={name} block leadingVisual={button.icon} onClick={() => { window.location.href = oauthStartUrl(name, returnTo) }}>
-              {button.label}
-            </Button>
-          )
-        })}
-      </Stack>
+        )
+      })}
     </>
   )
 }

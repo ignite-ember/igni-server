@@ -1,5 +1,5 @@
 /**
- * The Compliance entry is admin-only.
+ * The Activity & compliance entry is admin-only.
  *
  * Every endpoint behind that page is `require_admin`, so a member who can
  * see the link gets a 403 for clicking something the portal offered — the
@@ -44,14 +44,14 @@ async function navText(): Promise<() => string> {
   return () => nav.textContent ?? ''
 }
 
-describe('the Compliance nav entry', () => {
+describe('the Activity & compliance nav entry', () => {
   test('an admin is offered it', async () => {
     server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('admin'))))
 
     renderWithProviders(<Sidebar />)
     const text = await navText()
 
-    await waitFor(() => expect(text()).toContain('Compliance'))
+    await waitFor(() => expect(text()).toContain('Activity & compliance'))
   })
 
   test('a member is not', async () => {
@@ -63,6 +63,6 @@ describe('the Compliance nav entry', () => {
     // Waits for something a member does see, so this cannot pass merely
     // because the nav has not populated yet.
     await waitFor(() => expect(text()).toContain('Team'))
-    expect(text()).not.toContain('Compliance')
+    expect(text()).not.toContain('compliance')
   })
 })

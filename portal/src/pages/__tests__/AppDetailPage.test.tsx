@@ -1,15 +1,18 @@
 /**
- * One app: its own extension switches and its VM profile.
+ * One app, in sections: its own extension switches and cloud workspace
+ * profile (saved as they change, with "Saved"), background access, keys, a
+ * legal hold and discarding it — each consequential one behind a confirm.
  */
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { AppDetailPage } from '../AppDetailPage'
 import { OVERVIEW } from '../../test/fixtures/vmProfiles'
+import { chooseOption, offered } from '../../test/chooseOption'
 
 const BOT = {
   app_id: 'app-1',
@@ -52,7 +55,7 @@ describe('AppDetailPage', () => {
     )
 
     page()
-    await userEvent.click(await screen.findByRole('button', { name: 'CodeIndex' }))
+    await userEvent.click(await screen.findByRole('switch', { name: 'CodeIndex' }))
 
     await expect.poll(() => switched).toEqual({ enabled: true })
   })
@@ -70,11 +73,12 @@ describe('AppDetailPage', () => {
     )
 
     page()
-    const select = await screen.findByRole('combobox', { name: /VM profile/ })
-    await screen.findByRole('option', { name: 'Browser' })
-    await userEvent.selectOptions(select, 'p-browser')
+    const select = await screen.findByRole('combobox', { name: 'Cloud workspace profile' })
+    await offered('Browser')
+    await chooseOption(select, 'p-browser')
 
     await expect.poll(() => assigned).toEqual({ profile_id: 'p-browser' })
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
   })
 
   test('enables the cloud for the app without showing its credential', async () => {
@@ -91,6 +95,11 @@ describe('AppDetailPage', () => {
 
     page()
     await userEvent.click(await screen.findByRole('button', { name: /Enable cloud/ }))
+    // Issuing again stops the old access, so it asks first and names the app.
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent("Review bot's cloud workspace gets new access of its own")
+    expect(issued).toBe(false)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Issue access' }))
 
     await expect.poll(() => issued).toBe(true)
     expect(await screen.findByText(/nobody sees it/)).toBeInTheDocument()
@@ -117,7 +126,7 @@ describe('AppDetailPage', () => {
 
     page()
     await userEvent.click(await screen.findByRole('button', { name: 'Discard app' }))
-    expect(await screen.findByText(/its VM can never be woken again/)).toBeInTheDocument()
+    expect(await screen.findByText(/its cloud workspace can never be woken again/)).toBeInTheDocument()
     expect(screen.getByText(/Its place under your licence is freed at once/)).toBeInTheDocument()
     expect(sent).toBeNull()
     await userEvent.click(screen.getAllByRole('button', { name: 'Discard app' }).at(-1)!)
@@ -144,7 +153,7 @@ describe('AppDetailPage', () => {
     await userEvent.click(screen.getAllByRole('button', { name: 'Discard app' }).at(-1)!)
 
     await expect.poll(() => sent).toEqual({ start_fresh: true })
-    expect(await screen.findByText('Fresh bot')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Fresh bot' })).toBeInTheDocument()
   })
 
   test('places a legal hold on the app and releases it', async () => {
@@ -178,6 +187,10 @@ describe('AppDetailPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Place legal hold' }))
     await expect.poll(() => placed).toEqual({ reason: 'Litigation' })
     await userEvent.click(await screen.findByRole('button', { name: 'Release legal hold' }))
+    expect(released).toBe(false)
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent("Review bot's data can be erased again")
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Release legal hold' }))
 
     await expect.poll(() => released).toBe(true)
   })
@@ -187,6 +200,54 @@ describe('AppDetailPage', () => {
 
     page()
 
-    expect(await screen.findByText('App not found')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'App not found' })).toBeInTheDocument()
+  })
+
+  test('replacing the key asks first, and a private key is refused before anything is sent', async () => {
+    let sent: unknown = null
+    common()
+    server.use(
+      http.get('/v1/portal/orgs/demo-org-001/legal-holds', () => HttpResponse.json({ holds: [], apps: [] })),
+      http.put('/v1/portal/apps/app-1/keys', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json(BOT)
+      }),
+    )
+    const user = userEvent.setup()
+    page()
+
+    const box = await screen.findByRole('textbox', { name: 'Replace keys' })
+    await user.click(box)
+    await user.paste('{"kty": "RSA", "d": "secret"}')
+    await user.click(screen.getByRole('button', { name: 'Replace keys' }))
+    expect(await screen.findByText(/private key/)).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+
+    await user.clear(box)
+    await user.click(box)
+    await user.paste('{"kty": "RSA", "n": "abc", "e": "AQAB"}')
+    await user.click(screen.getByRole('button', { name: 'Replace keys' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('Review bot stops getting tokens with its old key at once.')
+    expect(sent).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: 'Replace keys' }))
+    await expect.poll(() => sent).toEqual({ jwks: { keys: [{ kty: 'RSA', n: 'abc', e: 'AQAB' }] } })
+    expect(await screen.findByText(/The old key no longer gets tokens/)).toBeInTheDocument()
+  })
+
+  test("a refused change says why in the page's one error banner", async () => {
+    common()
+    server.use(
+      http.get('/v1/portal/orgs/demo-org-001/legal-holds', () => HttpResponse.json({ holds: [], apps: [] })),
+      http.put('/v1/portal/orgs/demo-org-001/apps/app-1/vm-profile', () => HttpResponse.json({ detail: 'That profile is gone.' }, { status: 409 })),
+    )
+    page()
+
+    await offered('Browser')
+    await chooseOption(screen.getByRole('combobox', { name: 'Cloud workspace profile' }), 'p-browser')
+
+    expect(await screen.findByText('Not changed')).toBeInTheDocument()
+    expect(screen.getByText('That profile is gone.')).toBeInTheDocument()
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument()
   })
 })

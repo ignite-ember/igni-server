@@ -120,9 +120,11 @@ class CloudOrg:
         assert response.status_code == 201, response.text
         return str(response.json()['id'])
 
-    async def person(self, email: str, group_id: str | None = None) -> tuple[str, dict[str, str]]:
+    async def person(
+        self, email: str, group_id: str | None = None, full_name: str = 'Test User'
+    ) -> tuple[str, dict[str, str]]:
         async with shared_plane() as db:
-            user = await create_user(db, email=email)
+            user = await create_user(db, email=email, full_name=full_name)
             user_id = str(user.user_id)
             await add_member(db, self.org_id, user_id)
         if group_id is not None:

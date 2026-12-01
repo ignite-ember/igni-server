@@ -58,11 +58,13 @@ function serveMe(organizations: OrgSummary[], orgId: string | null = null) {
 
 beforeEach(() => {
   localStorage.clear()
+  sessionStorage.clear()
   localStorage.setItem('igni_token', 'a-token')
 })
 
 afterEach(() => {
   localStorage.clear()
+  sessionStorage.clear()
 })
 
 describe('OrgProvider', () => {
@@ -127,6 +129,19 @@ describe('OrgProvider', () => {
     await act(() => queryClient.refetchQueries({ queryKey: ['me'] }))
 
     expect(result.current.activeOrgId).toBe('org-b')
+  })
+
+  test('a reload in the same session keeps the chosen org over /me\'s org_id', async () => {
+    serveMe([ORG_A, ORG_B], 'org-a')
+    const first = makeWrapper()
+    const { result, unmount } = renderHook(() => useOrg(), { wrapper: first.wrapper })
+    await waitFor(() => expect(result.current.activeOrg?.id).toBe('org-a'))
+    act(() => result.current.switchOrg('org-b'))
+    unmount()
+
+    const reloaded = renderHook(() => useOrg(), { wrapper: makeWrapper().wrapper })
+    await waitFor(() => expect(reloaded.result.current.activeOrg?.id).toBe('org-b'))
+    expect(localStorage.getItem('igni_active_org')).toBe('org-b')
   })
 
   test('switchOrg persists the new selection', async () => {

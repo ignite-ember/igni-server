@@ -14,7 +14,7 @@ by account id when unmaking one, because that is what the list shows.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, EmailStr
 
 from app.api.base_v1.schema.portal.user import PortalAccount
@@ -23,6 +23,7 @@ from app.db.sql.org_domains import OrgDomainDB
 from app.db.sql.schemas.account_errors import LastSuperAdmin
 from app.db.sql.super_admins import SuperAdminDB
 from app.db.sql.user import UserDB
+from app.middlewares.request_audit import RequestAudit
 from app.security.super_admin import require_super_admin
 
 router = APIRouter()
@@ -51,6 +52,7 @@ async def list_super_admins(_account: PortalAccount = Depends(require_super_admi
 @router.post('/super-admins', response_model=SuperAdmin, status_code=status.HTTP_200_OK)
 async def make_super_admin(
     body: MakeSuperAdmin,
+    request: Request,
     _account: PortalAccount = Depends(require_super_admin),
 ) -> SuperAdmin:
     """Make an existing account a super admin. Idempotent.
@@ -73,6 +75,7 @@ async def make_super_admin(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="That account isn't on any organisation's domain, so it can't be a super admin.",
         )
+    RequestAudit.of(request).set_target(target_type='user', target_id=str(found.user_id))
     made = await SuperAdminDB().set_super_admin(str(found.user_id), super_admin=True)
     if made is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='No such account.')

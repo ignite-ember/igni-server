@@ -1,5 +1,5 @@
 /**
- * The licence page: whose licence it is and where each module stands,
+ * The Licence tab of Extensions: whose licence it is,
  * installing one from a file or a paste, and the server's two refusals —
  * not a licence this release accepts (422), and valid but a mounted
  * Secret (409) — shown so an admin knows what to do next.
@@ -7,11 +7,12 @@
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { NO_LICENCE } from '../../test/handlers'
-import { LicencePage } from '../LicencePage'
+import { LicenceTab as LicencePage } from '../LicencePage'
+import { ServicesPage } from '../ServicesPage'
 
 const ME = {
   user_id: 'boss',
@@ -62,8 +63,8 @@ function day(value: string) {
   return new Date(value).toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' })
 }
 
-describe('LicencePage', () => {
-  test('says whose licence it is, and where each module stands', async () => {
+describe('Extensions › Licence', () => {
+  test('says whose licence it is', async () => {
     serve()
 
     renderWithProviders(<LicencePage />)
@@ -74,18 +75,8 @@ describe('LicencePage', () => {
     expect(within(licence).getByText('Commercial')).toBeInTheDocument()
     expect(within(licence).getByText(day('2026-10-29T00:00:00Z'))).toBeInTheDocument()
 
-    const table = screen.getByRole('table', { name: 'Paid modules' })
-    const rows = within(table).getAllByRole('row').slice(1)
-    expect(rows).toHaveLength(5)
-    const codeindex = within(table).getByRole('rowheader', { name: 'CodeIndex' }).closest('tr')!
-    expect(within(codeindex).getByText('Valid')).toBeInTheDocument()
-    expect(within(codeindex).getByText(day(EXPIRES))).toBeInTheDocument()
-    expect(within(codeindex).getByText('100')).toBeInTheDocument()
-    const artifacts = within(table).getByRole('rowheader', { name: 'Artifacts' }).closest('tr')!
-    expect(within(artifacts).getByText('Grace period')).toBeInTheDocument()
-    expect(within(artifacts).getByText(GRACE)).toBeInTheDocument()
-    const fleet = within(table).getByRole('rowheader', { name: 'Fleet' }).closest('tr')!
-    expect(within(fleet).getByText('Not licensed')).toBeInTheDocument()
+    // Each extension's licence state is the chip on its card under Installed / Available, not repeated here.
+    expect(screen.queryByRole('list', { name: 'Paid extensions' })).not.toBeInTheDocument()
   })
 
   test('says so when no licence is installed', async () => {
@@ -127,7 +118,8 @@ describe('LicencePage', () => {
 
     renderWithProviders(<LicencePage />)
     await screen.findByText(/The free base needs none/)
-    await userEvent.click(screen.getByRole('textbox', { name: 'Or paste its contents' }))
+    await userEvent.click(screen.getByText('Paste the contents instead'))
+    await userEvent.click(screen.getByRole('textbox', { name: 'Licence contents' }))
     await userEvent.paste(JSON.stringify(ENVELOPE, null, 2))
     await userEvent.click(screen.getByRole('button', { name: 'Install licence' }))
 
@@ -150,14 +142,12 @@ describe('LicencePage', () => {
     renderWithProviders(<LicencePage />)
     await screen.findByText(/The free base needs none/)
     const file = new File([JSON.stringify(ENVELOPE)], 'example-bank.licence.json', { type: 'application/json' })
-    await userEvent.upload(screen.getByLabelText('Licence file'), file)
-    // What is about to be sent is on the screen.
-    await waitFor(() =>
-      expect(screen.getByRole('textbox', { name: 'Or paste its contents' })).toHaveValue(JSON.stringify(ENVELOPE)),
-    )
-    await userEvent.click(screen.getByRole('button', { name: 'Install licence' }))
+    expect(screen.getByRole('button', { name: 'Drop the licence file here, or choose it' })).toBeInTheDocument()
+    // Choosing (or dropping) the file installs it at once.
+    await userEvent.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, file)
 
     await expect.poll(() => sent).toEqual(ENVELOPE)
+    expect(await screen.findByText('Licence IE-2026-0042 for Example Bank N.V. is installed.')).toBeInTheDocument()
   })
 
   test('shows why a file was refused, and what to do about it', async () => {
@@ -178,7 +168,8 @@ describe('LicencePage', () => {
 
     renderWithProviders(<LicencePage />)
     await screen.findByText(/The free base needs none/)
-    await userEvent.click(screen.getByRole('textbox', { name: 'Or paste its contents' }))
+    await userEvent.click(screen.getByText('Paste the contents instead'))
+    await userEvent.click(screen.getByRole('textbox', { name: 'Licence contents' }))
     await userEvent.paste(JSON.stringify(ENVELOPE))
     await userEvent.click(screen.getByRole('button', { name: 'Install licence' }))
 
@@ -201,7 +192,8 @@ describe('LicencePage', () => {
 
     renderWithProviders(<LicencePage />)
     await screen.findByText(/The free base needs none/)
-    await userEvent.click(screen.getByRole('textbox', { name: 'Or paste its contents' }))
+    await userEvent.click(screen.getByText('Paste the contents instead'))
+    await userEvent.click(screen.getByRole('textbox', { name: 'Licence contents' }))
     await userEvent.paste(JSON.stringify(ENVELOPE))
     await userEvent.click(screen.getByRole('button', { name: 'Install licence' }))
 
@@ -221,7 +213,8 @@ describe('LicencePage', () => {
 
     renderWithProviders(<LicencePage />)
     await screen.findByText(/The free base needs none/)
-    await userEvent.click(screen.getByRole('textbox', { name: 'Or paste its contents' }))
+    await userEvent.click(screen.getByText('Paste the contents instead'))
+    await userEvent.click(screen.getByRole('textbox', { name: 'Licence contents' }))
     await userEvent.paste('"igni_licence": 1, "key_id"')
     await userEvent.click(screen.getByRole('button', { name: 'Install licence' }))
 
@@ -229,10 +222,10 @@ describe('LicencePage', () => {
     expect(asked).toBe(false)
   })
 
-  test('is not for anybody else', async () => {
+  test('is a tab of Extensions, and not for anybody but a super admin', async () => {
     server.use(http.get('/v1/portal/me', () => HttpResponse.json({ ...ME, is_super_admin: false })))
 
-    renderWithProviders(<LicencePage />)
+    renderWithProviders(<ServicesPage />, { route: '/services?tab=licence' })
 
     expect(await screen.findByText('Super admins only')).toBeInTheDocument()
   })

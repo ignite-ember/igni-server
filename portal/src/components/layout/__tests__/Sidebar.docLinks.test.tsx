@@ -19,12 +19,12 @@
  */
 
 import { screen } from '@testing-library/react'
-import { BookIcon } from '@primer/octicons-react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
 import { renderWithProviders } from '../../../test/render'
 import { Sidebar } from '../Sidebar'
-import { DOCS_URL, resourceItems } from '../sidebarResources'
+import { DOCS_URL, DOWNLOAD_URL, resourceItems } from '../sidebarResources'
 
 const PUBLISHED_SLUGS = [
   'installing-igni',
@@ -53,10 +53,17 @@ const articleLinks = resourceItems
   .map((item) => item.href)
   .filter((href) => href.startsWith(`${DOCS_URL}/`))
 
+describe('installing the desktop app', () => {
+  it('is one address, igni.sh/download, offered in the help menu', () => {
+    expect(DOWNLOAD_URL).toBe('https://igni.sh/download')
+    expect(resourceItems.find((i) => i.label === 'Install the desktop app')?.href).toBe(DOWNLOAD_URL)
+  })
+})
+
 describe('the sidebar resource links', () => {
   it('point at the published documentation', () => {
     expect(DOCS_URL).toBe('https://igni.sh/docs')
-    for (const item of resourceItems) {
+    for (const item of resourceItems.filter((i) => i.href !== DOWNLOAD_URL)) {
       expect(item.href === DOCS_URL || item.href.startsWith(`${DOCS_URL}/`), item.href).toBe(true)
     }
   })
@@ -74,19 +81,20 @@ describe('the sidebar resource links', () => {
 
   it('points the index entry at the documentation root', () => {
     expect(resourceItems[0].href).toBe(DOCS_URL)
-    expect(resourceItems[0].icon).toBe(BookIcon)
+    expect(resourceItems[0].icon).toBe('book')
   })
 
-  it('the real sidebar renders them as links out, not router paths', async () => {
+  it('the account menu renders them as links out, not router paths', async () => {
     // The portal has no `/docs` route any more — a router `Link` to
     // `/docs` would land on the catch-all and bounce to `/dashboard`.
     renderWithProviders(<Sidebar />)
+    await userEvent.click(await screen.findByRole('button', { name: /Account menu/ }))
 
     for (const item of resourceItems) {
-      expect(await screen.findByRole('link', { name: item.label })).toHaveAttribute(
-        'href',
-        item.href,
-      )
+      const link = await screen.findByRole('menuitem', { name: item.label })
+      expect(link).toHaveAttribute('href', item.href)
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+      expect(link).toHaveAttribute('target', '_blank')
     }
   })
 })

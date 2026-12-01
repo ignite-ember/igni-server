@@ -38,15 +38,36 @@ describe('LoginPage', () => {
     expect(screen.getByLabelText(/Password/i)).toBeInTheDocument()
   })
 
-  test('Sign in button disabled until both fields are typed', async () => {
+  test('Sign in is never disabled; what is missing is said on submit, and nothing is sent', async () => {
+    let posts = 0
+    server.use(
+      http.post('/v1/sign-in', () => {
+        posts += 1
+        return HttpResponse.json({ access_token: 't' })
+      }),
+    )
     renderLogin()
     const btn = await screen.findByRole('button', { name: /^Sign in$/i })
-    expect(btn).toBeDisabled()
+    expect(btn).toBeEnabled()
+
+    await userEvent.click(btn)
+    expect(await screen.findByText('Enter your email')).toBeInTheDocument()
+    expect(screen.getByText('Enter your password')).toBeInTheDocument()
 
     await userEvent.type(screen.getByLabelText(/Email address/i), 'a@b.com')
-    expect(btn).toBeDisabled()
-    await userEvent.type(screen.getByLabelText(/Password/i), 'pw')
-    expect(btn).toBeEnabled()
+    expect(screen.queryByText('Enter your email')).not.toBeInTheDocument()
+    await userEvent.click(btn)
+    expect(screen.queryByText('Enter your email')).not.toBeInTheDocument()
+    expect(screen.getByText('Enter your password')).toBeInTheDocument()
+    expect(posts).toBe(0)
+  })
+
+  test('Forgot password sits in the password label row; Create an account in the footer', async () => {
+    renderLogin()
+    expect(await screen.findByRole('link', { name: /Forgot password/i })).toHaveAttribute('href', '/reset-password')
+    expect(screen.getByRole('link', { name: /Create an account/i })).toHaveAttribute('href', '/signup')
+    expect(screen.getByText(/New to igni\?/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Email me a sign-in code' })).toBeInTheDocument()
   })
 
   test('successful sign-in stores token and navigates to /dashboard', async () => {
@@ -110,7 +131,7 @@ describe('LoginPage', () => {
     )
 
     renderLogin()
-    await userEvent.click(screen.getByRole('button', { name: /Sign in with email code instead/i }))
+    await userEvent.click(screen.getByRole('button', { name: /Email me a sign-in code/i }))
     await userEvent.type(screen.getByLabelText(/Email address/i), 'a@b.com')
     await userEvent.click(screen.getByRole('button', { name: /Send sign-in code/i }))
 

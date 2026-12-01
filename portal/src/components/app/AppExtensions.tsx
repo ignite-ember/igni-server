@@ -1,73 +1,53 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Stack, Text, ToggleSwitch } from '@primer/react'
-import { DataTable, Table } from '@primer/react/experimental'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
-import type { GroupExtensionList } from '../../types'
+import type { GroupExtension, GroupExtensionList } from '../../types'
+import { DetailSection } from '../../ui/DetailSection'
+import { SettingRow } from '../../ui/SettingRow'
+import { Switch } from '../../ui/Switch'
+import { useSavedFlash } from '../../ui/useSavedFlash'
 import type { OnFeedback } from './feedback'
 
 /** The app's own extension switches: off until switched on here, whatever any group says. */
 export function AppExtensions({ appId, onFeedback }: { appId: string; onFeedback: OnFeedback }) {
-  const queryClient = useQueryClient()
   const extensions = useQuery({
     queryKey: ['app-extensions', appId],
     queryFn: () => client.get<GroupExtensionList>(`/portal/apps/${appId}/extensions`).then((r) => r.data),
   })
+  const list = extensions.data?.extensions ?? []
+  return (
+    <DetailSection
+      title="Extensions"
+      description="An approved extension reaches this app only once you switch it on here. Groups' switches do not apply to apps."
+    >
+      {extensions.isSuccess && list.length === 0 && <p className="help-line">No approved extensions yet.</p>}
+      {list.map((extension) => (
+        <ExtensionRow key={extension.extension_id} appId={appId} extension={extension} onFeedback={onFeedback} />
+      ))}
+    </DetailSection>
+  )
+}
+
+function ExtensionRow({ appId, extension, onFeedback }: { appId: string; extension: GroupExtension; onFeedback: OnFeedback }) {
+  const queryClient = useQueryClient()
+  const [saved, flash] = useSavedFlash()
   const setEnabled = useMutation({
-    mutationFn: ({ extensionId, enabled }: { extensionId: string; enabled: boolean }) =>
-      client.put(`/portal/apps/${appId}/extensions/${extensionId}`, { enabled }),
-    onSuccess: (_data, { enabled }) => {
-      queryClient.invalidateQueries({ queryKey: ['app-extensions', appId] })
-      onFeedback('success', enabled ? 'Extension switched on for this app' : 'Extension switched off for this app')
+    mutationFn: (enabled: boolean) => client.put(`/portal/apps/${appId}/extensions/${extension.extension_id}`, { enabled }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['app-extensions', appId] })
+      flash()
     },
     onError: (error) => onFeedback('critical', refusalOf(error)),
   })
-
-  const list = extensions.data?.extensions ?? []
-
   return (
-    <Stack gap="normal">
-      <Text weight="semibold">Extensions</Text>
-      <Text size="medium">
-        An approved extension reaches this app only once you switch it on here. Groups&apos; switches do not apply to
-        apps.
-      </Text>
-      {list.length === 0 ? (
-        <Text size="small">No approved extensions yet.</Text>
-      ) : (
-        <Table.Container>
-          <DataTable
-            aria-label="App extensions"
-            data={list.map((extension) => ({ id: extension.extension_id, ...extension }))}
-            columns={[
-              {
-                header: 'Extension',
-                field: 'name',
-                rowHeader: true,
-                renderCell: (row) => (
-                  <Text weight="semibold" id={`app-extension-${row.extension_id}`}>
-                    {row.name}
-                  </Text>
-                ),
-              },
-              {
-                header: 'This app',
-                field: 'enabled',
-                renderCell: (row) => (
-                  <ToggleSwitch
-                    size="small"
-                    aria-labelledby={`app-extension-${row.extension_id}`}
-                    checked={row.enabled}
-                    loading={setEnabled.isPending && setEnabled.variables?.extensionId === row.extension_id}
-                    onClick={() => setEnabled.mutate({ extensionId: row.extension_id, enabled: !row.enabled })}
-                  />
-                ),
-              },
-            ]}
-          />
-        </Table.Container>
-      )}
-    </Stack>
+    <SettingRow
+      label={extension.name}
+      hint={extension.description || undefined}
+      saved={saved}
+      control={
+        <Switch label={extension.name} checked={extension.enabled} disabled={setEnabled.isPending} onChange={(on) => setEnabled.mutate(on)} />
+      }
+    />
   )
 }

@@ -49,7 +49,9 @@ describe('EditEntryPage', () => {
     )
 
     // "Groups" breadcrumb + the actual entry name appear in the tree.
-    expect(await screen.findByText('Groups')).toBeInTheDocument()
+    await screen.findByRole('heading', { level: 1, name: 'code-reviewer' })
+    expect(screen.getByRole('link', { name: 'Groups' })).toHaveAttribute('href', '/groups')
+    expect(screen.getByRole('link', { name: 'Configuration' })).toHaveAttribute('href', '/groups/g-1?tab=entries')
     // Selected breadcrumb shows the entry name.
     const selected = document.querySelector('[aria-current="page"]')
     expect(selected?.textContent).toBe('code-reviewer')
@@ -69,7 +71,7 @@ describe('EditEntryPage', () => {
       { route: '/groups/g-1/entries/does-not-exist/edit' },
     )
 
-    expect(await screen.findByText(/entry not found/i)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: /entry not found/i })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /back to entries/i })).toHaveAttribute(
       'href',
       '/groups/g-1?tab=entries',
@@ -346,5 +348,47 @@ describe('an entry in the group that holds what igni ships', () => {
 
     expect(await screen.findByRole('button', { name: /save entry/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^delete$/i })).toBeInTheDocument()
+  })
+})
+
+describe('in the app model', () => {
+  function renderIt(patches: unknown[] = []) {
+    server.use(
+      http.get('/v1/portal/groups/g-1/entries', () => HttpResponse.json({ entries: [ENTRY_RESPONSE], total: 1 })),
+      http.get('/v1/portal/groups/g-1', () =>
+        HttpResponse.json({ id: 'g-1', org_id: 'o', name: 'Legal', description: null, default_model: null, is_default: false, created_by_user_id: 'u1', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', member_count: 3, entry_count: 1 }),
+      ),
+      http.patch('/v1/portal/groups/g-1/entries/:entryId', async ({ request }) => {
+        patches.push(await request.json())
+        return HttpResponse.json({ entries: [ENTRY_RESPONSE], total: 1 })
+      }),
+    )
+    renderWithProviders(
+      <Routes>
+        <Route path="/groups/:id/entries/:entryId/edit" element={<EditEntryPage />} />
+        <Route path="/groups/:id" element={<div data-testid="landed">landed</div>} />
+      </Routes>,
+      { route: '/groups/g-1/entries/or-1/edit' },
+    )
+  }
+
+  test('deleting names the people who lose it', async () => {
+    renderIt()
+    await screen.findByRole('link', { name: 'Legal' })
+    await userEvent.click(screen.getByRole('button', { name: /^delete$/i }))
+
+    expect(await screen.findByRole('alertdialog', { name: 'Delete code-reviewer?' })).toHaveTextContent(
+      'The 3 people in Legal lose it on their next sync',
+    )
+  })
+
+  test('turning it off is saved with the entry', async () => {
+    const patches: unknown[] = []
+    renderIt(patches)
+
+    await userEvent.click(await screen.findByRole('switch', { name: 'On for this group' }))
+    await userEvent.click(screen.getByRole('button', { name: /save entry/i }))
+
+    await waitFor(() => expect(patches).toEqual([{ content: 'name: code-reviewer\n', enabled: false }]))
   })
 })

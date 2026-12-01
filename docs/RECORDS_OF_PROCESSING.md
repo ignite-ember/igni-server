@@ -19,7 +19,7 @@
 
 igni runs in the customer's own infrastructure and no data reaches the vendor, so the customer is the controller and there is no processor relationship to describe. What a controller cannot write without the vendor is the inventory: what the software stores, why, and for how long. That is what follows.
 
-It covers **234 classified personal-data columns across 44 tables**, plus one table whose personal data lives in a JSON payload, grouped into 8 processing activities.
+It covers **234 classified personal-data columns across 47 tables**, plus one table whose personal data lives in a JSON payload, grouped into 8 processing activities.
 
 ## Documents are processed by a paired service
 
@@ -111,7 +111,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 ### Usage accounting
 
-**Purpose (30(1)(b)).** Attribute token and request counts to a person so an operator can see what the deployment is spending and on whose behalf. This is the data behind the dashboard and the per-member figures on the team page.
+**Purpose (30(1)(b)).** Attribute token and request counts to a person so an operator can see what the deployment is spending and on whose behalf. This is the data behind the dashboard and the per-member figures on the team page. Beside it, counts that name nobody: the paid modules' reported number of people against their licence band, and the time each organisation's cloud VMs spent awake per day.
 
 **Legal basis (30(1)(b)).** `__CONTROLLER_TO_COMPLETE__`
 
@@ -124,6 +124,9 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 | Table | Held | Returned on a subject-access request | Withheld | Not personal |
 |---|---|---|---|---|
 | `chat_usage` | 9 | `created_at`, `duration`, `input_tokens`, `model`, `org_id`, `output_tokens`, `stream`, `total_tokens`, `user_id` | — | 8 |
+| `licence_seat_reports` | 0 | — | — | 8 |
+| `org_awake_days` | 0 | — | — | 4 |
+| `awake_report_intervals` | 0 | — | — | 4 |
 
 ### Security audit trail
 

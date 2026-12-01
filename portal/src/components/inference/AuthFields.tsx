@@ -1,10 +1,10 @@
-import { FormControl, Select, Stack, Textarea, TextInput } from '@primer/react'
-
 import type { AuthMethodInfo } from '../../types'
+import { Field } from '../../ui/Field'
+import { PasswordInput, Select, Textarea, TextInput } from '../../ui/inputs'
 import { type AuthDraft, METHODS, SECRET_STORED, SETTINGS } from './auth'
 
 /**
- * How a backend authenticates: the methods its kind offers, and the
+ * How a connection signs in: the methods its provider offers, and the
  * fields the chosen one needs — built from the server's own table, so
  * the form never offers a method the server would refuse.
  *
@@ -32,54 +32,46 @@ export function AuthFields({
   }
 
   return (
-    <Stack gap="normal">
-      <FormControl required>
-        <FormControl.Label>Authentication</FormControl.Label>
-        <Select value={value.method} onChange={(e) => choose(e.target.value)} block>
+    <>
+      <Field label="Authentication" hint={form.caption}>
+        <Select value={value.method} onChange={(e) => choose(e.target.value)}>
           {methods.map((m) => (
-            <Select.Option key={m.method} value={m.method}>
+            <option key={m.method} value={m.method}>
               {METHODS[m.method].label}
-            </Select.Option>
+            </option>
           ))}
         </Select>
-        <FormControl.Caption>{form.caption}</FormControl.Caption>
-      </FormControl>
+      </Field>
 
       {[...(info?.settings ?? []), ...(info?.optional ?? [])].map((name) => (
-        <FormControl key={name} required={info?.settings.includes(name)}>
-          <FormControl.Label>{SETTINGS[name].label}</FormControl.Label>
+        <Field key={name} label={SETTINGS[name].label} hint={info?.optional.includes(name) ? 'Optional.' : undefined}>
           <TextInput
             value={value.settings[name] ?? ''}
             placeholder={SETTINGS[name].placeholder}
             onChange={(e) => onChange({ ...value, settings: { ...value.settings, [name]: e.target.value } })}
-            block
           />
-        </FormControl>
+        </Field>
       ))}
 
       {info?.secret && (
-        <FormControl required={!secretStored}>
-          <FormControl.Label>{form.secretLabel}</FormControl.Label>
+        <Field label={form.secretLabel} hint="Stored encrypted and never shown again.">
           {form.secretIsMultiline ? (
             <Textarea
+              mono
               value={value.secret}
               placeholder={secretStored ? SECRET_STORED : '{"type": "service_account", ...}'}
               onChange={(e) => onChange({ ...value, secret: e.target.value })}
               rows={5}
-              block
             />
           ) : (
-            <TextInput
-              type="password"
+            <PasswordInput
               value={value.secret}
               placeholder={secretStored ? SECRET_STORED : undefined}
               onChange={(e) => onChange({ ...value, secret: e.target.value })}
-              block
             />
           )}
-          <FormControl.Caption>Stored encrypted and never shown again.</FormControl.Caption>
-        </FormControl>
+        </Field>
       )}
-    </Stack>
+    </>
   )
 }
