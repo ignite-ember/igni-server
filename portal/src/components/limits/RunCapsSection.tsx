@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Stack, Text } from '@primer/react'
+import { DetailSection } from '../../ui/DetailSection'
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
 import type { EffectiveRunLimits, PlatformRunCaps, RunLimitsValues } from '../../types'
@@ -14,7 +14,7 @@ const IGNI_DEFAULTS: EffectiveRunLimits = {
 }
 
 /** The super admin's caps on an agent's turn: every organisation's ceiling. */
-export function RunCapsSection({ onSaved }: { onSaved: (message: string, ok: boolean) => void }) {
+export function RunCapsSection() {
   const queryClient = useQueryClient()
   const caps = useQuery({
     queryKey: ['run-caps'],
@@ -25,26 +25,29 @@ export function RunCapsSection({ onSaved }: { onSaved: (message: string, ok: boo
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['run-caps'] })
       queryClient.invalidateQueries({ queryKey: ['run-quota'] })
-      onSaved("Agent turn limits saved. Organisations' own limits above them now stop at them.", true)
     },
-    onError: (error) => onSaved(refusalOf(error), false),
   })
 
   if (!caps.data) return null
   return (
-    <Stack gap="normal">
-      <Text weight="semibold">Agent turns</Text>
-      <Text>What one agent turn may spend, everywhere. An organisation may set tighter limits of its own, never looser.</Text>
+    <DetailSection
+      title="Agent limits (server maximum)"
+      footer={<span className="help-line">Organisations can set stricter limits on their own Agent limits page, never looser.</span>}
+    >
       <RunLimitsForm
-        key={caps.data.updated_at ?? 'defaults'}
-        label="Platform turn limits"
+        label="Server agent limits"
         values={caps.data}
         above={IGNI_DEFAULTS}
-        aboveName="igni's default"
-        saving={save.isPending}
-        onSave={(values) => save.mutate(values)}
+        aboveName="igni"
+        onSave={async (values) => {
+          try {
+            await save.mutateAsync(values)
+          } catch (error) {
+            throw new Error(refusalOf(error), { cause: error })
+          }
+        }}
       />
       <LastChanged by={caps.data.updated_by} at={caps.data.updated_at} />
-    </Stack>
+    </DetailSection>
   )
 }

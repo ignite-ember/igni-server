@@ -29,31 +29,54 @@ function quota(extra: Record<string, unknown> = {}) {
 }
 
 describe('RunLimitsPage', () => {
-  test("shows the platform's ceiling and saves the organisation's own, leaving the rest inherited", async () => {
-    let sent: unknown = null
+  test("each limit is a row that saves on its own, inheriting the rest, with the server's ceiling said", async () => {
+    const sent: unknown[] = []
     server.use(
       http.get('/v1/portal/me', () => HttpResponse.json(ADMIN)),
       http.get('/v1/portal/orgs/o1/run-quota', () => HttpResponse.json(quota())),
       http.put('/v1/portal/orgs/o1/run-quota', async ({ request }) => {
-        sent = await request.json()
+        sent.push(await request.json())
         return HttpResponse.json(quota({ max_turn_seconds: 90, updated_at: '2026-11-29T10:00:00Z' }))
       }),
     )
 
     renderWithProviders(<RunLimitsPage />)
 
-    expect(await screen.findByText(/The platform allows at most: 40 tool calls, 300 s, 50000 tokens/)).toBeInTheDocument()
-    expect(screen.getByRole('spinbutton', { name: 'Most tokens in a turn' })).toHaveAttribute('placeholder', '50000')
-    expect(screen.getByText('Not changed yet.')).toBeInTheDocument()
-    await userEvent.type(screen.getByRole('spinbutton', { name: 'Longest turn (s)' }), '90')
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Stop a repeated call' }), 'On')
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText(/The server allows at most: 40 tool calls, 300 s, 50000 tokens/)).toBeInTheDocument()
+    expect(screen.getByText('0 means no limit. Default: 50000 (the server).')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
 
-    await expect.poll(() => sent).toEqual({ ...UNSET, max_turn_seconds: 90, detect_loops: true })
-    expect(await screen.findByText(/Acme saved/)).toBeInTheDocument()
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Max time per answer (seconds)' }), '90')
+    await userEvent.tab()
+    await expect.poll(() => sent).toEqual([{ ...UNSET, max_turn_seconds: 90 }])
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Stop if it repeats the same action' }), 'On')
+    await expect.poll(() => sent.length).toBe(2)
+    expect(sent[1]).toEqual({ ...UNSET, max_turn_seconds: 90, detect_loops: true })
   })
 
-  test("says why the server refused a limit looser than the platform's", async () => {
+  test('leaving a field unchanged sends nothing, and a bad number is refused before sending', async () => {
+    const sent: unknown[] = []
+    server.use(
+      http.get('/v1/portal/me', () => HttpResponse.json(ADMIN)),
+      http.get('/v1/portal/orgs/o1/run-quota', () => HttpResponse.json(quota())),
+      http.put('/v1/portal/orgs/o1/run-quota', async ({ request }) => {
+        sent.push(await request.json())
+        return HttpResponse.json(quota())
+      }),
+    )
+    renderWithProviders(<RunLimitsPage />)
+    const steps = await screen.findByRole('spinbutton', { name: 'Max steps per answer' })
+    await userEvent.click(steps)
+    await userEvent.tab()
+    await userEvent.type(steps, '0')
+    await userEvent.tab()
+    expect(await screen.findByText(/Enter a whole number of at least 1/)).toBeInTheDocument()
+    expect(sent).toEqual([])
+  })
+
+  test("says why the server refused a limit looser than the server's, on that row", async () => {
     server.use(
       http.get('/v1/portal/me', () => HttpResponse.json(ADMIN)),
       http.get('/v1/portal/orgs/o1/run-quota', () => HttpResponse.json(quota())),
@@ -63,11 +86,11 @@ describe('RunLimitsPage', () => {
     )
 
     renderWithProviders(<RunLimitsPage />)
-    await userEvent.type(await screen.findByRole('spinbutton', { name: 'Most tool calls in a turn' }), '99')
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await userEvent.type(await screen.findByRole('spinbutton', { name: 'Max steps per answer' }), '99')
+    await userEvent.tab()
 
-    expect(await screen.findByText('Not saved')).toBeInTheDocument()
-    expect(screen.getByText('The platform allows at most 40 tool calls in a turn')).toBeInTheDocument()
+    expect(await screen.findByText('The platform allows at most 40 tool calls in a turn')).toBeInTheDocument()
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument()
   })
 
   test('is not for a member', async () => {

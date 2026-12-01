@@ -31,175 +31,85 @@ const BOSS = {
   is_super_admin: true,
 }
 
+const CAPS = { max_memory_mib: 4096, max_vcpus: 4, max_idle_before_pause_s: 600, max_volume_gib: 20, max_erase_after_idle_days: null, updated_at: null }
+
+function serve(onPut: (body: unknown) => void) {
+  server.use(
+    http.get('/v1/portal/me', () => HttpResponse.json(BOSS)),
+    http.get('/v1/portal/vm-caps', () => HttpResponse.json(CAPS)),
+    http.put('/v1/portal/vm-caps', async ({ request }) => {
+      onPut(await request.json())
+      return HttpResponse.json(CAPS)
+    }),
+    ...turnLimitsUnset,
+  )
+}
+
 describe('CloudLimitsPage', () => {
-  test('saves the caps, with no limit on idle time', async () => {
-    let sent: unknown = null
-    server.use(
-      http.get('/v1/portal/me', () => HttpResponse.json(BOSS)),
-      ...turnLimitsUnset,
-      http.get('/v1/portal/vm-caps', () =>
-        HttpResponse.json({ max_memory_mib: 8192, max_vcpus: 4, max_idle_before_pause_s: 3600, updated_at: null }),
-      ),
-      http.get('/v1/portal/deployment/organizations', () =>
-        HttpResponse.json([{ id: 'o1', slug: 'acme', display_name: 'Acme', domains: [], members: 3 }]),
-      ),
-      http.get('/v1/portal/orgs/o1/vm-quota', () =>
-        HttpResponse.json({ org_id: 'o1', awake_vm_seconds_per_month: null, enforced: false, updated_at: null }),
-      ),
-      http.put('/v1/portal/vm-caps', async ({ request }) => {
-        sent = await request.json()
-        return HttpResponse.json({ max_memory_mib: 8192, max_vcpus: 4, max_idle_before_pause_s: null })
-      }),
-    )
-
+  test('shows sizes in GB and minutes, and saves one setting with the rest as they were', async () => {
+    const sent: unknown[] = []
+    serve((b) => sent.push(b))
     renderWithProviders(<CloudLimitsPage />)
-    await userEvent.click(await screen.findByRole('checkbox', { name: /No limit on idle time/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Save limits' }))
-
-    await expect.poll(() => sent).toEqual({
-      max_memory_mib: 8192,
-      max_vcpus: 4,
-      max_idle_before_pause_s: null,
-      max_erase_after_idle_days: null,
-    })
-    expect(await screen.findByText('Acme: awake VM-seconds a month')).toBeInTheDocument()
+    const memory = await screen.findByRole('spinbutton', { name: 'Most memory (GB)' })
+    expect(memory).toHaveValue(4)
+    expect(screen.getByRole('spinbutton', { name: 'Longest idle before sleep (minutes)' })).toHaveValue(10)
+    expect(screen.queryByRole('button', { name: /Save/ })).not.toBeInTheDocument()
+    await userEvent.clear(memory)
+    await userEvent.type(memory, '8')
+    await userEvent.tab()
+    await expect.poll(() => sent).toEqual([{ max_memory_mib: 8192, max_vcpus: 4, max_idle_before_pause_s: 600, max_volume_gib: 20, max_erase_after_idle_days: null }])
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
   })
 
-  test("sets the longest an app's VM may go unwoken, keeping the volume cap as it was", async () => {
-    let sent: unknown = null
-    server.use(
-      http.get('/v1/portal/me', () => HttpResponse.json(BOSS)),
-      ...turnLimitsUnset,
-      http.get('/v1/portal/vm-caps', () =>
-        HttpResponse.json({
-          max_memory_mib: 8192,
-          max_vcpus: 4,
-          max_idle_before_pause_s: 3600,
-          max_volume_gib: 300,
-          max_erase_after_idle_days: null,
-          updated_at: null,
-        }),
-      ),
-      http.get('/v1/portal/deployment/organizations', () => HttpResponse.json([])),
-      http.put('/v1/portal/vm-caps', async ({ request }) => {
-        sent = await request.json()
-        return HttpResponse.json({ max_memory_mib: 8192, max_vcpus: 4, max_idle_before_pause_s: 3600 })
-      }),
-    )
-
+  test('Never sleep saves no idle limit at once', async () => {
+    const sent: unknown[] = []
+    serve((b) => sent.push(b))
     renderWithProviders(<CloudLimitsPage />)
-    const field = await screen.findByRole('spinbutton', { name: /unwoken before it is erased/ })
-    expect(screen.getByText(/People's VMs are never erased this way/)).toBeInTheDocument()
-    await userEvent.type(field, '90')
-    await userEvent.click(screen.getByRole('button', { name: 'Save limits' }))
-
-    await expect.poll(() => sent).toEqual({
-      max_memory_mib: 8192,
-      max_vcpus: 4,
-      max_idle_before_pause_s: 3600,
-      max_volume_gib: 300,
-      max_erase_after_idle_days: 90,
-    })
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Never sleep' }))
+    await expect.poll(() => sent).toEqual([expect.objectContaining({ max_idle_before_pause_s: null })])
+    expect(screen.getByRole('spinbutton', { name: 'Longest idle before sleep (minutes)' })).toBeDisabled()
   })
 
-  test('sets the largest volume a profile may grow to', async () => {
-    let sent: Record<string, unknown> | null = null
-    server.use(
-      http.get('/v1/portal/me', () => HttpResponse.json(BOSS)),
-      ...turnLimitsUnset,
-      http.get('/v1/portal/vm-caps', () =>
-        HttpResponse.json({
-          max_memory_mib: 8192,
-          max_vcpus: 4,
-          max_idle_before_pause_s: 3600,
-          max_volume_gib: 300,
-          max_erase_after_idle_days: null,
-          updated_at: null,
-        }),
-      ),
-      http.get('/v1/portal/deployment/organizations', () => HttpResponse.json([])),
-      http.put('/v1/portal/vm-caps', async ({ request }) => {
-        sent = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json({ max_memory_mib: 8192, max_vcpus: 4, max_idle_before_pause_s: 3600 })
-      }),
-    )
-
+  test("app cleanup: empty keeps forever, a number of days is sent, and people's workspaces are said to be safe", async () => {
+    const sent: unknown[] = []
+    serve((b) => sent.push(b))
     renderWithProviders(<CloudLimitsPage />)
-    const field = await screen.findByRole('spinbutton', { name: /Largest volume/ })
-    expect(field).toHaveValue(300)
-    await userEvent.clear(field)
-    await userEvent.type(field, '120')
-    await userEvent.click(screen.getByRole('button', { name: 'Save limits' }))
-
-    await expect.poll(() => sent?.max_volume_gib).toBe(120)
+    const field = await screen.findByRole('spinbutton', { name: /Delete an app's workspace after/ })
+    expect(field).toHaveAttribute('placeholder', 'Keep forever')
+    expect(screen.getByText(/People's workspaces are never deleted this way/)).toBeInTheDocument()
+    await userEvent.type(field, '30')
+    await userEvent.tab()
+    await expect.poll(() => sent).toEqual([expect.objectContaining({ max_erase_after_idle_days: 30, max_volume_gib: 20 })])
   })
 
-  test("sets the platform's turn limits, leaving the rest to igni's defaults", async () => {
+  test("sets the server's agent limits, leaving the rest to igni's defaults", async () => {
     let sent: unknown = null
+    serve(() => undefined)
     server.use(
-      http.get('/v1/portal/me', () => HttpResponse.json(BOSS)),
-      ...turnLimitsUnset,
-      http.get('/v1/portal/vm-caps', () =>
-        HttpResponse.json({ max_memory_mib: 8192, max_vcpus: 4, max_idle_before_pause_s: 3600, updated_at: null }),
-      ),
-      http.get('/v1/portal/deployment/organizations', () => HttpResponse.json([])),
       http.put('/v1/portal/run-caps', async ({ request }) => {
         sent = await request.json()
-        return HttpResponse.json({ ...NO_CAPS, max_tool_calls: 25 })
+        return HttpResponse.json(NO_CAPS)
       }),
     )
-
     renderWithProviders(<CloudLimitsPage />)
-    const form = within(await screen.findByRole('form', { name: 'Platform turn limits' }))
-    expect(form.getByRole('spinbutton', { name: 'Longest turn (s)' })).toHaveAttribute('placeholder', '300')
-    expect(form.getByRole('spinbutton', { name: 'Most tokens in a turn' })).toHaveAttribute('placeholder', 'No ceiling')
-    await userEvent.type(form.getByRole('spinbutton', { name: 'Most tool calls in a turn' }), '25')
-    await userEvent.click(form.getByRole('button', { name: 'Save' }))
-
+    const group = within(await screen.findByRole('group', { name: 'Server agent limits' }))
+    expect(group.getByText('Default: 300 s (igni).')).toBeInTheDocument()
+    await userEvent.type(group.getByRole('spinbutton', { name: 'Max steps per answer' }), '25')
+    await userEvent.tab()
     await expect.poll(() => sent).toEqual({ ...UNSET, max_tool_calls: 25 })
   })
 
-  test("shows each organisation's turn limits under the platform's ceiling, and who changed them", async () => {
-    const caps = { ...UNSET, max_tool_calls: 30, effective: { ...DEFAULTS, max_tool_calls: 30 }, updated_by: null, updated_at: null }
-    server.use(
-      http.get('/v1/portal/me', () => HttpResponse.json(BOSS)),
-      http.get('/v1/portal/run-caps', () => HttpResponse.json(caps)),
-      http.get('/v1/portal/orgs/o1/run-quota', () =>
-        HttpResponse.json({
-          ...UNSET,
-          max_turn_seconds: 120,
-          org_id: 'o1',
-          caps,
-          effective: { ...DEFAULTS, max_tool_calls: 30, max_turn_seconds: 120 },
-          updated_by: 'admin@acme.com',
-          updated_at: '2026-11-20T10:00:00Z',
-        }),
-      ),
-      http.get('/v1/portal/vm-caps', () =>
-        HttpResponse.json({ max_memory_mib: 8192, max_vcpus: 4, max_idle_before_pause_s: 3600, updated_at: null }),
-      ),
-      http.get('/v1/portal/deployment/organizations', () =>
-        HttpResponse.json([{ id: 'o1', slug: 'acme', display_name: 'Acme', domains: [], members: 3 }]),
-      ),
-      http.get('/v1/portal/orgs/o1/vm-quota', () =>
-        HttpResponse.json({ org_id: 'o1', awake_vm_seconds_per_month: null, enforced: false, updated_at: null }),
-      ),
-    )
-
+  test('no longer lists each organisation\'s limits or quotas', async () => {
+    serve(() => undefined)
     renderWithProviders(<CloudLimitsPage />)
-    const acme = within(await screen.findByRole('listitem', { name: 'Acme: turn limits' }))
-
-    expect(acme.getByText(/The platform allows at most: 30 tool calls, 300 s, no token ceiling/)).toBeInTheDocument()
-    expect(acme.getByText(/Sessions run under: 30 tool calls, 120 s/)).toBeInTheDocument()
-    expect(acme.getByRole('spinbutton', { name: 'Longest turn (s)' })).toHaveValue(120)
-    expect(acme.getByText(/by admin@acme.com/)).toBeInTheDocument()
+    await screen.findByRole('spinbutton', { name: 'Most memory (GB)' })
+    expect(screen.queryByText(/awake VM-seconds/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Organisations can set stricter limits/)).toBeInTheDocument()
   })
 
   test('is not for anybody else', async () => {
     server.use(http.get('/v1/portal/me', () => HttpResponse.json({ ...BOSS, is_super_admin: false })))
-
     renderWithProviders(<CloudLimitsPage />)
-
     expect(await screen.findByText('Super admins only')).toBeInTheDocument()
   })
 })
