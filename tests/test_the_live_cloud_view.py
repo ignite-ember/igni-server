@@ -80,7 +80,7 @@ async def _people(client, org: CloudOrg) -> tuple[str, str, str]:
     """Three people with cloud workspaces: Zoe, Ada and Max, by user id."""
     ids = []
     for email in ('zoe@acme.com', 'ada@acme.com', 'max@acme.com'):
-        user_id, _ = await org.person(email)
+        user_id, _ = await org.person(email, full_name=email.split('@')[0].title())
         await _producer(org, 'person', user_id)
         ids.append(user_id)
     return ids[0], ids[1], ids[2]
