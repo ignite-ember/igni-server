@@ -8,8 +8,8 @@ The downgrade deletes the owned rows before dropping the column: without
 it, an organisation's own connection, with its credentials, would become
 shared and serve every other organisation.
 
-Revision ID: 0034
-Revises: 0033
+Revision ID: 0035
+Revises: 0034
 Create Date: 2026-12-01
 
 """
@@ -21,8 +21,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = '0034'
-down_revision: Union[str, Sequence[str], None] = '0033'
+revision: str = '0035'
+down_revision: Union[str, Sequence[str], None] = '0034'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

@@ -19,7 +19,7 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 - **An organisation's own model connections.** A connection is now shared (the
   super admin's, every organisation's) or owned by one organisation
-  (`inference_nodes.owner_org_id`, migration 0034). Organisation admins add,
+  (`inference_nodes.owner_org_id`, migration 0035). Organisation admins add,
   edit, drain and remove their own from the portal with their own credentials;
   shared ones are read-only to them, and another organisation's answer `404`
   exactly as an id that does not exist. A super admin sees every connection

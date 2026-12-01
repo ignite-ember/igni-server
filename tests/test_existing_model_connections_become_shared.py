@@ -1,4 +1,4 @@
-"""Migration 0034: every connection there before is shared, an owned one goes with its organisation.
+"""Migration 0035: every connection there before is shared, an owned one goes with its organisation.
 
 Runs against a throwaway database of its own, like `test_migration_round_trip.py`,
 and is skipped where a database cannot be created.
@@ -100,11 +100,11 @@ class TestTheUpgrade:
     """Ordered: each step leaves the database where the next needs it."""
 
     def test_1_a_connection_added_before_is_shared_after(self, config):
-        command.upgrade(config, '0033')
+        command.upgrade(config, '0034')
         _seed_org('org-before')
         _seed_node('before-1', org_id='org-before')
 
-        command.upgrade(config, '0034')
+        command.upgrade(config, '0035')
 
         assert _run("SELECT owner_org_id FROM inference_nodes WHERE node_id = 'before-1'") == [(None,)]
 
@@ -123,7 +123,7 @@ class TestTheUpgrade:
         _seed_org('org-keep')
         _seed_node('owned-2', org_id='org-keep', owner='org-keep')
 
-        command.downgrade(config, '0033')
+        command.downgrade(config, '0034')
 
         remaining = {row[0] for row in _run('SELECT node_id FROM inference_nodes')}
         assert 'owned-2' not in remaining, 'an owned connection would have become every organisation’s'
