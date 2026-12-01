@@ -32,6 +32,8 @@ class UserDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
         hashed_password: str,
         full_name: str | None = None,
         auth_provider: str = 'email',
+        must_change_password: bool = False,
+        role: str | None = None,
     ) -> User:
         """Create a new user with a pre-hashed password.
 
@@ -74,8 +76,9 @@ class UserDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
                 auth_provider=auth_provider,
                 created_at=now,
                 updated_at=now,
-                # The first account a deployment creates sets it up.
-                is_super_admin=first,
+                # The first account a deployment creates sets it up; one an admin made never does.
+                is_super_admin=first and not must_change_password,
+                must_change_password=must_change_password,
             )
             session.add(user)
             try:
@@ -85,7 +88,7 @@ class UserDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
                     raise
                 raise AddressTaken() from exc
             if joins is not None:
-                await admission.admit(org=joins, user_id=str(user.user_id), email=email)
+                await admission.admit(org=joins, user_id=str(user.user_id), email=email, role=role)
             return user
 
     async def get_by_email(self, email: str) -> User | None:
@@ -119,6 +122,22 @@ class UserDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
         async with self.session_scope() as session:
             row = await self._held(session, user_id)
             row.hashed_password = hashed_password
+            row.updated_at = datetime.now(timezone.utc)
+            await session.flush()
+
+    async def set_temporary_password(self, user_id: str, hashed_password: str) -> None:
+        """Store an admin-issued password and require a change at the next sign-in. :class:`AccountNotFound`."""
+        await self._store_password(user_id, hashed_password, must_change=True)
+
+    async def set_chosen_password(self, user_id: str, hashed_password: str) -> None:
+        """Store the password the person chose and lift the required change. :class:`AccountNotFound`."""
+        await self._store_password(user_id, hashed_password, must_change=False)
+
+    async def _store_password(self, user_id: str, hashed_password: str, *, must_change: bool) -> None:
+        async with self.session_scope() as session:
+            row = await self._held(session, user_id)
+            row.hashed_password = hashed_password
+            row.must_change_password = must_change
             row.updated_at = datetime.now(timezone.utc)
             await session.flush()
 

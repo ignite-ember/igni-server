@@ -72,6 +72,7 @@ _AUTH_PATHS = (
     '/v1/send-sign-up-code',
     '/v1/send-reset-password-code',
     '/v1/reset-password',
+    '/v1/change-password',
     '/v1/auth',
     '/v1/cli/token',
     # A service or app registering itself. Unauthenticated and

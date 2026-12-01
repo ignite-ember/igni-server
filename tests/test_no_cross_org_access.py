@@ -85,6 +85,9 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     # sessions of any user of the deployment by id — a denial of service
     # granted by the endpoint built to stop one.
     ('POST', '/portal/team/{victim}/revoke-sessions'),
+    # And handing somebody a temporary password: without the membership
+    # check an admin of any org could take over any account by id.
+    ('POST', '/portal/team/{victim}/reset-password'),
     # Apps act in the organisation the portal is in; another's app id is
     # not found there.
     ('GET', '/portal/apps/{other}'),

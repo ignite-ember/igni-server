@@ -3,6 +3,7 @@ import { Button, FormControl, Spinner, Stack, Text, TextInput } from '@primer/re
 import { useMutation } from '@tanstack/react-query'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
+import type { SignInResponse } from '../types'
 
 /** The code half of signing in with a one-time code, posted to `/sign-in-with-code`. */
 export function SignInCodeVerifyForm({
@@ -14,15 +15,16 @@ export function SignInCodeVerifyForm({
   email: string
   /** A fresh code is on its way, so the one typed here is about to be stale. */
   resending: boolean
-  onSignedIn: (token: string) => void
+  onSignedIn: (token: string, passwordChangeRequired: boolean) => void
   onRefused: (message: string) => void
 }) {
   const [code, setCode] = useState('')
 
   const verify = useMutation({
     mutationFn: () =>
-      client.post<{ access_token: string }>('/sign-in-with-code', { email, code }),
-    onSuccess: (response) => onSignedIn(response.data.access_token),
+      client.post<SignInResponse>('/sign-in-with-code', { email, code }),
+    onSuccess: (response) =>
+      onSignedIn(response.data.access_token, response.data.password_change_required === true),
     onError: (err) => onRefused(refusalOf(err, 'Invalid code')),
   })
 

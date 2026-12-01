@@ -33,13 +33,14 @@ import bcrypt
 from fastapi import HTTPException, status
 import redis.asyncio as aioredis
 
+from app.api.base_v1.schema.auth import SignInResponse
 from app.config import settings
 from app.db.redis.sealed import seal, unseal
 from app.db.sql.user import UserDB
 from app.security.subject import Subjects
 from app.services.auth.code_throttle import CodeThrottle
 from app.services.auth.fresh_sessions import FreshSessions
-from app.services.auth.jwt_service import JWTService, TokenResponse
+from app.services.auth.jwt_service import JWTService
 from app.services.identity.account_refusals import AccountRefusals
 from app.services.secrets import SecretDecryptError
 from app.utils.singleton import SingletonMeta
@@ -284,7 +285,7 @@ class OTPService(metaclass=SingletonMeta):
         """Validate OTP code for sign-up. Raises HTTPException if invalid."""
         await self._require_code(OtpPurpose.SIGNUP, email, code)
 
-    async def validate_and_signin_with_code(self, email: str, code: str) -> TokenResponse:
+    async def validate_and_signin_with_code(self, email: str, code: str) -> SignInResponse:
         """Validate OTP code and return authentication token."""
         await self._require_code(OtpPurpose.SIGNIN, email, code)
 
@@ -299,7 +300,7 @@ class OTPService(metaclass=SingletonMeta):
         await FreshSessions().wait_until_honoured(str(user.user_id))
         token = JWTService().create_token(str(user.user_id))
         await self._users.note_sign_in(str(user.user_id))
-        return TokenResponse(access_token=token)
+        return SignInResponse(access_token=token, password_change_required=user.must_change_password)
 
     async def reset_password_with_code(self, email: str, code: str, new_password: str) -> str:
         """Validate OTP code and reset user password."""

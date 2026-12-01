@@ -3,6 +3,7 @@ import { Button, FormControl, Spinner, Stack, TextInput } from '@primer/react'
 import { useMutation } from '@tanstack/react-query'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
+import type { SignInResponse } from '../types'
 
 /** Email and password, posted to `/sign-in`. */
 export function PasswordSignInForm({
@@ -13,14 +14,15 @@ export function PasswordSignInForm({
 }: {
   email: string
   onEmailChange: (email: string) => void
-  onSignedIn: (token: string) => void
+  onSignedIn: (token: string, passwordChangeRequired: boolean) => void
   onRefused: (message: string) => void
 }) {
   const [password, setPassword] = useState('')
 
   const signIn = useMutation({
-    mutationFn: () => client.post<{ access_token: string }>('/sign-in', { email, password }),
-    onSuccess: (response) => onSignedIn(response.data.access_token),
+    mutationFn: () => client.post<SignInResponse>('/sign-in', { email, password }),
+    onSuccess: (response) =>
+      onSignedIn(response.data.access_token, response.data.password_change_required === true),
     onError: (err) => onRefused(refusalOf(err, 'Invalid email or password')),
   })
 

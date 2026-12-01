@@ -1,10 +1,11 @@
-"""Sign-in, sign-up, verification codes, password reset, and the CLI's org-scoped token."""
+"""Sign-in, sign-up, verification codes, password reset and change, and the CLI's org-scoped token."""
 
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, status
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, status
 from fastapi.security import OAuth2PasswordBearer
 
 from app.api.base_v1.schema.auth import (
     AuthResponse,
+    ChangePasswordRequest,
     CLITokenRequest,
     CLITokenResponse,
     ResetNewPasswordRequest,
@@ -13,8 +14,12 @@ from app.api.base_v1.schema.auth import (
     SendSignUpCodeRequest,
     SignInCodeRequest,
     SignInRequest,
+    SignInResponse,
     SignUpRequest,
 )
+from app.db.sql.models.user import User
+from app.middlewares.request_audit import RequestAudit
+from app.security.subject import Subjects
 from app.services.auth.auth_emails import auth_emails, AuthEmails
 from app.services.auth.auth_refusals import AuthRefusals
 from app.services.auth.auth_service import auth_service, AuthService
@@ -30,14 +35,14 @@ router = APIRouter()
 
 @router.post(
     '/sign-in',
-    response_model=TokenResponse,
+    response_model=SignInResponse,
     status_code=status.HTTP_200_OK,
     description='Sign in with email and password',
 )
 async def sign_in(
     credentials: SignInRequest = Body(..., description='User credentials for sign in'),
     auth: AuthService = Depends(auth_service),
-) -> TokenResponse:
+) -> SignInResponse:
     with AuthRefusals():
         return await auth.sign_in(credentials)
 
@@ -91,14 +96,14 @@ async def send_sign_in_code(
 
 @router.post(
     '/sign-in-with-code',
-    response_model=TokenResponse,
+    response_model=SignInResponse,
     status_code=status.HTTP_200_OK,
     description='Sign in using email and verification code',
 )
 async def sign_in_with_code(
     credentials: SignInCodeRequest = Body(..., description='Email and verification code'),
     otp: OTPService = Depends(otp_service),
-) -> TokenResponse:
+) -> SignInResponse:
     return await otp.validate_and_signin_with_code(
         email=str(credentials.email),
         code=credentials.code,
@@ -133,6 +138,35 @@ async def reset_password(
         email=str(request.email), code=request.code, new_password=request.new_password
     )
     return AuthResponse(message=message)
+
+
+async def user_choosing_password(
+    request: Request,
+    token: str = Depends(_oauth2),
+    subjects: Subjects = Depends(Subjects.default),
+) -> User:
+    """The signed-in person, admitted while an admin-issued password is still to be replaced."""
+    user = await subjects.resolve_user_choosing_password(token)
+    RequestAudit.of(request).attribute_to(user_id=str(user.user_id), email=str(user.email))
+    return user
+
+
+@router.post(
+    '/change-password',
+    response_model=SignInResponse,
+    status_code=status.HTTP_200_OK,
+    description=(
+        'Replace the signed-in password. The one route open while a sign-in reports '
+        '`password_change_required`; ends every earlier session and returns a fresh one.'
+    ),
+)
+async def change_password(
+    body: ChangePasswordRequest = Body(...),
+    user: User = Depends(user_choosing_password),
+    auth: AuthService = Depends(auth_service),
+) -> SignInResponse:
+    with AuthRefusals():
+        return await auth.change_password(user, body)
 
 
 # ── CLI auth ─────────────────────────────────────────────────────────

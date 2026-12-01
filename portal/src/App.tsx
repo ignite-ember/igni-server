@@ -8,6 +8,7 @@ import { LoginPage } from "./auth/LoginPage";
 import { SignUpPage } from "./auth/SignUpPage";
 import { PasswordResetPage } from "./auth/PasswordResetPage";
 import { CLIAuthPage } from "./auth/CLIAuthPage";
+import { ChoosePasswordPage } from "./auth/ChoosePasswordPage";
 import { AuthorizePage } from "./auth/AuthorizePage";
 import { AppShell } from "./components/layout/AppShell";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -70,6 +71,7 @@ export default function App() {
                   />
                   <Route element={<AuthRoute />}>
                     <Route path="cli-auth" element={<CLIAuthPage />} />
+                    <Route path="choose-password" element={<ChoosePasswordPage />} />
                     {/* Signing a person in to a registered service —
                     igni's OAuth authorization endpoint. AuthRoute, not
                     ProtectedRoute, so a signed-out visitor comes back

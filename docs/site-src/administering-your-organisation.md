@@ -94,6 +94,22 @@ The response always carries `invite_url` and `emailed`. The URL is `<PORTAL_BASE
 
 An invited row cannot be flipped to active by an admin. `PATCH /team/{id}/status` accepts only `active` ↔ `deactivated`; the claim happens at sign-up.
 
+### Creating an account for somebody
+
+When a person cannot receive a sign-up code, create the account yourself — on the Team page, **Add team member** with **Set a temporary password**, or:
+
+```bash
+curl -X POST https://igni.example.com/v1/portal/team/accounts \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "X-Org-Id: $ORG_ID" \
+  -H 'Content-Type: application/json' \
+  -d '{"email": "dev@example.com", "full_name": "Dev Person", "role": "member"}'
+```
+
+The address must be on one of your organisation's domains, as for an invite; an address that already has an account is refused with `409`, and a pending invitation for it becomes the account with the role you chose. The response carries `temporary_password` once — igni keeps only its hash, so copy it then and pass it on. **Reset password** in a member's row (`POST /v1/portal/team/{id}/reset-password`) issues a new temporary password the same way and signs them out of every device; it is refused with `409` for accounts that sign in through SSO or Google.
+
+Until the person chooses their own password, signing in works but every route except `POST /v1/change-password` answers `403` with `{"detail": {"code": "password_change_required", ...}}` — the CLI token the desktop app asks for included. The portal shows them **Choose your password** first and then carries on, into the desktop app's sign-in if that is where they came from. Until they do, the Team page shows them as **Password not set**, and `GET /v1/portal/team` returns `must_change_password: true` for them. Choosing one signs out every other session, so nobody else who saw the temporary password keeps a way in.
+
 ### Provisioning from a directory
 
 SCIM 2.0 Users is served at `/scim/v2` — outside `/v1`, because the path is fixed by the standard. Every route answers **503 until `SCIM_TOKEN` is set**, so a deployment that has not configured provisioning is not running an unauthenticated one. Point Okta or Entra at `https://your-igni/scim/v2` with that token as a bearer credential. Three things it deliberately does not do: Groups are not implemented at all — there is no `/Groups` route, and `ServiceProviderConfig` advertises only patch, filtering (`maxResults` 200) and bearer-token auth, with bulk, sort, etag and changePassword unsupported; the only filter accepted is `userName eq "..."`, and an unfiltered list returns empty rather than your staff directory; `DELETE /Users/{id}` deactivates and never deletes, because a provider's choice of verb should not decide whether a departed colleague's documents survive. A provisioned account is given a random, discarded password, so nobody is ever handed a working one — but that alone does not close off local sign-in: an emailed one-time code signs in any account with an address, and the reset-password pair sets a usable password for whoever holds that address. What actually withdraws access is deactivation, which is what `active: false` and `DELETE /Users/{id}` set.

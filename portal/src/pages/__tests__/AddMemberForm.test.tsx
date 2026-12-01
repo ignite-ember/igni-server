@@ -1,5 +1,5 @@
 /**
- * InviteForm — validation, the request, and what the admin is told after.
+ * AddMemberForm — the invite path (its default): validation, the request, and what the admin is told after.
  *
  * The regression this guards is a lie rather than a crash. The form used
  * to say "Invite sent to {email}." unconditionally, including on
@@ -17,7 +17,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
-import { InviteForm } from '../../components/team/InviteForm'
+import { AddMemberForm } from '../../components/team/AddMemberForm'
 
 const INVITE_URL = 'https://igni.acme.internal/signup?email=new%40acme.test'
 
@@ -49,11 +49,11 @@ async function invite() {
   return user
 }
 
-describe('InviteForm', () => {
+describe('AddMemberForm, emailing an invite', () => {
   test('reports success when the message actually went out', async () => {
     respondWith({ emailed: true })
     const onSuccess = vi.fn()
-    renderWithProviders(<InviteForm onSuccess={onSuccess} onError={vi.fn()} />)
+    renderWithProviders(<AddMemberForm onSuccess={onSuccess} onCreated={vi.fn()} onError={vi.fn()} />)
 
     await invite()
 
@@ -64,7 +64,7 @@ describe('InviteForm', () => {
   test('does not claim an email was sent when none was', async () => {
     respondWith({ emailed: false })
     const onSuccess = vi.fn()
-    renderWithProviders(<InviteForm onSuccess={onSuccess} onError={vi.fn()} />)
+    renderWithProviders(<AddMemberForm onSuccess={onSuccess} onCreated={vi.fn()} onError={vi.fn()} />)
 
     await invite()
 
@@ -74,7 +74,7 @@ describe('InviteForm', () => {
 
   test('hands over the claim link so the admin can pass it on', async () => {
     respondWith({ emailed: false })
-    renderWithProviders(<InviteForm onSuccess={vi.fn()} onError={vi.fn()} />)
+    renderWithProviders(<AddMemberForm onSuccess={vi.fn()} onCreated={vi.fn()} onError={vi.fn()} />)
 
     await invite()
 
@@ -83,7 +83,7 @@ describe('InviteForm', () => {
 
   test('names the person who was not notified', async () => {
     respondWith({ emailed: false })
-    renderWithProviders(<InviteForm onSuccess={vi.fn()} onError={vi.fn()} />)
+    renderWithProviders(<AddMemberForm onSuccess={vi.fn()} onCreated={vi.fn()} onError={vi.fn()} />)
 
     await invite()
 
@@ -92,7 +92,7 @@ describe('InviteForm', () => {
 
   test('says the membership exists regardless, so the invite is not retried pointlessly', async () => {
     respondWith({ emailed: false })
-    renderWithProviders(<InviteForm onSuccess={vi.fn()} onError={vi.fn()} />)
+    renderWithProviders(<AddMemberForm onSuccess={vi.fn()} onCreated={vi.fn()} onError={vi.fn()} />)
 
     await invite()
 
@@ -101,7 +101,7 @@ describe('InviteForm', () => {
 
   test('a successful send shows no leftover link panel', async () => {
     respondWith({ emailed: true })
-    renderWithProviders(<InviteForm onSuccess={vi.fn()} onError={vi.fn()} />)
+    renderWithProviders(<AddMemberForm onSuccess={vi.fn()} onCreated={vi.fn()} onError={vi.fn()} />)
 
     await invite()
 
@@ -115,7 +115,7 @@ describe('InviteForm', () => {
 
   test('rejects empty email before sending', async () => {
     const onError = vi.fn()
-    renderWithProviders(<InviteForm onSuccess={vi.fn()} onError={onError} />)
+    renderWithProviders(<AddMemberForm onSuccess={vi.fn()} onCreated={vi.fn()} onError={onError} />)
 
     await userEvent.click(screen.getByRole('button', { name: /Send invite/i }))
 
@@ -124,7 +124,7 @@ describe('InviteForm', () => {
   })
 
   test('rejects malformed email before sending', async () => {
-    renderWithProviders(<InviteForm onSuccess={vi.fn()} onError={vi.fn()} />)
+    renderWithProviders(<AddMemberForm onSuccess={vi.fn()} onCreated={vi.fn()} onError={vi.fn()} />)
 
     await userEvent.type(screen.getByPlaceholderText(/colleague@company.com/i), 'not-an-email')
     await userEvent.click(screen.getByRole('button', { name: /Send invite/i }))
@@ -155,7 +155,7 @@ describe('InviteForm', () => {
       }),
     )
 
-    renderWithProviders(<InviteForm onSuccess={onSuccess} onError={vi.fn()} />)
+    renderWithProviders(<AddMemberForm onSuccess={onSuccess} onCreated={vi.fn()} onError={vi.fn()} />)
 
     await userEvent.type(screen.getByPlaceholderText(/colleague/i), 'alice@example.com')
     await userEvent.click(screen.getByRole('button', { name: /Send invite/i }))
@@ -178,7 +178,7 @@ describe('InviteForm', () => {
       ),
     )
 
-    renderWithProviders(<InviteForm onSuccess={vi.fn()} onError={onError} />)
+    renderWithProviders(<AddMemberForm onSuccess={vi.fn()} onCreated={vi.fn()} onError={onError} />)
 
     await userEvent.type(screen.getByPlaceholderText(/colleague/i), 'alice@example.com')
     await userEvent.click(screen.getByRole('button', { name: /Send invite/i }))

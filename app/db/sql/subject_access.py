@@ -71,7 +71,7 @@ class SubjectAccessDB(SubjectReads, metaclass=SingletonMeta):
         return await self._rows(
             AccountRow,
             'SELECT user_id, email, full_name, auth_provider, created_at, updated_at, '
-            'last_sign_in_at, tokens_valid_after, deactivated_at, is_super_admin '
+            'last_sign_in_at, tokens_valid_after, deactivated_at, is_super_admin, must_change_password '
             'FROM users WHERE lower(email) = lower(:e)',
             SubjectBinds(email=email),
         )

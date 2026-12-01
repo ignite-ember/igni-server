@@ -2,7 +2,7 @@
  * TeamPage — covers the observable shape of the members list:
  *  - members render with name/email + role + status badges
  *  - the current user's row hides the actions kebab (no self-edit)
- *  - members (non-admins) see no actions column AND no InviteForm
+ *  - members (non-admins) see no actions column AND no AddMemberForm
  */
 import { describe, expect, test, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
@@ -188,7 +188,7 @@ describe('TeamPage', () => {
     expect(within(menu).getByText(/Remove from team/i)).toBeInTheDocument()
   })
 
-  test('admin sees InviteForm', async () => {
+  test('admin sees the Add team member card', async () => {
     server.use(
       http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
       http.get('/v1/portal/team', () => HttpResponse.json(TEAM_MEMBERS)),
@@ -200,7 +200,7 @@ describe('TeamPage', () => {
     expect(screen.getByRole('button', { name: /Send invite/i })).toBeInTheDocument()
   })
 
-  test('member (non-admin) sees no InviteForm and no actions column', async () => {
+  test('member (non-admin) sees no Add team member card and no actions column', async () => {
     server.use(
       http.get('/v1/portal/me', () => HttpResponse.json(meAs('member'))),
       http.get('/v1/portal/team', () => HttpResponse.json(TEAM_MEMBERS)),

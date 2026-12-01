@@ -5,12 +5,14 @@ import { Blankslate } from '@primer/react/experimental'
 import { PeopleIcon } from '@primer/octicons-react'
 
 import client from '../api/client'
-import { InviteForm } from '../components/team/InviteForm'
+import { AddMemberForm } from '../components/team/AddMemberForm'
 import type { MemberActionHandlers } from '../components/team/MemberActions'
 import { MembersTable } from '../components/team/MembersTable'
 import { MemberStats } from '../components/team/MemberStats'
 import { RemoveMemberDialog } from '../components/team/RemoveMemberDialog'
+import { ResetPasswordDialog } from '../components/team/ResetPasswordDialog'
 import { RevokeSessionsDialog } from '../components/team/RevokeSessionsDialog'
+import { type IssuedPassword, TemporaryPasswordNotice } from '../components/team/TemporaryPasswordNotice'
 import { TeamPageSkeleton } from '../components/team/TeamPageSkeleton'
 import { useMemberMutations } from '../components/team/useMemberMutations'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -21,7 +23,7 @@ import './TeamPage.css'
 
 /** The one confirmation dialog that can be open, and whom it is about. */
 interface PendingConfirmation {
-  action: 'remove' | 'revoke'
+  action: 'remove' | 'revoke' | 'reset'
   member: TeamMember
 }
 
@@ -40,6 +42,7 @@ export function TeamPage() {
 
   const { feedback, show: showFeedback, dismiss: dismissFeedback } = useTransientFeedback()
   const [pending, setPending] = useState<PendingConfirmation | null>(null)
+  const [issued, setIssued] = useState<IssuedPassword | null>(null)
   const mutations = useMemberMutations(showFeedback)
 
   if (meQuery.isLoading || teamQuery.isLoading) return <TeamPageSkeleton />
@@ -53,6 +56,7 @@ export function TeamPage() {
     onChangeRole: mutations.changeRole,
     onToggleStatus: mutations.toggleStatus,
     onRevokeSessions: (member) => setPending({ action: 'revoke', member }),
+    onResetPassword: (member) => setPending({ action: 'reset', member }),
     onRemove: (member) => setPending({ action: 'remove', member }),
   }
 
@@ -73,10 +77,18 @@ export function TeamPage() {
 
       {feedback && <Banner variant={feedback.variant} title={feedback.message} onDismiss={dismissFeedback} />}
 
+      {issued && <TemporaryPasswordNotice issued={issued} onDismiss={() => setIssued(null)} />}
+
       <MemberStats members={members} />
 
       {isAdmin && (
-        <InviteForm onSuccess={(msg) => showFeedback('success', msg)} onError={(msg) => showFeedback('critical', msg)} />
+        <AddMemberForm
+          onSuccess={(msg) => showFeedback('success', msg)}
+          onCreated={(account) =>
+            setIssued({ email: account.email, password: account.temporary_password, reason: 'created' })
+          }
+          onError={(msg) => showFeedback('critical', msg)}
+        />
       )}
 
       {members.length > 0 ? (
@@ -99,6 +111,21 @@ export function TeamPage() {
             // in the banner either way.
             if (confirmed) mutations.revokeSessions(pending.member, closeDialog)
             else closeDialog()
+          }}
+        />
+      )}
+
+      {pending?.action === 'reset' && (
+        <ResetPasswordDialog
+          member={pending.member}
+          onClose={(confirmed) => {
+            if (!confirmed) return closeDialog()
+            const member = pending.member
+            mutations.resetPassword(
+              member,
+              (password) => setIssued({ email: member.email, password, reason: 'reset' }),
+              closeDialog,
+            )
           }}
         />
       )}
