@@ -18,5 +18,9 @@
   "GET /v1/portal/team": {
     "status": 200,
     "body": "{\n \"members\": [\n  {\n   \"id\": \"demo-user-001\",\n   \"user_id\": \"demo-user-001\",\n   \"email\": \"alex.chen@example.invalid\",\n   \"full_name\": \"Alex Chen\",\n   \"role\": \"admin\",\n   \"status\": \"active\",\n   \"total_requests\": 0,\n   \"total_tokens\": 0,\n   \"last_active\": null,\n   \"joined_at\": \"2026-07-27T13:19:13.302857Z\",\n   \"assigned_by\": null\n  }\n ],\n \"total\": 1\n}"
+  },
+  "GET /v1/portal/orgs/demo-org-001/extensions": {
+    "status": 200,
+    "body": "{\"org_id\": \"demo-org-001\", \"awaiting\": 0, \"extensions\": []}"
   }
 }
