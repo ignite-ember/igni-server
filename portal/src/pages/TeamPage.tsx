@@ -89,7 +89,7 @@ export function TeamPage() {
   return (
     <PageShell
       title="Team"
-      subtitle={members.length > 0 ? undefined : 'Everyone in this organisation.'}
+      subtitle="Everyone in this organisation, their role, and who is still to join."
       tabs={members.length > 0 && <HeaderTabs label="Show" value={tab} onChange={setTab} tabs={teamTabs(members)} />}
       tools={members.length > 0 && <SearchTool value={query} onChange={setQuery} placeholder="Search people" />}
       actions={
@@ -109,7 +109,7 @@ export function TeamPage() {
       {issued && <TemporaryPasswordNotice issued={issued} onDismiss={() => setIssued(null)} />}
       {unsent && <UnsentInvite invite={unsent} onDismiss={() => setUnsent(null)} />}
 
-      {members.length > 0 && shown.length === 0 && <PageEmpty title="Nobody matches" hint="Try another name or address." />}
+      {members.length > 0 && shown.length === 0 && <PageEmpty icon="search" title="Nobody matches" hint="Try another name or address." />}
       {members.length > 0 ? (
         <MemberCards
           tab={tab}

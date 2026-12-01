@@ -63,7 +63,7 @@ export function GroupModel({ groupId, current, isAdmin }: { groupId: string; cur
             disabled={setModel.isPending}
             onChange={(e) => setModel.mutate(e.target.value === DEFAULT ? null : e.target.value)}
           >
-            <option value={DEFAULT}>Deployment default</option>
+            <option value={DEFAULT}>Server default</option>
             {models.map((model) => (
               <option key={model} value={model}>
                 {model}
@@ -71,7 +71,7 @@ export function GroupModel({ groupId, current, isAdmin }: { groupId: string; cur
             ))}
           </Select>
         ) : (
-          <span className="small muted">{current ?? 'Deployment default'}</span>
+          <span className="small muted">{current ?? 'Server default'}</span>
         )
       }
     />

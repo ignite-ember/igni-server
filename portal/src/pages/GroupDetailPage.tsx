@@ -132,17 +132,15 @@ export function GroupDetailPage() {
         group.is_default ? (
           'Built in. Copy it to make a group you can change.'
         ) : (
-          <>
-            {group.description || <span className="faint">No description (only admins see it)</span>}
-            {isAdmin && (
-              <>
-                {' '}
-                <Link className="text-link" to={`/groups/${group.id}/edit`} aria-label="Edit name and description">
-                  Edit
-                </Link>
-              </>
-            )}
-          </>
+          group.description || <span className="faint">No description (only admins see it)</span>
+        )
+      }
+      tools={
+        isAdmin &&
+        !group.is_default && (
+          <Link className="button button--icon button--md" to={`/groups/${group.id}/edit`} aria-label="Edit name and description" title="Edit name and description">
+            <Icon name="pencil" />
+          </Link>
         )
       }
       actions={

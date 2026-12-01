@@ -120,6 +120,7 @@ export function AuditTrailTab() {
         <PageLoading />
       ) : query.data?.events.length === 0 ? (
         <PageEmpty
+          icon="search"
           title="Nothing matches"
           hint="On a new server that is expected: the trail starts when someone makes a change."
         />

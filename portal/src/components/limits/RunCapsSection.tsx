@@ -32,7 +32,7 @@ export function RunCapsSection() {
   return (
     <DetailSection
       title="Agent limits (server maximum)"
-      footer={<span className="help-line">Organisations can set stricter limits on their own Agent limits page, never looser.</span>}
+      footer={<span className="help-line">Organisations can set stricter limits under Groups › Agent limits, never looser.</span>}
     >
       <RunLimitsForm
         label="Server agent limits"

@@ -456,8 +456,9 @@
   gap: var(--space-8);
 }
 
-.page-measure--narrow {
-  width: min(596px, 100%);
+/* A form page keeps the page's column and left edge; only its fields stop at a reading width. */
+.page-measure--narrow > * {
+  max-width: 596px;
 }
 
 .page-crumbs {
@@ -490,7 +491,7 @@
 }
 
 .scope-strip {
-  margin: 0 0 var(--space-2);
+  margin: 0;
   font-size: var(--text-xs);
   color: var(--fg-faint);
 }
@@ -500,6 +501,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-8);
+  /* One height on every page, with or without tabs or a button. */
+  min-height: var(--control-h);
 }
 
 .page-title-text {

@@ -90,7 +90,7 @@ export function GeneralTab({
             )}
           </dd>
           <dt>Model</dt>
-          <dd>{group.default_model ?? 'Deployment default'}</dd>
+          <dd>{group.default_model ?? 'Server default'}</dd>
           <dt>Runs on</dt>
           <dd>{RUNS_ON[group.mode ?? 'local_and_cloud']}</dd>
         </dl>

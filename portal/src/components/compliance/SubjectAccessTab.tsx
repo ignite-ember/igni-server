@@ -14,6 +14,7 @@ import { Textarea, TextInput } from '../../ui/inputs'
 /** Everything the deployment holds about one address, as one downloadable document. */
 export function SubjectAccessTab() {
   const [email, setEmail] = useState('')
+  const [missing, setMissing] = useState(false)
 
   const request = useMutation({
     mutationFn: (address: string) =>
@@ -32,13 +33,18 @@ export function SubjectAccessTab() {
         noValidate
         onSubmit={(e) => {
           e.preventDefault()
+          setMissing(!email.trim())
           if (email.trim()) request.mutate(email.trim())
         }}
       >
-        <Field label="Email address" hint="They may have no account here; the report is keyed on the address.">
+        <Field
+          label="Email address"
+          hint="They may have no account here; the report is keyed on the address."
+          error={missing ? 'Enter the address the request is about.' : undefined}
+        >
           <TextInput type="email" value={email} placeholder="person@example.com" onChange={(e) => setEmail(e.target.value)} />
         </Field>
-        <Button type="submit" variant="primary" busy={request.isPending} disabled={!email.trim()}>
+        <Button type="submit" variant="primary" busy={request.isPending}>
           {request.isPending ? 'Collecting…' : 'Produce report'}
         </Button>
       </form>

@@ -85,7 +85,7 @@ export function OrganisationsPage() {
   if (me.data && me.data.is_super_admin !== true) {
     return (
       <PageShell title="Organisations" serverScope>
-        <PageEmpty title="Super admins only" hint="This page is for the people who manage this igni server." />
+        <PageEmpty icon="lock" title="Super admins only" hint="This page is for the people who manage this igni server." />
       </PageShell>
     )
   }

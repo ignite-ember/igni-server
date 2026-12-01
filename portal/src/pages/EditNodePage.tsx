@@ -438,7 +438,7 @@ function CountRow({ initial, saved, onCommit }: { initial: number; saved: boolea
           min={1}
           aria-label="Requests at a time"
           value={value}
-          style={{ width: 110 }}
+          style={{ width: 120 }}
           onChange={(e) => setValue(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => {

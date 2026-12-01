@@ -75,14 +75,15 @@ export function VmCredentialsPage({ frame }: { frame?: PageFrame }) {
       tabs={frame?.tabs}
       subtitle={
         isAdmin
-          ? 'Lets an assistant keep working while nobody is signed in, for example for scheduled tasks. Unused access ends after 90 days, and you can revoke it at any time.'
-          : 'Lets your assistant keep working while you are signed out, for example for scheduled tasks. Unused access ends after 90 days.'
+          ? 'Lets an assistant keep working while nobody is signed in, for scheduled tasks. Unused access ends after 90 days.'
+          : 'Lets your assistant keep working while you are signed out, for scheduled tasks. Unused access ends after 90 days.'
       }
     >
       {credentials.isError && <Banner title="Could not load background access">{refusalOf(credentials.error)}</Banner>}
 
       {list.length === 0 && !credentials.isLoading ? (
         <PageEmpty
+          icon="clockSync"
           title="No background access yet"
           hint="Nothing here yet. This is normal until someone uses scheduled tasks or an app runs in the cloud: a person's cloud workspace gets access when they sign in through the cloud, an app's when an admin turns on the cloud for it."
         />

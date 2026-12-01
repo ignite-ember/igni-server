@@ -188,7 +188,7 @@ export function ErasuresPage() {
   })
 
   if (list.isError) {
-    return <PageEmpty title="Organisation admins only" hint={refusalOf(list.error, 'This page is not available to you.')} />
+    return <PageEmpty icon="lock" title="Organisation admins only" hint={refusalOf(list.error, 'This page is not available to you.')} />
   }
 
   const rows = list.data?.erasures ?? []
@@ -241,6 +241,7 @@ export function ErasuresPage() {
       {rows.length === 0 ? (
         list.data && (
           <PageEmpty
+            icon="trash"
             title="Nothing is scheduled for deletion"
             hint="When someone leaves or an app is discarded, it appears here with the date it will be deleted."
           />

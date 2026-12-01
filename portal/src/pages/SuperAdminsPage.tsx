@@ -82,7 +82,7 @@ export function SuperAdminsPage() {
   if (me.data && me.data.is_super_admin !== true) {
     return (
       <PageShell title="Super admins" serverScope>
-        <PageEmpty title="Super admins only" hint="This page is for the people who manage this igni server." />
+        <PageEmpty icon="lock" title="Super admins only" hint="This page is for the people who manage this igni server." />
       </PageShell>
     )
   }
@@ -119,7 +119,7 @@ export function SuperAdminsPage() {
   return (
     <PageShell
       title="Super admins"
-      subtitle="Super admins manage the whole igni server: every organisation, the licence and extensions. Organisation admins manage one organisation. Keep this to one or two people."
+      subtitle="They run the whole server: every organisation, the licence and extensions. Keep this to one or two people."
       serverScope
       actions={
         <Button ref={addRef} variant="primary" icon={<Icon name="plus" />} onClick={() => setAdding(true)}>
@@ -139,6 +139,7 @@ export function SuperAdminsPage() {
       )}
       {admins.data && list.length === 0 && (
         <PageEmpty
+          icon="crown"
           title="Nobody is listed"
           hint="This happens on a demo server signed in without an account (the auth bypass): its user is treated as a super admin but has no account row."
         />

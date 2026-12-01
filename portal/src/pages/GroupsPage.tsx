@@ -148,6 +148,7 @@ export function GroupsPage() {
 
       {tab === 'yours' && groupsQuery.data && others.length === 0 && (
         <PageEmpty
+          icon="stack"
           title="No groups of your own yet"
           hint={
             isAdmin

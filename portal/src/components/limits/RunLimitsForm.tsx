@@ -71,7 +71,7 @@ function NumberRow({
           aria-label={label}
           value={value}
           placeholder="Default"
-          style={{ width: 110 }}
+          style={{ width: 120 }}
           onChange={(e) => setValue(e.target.value)}
           onBlur={() => void commit()}
           onKeyDown={(e) => {

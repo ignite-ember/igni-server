@@ -20,6 +20,9 @@ const FLAG_LABEL: Record<AccessFlag, { text: string; tone: ChipTone }> = {
 }
 
 /** Who has access, how they got it, and whether they are using it. */
+/** Sign-in methods in plain words. */
+const PROVIDER_NAMES: Record<string, string> = { email: 'Email and password', google: 'Google', oidc: 'Single sign-on', saml: 'Single sign-on', code: 'Email code' }
+
 export function AccessReviewTab() {
   const [days, setDays] = useState(90)
 
@@ -44,9 +47,9 @@ export function AccessReviewTab() {
         </>
       ),
     },
-    { key: 'role', header: 'Role', width: '11%', render: (row) => row.role },
+    { key: 'role', header: 'Role', width: '11%', render: (row) => (row.role === 'admin' ? 'Admin' : row.role === 'member' ? 'Member' : row.role) },
     // An unclaimed invitation has no user, so no provider.
-    { key: 'how', header: 'Signs in with', width: '14%', render: (row) => row.auth_provider ?? <span className="faint">—</span> },
+    { key: 'how', header: 'Signs in with', width: '14%', render: (row) => (row.auth_provider ? PROVIDER_NAMES[row.auth_provider] ?? row.auth_provider : <span className="faint">—</span>) },
     { key: 'granted', header: 'Granted', width: '13%', render: (row) => formatDay(row.granted_at) },
     {
       key: 'last',

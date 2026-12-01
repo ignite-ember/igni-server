@@ -145,7 +145,7 @@ export function AppsPage() {
   return (
     <PageShell
       title="Apps"
-      subtitle="Bots and automations your developers build with the igni SDK, like a review bot or a nightly report. Each runs under its own identity, not a person's."
+      subtitle="Bots your developers build with the igni SDK. Each runs under its own identity, not a person's."
       tools={list.length > 0 && <SearchTool value={query} onChange={setQuery} placeholder="Search apps" />}
       actions={
         <Button ref={registerRef} variant="primary" icon={<Icon name="plus" />} onClick={() => setRegistering(true)}>

@@ -360,7 +360,10 @@ describe('subject access', () => {
 
     renderAt('#subject-access')
 
-    expect(await screen.findByRole('button', { name: /Produce report/i })).toBeDisabled()
+    const post = vi.spyOn(client, 'post')
+    await userEvent.click(await screen.findByRole('button', { name: /Produce report/i }))
+    expect(await screen.findByText('Enter the address the request is about.')).toBeInTheDocument()
+    expect(post).not.toHaveBeenCalled()
   })
 
   it('shows the whole report rather than a summary of it', async () => {

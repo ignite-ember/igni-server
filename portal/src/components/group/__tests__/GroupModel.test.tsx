@@ -40,7 +40,7 @@ describe('GroupModel', () => {
   test('shows the deployment default when nothing is pinned, and the pin when there is one', async () => {
     served({ models: ['legal-reviewer'] })
     const { unmount } = renderWithProviders(<GroupModel groupId="g-1" current={null} isAdmin />)
-    expect(await screen.findByRole('combobox', { name: 'Default model' })).toHaveDisplayValue('Deployment default')
+    expect(await screen.findByRole('combobox', { name: 'Default model' })).toHaveDisplayValue('Server default')
     unmount()
 
     renderWithProviders(<GroupModel groupId="g-1" current="legal-reviewer" isAdmin />)
@@ -73,7 +73,7 @@ describe('GroupModel', () => {
     renderWithProviders(<GroupModel groupId="g-1" current="legal-reviewer" isAdmin />)
 
     await screen.findByRole('option', { name: 'legal-reviewer' })
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Default model' }), 'Deployment default')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Default model' }), 'Server default')
 
     await waitFor(() => expect(sent).toEqual([{ default_model: '' }]))
   })
@@ -94,7 +94,7 @@ describe('GroupModel', () => {
     server.use(http.get('/v1/portal/inference/models', () => { asked = true; return HttpResponse.json({ models: [] }) }))
     renderWithProviders(<GroupModel groupId="g-1" current={null} isAdmin={false} />)
 
-    expect(await screen.findByText('Deployment default')).toBeInTheDocument()
+    expect(await screen.findByText('Server default')).toBeInTheDocument()
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     expect(asked).toBe(false)
   })

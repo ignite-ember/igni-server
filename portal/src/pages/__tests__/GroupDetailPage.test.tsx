@@ -386,7 +386,7 @@ describe('Group model', () => {
     withGroup()
     renderSettings()
 
-    expect(await screen.findByRole('combobox', { name: 'Default model' })).toHaveDisplayValue('Deployment default')
+    expect(await screen.findByRole('combobox', { name: 'Default model' })).toHaveDisplayValue('Server default')
   })
 
   test('shows the pinned adapter when there is one', async () => {
@@ -430,7 +430,7 @@ describe('Group model', () => {
     renderSettings()
     const user = userEvent.setup()
     await screen.findByRole('option', { name: 'legal-reviewer' })
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Default model' }), 'Deployment default')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Default model' }), 'Server default')
 
     await waitFor(() => expect(patched).toEqual({ default_model: '' }))
   })

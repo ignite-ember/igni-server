@@ -203,7 +203,7 @@ export function CloudLimitsPage({ frame }: { frame?: PageFrame }) {
   return (
     <PageShell title={frame?.title ?? 'Server limits'} tabs={frame?.tabs} subtitle="The ceilings every organisation on this server works within." serverScope>
       {me.data && !isSuperAdmin ? (
-        <PageEmpty title="Super admins only" hint="These limits belong to the whole server." />
+        <PageEmpty icon="lock" title="Super admins only" hint="These limits belong to the whole server." />
       ) : (
         <>
           {caps.data && <WorkspaceLimits key={caps.data.updated_at ?? 'defaults'} caps={caps.data} />}
