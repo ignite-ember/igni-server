@@ -4,30 +4,31 @@
  * Every connection is probed whatever its source, and one that cannot be
  * reached stays listed with a "Failed" chip and the reason on its card:
  * "it is down" beats "it is gone". Admin-only, because addresses describe
- * a private network; changing them is a super admin's (SER-32).
+ * a private network. A super admin manages the shared connections here and
+ * sees each organisation's own, under its name; an organisation admin
+ * manages its own on the Models page.
  */
 
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { ConnectionCard } from '../components/inference/ConnectionCard'
-import { CONNECTION_STATE, problemOf } from '../components/inference/display'
 import { INFERENCE_STATUS_KEY, nodesOf } from '../components/inference/fleet'
 import { NodeDialog } from '../components/inference/NodeDialog'
-import { RemoveConnectionDialog } from '../components/inference/RemoveConnectionDialog'
+import { scopeOf } from '../components/inference/scope'
+import { useConnectionActions } from '../components/inference/useConnectionActions'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useMe } from '../hooks/useMe'
-import type { InferenceStatus, NodeStatus } from '../types'
+import type { DeploymentOrg, InferenceStatus, NodeStatus } from '../types'
 import { Banner } from '../ui/Banner'
 import { Button } from '../ui/Button'
 import { CardGrid } from '../ui/CardGrid'
 import { Icon } from '../ui/Icon'
 import { PageEmpty } from '../ui/PageEmpty'
 import { PageLoading, PageShell, type PageFrame } from '../ui/PageShell'
-import { useToast } from '../ui/useToast'
 import { countOf } from '../utils/plural'
 
 /** Running counts change constantly, and this page is about "is it answering right now". */
@@ -38,46 +39,23 @@ const fetchStatus = () => client.get<InferenceStatus>('/portal/inference').then(
 /** The Model connections tab of Models & limits. */
 export function InferencePage({ frame }: { frame?: PageFrame }) {
   useDocumentTitle(frame?.title ?? 'Model connections')
-  const queryClient = useQueryClient()
-  const toast = useToast()
   const [adding, setAdding] = useState(false)
-  const [removing, setRemoving] = useState<NodeStatus | null>(null)
-  const [testing, setTesting] = useState<string | null>(null)
+  const actions = useConnectionActions()
 
   const statusQuery = useQuery({ queryKey: INFERENCE_STATUS_KEY, queryFn: fetchStatus, refetchInterval: REFRESH_MS })
   const forbidden = isAxiosError(statusQuery.error) && statusQuery.error.response?.status === 403
 
   const meQuery = useMe()
   const canManage = meQuery.data?.is_super_admin === true
-
-  const remove = useMutation({
-    mutationFn: (nodeId: string) => client.delete(`/portal/inference/nodes/${nodeId}`),
-    onSuccess: (_, nodeId) => {
-      setRemoving(null)
-      void queryClient.invalidateQueries({ queryKey: INFERENCE_STATUS_KEY })
-      toast({ title: `${nodeId} removed`, body: 'No organisation sends requests to it any more.' })
-    },
+  const orgsQuery = useQuery({
+    queryKey: ['deployment-organizations'],
+    queryFn: () => client.get<DeploymentOrg[]>('/portal/deployment/organizations').then((r) => r.data),
+    enabled: canManage,
   })
-
-  /** Reading the status probes every connection, so a fresh read is the test. */
-  async function test(node: NodeStatus) {
-    setTesting(node.id)
-    try {
-      const fresh = await queryClient.fetchQuery({ queryKey: INFERENCE_STATUS_KEY, queryFn: fetchStatus, staleTime: 0 })
-      const now = fresh.nodes.find((n) => n.id === node.id)
-      if (!now) toast({ title: `${node.id} is gone`, body: 'It is no longer one of this server’s connections.' })
-      else if (now.health.state === 'healthy')
-        toast({ title: `${node.id} answered`, body: now.health.latency_ms != null ? `In ${Math.round(now.health.latency_ms)} ms.` : undefined })
-      else toast({ title: `${node.id}: ${CONNECTION_STATE[now.health.state].word.toLowerCase()}`, body: problemOf(now) ?? undefined })
-    } catch (err) {
-      toast({ title: `Could not test ${node.id}`, body: refusalOf(err) })
-    } finally {
-      setTesting(null)
-    }
-  }
 
   const status = statusQuery.data
   const nodes = status ? nodesOf(status) : []
+  const groups = groupsOf(nodes, orgsQuery.data)
   const unwell = nodes.filter((n) => n.health.state !== 'healthy').length
 
   return (
@@ -107,7 +85,10 @@ export function InferencePage({ frame }: { frame?: PageFrame }) {
       }
     >
       {!forbidden && meQuery.data && !canManage && (
-        <p className="help-line">Only a super admin can add or change connections: they serve every organisation.</p>
+        <p className="help-line">
+          Only a super admin can add or change shared connections: they serve every organisation. Your organisation&apos;s own are
+          on the Models page.
+        </p>
       )}
 
       {forbidden && (
@@ -143,37 +124,31 @@ export function InferencePage({ frame }: { frame?: PageFrame }) {
               </>
             )}
           </p>
-          <CardGrid label="Model connections">
-            {nodes.map((node) => (
-              <ConnectionCard
-                key={node.id}
-                node={node}
-                canManage={canManage}
-                testing={testing === node.id}
-                onTest={() => void test(node)}
-                onRemove={() => {
-                  remove.reset()
-                  setRemoving(node)
-                }}
-              />
-            ))}
-          </CardGrid>
+          {groups.map((group) => (
+            <section key={group.key} aria-label={group.title}>
+              {groups.length > 1 && <h2 className="panel-group-title">{group.title}</h2>}
+              <CardGrid label={group.title}>
+                {group.nodes.map((node) => (
+                  <ConnectionCard
+                    key={node.id}
+                    node={node}
+                    canManage={canManage}
+                    scopeLabel={group.chip}
+                    testing={actions.testing === node.id}
+                    onTest={() => void actions.test(node)}
+                    onRemove={() => actions.askToRemove(node)}
+                  />
+                ))}
+              </CardGrid>
+            </section>
+          ))}
         </>
       )}
 
       {status && <RegistrationNote status={status} />}
 
       {adding && <NodeDialog onClose={() => setAdding(false)} />}
-      {removing && (
-        <RemoveConnectionDialog
-          id={removing.id}
-          inFlight={removing.in_flight}
-          busy={remove.isPending}
-          error={remove.isError ? refusalOf(remove.error, 'Could not remove the connection.') : null}
-          onConfirm={() => remove.mutate(removing.id)}
-          onCancel={() => setRemoving(null)}
-        />
-      )}
+      {actions.dialog}
     </PageShell>
   )
 }
@@ -190,4 +165,29 @@ function RegistrationNote({ status }: { status: InferenceStatus }) {
       </p>
     </details>
   )
+}
+
+interface ConnectionGroup {
+  key: string
+  title: string
+  /** The chip each card carries: none for shared, the owner's name otherwise. */
+  chip?: string
+  nodes: NodeStatus[]
+}
+
+/** The shared connections, then each organisation's own under its name; one group when there are no organisations' own. */
+function groupsOf(nodes: NodeStatus[], orgs: DeploymentOrg[] | undefined): ConnectionGroup[] {
+  const shared = nodes.filter((n) => scopeOf(n) === 'shared')
+  const owners = [...new Set(nodes.filter((n) => scopeOf(n) === 'organization').map((n) => n.owner_org_id ?? ''))]
+  const nameOf = (id: string) => orgs?.find((o) => o.id === id)?.display_name ?? 'An organisation'
+  const owned = owners
+    .map((id) => ({
+      key: `org:${id}`,
+      title: `${nameOf(id)}'s own`,
+      chip: nameOf(id),
+      nodes: nodes.filter((n) => scopeOf(n) === 'organization' && (n.owner_org_id ?? '') === id),
+    }))
+    .sort((a, b) => a.title.localeCompare(b.title))
+  if (owned.length === 0) return [{ key: 'shared', title: 'Model connections', nodes: shared }]
+  return [...(shared.length ? [{ key: 'shared', title: 'Shared with every organisation', nodes: shared }] : []), ...owned]
 }

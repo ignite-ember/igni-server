@@ -298,7 +298,7 @@ describe('An org admin who is not a super admin', () => {
     expect(within(c).queryByRole('button')).not.toBeInTheDocument()
     expect(within(c).queryByRole('link', { name: /Edit/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /add connection/i })).not.toBeInTheDocument()
-    expect(await screen.findByText(/Only a super admin can add or change connections/)).toBeInTheDocument()
+    expect(await screen.findByText(/Only a super admin can add or change shared connections/)).toBeInTheDocument()
   })
 })
 
@@ -418,3 +418,45 @@ describe('Adding a node', () => {
   })
 })
 
+
+describe('Each organisation’s own connections, for a super admin', () => {
+  test('the shared ones come first, then each organisation’s under its name', async () => {
+    respondWith(
+      status({
+        nodes: [
+          node({ id: 'shared-1', scope: 'shared', owner_org_id: null }),
+          node({ id: 'b-own', source: 'pinned', scope: 'organization', owner_org_id: 'org-b' }),
+          node({ id: 'a-own', source: 'pinned', scope: 'organization', owner_org_id: 'org-a' }),
+        ],
+      }),
+    )
+    server.use(
+      http.get('/v1/portal/deployment/organizations', () =>
+        HttpResponse.json([
+          { id: 'org-a', slug: 'a', display_name: 'Acme', domains: [], members: 1 },
+          { id: 'org-b', slug: 'b', display_name: 'Beta', domains: [], members: 1 },
+        ]),
+      ),
+    )
+    renderWithProviders(<InferencePage />)
+
+    await waitFor(() =>
+      expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+        'Shared with every organisation',
+        "Acme's own",
+        "Beta's own",
+      ]),
+    )
+    expect(within(await card('a-own')).getByText('Acme')).toBeInTheDocument()
+    expect(within(await card('a-own')).getByRole('button', { name: 'Test a-own' })).toBeInTheDocument()
+    expect(within(await card('shared-1')).queryByText('Acme')).not.toBeInTheDocument()
+  })
+
+  test('with no organisation’s own, the list is one group as before', async () => {
+    respondWith(status({ nodes: [node({ id: 'shared-1', scope: 'shared', owner_org_id: null })] }))
+    renderWithProviders(<InferencePage />)
+
+    await card('shared-1')
+    expect(screen.queryByRole('heading', { level: 2, name: /Shared with every organisation/ })).not.toBeInTheDocument()
+  })
+})
