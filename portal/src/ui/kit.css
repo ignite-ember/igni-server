@@ -712,8 +712,35 @@
   padding: 7px var(--space-5);
 }
 
-.panel-input:focus {
+/* One focus treatment for every field: the border turns orange-text and
+   thickens to a ring. No browser outline on top of it, so there is never a
+   double ring; keyboard users see the same ring. */
+.panel-input:focus,
+.panel-input:focus-visible,
+.ui-textarea:focus,
+.ui-textarea:focus-visible,
+.ui-select:focus,
+.ui-select:focus-visible,
+.select-trigger[aria-expanded="true"] {
+  outline: none;
   border-color: var(--accent-orange-text);
+  box-shadow: 0 0 0 1px var(--accent-orange-text);
+}
+
+/* One field height everywhere, enabled or not: inputs and picker triggers.
+   ui-css gives .panel-input flex: 1, which in a field's column grew it to
+   the height of its neighbour's hint. */
+.ui-field > .panel-input,
+.ui-field > .input-wrap,
+.ui-field > .select {
+  flex: none;
+}
+
+.panel-input,
+.select-trigger {
+  box-sizing: border-box;
+  height: var(--control-h);
+  line-height: 1.2;
 }
 
 .input[aria-invalid="true"],
@@ -735,6 +762,7 @@
 }
 
 .input--code {
+  height: auto;
   font-family: var(--font-mono);
   font-size: var(--text-xl);
   letter-spacing: 0.4em;
@@ -2538,10 +2566,6 @@ button.tab[aria-pressed="true"] .count-pill {
 .select-trigger svg {
   flex: none;
   color: var(--fg-faint);
-}
-
-.select-trigger[aria-expanded="true"] {
-  border-color: var(--accent-blue);
 }
 
 .select-trigger:disabled {

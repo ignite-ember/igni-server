@@ -762,6 +762,8 @@ Your account (`/settings`, account menu) has tabs account / keys (API keys) / ev
 - `ui/legacy.tsx`, `ui/legacyIcons.tsx`, their CSS, `StatCard` and the `react-is` dependency are gone.
 - No native `<select>` anywhere: `ui/Select.tsx` is the app's picker (a field-shaped trigger and the app's `.control-menu` list, chosen row ticked), a select-only combobox opening a listbox, keyboard-operable, written with `<option>` children like a native select. Tests pick through `test/chooseOption.ts`.
 - The sidebar's hairline runs the page's full height while the sidebar stays sticky; rank pips sit on the tile's corner edge, clear of the initials; the account menu's Appearance label uses the rows' own type.
+- One focus treatment for fields (the border turns orange-text and thickens to a ring, no browser outline on top); buttons, tabs, menu rows and card links keep the single blue keyboard ring. Every input and picker trigger is one height, disabled or not.
+- Every dialog was opened and checked in light and dark (add people, new / delete profile, register app, add / remove connection, create / revoke key, sign out everywhere, delete account, copy Default, create / rename organisation, add super admin, move someone into a group, remove a member).
 - Checked by eye from screenshots of every route and tab, light and dark, at 1440×900.
 
 ## Still to do on this branch

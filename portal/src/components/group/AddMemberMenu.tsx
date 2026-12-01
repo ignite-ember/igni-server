@@ -6,6 +6,7 @@ import { Dialog } from '../../ui/Dialog'
 import { Icon } from '../../ui/Icon'
 import { TextInput } from '../../ui/inputs'
 import { useGroupPeople } from './useGroupPeople'
+import { Monogram } from '../../ui/Monogram'
 import { useMoveMember, type Move } from './useMoveMember'
 
 /** The People tab's one action: pick someone from the organisation and move them into this group. */
@@ -55,13 +56,14 @@ export function AddMemberMenu({ groupId, groupName }: { groupId: string; groupNa
                     role="option"
                     aria-selected={false}
                     aria-disabled={isHere || undefined}
-                    className="menu-item"
+                    className="overflow-item menu-item"
                     disabled={isHere}
                     onClick={() => {
                       close()
                       setConfirmMove({ userId: m.user_id, name, toGroupId: groupId, toGroupName: groupName, fromGroup: where })
                     }}
                   >
+                    <Monogram name={name} size={24} />
                     <span className="menu-item-text">
                       <span>{name}</span>
                       <span className="menu-item-desc">

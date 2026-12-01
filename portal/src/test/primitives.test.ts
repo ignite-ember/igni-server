@@ -58,8 +58,8 @@ const CEILINGS: Record<string, number> = {
   // widths, a few 1px hairlines and the scrim; the app's account chip,
   // menu and theme-toggle hairlines, its 7px field padding, and its
   // picker list's 184px width, 340px height and hairline, and the
-  // sidebar's full-height hairline.
-  'ui/kit.css': 97,
+  // sidebar's full-height hairline and the fields' 1px focus ring.
+  'ui/kit.css': 98,
   'pages/GroupsPage.css': 17,
   // Component widths and fixed heights, kept deliberately: there is no
   // token for "how wide a filter dropdown should be", and a
