@@ -1,4 +1,5 @@
 import re
+from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
@@ -23,6 +24,31 @@ def _validate_password_strength(password: str) -> str:
 class SignInRequest(BaseModel):
     email: EmailStr
     password: str
+
+
+class SignInResponse(TokenResponse):
+    """A session, and whether it must choose a new password before it can do anything else."""
+
+    password_change_required: bool = False
+
+
+class PasswordChangeRequired(BaseModel):
+    """The 403 `detail` of every route while an admin-issued password has not been replaced."""
+
+    code: Literal['password_change_required'] = 'password_change_required'
+    message: str = 'Choose a new password before you continue.'
+
+
+class ChangePasswordRequest(BaseModel):
+    """The password signed in with, and the one to replace it."""
+
+    current_password: str
+    new_password: str
+
+    @field_validator('new_password')
+    @classmethod
+    def check_password(cls, v: str) -> str:
+        return _validate_password_strength(v)
 
 
 class SendSignInCodeRequest(BaseModel):

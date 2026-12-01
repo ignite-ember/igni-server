@@ -111,3 +111,34 @@ class SessionsWithdrawnResponse(BaseModel):
 
     user_id: str
     tokens_valid_after: datetime
+
+
+class CreateAccountRequest(BaseModel):
+    """An account an admin makes for somebody on one of the organisation's domains."""
+
+    email: str = Field(..., min_length=3, max_length=320, description='Address on one of the organisation domains')
+    full_name: str | None = Field(None, max_length=200, description='Display name')
+    role: str = Field('member', description='Role: admin or member')
+
+
+class CreatedAccountResponse(TeamMemberResponse):
+    """The new member, and the temporary password they sign in with once. Shown only in this response."""
+
+    temporary_password: str
+    #: A pending invitation for the address became this membership.
+    invitation_converted: bool = False
+
+
+class PasswordResetResponse(BaseModel):
+    """A member's new temporary password, shown only in this response, and when their sessions ended."""
+
+    user_id: str
+    temporary_password: str
+    tokens_valid_after: datetime
+
+
+class AccountIssued(BaseModel):
+    """What the audit row of an admin-created account says beyond who and whom."""
+
+    role: str
+    invitation_converted: bool

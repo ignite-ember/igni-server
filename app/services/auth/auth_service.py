@@ -9,17 +9,19 @@ from __future__ import annotations
 
 import logging
 
-from app.api.base_v1.schema.auth import SignInRequest, SignUpRequest
+from app.api.base_v1.schema.auth import ChangePasswordRequest, SignInRequest, SignInResponse, SignUpRequest
+from app.db.sql.models.user import User
 from app.db.sql.schemas.account_errors import AccountConflict, AccountNotFound, PersonalAddress
 from app.db.sql.schemas.org_domain import AdmissionRefused
 from app.db.sql.user import UserDB
 from app.security.account_domains import refuse_public_mail
 from app.security.subject import Subjects
-from app.services.auth.auth_errors import InvalidCredentials
+from app.services.auth.auth_errors import InvalidCredentials, PasswordUnchanged, WrongCurrentPassword
 from app.services.auth.fresh_sessions import FreshSessions
-from app.services.auth.jwt_service import JWTService, TokenResponse
+from app.services.auth.jwt_service import JWTService
 from app.services.auth.otp_service import OTPResult, OTPService
 from app.services.auth.passwords import Passwords
+from app.services.portal.session_withdrawal import SessionWithdrawal
 from app.utils.internal_failure import internal_failure
 
 logger = logging.getLogger(__name__)
@@ -38,13 +40,15 @@ class AuthService:
         passwords: Passwords | None = None,
         jwt: JWTService | None = None,
         otp: OTPService | None = None,
+        sessions: SessionWithdrawal | None = None,
     ) -> None:
         self._users = users or UserDB()
         self._passwords = passwords or Passwords()
         self._jwt = jwt or JWTService()
         self._otp = otp or OTPService()
+        self._sessions = sessions or SessionWithdrawal()
 
-    async def sign_in(self, credentials: SignInRequest) -> TokenResponse:
+    async def sign_in(self, credentials: SignInRequest) -> SignInResponse:
         """Verify credentials and return a JWT.
 
         Every failure is the same `InvalidCredentials`. A 500 here was an
@@ -59,9 +63,21 @@ class AuthService:
                 self._passwords.absorb_timing(credentials.password)
             raise InvalidCredentials()
         Subjects.refuse_if_deactivated(user)
-        return await self._session_for(str(user.user_id))
+        return await self._session_for(str(user.user_id), password_change_required=user.must_change_password)
 
-    async def sign_up(self, user_data: SignUpRequest) -> TokenResponse:
+    async def change_password(self, user: User, request: ChangePasswordRequest) -> SignInResponse:
+        """Replace the person's password, end every earlier sign-in and return a fresh session."""
+        stored = str(user.hashed_password)
+        if not self._passwords.verify(request.current_password, stored):
+            raise WrongCurrentPassword()
+        if self._passwords.verify(request.new_password, stored):
+            raise PasswordUnchanged()
+        user_id = str(user.user_id)
+        await self._users.set_chosen_password(user_id, self._passwords.hash(request.new_password))
+        await self._sessions.end_sign_ins(user_id)
+        return await self._session_for(user_id)
+
+    async def sign_up(self, user_data: SignUpRequest) -> SignInResponse:
         """Validate OTP, create user, and return a JWT."""
         await self._otp.validate_signup_code(email=str(user_data.email), code=user_data.code)
 
@@ -128,12 +144,12 @@ class AuthService:
 
         return result
 
-    async def _session_for(self, user_id: str) -> TokenResponse:
+    async def _session_for(self, user_id: str, *, password_change_required: bool = False) -> SignInResponse:
         """A fresh session for *user_id*, noted as a sign-in."""
         await FreshSessions().wait_until_honoured(user_id)
         token = self._jwt.create_token(user_id)
         await self._users.note_sign_in(user_id)
-        return TokenResponse(access_token=token)
+        return SignInResponse(access_token=token, password_change_required=password_change_required)
 
 
 def auth_service() -> AuthService:

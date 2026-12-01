@@ -1439,6 +1439,25 @@
         "title": "CentralMark",
         "type": "object"
       },
+      "ChangePasswordRequest": {
+        "description": "The password signed in with, and the one to replace it.",
+        "properties": {
+          "current_password": {
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "ChangePasswordRequest",
+        "type": "object"
+      },
       "ChatAction": {
         "description": "What an `action` item does to its thread's chat.",
         "properties": {
@@ -2403,6 +2422,42 @@
         "title": "CopyGroupRequest",
         "type": "object"
       },
+      "CreateAccountRequest": {
+        "description": "An account an admin makes for somebody on one of the organisation's domains.",
+        "properties": {
+          "email": {
+            "description": "Address on one of the organisation domains",
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Display name",
+            "title": "Full Name"
+          },
+          "role": {
+            "default": "member",
+            "description": "Role: admin or member",
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "CreateAccountRequest",
+        "type": "object"
+      },
       "CreateApiKey": {
         "description": "What the portal posts to make a key.",
         "properties": {
@@ -2640,6 +2695,114 @@
           "display_name"
         ],
         "title": "CreateOrgResponse",
+        "type": "object"
+      },
+      "CreatedAccountResponse": {
+        "description": "The new member, and the temporary password they sign in with once. Shown only in this response.",
+        "properties": {
+          "assigned_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned By"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "invitation_converted": {
+            "default": false,
+            "title": "Invitation Converted",
+            "type": "boolean"
+          },
+          "joined_at": {
+            "format": "date-time",
+            "title": "Joined At",
+            "type": "string"
+          },
+          "last_active": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Active"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "status": {
+            "default": "active",
+            "title": "Status",
+            "type": "string"
+          },
+          "temporary_password": {
+            "title": "Temporary Password",
+            "type": "string"
+          },
+          "total_requests": {
+            "default": 0,
+            "title": "Total Requests",
+            "type": "integer"
+          },
+          "total_sessions": {
+            "deprecated": true,
+            "description": "The old name of `total_requests`, still sent for clients that read it.",
+            "readOnly": true,
+            "title": "Total Sessions",
+            "type": "integer"
+          },
+          "total_tokens": {
+            "default": 0,
+            "title": "Total Tokens",
+            "type": "integer"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "role",
+          "joined_at",
+          "temporary_password",
+          "total_sessions"
+        ],
+        "title": "CreatedAccountResponse",
         "type": "object"
       },
       "CreatedApiKey": {
@@ -7953,6 +8116,31 @@
         "title": "OrganisationOwnedRow",
         "type": "object"
       },
+      "PasswordResetResponse": {
+        "description": "A member's new temporary password, shown only in this response, and when their sessions ended.",
+        "properties": {
+          "temporary_password": {
+            "title": "Temporary Password",
+            "type": "string"
+          },
+          "tokens_valid_after": {
+            "format": "date-time",
+            "title": "Tokens Valid After",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "temporary_password",
+          "tokens_valid_after"
+        ],
+        "title": "PasswordResetResponse",
+        "type": "object"
+      },
       "PatchOperation": {
         "properties": {
           "op": {
@@ -11288,6 +11476,30 @@
           "password"
         ],
         "title": "SignInRequest",
+        "type": "object"
+      },
+      "SignInResponse": {
+        "description": "A session, and whether it must choose a new password before it can do anything else.",
+        "properties": {
+          "access_token": {
+            "title": "Access Token",
+            "type": "string"
+          },
+          "password_change_required": {
+            "default": false,
+            "title": "Password Change Required",
+            "type": "boolean"
+          },
+          "token_type": {
+            "default": "bearer",
+            "title": "Token Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_token"
+        ],
+        "title": "SignInResponse",
         "type": "object"
       },
       "SignInWantedAnswer": {
@@ -15536,6 +15748,53 @@
         "summary": "Oauth Callback",
         "tags": [
           "Authentication - OAuth"
+        ]
+      }
+    },
+    "/v1/change-password": {
+      "post": {
+        "description": "Replace the signed-in password. The one route open while a sign-in reports `password_change_required`; ends every earlier session and returns a fresh one.",
+        "operationId": "change_password_v1_change_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Change Password",
+        "tags": [
+          "Authentication"
         ]
       }
     },
@@ -24123,6 +24382,53 @@
         ]
       }
     },
+    "/v1/portal/team/accounts": {
+      "post": {
+        "description": "Create an account with a temporary password, returned only in this response. The person must choose their own password at first sign-in.",
+        "operationId": "create_account_v1_portal_team_accounts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedAccountResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Account",
+        "tags": [
+          "Portal - Team"
+        ]
+      }
+    },
     "/v1/portal/team/invite": {
       "post": {
         "description": "Invite a new member to the organization",
@@ -24206,6 +24512,54 @@
           }
         ],
         "summary": "Remove Member",
+        "tags": [
+          "Portal - Team"
+        ]
+      }
+    },
+    "/v1/portal/team/{user_id}/reset-password": {
+      "post": {
+        "description": "Replace a member's password with a temporary one, returned only in this response, and end every session they hold. They must choose their own at next sign-in.",
+        "operationId": "reset_member_password_v1_portal_team__user_id__reset_password_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordResetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Reset Member Password",
         "tags": [
           "Portal - Team"
         ]
@@ -25290,7 +25644,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TokenResponse"
+                  "$ref": "#/components/schemas/SignInResponse"
                 }
               }
             },
@@ -25333,7 +25687,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TokenResponse"
+                  "$ref": "#/components/schemas/SignInResponse"
                 }
               }
             },

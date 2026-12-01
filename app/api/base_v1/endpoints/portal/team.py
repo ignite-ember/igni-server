@@ -1,10 +1,14 @@
 """Portal team management — list members, change roles (org-scoped)."""
 
-from fastapi import APIRouter, BackgroundTasks, Depends, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, status
 
 from app.api.base_v1.schema.portal.team import (
+    AccountIssued,
+    CreateAccountRequest,
+    CreatedAccountResponse,
     InvitedMemberResponse,
     InviteMemberRequest,
+    PasswordResetResponse,
     RoleChangeRequest,
     RoleChangeResponse,
     SessionsWithdrawnResponse,
@@ -13,9 +17,11 @@ from app.api.base_v1.schema.portal.team import (
     TeamMemberList,
 )
 from app.api.base_v1.schema.portal.user import PortalUser
+from app.middlewares.request_audit import RequestAudit
 from app.security.portal_auth import require_admin
 from app.services.email.delivery import EmailDelivery, invite_url_for
 from app.services.email.service import EmailService
+from app.services.portal.admin_accounts import AdminAccounts
 from app.services.portal.team_service import TeamService
 
 router = APIRouter()
@@ -76,6 +82,47 @@ async def invite_member(
         invite_url=invite_url_for(body.email),
         emailed=emailed,
     )
+
+
+@router.post(
+    '/team/accounts',
+    response_model=CreatedAccountResponse,
+    status_code=status.HTTP_201_CREATED,
+    description=(
+        'Create an account with a temporary password, returned only in this response. '
+        'The person must choose their own password at first sign-in.'
+    ),
+)
+async def create_account(
+    body: CreateAccountRequest,
+    request: Request,
+    current_user: PortalUser = Depends(require_admin),
+) -> CreatedAccountResponse:
+    """Make an account in the admin's organisation. Admin-only."""
+    created = await AdminAccounts().create(
+        email=body.email, full_name=body.full_name, role=body.role, current_user=current_user
+    )
+    audit = RequestAudit.of(request)
+    audit.set_target(target_type='user', target_id=created.user_id)
+    audit.add_detail(AccountIssued(role=created.role, invitation_converted=created.invitation_converted))
+    return created
+
+
+@router.post(
+    '/team/{user_id}/reset-password',
+    response_model=PasswordResetResponse,
+    status_code=status.HTTP_200_OK,
+    description=(
+        "Replace a member's password with a temporary one, returned only in this response, "
+        'and end every session they hold. They must choose their own at next sign-in.'
+    ),
+)
+async def reset_member_password(
+    user_id: str,
+    current_user: PortalUser = Depends(require_admin),
+) -> PasswordResetResponse:
+    """Issue a member a temporary password. Admin-only, org-scoped."""
+    return await AdminAccounts().reset_password(user_id=user_id, current_user=current_user)
 
 
 @router.patch(
