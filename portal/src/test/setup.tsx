@@ -75,6 +75,14 @@ if (typeof ShadowRoot !== 'undefined') {
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
 afterEach(() => server.resetHandlers())
+// Per-session marks (the org hint applied, say) must not carry from one test to the next.
+afterEach(() => {
+  try {
+    window.sessionStorage.clear()
+  } catch {
+    // No sessionStorage in this environment: nothing carried over.
+  }
+})
 afterAll(() => server.close())
 
 
