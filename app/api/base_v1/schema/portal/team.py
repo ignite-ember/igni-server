@@ -23,6 +23,8 @@ class TeamMemberResponse(BaseModel):
     last_active: datetime | None = None
     joined_at: datetime
     assigned_by: str | None = None
+    #: Still holds a temporary password an admin issued: has not signed in and chosen their own.
+    must_change_password: bool = False
 
     # Marked deprecated in the schema only: pydantic's `deprecated=` warns
     # on every serialisation, once per member per Team page load.

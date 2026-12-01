@@ -235,6 +235,10 @@
             ],
             "title": "Last Sign In At"
           },
+          "must_change_password": {
+            "title": "Must Change Password",
+            "type": "boolean"
+          },
           "tokens_valid_after": {
             "anyOf": [
               {
@@ -267,7 +271,8 @@
           "last_sign_in_at",
           "tokens_valid_after",
           "deactivated_at",
-          "is_super_admin"
+          "is_super_admin",
+          "must_change_password"
         ],
         "title": "AccountRow",
         "type": "object"
@@ -2758,6 +2763,11 @@
               }
             ],
             "title": "Last Active"
+          },
+          "must_change_password": {
+            "default": false,
+            "title": "Must Change Password",
+            "type": "boolean"
           },
           "role": {
             "title": "Role",
@@ -5455,6 +5465,11 @@
               }
             ],
             "title": "Last Active"
+          },
+          "must_change_password": {
+            "default": false,
+            "title": "Must Change Password",
+            "type": "boolean"
           },
           "role": {
             "title": "Role",
@@ -12353,6 +12368,11 @@
               }
             ],
             "title": "Last Active"
+          },
+          "must_change_password": {
+            "default": false,
+            "title": "Must Change Password",
+            "type": "boolean"
           },
           "role": {
             "title": "Role",

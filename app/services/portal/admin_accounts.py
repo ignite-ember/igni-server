@@ -85,6 +85,7 @@ class AdminAccounts:
             status=str(member.status),
             joined_at=member.created_at,
             assigned_by=current_user.user_id,
+            must_change_password=True,
             temporary_password=temporary,
             invitation_converted=converted,
         )

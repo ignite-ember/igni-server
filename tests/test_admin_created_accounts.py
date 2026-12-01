@@ -251,3 +251,29 @@ class TestTheAuditTrail:
 
         [row] = audit_rows(route='/v1/portal/team/accounts')
         assert (row['status_code'], row['actor_user_id'], row['target_id']) == (422, 'admin-1', None)
+
+
+class TestTheTeamList:
+    async def test_says_who_has_not_chosen_a_password_yet(self, client, acme):
+        created = await client.post(_ROUTE, json={'email': 'new@acme.io', 'role': 'member'}, headers=_admin_token(acme))
+        assert created.json()['must_change_password'] is True
+
+        team = (await client.get('/portal/team', headers=_admin_token(acme))).json()['members']
+
+        flags = {m['email']: m['must_change_password'] for m in team}
+        assert flags == {'admin@acme.io': False, 'member@acme.io': False, 'new@acme.io': True}
+
+    async def test_stops_saying_so_once_they_have(self, client, acme):
+        created = await client.post(_ROUTE, json={'email': 'new@acme.io', 'role': 'member'}, headers=_admin_token(acme))
+        temporary = created.json()['temporary_password']
+        signed_in = await client.post('/sign-in', json={'email': 'new@acme.io', 'password': temporary})
+        changed = await client.post(
+            '/change-password',
+            json={'current_password': temporary, 'new_password': 'Ch0sen-Passw0rd!'},
+            headers=auth_header(signed_in.json()['access_token']),
+        )
+        assert changed.status_code == 200, changed.text
+
+        team = (await client.get('/portal/team', headers=_admin_token(acme))).json()['members']
+
+        assert [m['must_change_password'] for m in team if m['email'] == 'new@acme.io'] == [False]
