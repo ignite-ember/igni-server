@@ -87,15 +87,15 @@ describe('TeamPage', () => {
     expect(await screen.findByText('Bob')).toBeInTheDocument()
     expect(screen.getByText('bob@ember.sh')).toBeInTheDocument()
     expect(screen.getByText('pending@ember.sh')).toBeInTheDocument()
-    // Role badges (each role label appears at least once across rows)
-    expect(screen.getAllByText(/^Admin$/i).length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/^Member$/i).length).toBeGreaterThan(0)
+    // The role is the panel a person sits in.
+    expect(screen.getByRole('heading', { name: 'Admins' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Members' })).toBeInTheDocument()
     // Only an unusual state gets a chip: no green "Active" pill.
     expect(screen.queryByText(/^Active$/i)).not.toBeInTheDocument()
     expect(screen.getByText(/^Invited$/i)).toBeInTheDocument()
   })
 
-  test('the usage column counts requests, which is what it always showed', async () => {
+  test('people sit in panels by kind, as cards; usage is a request count on the card', async () => {
     server.use(
       http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
       http.get('/v1/portal/team', () => HttpResponse.json(TEAM_MEMBERS)),
@@ -104,9 +104,28 @@ describe('TeamPage', () => {
     renderWithProviders(<TeamPage />)
     await screen.findByText('Bob')
 
-    expect(screen.getByRole('columnheader', { name: 'Requests (30d)' })).toBeInTheDocument()
-    expect(screen.queryByRole('columnheader', { name: /Sessions/ })).not.toBeInTheDocument()
-    expect(screen.getByText('12')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Admins' })).getByRole('listitem', { name: 'Me' })).toHaveTextContent('12 requests')
+    const bob = within(screen.getByRole('region', { name: 'Members' })).getByRole('listitem', { name: 'Bob' })
+    expect(bob).toHaveTextContent('Not active yet')
+    expect(bob).not.toHaveTextContent('requests')
+    expect(within(screen.getByRole('region', { name: 'Invited' })).getByRole('listitem', { name: 'pending@ember.sh' })).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  test('search narrows the cards by name or address', async () => {
+    server.use(
+      http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
+      http.get('/v1/portal/team', () => HttpResponse.json(TEAM_MEMBERS)),
+    )
+
+    renderWithProviders(<TeamPage />)
+    await screen.findByText('Bob')
+    await userEvent.click(screen.getByRole('button', { name: 'Search' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Search' }), 'pending')
+    expect(screen.queryByText('Bob')).not.toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: 'pending@ember.sh' })).toBeInTheDocument()
+    await userEvent.type(screen.getByRole('textbox', { name: 'Search' }), 'zzz')
+    expect(screen.getByText('Nobody matches')).toBeInTheDocument()
   })
 
   test('admin sees a row menu on everyone else, and none on their own row', async () => {

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import client from '../api/client'
 import { AddMemberForm } from '../components/team/AddMemberForm'
 import type { MemberActionHandlers } from '../components/team/MemberActions'
-import { MembersTable } from '../components/team/MembersTable'
+import { MemberPanels } from '../components/team/MemberPanels'
 import { RemoveMemberDialog } from '../components/team/RemoveMemberDialog'
 import { ResetPasswordDialog } from '../components/team/ResetPasswordDialog'
 import { RevokeSessionsDialog } from '../components/team/RevokeSessionsDialog'
@@ -21,6 +21,7 @@ import { Dialog } from '../ui/Dialog'
 import { Icon } from '../ui/Icon'
 import { PageEmpty } from '../ui/PageEmpty'
 import { PageLoading, PageShell } from '../ui/PageShell'
+import { SearchTool } from '../ui/SearchTool'
 import { useToast } from '../ui/useToast'
 import './TeamPage.css'
 
@@ -56,6 +57,7 @@ export function TeamPage() {
   const [pending, setPending] = useState<PendingConfirmation | null>(null)
   const [issued, setIssued] = useState<IssuedPassword | null>(null)
   const [unsent, setUnsent] = useState<InvitedMember | null>(null)
+  const [query, setQuery] = useState('')
   // Success is a toast; a failure stays on the page until dismissed.
   const report = (variant: FeedbackVariant, message: string) => {
     if (variant === 'success') toast({ title: message })
@@ -74,6 +76,8 @@ export function TeamPage() {
   const currentUser = meQuery.data
   const isAdmin = currentUser?.role === 'admin'
   const members = teamQuery.data?.members ?? []
+  const q = query.trim().toLowerCase()
+  const shown = q ? members.filter((m) => `${m.full_name ?? ''} ${m.email}`.toLowerCase().includes(q)) : members
   const closeDialog = () => setPending(null)
 
   const handlers: MemberActionHandlers = {
@@ -88,6 +92,7 @@ export function TeamPage() {
     <PageShell
       title="Team"
       subtitle={members.length > 0 ? summary(members) : 'Everyone in this organisation.'}
+      tools={members.length > 0 && <SearchTool value={query} onChange={setQuery} placeholder="Search people" />}
       actions={
         isAdmin && (
           <Button ref={addRef} variant="primary" icon={<Icon name="plus" />} onClick={() => setAdding(true)}>
@@ -105,9 +110,10 @@ export function TeamPage() {
       {issued && <TemporaryPasswordNotice issued={issued} onDismiss={() => setIssued(null)} />}
       {unsent && <UnsentInvite invite={unsent} onDismiss={() => setUnsent(null)} />}
 
+      {members.length > 0 && shown.length === 0 && <PageEmpty title="Nobody matches" hint="Try another name or address." />}
       {members.length > 0 ? (
-        <MembersTable
-          members={members}
+        <MemberPanels
+          members={shown}
           selfId={currentUser?.user_id}
           handlers={isAdmin ? handlers : null}
           invites={
