@@ -448,7 +448,7 @@ describe('the model an agent runs against', () => {
     withModels()
     renderNewEntry()
 
-    expect(await screen.findByRole('button', { name: /Group default \(igni-1\.0-27b\)/i })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /^model$/i })).toHaveDisplayValue('Group default (igni-1.0-27b)'))
   })
 
   test('an agent that names none sends no model at all', async () => {
@@ -471,8 +471,8 @@ describe('the model an agent runs against', () => {
     renderNewEntry()
 
     await user.type(await screen.findByLabelText(/^entry name$/i), 'contracts')
-    await user.click(await screen.findByRole('button', { name: /Group default/i }))
-    await user.click(await screen.findByRole('menuitemradio', { name: /^legal-reviewer$/i }))
+    await screen.findByRole('option', { name: 'legal-reviewer' })
+    await user.selectOptions(screen.getByRole('combobox', { name: /^model$/i }), 'legal-reviewer')
     await user.click(screen.getByRole('button', { name: /create entry/i }))
 
     await waitFor(() => expect(captured.body).not.toBeNull())
@@ -486,8 +486,8 @@ describe('the model an agent runs against', () => {
     renderNewEntry()
 
     await user.type(await screen.findByLabelText(/^entry name$/i), 'server')
-    await user.click(await screen.findByRole('button', { name: /Group default/i }))
-    await user.click(await screen.findByRole('menuitemradio', { name: /^legal-reviewer$/i }))
+    await screen.findByRole('option', { name: 'legal-reviewer' })
+    await user.selectOptions(screen.getByRole('combobox', { name: /^model$/i }), 'legal-reviewer')
     await user.selectOptions(await screen.findByLabelText(/^kind$/i), 'mcps')
     await user.click(screen.getByRole('button', { name: /create entry/i }))
 

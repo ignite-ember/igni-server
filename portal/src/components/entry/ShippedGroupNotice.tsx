@@ -1,29 +1,35 @@
-import { Link as RouterLink } from 'react-router-dom'
-import { Banner, Button, Stack } from '../../ui/legacy'
+import { Link } from 'react-router-dom'
+
+import { PageEmpty } from '../../ui/PageEmpty'
+import { PageShell } from '../../ui/PageShell'
 
 /**
  * In place of the new-entry form for the group that holds what igni ships.
- *
- * It takes no additions. The portal does not link to the form for it, but
- * the URL is guessable and the server would refuse the POST — better to
- * say so than to let somebody write an agent and lose it on submit.
+ * The portal does not link to the form for it, but the URL is guessable and
+ * the server would refuse the POST: better to say so than lose someone's work.
  */
-export function ShippedGroupNotice({ groupId }: { groupId: string | undefined }) {
+export function ShippedGroupNotice({ groupId, groupName = 'Default' }: { groupId: string | undefined; groupName?: string }) {
   return (
-    <Stack gap="spacious">
-      <Banner
-        variant="info"
+    <PageShell
+      title="New entry"
+      crumbs={[{ label: 'Groups', to: '/groups' }, { label: groupName, to: `/groups/${groupId}` }, { label: 'New entry' }]}
+      narrow
+    >
+      <PageEmpty
+        icon="lock"
         title="This is what igni ships"
-        description="Nothing can be added to it. Create a group from it, and add to that instead."
+        hint="Nothing can be added to it. Copy it to make a group of your own, and add to that instead."
+        action={
+          <span style={{ display: 'inline-flex', gap: 'var(--space-4)' }}>
+            <Link className="button button--secondary button--md" to={`/groups/${groupId}?tab=entries`}>
+              Back to the group
+            </Link>
+            <Link className="button button--secondary button--md" to="/groups/new">
+              New group from it
+            </Link>
+          </span>
+        }
       />
-      <Stack direction="horizontal" gap="condensed">
-        <Button as={RouterLink} to={`/groups/${groupId}?tab=entries`} variant="primary">
-          Back to the group
-        </Button>
-        <Button as={RouterLink} to="/groups/new">
-          New group from it
-        </Button>
-      </Stack>
-    </Stack>
+    </PageShell>
   )
 }

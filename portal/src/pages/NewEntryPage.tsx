@@ -1,8 +1,6 @@
 import { useState } from 'react'
-import { useParams, useNavigate, Link as RouterLink } from 'react-router-dom'
+import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Banner, Breadcrumbs, Button, FormControl, PageHeader, Select, Stack, Text, TextInput } from '../ui/legacy'
-import { ArrowLeftIcon } from '../ui/legacyIcons'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { unknownTools } from '../lib/agentTools'
@@ -22,14 +20,21 @@ import { ContentEditor } from '../components/ContentEditor'
 import { PluginSourceFields } from '../components/entry/PluginSourceFields'
 import { ShippedGroupNotice } from '../components/entry/ShippedGroupNotice'
 import { ToolWarning } from '../components/entry/ToolWarning'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { CreateOrgGroupEntryRequest, EntryKind, OrgGroupDetail, OrgGroupEntryList } from '../types'
-import './cards.css'
+import { Banner } from '../ui/Banner'
+import { Button } from '../ui/Button'
+import { DetailSection } from '../ui/DetailSection'
+import { Field } from '../ui/Field'
+import { Select, TextInput } from '../ui/inputs'
+import { PageShell } from '../ui/PageShell'
 
 export function NewEntryPage() {
   const { id: groupId } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const entriesPath = `/groups/${groupId}?tab=entries`
+  useDocumentTitle('New entry')
 
   // For the breadcrumb, the shipped-group guard, and the model field,
   // which shows what an agent inherits when it names none of its own.
@@ -86,125 +91,95 @@ export function NewEntryPage() {
     createMutation.mutate(check.request)
   }
 
-  if (groupQuery.data?.is_default) return <ShippedGroupNotice groupId={groupId} />
+  if (groupQuery.data?.is_default) return <ShippedGroupNotice groupId={groupId} groupName={groupQuery.data.name} />
 
+  const groupName = groupQuery.data?.name
   return (
-    <Stack gap="spacious">
-      <Breadcrumbs>
-        <Breadcrumbs.Item href="/groups">Groups</Breadcrumbs.Item>
-        {groupQuery.data?.name && (
-          <Breadcrumbs.Item href={`/groups/${groupId}`}>{groupQuery.data.name}</Breadcrumbs.Item>
-        )}
-        <Breadcrumbs.Item selected>New entry</Breadcrumbs.Item>
-      </Breadcrumbs>
-
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <Button variant="invisible" as={RouterLink} to={entriesPath} aria-label="Back to entries">
-            <ArrowLeftIcon />
-          </Button>
-          <PageHeader.Title as="h1">New entry</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Description>
-          <Text size="medium">
-            Add an agent definition, MCP server config, plugin setting, or igni setting for this group.
-          </Text>
-        </PageHeader.Description>
-      </PageHeader>
-
+    <PageShell
+      title="New entry"
+      subtitle={`Something ${groupName ?? 'this group'}'s members get: an agent, a skill, an MCP server, a plugin or a setting.`}
+      crumbs={[
+        { label: 'Groups', to: '/groups' },
+        ...(groupName ? [{ label: groupName, to: `/groups/${groupId}` }] : []),
+        { label: 'New entry' },
+      ]}
+      onEscape={() => navigate(entriesPath)}
+    >
       {warnings.map((warning) => (
         <Banner
           key={warning}
-          variant="warning"
           title="Saved, but this will not run"
-          description={warning}
           onDismiss={() => setWarnings((rest) => rest.filter((w) => w !== warning))}
-        />
+        >
+          {warning}
+        </Banner>
       ))}
 
-      <div className="new-entry-form">
-        <form onSubmit={handleSubmit}>
-          <Stack direction="vertical" gap="normal">
-            <FormControl>
-              <FormControl.Label>Kind</FormControl.Label>
-              <FormControl.Caption>{spec.description}</FormControl.Caption>
-              <Select value={kind} onChange={(e) => handleKindChange(e.target.value as EntryKind)}>
-                {ENTRY_KINDS.map((k) => (
-                  <Select.Option key={k.id} value={k.id}>
-                    {k.label}
-                  </Select.Option>
-                ))}
-              </Select>
-            </FormControl>
+      <form className="form-stack" noValidate onSubmit={handleSubmit}>
+        <DetailSection title="What it is">
+          <Field label="Kind" hint={spec.description}>
+            <Select value={kind} onChange={(e) => handleKindChange(e.target.value as EntryKind)}>
+              {ENTRY_KINDS.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
 
-            <FormControl>
-              <FormControl.Label>Entry name</FormControl.Label>
-              <TextInput
-                value={form.entryName}
-                onChange={(e) => edit({ entryName: e.currentTarget.value }, 'name')}
-                placeholder="e.g. code-reviewer, github-mcp"
-                validationStatus={errors.name ? 'error' : undefined}
-                autoFocus
-                block
-              />
-              {errors.name && <FormControl.Validation variant="error">{errors.name}</FormControl.Validation>}
-            </FormControl>
-
-            {kind === 'agents' && (
-              <AgentModelField
-                value={form.model}
-                onChange={(model) => edit({ model })}
-                groupDefault={groupQuery.data?.default_model}
-              />
-            )}
-
-            {kind === 'plugins' && (
-              <PluginSourceFields
-                value={form.pluginSource}
-                onChange={(pluginSource) =>
-                  edit({ pluginSource }, pluginSource.url !== form.pluginSource.url ? 'sourceUrl' : undefined)
-                }
-                urlError={errors.sourceUrl}
-              />
-            )}
-
-            <FormControl>
-              <FormControl.Label>Where this lands</FormControl.Label>
-              <Text size="small" className="group-detail-muted">
-                <code>{spec.path}</code> on every machine in the group, as {spec.contentType}.
-              </Text>
-            </FormControl>
-
-            {badTools.length > 0 && <ToolWarning names={badTools} known={knownTools} />}
-
-            <ContentEditor
-              value={content}
-              onChange={(next) => edit({ content: next }, 'content')}
-              contentType={spec.contentType}
-              error={errors.content}
-              action={
-                <Button
-                  type="button"
-                  size="small"
-                  variant="invisible"
-                  onClick={() => edit({ content: spec.template }, 'content')}
-                >
-                  Load template
-                </Button>
-              }
+          <Field label="Entry name" error={errors.name}>
+            <TextInput
+              value={form.entryName}
+              onChange={(e) => edit({ entryName: e.currentTarget.value }, 'name')}
+              placeholder="e.g. code-reviewer, github-mcp"
+              autoFocus
             />
+          </Field>
 
-            <Stack direction="horizontal" gap="condensed">
-              <Button type="submit" variant="primary" disabled={createMutation.isPending}>
-                {createMutation.isPending ? 'Creating…' : 'Create entry'}
+          {kind === 'agents' && (
+            <AgentModelField value={form.model} onChange={(model) => edit({ model })} groupDefault={groupQuery.data?.default_model} />
+          )}
+
+          {kind === 'plugins' && (
+            <PluginSourceFields
+              value={form.pluginSource}
+              onChange={(pluginSource) => edit({ pluginSource }, pluginSource.url !== form.pluginSource.url ? 'sourceUrl' : undefined)}
+              urlError={errors.sourceUrl}
+            />
+          )}
+        </DetailSection>
+
+        <DetailSection
+          title="Content"
+          description={
+            <>
+              Lands in <span className="mono">{spec.path}</span> on every computer in the group, as {spec.contentType}.
+            </>
+          }
+        >
+          {badTools.length > 0 && <ToolWarning names={badTools} known={knownTools} />}
+          <ContentEditor
+            value={content}
+            onChange={(next) => edit({ content: next }, 'content')}
+            contentType={spec.contentType}
+            error={errors.content}
+            action={
+              <Button size="sm" variant="ghost" onClick={() => edit({ content: spec.template }, 'content')}>
+                Load template
               </Button>
-              <Button as={RouterLink} to={entriesPath} disabled={createMutation.isPending}>
-                Cancel
-              </Button>
-            </Stack>
-          </Stack>
-        </form>
-      </div>
-    </Stack>
+            }
+          />
+        </DetailSection>
+
+        <div className="form-actions">
+          <Link className="button button--secondary button--md" to={entriesPath}>
+            Cancel
+          </Link>
+          <Button type="submit" variant="primary" busy={createMutation.isPending}>
+            Create entry
+          </Button>
+        </div>
+      </form>
+    </PageShell>
   )
 }

@@ -1,29 +1,28 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import {
-  Banner,
-  Breadcrumbs,
-  Button,
-  Checkbox,
-  FormControl,
-  PageHeader,
-  Stack,
-  Text,
-  TextInput,
-} from '../ui/legacy'
-import { ArrowLeftIcon } from '../ui/legacyIcons'
-import { useNavigate, useParams, Link as RouterLink } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
-import { unknownTools } from '../lib/agentTools'
-import { useKnownTools } from '../hooks/useKnownTools'
-import './cards.css'
 import { AgentModelField } from '../components/AgentModelField'
 import { ContentEditor } from '../components/ContentEditor'
-import { DeleteEntry } from '../components/entry/DeleteEntry'
 import { ToolWarning } from '../components/entry/ToolWarning'
-import type { ContentType, OrgGroupDetail, OrgGroupEntry, OrgGroupEntryList } from '../types'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { useKnownTools } from '../hooks/useKnownTools'
+import { unknownTools } from '../lib/agentTools'
 import { KIND_BY_ID } from '../lib/entryKinds'
+import type { ContentType, OrgGroupDetail, OrgGroupEntry, OrgGroupEntryList } from '../types'
+import { Banner } from '../ui/Banner'
+import { Button } from '../ui/Button'
+import { Callout } from '../ui/Callout'
+import { ConfirmDialog } from '../ui/ConfirmDialog'
+import { DetailSection } from '../ui/DetailSection'
+import { Field } from '../ui/Field'
+import { TextInput } from '../ui/inputs'
+import { PageLoading, PageShell, type Crumb } from '../ui/PageShell'
+import { SettingRow } from '../ui/SettingRow'
+import { Switch } from '../ui/Switch'
+import { countOf } from '../utils/plural'
 
 export function EditEntryPage() {
   const { id: groupId, entryId } = useParams<{ id: string; entryId: string }>()
@@ -38,46 +37,50 @@ export function EditEntryPage() {
     select: (list) => list.entries.find((entry) => entry.id === entryId) ?? null,
     enabled: !!groupId && !!entryId,
   })
-
   const groupQuery = useQuery({
     queryKey: ['group', groupId],
     queryFn: () => client.get<OrgGroupDetail>(`/portal/groups/${groupId}`).then((r) => r.data),
     enabled: !!groupId,
   })
+  useDocumentTitle(entryQuery.data?.entry_name ?? 'Entry')
+
+  const entriesPath = `/groups/${groupId}?tab=entries`
+  const crumbs: Crumb[] = [
+    { label: 'Groups', to: '/groups' },
+    ...(groupQuery.data ? [{ label: groupQuery.data.name, to: `/groups/${groupId}` }] : []),
+    { label: 'Configuration', to: entriesPath },
+  ]
 
   if (entryQuery.isLoading || groupQuery.isLoading) {
     return (
-      <Stack gap="spacious" padding="normal">
-        <Text size="small" className="group-detail-muted">Loading entry…</Text>
-      </Stack>
+      <PageShell title="Entry" crumbs={crumbs}>
+        <PageLoading label="Loading entry…" />
+      </PageShell>
     )
   }
 
   if (entryQuery.isError || !entryQuery.data) {
     return (
-      <Stack gap="spacious">
-        <Banner
-          variant="critical"
-          title="Entry not found"
-          description="This entry may have been deleted or never existed."
-        />
-        <Button as={RouterLink} to={`/groups/${groupId}?tab=entries`}>
-          <ArrowLeftIcon /> Back to entries
-        </Button>
-      </Stack>
+      <PageShell title="Entry not found" crumbs={crumbs}>
+        <Banner title="This entry may have been deleted or never existed." />
+        <div>
+          <Link className="button button--secondary button--md" to={entriesPath}>
+            Back to entries
+          </Link>
+        </div>
+      </PageShell>
     )
   }
 
   return (
     <EditEntryForm
       groupId={groupId!}
-      groupName={groupQuery.data?.name}
-      groupDefaultModel={groupQuery.data?.default_model}
-      readOnly={!!groupQuery.data?.is_default}
+      group={groupQuery.data}
+      crumbs={crumbs}
       entry={entryQuery.data}
       onDone={() => {
         queryClient.invalidateQueries({ queryKey: ['group-entries', groupId] })
-        navigate(`/groups/${groupId}?tab=entries`)
+        navigate(entriesPath)
       }}
     />
   )
@@ -85,27 +88,23 @@ export function EditEntryPage() {
 
 interface EditEntryFormProps {
   groupId: string
-  groupName: string | undefined
-  groupDefaultModel: string | null | undefined
-  /**
-   * The group holds what igni ships. Reading an entry is the point —
-   * you look at the shipped reviewer before copying the group — but
-   * nothing here can be saved, and offering a Save button that always
-   * fails is worse than not offering one.
-   */
-  readOnly: boolean
+  group: OrgGroupDetail | undefined
+  crumbs: Crumb[]
   entry: OrgGroupEntry
   /** Saved without warnings, or deleted: back to the group's entries. */
   onDone: () => void
 }
 
-function EditEntryForm({ groupId, groupName, groupDefaultModel, readOnly, entry, onDone }: EditEntryFormProps) {
+function EditEntryForm({ groupId, group, crumbs, entry, onDone }: EditEntryFormProps) {
+  const navigate = useNavigate()
+  // The group holds what igni ships: reading an entry is the point, saving is not.
+  const readOnly = !!group?.is_default
   const [content, setContent] = useState(entry.content)
   const [enabled, setEnabled] = useState(entry.enabled)
   const [model, setModel] = useState<string | null>(entry.model)
   const [contentError, setContentError] = useState<string | null>(null)
   const [warnings, setWarnings] = useState<string[]>([])
-  const [deleteRefusal, setDeleteRefusal] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   const kind = entry.kind
   const spec = KIND_BY_ID[kind]
@@ -113,6 +112,8 @@ function EditEntryForm({ groupId, groupName, groupDefaultModel, readOnly, entry,
   const badTools = unknownTools(content, knownTools)
   const contentType: ContentType = entry.content_type ?? spec?.contentType ?? 'markdown'
   const entriesPath = `/groups/${groupId}?tab=entries`
+  const groupName = group?.name ?? 'this group'
+  const people = group ? `The ${countOf(group.member_count, 'person', 'people')} in ${groupName}` : `Everyone in ${groupName}`
 
   const updateMutation = useMutation({
     mutationFn: () =>
@@ -120,13 +121,12 @@ function EditEntryForm({ groupId, groupName, groupDefaultModel, readOnly, entry,
         .patch<OrgGroupEntryList>(`/portal/groups/${groupId}/entries/${entry.id}`, {
           content,
           enabled,
-          // An empty string clears it: null already means "not supplied"
-          // on a partial update.
+          // An empty string clears it: null already means "not supplied" on a partial update.
           ...(kind === 'agents' ? { model: model ?? '' } : {}),
         })
         .then((r) => r.data),
     onSuccess: (data) => {
-      // See NewEntryPage: a warning nobody reads is not a warning.
+      // A warning nobody reads is not a warning: stay and say it.
       if (data.warnings?.length) {
         setWarnings(data.warnings)
         return
@@ -136,8 +136,12 @@ function EditEntryForm({ groupId, groupName, groupDefaultModel, readOnly, entry,
     onError: (err) => setContentError(refusalOf(err, 'Failed to update entry')),
   })
 
-  const handleSubmit = (e?: React.FormEvent) => {
-    e?.preventDefault()
+  const deleteMutation = useMutation({
+    mutationFn: () => client.delete(`/portal/groups/${groupId}/entries/${entry.id}`),
+    onSuccess: () => onDone(),
+  })
+
+  const handleSubmit = () => {
     if (!content.trim()) {
       setContentError('Content is required')
       return
@@ -147,79 +151,43 @@ function EditEntryForm({ groupId, groupName, groupDefaultModel, readOnly, entry,
   }
 
   return (
-    <Stack gap="spacious">
-      <Breadcrumbs>
-        <Breadcrumbs.Item href="/groups">Groups</Breadcrumbs.Item>
-        {groupName ? (
-          <Breadcrumbs.Item href={`/groups/${groupId}`}>{groupName}</Breadcrumbs.Item>
-        ) : null}
-        <Breadcrumbs.Item href={entriesPath}>Entries</Breadcrumbs.Item>
-        <Breadcrumbs.Item selected>{entry.entry_name}</Breadcrumbs.Item>
-      </Breadcrumbs>
-
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <Button variant="invisible" as={RouterLink} to={entriesPath} aria-label="Back to entries">
-            <ArrowLeftIcon />
-          </Button>
-          <PageHeader.Title as="h1">{entry.entry_name}</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Description>
-          <Text size="medium">
-            {readOnly ? 'Viewing' : 'Editing'} <Text weight="semibold">{entry.kind}</Text> entry. Content type:{' '}
-            <Text weight="semibold">{contentType}</Text>
-          </Text>
-        </PageHeader.Description>
-      </PageHeader>
-
-      {readOnly && (
-        <Banner
-          variant="info"
-          title="This is what igni ships"
-          description="Read-only. Create a group from this one to make a version you can edit."
-        />
-      )}
+    <PageShell
+      title={entry.entry_name}
+      subtitle={`${spec?.label ?? kind} · lands in ${spec?.path ?? 'the group'} as ${contentType}`}
+      crumbs={[...crumbs, { label: entry.entry_name }]}
+      onEscape={() => navigate(entriesPath)}
+    >
+      {readOnly && <Callout>This is what igni ships: read-only. Copy the group to make a version you can edit.</Callout>}
 
       {warnings.map((warning) => (
-        <Banner
-          key={warning}
-          variant="warning"
-          title="Saved, but this will not run"
-          description={warning}
-          onDismiss={() => setWarnings((rest) => rest.filter((w) => w !== warning))}
-        />
+        <Banner key={warning} title="Saved, but this will not run" onDismiss={() => setWarnings((rest) => rest.filter((w) => w !== warning))}>
+          {warning}
+        </Banner>
       ))}
 
-      {deleteRefusal && (
-        <Banner
-          variant="critical"
-          title="Entry not deleted"
-          description={deleteRefusal}
-          onDismiss={() => setDeleteRefusal(null)}
-        />
-      )}
+      <form
+        className="form-stack"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!readOnly) handleSubmit()
+        }}
+      >
+        <DetailSection title="What it is">
+          {/* The API has no rename: an entry is known by its name to every synced computer. */}
+          <Field label="Entry name" hint={readOnly ? undefined : "An entry's name cannot be changed."}>
+            <TextInput value={entry.entry_name} readOnly aria-readonly="true" />
+          </Field>
+          {kind === 'agents' && <AgentModelField value={model} onChange={setModel} groupDefault={group?.default_model} disabled={readOnly} />}
+          <SettingRow
+            label="On for this group"
+            hint="When it is off, members do not get it."
+            control={<Switch label="On for this group" checked={enabled} disabled={readOnly} onChange={setEnabled} />}
+          />
+        </DetailSection>
 
-      <form onSubmit={handleSubmit}>
-        <Stack direction="vertical" gap="normal" style={{ maxWidth: 800 }}>
-          {/* The API has no rename: an entry is known by its name to every
-              synced machine. Shown so you know which one this is. */}
-          <FormControl>
-            <FormControl.Label>Entry name</FormControl.Label>
-            <TextInput value={entry.entry_name} readOnly block />
-            {!readOnly && <FormControl.Caption>An entry's name cannot be changed.</FormControl.Caption>}
-          </FormControl>
-
-          {kind === 'agents' && (
-            <AgentModelField
-              value={model}
-              onChange={setModel}
-              groupDefault={groupDefaultModel}
-              disabled={readOnly}
-            />
-          )}
-
+        <DetailSection title="Content">
           {badTools.length > 0 && <ToolWarning names={badTools} known={knownTools} />}
-
           <ContentEditor
             value={content}
             onChange={(next) => {
@@ -230,38 +198,41 @@ function EditEntryForm({ groupId, groupName, groupDefaultModel, readOnly, entry,
             readOnly={readOnly}
             error={contentError}
           />
+        </DetailSection>
 
-          <FormControl disabled={readOnly}>
-            <Checkbox checked={enabled} onChange={(e) => setEnabled(e.currentTarget.checked)} />
-            <FormControl.Label>Enabled</FormControl.Label>
-            <FormControl.Caption>When disabled, this entry is skipped at runtime.</FormControl.Caption>
-          </FormControl>
-
-          <Stack direction="horizontal" gap="condensed">
-            {readOnly ? (
-              <Button as={RouterLink} to={entriesPath}>
-                Back
+        <div className="form-actions">
+          {readOnly ? (
+            <Link className="button button--secondary button--md" to={entriesPath}>
+              Back
+            </Link>
+          ) : (
+            <>
+              <Button variant="danger" disabled={updateMutation.isPending} onClick={() => setDeleting(true)} style={{ marginRight: 'auto' }}>
+                Delete
               </Button>
-            ) : (
-              <>
-                <Button type="submit" variant="primary" disabled={updateMutation.isPending}>
-                  {updateMutation.isPending ? 'Saving…' : 'Save entry'}
-                </Button>
-                <Button as={RouterLink} to={entriesPath} disabled={updateMutation.isPending}>
-                  Cancel
-                </Button>
-                <DeleteEntry
-                  groupId={groupId}
-                  entry={entry}
-                  disabled={updateMutation.isPending}
-                  onDeleted={onDone}
-                  onRefused={setDeleteRefusal}
-                />
-              </>
-            )}
-          </Stack>
-        </Stack>
+              <Link className="button button--secondary button--md" to={entriesPath}>
+                Cancel
+              </Link>
+              <Button type="submit" variant="primary" busy={updateMutation.isPending}>
+                Save entry
+              </Button>
+            </>
+          )}
+        </div>
       </form>
-    </Stack>
+
+      {deleting && (
+        <ConfirmDialog
+          title={`Delete ${entry.entry_name}?`}
+          consequence={`${people} lose it on their next sync. This can't be undone.`}
+          confirmLabel="Delete"
+          danger
+          busy={deleteMutation.isPending}
+          error={deleteMutation.isError ? refusalOf(deleteMutation.error, 'Failed to delete entry') : undefined}
+          onCancel={() => setDeleting(false)}
+          onConfirm={() => deleteMutation.mutate()}
+        />
+      )}
+    </PageShell>
   )
 }
