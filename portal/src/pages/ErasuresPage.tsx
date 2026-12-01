@@ -41,8 +41,8 @@ const KINDS: Record<Erasure['producer']['kind'], string> = {
  * spaces (erased at once in the background), and what a legal hold keeps.
  * A current member's VM is never here: it is not discarded.
  */
-export function ErasuresPage() {
-  useDocumentTitle('Erasures')
+export function ErasuresPage({ embedded = false }: { embedded?: boolean }) {
+  useDocumentTitle(embedded ? 'Compliance' : 'Erasures')
   const queryClient = useQueryClient()
   const [params] = useSearchParams()
   const [confirming, setConfirming] = useState<Erasure | null>(null)
@@ -84,7 +84,7 @@ export function ErasuresPage() {
 
   return (
     <Stack gap="spacious">
-      <PageHeader>
+      {!embedded && <PageHeader>
         <PageHeader.TitleArea>
           <PageHeader.LeadingVisual>
             <TrashIcon />
@@ -98,7 +98,7 @@ export function ErasuresPage() {
             is released. A current member&apos;s VM is never discarded.
           </Text>
         </PageHeader.Description>
-      </PageHeader>
+      </PageHeader>}
 
       {feedback && (
         <Banner

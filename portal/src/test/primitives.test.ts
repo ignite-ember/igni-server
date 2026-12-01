@@ -57,7 +57,6 @@ const CEILINGS: Record<string, number> = {
   'ui/kit.css': 67,
   'auth/CLIAuthPage.css': 42,
   'pages/GroupsPage.css': 17,
-  'components/layout/Sidebar.css': 16,
   'pages/WelcomePage.css': 6,
   // Component widths and fixed heights, kept deliberately: Primer
   // publishes no token for "how wide a filter dropdown should be", and a

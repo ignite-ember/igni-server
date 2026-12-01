@@ -51,6 +51,29 @@ describe('a self-hosted install', () => {
   })
 })
 
+describe('old addresses keep working', () => {
+  beforeEach(() => {
+    localStorage.setItem('igni_token', 'tok-routes')
+  })
+
+  test.each([
+    ['/run-limits', '/agent-limits', ''],
+    ['/erasures', '/compliance', '?tab=retention'],
+  ])('%s goes to %s%s', async (from, to, search) => {
+    window.history.pushState({}, '', from)
+    render(<App />)
+
+    await vi.waitFor(() => expect(window.location.pathname).toBe(to))
+    expect(window.location.search).toBe(search)
+  })
+
+  test('the new names and the kept ones are all routes', () => {
+    for (const path of ['"models"', '"agent-limits"', '"inference"', '"services"', '"vm-profiles"', '"vm-commands"', '"vm-credentials"', '"cloud-limits"', '"settings"']) {
+      expect(APP_SOURCE, path).toContain(`path=${path}`)
+    }
+  })
+})
+
 describe('the route table itself', () => {
   test('names none of the public site pages', () => {
     for (const page of ['LandingPage', 'ProductPage', 'DocsPage', 'DocArticlePage', 'DownloadPage']) {

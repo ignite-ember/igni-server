@@ -29,11 +29,14 @@ interface MenuProps {
   label?: string
   placement?: 'end' | 'start' | 'up'
   block?: boolean
+  /** Use this ref for the trigger, e.g. to return a dialog's focus to it. */
+  triggerRef?: React.RefObject<HTMLButtonElement | null>
 }
 
-export function Menu({ trigger, items, label, placement = 'end', block = false }: MenuProps) {
+export function Menu({ trigger, items, label, placement = 'end', block = false, triggerRef: externalRef }: MenuProps) {
   const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
+  const ownRef = useRef<HTMLButtonElement>(null)
+  const triggerRef = externalRef ?? ownRef
   const menuRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLSpanElement>(null)
   const id = useId()

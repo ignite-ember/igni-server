@@ -200,14 +200,14 @@ test.describe('navigation', () => {
     await page.goto('/dashboard')
     await page.waitForLoadState('networkidle')
 
-    const hrefs = await page.locator('.sidebar-root a').evaluateAll((els) =>
+    const hrefs = await page.locator('.sidebar a').evaluateAll((els) =>
       els.map((el) => el.getAttribute('href')),
     )
     expect(hrefs.length, 'no sidebar anchors found').toBeGreaterThan(4)
     expect(hrefs.filter((h) => !h), 'sidebar entries with no href').toEqual([])
 
     const before = context.pages().length
-    await page.locator('.sidebar-root a', { hasText: 'Team' }).first()
+    await page.locator('.sidebar a', { hasText: 'Team' }).first()
       // Cmd on macOS, Ctrl elsewhere: on Linux, Meta-click is not
       // "open in a new tab", and CI runs on Linux.
       .click({ modifiers: ['ControlOrMeta'] })
@@ -222,11 +222,10 @@ test.describe('navigation', () => {
     // The cheapest question nobody asks: does each nav item go
     // somewhere that is not a blank screen or an error boundary?
     await page.goto('/dashboard')
-    // Every internal link in the sidebar root. Not `nav a` — the
-    // sidebar is a `div.sidebar-root`, and scoping to `<nav>` found
-    // nothing at all, which the first version reported as a failure of
-    // the app rather than of the selector.
-    const links = await page.locator('.sidebar-root a[href^="/"]').evaluateAll((els) =>
+    // Every internal link in the sidebar (`aside.sidebar`): the org
+    // switcher and account menu sit outside its `<nav>`, so scope to the
+    // whole aside rather than the nav.
+    const links = await page.locator('.sidebar a[href^="/"]').evaluateAll((els) =>
       Array.from(new Set(els.map((el) => el.getAttribute('href') ?? ''))).filter(Boolean),
     )
     expect(links.length, 'no sidebar links found').toBeGreaterThan(4)

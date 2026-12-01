@@ -38,7 +38,7 @@ import { CloudLimitsPage } from "./pages/CloudLimitsPage";
 import { RunLimitsPage } from "./pages/RunLimitsPage";
 import { VmCredentialsPage } from "./pages/VmCredentialsPage";
 import { ApiKeysPage } from "./pages/ApiKeysPage";
-import { ErasuresPage } from "./pages/ErasuresPage";
+import { ModelsPage } from "./pages/ModelsPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -103,11 +103,14 @@ export default function App() {
                       <Route path="vm-profiles" element={<VmProfilesPage />} />
                       <Route path="vm-commands" element={<VmCommandsPage />} />
                       <Route path="cloud-limits" element={<CloudLimitsPage />} />
-                      <Route path="run-limits" element={<RunLimitsPage />} />
+                      <Route path="agent-limits" element={<RunLimitsPage />} />
+                      {/* Old names keep working: e2e, docs and the desktop app link to them. */}
+                      <Route path="run-limits" element={<Navigate to="/agent-limits" replace />} />
                       <Route path="vm-credentials" element={<VmCredentialsPage />} />
                       <Route path="api-keys" element={<ApiKeysPage />} />
-                      <Route path="erasures" element={<ErasuresPage />} />
+                      <Route path="erasures" element={<Navigate to="/compliance?tab=retention" replace />} />
                       <Route path="compliance" element={<CompliancePage />} />
+                      <Route path="models" element={<ModelsPage />} />
                       <Route path="inference" element={<InferencePage />} />
                       <Route
                         path="inference/nodes/:nodeId/edit"

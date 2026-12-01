@@ -150,7 +150,7 @@ test.describe('layout', () => {
       // One entry per item. Selecting `li` would count each group's
       // wrapper too and report every label as a duplicate — which is
       // what the first version of this check did.
-      const items = [...document.querySelectorAll('nav [class*="ActionListItem"]')]
+      const items = [...document.querySelectorAll('nav a.nav-row')]
       const labels = items
         .map((e) => (e.textContent ?? '').trim())
         .filter(Boolean)

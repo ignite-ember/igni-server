@@ -54,6 +54,36 @@ describe('CompliancePage tabs', () => {
     await waitFor(() => expect(screen.getByText(/cannot be undone/i)).toBeTruthy())
   })
 
+  it('opens the tab named in ?tab=, and marks it current', async () => {
+    vi.spyOn(client, 'get').mockResolvedValue({ data: EMPTY_AUDIT } as never)
+
+    renderAt('?tab=data-requests')
+
+    await waitFor(() => expect(screen.getByText(/cannot be undone/i)).toBeTruthy())
+    expect(screen.getByRole('link', { name: 'Data requests' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Activity' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('names the four sections as links, with one h1', async () => {
+    vi.spyOn(client, 'get').mockResolvedValue({ data: EMPTY_AUDIT } as never)
+
+    renderAt()
+
+    for (const name of ['Activity', 'Who has access', 'Data requests', 'Retention']) {
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', expect.stringContaining('/compliance?tab='))
+    }
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+  })
+
+  it('the Retention tab lists what is scheduled for deletion, inside the page', async () => {
+    const get = vi.spyOn(client, 'get').mockResolvedValue({ data: { org_id: 'o1', erasures: [] } } as never)
+
+    renderAt('?tab=retention&org=o1')
+
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/portal/orgs/o1/erasures'))
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+  })
+
   it('falls back to the audit trail on a hash it does not know', async () => {
     vi.spyOn(client, 'get').mockResolvedValue({ data: EMPTY_AUDIT } as never)
 
