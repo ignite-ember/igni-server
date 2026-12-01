@@ -85,7 +85,7 @@ describe('Create account', () => {
     renderWithProviders(<TeamPage />)
     await screen.findByText('Bob')
     await userEvent.type(screen.getByPlaceholderText('person@company.com'), ' nia@acme.io ')
-    await userEvent.type(screen.getByPlaceholderText('Optional'), 'Nia')
+    await userEvent.type(screen.getByPlaceholderText('Optional'), ' Nia ')
     await userEvent.click(screen.getByRole('button', { name: /^Create account$/ }))
 
     expect(await screen.findByText('Account created for nia@acme.io')).toBeInTheDocument()
