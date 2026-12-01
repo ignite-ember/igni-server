@@ -20,8 +20,12 @@ import { Chip } from '../ui/Chip'
 import { Icon } from '../ui/Icon'
 import { PageEmpty } from '../ui/PageEmpty'
 import { PageLoading, PageShell } from '../ui/PageShell'
-import { Panel } from '../ui/Panel'
+import { CardGrid } from '../ui/CardGrid'
+import { HeaderTabs } from '../ui/HeaderTabs'
+import { useTabParam } from '../ui/useTabParam'
 import { countOf } from '../utils/plural'
+
+const GROUP_TABS = ['yours', 'builtin'] as const
 
 const RUNS_ON: Record<string, string> = {
   local: 'On their computers',
@@ -73,11 +77,26 @@ export function GroupsPage() {
   const totalPages = Math.ceil(total / GROUPS_PAGE_SIZE)
   const defaultGroup = rows.find((g) => g.is_default)
   const others = rows.filter((g) => !g.is_default)
+  // A new organisation lands on Default, with its Copy action; one with groups of its own on those.
+  const [tab, setTab] = useTabParam(GROUP_TABS, others.length > 0 || !groupsQuery.data ? 'yours' : 'builtin')
 
   return (
     <PageShell
       title="Groups"
       subtitle="A group decides which agents, tools and connections its members can use."
+      tabs={
+        groupsQuery.data && (
+          <HeaderTabs
+            label="Show"
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { value: 'yours', label: 'Your groups', count: others.length },
+              { value: 'builtin', label: 'Built in', count: defaultGroup ? 1 : 0 },
+            ]}
+          />
+        )
+      }
       actions={
         isAdmin && (
           <Link className="button button--primary button--md" to="/groups/new">
@@ -90,8 +109,8 @@ export function GroupsPage() {
       {groupsQuery.isError && <Banner title="Could not load groups">Try refreshing the page.</Banner>}
       {(meQuery.isLoading || groupsQuery.isPending) && <PageLoading />}
 
-      {defaultGroup && (
-        <Panel title="Built in" count="what igni ships">
+      {tab === 'builtin' && defaultGroup && (
+        <CardGrid label="Built in">
           <GroupCard
             group={defaultGroup}
             description="What igni ships. It can't be edited; copy it to make your own."
@@ -108,18 +127,18 @@ export function GroupsPage() {
               )
             }
           />
-        </Panel>
+        </CardGrid>
       )}
 
-      {others.length > 0 && (
-        <Panel title="Your groups" count={countOf(others.length, 'group')} layout="grid">
+      {tab === 'yours' && others.length > 0 && (
+        <CardGrid label="Your groups">
           {others.map((group) => (
             <GroupCard key={group.id} group={group} description={group.description ?? undefined} />
           ))}
-        </Panel>
+        </CardGrid>
       )}
 
-      {groupsQuery.data && others.length === 0 && (
+      {tab === 'yours' && groupsQuery.data && others.length === 0 && (
         <PageEmpty
           title="No groups of your own yet"
           hint={

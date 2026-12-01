@@ -60,7 +60,7 @@ describe('GroupsPage', () => {
     const card = screen.getByRole('listitem', { name: 'Engineering' })
     expect(card).toHaveTextContent('2 tools & agents')
     expect(card).toHaveTextContent('3 people')
-    expect(within(screen.getByRole('region', { name: 'Your groups' })).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(screen.getByRole('list', { name: 'Your groups' })).getAllByRole('listitem')).toHaveLength(2)
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
   })
 
@@ -80,11 +80,13 @@ describe('GroupsPage', () => {
       ),
     )
     renderWithProviders(<GroupsPage />, { route: '/groups' })
-    expect(await screen.findByRole('link', { name: 'Default' })).toHaveAttribute('href', '/groups/g-0')
+    // With groups of its own, the page opens on them; Default is under Built in.
+    expect(await screen.findByRole('button', { name: /^Your groups/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(screen.getByRole('list', { name: 'Your groups' })).getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.queryByRole('link', { name: 'Default' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Built in/ }))
+    expect(screen.getByRole('link', { name: 'Default' })).toHaveAttribute('href', '/groups/g-0')
     expect(screen.getByText(/can't be edited; copy it to make your own/)).toBeInTheDocument()
-    // Default has its own panel; only the others are in Your groups.
-    expect(within(screen.getByRole('region', { name: 'Built in' })).getByRole('listitem', { name: 'Default' })).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Your groups' })).getAllByRole('listitem')).toHaveLength(1)
     await userEvent.click(screen.getByRole('button', { name: 'Copy Default to make your own' }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
@@ -112,7 +114,11 @@ describe('GroupsPage', () => {
       ),
     )
     renderWithProviders(<GroupsPage />, { route: '/groups' })
-    expect(await screen.findByText('No groups of your own yet')).toBeInTheDocument()
+    // A new organisation lands on Built in, where Default and its Copy action are.
+    expect(await screen.findByRole('button', { name: /^Built in/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('link', { name: 'Default' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Your groups/ }))
+    expect(screen.getByText('No groups of your own yet')).toBeInTheDocument()
     expect(screen.getByText(/Everyone gets Default until you make a group/)).toBeInTheDocument()
   })
 

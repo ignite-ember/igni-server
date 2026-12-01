@@ -741,5 +741,6 @@ Branch `redesign/portal-claude-ui`. The checks below were read from the server c
   - Run commands, and the group page's tabs laid out like the app's detail pages.
   - Your account as setting rows, and Home's checklist in the card language.
   - The rank insignia on the group People tab.
-- [ ] **Done in the new model:** Team (header tabs with counts in `?tab=`, rank insignia), Groups, API keys, Organisations, Super admins, Background access, Compliance (activity feed, retention with holds), Agent limits, Server limits.
+- **Rule (owner, 2026-12-01):** on a page that lists one kind of thing, any split (by origin, owner, state) is header tabs with counts, kept in `?tab=`; panels only for genuinely different things side by side.
+- [ ] **Done in the new model:** Team (header tabs with counts in `?tab=`, rank insignia), Groups (Your groups / Built in tabs), API keys, Organisations, Super admins, Background access, Compliance (activity feed, retention with holds), Agent limits, Server limits.
 - [ ] **Visual baselines** (`tests/e2e/visual.spec.ts-snapshots`) need regenerating in the Linux Playwright container; every page changed. The e2e specs' selectors were updated by hand and have not been run.
