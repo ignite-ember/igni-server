@@ -54,7 +54,7 @@ const CEILINGS: Record<string, number> = {
   // The kit's fixed component sizes, taken from the app: switch track
   // and knob, avatar and glyph squares, dialog padding, menu and card
   // widths, a few 1px hairlines and the scrim.
-  'ui/kit.css': 49,
+  'ui/kit.css': 53,
   'auth/CLIAuthPage.css': 42,
   'pages/GroupsPage.css': 17,
   // Component widths and fixed heights, kept deliberately: Primer

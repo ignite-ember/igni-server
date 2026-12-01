@@ -1,4 +1,4 @@
-/** An empty state that says whether it is normal and what to do next. */
+/** The app's empty state, centred: whether it is normal and what to do next. */
 
 import type { ReactNode } from 'react'
 

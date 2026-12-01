@@ -139,10 +139,12 @@ export function GroupsPage() {
         </nav>
       )}
 
+      {groupsQuery.data && (
       <p className="help-line">
         Each person is in one group. Anyone not placed in a group gets Default, and removing someone from a group, or
         deleting it, moves them back to Default.
       </p>
+      )}
 
       {copying && (
         <CopyGroupDialog

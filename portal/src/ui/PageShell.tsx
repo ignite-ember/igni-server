@@ -46,7 +46,8 @@ export function PageShell({ title, subtitle, actions, crumbs, serverScope, below
   return (
     <div className="page" data-testid={testId}>
       <header className="page-head">
-        <div className="page-head-inner">
+        {/* The app's floating header row: the crumbs live here, the title below. */}
+        <div className="app-header">
           {crumbs && crumbs.length > 0 && (
             <nav aria-label="Breadcrumbs">
               <ol className="page-crumbs">
@@ -56,6 +57,8 @@ export function PageShell({ title, subtitle, actions, crumbs, serverScope, below
               </ol>
             </nav>
           )}
+        </div>
+        <div className="page-head-inner">
           {serverScope && <ScopeStrip />}
           <div className="page-title-row">
             <div className="page-title-text">
