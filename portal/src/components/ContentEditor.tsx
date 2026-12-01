@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useDropzone } from 'react-dropzone'
-import { Button, FormControl, Stack, Text } from '@primer/react'
-import { ScreenFullIcon, ScreenNormalIcon, UploadIcon } from '@primer/octicons-react'
+import { Button } from '../ui/Button'
+import { Icon } from '../ui/Icon'
+import { useThemePreference } from '../ui/useThemePreference'
 
 import { CONTENT_EXTENSION, EDITOR_LANGUAGE } from '../lib/entryKinds'
 import type { ContentType } from '../types'
@@ -11,6 +12,14 @@ import './ContentEditor.css'
 // which makes it the largest thing the portal ships. Loaded here, on the
 // pages that edit an entry, rather than in the chunk every page needs.
 const Editor = lazy(() => import('./MonacoEditor'))
+
+/** Monaco's own theme for the portal's: dark unless the person or their system asks for light. */
+function useEditorTheme(): 'vs' | 'vs-dark' {
+  const { preference } = useThemePreference()
+  if (preference !== 'system') return preference === 'light' ? 'vs' : 'vs-dark'
+  const light = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: light)').matches
+  return light ? 'vs' : 'vs-dark'
+}
 
 /**
  * The entry body, in Monaco, with room to work in.
@@ -41,6 +50,7 @@ export function ContentEditor({
   action?: ReactNode
 }) {
   const [expanded, setExpanded] = useState(false)
+  const editorTheme = useEditorTheme()
 
   const onDrop = useCallback(
     (files: File[]) => {
@@ -66,47 +76,26 @@ export function ContentEditor({
   }, [expanded])
 
   return (
-    <FormControl>
-      <FormControl.Label>
-        <Stack direction="horizontal" justify="space-between" align="center">
-          <span>Content</span>
-          <Stack direction="horizontal" gap="condensed" align="center">
-            <Text size="small" className="group-detail-muted">
-              {readOnly ? 'Read-only.' : 'Drop a file to replace it, or edit below.'}
-            </Text>
-            {action}
-            <Button
-              size="small"
-              type="button"
-              onClick={() => setExpanded((v) => !v)}
-              leadingVisual={expanded ? ScreenNormalIcon : ScreenFullIcon}
-            >
-              {expanded ? 'Collapse' : 'Expand'}
-            </Button>
-          </Stack>
-        </Stack>
-      </FormControl.Label>
+    <div className="ui-field">
+      <div className="field-label-row">
+        <span className="ui-label">Content</span>
+        <span className="field-label-action" style={{ display: 'inline-flex', gap: 'var(--space-4)', alignItems: 'center' }}>
+          <span className="small faint">{readOnly ? 'Read-only.' : 'Drop a file to replace it, or edit below.'}</span>
+          {action}
+          <Button size="sm" variant="ghost" onClick={() => setExpanded((v) => !v)} icon={<Icon name={expanded ? 'collapse' : 'expand'} />}>
+            {expanded ? 'Collapse' : 'Expand'}
+          </Button>
+        </span>
+      </div>
 
       <div className={expanded ? 'content-editor content-editor--expanded' : 'content-editor'}>
         {expanded && (
-          <Stack
-            direction="horizontal"
-            justify="space-between"
-            align="center"
-            className="content-editor-bar"
-          >
-            <Text size="small" weight="semibold">
-              Content
-            </Text>
-            <Button
-              size="small"
-              type="button"
-              onClick={() => setExpanded(false)}
-              leadingVisual={ScreenNormalIcon}
-            >
+          <div className="content-editor-bar">
+            <strong className="small">Content</strong>
+            <Button size="sm" onClick={() => setExpanded(false)} icon={<Icon name="collapse" />}>
               Collapse
             </Button>
-          </Stack>
+          </div>
         )}
 
         {!readOnly && !expanded && (
@@ -115,10 +104,8 @@ export function ContentEditor({
             className={`content-editor-drop${isDragActive ? ' content-editor-drop--active' : ''}`}
           >
             <input {...getInputProps()} />
-            <UploadIcon size={20} className="group-detail-muted" />
-            <Text size="small" className="group-detail-muted">
-              Click or drop a {CONTENT_EXTENSION[contentType]} file here
-            </Text>
+            <Icon name="upload" size={20} />
+            <span className="small muted">Click or drop a {CONTENT_EXTENSION[contentType]} file here</span>
           </div>
         )}
 
@@ -129,7 +116,7 @@ export function ContentEditor({
               language={EDITOR_LANGUAGE[contentType]}
               value={value}
               onChange={(v) => onChange(v ?? '')}
-              theme="github-light"
+              theme={editorTheme}
               options={{
                 readOnly,
                 minimap: { enabled: expanded },
@@ -146,7 +133,11 @@ export function ContentEditor({
         </div>
       </div>
 
-      {error && <FormControl.Validation variant="error">{error}</FormControl.Validation>}
-    </FormControl>
+      {error && (
+        <p className="ui-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   )
 }

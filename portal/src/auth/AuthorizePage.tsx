@@ -22,15 +22,17 @@
  */
 
 import { useState } from 'react'
-import { Link as RouterLink, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Banner, Button, FormControl, Heading, Link, Radio, RadioGroup, Spinner, Stack, Text } from '@primer/react'
+
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
-import { IgniLogo } from '../components/IgniLogo'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { AuthorizationAsk } from '../types'
-import './AuthorizePage.css'
+import { AuthShell } from '../ui/AuthShell'
+import { Banner } from '../ui/Banner'
+import { Button } from '../ui/Button'
+import { RadioCards } from '../ui/RadioCards'
 
 interface AuthorizationRequest {
   client_id: string
@@ -65,37 +67,15 @@ function readRequest(params: URLSearchParams): { request: AuthorizationRequest }
   }
 }
 
-function Frame({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="authorize-page">
-      <div className="authorize-container">
-        <Stack gap="spacious">
-          <Stack align="center">
-            <IgniLogo size={40} />
-          </Stack>
-          <div className="authorize-card">{children}</div>
-        </Stack>
-      </div>
-    </div>
-  )
-}
-
 function Refused({ reason }: { reason: string }) {
   return (
-    <Frame>
-      <Stack gap="normal">
-        <Heading as="h1" variant="medium">
-          This sign-in cannot continue
-        </Heading>
-        <Banner variant="critical" title="Refused" description={reason} hideTitle />
-        <Text size="small" className="authorize-muted">
-          Go back to the application and try again. If it keeps happening, tell whoever runs it.{' '}
-          <Link as={RouterLink} to="/dashboard">
-            Go to the dashboard
-          </Link>
-        </Text>
-      </Stack>
-    </Frame>
+    <AuthShell
+      title="This sign-in cannot continue"
+      subtitle="Go back to the application and try again. If it keeps happening, tell whoever runs it."
+      footer={<Link to="/dashboard">Go to the dashboard</Link>}
+    >
+      <Banner title={reason} />
+    </AuthShell>
   )
 }
 
@@ -106,6 +86,7 @@ export function AuthorizePage() {
   const request = 'request' in read ? read.request : null
   const [chosen, setChosen] = useState<string | null>(null)
   const [mismatch, setMismatch] = useState(false)
+  const [unchosen, setUnchosen] = useState(false)
 
   const ask = useQuery({
     queryKey: ['oauth-request', request?.client_id, request?.redirect_uri],
@@ -148,12 +129,12 @@ export function AuthorizePage() {
   }
   if (!ask.data) {
     return (
-      <Frame>
-        <Stack align="center" gap="normal">
-          <Spinner size="large" />
-          <Text className="authorize-muted">Checking the request…</Text>
-        </Stack>
-      </Frame>
+      <AuthShell title="Checking the request…" bare>
+        <div className="page-loading" role="status">
+          <span className="ui-spinner" aria-hidden="true" />
+          Checking the request…
+        </div>
+      </AuthShell>
     )
   }
 
@@ -161,58 +142,62 @@ export function AuthorizePage() {
   const selected = chosen ?? (organisations.length === 1 ? organisations[0].org_id : null)
   const leaving = authorize.isPending || authorize.isSuccess
 
+  if (organisations.length === 0) {
+    return (
+      <AuthShell title={`Sign in to ${clientName}`} footer={<Link to="/dashboard">Go to the dashboard</Link>}>
+        <p style={{ margin: 0 }}>
+          You are not in any organisation on this igni server, so you cannot sign in to {clientName}. Ask an admin to
+          add you to one.
+        </p>
+      </AuthShell>
+    )
+  }
+
   return (
-    <Frame>
-      <Stack gap="normal">
-        <Heading as="h1" variant="medium">
-          Sign in to {clientName}
-        </Heading>
-
-        {organisations.length === 0 ? (
-          <Text>
-            You are not in any organisation on this igni install, so you cannot sign in to {clientName}. Ask an
-            administrator to add you to one.
-          </Text>
+    <AuthShell
+      title={`Sign in to ${clientName}`}
+      subtitle={`${clientName} will receive your name, your email address and your role in the organisation you sign in as.`}
+    >
+      <form
+        className="form-stack"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (leaving) return
+          if (!selected) return setUnchosen(true)
+          authorize.mutate(selected)
+        }}
+      >
+        {organisations.length === 1 ? (
+          <p style={{ margin: 0 }}>
+            Signing in as a member of <strong>{organisations[0].name}</strong>.
+          </p>
         ) : (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (selected && !leaving) authorize.mutate(selected)
-            }}
-          >
-            <Stack gap="normal">
-              <Text className="authorize-muted">
-                {clientName} will receive your name, your email address and your role in the organisation you sign
-                in as.
-              </Text>
-
-              {organisations.length === 1 ? (
-                <Text>
-                  Signing in as a member of <Text weight="semibold">{organisations[0].name}</Text>.
-                </Text>
-              ) : (
-                <RadioGroup name="organisation" onChange={(value) => setChosen(value)}>
-                  <RadioGroup.Label>Organisation</RadioGroup.Label>
-                  {organisations.map((org) => (
-                    <FormControl key={org.org_id}>
-                      <Radio value={org.org_id} checked={selected === org.org_id} />
-                      <FormControl.Label>{org.name}</FormControl.Label>
-                    </FormControl>
-                  ))}
-                </RadioGroup>
-              )}
-
-              {authorize.isError && (
-                <Banner variant="critical" title="Not signed in" description={refusalOf(authorize.error)} />
-              )}
-
-              <Button type="submit" variant="primary" block disabled={!selected || leaving}>
-                {leaving ? `Returning you to ${clientName}…` : 'Continue'}
-              </Button>
-            </Stack>
-          </form>
+          <>
+            <span className="ui-label">Organisation</span>
+            <RadioCards
+              legend="Organisation"
+              value={selected ?? ''}
+              onChange={(value) => {
+                setChosen(value)
+                setUnchosen(false)
+              }}
+              options={organisations.map((org) => ({ value: org.org_id, title: org.name, label: org.name }))}
+            />
+            {unchosen && (
+              <p className="ui-error" role="alert">
+                Choose the organisation to sign in as.
+              </p>
+            )}
+          </>
         )}
-      </Stack>
-    </Frame>
+
+        {authorize.isError && <Banner title="Not signed in">{refusalOf(authorize.error)}</Banner>}
+
+        <Button type="submit" variant="primary" block busy={leaving}>
+          {leaving ? `Returning you to ${clientName}…` : 'Continue'}
+        </Button>
+      </form>
+    </AuthShell>
   )
 }

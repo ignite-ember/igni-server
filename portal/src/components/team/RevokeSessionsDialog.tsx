@@ -1,4 +1,4 @@
-import { ConfirmationDialog, Text } from '@primer/react'
+import { ConfirmDialog } from '../../ui/ConfirmDialog'
 
 import type { TeamMember } from '../../types'
 
@@ -8,27 +8,20 @@ import type { TeamMember } from '../../types'
  * were in the middle of on every machine, and it is one menu item away
  * from "Deactivate".
  */
-export function RevokeSessionsDialog({
-  member,
-  onClose,
-}: {
-  member: TeamMember
-  onClose: (confirmed: boolean) => void
-}) {
+export function RevokeSessionsDialog({ member, onClose }: { member: TeamMember; onClose: (confirmed: boolean) => void }) {
   return (
-    <ConfirmationDialog
+    <ConfirmDialog
       title="Sign out of every device?"
-      confirmButtonContent="Sign out everywhere"
-      cancelButtonContent="Cancel"
-      width="large"
-      className="confirm-dialog-lg"
-      onClose={(gesture) => onClose(gesture === 'confirm')}
-    >
-      <Text size="medium">
-        Every token <Text weight="semibold">{member.full_name ?? member.email}</Text> currently holds — portal, CLI
-        and editor — stops working immediately. They keep their account and their access to this organisation, and
-        can sign in again whenever they like.
-      </Text>
-    </ConfirmationDialog>
+      confirmLabel="Sign out everywhere"
+      onConfirm={() => onClose(true)}
+      onCancel={() => onClose(false)}
+      consequence={
+        <p>
+          Every token <strong>{member.full_name ?? member.email}</strong> currently holds — portal, CLI and editor — stops
+          working immediately. They keep their account and their access to this organisation, and can sign in again
+          whenever they like.
+        </p>
+      }
+    />
   )
 }

@@ -17,6 +17,7 @@ import { screen, cleanup, waitFor } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { NewGroupPage } from '../NewGroupPage'
+import { chooseOption, offered } from '../../test/chooseOption'
 
 afterEach(() => {
   cleanup()
@@ -72,56 +73,71 @@ function capturePost() {
 }
 
 describe('starting from a template', () => {
-  test('every existing group is offered', async () => {
+  test('every existing group is offered, with what it holds', async () => {
     renderPage()
 
-    expect(await screen.findByRole('option', { name: /Copy of Default/i })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: /Copy of Legal/i })).toBeInTheDocument()
+    await offered(/Default \(what igni ships\) · 19 tools & agents/)
+    await offered(/Legal · 2 tools & agents/)
   })
 
-  test('the entry count is shown, because that is what you are copying', async () => {
+  test('copying is the default choice, and Default is the group it copies', async () => {
     renderPage()
 
-    expect(await screen.findByRole('option', { name: /Copy of Default.*19 entries/i })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /Copy an existing group/ })).toBeChecked()
+    await offered(/Legal/)
+    expect(screen.getByRole('combobox', { name: 'Group to copy' })).toHaveTextContent(/Default \(what igni ships\)/)
   })
 
-  test('the standard set says what it is', async () => {
-    // Named by a flag, not by being called "Default" — an admin who
-    // renames it keeps it.
-    renderPage()
-
-    expect(await screen.findByRole('option', { name: /what igni ships/i })).toBeInTheDocument()
-  })
-
-  test('empty is the default choice', async () => {
-    renderPage()
-
-    const select = (await screen.findByLabelText(/start from/i)) as HTMLSelectElement
-    expect(select.value).toBe('')
-  })
-
-  test('an empty group sends no template', async () => {
+  test('the default choice sends Default as the template', async () => {
     const captured = capturePost()
     const user = userEvent.setup()
     renderPage()
 
-    await user.type(await screen.findByLabelText(/^name$/i), 'Platform')
+    await offered(/Legal/)
+    await user.type(screen.getByLabelText(/^name$/i), 'Platform')
+    await user.click(screen.getByRole('button', { name: /create group/i }))
+
+    await waitFor(() => expect(captured.body).not.toBeNull())
+    expect(captured.body!.template_group_id).toBe('g-default')
+  })
+
+  test('starting empty sends no template, and says what that means', async () => {
+    const captured = capturePost()
+    const user = userEvent.setup()
+    renderPage()
+
+    expect(screen.getByText('Members get nothing until you add tools.')).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /Start empty/ }))
+    expect(screen.queryByLabelText('Group to copy')).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText(/^name$/i), 'Platform')
     await user.click(screen.getByRole('button', { name: /create group/i }))
 
     await waitFor(() => expect(captured.body).not.toBeNull())
     expect(captured.body!.template_group_id).toBeUndefined()
   })
 
-  test('choosing one sends its id', async () => {
+  test('choosing another sends its id', async () => {
     const captured = capturePost()
     const user = userEvent.setup()
     renderPage()
 
     await user.type(await screen.findByLabelText(/^name$/i), 'Platform')
-    await user.selectOptions(await screen.findByLabelText(/start from/i), 'g-default')
+    await offered(/Legal/)
+    await chooseOption(screen.getByLabelText('Group to copy'), 'g-legal')
     await user.click(screen.getByRole('button', { name: /create group/i }))
 
     await waitFor(() => expect(captured.body).not.toBeNull())
-    expect(captured.body!.template_group_id).toBe('g-default')
+    expect(captured.body!.template_group_id).toBe('g-legal')
   })
+
+  test('a missing name is caught on submit, and nothing is sent', async () => {
+    const captured = capturePost()
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(screen.getByRole('button', { name: /create group/i }))
+    expect(await screen.findByText('Give the group a name')).toBeInTheDocument()
+    expect(captured.body).toBeNull()
+  })
+
 })

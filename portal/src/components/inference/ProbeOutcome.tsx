@@ -1,6 +1,6 @@
-import { Banner, Checkbox, FormControl, Stack, Text } from '@primer/react'
-
 import type { NodeProbeResult } from '../../types'
+import { Callout } from '../../ui/Callout'
+import { StatusChip } from '../../ui/StatusChip'
 import { countOf } from '../../utils/plural'
 
 /** What Check found at the address, and the models it offers to route. */
@@ -15,59 +15,40 @@ export function ProbeOutcome({
 }) {
   if (probe.needs_credentials) {
     return (
-      <Banner
-        variant="warning"
-        title="That node wants a token"
-        description={
-          <Text size="small">
-            It answered but refused the request. A vLLM node started with <code>--api-key</code> protects{' '}
-            <code>/v1</code>, which is what we ask. Put the token above and press Check again.
-          </Text>
-        }
-      />
+      <Callout tone="attention">
+        <strong>That server wants a token.</strong> It answered but refused the request. A vLLM server started with{' '}
+        <code>--api-key</code> protects <code>/v1</code>, which is what igni asks. Put the token above and press Check again.
+      </Callout>
     )
   }
 
   if (!probe.reachable) {
     return (
-      <Banner
-        variant="warning"
-        title="That address did not answer"
-        description={
-          <Text size="small">
-            {probe.detail ?? 'No response.'} You can still add it — it will show as unreachable until it comes up.
-          </Text>
-        }
-      />
+      <Callout tone="attention">
+        <strong>That address did not answer.</strong> {probe.detail ?? 'No response.'} You can still add it: it shows as
+        failed until it comes up.
+      </Callout>
     )
   }
 
   return (
-    <>
-      <Banner
-        variant="success"
-        title={`Reachable — ${countOf(probe.models.length, 'model')}`}
-        description={
-          <Text size="small">
-            Pick which to route here. On a node started with <code>--enable-lora</code> the adapters appear
-            alongside the base model.
-          </Text>
-        }
-      />
-
-      <Stack gap="condensed">
-        {probe.models.map((name) => (
-          <FormControl key={name}>
-            <Checkbox checked={models.includes(name)} onChange={() => onToggleModel(name)} />
-            <FormControl.Label>{name}</FormControl.Label>
-          </FormControl>
-        ))}
-        {probe.models.length === 0 && (
-          <Text size="small" className="inference-muted">
-            It answered but listed no models, so there is nothing to route here yet.
-          </Text>
-        )}
-      </Stack>
-    </>
+    <div className="form-stack">
+      <div>
+        <StatusChip status="ok">Connected</StatusChip> <span className="small muted">{countOf(probe.models.length, 'model')}</span>
+      </div>
+      <p className="help-line">
+        Pick which to route here. On a server started with <code>--enable-lora</code> the adapters appear beside the base
+        model.
+      </p>
+      {probe.models.map((name) => (
+        <label key={name} className="ui-check">
+          <input type="checkbox" checked={models.includes(name)} onChange={() => onToggleModel(name)} />
+          <span>{name}</span>
+        </label>
+      ))}
+      {probe.models.length === 0 && (
+        <p className="help-line">It answered but listed no models, so there is nothing to route here yet.</p>
+      )}
+    </div>
   )
 }

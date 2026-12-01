@@ -30,6 +30,7 @@ import { test, expect } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 
 import { VISUAL_ROUTES as ROUTES } from './visual-routes'
+import { showWholePane } from './pane'
 
 for (const mode of ['light', 'dark'] as const) {
   test.describe(`${mode} mode`, () => {
@@ -72,13 +73,16 @@ for (const mode of ['light', 'dark'] as const) {
         }
 
         await page.screenshot({
-          path: `${dir}/${route.name}.png`,
-          fullPage: true,
-        })
-        await page.screenshot({
           path: `${dir}/${route.name}-fold.png`,
           fullPage: false,
         })
+        const fold = page.viewportSize()
+        await showWholePane(page)
+        await page.screenshot({
+          path: `${dir}/${route.name}.png`,
+          fullPage: true,
+        })
+        if (fold) await page.setViewportSize(fold)
       }
 
       expect(missingTitle, missingTitle.join('\n')).toEqual([])

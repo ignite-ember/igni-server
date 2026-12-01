@@ -31,14 +31,14 @@ function formatDate(d: Date): string {
 
 const tooltipStyles = {
   ...defaultStyles,
-  backgroundColor: 'var(--bgColor-emphasis, #1c2128)',
-  color: 'var(--fgColor-onEmphasis, #f0f6fc)',
-  border: '1px solid var(--borderColor-default, #30363d)',
+  backgroundColor: 'var(--fg)',
+  color: 'var(--bg)',
+  border: '1px solid var(--border-soft)',
   borderRadius: '6px',
   padding: '8px 12px',
   fontSize: '12px',
   lineHeight: '1.5',
-  boxShadow: 'var(--shadow-resting-medium, 0 3px 6px rgba(0,0,0,0.3))',
+  boxShadow: 'var(--shadow-pop)',
 }
 
 interface AreaChartInnerProps {
@@ -146,7 +146,7 @@ function AreaChartInner({ data, width, height, dataKey, series, domainDays, sing
             scale={yScale}
             width={innerWidth}
             strokeDasharray="3,3"
-            stroke="var(--borderColor-muted, #30363d)"
+            stroke="var(--border-soft)"
             strokeOpacity={0.6}
             numTicks={5}
           />
@@ -180,7 +180,7 @@ function AreaChartInner({ data, width, height, dataKey, series, domainDays, sing
                 y1={0}
                 x2={xScale(tooltipData.date)}
                 y2={innerHeight}
-                stroke="var(--borderColor-default, #484f58)"
+                stroke="var(--border-soft)"
                 strokeWidth={1}
                 strokeDasharray="4,4"
                 pointerEvents="none"
@@ -199,7 +199,7 @@ function AreaChartInner({ data, width, height, dataKey, series, domainDays, sing
                     cy={cy}
                     r={4}
                     fill={s.color}
-                    stroke="var(--bgColor-default, #0d1117)"
+                    stroke="var(--bg)"
                     strokeWidth={2}
                   />
                 )
@@ -212,26 +212,26 @@ function AreaChartInner({ data, width, height, dataKey, series, domainDays, sing
             scale={xScale}
             numTicks={6}
             tickLabelProps={() => ({
-              fill: 'var(--fgColor-muted, #8b949e)',
+              fill: 'var(--fg-muted)',
               fontSize: 11,
               textAnchor: 'middle' as const,
             })}
-            stroke="var(--borderColor-default, #30363d)"
-            tickStroke="var(--borderColor-default, #30363d)"
+            stroke="var(--border-soft)"
+            tickStroke="var(--border-soft)"
           />
           <AxisLeft
             scale={yScale}
             numTicks={5}
             tickFormat={(v) => formatTokens(Number(v))}
             tickLabelProps={() => ({
-              fill: 'var(--fgColor-muted, #8b949e)',
+              fill: 'var(--fg-muted)',
               fontSize: 11,
               textAnchor: 'end' as const,
               dx: -4,
               dy: 4,
             })}
-            stroke="var(--borderColor-default, #30363d)"
-            tickStroke="var(--borderColor-default, #30363d)"
+            stroke="var(--border-soft)"
+            tickStroke="var(--border-soft)"
           />
 
           {/* Invisible overlay for tooltip interaction */}
@@ -252,7 +252,7 @@ function AreaChartInner({ data, width, height, dataKey, series, domainDays, sing
                 <g key={s.label} transform={`translate(${innerWidth - 140}, ${i * 20 + 4})`}>
                   <line x1={0} y1={0} x2={16} y2={0} stroke={s.color} strokeWidth={2} />
                   <MarkerShape seriesIndex={i} cx={8} cy={0} color={s.color} />
-                  <text x={22} y={0} dominantBaseline="central" fontSize={11} fill="var(--fgColor-muted, #8b949e)">
+                  <text x={22} y={0} dominantBaseline="central" fontSize={11} fill="var(--fg-muted)">
                     {s.label}
                   </text>
                 </g>

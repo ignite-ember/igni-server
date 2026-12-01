@@ -1,6 +1,6 @@
-import { Banner, Stack } from '@primer/react'
 import { useQuery } from '@tanstack/react-query'
 import client from '../../api/client'
+import { Banner } from '../../ui/Banner'
 
 /**
  * What the deployment's startup checks warn about, for the super admins
@@ -20,10 +20,12 @@ export function DeploymentBanner({ isSuperAdmin }: { isSuperAdmin: boolean }) {
   const messages = isSuperAdmin ? (notices.data?.notices ?? []) : []
   if (messages.length === 0) return null
   return (
-    <Stack gap="condensed" className="deployment-banner">
+    <div className="shell-banners deployment-banner">
       {messages.map((message) => (
-        <Banner key={message} variant="warning" title="Deployment" hideTitle description={message} />
+        <Banner key={message} tone="live">
+          {message}
+        </Banner>
       ))}
-    </Stack>
+    </div>
   )
 }

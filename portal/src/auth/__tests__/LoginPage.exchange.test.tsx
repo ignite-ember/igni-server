@@ -3,7 +3,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { StrictMode } from 'react'
-import { ThemeProvider } from '@primer/react'
 import { LoginPage } from '../LoginPage'
 import client from '../../api/client'
 
@@ -27,13 +26,13 @@ vi.mock('react-router-dom', async () => {
  */
 function renderLogin({ search = '', strict = false }: { search?: string; strict?: boolean } = {}) {
   const tree = (
-    <ThemeProvider>
+    <>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter initialEntries={[`/login${search}`]}>
           <LoginPage />
         </MemoryRouter>
       </QueryClientProvider>
-    </ThemeProvider>
+    </>
   )
   return render(strict ? <StrictMode>{tree}</StrictMode> : tree)
 }
@@ -92,7 +91,7 @@ describe('the sign-in code exchange', () => {
     renderLogin({ search: '?code=already-used' })
 
     await waitFor(() => expect(screen.getByText(/already been used or has expired/i)).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: /sign in with email code instead/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Email me a sign-in code/i }))
     expect(screen.queryByText(/already been used or has expired/i)).toBeNull()
   })
 
@@ -110,7 +109,7 @@ describe('the sign-in code exchange', () => {
 
     renderLogin({ search: '?code=already-used' })
 
-    fireEvent.click(screen.getByRole('button', { name: /sign in with email code instead/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Email me a sign-in code/i }))
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'a@b.co' } })
     refuseExchange(new Error('400'))
     await waitFor(() => expect(screen.getByText(/already been used or has expired/i)).toBeTruthy())

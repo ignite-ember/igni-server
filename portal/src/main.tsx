@@ -1,11 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
-// Primer design tokens (base spacing, typography, motion)
-import '@primer/primitives/dist/css/primitives.css'
-// Primer color themes
-import '@primer/primitives/dist/css/functional/themes/light.css'
-import '@primer/primitives/dist/css/functional/themes/dark.css'
+// igni's tokens and base classes (the SDK's ui-css), then the portal's own
+// additions and kit (the igni app's look).
+import '@ignite-ember/ui-css'
+import './ui/theme.css'
+import './ui/kit.css'
 
 import App from './App'
 import { adoptLegacyKeys } from './auth/storageKeys'

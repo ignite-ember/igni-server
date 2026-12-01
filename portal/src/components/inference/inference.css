@@ -1,0 +1,16 @@
+/* Model connections: an address with its Check button beside it. */
+
+.field-with-action {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.field-with-action > .ui-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.field-with-action > .button {
+  margin-top: 22px;
+}

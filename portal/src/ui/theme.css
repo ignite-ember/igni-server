@@ -1,0 +1,171 @@
+/* The portal's tokens on top of @ignite-ember/ui-css.
+
+   ui-css defines igni's dark tokens (colours, type, spacing, radii,
+   shadow) as fallbacks; inside the app the host pushes live values over
+   them. The portal has no host, so it keeps here only what ui-css lacks:
+   the light theme, a few portal-only tokens, and the page's base styles.
+   Each is a candidate to move into ui-css (docs/PORTAL_REDESIGN.md). */
+
+:root {
+  /* The brand colour as a fill, the name the app's kit reads. */
+  --accent: var(--igni-orange);
+  --igni-gradient-soft: linear-gradient(135deg, rgba(238, 97, 56, 0.1), rgba(220, 38, 38, 0.06));
+  /* Warning hue as text (ui-css has the paint value only). */
+  --warning-text: #e3bb6c;
+
+  /* The app's 10px button corner, between ui-css's small and default radii. */
+  --radius-md: 10px;
+  --sidebar-w: 260px;
+  --measure: 900px;
+  --control-h: 32px;
+  --control-h-sm: 28px;
+  --header-h: 60px;
+  --ease-quick: 0.12s ease;
+  --ease-pop: 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+
+  color-scheme: dark;
+}
+
+/* Light, explicitly or from the OS. In the app the host pushes these;
+   standalone they come from here. Values are the app's light theme. */
+:root[data-theme="light"] {
+  --bg: #faf9f5;
+  --bg-surface: #ffffff;
+  --bg-raised: #f1efe9;
+  --bg-inset: #f1efe9;
+  --fg: #1f1e1c;
+  --fg-muted: #64635d;
+  --fg-faint: #64635f;
+  --border: #dedcd3;
+  --border-soft: #e9e7df;
+  --accent-blue: #0969da;
+  --success: #1a7f37;
+  --danger: #cf222e;
+  --accent-blue-text: #085dc2;
+  --accent-green-text: #177332;
+  --accent-red-text: #be1f2a;
+  --accent-orange-text: #9d4025;
+  --danger-text: #be1f2a;
+  --warning-text: #7d5a12;
+  --shadow-pop: 0 12px 40px rgba(0, 0, 0, 0.14);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #faf9f5;
+    --bg-surface: #ffffff;
+    --bg-raised: #f1efe9;
+    --bg-inset: #f1efe9;
+    --fg: #1f1e1c;
+    --fg-muted: #64635d;
+    --fg-faint: #64635f;
+    --border: #dedcd3;
+    --border-soft: #e9e7df;
+    --accent-blue: #0969da;
+    --success: #1a7f37;
+    --danger: #cf222e;
+    --accent-blue-text: #085dc2;
+    --accent-green-text: #177332;
+    --accent-red-text: #be1f2a;
+    --accent-orange-text: #9d4025;
+    --danger-text: #be1f2a;
+    --warning-text: #7d5a12;
+    --shadow-pop: 0 12px 40px rgba(0, 0, 0, 0.14);
+    color-scheme: light;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  /* No rubber-band on the window: a bounce moved the whole frame. */
+  overscroll-behavior: none;
+}
+
+/* Signed in, the shell never scrolls the window: only its content pane
+   scrolls (the app's body lock). Signed-out pages still scroll the window. */
+body:has(.shell) {
+  overflow: hidden;
+}
+
+/* The app's body: 14px at 1.65, a step up from ui-css's extension page. */
+body {
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: var(--text-lg);
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent-blue) 30%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* The app's category hues for feed badges (paint values). */
+:root {
+  --notify-hue-notice: #a5a49e;
+  --notify-hue-done: #7fb48a;
+  --notify-hue-people: #b39bd9;
+  --notify-hue-connection: #cf9f5a;
+  --notify-hue-background: #8ba7d8;
+}
+
+/* Rank hues for people's insignia: the app's category hues (gold =
+   connection, blue = background, purple = people, teal = update). */
+:root {
+  --rank-gold: #cf9f5a;
+  --rank-blue: #8ba7d8;
+  --rank-purple: #b39bd9;
+  --rank-teal: #5fb3a8;
+  --rank-neutral: #a5a49e;
+}
+
+:root[data-theme="light"] {
+  --rank-gold: #8f6420;
+  --rank-blue: #4a6aa6;
+  --rank-purple: #7b5aa9;
+  --rank-teal: #2a7d73;
+  --rank-neutral: #6e6d68;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --rank-gold: #8f6420;
+    --rank-blue: #4a6aa6;
+    --rank-purple: #7b5aa9;
+    --rank-teal: #2a7d73;
+    --rank-neutral: #6e6d68;
+  }
+}
+
+/* Sizes the older page stylesheets use. */
+:root {
+  --border-thin: 1px;
+  --border-thick: 2px;
+  --size-40: 40px;
+  --size-96: 96px;
+  --size-128: 128px;
+}

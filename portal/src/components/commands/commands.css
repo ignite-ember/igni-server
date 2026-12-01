@@ -1,0 +1,88 @@
+/* The command editor: one line to start, a script with line numbers when it grows. */
+
+.command-editor {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.command-editor .command-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  resize: none;
+  overflow-x: auto;
+  overflow-y: auto;
+  white-space: pre;
+  line-height: 1.5;
+  overscroll-behavior: contain;
+}
+
+/* Numbered, the frame is the wrapper's, so gutter and text read as one field. */
+.command-editor--numbered {
+  border: var(--border-thin) solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  overflow: hidden;
+}
+
+.command-editor--numbered:focus-within {
+  border-color: var(--accent-orange-text);
+  box-shadow: 0 0 0 var(--border-thin) var(--accent-orange-text);
+}
+
+.command-editor--numbered .command-input,
+.command-editor--numbered .command-input:focus,
+.command-editor--numbered .command-input:focus-visible {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.command-gutter {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: calc(var(--space-3) + var(--border-thin)) var(--space-3);
+  background: var(--bg-inset);
+  color: var(--fg-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  text-align: right;
+  user-select: none;
+}
+
+.command-limit {
+  font-size: var(--text-xs);
+  color: var(--fg-faint);
+}
+
+.command-count--over {
+  color: var(--danger-text);
+}
+
+.command-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.command-hint {
+  font-size: var(--text-xs);
+  color: var(--fg-faint);
+}
+
+.command-hint kbd {
+  font-family: inherit;
+}
+
+/* A command in the history keeps its line breaks. */
+.command-text {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  word-break: break-word;
+}

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Banner, Button, Stack, Text, TextInput } from '@primer/react'
-import { CheckIcon, CopyIcon } from '@primer/octicons-react'
+import { Banner } from '../../ui/Banner'
+import { Button } from '../../ui/Button'
+import { Icon } from '../../ui/Icon'
+import { TextInput } from '../../ui/inputs'
 
 const COPIED_FOR_MS = 2000
 
@@ -41,32 +43,21 @@ export function TemporaryPasswordNotice({ issued, onDismiss }: { issued: IssuedP
       : 'They have been signed out everywhere. Give them this temporary password.'
 
   return (
-    <Banner
-      variant="success"
-      title={title}
-      onDismiss={onDismiss}
-      description={
-        <Stack gap="condensed">
-          <Text size="small">
-            {what} They choose their own the first time they sign in, in the portal or the desktop app.
-          </Text>
-          <Stack direction="horizontal" gap="condensed" align="center" wrap="wrap">
-            <TextInput
-              value={issued.password}
-              readOnly
-              monospace
-              className="invite-url-field"
-              aria-label="Temporary password"
-            />
-            <Button leadingVisual={copied ? CheckIcon : CopyIcon} onClick={copy}>
-              {copied ? 'Copied' : 'Copy password'}
-            </Button>
-          </Stack>
-          <Text size="small" weight="semibold">
-            You will not see this password again. igni keeps only a hash of it.
-          </Text>
-        </Stack>
-      }
-    />
+    <Banner tone="live" title={title} onDismiss={onDismiss}>
+      <div className="form-stack">
+        <p className="help-line">
+          {what} They choose their own the first time they sign in, in the portal or the desktop app.
+        </p>
+        <div className="copy-row">
+          <TextInput value={issued.password} readOnly mono className="invite-url-field" aria-label="Temporary password" />
+          <Button icon={<Icon name={copied ? 'check' : 'copy'} />} onClick={copy}>
+            {copied ? 'Copied' : 'Copy password'}
+          </Button>
+        </div>
+        <p className="help-line">
+          <strong>You will not see this password again. igni keeps only a hash of it.</strong>
+        </p>
+      </div>
+    </Banner>
   )
 }

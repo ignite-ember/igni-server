@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BaseStyles, ThemeProvider } from "@primer/react";
+import { PortalThemeProvider } from "./ui/PortalThemeProvider";
+import { ToastProvider } from "./ui/ToastProvider";
 import { AuthProvider } from "./auth/AuthProvider";
 import { OrgProvider } from "./auth/OrgProvider";
 import { AuthRoute, ProtectedRoute } from "./auth/ProtectedRoute";
@@ -23,21 +24,17 @@ import { EditNodePage } from "./pages/EditNodePage";
 import { CompliancePage } from "./pages/CompliancePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SuperAdminsPage } from "./pages/SuperAdminsPage";
-import { LicencePage } from "./pages/LicencePage";
 import { OrganisationsPage } from "./pages/OrganisationsPage";
 import { ServicesPage } from "./pages/ServicesPage";
 import { ServiceDetailPage } from "./pages/ServiceDetailPage";
-import { InferencePage } from "./pages/InferencePage";
 import { WelcomePage } from "./pages/WelcomePage";
 import { AppsPage } from "./pages/AppsPage";
 import { AppDetailPage } from "./pages/AppDetailPage";
-import { VmProfilesPage } from "./pages/VmProfilesPage";
-import { VmCommandsPage } from "./pages/VmCommandsPage";
-import { CloudLimitsPage } from "./pages/CloudLimitsPage";
-import { RunLimitsPage } from "./pages/RunLimitsPage";
-import { VmCredentialsPage } from "./pages/VmCredentialsPage";
-import { ApiKeysPage } from "./pages/ApiKeysPage";
-import { ErasuresPage } from "./pages/ErasuresPage";
+import { ModelsPage } from "./pages/ModelsPage";
+import { CloudWorkspacesPage } from "./pages/CloudWorkspacesPage";
+import { ModelsAndLimitsPage } from "./pages/ModelsAndLimitsPage";
+import { ServerCommandsPage } from "./pages/ServerCommandsPage";
+import { MovedTo } from "./components/layout/MovedTo";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -51,8 +48,8 @@ const queryClient = new QueryClient({
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider colorMode="auto">
-        <BaseStyles>
+      <PortalThemeProvider>
+        <ToastProvider>
           <AuthProvider>
             <OrgProvider>
               <BrowserRouter>
@@ -99,24 +96,29 @@ export default function App() {
                       />
                       <Route path="apps" element={<AppsPage />} />
                       <Route path="apps/:appId" element={<AppDetailPage />} />
-                      <Route path="vm-profiles" element={<VmProfilesPage />} />
-                      <Route path="vm-commands" element={<VmCommandsPage />} />
-                      <Route path="cloud-limits" element={<CloudLimitsPage />} />
-                      <Route path="run-limits" element={<RunLimitsPage />} />
-                      <Route path="vm-credentials" element={<VmCredentialsPage />} />
-                      <Route path="api-keys" element={<ApiKeysPage />} />
-                      <Route path="erasures" element={<ErasuresPage />} />
+                      <Route path="cloud-workspaces" element={<CloudWorkspacesPage />} />
+                      {/* Old addresses keep working, landing on the page and tab they became: e2e, docs and the desktop app link to them. */}
+                      <Route path="vm-profiles" element={<MovedTo to="/cloud-workspaces" tab="profiles" />} />
+                      <Route path="vm-commands" element={<MovedTo to="/cloud-workspaces" tab="commands" />} />
+                      <Route path="vm-credentials" element={<MovedTo to="/cloud-workspaces" tab="access" />} />
+                      <Route path="cloud-limits" element={<MovedTo to="/inference" tab="limits" />} />
+                      <Route path="agent-limits" element={<MovedTo to="/groups" tab="limits" />} />
+                      <Route path="run-limits" element={<MovedTo to="/groups" tab="limits" />} />
+                      <Route path="api-keys" element={<MovedTo to="/settings" tab="keys" />} />
+                      <Route path="erasures" element={<MovedTo to="/compliance" tab="retention" />} />
+                      <Route path="licence" element={<MovedTo to="/services" tab="licence" />} />
                       <Route path="compliance" element={<CompliancePage />} />
-                      <Route path="inference" element={<InferencePage />} />
+                      <Route path="models" element={<ModelsPage />} />
+                      <Route path="inference" element={<ModelsAndLimitsPage />} />
                       <Route
                         path="inference/nodes/:nodeId/edit"
                         element={<EditNodePage />}
                       />
                       <Route path="settings" element={<SettingsPage />} />
                       <Route path="super-admins" element={<SuperAdminsPage />} />
-                      <Route path="licence" element={<LicencePage />} />
                       <Route path="organisations" element={<OrganisationsPage />} />
                       <Route path="services" element={<ServicesPage />} />
+                      <Route path="server-commands" element={<ServerCommandsPage />} />
                       <Route path="services/:clientId" element={<ServiceDetailPage />} />
                       <Route path="welcome" element={<WelcomePage />} />
                     </Route>
@@ -131,8 +133,8 @@ export default function App() {
               </BrowserRouter>
             </OrgProvider>
           </AuthProvider>
-        </BaseStyles>
-      </ThemeProvider>
+        </ToastProvider>
+      </PortalThemeProvider>
     </QueryClientProvider>
   );
 }

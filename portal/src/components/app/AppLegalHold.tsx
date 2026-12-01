@@ -1,24 +1,31 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Button, FormControl, Stack, Text, TextInput } from '@primer/react'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
+import { Button } from '../../ui/Button'
+import { ConfirmDialog } from '../../ui/ConfirmDialog'
+import { formatDay } from '../../ui/dates'
+import { DetailSection } from '../../ui/DetailSection'
+import { Field } from '../../ui/Field'
+import { TextInput } from '../../ui/inputs'
 import type { OnFeedback } from './feedback'
 import { useAppHold } from './useAppHold'
 
-/** A legal hold on the app: placed with a reason, released when it no longer applies. */
-export function AppLegalHold({ appId, orgId, onFeedback }: { appId: string; orgId: string; onFeedback: OnFeedback }) {
+/** A legal hold on the app: placed with a reason, released after a confirm when it no longer applies. */
+export function AppLegalHold({ appId, appName, orgId, onFeedback }: { appId: string; appName: string; orgId: string; onFeedback: OnFeedback }) {
   const queryClient = useQueryClient()
   const hold = useAppHold(orgId, appId)
   const [reason, setReason] = useState('')
+  const [problem, setProblem] = useState<string | null>(null)
+  const [releasing, setReleasing] = useState(false)
   const failed = (error: unknown) => onFeedback('critical', refusalOf(error))
 
   const place = useMutation({
     mutationFn: () => client.put(`/portal/orgs/${orgId}/legal-holds/apps/${appId}`, { reason: reason.trim() }),
     onSuccess: () => {
       setReason('')
-      queryClient.invalidateQueries({ queryKey: ['legal-holds', orgId] })
+      void queryClient.invalidateQueries({ queryKey: ['legal-holds', orgId] })
       onFeedback('success', 'Legal hold placed. Nothing of this app is erased while it stands, even once it is discarded.')
     },
     onError: failed,
@@ -26,47 +33,61 @@ export function AppLegalHold({ appId, orgId, onFeedback }: { appId: string; orgI
   const release = useMutation({
     mutationFn: () => client.delete(`/portal/orgs/${orgId}/legal-holds/apps/${appId}`),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['legal-holds', orgId] })
+      setReleasing(false)
+      void queryClient.invalidateQueries({ queryKey: ['legal-holds', orgId] })
       onFeedback('success', 'Legal hold released.')
     },
-    onError: failed,
+    onError: (error) => {
+      setReleasing(false)
+      failed(error)
+    },
   })
 
   return (
-    <Stack gap="condensed">
-      <Text weight="semibold">Legal hold</Text>
+    <DetailSection title="Legal hold">
       {hold ? (
-        <>
-          <Text size="small">
-            Held since {new Date(hold.placed_at).toLocaleDateString()}: {hold.reason}. Nothing of this app&apos;s VM or
-            its spaces is erased while the hold stands — not after inactivity, not when it is discarded.
-          </Text>
-          <Stack direction="horizontal">
-            <Button onClick={() => release.mutate()} disabled={release.isPending}>
+        <div className="form-stack">
+          <p className="help-line">
+            Held since {formatDay(hold.placed_at)}: {hold.reason}. Nothing of this app&apos;s cloud workspace or its spaces
+            is erased while the hold stands — not after inactivity, not when it is discarded.
+          </p>
+          <div>
+            <Button onClick={() => setReleasing(true)} busy={release.isPending}>
               Release legal hold
             </Button>
-          </Stack>
-        </>
+          </div>
+        </div>
       ) : (
         <form
           aria-label="Place a legal hold"
+          className="form-stack"
           onSubmit={(e) => {
             e.preventDefault()
+            if (!reason.trim()) return setProblem('Say why it is held, for whoever releases it.')
+            setProblem(null)
             place.mutate()
           }}
         >
-          <Stack direction="horizontal" gap="normal" align="end" wrap="wrap">
-            <FormControl>
-              <FormControl.Label>Reason for a legal hold</FormControl.Label>
-              <FormControl.Caption>While it stands, nothing of this app&apos;s VM or its spaces is erased.</FormControl.Caption>
-              <TextInput value={reason} onChange={(e) => setReason(e.target.value)} />
-            </FormControl>
-            <Button type="submit" disabled={!reason.trim() || place.isPending || !orgId}>
+          <Field label="Reason for a legal hold" hint="While it stands, nothing of this app's cloud workspace or its spaces is erased." error={problem}>
+            <TextInput value={reason} onChange={(e) => setReason(e.target.value)} />
+          </Field>
+          <div>
+            <Button type="submit" busy={place.isPending} disabled={!orgId}>
               Place legal hold
             </Button>
-          </Stack>
+          </div>
         </form>
       )}
-    </Stack>
+      {releasing && (
+        <ConfirmDialog
+          title={`Release the hold on ${appName}?`}
+          confirmLabel="Release legal hold"
+          busy={release.isPending}
+          onConfirm={() => release.mutate()}
+          onCancel={() => setReleasing(false)}
+          consequence={<p>{appName}&apos;s data can be erased again: after inactivity, or straight away if the app has been discarded.</p>}
+        />
+      )}
+    </DetailSection>
   )
 }

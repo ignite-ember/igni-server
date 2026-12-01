@@ -1,5 +1,10 @@
+import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Banner, Button, Heading, Label, RelativeTime, Stack, Text } from '@primer/react'
+import { Banner } from '../ui/Banner'
+import { Button } from '../ui/Button'
+import { Chip } from '../ui/Chip'
+import { ConfirmDialog } from '../ui/ConfirmDialog'
+import { formatExact, formatRelative } from '../ui/dates'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import type { HeldExtensionUpdate, RegisteredClient } from '../types'
@@ -18,6 +23,7 @@ export type HeldUpdateDecision = 'approve' | 'reject'
  * the audit trail with what was added.
  */
 export function HeldUpdatePanel({ held }: { held: HeldExtensionUpdate }) {
+  const [asking, setAsking] = useState<'approve' | 'reject' | null>(null)
   const queryClient = useQueryClient()
   const decide = useMutation({
     mutationFn: (decision: HeldUpdateDecision) => {
@@ -35,47 +41,47 @@ export function HeldUpdatePanel({ held }: { held: HeldExtensionUpdate }) {
   const approved = held.approved_version ?? 'the approved version'
 
   return (
-    <section aria-labelledby="held-update" className="settings-card service-section services-card-pending">
-      <Stack gap="normal">
-        <Stack gap="condensed">
-          <Stack direction="horizontal" align="center" gap="condensed" wrap="wrap">
-            <Heading as="h2" variant="small" id="held-update">
+    <section aria-labelledby="held-update" className="detail-section service-section services-card-pending">
+      <div className="sd-col sd-col--loose">
+        <div className="sd-col">
+          <div className="sd-row">
+            <h2 className="detail-section-title" id="held-update">
               Update asks for more
-            </Heading>
-            <Label variant="attention">Version {held.version} held</Label>
-          </Stack>
-          <Text size="small">
+            </h2>
+            <Chip tone="attention">Version {held.version} held</Chip>
+          </div>
+          <span className="small">
             {held.service} uploaded version {held.version} of {held.name}{' '}
-            <RelativeTime datetime={held.uploaded_at} />. It asks for more than version {approved}, the one you
+            <span title={formatExact(held.uploaded_at)}>{formatRelative(held.uploaded_at)}</span>. It asks for more than version {approved}, the one you
             approved, so people&apos;s machines keep receiving version {approved} until you decide.
-          </Text>
-        </Stack>
+          </span>
+        </div>
 
-        <Stack gap="condensed">
-          <Text as="h3" size="medium" weight="semibold" className="service-part-heading">
+        <div className="sd-col">
+          <h3 className="service-part-heading">
             What it adds
-          </Text>
+          </h3>
           <ul className="service-list" aria-label="What it adds">
             {added.map((grant) => (
               <li key={`${grant.kind}:${grant.item}`}>
-                <Text weight="semibold">{grant.label}:</Text> <code className="service-code">{grant.item}</code>
-                {grant.was !== null && <Text className="settings-section-caption"> (was {grant.was})</Text>}
+                <span className="sd-strong">{grant.label}:</span> <code className="service-code">{grant.item}</code>
+                {grant.was !== null && <span className="muted"> (was {grant.was})</span>}
               </li>
             ))}
           </ul>
-          <Text size="small" className="settings-section-caption">
+          <span className="small muted">
             Everything else it asks for, version {approved} already had. The rest of this page describes version{' '}
             {approved}.
-          </Text>
-        </Stack>
+          </span>
+        </div>
 
-        {decide.isError && <Banner variant="critical" title="Not changed" description={refusalOf(decide.error)} />}
+        {decide.isError && <Banner title="Not changed">{refusalOf(decide.error)}</Banner>}
 
-        <Stack direction="horizontal" gap="condensed" wrap="wrap">
+        <div className="sd-row">
           <Button
             variant="primary"
             disabled={decide.isPending}
-            onClick={() => decide.mutate('approve')}
+            onClick={() => setAsking('approve')}
             aria-label={`Approve version ${held.version} of ${held.name}`}
           >
             Approve
@@ -83,17 +89,37 @@ export function HeldUpdatePanel({ held }: { held: HeldExtensionUpdate }) {
           <Button
             variant="danger"
             disabled={decide.isPending}
-            onClick={() => decide.mutate('reject')}
+            onClick={() => setAsking('reject')}
             aria-label={`Reject version ${held.version} of ${held.name}`}
           >
             Reject
           </Button>
-        </Stack>
-        <Text size="small" className="settings-section-caption">
+        </div>
+        <span className="small muted">
           Approve, and every machine it is on for receives version {held.version}. Reject, and it is discarded:{' '}
           {held.service} stays on version {approved} until it uploads another.
-        </Text>
-      </Stack>
+        </span>
+      </div>
+      {asking && (
+        <ConfirmDialog
+          danger={asking === 'reject'}
+          title={asking === 'approve' ? `Approve version ${held.version} of ${held.name}?` : `Reject version ${held.version} of ${held.name}?`}
+          confirmLabel={asking === 'approve' ? 'Approve' : 'Reject'}
+          busy={decide.isPending}
+          onConfirm={() => {
+            decide.mutate(asking)
+            setAsking(null)
+          }}
+          onCancel={() => setAsking(null)}
+          consequence={
+            <p>
+              {asking === 'approve'
+                ? `Every person's machine it is on, in every organisation, receives version ${held.version} with what it adds.`
+                : `Version ${held.version} is discarded; ${held.service} stays on version ${approved} until it uploads another.`}
+            </p>
+          }
+        />
+      )}
     </section>
   )
 }

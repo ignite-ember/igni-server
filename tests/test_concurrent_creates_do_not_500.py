@@ -188,6 +188,10 @@ class TestNoCreateFlushesWithoutAHandler:
         # a freshly generated primary key.
         exempt = {
             'chat_usage.py',
+            # An interval is inserted only after a lookup of the same key,
+            # under a per-client advisory lock held by the same transaction,
+            # so two copies of one report cannot both insert it.
+            'awake_time.py',
             # A personal API key's row is keyed by `secrets.token_hex(16)`,
             # made a moment before, and has no other unique constraint: two
             # inserts cannot collide (docs/service-identity.md §22).

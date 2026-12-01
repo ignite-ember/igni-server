@@ -136,7 +136,10 @@ describe('AuthorizePage', () => {
     renderAuthorize()
 
     const proceed = await screen.findByRole('button', { name: 'Continue' })
-    expect(proceed).toBeDisabled()
+    // Never disabled: continuing without a choice says so and sends nothing.
+    await userEvent.click(proceed)
+    expect(await screen.findByText('Choose the organisation to sign in as.')).toBeInTheDocument()
+    expect(sent).toEqual([])
     await userEvent.click(screen.getByRole('radio', { name: 'Globex' }))
     await userEvent.click(proceed)
 

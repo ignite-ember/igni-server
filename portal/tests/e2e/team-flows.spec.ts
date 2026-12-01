@@ -95,6 +95,7 @@ test.describe('TeamPage invite flow', () => {
 
     await page.goto('/team')
 
+    await page.getByRole('button', { name: 'Add people' }).click()
     await page.getByPlaceholder(/colleague@company.com/i).fill('newbie@x.com')
     await page.getByRole('button', { name: /Send invite/i }).click()
 
@@ -105,7 +106,7 @@ test.describe('TeamPage invite flow', () => {
     // New row appears in the member table (success banner also mentions the
     // email; scope to the row that has the "Invited" badge to disambiguate).
     await expect(page.getByText('newbie@x.com', { exact: true })).toBeVisible()
-    await expect(page.getByText(/^Invited$/i)).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Invited/ })).toBeVisible()
   })
 
   test('duplicate invite surfaces 409 detail in the feedback banner', async ({ page }) => {
@@ -119,6 +120,7 @@ test.describe('TeamPage invite flow', () => {
 
     await page.goto('/team')
 
+    await page.getByRole('button', { name: 'Add people' }).click()
     await page.getByPlaceholder(/colleague@company.com/i).fill('admin@x.com')
     await page.getByRole('button', { name: /Send invite/i }).click()
 
@@ -134,7 +136,9 @@ test.describe('TeamPage invite flow', () => {
     })
 
     await page.goto('/team')
-    await expect(page.getByText('admin@x.com')).toBeVisible()
+    // In the team list, not the account chip, which shows the same address.
+    await expect(page.getByRole('main').getByText('admin@x.com')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Add people' })).not.toBeVisible()
     await expect(page.getByPlaceholder(/colleague@company.com/i)).not.toBeVisible()
     await expect(page.getByRole('button', { name: /Send invite/i })).not.toBeVisible()
   })

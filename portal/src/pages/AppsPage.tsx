@@ -1,21 +1,47 @@
-import { useState } from 'react'
+/**
+ * The organisation's apps: bots and automations that are not people. An
+ * app acts only as itself, is in no group, and gets tokens with its own
+ * key pair — the same mechanism an extension uses. Each is a card; Register
+ * app opens a dialog, and a registered app opens on its own page.
+ */
+
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link as RouterLink } from 'react-router-dom'
-import { Banner, Button, FormControl, Link, PageHeader, Select, Stack, Text, Textarea, TextInput } from '@primer/react'
-import { Blankslate, DataTable, Table } from '@primer/react/experimental'
-import { AppsIcon } from '@primer/octicons-react'
+import { useNavigate } from 'react-router-dom'
+
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
+import { DOCS_URL } from '../components/layout/sidebarResources'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { parsePublicJwks } from '../lib/publicJwks'
 import type { OrgApp, OrgAppList, TeamMemberList, UserMe } from '../types'
+import { Banner } from '../ui/Banner'
+import { Button } from '../ui/Button'
+import { Card } from '../ui/Card'
+import { CardGrid } from '../ui/CardGrid'
+import { formatDay } from '../ui/dates'
+import { Dialog } from '../ui/Dialog'
+import { Field } from '../ui/Field'
+import { Icon } from '../ui/Icon'
+import { Select, Textarea, TextInput } from '../ui/inputs'
+import { PageEmpty } from '../ui/PageEmpty'
+import { PageShell } from '../ui/PageShell'
+import { SearchTool } from '../ui/SearchTool'
+import { useToast } from '../ui/useToast'
 
-function RegisterAppForm({ onRegistered }: { onRegistered: (app: OrgApp) => void }) {
+function RegisterAppDialog({
+  onClose,
+  onRegistered,
+  returnFocusRef,
+}: {
+  onClose: () => void
+  onRegistered: (app: OrgApp) => void
+  returnFocusRef: React.RefObject<HTMLButtonElement | null>
+}) {
   const [name, setName] = useState('')
   const [owner, setOwner] = useState('')
   const [jwk, setJwk] = useState('')
-  const [problem, setProblem] = useState<string | null>(null)
-
+  const [errors, setErrors] = useState<{ name?: string; owner?: string; jwk?: string }>({})
   const team = useQuery({
     queryKey: ['team'],
     queryFn: () => client.get<TeamMemberList>('/portal/team').then((r) => r.data),
@@ -23,83 +49,75 @@ function RegisterAppForm({ onRegistered }: { onRegistered: (app: OrgApp) => void
   const register = useMutation({
     mutationFn: (body: { name: string; owner_user_id: string; jwks: { keys: Record<string, unknown>[] } }) =>
       client.post<OrgApp>('/portal/apps', body).then((r) => r.data),
-    onSuccess: (app) => {
-      setName('')
-      setJwk('')
-      setProblem(null)
-      onRegistered(app)
-    },
-    onError: (error) => setProblem(refusalOf(error, 'The app was not registered.')),
+    onSuccess: onRegistered,
   })
-
   const members = (team.data?.members ?? []).filter((m) => m.status === 'active')
 
   return (
-    <form
-      aria-label="Register an app"
-      onSubmit={(e) => {
-        e.preventDefault()
+    <Dialog
+      title="Register app"
+      onClose={onClose}
+      busy={register.isPending}
+      returnFocusRef={returnFocusRef}
+      onSubmit={() => {
         const jwks = parsePublicJwks(jwk)
-        if (typeof jwks === 'string') {
-          setProblem(jwks)
-          return
+        const next = {
+          name: name.trim() ? undefined : 'Give it a name people will recognise.',
+          owner: owner ? undefined : 'Choose who is responsible for it.',
+          jwk: typeof jwks === 'string' ? jwks : undefined,
         }
+        setErrors(next)
+        if (next.name || next.owner || typeof jwks === 'string') return
         register.mutate({ name: name.trim(), owner_user_id: owner, jwks })
       }}
-    >
-      <Stack gap="normal">
-        <Text weight="semibold">Register an app</Text>
-        <Stack direction="horizontal" gap="normal" wrap="wrap">
-          <FormControl required>
-            <FormControl.Label>Name</FormControl.Label>
-            <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="Review bot" />
-          </FormControl>
-          <FormControl required>
-            <FormControl.Label>Owner</FormControl.Label>
-            <Select value={owner} onChange={(e) => setOwner(e.target.value)}>
-              <Select.Option value="">Choose a member</Select.Option>
-              {members.map((m) => (
-                <Select.Option key={m.user_id} value={m.user_id}>
-                  {m.full_name || m.email}
-                </Select.Option>
-              ))}
-            </Select>
-          </FormControl>
-        </Stack>
-        <FormControl required>
-          <FormControl.Label>Public key</FormControl.Label>
-          <FormControl.Caption>
-            The app generates its own key pair and prints the public half as a JWK. Paste that; the private key never
-            leaves the app.
-          </FormControl.Caption>
-          <Textarea
-            value={jwk}
-            onChange={(e) => setJwk(e.target.value)}
-            rows={4}
-            block
-            placeholder='{"kty": "RSA", "n": "...", "e": "AQAB", "kid": "..."}'
-          />
-        </FormControl>
-        {problem && <Banner variant="critical" title="Not registered" description={problem} />}
-        <Stack direction="horizontal">
-          <Button type="submit" variant="primary" disabled={!name.trim() || !owner || !jwk.trim() || register.isPending}>
-            {register.isPending ? 'Registering…' : 'Register'}
+      footer={
+        <>
+          <Button onClick={onClose} disabled={register.isPending}>
+            Cancel
           </Button>
-        </Stack>
-      </Stack>
-    </form>
+          <Button type="submit" variant="primary" busy={register.isPending}>
+            Register
+          </Button>
+        </>
+      }
+    >
+      <Field label="Name" error={errors.name}>
+        <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="Review bot" />
+      </Field>
+      <Field label="Owner" hint="The person responsible for this app." error={errors.owner}>
+        <Select value={owner} onChange={(e) => setOwner(e.target.value)}>
+          <option value="">Choose a member</option>
+          {members.map((m) => (
+            <option key={m.user_id} value={m.user_id}>
+              {m.full_name || m.email}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field
+        label="App's public key (from the developer)"
+        hint='Paste the key the app printed. It starts with {"kty". The private half never leaves the app.'
+        error={errors.jwk}
+      >
+        <Textarea mono value={jwk} onChange={(e) => setJwk(e.target.value)} rows={4} />
+      </Field>
+      {register.isError && (
+        <p className="ui-error" role="alert">
+          {refusalOf(register.error, 'The app was not registered.')}
+        </p>
+      )}
+    </Dialog>
   )
 }
 
-/**
- * The organisation's apps: producers that are not people. An app acts
- * only as itself, is in no group, and gets tokens with its own key pair
- * — the same mechanism a service uses.
- */
 export function AppsPage() {
   useDocumentTitle('Apps')
   const queryClient = useQueryClient()
-  const [registered, setRegistered] = useState<OrgApp | null>(null)
+  const navigate = useNavigate()
+  const toast = useToast()
+  const registerRef = useRef<HTMLButtonElement>(null)
+  const [registering, setRegistering] = useState(false)
+  const [query, setQuery] = useState('')
 
   const me = useQuery({
     queryKey: ['me'],
@@ -110,81 +128,78 @@ export function AppsPage() {
     queryKey: ['apps'],
     queryFn: () => client.get<OrgAppList>('/portal/apps').then((r) => r.data),
   })
-
   const isAdmin = me.data?.role === 'admin'
 
   if (me.data && !isAdmin) {
     return (
-      <Blankslate>
-        <Blankslate.Heading>Organisation admins only</Blankslate.Heading>
-        <Blankslate.Description>Apps are registered by an admin of the organisation.</Blankslate.Description>
-      </Blankslate>
+      <PageShell title="Apps">
+        <PageEmpty icon="lock" title="Organisation admins only" hint="Apps are registered by an admin of the organisation." />
+      </PageShell>
     )
   }
 
   const list = apps.data?.apps ?? []
+  const q = query.trim().toLowerCase()
+  const shown = q ? list.filter((a) => a.name.toLowerCase().includes(q) || a.owner_email?.toLowerCase().includes(q)) : list
 
   return (
-    <Stack gap="spacious">
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <PageHeader.LeadingVisual>
-            <AppsIcon />
-          </PageHeader.LeadingVisual>
-          <PageHeader.Title>Apps</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Description>
-          <Text>
-            An app acts only as itself: it is in no group, never acts for a person, and gets only the extensions you
-            switch on for it.
-          </Text>
-        </PageHeader.Description>
-      </PageHeader>
+    <PageShell
+      title="Apps"
+      subtitle="Bots your developers build with the igni SDK. Each runs under its own identity, not a person's."
+      tools={list.length > 0 && <SearchTool value={query} onChange={setQuery} placeholder="Search apps" />}
+      actions={
+        <Button ref={registerRef} variant="primary" icon={<Icon name="plus" />} onClick={() => setRegistering(true)}>
+          Register app
+        </Button>
+      }
+    >
+      {apps.isError && <Banner title="Could not load the apps">{refusalOf(apps.error)}</Banner>}
+      {list.length === 0 && apps.isSuccess ? (
+        <PageEmpty
+          icon="grid"
+          title="No apps yet"
+          hint="A developer creates an app with the igni SDK, which gives them a key to paste here."
+          action={
+            <a className="text-link" href={DOCS_URL} target="_blank" rel="noopener noreferrer">
+              Read the docs ↗
+            </a>
+          }
+        />
+      ) : (
+        <CardGrid label="Apps">
+          {shown.map((app) => (
+            <Card
+              key={app.app_id}
+              name={app.name}
+              to={`/apps/${app.app_id}`}
+              description={`Owner: ${app.owner_email ?? 'nobody'}`}
+              meta={[
+                <span key="key" className="mono" title="Key thumbprint">
+                  {app.thumbprint}
+                </span>,
+                `Registered ${formatDay(app.created_at)}`,
+              ]}
+            />
+          ))}
+        </CardGrid>
+      )}
+      {q && shown.length === 0 && list.length > 0 && <p className="help-line">No app matches “{query}”.</p>}
 
-      {registered && (
-        <Banner
-          variant="success"
-          title={`${registered.name} is registered`}
-          description={`Its client id is ${registered.client_id}. Compare the key thumbprint ${registered.thumbprint} with the one the app printed.`}
-          onDismiss={() => setRegistered(null)}
+      {registering && (
+        <RegisterAppDialog
+          returnFocusRef={registerRef}
+          onClose={() => setRegistering(false)}
+          onRegistered={(app) => {
+            setRegistering(false)
+            void queryClient.invalidateQueries({ queryKey: ['apps'] })
+            toast({
+              title: `${app.name} is registered`,
+              body: `Compare the key thumbprint ${app.thumbprint} with the one the app printed. Next, choose which extensions this app may use.`,
+            })
+            navigate(`/apps/${app.app_id}`)
+          }}
         />
       )}
-
-      <RegisterAppForm
-        onRegistered={(app) => {
-          setRegistered(app)
-          queryClient.invalidateQueries({ queryKey: ['apps'] })
-        }}
-      />
-
-      {list.length === 0 && !apps.isLoading ? (
-        <Blankslate>
-          <Blankslate.Heading>No apps yet</Blankslate.Heading>
-          <Blankslate.Description>Register one above with the public key it generated.</Blankslate.Description>
-        </Blankslate>
-      ) : (
-        <Table.Container>
-          <DataTable
-            aria-label="Apps"
-            data={list.map((app) => ({ id: app.app_id, ...app }))}
-            columns={[
-              {
-                header: 'App',
-                field: 'name',
-                rowHeader: true,
-                renderCell: (row) => (
-                  <Link as={RouterLink} to={`/apps/${row.app_id}`}>
-                    {row.name}
-                  </Link>
-                ),
-              },
-              { header: 'Owner', field: 'owner_email', renderCell: (row) => row.owner_email ?? '—' },
-              { header: 'Client id', field: 'client_id', renderCell: (row) => <code>{row.client_id}</code> },
-              { header: 'Key thumbprint', field: 'thumbprint', renderCell: (row) => <code>{row.thumbprint}</code> },
-            ]}
-          />
-        </Table.Container>
-      )}
-    </Stack>
+    </PageShell>
   )
 }

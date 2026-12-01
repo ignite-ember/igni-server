@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useMe } from '../hooks/useMe'
 import type { OrgSummary } from '../types'
 import { OrgContext, type OrgContextValue } from './orgContext'
-import { ACTIVE_ORG_KEY } from './storageKeys'
+import { ACTIVE_ORG_KEY, ORG_HINT_SESSION_KEY } from './storageKeys'
 import { useAuth } from './useAuth'
 
 /**
@@ -12,6 +12,29 @@ import { useAuth } from './useAuth'
  * The list comes from `/me`, read here once the session is known; the
  * active one is kept in localStorage so it survives a reload.
  */
+/** A short, non-reversible tag for a session token: enough to tell sessions apart without storing the token again. */
+function sessionTag(token: string | null): string {
+  let hash = 5381
+  for (const ch of token ?? '') hash = ((hash * 33) ^ ch.charCodeAt(0)) >>> 0
+  return hash.toString(36)
+}
+
+function hintAlreadyApplied(token: string | null): boolean {
+  try {
+    return sessionStorage.getItem(ORG_HINT_SESSION_KEY) === sessionTag(token)
+  } catch {
+    return false
+  }
+}
+
+function markHintApplied(token: string | null): void {
+  try {
+    sessionStorage.setItem(ORG_HINT_SESSION_KEY, sessionTag(token))
+  } catch {
+    // Storage blocked: the hint is then applied once per page load.
+  }
+}
+
 export function OrgProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const { isAuthenticated, token } = useAuth()
@@ -54,14 +77,15 @@ export function OrgProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // `/me`'s org_id is honoured once per session, on its first load, so a
-  // later refetch (after a rename, say) does not override the person's
-  // own choice. Keyed on the token: signing in again is a new session.
+  // later refetch (after a rename, say) or a reload does not override the
+  // person's own choice. Keyed on the token: signing in again is a new session.
   const hintAppliedFor = useRef<string | null | undefined>(undefined)
   useEffect(() => {
     if (!me.data?.organizations) return
-    const hint = hintAppliedFor.current === token ? undefined : (me.data.org_id ?? undefined)
-    applyOrganizations(me.data.organizations, hint)
+    const applied = hintAppliedFor.current === token || hintAlreadyApplied(token)
+    applyOrganizations(me.data.organizations, applied ? undefined : (me.data.org_id ?? undefined))
     hintAppliedFor.current = token
+    markHintApplied(token)
   }, [me.data, token, applyOrganizations])
 
   const activeOrg = useMemo(

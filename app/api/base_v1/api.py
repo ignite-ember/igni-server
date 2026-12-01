@@ -30,7 +30,10 @@ from .endpoints.identity import (
     token as identity_token,
 )
 from .endpoints.platform import (
+    awake_time as platform_awake_time,
+    cloud_live as platform_cloud_live,
     licence_clock as platform_licence_clock,
+    licence_seats as platform_licence_seats,
     producer_events as platform_producer_events,
     producer_exports as platform_producer_exports,
     producers as platform_producers,
@@ -46,6 +49,7 @@ from .endpoints.portal import (
     audit,
     authorize as portal_authorize,
     clients as portal_clients,
+    cloud_insights as portal_cloud_insights,
     deployment as portal_deployment,
     erasure,
     extension_priority,
@@ -117,6 +121,7 @@ portal_router.include_router(group_extensions.router, tags=['Portal - Groups'])
 portal_router.include_router(group_pack.router, tags=['Portal - Groups'])
 portal_router.include_router(portal_apps.router, tags=['Portal - Apps'])
 portal_router.include_router(portal_vm_profiles.router, tags=['Portal - VM profiles'])
+portal_router.include_router(portal_cloud_insights.router, tags=['Portal - Cloud use'])
 portal_router.include_router(portal_vm_credentials.router, tags=['Portal - VM credentials'])
 portal_router.include_router(portal_api_keys.router, tags=['Portal - API keys'])
 portal_router.include_router(space_limits.router, tags=['Portal - Spaces'])
@@ -156,6 +161,9 @@ platform_router.include_router(platform_vm_credentials.router, tags=['Platform -
 platform_router.include_router(platform_vm_resets.router, tags=['Platform - VM resets'])
 platform_router.include_router(platform_sign_ins_wanted.router, tags=['Platform - VM credentials'])
 platform_router.include_router(platform_licence_clock.router, tags=['Platform - Licence'])
+platform_router.include_router(platform_licence_seats.router, tags=['Platform - Licence'])
+platform_router.include_router(platform_awake_time.router, tags=['Platform - Cloud use'])
+platform_router.include_router(platform_cloud_live.router, tags=['Platform - Cloud use'])
 router.include_router(platform_router)
 
 # Commands in producers' VMs, asked for by producers, org admins and the

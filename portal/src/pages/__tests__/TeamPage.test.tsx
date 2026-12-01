@@ -8,6 +8,7 @@ import { describe, expect, test, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
 import { screen, within } from '@testing-library/react'
+import { Route, Routes, useLocation } from 'react-router-dom'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { TeamPage } from '../TeamPage'
@@ -75,6 +76,11 @@ const TEAM_MEMBERS = {
   total: 3,
 }
 
+function Where() {
+  const { search } = useLocation()
+  return <p data-testid="where">{search}</p>
+}
+
 describe('TeamPage', () => {
   test('renders members with role + status badges (admin view)', async () => {
     server.use(
@@ -87,15 +93,53 @@ describe('TeamPage', () => {
     expect(await screen.findByText('Bob')).toBeInTheDocument()
     expect(screen.getByText('bob@ember.sh')).toBeInTheDocument()
     expect(screen.getByText('pending@ember.sh')).toBeInTheDocument()
-    // Role badges (each role label appears at least once across rows)
-    expect(screen.getAllByText(/^Admin$/i).length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/^Member$/i).length).toBeGreaterThan(0)
-    // Status badges
-    expect(screen.getAllByText(/^Active$/i).length).toBeGreaterThan(0)
-    expect(screen.getByText(/^Invited$/i)).toBeInTheDocument()
+    // The role is the tab a person is under.
+    expect(screen.getByRole('button', { name: /^Admins/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Members/ })).toBeInTheDocument()
+    // Only an unusual state gets a chip: no green "Active" pill.
+    expect(screen.queryByText(/^Active$/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Invited/ })).toBeInTheDocument()
   })
 
-  test('the usage column counts requests, which is what it always showed', async () => {
+  test('people are cards under header tabs by kind, with counts; the tab is kept in the URL', async () => {
+    server.use(
+      http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
+      http.get('/v1/portal/team', () => HttpResponse.json(TEAM_MEMBERS)),
+    )
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/team" element={<><TeamPage /><Where /></>} />
+      </Routes>,
+      { route: '/team' },
+    )
+    await screen.findByText('Bob')
+
+    const tabs = screen.getByRole('group', { name: 'Show' })
+    expect(within(tabs).getAllByRole('button').map((b) => b.textContent)).toEqual(['All3', 'Admins1', 'Members1', 'Invited1'])
+    expect(within(tabs).getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByRole('listitem')).toHaveLength(3)
+    expect(screen.getByRole('listitem', { name: 'Me' })).toHaveTextContent('12 requests')
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+
+    await userEvent.click(within(tabs).getByRole('button', { name: /^Invited/ }))
+    expect(screen.getAllByRole('listitem').map((c) => c.getAttribute('aria-label'))).toEqual(['pending@ember.sh'])
+    expect(screen.getByTestId('where')).toHaveTextContent('?tab=invited')
+  })
+
+  test('a tab named in the URL opens on that tab', async () => {
+    server.use(
+      http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
+      http.get('/v1/portal/team', () => HttpResponse.json(TEAM_MEMBERS)),
+    )
+    renderWithProviders(<TeamPage />, { route: '/team?tab=members' })
+    expect(await screen.findByRole('listitem', { name: 'Bob' })).toBeInTheDocument()
+    expect(screen.queryByRole('listitem', { name: 'Me' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Members/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('search narrows the cards by name or address', async () => {
     server.use(
       http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
       http.get('/v1/portal/team', () => HttpResponse.json(TEAM_MEMBERS)),
@@ -103,13 +147,15 @@ describe('TeamPage', () => {
 
     renderWithProviders(<TeamPage />)
     await screen.findByText('Bob')
-
-    expect(screen.getByRole('columnheader', { name: 'Requests (30d)' })).toBeInTheDocument()
-    expect(screen.queryByRole('columnheader', { name: /Sessions/ })).not.toBeInTheDocument()
-    expect(screen.getByText('12')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Search' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Search' }), 'pending')
+    expect(screen.queryByText('Bob')).not.toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: 'pending@ember.sh' })).toBeInTheDocument()
+    await userEvent.type(screen.getByRole('textbox', { name: 'Search' }), 'zzz')
+    expect(screen.getByText('Nobody matches')).toBeInTheDocument()
   })
 
-  test('admin sees actions kebab on every row (including self)', async () => {
+  test('admin sees a row menu on everyone else, and none on their own row', async () => {
     server.use(
       http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
       http.get('/v1/portal/team', () => HttpResponse.json(TEAM_MEMBERS)),
@@ -120,30 +166,7 @@ describe('TeamPage', () => {
     await screen.findByText('Bob')
 
     expect(screen.getByRole('button', { name: /Actions for Bob/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Actions for Me/i })).toBeInTheDocument()
-  })
-
-  test('self row menu offers nothing — role, status and remove are all blocked on self', async () => {
-    server.use(
-      http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
-      http.get('/v1/portal/team', () => HttpResponse.json(TEAM_MEMBERS)),
-    )
-
-    renderWithProviders(<TeamPage />)
-    await screen.findByText('Bob')
-
-    await userEvent.click(screen.getByRole('button', { name: /Actions for Me/i }))
-    const menu = await screen.findByRole('menu')
-    // Every action is gated on !isSelf at the backend, so the self-row
-    // menu is deliberately empty rather than offering something that
-    // would 4xx.
-    expect(within(menu).queryByText(/Change role/i)).not.toBeInTheDocument()
-    expect(within(menu).queryByText(/Deactivate/i)).not.toBeInTheDocument()
-    expect(within(menu).queryByText(/Remove from team/i)).not.toBeInTheDocument()
-    // B5's action is allowed on self by the backend, but a table row is
-    // the wrong place to sign *yourself* out of — Settings → Sessions is
-    // where that lives, with the wording that says you go too.
-    expect(within(menu).queryByText(/Sign out everywhere/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Actions for Me/i })).not.toBeInTheDocument()
   })
 
   test('a member menu never stacks two dividers between groups', async () => {
@@ -159,10 +182,8 @@ describe('TeamPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /Actions for Bob/i }))
     const menu = await screen.findByRole('menu')
-    const dividers = [...menu.querySelectorAll('[data-component="ActionList.Divider"]')]
-    const doubled = dividers.filter(
-      (divider) => divider.nextElementSibling?.getAttribute('data-component') === 'ActionList.Divider',
-    )
+    const dividers = [...menu.querySelectorAll('[role="separator"]')]
+    const doubled = dividers.filter((divider) => divider.nextElementSibling?.getAttribute('role') === 'separator')
     expect(dividers.length).toBeGreaterThan(0)
     expect(doubled).toHaveLength(0)
   })
@@ -183,12 +204,62 @@ describe('TeamPage', () => {
     const menu = await screen.findByRole('menu')
     expect(within(menu).queryByText(/Reactivate/i)).not.toBeInTheDocument()
     expect(within(menu).queryByText(/Deactivate/i)).not.toBeInTheDocument()
-    // Role change + Remove are still there
+    // Role change stays; withdrawing the invitation is the row's own Cancel.
     expect(within(menu).getByText(/Change role/i)).toBeInTheDocument()
-    expect(within(menu).getByText(/Remove from team/i)).toBeInTheDocument()
+    expect(within(menu).queryByText(/Remove from team/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Resend invite to pending@ember.sh' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cancel invite for pending@ember.sh' })).toBeInTheDocument()
   })
 
-  test('admin sees the Add team member card', async () => {
+  test('Resend withdraws the invite and makes it again with the same role', async () => {
+    const calls: string[] = []
+    server.use(
+      http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
+      http.get('/v1/portal/team', () => HttpResponse.json(TEAM_MEMBERS)),
+      http.delete('/v1/portal/team/:userId', ({ params }) => {
+        calls.push(`delete ${String(params.userId)}`)
+        return new HttpResponse(null, { status: 204 })
+      }),
+      http.post('/v1/portal/team/invite', async ({ request }) => {
+        calls.push(`invite ${JSON.stringify(await request.json())}`)
+        return HttpResponse.json({ ...TEAM_MEMBERS.members[2], invite_url: 'https://x/signup', emailed: true })
+      }),
+    )
+
+    renderWithProviders(<TeamPage />)
+    await screen.findByText('Bob')
+    await userEvent.click(screen.getByRole('button', { name: 'Resend invite to pending@ember.sh' }))
+
+    expect(await screen.findByText('Invite sent again to pending@ember.sh')).toBeInTheDocument()
+    expect(calls).toEqual(['delete u-3', 'invite {"email":"pending@ember.sh","role":"member"}'])
+  })
+
+  test('Cancel on an invite asks first; keeping it sends nothing, confirming withdraws it', async () => {
+    const deleted: string[] = []
+    server.use(
+      http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
+      http.get('/v1/portal/team', () => HttpResponse.json(TEAM_MEMBERS)),
+      http.delete('/v1/portal/team/:userId', ({ params }) => {
+        deleted.push(String(params.userId))
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+
+    renderWithProviders(<TeamPage />)
+    await screen.findByText('Bob')
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel invite for pending@ember.sh' }))
+    let dialog = await screen.findByRole('alertdialog', { name: 'Cancel the invite for pending@ember.sh?' })
+    expect(dialog).toHaveTextContent(/link in their email stops working/)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Keep it' }))
+    expect(deleted).toEqual([])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel invite for pending@ember.sh' }))
+    dialog = await screen.findByRole('alertdialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel invite' }))
+    await vi.waitFor(() => expect(deleted).toEqual(['u-3']))
+  })
+
+  test('admin adds people from a dialog behind the one primary button', async () => {
     server.use(
       http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
       http.get('/v1/portal/team', () => HttpResponse.json(TEAM_MEMBERS)),
@@ -196,8 +267,14 @@ describe('TeamPage', () => {
 
     renderWithProviders(<TeamPage />)
 
-    expect(await screen.findByPlaceholderText(/colleague@company.com/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Send invite/i })).toBeInTheDocument()
+    await screen.findByText('Bob')
+    expect(screen.queryByPlaceholderText(/colleague@company.com/i)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Add people' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add people' })
+    expect(within(dialog).getByPlaceholderText(/colleague@company.com/i)).toHaveFocus()
+    expect(within(dialog).getByRole('button', { name: /Send invite/i })).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   test('member (non-admin) sees no Add team member card and no actions column', async () => {
@@ -216,7 +293,7 @@ describe('TeamPage', () => {
     expect(screen.queryByRole('button', { name: /^Actions for /i })).not.toBeInTheDocument()
   })
 
-  test('MemberStats summary counts reflect the team', async () => {
+  test('one h1, and the counts live on the tabs', async () => {
     server.use(
       http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
       http.get('/v1/portal/team', () => HttpResponse.json(TEAM_MEMBERS)),
@@ -224,20 +301,8 @@ describe('TeamPage', () => {
 
     renderWithProviders(<TeamPage />)
 
-    // Wait for the page to settle
-    await screen.findByText('Bob')
-
-    // 2 active members (Me + Bob)
-    const activeStat = screen.getByText('Active members').closest('.team-stat') as HTMLElement
-    expect(within(activeStat).getByText('2')).toBeInTheDocument()
-
-    // 1 pending invite
-    const pendingStat = screen.getByText('Pending invites').closest('.team-stat') as HTMLElement
-    expect(within(pendingStat).getByText('1')).toBeInTheDocument()
-
-    // 1 admin
-    const adminStat = screen.getByText('Admins').closest('.team-stat') as HTMLElement
-    expect(within(adminStat).getByText('1')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^Admins/ })).toHaveTextContent('1')
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
   })
 
   test('blankslate appears when team is empty', async () => {

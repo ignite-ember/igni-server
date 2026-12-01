@@ -4,6 +4,8 @@
   sentence per module that needs attention, empty when nothing does.
 * `GET /portal/licence` — a super admin: the installed file and where
   each module stands.
+* `GET /portal/licence/seats` — a super admin: each module's last
+  reported count against its band; a module absent has not reported.
 * `PUT /portal/licence` — a super admin: install a licence file. It is
   verified first, against the keys built into this release, and
   refused with the reason if it is not good. Audited like every portal
@@ -18,6 +20,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import ValidationError
 
+from app.api.base_v1.schema.licence_seats import LicenceSeatsResponse
 from app.api.base_v1.schema.portal.user import PortalAccount
 from app.security.portal_auth import get_current_account
 from app.security.super_admin import require_super_admin
@@ -31,6 +34,7 @@ from app.services.deployment_licence import (
     ReportUnavailable,
     SealedReport,
 )
+from app.services.deployment_licence.seat_reports import SeatReports
 from app.services.licence import LicenceEnvelope
 
 router = APIRouter()
@@ -50,6 +54,11 @@ async def licence_overview(
     licence: DeploymentLicence = Depends(deployment_licence),
 ) -> LicenceOverview:
     return licence.overview()
+
+
+@router.get('/licence/seats', response_model=LicenceSeatsResponse)
+async def licence_seats(_account: PortalAccount = Depends(require_super_admin)) -> LicenceSeatsResponse:
+    return await SeatReports().all()
 
 
 #: The body is read by hand, so the schema is declared here for the API's description.

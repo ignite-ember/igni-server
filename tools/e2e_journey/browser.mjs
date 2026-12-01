@@ -125,6 +125,8 @@ const commands = {
       }, [opts.token, opts.org])
       await page.goto(`${opts.portal}/vm-profiles`)
       await page.getByRole('button', { name: `Approve App ${opts.app}` }).click({ timeout: TIMEOUT })
+      // The portal asks before anything with admin rights runs.
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Approve' }).click({ timeout: TIMEOUT })
       await page.getByText(`Approved: ${opts.app}`, { exact: false }).first().waitFor({ timeout: TIMEOUT })
       return { ok: true, url: page.url() }
     }),

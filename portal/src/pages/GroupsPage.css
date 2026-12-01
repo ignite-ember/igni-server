@@ -1,21 +1,21 @@
 .groups-muted {
-  color: var(--fgColor-muted);
+  color: var(--fg-muted);
 }
 
 .groups-table {
-  border: var(--borderWidth-thin, 1px) solid var(--borderColor-default);
-  border-radius: var(--borderRadius-medium, 6px);
+  border: var(--border-thin) solid var(--border-soft);
+  border-radius: var(--radius-sm);
   overflow-x: auto;
   overflow-y: hidden;
 }
 
 .groups-header {
-  background-color: var(--bgColor-muted);
-  border-bottom: var(--borderWidth-thin, 1px) solid var(--borderColor-default);
+  background-color: var(--bg-surface);
+  border-bottom: var(--border-thin) solid var(--border-soft);
 }
 
 .groups-row {
-  border-bottom: var(--borderWidth-thin, 1px) solid var(--borderColor-muted);
+  border-bottom: var(--border-thin) solid var(--border-soft);
 }
 
 .groups-row:last-child {
@@ -23,7 +23,7 @@
 }
 
 .groups-row:hover {
-  background-color: var(--bgColor-muted);
+  background-color: var(--bg-surface);
 }
 
 .groups-row-tags {
@@ -59,7 +59,7 @@
   border: none;
   padding: 0;
   cursor: pointer;
-  color: var(--fgColor-default);
+  color: var(--fg);
   text-align: left;
 }
 
@@ -84,7 +84,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  color: var(--fgColor-muted);
+  color: var(--fg-muted);
 }
 
 .groups-col-actions {
