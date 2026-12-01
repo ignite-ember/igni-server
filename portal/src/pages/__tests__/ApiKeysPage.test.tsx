@@ -1,10 +1,10 @@
 /**
- * Personal API keys: making one shows it once; the list never does; revoking one.
+ * API keys: making one shows it once; the list never does; revoking asks first.
  */
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { ApiKeysPage } from '../ApiKeysPage'
@@ -15,13 +15,25 @@ const NIGHTLY: ApiKey = {
   name: 'Nightly review',
   user_id: 'demo-user-001',
   created_at: '2026-11-01T10:00:00Z',
-  expires_at: '2027-01-30T10:00:00Z',
+  expires_at: '2099-01-30T10:00:00Z',
   last_used_at: null,
   expired: false,
 }
 
+function meAs(role: 'admin' | 'member') {
+  return {
+    user_id: 'demo-user-001',
+    email: 'alex@ember.sh',
+    full_name: 'Alex',
+    created_at: '2026-01-01T00:00:00Z',
+    role,
+    org_id: 'demo-org-001',
+    organizations: [{ id: 'demo-org-001', slug: 'demo', display_name: 'Demo', role }],
+  }
+}
+
 describe('ApiKeysPage', () => {
-  test('makes a key, shows it once, and lists it without it', async () => {
+  test('creates a key in a dialog, shows it once, and lists it without it', async () => {
     let made: unknown = null
     const created: CreatedApiKey = { ...NIGHTLY, key_id: 'k2', name: 'CI', api_key: 'igpak1.org.k2.s3cr3t' }
     let listed: ApiKey[] = []
@@ -37,25 +49,65 @@ describe('ApiKeysPage', () => {
     renderWithProviders(<ApiKeysPage />)
 
     expect(await screen.findByText('No API keys')).toBeInTheDocument()
-    await userEvent.type(screen.getByLabelText(/What it is for/), 'CI')
-    await userEvent.click(screen.getByRole('button', { name: 'Make key' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Create key' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Create key' })
+    expect(dialog).toHaveTextContent("You'll see the key once")
+    await userEvent.type(within(dialog).getByLabelText(/What it is for/), 'CI')
+    await userEvent.selectOptions(within(dialog).getByLabelText('Expires after'), '30')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create key' }))
 
     expect(await screen.findByDisplayValue('igpak1.org.k2.s3cr3t')).toBeInTheDocument()
+    expect(screen.getByText('igpak1.org.k2.s3cr3t')).toBeInTheDocument()
     expect(screen.getByText(/only time the key is shown/)).toBeInTheDocument()
-    expect(made).toEqual({ name: 'CI', expires_in_days: 90 })
-    expect(await screen.findByRole('rowheader', { name: 'CI' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(made).toEqual({ name: 'CI', expires_in_days: 30 })
+    expect(await screen.findByRole('cell', { name: 'CI' })).toBeInTheDocument()
   })
 
-  test('asks what a key is for before making one', async () => {
-    server.use(http.get('/v1/portal/api-keys', () => HttpResponse.json({ keys: [] })))
+  test('asks what a key is for before creating one, and sends nothing', async () => {
+    let posts = 0
+    server.use(
+      http.get('/v1/portal/api-keys', () => HttpResponse.json({ keys: [] })),
+      http.post('/v1/portal/api-keys', () => {
+        posts += 1
+        return HttpResponse.json({}, { status: 201 })
+      }),
+    )
 
     renderWithProviders(<ApiKeysPage />)
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Make key' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Create key' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create key' }))
     expect(await screen.findByText(/Say which program it is for/)).toBeInTheDocument()
+    expect(posts).toBe(0)
   })
 
-  test('revokes a key, and marks an expired one', async () => {
+  test('says what a key can do before anyone makes one', async () => {
+    server.use(http.get('/v1/portal/api-keys', () => HttpResponse.json({ keys: [] })))
+    renderWithProviders(<ApiKeysPage />)
+    expect(await screen.findByText(/A key acts as its owner, with the same access, except it can't create more keys/)).toBeInTheDocument()
+  })
+
+  test('revoking asks first; Cancel keeps the key', async () => {
+    let revoked = ''
+    server.use(
+      http.get('/v1/portal/api-keys', () => HttpResponse.json({ keys: [NIGHTLY] })),
+      http.delete('/v1/portal/api-keys/:id', ({ params }) => {
+        revoked = String(params.id)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+
+    renderWithProviders(<ApiKeysPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Revoke the key “Nightly review”' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Revoke “Nightly review”?' })
+    expect(dialog).toHaveTextContent(/stops working within minutes/)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(revoked).toBe('')
+  })
+
+  test('confirming revokes that key', async () => {
     let revoked = ''
     server.use(
       http.get('/v1/portal/api-keys', () =>
@@ -69,8 +121,47 @@ describe('ApiKeysPage', () => {
 
     renderWithProviders(<ApiKeysPage />)
 
-    expect(await screen.findByText('expired')).toBeInTheDocument()
+    expect(await screen.findByText('Expired')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Revoke the key “Nightly review”' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Revoke key' }))
     await expect.poll(() => revoked).toBe('k1')
+    expect(await screen.findByText('Key revoked')).toBeInTheDocument()
+  })
+
+  test('a key expiring within a week is flagged', async () => {
+    const soon = new Date(Date.now() + 3 * 86_400_000).toISOString()
+    server.use(http.get('/v1/portal/api-keys', () => HttpResponse.json({ keys: [{ ...NIGHTLY, expires_at: soon }] })))
+    renderWithProviders(<ApiKeysPage />)
+    const chip = await screen.findByText('in 3 days')
+    expect(chip.closest('.chip--attention')).not.toBeNull()
+  })
+
+  test("an admin sees Mine by default and can show everyone's, with the owner", async () => {
+    server.use(
+      http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
+      http.get('/v1/portal/team', () =>
+        HttpResponse.json({ members: [{ id: 'u2', user_id: 'u2', email: 'bo@x.io', full_name: 'Bo', role: 'member', status: 'active' }], total: 1 }),
+      ),
+      http.get('/v1/portal/api-keys', () => HttpResponse.json({ keys: [NIGHTLY, { ...NIGHTLY, key_id: 'k9', name: "Bo's bot", user_id: 'u2' }] })),
+    )
+
+    renderWithProviders(<ApiKeysPage />)
+    expect(await screen.findByRole('button', { name: 'Mine' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Nightly review')).toBeInTheDocument()
+    expect(screen.queryByText("Bo's bot")).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Everyone' }))
+    expect(screen.getByText("Bo's bot")).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Owner' })).toBeInTheDocument()
+    expect(await screen.findByText('Bo')).toBeInTheDocument()
+  })
+
+  test('a member gets no Mine / Everyone filter', async () => {
+    server.use(
+      http.get('/v1/portal/me', () => HttpResponse.json(meAs('member'))),
+      http.get('/v1/portal/api-keys', () => HttpResponse.json({ keys: [NIGHTLY] })),
+    )
+    renderWithProviders(<ApiKeysPage />)
+    await screen.findByText('Nightly review')
+    expect(screen.queryByRole('group', { name: 'Whose keys' })).not.toBeInTheDocument()
   })
 })
