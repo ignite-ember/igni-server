@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Banner, Button, IconButton, Label, PageHeader, Stack, Text, TextInput } from '@primer/react'
+import { Banner, Button, IconButton, Label, Stack, Text, TextInput } from '@primer/react'
 import { Blankslate } from '@primer/react/experimental'
-import { OrganizationIcon, XIcon } from '@primer/octicons-react'
+import { XIcon } from '@primer/octicons-react'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { CreateOrgDialog } from '../components/org/CreateOrgDialog'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { DeploymentOrg, UserMe } from '../types'
+import { PageShell } from '../ui/PageShell'
 
 function Domains({ org }: { org: DeploymentOrg }) {
   const queryClient = useQueryClient()
@@ -99,23 +100,11 @@ export function OrganisationsPage() {
   }
 
   return (
-    <Stack gap="spacious">
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <PageHeader.LeadingVisual>
-            <OrganizationIcon />
-          </PageHeader.LeadingVisual>
-          <PageHeader.Title>Organisations</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Description>
-          <Text>People join the organisation that owns their address&apos;s domain.</Text>
-        </PageHeader.Description>
-        <PageHeader.Actions>
+    <PageShell title="Organisations" subtitle="Each organisation owns one or more email domains. Anyone who signs in with an address at that domain joins it automatically." serverScope actions={<>
           <Button ref={createRef} variant="primary" onClick={() => setCreating(true)}>
-            Create organization
+            Create organisation
           </Button>
-        </PageHeader.Actions>
-      </PageHeader>
+      </>}>
 
 
       <Stack gap="spacious" role="list" aria-label="Organisations">
@@ -130,6 +119,6 @@ export function OrganisationsPage() {
         ))}
       </Stack>
       {creating && <CreateOrgDialog onClose={() => setCreating(false)} returnFocusRef={createRef} />}
-    </Stack>
+    </PageShell>
   )
 }

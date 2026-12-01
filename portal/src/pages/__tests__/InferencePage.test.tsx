@@ -506,7 +506,7 @@ describe('The node list', () => {
 
     renderWithProviders(<InferencePage />)
 
-    expect(await screen.findByText(/cannot register themselves/i)).toBeInTheDocument()
+    expect(await screen.findByText(/cannot connect themselves/i)).toBeInTheDocument()
   })
 
   test('says when it is on, and how often nodes must check in', async () => {
@@ -545,7 +545,7 @@ describe('Adding a node', () => {
 
   async function openAndCheck(url = 'http://gpu-rack-01.internal:8000/v1') {
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: /add node/i }))
+    await user.click(await screen.findByRole('button', { name: /add connection/i }))
     await user.type(screen.getByPlaceholderText(/gpu-rack-01.internal/i), url)
     await user.click(screen.getByRole('button', { name: /^check$/i }))
     return user
@@ -631,9 +631,9 @@ describe('Adding a node', () => {
 
     renderWithProviders(<InferencePage />)
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: /add node/i }))
+    await user.click(await screen.findByRole('button', { name: /add connection/i }))
 
-    const submit = screen.getAllByRole('button', { name: /add node/i }).at(-1)!
+    const submit = screen.getByRole('button', { name: /^add node$/i })
     expect(submit).toBeDisabled()
   })
 })
@@ -909,7 +909,7 @@ describe('An org admin who is not a super admin', () => {
     const user = userEvent.setup()
     renderWithProviders(<InferencePage />)
 
-    expect(await screen.findByText(/Only a super admin can add or change nodes/)).toBeInTheDocument()
+    expect(await screen.findByText(/Only a super admin can add or change connections/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Add node/ })).not.toBeInTheDocument()
 
     await user.click(await screen.findByText('gpu-hand'))

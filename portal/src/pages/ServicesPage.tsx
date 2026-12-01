@@ -6,13 +6,12 @@ import {
   Button,
   Label,
   Link,
-  PageHeader,
   RelativeTime,
   Stack,
   Text,
 } from '@primer/react'
 import { Blankslate } from '@primer/react/experimental'
-import { ArrowDownIcon, ArrowUpIcon, PackageIcon, ServerIcon } from '@primer/octicons-react'
+import { ArrowDownIcon, ArrowUpIcon, PackageIcon } from '@primer/octicons-react'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -21,6 +20,7 @@ import { KIND_LABEL, STATE_LABEL, STATE_ORDER } from '../lib/registeredClients'
 import type { ExtensionPriority, RegisteredClient, UserMe } from '../types'
 import './cards.css'
 import './ServicesPage.css'
+import { PageShell } from '../ui/PageShell'
 
 /** Pending first; newest first within each state. */
 function inOrder(clients: RegisteredClient[]): RegisteredClient[] {
@@ -304,7 +304,7 @@ function Priority() {
 }
 
 export function ServicesPage() {
-  useDocumentTitle('Services')
+  useDocumentTitle('Add-ons')
   const { decide, request, dialog } = useServiceDecision()
 
   const me = useQuery({
@@ -332,23 +332,7 @@ export function ServicesPage() {
   const held = registrations.filter((r) => r.held_version).length
 
   return (
-    <Stack gap="spacious">
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <PageHeader.LeadingVisual>
-            <ServerIcon />
-          </PageHeader.LeadingVisual>
-          <PageHeader.Title>Services</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Description>
-          <Text>
-            Services register themselves with this install when they start. An approved one can
-            get tokens for every organisation here, and its extension goes to every signed-in machine, so compare its
-            key thumbprint with the one it printed in its own log, and read what its extension does, before approving.
-            Anybody who can reach igni can register; only the thumbprint says it is yours.
-          </Text>
-        </PageHeader.Description>
-      </PageHeader>
+    <PageShell title="Add-ons" subtitle="Add-ons such as Fleet and CodeIndex connect to this server when they start. Approve only the ones you started yourself." serverScope>
 
       {waiting > 0 && (
         <Banner
@@ -398,6 +382,6 @@ export function ServicesPage() {
       {clients.isSuccess && <Priority />}
 
       {dialog}
-    </Stack>
+    </PageShell>
   )
 }

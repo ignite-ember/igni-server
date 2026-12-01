@@ -27,14 +27,14 @@
 
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Banner, Button, FormControl, Heading, Label, PageHeader, Stack, Text, Textarea } from '@primer/react'
+import { Banner, Button, FormControl, Heading, Label, Stack, Text, Textarea } from '@primer/react'
 import { Blankslate, DataTable, Table } from '@primer/react/experimental'
-import { LawIcon } from '@primer/octicons-react'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { LicenceKind, LicenceModuleStatus, LicenceOverview, LicenceState, LicensedModule, UserMe } from '../types'
 import './LicencePage.css'
+import { PageShell } from '../ui/PageShell'
 
 const MODULE_NAMES: Record<LicensedModule, string> = {
   codeindex: 'CodeIndex',
@@ -302,21 +302,7 @@ export function LicencePage() {
   }
 
   return (
-    <Stack gap="spacious">
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <PageHeader.LeadingVisual>
-            <LawIcon />
-          </PageHeader.LeadingVisual>
-          <PageHeader.Title>Licence</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Description>
-          <Text>
-            The signed file that licenses the paid modules. Each module checks it itself; everybody signed in sees whose
-            it is.
-          </Text>
-        </PageHeader.Description>
-      </PageHeader>
+    <PageShell title="Licence" subtitle="Your licence turns on paid add-ons. igni is made by Ignite Ember; they send you the licence file." serverScope>
 
       {overview.isError && (
         <Banner variant="critical" title="Could not load the licence" description={refusalOf(overview.error)} />
@@ -330,6 +316,6 @@ export function LicencePage() {
       )}
 
       <Install />
-    </Stack>
+    </PageShell>
   )
 }

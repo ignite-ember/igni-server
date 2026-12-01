@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link as RouterLink } from 'react-router-dom'
-import { Banner, Button, FormControl, Link, PageHeader, Select, Stack, Text, Textarea, TextInput } from '@primer/react'
+import { Banner, Button, FormControl, Link, Select, Stack, Text, Textarea, TextInput } from '@primer/react'
 import { Blankslate, DataTable, Table } from '@primer/react/experimental'
-import { AppsIcon } from '@primer/octicons-react'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { parsePublicJwks } from '../lib/publicJwks'
 import type { OrgApp, OrgAppList, TeamMemberList, UserMe } from '../types'
+import { PageShell } from '../ui/PageShell'
 
 function RegisterAppForm({ onRegistered }: { onRegistered: (app: OrgApp) => void }) {
   const [name, setName] = useState('')
@@ -125,21 +125,7 @@ export function AppsPage() {
   const list = apps.data?.apps ?? []
 
   return (
-    <Stack gap="spacious">
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <PageHeader.LeadingVisual>
-            <AppsIcon />
-          </PageHeader.LeadingVisual>
-          <PageHeader.Title>Apps</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Description>
-          <Text>
-            An app acts only as itself: it is in no group, never acts for a person, and gets only the extensions you
-            switch on for it.
-          </Text>
-        </PageHeader.Description>
-      </PageHeader>
+    <PageShell title={"Apps"} subtitle={"Bots and automations your developers build with the igni SDK, like a review bot or a nightly report. Each runs under its own identity, not a person's."}>
 
       {registered && (
         <Banner
@@ -185,6 +171,6 @@ export function AppsPage() {
           />
         </Table.Container>
       )}
-    </Stack>
+    </PageShell>
   )
 }

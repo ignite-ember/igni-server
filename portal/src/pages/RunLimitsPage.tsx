@@ -1,19 +1,19 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Banner, PageHeader, Stack, Text } from '@primer/react'
+import { Banner, Stack } from '@primer/react'
 import { Blankslate } from '@primer/react/experimental'
-import { HourglassIcon } from '@primer/octicons-react'
 import client from '../api/client'
 import { RunQuotaSection } from '../components/limits/RunQuotaSection'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { UserMe } from '../types'
+import { PageShell } from '../ui/PageShell'
 
 /**
  * An org admin's limits on an agent's turn: tighter than the platform's
  * caps, which are shown as the ceiling, and inherited where left empty.
  */
 export function RunLimitsPage() {
-  useDocumentTitle('Turn limits')
+  useDocumentTitle('Agent limits')
   const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null)
   const me = useQuery({
     queryKey: ['me'],
@@ -32,18 +32,7 @@ export function RunLimitsPage() {
   }
 
   return (
-    <Stack gap="spacious">
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <PageHeader.LeadingVisual>
-            <HourglassIcon />
-          </PageHeader.LeadingVisual>
-          <PageHeader.Title>Turn limits</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Description>
-          <Text>What one agent turn may spend in your organisation. The platform&apos;s limits are the ceiling.</Text>
-        </PageHeader.Description>
-      </PageHeader>
+    <PageShell title={"Agent limits"} subtitle={"A turn is everything the assistant does to answer one message. These limits stop runaway work; the server's limits are the maximum."}>
 
       {feedback && (
         <Banner
@@ -63,6 +52,6 @@ export function RunLimitsPage() {
           />
         </Stack>
       )}
-    </Stack>
+    </PageShell>
   )
 }

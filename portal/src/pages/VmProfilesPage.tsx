@@ -1,14 +1,12 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link as RouterLink, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import {
   Banner,
   Button,
   Checkbox,
   FormControl,
   Label,
-  Link,
-  PageHeader,
   Select,
   Stack,
   Text,
@@ -16,12 +14,12 @@ import {
   TextInput,
 } from '@primer/react'
 import { Blankslate, DataTable, Table } from '@primer/react/experimental'
-import { ContainerIcon } from '@primer/octicons-react'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { VmProfileRequests } from '../components/VmProfileRequests'
 import type { ProducerAssignment, UserMe, VmProfile, VmProfileSettings, VmProfilesOverview } from '../types'
+import { PageShell } from '../ui/PageShell'
 
 const BLANK: VmProfileSettings = {
   name: '',
@@ -280,7 +278,7 @@ function AssignmentTable({
  * their group's. A super admin may open any organisation's with `?org=`.
  */
 export function VmProfilesPage() {
-  useDocumentTitle('VM profiles')
+  useDocumentTitle('Cloud workspace profiles')
   const queryClient = useQueryClient()
   const [params] = useSearchParams()
   const [editing, setEditing] = useState<VmProfile | 'new' | null>(null)
@@ -341,25 +339,7 @@ export function VmProfilesPage() {
   const profiles = data?.profiles ?? []
 
   return (
-    <Stack gap="spacious">
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <PageHeader.LeadingVisual>
-            <ContainerIcon />
-          </PageHeader.LeadingVisual>
-          <PageHeader.Title>VM profiles</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Description>
-          <Text>
-            Each producer runs in a microVM of its own. A person gets their group&apos;s profile, an app its own; with
-            none assigned, the default.{' '}
-            <Link as={RouterLink} to="/run-limits">
-              Turn limits
-            </Link>{' '}
-            bound what one agent turn may spend.
-          </Text>
-        </PageHeader.Description>
-      </PageHeader>
+    <PageShell title={"Cloud workspace profiles"} subtitle={"Each person's assistant works in its own isolated cloud workspace. A profile sets its size and whether it can reach the internet."}>
 
       {feedback && (
         <Banner
@@ -500,6 +480,6 @@ export function VmProfilesPage() {
           onAssign={(id, profileId) => assign.mutate({ kind: 'apps', id, profileId })}
         />
       </Stack>
-    </Stack>
+    </PageShell>
   )
 }

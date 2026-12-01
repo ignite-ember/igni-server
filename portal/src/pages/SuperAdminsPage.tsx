@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Banner, Button, FormControl, IconButton, PageHeader, Stack, Text, TextInput } from '@primer/react'
+import { Banner, Button, FormControl, IconButton, Stack, Text, TextInput } from '@primer/react'
 import { Blankslate } from '@primer/react/experimental'
-import { ShieldCheckIcon, TrashIcon } from '@primer/octicons-react'
+import { TrashIcon } from '@primer/octicons-react'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { SuperAdmin, UserMe } from '../types'
+import { PageShell } from '../ui/PageShell'
 
 /**
  * Who owns this install. Super admins create organisations, make other
@@ -51,18 +52,7 @@ export function SuperAdminsPage() {
   }
 
   return (
-    <Stack gap="spacious">
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <PageHeader.LeadingVisual>
-            <ShieldCheckIcon />
-          </PageHeader.LeadingVisual>
-          <PageHeader.Title>Super admins</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Description>
-          <Text>They create organisations, make other super admins, and change settings for the whole install.</Text>
-        </PageHeader.Description>
-      </PageHeader>
+    <PageShell title="Super admins" subtitle="Super admins manage the whole igni server: every organisation, the licence and add-ons. Organisation admins manage one organisation. Keep this to one or two people." serverScope>
 
       {(make.isError || unmake.isError) && (
         <Banner variant="critical" title="Not changed" description={refusalOf(make.error ?? unmake.error)} />
@@ -108,6 +98,6 @@ export function SuperAdminsPage() {
           </Stack>
         ))}
       </Stack>
-    </Stack>
+    </PageShell>
   )
 }

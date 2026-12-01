@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link as RouterLink } from 'react-router-dom'
-import { Banner, Button, Checkbox, FormControl, Link, PageHeader, Stack, Text, TextInput } from '@primer/react'
+import { Banner, Button, Checkbox, FormControl, Link, Stack, Text, TextInput } from '@primer/react'
 import { Blankslate } from '@primer/react/experimental'
-import { ContainerIcon } from '@primer/octicons-react'
 import client from '../api/client'
 import { RunCapsSection } from '../components/limits/RunCapsSection'
 import { RunQuotaSection } from '../components/limits/RunQuotaSection'
 import { refusalOf } from '../api/refusal'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { DeploymentOrg, OrgVmQuota, PlatformVmCaps, UserMe } from '../types'
+import { PageShell } from '../ui/PageShell'
 
 type Saved = (message: string, ok: boolean) => void
 
@@ -146,7 +146,7 @@ function CapsForm({ caps, onSaved }: { caps: PlatformVmCaps; onSaved: Saved }) {
  * organisation.
  */
 export function CloudLimitsPage() {
-  useDocumentTitle('Cloud limits')
+  useDocumentTitle('Server limits')
   const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null)
   const onSaved: Saved = (message, ok) => setFeedback({ ok, message })
 
@@ -177,18 +177,7 @@ export function CloudLimitsPage() {
   }
 
   return (
-    <Stack gap="spacious">
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <PageHeader.LeadingVisual>
-            <ContainerIcon />
-          </PageHeader.LeadingVisual>
-          <PageHeader.Title>Cloud limits</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Description>
-          <Text>Every VM profile must fit these. Each organisation&apos;s awake-time quota is recorded, not enforced yet.</Text>
-        </PageHeader.Description>
-      </PageHeader>
+    <PageShell title="Server limits" subtitle="The ceilings every organisation on this server works within." serverScope>
 
       {feedback && (
         <Banner
@@ -216,6 +205,6 @@ export function CloudLimitsPage() {
           <RunQuotaSection key={org.id} orgId={org.id} name={org.display_name} onSaved={onSaved} />
         ))}
       </Stack>
-    </Stack>
+    </PageShell>
   )
 }

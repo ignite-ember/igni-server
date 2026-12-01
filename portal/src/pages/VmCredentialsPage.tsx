@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Banner, Button, Label, PageHeader, Stack, Text } from '@primer/react'
+import { Banner, Button, Label } from '@primer/react'
 import { Blankslate, DataTable, Table } from '@primer/react/experimental'
-import { KeyIcon } from '@primer/octicons-react'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { OrgAppList, TeamMemberList, UserMe, VmCredential } from '../types'
+import { PageShell } from '../ui/PageShell'
 
 function when(value: string | null): string {
   return value ? new Date(value).toLocaleString() : 'never'
@@ -19,7 +19,7 @@ function when(value: string | null): string {
  * Yours, or — for an org admin — the organisation's people's and apps'.
  */
 export function VmCredentialsPage() {
-  useDocumentTitle('VM credentials')
+  useDocumentTitle('Background access')
   const queryClient = useQueryClient()
   const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null)
 
@@ -65,21 +65,7 @@ export function VmCredentialsPage() {
   const list = credentials.data ?? []
 
   return (
-    <Stack gap="spacious">
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <PageHeader.LeadingVisual>
-            <KeyIcon />
-          </PageHeader.LeadingVisual>
-          <PageHeader.Title>VM credentials</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Description>
-          <Text>
-            Each cloud VM holds its own credential, so it can work with nobody present. It changes every time it is
-            used and stops after 90 days unused.
-          </Text>
-        </PageHeader.Description>
-      </PageHeader>
+    <PageShell title="Background access" subtitle="Lets an assistant keep working while nobody is signed in, for example for scheduled tasks. Unused access ends after 90 days, and you can revoke it at any time.">
 
       {feedback && (
         <Banner
@@ -132,6 +118,6 @@ export function VmCredentialsPage() {
           />
         </Table.Container>
       )}
-    </Stack>
+    </PageShell>
   )
 }

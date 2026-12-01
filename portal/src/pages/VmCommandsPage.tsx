@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Banner, Button, FormControl, Label, PageHeader, Select, Stack, Text, TextInput } from '@primer/react'
+import { Banner, Button, FormControl, Label, Select, Stack, Text, TextInput } from '@primer/react'
 import { DataTable, Table } from '@primer/react/experimental'
-import { TerminalIcon } from '@primer/octicons-react'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { PageShell } from '../ui/PageShell'
 import type {
   JobScopeKind,
   OrgAppList,
@@ -42,7 +42,7 @@ function StateLabel({ record }: { record: VmCommandRecord }) {
  * the log below: who asked, in which VM, and what came of it.
  */
 export function VmCommandsPage() {
-  useDocumentTitle('Commands in VMs')
+  useDocumentTitle('Run commands')
   const queryClient = useQueryClient()
   const [target, setTarget] = useState('')
   const [command, setCommand] = useState('')
@@ -135,21 +135,7 @@ export function VmCommandsPage() {
         : []
 
   return (
-    <Stack gap="spacious">
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <PageHeader.LeadingVisual>
-            <TerminalIcon />
-          </PageHeader.LeadingVisual>
-          <PageHeader.Title>Commands in VMs</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Description>
-          <Text>
-            Commands run as root in a producer&apos;s microVM. What a command installs lasts until an image upgrade;
-            anything meant to last belongs in a VM profile.
-          </Text>
-        </PageHeader.Description>
-      </PageHeader>
+    <PageShell title={"Run commands"} subtitle={"Run a fix or install on cloud workspaces with full admin (root) rights. To keep something installed, add it to a profile."}>
 
       {feedback && (
         <Banner
@@ -311,6 +297,6 @@ export function VmCommandsPage() {
           ]}
         />
       </Table.Container>
-    </Stack>
+    </PageShell>
   )
 }
