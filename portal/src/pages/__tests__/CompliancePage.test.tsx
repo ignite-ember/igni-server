@@ -129,7 +129,7 @@ describe('the audit trail', () => {
     } as never)
 
     renderAt('#audit')
-    await waitFor(() => expect(screen.getByText('admin@example.com')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/^admin@example.com /)).toBeTruthy())
 
     await userEvent.click(screen.getByRole('button', { name: 'Older' }))
 
@@ -164,7 +164,7 @@ describe('the audit trail', () => {
     } as never)
 
     renderAt('#audit')
-    await waitFor(() => expect(screen.getByText('admin@example.com')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/^admin@example.com /)).toBeTruthy())
 
     await userEvent.click(screen.getByRole('button', { name: 'gpu-secure-03' }))
 
@@ -205,9 +205,8 @@ describe('the audit trail', () => {
 
     renderAt('#audit')
 
-    await waitFor(() => expect(screen.getByText('anonymous')).toBeTruthy())
-    // Nothing acted on: the sentence stands alone, with no target to filter by.
-    expect(screen.getByText('Someone not signed in signed in')).toBeTruthy()
+    // No actor is said in words, and nothing acted on leaves no target to filter by.
+    await waitFor(() => expect(screen.getByText('Someone not signed in signed in')).toBeTruthy())
     expect(screen.queryByTitle(/Show only actions on/)).toBeNull()
   })
 
@@ -244,9 +243,10 @@ describe('the audit trail', () => {
     renderAt('?tab=activity')
 
     expect(await screen.findByText('ada@x.io created a group')).toBeTruthy()
-    expect(screen.getByText('Refused', { selector: '.status-dot' })).toBeTruthy()
+    expect(screen.getByText('Refused', { selector: '.ncard-category' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '1 Sept 2026' })).toBeTruthy()
     expect(screen.queryByText('POST /v1/portal/groups')).toBeNull()
-    await userEvent.click(screen.getByText('ada@x.io created a group'))
+    await userEvent.click(screen.getByRole('button', { name: 'ada@x.io created a group' }))
     expect(screen.getByText('POST /v1/portal/groups')).toBeTruthy()
     expect(screen.getByText('10.0.0.4')).toBeTruthy()
   })
