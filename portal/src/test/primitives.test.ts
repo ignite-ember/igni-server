@@ -62,7 +62,6 @@ const CEILINGS: Record<string, number> = {
   // spacing token used as a width is a token used for the wrong thing.
   'pages/GroupDetailPage.css': 1,
   'components/ContentEditor.css': 1,
-  'pages/CompliancePage.css': 1,
   'auth/LoginPage.css': 2,
   'pages/cards.css': 0,
 }

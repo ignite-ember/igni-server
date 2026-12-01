@@ -1,16 +1,22 @@
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Banner, FormControl, Label, Spinner, Stack, Text, TextInput } from '@primer/react'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
 import type { AccessFlag, AccessReview, AccessReviewRow } from '../../types'
+import { Banner } from '../../ui/Banner'
+import { Chip, type ChipTone } from '../../ui/Chip'
+import { formatDay, formatExact } from '../../ui/dates'
+import { Field } from '../../ui/Field'
+import { TextInput } from '../../ui/inputs'
+import { PageLoading } from '../../ui/PageShell'
+import { Table, type Column } from '../../ui/Table'
 
-const FLAG_LABEL: Record<AccessFlag, { text: string; variant: 'attention' | 'danger' | 'secondary' }> = {
-  invitation_pending: { text: 'Invitation pending', variant: 'secondary' },
-  never_signed_in: { text: 'Never signed in', variant: 'attention' },
-  dormant: { text: 'Dormant', variant: 'attention' },
-  suspended: { text: 'Suspended', variant: 'danger' },
+const FLAG_LABEL: Record<AccessFlag, { text: string; tone: ChipTone }> = {
+  invitation_pending: { text: 'Invitation pending', tone: 'neutral' },
+  never_signed_in: { text: 'Never signed in', tone: 'attention' },
+  dormant: { text: 'Dormant', tone: 'attention' },
+  suspended: { text: 'Suspended', tone: 'danger' },
 }
 
 /** Who has access, how they got it, and whether they are using it. */
@@ -26,117 +32,77 @@ export function AccessReviewTab() {
         .then((r) => r.data),
   })
 
+  const columns: Column<AccessReviewRow>[] = [
+    {
+      key: 'person',
+      header: 'Person',
+      width: '30%',
+      render: (row) => (
+        <>
+          <span className="cell-truncate">{row.full_name ?? row.email ?? 'unknown'}</span>
+          {row.full_name && row.email && <span className="cell-sub">{row.email}</span>}
+        </>
+      ),
+    },
+    { key: 'role', header: 'Role', width: '11%', render: (row) => row.role },
+    // An unclaimed invitation has no user, so no provider.
+    { key: 'how', header: 'Signs in with', width: '14%', render: (row) => row.auth_provider ?? <span className="faint">—</span> },
+    { key: 'granted', header: 'Granted', width: '13%', render: (row) => formatDay(row.granted_at) },
+    {
+      key: 'last',
+      header: 'Last sign-in',
+      width: '14%',
+      render: (row) => (row.last_sign_in_at ? <span title={formatExact(row.last_sign_in_at)}>{`${formatDay(row.last_sign_in_at)} (${row.days_since_sign_in}d)`}</span> : '—'),
+    },
+    {
+      key: 'flags',
+      header: 'Flags',
+      render: (row) => (
+        <span className="chip-row">
+          {row.flags.map((flag) => (
+            <Chip key={flag} tone={FLAG_LABEL[flag].tone}>
+              {FLAG_LABEL[flag].text}
+            </Chip>
+          ))}
+        </span>
+      ),
+    },
+  ]
+
   return (
-    <Stack gap="normal">
-      <Text size="small" className="compliance-hint">
-        Who has access, how they got it, and whether they are using it. SOC 2 CC6.3 and
-        ISO 27001 A 5.18 both ask for this periodically; the answer is meant to be
-        boring.
-      </Text>
+    <div className="form-stack">
+      <p className="help-line">
+        Who has access, how they got it, and whether they are using it. SOC 2 CC6.3 and ISO 27001 A 5.18 both ask
+        for this periodically; the answer is meant to be boring.
+      </p>
 
-      <Stack direction="horizontal" gap="normal" align="end">
-        <FormControl>
-          <FormControl.Label>Dormant after</FormControl.Label>
-          <TextInput
-            type="number"
-            min={1}
-            value={days}
-            trailingVisual="days"
-            onChange={(e) => setDays(Math.max(1, Number(e.target.value) || 1))}
-          />
-        </FormControl>
-
+      <div className="filter-row">
+        <Field label="Dormant after (days)">
+          <TextInput type="number" min={1} value={days} style={{ maxWidth: 120 }} onChange={(e) => setDays(Math.max(1, Number(e.target.value) || 1))} />
+        </Field>
         {query.data && (
-          <Stack direction="horizontal" gap="condensed" align="center">
+          <span className="chip-row" style={{ paddingBottom: 'var(--space-3)' }}>
             {/* count-ok: "with access" is not the noun being counted. */}
-            <Label variant="secondary">{query.data.total} with access</Label>
-            <Label variant="success">{query.data.active} active</Label>
-            <Label variant={query.data.needs_review > 0 ? 'attention' : 'secondary'}>
-              {query.data.needs_review} need review
-            </Label>
-          </Stack>
+            <Chip>{query.data.total} with access</Chip>
+            <Chip>{query.data.active} active</Chip>
+            <Chip tone={query.data.needs_review > 0 ? 'attention' : 'neutral'}>{query.data.needs_review} need review</Chip>
+          </span>
         )}
-      </Stack>
+      </div>
 
-      {query.isError && (
-        <Banner
-          variant="critical"
-          title="Could not run the access review"
-          description={refusalOf(query.error)}
-        />
-      )}
+      {query.isError && <Banner title="Could not run the access review">{refusalOf(query.error)}</Banner>}
 
       {query.isLoading ? (
-        <Spinner />
+        <PageLoading />
       ) : (
-        <div className="compliance-table-scroll">
-          <table className="compliance-table">
-            <thead>
-              <tr>
-                <th>Person</th>
-                <th>Role</th>
-                <th>How they sign in</th>
-                <th>Granted</th>
-                <th>Last sign-in</th>
-                <th>Flags</th>
-              </tr>
-            </thead>
-            <tbody>
-              {query.data?.rows.map((row, index) => (
-                // The index is reached: an invitation created without an
-                // address has neither a user id nor an email.
-                <AccessRow key={row.user_id ?? row.email ?? `row-${index}`} row={row} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table label="Who has access" columns={columns} rows={query.data?.rows ?? []} rowKey={(row) => row.user_id ?? row.email ?? 'row'} />
       )}
 
       {query.data && (
-        <Text size="small" className="compliance-muted">
-          Generated {new Date(query.data.generated_at).toLocaleString()}. Dormant means no
-          sign-in for {query.data.dormant_after_days} days.
-        </Text>
+        <p className="help-line">
+          Generated {formatExact(query.data.generated_at)}. Dormant means no sign-in for {query.data.dormant_after_days} days.
+        </p>
       )}
-    </Stack>
-  )
-}
-
-function AccessRow({ row }: { row: AccessReviewRow }) {
-  return (
-    <tr>
-      <td>
-        <Stack gap="none">
-          <Text>{row.full_name ?? row.email ?? 'unknown'}</Text>
-          {row.full_name && row.email && (
-            <Text size="small" className="compliance-muted">
-              {row.email}
-            </Text>
-          )}
-        </Stack>
-      </td>
-      <td>{row.role}</td>
-      <td>
-        {/* An unclaimed invitation has no user, so no provider. */}
-        {row.auth_provider ?? <Text className="compliance-muted">—</Text>}
-      </td>
-      <td className="compliance-nowrap">
-        {row.granted_at ? new Date(row.granted_at).toLocaleDateString() : '—'}
-      </td>
-      <td className="compliance-nowrap">
-        {row.last_sign_in_at
-          ? `${new Date(row.last_sign_in_at).toLocaleDateString()} (${row.days_since_sign_in}d)`
-          : '—'}
-      </td>
-      <td>
-        <Stack direction="horizontal" gap="none" wrap="wrap">
-          {row.flags.map((flag) => (
-            <Label key={flag} variant={FLAG_LABEL[flag].variant}>
-              {FLAG_LABEL[flag].text}
-            </Label>
-          ))}
-        </Stack>
-      </td>
-    </tr>
+    </div>
   )
 }

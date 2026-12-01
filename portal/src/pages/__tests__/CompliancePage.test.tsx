@@ -206,7 +206,9 @@ describe('the audit trail', () => {
     renderAt('#audit')
 
     await waitFor(() => expect(screen.getByText('anonymous')).toBeTruthy())
-    expect(screen.getByText('—')).toBeTruthy()
+    // Nothing acted on: the sentence stands alone, with no target to filter by.
+    expect(screen.getByText('Someone not signed in signed in')).toBeTruthy()
+    expect(screen.queryByTitle(/Show only actions on/)).toBeNull()
   })
 
   it("shows the server's reason when the trail cannot be read", async () => {
@@ -219,12 +221,34 @@ describe('the audit trail', () => {
     await waitFor(() => expect(screen.getByText('Only an admin can read the audit trail.')).toBeTruthy())
   })
 
-  it('cannot page older when the server offered no cursor', async () => {
+  it('offers no paging when there is only one page', async () => {
     vi.spyOn(client, 'get').mockResolvedValue({ data: EMPTY_AUDIT } as never)
 
     renderAt('#audit')
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Older' })).toBeDisabled())
+    await waitFor(() => expect(screen.getByText(/Nothing matches/i)).toBeTruthy())
+    expect(screen.queryByRole('button', { name: 'Older' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Newer' })).toBeNull()
+  })
+
+  it('reads each event as a sentence with its result in words, and opens to the raw request', async () => {
+    vi.spyOn(client, 'get').mockResolvedValue({
+      data: {
+        events: [
+          { id: 'e1', occurred_at: '2026-09-01T10:00:00Z', actor_email: 'ada@x.io', actor_user_id: 'u', method: 'POST', route: '/v1/portal/groups', target_type: null, target_id: null, status_code: 403, outcome: 'denied', client_host: '10.0.0.4', detail: null },
+        ],
+        next_before: null,
+      },
+    } as never)
+
+    renderAt('?tab=activity')
+
+    expect(await screen.findByText('ada@x.io created a group')).toBeTruthy()
+    expect(screen.getByText('Refused', { selector: '.status-dot' })).toBeTruthy()
+    expect(screen.queryByText('POST /v1/portal/groups')).toBeNull()
+    await userEvent.click(screen.getByText('ada@x.io created a group'))
+    expect(screen.getByText('POST /v1/portal/groups')).toBeTruthy()
+    expect(screen.getByText('10.0.0.4')).toBeTruthy()
   })
 
   it('discards the cursor when a filter changes', async () => {
@@ -243,7 +267,7 @@ describe('the audit trail', () => {
     await waitFor(() => expect(get).toHaveBeenCalledWith(expect.stringContaining('before=')))
 
     get.mockClear()
-    await userEvent.selectOptions(screen.getByLabelText('Outcome'), 'denied')
+    await userEvent.selectOptions(screen.getByLabelText('Result'), 'denied')
 
     await waitFor(() => expect(get).toHaveBeenCalledWith(expect.stringContaining('outcome=denied')))
     const withCursor = get.mock.calls.filter(([url]) => String(url).includes('before='))

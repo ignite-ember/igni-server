@@ -1637,3 +1637,10 @@ a.checklist-title:hover {
 .checklist-row[data-done="false"] svg.faint {
   color: var(--accent);
 }
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-6);
+}

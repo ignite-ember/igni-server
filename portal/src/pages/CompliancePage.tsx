@@ -18,7 +18,6 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { PageShell } from '../ui/PageShell'
 import { Tabs } from '../ui/Tabs'
 import { ErasuresPage } from './ErasuresPage'
-import './CompliancePage.css'
 
 function DataRequests() {
   return (
@@ -33,7 +32,7 @@ const TABS = [
   { id: 'activity', label: 'Activity', Panel: AuditTrailTab, hashes: ['audit'] },
   { id: 'access', label: 'Who has access', Panel: AccessReviewTab, hashes: ['access-review'] },
   { id: 'data-requests', label: 'Data requests', Panel: DataRequests, hashes: ['subject-access', 'erasure'] },
-  { id: 'retention', label: 'Retention', Panel: () => <ErasuresPage embedded />, hashes: [] as string[] },
+  { id: 'retention', label: 'Retention', Panel: ErasuresPage, hashes: [] as string[] },
 ] as const
 
 type Tab = (typeof TABS)[number]

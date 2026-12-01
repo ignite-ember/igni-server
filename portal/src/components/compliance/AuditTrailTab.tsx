@@ -1,26 +1,30 @@
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Banner, Button, FormControl, Label, Select, Spinner, Stack, Text, TextInput } from '@primer/react'
-import { DownloadIcon } from '@primer/octicons-react'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
 import type { AuditEvent, AuditEventPage, AuditOutcome } from '../../types'
+import { Banner } from '../../ui/Banner'
+import { Button } from '../../ui/Button'
+import { formatExact, formatRelative } from '../../ui/dates'
+import { Field } from '../../ui/Field'
+import { Icon } from '../../ui/Icon'
+import { Select, TextInput } from '../../ui/inputs'
+import { PageEmpty } from '../../ui/PageEmpty'
+import { PageLoading } from '../../ui/PageShell'
+import { StatusDot, type Status } from '../../ui/StatusDot'
+import { Table, type Column } from '../../ui/Table'
+import { auditSentence, RESULT_WORD } from './auditSentence'
 
-const OUTCOME_COLOUR: Record<AuditOutcome, 'success' | 'attention' | 'danger'> = {
-  success: 'success',
-  denied: 'attention',
-  error: 'danger',
-}
+const RESULT_STATUS: Record<AuditOutcome, Status> = { success: 'ok', denied: 'attention', error: 'broken' }
 
-/** Every privileged action, newest first, filterable by outcome and target. */
+/** Every change an admin made, newest first, as sentences; a row opens to the raw request. */
 export function AuditTrailTab() {
   const [outcome, setOutcome] = useState<AuditOutcome | ''>('')
   const [targetId, setTargetId] = useState('')
-  // Keyset pagination: the cursor is a timestamp, and the server hands out
-  // only the next one, so a stack of them is what makes Newer work.
+  const [open, setOpen] = useState<string | null>(null)
+  // Keyset pagination: the server hands out only the next cursor, so a stack of them is what makes Newer work.
   const [cursors, setCursors] = useState<string[]>([])
-
   const before = cursors[cursors.length - 1]
 
   const query = useQuery({
@@ -35,155 +39,137 @@ export function AuditTrailTab() {
     },
   })
 
-  // A `before` from one filtered view means nothing in another, so any
-  // filter change starts again from the newest page.
+  // A cursor from one filtered view means nothing in another: any filter change starts from the newest page.
   const resetTo = (change: () => void) => {
     setCursors([])
     change()
   }
 
+  const columns: Column<AuditEvent>[] = [
+    {
+      key: 'when',
+      header: 'When',
+      width: '16%',
+      render: (e) => <span title={formatExact(e.occurred_at)}>{formatRelative(e.occurred_at)}</span>,
+    },
+    {
+      key: 'who',
+      header: 'Who',
+      width: '24%',
+      render: (e) => <span className="cell-truncate">{e.actor_email ?? <span className="faint">anonymous</span>}</span>,
+    },
+    {
+      key: 'what',
+      header: 'What',
+      render: (e) => (
+        <>
+          <span className="cell-truncate" title={auditSentence(e)}>
+            {auditSentence(e)}
+          </span>
+          {e.target_id && (
+            <button
+              type="button"
+              className="link-button tiny mono"
+              title={`Show only actions on ${e.target_id}`}
+              onClick={(ev) => {
+                ev.stopPropagation()
+                resetTo(() => setTargetId(e.target_id!))
+              }}
+            >
+              {e.target_id}
+            </button>
+          )}
+        </>
+      ),
+    },
+    {
+      key: 'result',
+      header: 'Result',
+      width: '14%',
+      render: (e) => <StatusDot status={RESULT_STATUS[e.outcome]}>{RESULT_WORD[e.outcome]}</StatusDot>,
+    },
+  ]
+
   return (
-    <Stack gap="normal">
-      <Text size="small" className="compliance-hint">
-        Every privileged action, newest first. <strong>Denied</strong> is the one worth
-        reading weekly. Route templates rather than paths, so an identifier appears in
-        the target column and not in the route.
-      </Text>
+    <div className="form-stack">
+      <p className="help-line">Every change an admin made, newest first. Check Refused weekly.</p>
 
-      <Stack direction="horizontal" gap="normal" wrap="wrap" align="end">
-        <FormControl>
-          <FormControl.Label>Outcome</FormControl.Label>
-          {/* Primer's `Select`: `FormControl` labels only children it recognises. */}
-          <Select
-            value={outcome}
-            onChange={(e) => resetTo(() => setOutcome(e.target.value as AuditOutcome | ''))}
-          >
-            <Select.Option value="">Any</Select.Option>
-            <Select.Option value="success">Success</Select.Option>
-            <Select.Option value="denied">Denied</Select.Option>
-            <Select.Option value="error">Error</Select.Option>
+      <div className="filter-row">
+        <Field label="Result">
+          <Select value={outcome} onChange={(e) => resetTo(() => setOutcome(e.target.value as AuditOutcome | ''))}>
+            <option value="">Any</option>
+            <option value="success">Allowed</option>
+            <option value="denied">Refused</option>
+            <option value="error">Failed</option>
           </Select>
-        </FormControl>
-
-        <FormControl>
-          <FormControl.Label>Target id</FormControl.Label>
-          <TextInput
-            value={targetId}
-            placeholder="Anything acted on"
-            onChange={(e) => resetTo(() => setTargetId(e.target.value))}
-          />
-        </FormControl>
-
+        </Field>
+        <Field label="Target id">
+          <TextInput value={targetId} placeholder="Anything acted on" onChange={(e) => resetTo(() => setTargetId(e.target.value))} />
+        </Field>
         <Button
-          leadingVisual={DownloadIcon}
+          icon={<Icon name="download" />}
           onClick={() => {
-            // A plain navigation so the browser streams the (possibly
-            // 50 000-line) export to disk instead of buffering a blob.
+            // A plain navigation, so the browser streams a large export to disk.
             window.location.href = '/v1/portal/audit-events/export'
           }}
         >
-          Export as JSON Lines
+          Export JSON Lines
         </Button>
-      </Stack>
+      </div>
 
-      {query.isError && (
-        <Banner
-          variant="critical"
-          title="Could not read the audit trail"
-          description={refusalOf(query.error)}
+      {query.isError && <Banner title="Could not read the audit trail">{refusalOf(query.error)}</Banner>}
+
+      {query.isLoading ? (
+        <PageLoading />
+      ) : query.data?.events.length === 0 ? (
+        <PageEmpty
+          title="Nothing matches"
+          hint="On a new server that is expected: the trail starts when someone makes a change."
+        />
+      ) : (
+        <Table
+          label="Activity"
+          columns={columns}
+          rows={query.data?.events ?? []}
+          rowKey={(e) => e.id}
+          onRowClick={(e) => setOpen(open === e.id ? null : e.id)}
+          expanded={(e) =>
+            open === e.id ? (
+              <dl className="facts">
+                <dt>Request</dt>
+                <dd className="mono">
+                  {e.method} {e.route}
+                </dd>
+                <dt>Status</dt>
+                <dd>{e.status_code}</dd>
+                <dt>Acted on</dt>
+                <dd className="mono">{e.target_id ?? '—'}</dd>
+                <dt>From</dt>
+                <dd className="mono">{e.client_host ?? '—'}</dd>
+                <dt>Exact time</dt>
+                <dd>{formatExact(e.occurred_at)}</dd>
+              </dl>
+            ) : null
+          }
         />
       )}
 
-      {query.isLoading ? (
-        <Spinner />
-      ) : (
-        <>
-          <div className="compliance-table-scroll">
-            <table className="compliance-table">
-              <thead>
-                <tr>
-                  <th>When</th>
-                  <th>Who</th>
-                  <th>Action</th>
-                  <th>Target</th>
-                  <th>Outcome</th>
-                  <th>From</th>
-                </tr>
-              </thead>
-              <tbody>
-                {query.data?.events.map((event) => (
-                  <AuditEventRow
-                    key={event.id}
-                    event={event}
-                    onTarget={(id) => resetTo(() => setTargetId(id))}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {query.data?.events.length === 0 && (
-            <Text className="compliance-muted">
-              Nothing matches. On a new deployment that is expected — the trail starts
-              when somebody does something privileged.
-            </Text>
-          )}
-
-          <Stack direction="horizontal" gap="condensed">
-            <Button disabled={cursors.length === 0} onClick={() => setCursors((c) => c.slice(0, -1))}>
+      {(cursors.length > 0 || query.data?.next_before) && (
+        <nav className="pagination" aria-label="Pages">
+          {cursors.length > 0 && (
+            <Button size="sm" onClick={() => setCursors((c) => c.slice(0, -1))}>
               Newer
             </Button>
-            <Button
-              disabled={!query.data?.next_before}
-              onClick={() =>
-                setCursors((c) => (query.data?.next_before ? [...c, query.data.next_before] : c))
-              }
-            >
-              Older
-            </Button>
-          </Stack>
-        </>
-      )}
-    </Stack>
-  )
-}
-
-function AuditEventRow({ event, onTarget }: { event: AuditEvent; onTarget: (targetId: string) => void }) {
-  const targetId = event.target_id
-  return (
-    <tr>
-      <td className="compliance-nowrap">{new Date(event.occurred_at).toLocaleString()}</td>
-      <td>
-        {/* No actor is the failed sign-in case, worth naming rather than blanking. */}
-        {event.actor_email ?? <Text className="compliance-muted">anonymous</Text>}
-      </td>
-      <td className="compliance-mono">
-        {event.method} {event.route}
-      </td>
-      {/* The id alone, so what is shown is exactly what the target filter
-          matches; the route beside it already says what kind of thing it is. */}
-      <td>
-        {targetId ? (
+          )}
           <Button
-            variant="invisible"
-            size="small"
-            className="compliance-target-id"
-            title={`Show only actions on ${targetId}`}
-            onClick={() => onTarget(targetId)}
+            size="sm"
+            disabled={!query.data?.next_before}
+            onClick={() => setCursors((c) => (query.data?.next_before ? [...c, query.data.next_before] : c))}
           >
-            {targetId}
+            Older
           </Button>
-        ) : (
-          /* Most routes act on no single identified thing. */
-          <Text className="compliance-muted">—</Text>
-        )}
-      </td>
-      <td>
-        <Label variant={OUTCOME_COLOUR[event.outcome]}>
-          {event.outcome} {event.status_code}
-        </Label>
-      </td>
-      <td className="compliance-mono">{event.client_host ?? ''}</td>
-    </tr>
+        </nav>
+      )}
+    </div>
   )
 }
