@@ -1,25 +1,37 @@
+/**
+ * Cloud workspace profiles: how big each workspace is and whether it
+ * reaches the internet. An org admin defines them as cards and gives one to
+ * each group and app (a person gets their group's); apps' and extensions'
+ * setup requests wait here for approval. A super admin may open any
+ * organisation's with `?org=`.
+ */
+
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import {
-  Banner,
-  Button,
-  Checkbox,
-  FormControl,
-  Label,
-  Select,
-  Stack,
-  Text,
-  Textarea,
-  TextInput,
-} from '../ui/legacy'
-import { Blankslate, DataTable, Table } from '../ui/legacy'
+
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
-import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { ProfileDialog } from '../components/profiles/ProfileDialog'
+import { appCleanupLine, gb, sizeLine, sleepLine } from '../components/profiles/units'
 import { VmProfileRequests } from '../components/VmProfileRequests'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { ProducerAssignment, UserMe, VmProfile, VmProfileSettings, VmProfilesOverview } from '../types'
+import { Banner } from '../ui/Banner'
+import { Button } from '../ui/Button'
+import { Card } from '../ui/Card'
+import { CardGrid } from '../ui/CardGrid'
+import { Chip } from '../ui/Chip'
+import { ConfirmDialog } from '../ui/ConfirmDialog'
+import { DetailSection } from '../ui/DetailSection'
+import { Icon } from '../ui/Icon'
+import { Select } from '../ui/inputs'
+import { PageEmpty } from '../ui/PageEmpty'
 import { PageShell } from '../ui/PageShell'
+import { SettingRow } from '../ui/SettingRow'
+import { useSavedFlash } from '../ui/useSavedFlash'
+import { useToast } from '../ui/useToast'
+import { countOf } from '../utils/plural'
 
 const BLANK: VmProfileSettings = {
   name: '',
@@ -34,255 +46,125 @@ const BLANK: VmProfileSettings = {
   internet: false,
 }
 
-/** One package per line or separated by spaces — how people paste a list. */
-function packageList(text: string): string[] {
-  return text
-    .split(/[\s,]+/)
-    .map((p) => p.trim())
-    .filter(Boolean)
+function packageCount(p: VmProfile): number {
+  return p.packages.apt.length + p.packages.pip.length + p.packages.npm.length
 }
 
-function idleLabel(seconds: number | null): string {
-  return seconds === null ? 'never' : `${seconds} s`
+/** Who a profile reaches: the groups and apps given it by name. */
+function usersOf(profile: VmProfile, data: VmProfilesOverview): ProducerAssignment[] {
+  return [...data.groups, ...data.apps].filter((a) => a.vm_profile_id === profile.id)
 }
 
-/** How a profile treats an app's VM nobody wakes. */
-function idleErasureLabel(days: number | null | undefined): string {
-  return days == null ? 'Kept' : `Erased after ${days} ${days === 1 ? 'day' : 'days'} unused`
-}
-
-function ProfileForm({
-  initial,
-  onSave,
-  onCancel,
-  saving,
-  maxIdleDays,
-}: {
-  initial: VmProfileSettings
-  onSave: (settings: VmProfileSettings) => void
-  onCancel: () => void
-  saving: boolean
-  /** The platform's longest `erase_after_idle_days`; null: none. */
-  maxIdleDays: number | null
-}) {
-  const [name, setName] = useState(initial.name)
-  const [memory, setMemory] = useState(String(initial.memory_mib))
-  const [normal, setNormal] = useState(String(initial.normal_memory_mib))
-  const [vcpus, setVcpus] = useState(String(initial.vcpus))
-  const [never, setNever] = useState(initial.idle_before_pause_s === null)
-  const [idle, setIdle] = useState(String(initial.idle_before_pause_s ?? 600))
-  const [expected, setExpected] = useState(initial.expected_memory_mib === null ? '' : String(initial.expected_memory_mib))
-  const [apt, setApt] = useState(initial.packages.apt.join('\n'))
-  const [pip, setPip] = useState(initial.packages.pip.join('\n'))
-  const [npm, setNpm] = useState(initial.packages.npm.join('\n'))
-  const [script, setScript] = useState(initial.setup_script ?? '')
-  const [eraseDays, setEraseDays] = useState(
-    initial.erase_after_idle_days == null ? '' : String(initial.erase_after_idle_days),
-  )
-  const [internet, setInternet] = useState(initial.internet === true)
-  // Empty on a new profile: the platform's standard size. An existing one
-  // shows and sends back what it has, so saving never resets a volume set
-  // through the API.
-  const [volume, setVolume] = useState(initial.volume_gib == null ? '' : String(initial.volume_gib))
-  const [volumeMax, setVolumeMax] = useState(initial.volume_max_gib == null ? '' : String(initial.volume_max_gib))
-
+function ProfileCard({ profile, data, onEdit, onDelete }: { profile: VmProfile; data: VmProfilesOverview; onEdit: () => void; onDelete: () => void }) {
+  const users = usersOf(profile, data)
+  const packages = packageCount(profile)
   return (
-    <form
-      aria-label="VM profile"
-      onSubmit={(e) => {
-        e.preventDefault()
-        onSave({
-          name: name.trim(),
-          memory_mib: Number(memory),
-          normal_memory_mib: Number(normal),
-          vcpus: Number(vcpus),
-          idle_before_pause_s: never ? null : Number(idle),
-          expected_memory_mib: expected.trim() ? Number(expected) : null,
-          packages: { apt: packageList(apt), pip: packageList(pip), npm: packageList(npm) },
-          setup_script: script.trim() ? script : null,
-          erase_after_idle_days: eraseDays.trim() ? Number(eraseDays) : null,
-          internet,
-          ...(volume.trim() && { volume_gib: Number(volume) }),
-          ...(volumeMax.trim() && { volume_max_gib: Number(volumeMax) }),
-        })
-      }}
-    >
-      <Stack gap="normal">
-        <Stack direction="horizontal" gap="normal" wrap="wrap">
-          <FormControl required>
-            <FormControl.Label>Name</FormControl.Label>
-            <TextInput value={name} onChange={(e) => setName(e.target.value)} />
-          </FormControl>
-          <FormControl required>
-            <FormControl.Label>Normal memory (MiB)</FormControl.Label>
-            <TextInput type="number" min={128} value={normal} onChange={(e) => setNormal(e.target.value)} />
-          </FormControl>
-          <FormControl required>
-            <FormControl.Label>Most memory (MiB)</FormControl.Label>
-            <TextInput type="number" min={128} value={memory} onChange={(e) => setMemory(e.target.value)} />
-            <FormControl.Caption>Given while the VM needs more than its normal memory, when the node has room.</FormControl.Caption>
-          </FormControl>
-          <FormControl required>
-            <FormControl.Label>vCPUs</FormControl.Label>
-            <TextInput type="number" min={1} value={vcpus} onChange={(e) => setVcpus(e.target.value)} />
-          </FormControl>
-          <FormControl disabled={never}>
-            <FormControl.Label>Idle before suspend (s)</FormControl.Label>
-            <TextInput type="number" min={0} value={idle} onChange={(e) => setIdle(e.target.value)} />
-          </FormControl>
-        </Stack>
-        <FormControl>
-          <Checkbox checked={never} onChange={(e) => setNever(e.target.checked)} />
-          <FormControl.Label>Never suspend</FormControl.Label>
-        </FormControl>
-        <Stack direction="horizontal" gap="normal" wrap="wrap">
-          <FormControl>
-            <FormControl.Label>Volume (GiB)</FormControl.Label>
-            <TextInput
-              type="number"
-              min={1}
-              value={volume}
-              placeholder="Standard"
-              onChange={(e) => setVolume(e.target.value)}
-            />
-            <FormControl.Caption>The disk a new VM of this profile gets.</FormControl.Caption>
-          </FormControl>
-          <FormControl>
-            <FormControl.Label>Largest volume (GiB)</FormControl.Label>
-            <TextInput
-              type="number"
-              min={1}
-              value={volumeMax}
-              placeholder="Standard"
-              onChange={(e) => setVolumeMax(e.target.value)}
-            />
-            <FormControl.Caption>How far an admin may grow one VM&apos;s volume. Empty: the platform&apos;s standard.</FormControl.Caption>
-          </FormControl>
-        </Stack>
-        <FormControl>
-          <FormControl.Label>Expected memory (MiB)</FormControl.Label>
-          <TextInput type="number" min={128} value={expected} onChange={(e) => setExpected(e.target.value)} />
-          <FormControl.Caption>What a VM is expected to use, for placing it on a node. Empty: the node&apos;s own estimate.</FormControl.Caption>
-        </FormControl>
-        <FormControl required={maxIdleDays !== null}>
-          <FormControl.Label>Erase an app&apos;s VM after this many days unused</FormControl.Label>
-          <TextInput
-            type="number"
-            min={1}
-            max={maxIdleDays ?? 3650}
-            value={eraseDays}
-            placeholder="Never"
-            onChange={(e) => setEraseDays(e.target.value)}
-          />
-          <FormControl.Caption>
-            Apps and their spaces only. If an app&apos;s VM has not been woken for this many days, its memory,
-            snapshots, volume and keys are erased; the app stays and its next wake starts fresh. A person&apos;s VM is
-            never erased this way while they are a member. A legal hold on the app stops it. Empty: never.
-            {maxIdleDays !== null && ` This platform requires at most ${maxIdleDays} days.`}
-          </FormControl.Caption>
-        </FormControl>
-        <FormControl>
-          <Checkbox checked={internet} onChange={(e) => setInternet(e.target.checked)} />
-          <FormControl.Label>Internet access</FormControl.Label>
-          <FormControl.Caption>
-            Security-relevant: VMs with this profile may reach the internet, so code they run may send data out. Off,
-            they reach only what their node allows (such as your package mirror). A node that is air-gapped, or not
-            allowed to grant internet, keeps them internal-only anyway. Applies at the VM&apos;s next start or resume.
-          </FormControl.Caption>
-        </FormControl>
-        {internet && (
-          <Banner
-            variant="warning"
-            title="This profile grants internet access"
-            description="Every group and app given this profile gets a VM that can reach the internet."
-          />
-        )}
-        <Stack direction="horizontal" gap="normal" wrap="wrap">
-          <FormControl>
-            <FormControl.Label>apt packages</FormControl.Label>
-            <Textarea value={apt} onChange={(e) => setApt(e.target.value)} rows={3} />
-          </FormControl>
-          <FormControl>
-            <FormControl.Label>pip packages</FormControl.Label>
-            <Textarea value={pip} onChange={(e) => setPip(e.target.value)} rows={3} />
-          </FormControl>
-          <FormControl>
-            <FormControl.Label>npm packages</FormControl.Label>
-            <Textarea value={npm} onChange={(e) => setNpm(e.target.value)} rows={3} />
-          </FormControl>
-        </Stack>
-        <FormControl>
-          <FormControl.Label>Setup script</FormControl.Label>
-          <FormControl.Caption>Runs as root when the profile&apos;s layer is built, after the packages.</FormControl.Caption>
-          <Textarea value={script} onChange={(e) => setScript(e.target.value)} rows={4} block />
-        </FormControl>
-        <Stack direction="horizontal" gap="condensed">
-          <Button type="submit" variant="primary" disabled={!name.trim() || saving}>
-            {saving ? 'Saving…' : 'Save profile'}
-          </Button>
-          <Button onClick={onCancel}>Cancel</Button>
-        </Stack>
-      </Stack>
-    </form>
+    <Card
+      name={profile.name}
+      tile={<Icon name="box" />}
+      description={sizeLine(profile)}
+      problem={profile.within_caps ? undefined : "It asks for more than this server allows; workspaces get the server's limits instead."}
+      chips={
+        <>
+          {profile.is_default && <Chip tone="info">Org default</Chip>}
+          {profile.internet ? (
+            <Chip tone="attention">
+              <span aria-label={`${profile.name} grants internet access`}>Internet on</span>
+            </Chip>
+          ) : (
+            <Chip tone="faint">Internal only</Chip>
+          )}
+          {!profile.within_caps && <Chip tone="danger">Over this server&apos;s limits</Chip>}
+        </>
+      }
+      meta={[
+        sleepLine(profile.idle_before_pause_s),
+        appCleanupLine(profile.erase_after_idle_days),
+        packages > 0 ? countOf(packages, 'package') : null,
+        profile.is_default ? null : users.length > 0 ? `Used by ${users.map((u) => u.name).join(', ')}` : 'Not used yet',
+      ]}
+      actions={
+        <>
+          <Button variant="icon" size="sm" label={`Edit ${profile.name}`} icon={<Icon name="pencil" />} onClick={onEdit} />
+          {!profile.is_default && <Button variant="icon" size="sm" label={`Delete ${profile.name}`} icon={<Icon name="trash" />} onClick={onDelete} />}
+        </>
+      }
+    />
   )
 }
 
-function AssignmentTable({
-  label,
-  rows,
+/** One group's or app's profile, saved as it changes; giving internet access asks first and names who gets it. */
+function AssignmentRow({
+  row,
+  kind,
   profiles,
+  fallback,
   onAssign,
 }: {
-  label: string
-  rows: ProducerAssignment[]
+  row: ProducerAssignment
+  kind: 'groups' | 'apps'
   profiles: VmProfile[]
-  onAssign: (id: string, profileId: string | null) => void
+  fallback: VmProfile | undefined
+  onAssign: (profileId: string | null) => Promise<unknown>
 }) {
-  if (rows.length === 0) return <Text size="small">None yet.</Text>
+  const [saved, flash] = useSavedFlash()
+  const [asking, setAsking] = useState<VmProfile | null>(null)
+  const commit = (profileId: string | null) => onAssign(profileId).then(flash, () => undefined)
+  const choose = (profileId: string | null) => {
+    const next = profiles.find((p) => p.id === profileId) ?? fallback
+    const current = profiles.find((p) => p.id === row.vm_profile_id) ?? fallback
+    if (next?.internet && !current?.internet) setAsking(next)
+    else void commit(profileId)
+  }
   return (
-    <Table.Container>
-      <DataTable
-        aria-label={label}
-        data={rows}
-        columns={[
-          { header: 'Name', field: 'name', rowHeader: true },
-          {
-            header: 'VM profile',
-            field: 'vm_profile_id',
-            renderCell: (row) => (
-              <Select
-                aria-label={`VM profile of ${row.name}`}
-                value={row.vm_profile_id ?? ''}
-                onChange={(e) => onAssign(row.id, e.target.value || null)}
-              >
-                <Select.Option value="">Default</Select.Option>
-                {profiles
-                  .filter((p) => !p.is_default)
-                  .map((p) => (
-                    <Select.Option key={p.id} value={p.id}>
-                      {p.name}
-                    </Select.Option>
-                  ))}
-              </Select>
-            ),
-          },
-        ]}
+    <>
+      <SettingRow
+        label={row.name}
+        saved={saved}
+        control={
+          <Select aria-label={`Profile of ${row.name}`} value={row.vm_profile_id ?? ''} onChange={(e) => choose(e.target.value || null)}>
+            <option value="">{fallback ? `Org default (${fallback.name})` : 'Org default'}</option>
+            {profiles
+              .filter((p) => !p.is_default)
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+          </Select>
+        }
       />
-    </Table.Container>
+      {asking && (
+        <ConfirmDialog
+          danger
+          title={`Give ${row.name} internet access?`}
+          confirmLabel="Give internet access"
+          onConfirm={() => {
+            const id = asking.is_default ? null : asking.id
+            setAsking(null)
+            void commit(id)
+          }}
+          onCancel={() => setAsking(null)}
+          consequence={
+            <p>
+              {kind === 'groups' ? `Everyone in ${row.name}` : row.name} gets a cloud workspace on {asking.name}, which can reach the
+              internet, so code it runs may send data out. It applies the next time each workspace starts or wakes.
+            </p>
+          }
+        />
+      )}
+    </>
   )
 }
 
-/**
- * VM profiles: what each producer's microVM gets in the cloud. An org
- * admin defines them and gives one to each group and app; a person gets
- * their group's. A super admin may open any organisation's with `?org=`.
- */
 export function VmProfilesPage() {
   useDocumentTitle('Cloud workspace profiles')
   const queryClient = useQueryClient()
+  const toast = useToast()
   const [params] = useSearchParams()
   const [editing, setEditing] = useState<VmProfile | 'new' | null>(null)
-  const [feedback, setFeedback] = useState<{ variant: 'success' | 'critical'; message: string } | null>(null)
+  const [deleting, setDeleting] = useState<VmProfile | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   const me = useQuery({
     queryKey: ['me'],
@@ -295,11 +177,12 @@ export function VmProfilesPage() {
     queryFn: () => client.get<VmProfilesOverview>(`/portal/orgs/${orgId}/vm-profiles`).then((r) => r.data),
     enabled: !!orgId,
   })
-  const refresh = (message: string) => {
-    queryClient.invalidateQueries({ queryKey: ['vm-profiles', orgId] })
-    setFeedback({ variant: 'success', message })
+  const done = (message: string) => {
+    void queryClient.invalidateQueries({ queryKey: ['vm-profiles', orgId] })
+    setError(null)
+    toast({ title: message })
   }
-  const failed = (error: unknown) => setFeedback({ variant: 'critical', message: refusalOf(error) })
+  const failed = (err: unknown) => setError(refusalOf(err))
 
   const save = useMutation({
     mutationFn: (settings: VmProfileSettings) =>
@@ -308,178 +191,148 @@ export function VmProfilesPage() {
         : client.post(`/portal/orgs/${orgId}/vm-profiles`, settings),
     onSuccess: () => {
       setEditing(null)
-      refresh('Profile saved')
+      done('Profile saved')
     },
-    onError: failed,
   })
   const remove = useMutation({
     mutationFn: (profileId: string) => client.delete(`/portal/orgs/${orgId}/vm-profiles/${profileId}`),
-    onSuccess: () => refresh('Profile deleted; its groups and apps are back on the default'),
-    onError: failed,
+    onSuccess: () => {
+      setDeleting(null)
+      done('Profile deleted; its groups and apps are back on the org default')
+    },
   })
   const assign = useMutation({
     mutationFn: ({ kind, id, profileId }: { kind: 'groups' | 'apps'; id: string; profileId: string | null }) =>
       kind === 'groups'
         ? client.put(`/portal/orgs/${orgId}/groups/${id}/vm-profile`, { profile_id: profileId })
         : client.put(`/portal/orgs/${orgId}/apps/${id}/vm-profile`, { profile_id: profileId }),
-    onSuccess: () => refresh('Assignment saved'),
+    onSuccess: () => {
+      setError(null)
+      void queryClient.invalidateQueries({ queryKey: ['vm-profiles', orgId] })
+    },
     onError: failed,
   })
 
   if (overview.isError) {
     return (
-      <Blankslate>
-        <Blankslate.Heading>Organisation admins only</Blankslate.Heading>
-        <Blankslate.Description>{refusalOf(overview.error, 'This page is not available to you.')}</Blankslate.Description>
-      </Blankslate>
+      <PageShell title="Cloud workspace profiles">
+        <PageEmpty icon="lock" title="Organisation admins only" hint={refusalOf(overview.error, 'This page is not available to you.')} />
+      </PageShell>
     )
   }
 
   const data = overview.data
   const profiles = data?.profiles ?? []
+  const fallback = profiles.find((p) => p.is_default)
 
   return (
-    <PageShell title={"Cloud workspace profiles"} subtitle={"Each person's assistant works in its own isolated cloud workspace. A profile sets its size and whether it can reach the internet."}>
-
-      {feedback && (
-        <Banner
-          variant={feedback.variant}
-          title={feedback.variant === 'success' ? 'Saved' : 'Not changed'}
-          description={feedback.message}
-          onDismiss={() => setFeedback(null)}
-        />
+    <PageShell
+      title="Cloud workspace profiles"
+      subtitle="Each person's assistant works in its own isolated cloud workspace. A profile sets its size and whether it can reach the internet."
+      actions={
+        <Button variant="primary" icon={<Icon name="plus" />} onClick={() => setEditing('new')} disabled={!data}>
+          New profile
+        </Button>
+      }
+    >
+      {error && (
+        <Banner title="Not changed" onDismiss={() => setError(null)}>
+          {error}
+        </Banner>
       )}
+
+      {orgId && <VmProfileRequests orgId={orgId} onDone={done} onFailed={failed} />}
 
       {data && (
-        <Text size="small">
-          Platform limits: at most {data.caps.max_memory_mib} MiB and {data.caps.max_vcpus} vCPUs, idle at most{' '}
-          {data.caps.max_idle_before_pause_s === null ? 'without limit' : `${data.caps.max_idle_before_pause_s} s`}
-          {data.caps.max_erase_after_idle_days != null &&
-            `, an app's VM erased after at most ${data.caps.max_erase_after_idle_days} days unused`}
-          .
-          Awake-time quota:{' '}
-          {data.quota.awake_vm_seconds_per_month === null
-            ? 'unlimited'
-            : `${data.quota.awake_vm_seconds_per_month} VM-seconds a month (not enforced yet)`}
-          .
-        </Text>
+        <>
+          <CardGrid label="Cloud workspace profiles">
+            {profiles.map((p) => (
+              <ProfileCard
+                key={p.id}
+                profile={p}
+                data={data}
+                onEdit={() => {
+                  save.reset()
+                  setEditing(p)
+                }}
+                onDelete={() => {
+                  remove.reset()
+                  setDeleting(p)
+                }}
+              />
+            ))}
+          </CardGrid>
+          <p className="help-line">
+            This server allows up to {gb(data.caps.max_memory_mib)} and {countOf(data.caps.max_vcpus, 'CPU')} per workspace
+            {data.caps.max_idle_before_pause_s !== null && `, asleep after at most ${sleepLine(data.caps.max_idle_before_pause_s).replace('Sleeps after ', '')}`}
+            {data.caps.max_erase_after_idle_days != null && `, and deletes an app's workspace after at most ${data.caps.max_erase_after_idle_days} days unused`}.
+          </p>
+
+          <DetailSection title="Who gets which profile" description="A person gets their group's profile. Changes save at once.">
+            <h3 className="detail-section-title">Groups</h3>
+            {data.groups.length === 0 && <p className="help-line">No groups yet.</p>}
+            {data.groups.map((row) => (
+              <AssignmentRow
+                key={row.id}
+                row={row}
+                kind="groups"
+                profiles={profiles}
+                fallback={fallback}
+                onAssign={(profileId) => assign.mutateAsync({ kind: 'groups', id: row.id, profileId })}
+              />
+            ))}
+            <h3 className="detail-section-title" style={{ marginTop: 'var(--space-8)' }}>
+              Apps
+            </h3>
+            {data.apps.length === 0 && <p className="help-line">No apps yet.</p>}
+            {data.apps.map((row) => (
+              <AssignmentRow
+                key={row.id}
+                row={row}
+                kind="apps"
+                profiles={profiles}
+                fallback={fallback}
+                onAssign={(profileId) => assign.mutateAsync({ kind: 'apps', id: row.id, profileId })}
+              />
+            ))}
+          </DetailSection>
+        </>
       )}
 
-      {orgId && (
-        <VmProfileRequests
-          orgId={orgId}
-          onDone={(message) => refresh(message)}
-          onFailed={failed}
-        />
-      )}
-
-      {editing ? (
-        <ProfileForm
+      {editing && (
+        <ProfileDialog
           key={editing === 'new' ? 'new' : editing.id}
+          title={editing === 'new' ? 'New profile' : `Edit ${editing.name}`}
           initial={editing === 'new' ? BLANK : editing}
-          onSave={(settings) => save.mutate(settings)}
-          onCancel={() => setEditing(null)}
           saving={save.isPending}
+          error={save.isError ? refusalOf(save.error) : null}
           maxIdleDays={data?.caps.max_erase_after_idle_days ?? null}
+          onSave={(settings) => save.mutate(settings)}
+          onClose={() => setEditing(null)}
         />
-      ) : (
-        <Stack direction="horizontal">
-          <Button variant="primary" onClick={() => setEditing('new')} disabled={!data}>
-            New profile
-          </Button>
-        </Stack>
       )}
-
-      <Table.Container>
-        <DataTable
-          aria-label="VM profiles"
-          data={profiles}
-          columns={[
-            {
-              header: 'Profile',
-              field: 'name',
-              rowHeader: true,
-              renderCell: (row) => (
-                <Stack direction="horizontal" gap="condensed" align="center">
-                  <Text weight="semibold">{row.name}</Text>
-                  {row.is_default && <Label>Default</Label>}
-                  {!row.within_caps && <Label variant="attention">Over the platform limits</Label>}
-                </Stack>
-              ),
-            },
-            {
-              header: 'Network',
-              field: 'internet',
-              renderCell: (row) =>
-                row.internet ? (
-                  <Label variant="danger" aria-label={`${row.name} grants internet access`}>
-                    Internet
-                  </Label>
-                ) : (
-                  <Text size="small">Internal only</Text>
-              ),
-            },
-            {
-              header: 'Memory',
-              field: 'memory_mib',
-              renderCell: (row) => `${row.normal_memory_mib} MiB, up to ${row.memory_mib} MiB`,
-            },
-            { header: 'vCPUs', field: 'vcpus' },
-            { header: 'Idle before suspend', field: 'idle_before_pause_s', renderCell: (row) => idleLabel(row.idle_before_pause_s) },
-            {
-              header: "An app's unused VM",
-              field: 'erase_after_idle_days',
-              renderCell: (row) => idleErasureLabel(row.erase_after_idle_days),
-            },
-            {
-              header: 'Packages',
-              field: 'packages',
-              renderCell: (row) =>
-                [...row.packages.apt, ...row.packages.pip, ...row.packages.npm].join(', ') || '—',
-            },
-            {
-              header: '',
-              field: 'id',
-              renderCell: (row) => (
-                <Stack direction="horizontal" gap="condensed">
-                  <Button size="small" onClick={() => setEditing(row)} aria-label={`Edit ${row.name}`}>
-                    Edit
-                  </Button>
-                  {!row.is_default && (
-                    <Button
-                      size="small"
-                      variant="danger"
-                      onClick={() => remove.mutate(row.id)}
-                      aria-label={`Delete ${row.name}`}
-                    >
-                      Delete
-                    </Button>
-                  )}
-                </Stack>
-              ),
-            },
-          ]}
+      {deleting && data && (
+        <ConfirmDialog
+          danger
+          title={`Delete ${deleting.name}?`}
+          confirmLabel="Delete profile"
+          busy={remove.isPending}
+          error={remove.isError ? refusalOf(remove.error) : null}
+          onConfirm={() => remove.mutate(deleting.id)}
+          onCancel={() => setDeleting(null)}
+          consequence={(() => {
+            const users = usersOf(deleting, data)
+            return (
+              <p>
+                {users.length === 0
+                  ? 'Nothing uses it.'
+                  : `${users.map((u) => u.name).join(', ')} ${users.length === 1 ? 'uses' : 'use'} it and will move to the org default${fallback ? ` (${fallback.name})` : ''}.`}{' '}
+                Workspaces change the next time they start or wake.
+              </p>
+            )
+          })()}
         />
-      </Table.Container>
-
-      <Stack gap="normal">
-        <Text weight="semibold">Groups</Text>
-        <AssignmentTable
-          label="Groups' VM profiles"
-          rows={data?.groups ?? []}
-          profiles={profiles}
-          onAssign={(id, profileId) => assign.mutate({ kind: 'groups', id, profileId })}
-        />
-      </Stack>
-      <Stack gap="normal">
-        <Text weight="semibold">Apps</Text>
-        <AssignmentTable
-          label="Apps' VM profiles"
-          rows={data?.apps ?? []}
-          profiles={profiles}
-          onAssign={(id, profileId) => assign.mutate({ kind: 'apps', id, profileId })}
-        />
-      </Stack>
+      )}
     </PageShell>
   )
 }

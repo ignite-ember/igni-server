@@ -1,11 +1,13 @@
 /**
- * VM profiles: the organisation's profiles, defining one, and giving one
- * to a group.
+ * Cloud workspace profiles: the organisation's profiles as cards, defining
+ * one in a dialog (sizes in GB), giving one to a group (saved as it
+ * changes), and approving apps' and extensions' setup requests after a
+ * confirm that says what runs with admin rights.
  */
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { VmProfilesPage } from '../VmProfilesPage'
@@ -18,9 +20,14 @@ describe('VmProfilesPage', () => {
     renderWithProviders(<VmProfilesPage />)
 
     expect((await screen.findAllByText('Browser')).length).toBeGreaterThan(0)
-    expect(screen.getByText('Default', { selector: 'span' })).toBeInTheDocument()
-    expect(screen.getByText('Over the platform limits')).toBeInTheDocument()
-    expect(screen.getByText('never')).toBeInTheDocument()
+    const grid = screen.getByRole('list', { name: 'Cloud workspace profiles' })
+    expect(within(grid).getByText('Org default')).toBeInTheDocument()
+    expect(within(grid).getByText("Over this server's limits")).toBeInTheDocument()
+    expect(within(grid).getByText(/asks for more than this server allows/)).toBeInTheDocument()
+    expect(within(grid).getByText('Never sleeps')).toBeInTheDocument()
+    // Sizes in GB, never MiB.
+    expect(grid).not.toHaveTextContent('MiB')
+    expect(grid).toHaveTextContent(/GB, grows to \d+(\.\d)? GB · \d CPU/)
   })
 
   test('defines a profile with its packages', async () => {
@@ -60,10 +67,10 @@ describe('VmProfilesPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'New profile' }))
     await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), 'Researcher')
     expect(screen.getByRole('checkbox', { name: 'Internet access' })).not.toBeChecked()
-    expect(screen.getByText(/Security-relevant/)).toBeInTheDocument()
-    expect(screen.queryByText('This profile grants internet access')).not.toBeInTheDocument()
+    expect(screen.getByText(/may send data out/)).toBeInTheDocument()
+    expect(screen.queryByText(/This profile grants internet access/)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('checkbox', { name: 'Internet access' }))
-    expect(screen.getByText('This profile grants internet access')).toBeInTheDocument()
+    expect(screen.getByText(/This profile grants internet access/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
 
     await expect.poll(() => sent?.name).toBe('Researcher')
@@ -79,7 +86,7 @@ describe('VmProfilesPage', () => {
 
     renderWithProviders(<VmProfilesPage />)
 
-    expect(await screen.findByLabelText('Browser grants internet access')).toHaveTextContent('Internet')
+    expect(await screen.findByLabelText('Browser grants internet access')).toHaveTextContent('Internet on')
     expect(screen.getByText('Internal only')).toBeInTheDocument()
   })
 
@@ -98,8 +105,8 @@ describe('VmProfilesPage', () => {
 
     renderWithProviders(<VmProfilesPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Browser' }))
-    expect(screen.getByRole('spinbutton', { name: /^Volume/ })).toHaveValue(20)
-    const largest = screen.getByRole('spinbutton', { name: /Largest volume/ })
+    expect(screen.getByRole('spinbutton', { name: /^Disk/ })).toHaveValue(20)
+    const largest = screen.getByRole('spinbutton', { name: /Largest disk/ })
     expect(largest).toHaveValue(80)
     await userEvent.clear(largest)
     await userEvent.type(largest, '100')
@@ -142,7 +149,7 @@ describe('VmProfilesPage', () => {
     renderWithProviders(<VmProfilesPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'New profile' }))
     await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), 'Builder')
-    await userEvent.type(screen.getByRole('spinbutton', { name: /Expected memory/ }), '1536')
+    await userEvent.type(screen.getByRole('spinbutton', { name: /Expected memory/ }), '1.5')
     await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
 
     await expect.poll(() => sent?.name).toBe('Builder')
@@ -154,8 +161,8 @@ describe('VmProfilesPage', () => {
 
     renderWithProviders(<VmProfilesPage />)
 
-    expect(await screen.findByText('Erased after 30 days unused')).toBeInTheDocument()
-    expect(screen.getByText('Kept')).toBeInTheDocument()
+    expect(await screen.findByText("An app's workspace is deleted after 30 days unused")).toBeInTheDocument()
+    expect(screen.getByText("An app's unused workspace is kept")).toBeInTheDocument()
   })
 
   test('erases an app\'s VM after days unused, explaining it is for apps only', async () => {
@@ -170,8 +177,8 @@ describe('VmProfilesPage', () => {
 
     renderWithProviders(<VmProfilesPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'New profile' }))
-    expect(screen.getByText(/Apps and their spaces only/)).toBeInTheDocument()
-    expect(screen.getByText(/never erased this way while they are a member/)).toBeInTheDocument()
+    expect(screen.getByText(/Apps only/)).toBeInTheDocument()
+    expect(screen.getByText(/never deleted this way while they are a member/)).toBeInTheDocument()
     await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), 'Quarterly')
     await userEvent.type(screen.getByRole('spinbutton', { name: /days unused/ }), '30')
     await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
@@ -197,7 +204,7 @@ describe('VmProfilesPage', () => {
 
     renderWithProviders(<VmProfilesPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'New profile' }))
-    expect(screen.getByText(/This platform requires at most 90 days/)).toBeInTheDocument()
+    expect(screen.getByText(/This server requires at most 90 days/)).toBeInTheDocument()
     await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), 'Forever')
     await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
 
@@ -217,9 +224,9 @@ describe('VmProfilesPage', () => {
     )
 
     renderWithProviders(<VmProfilesPage />)
-    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'VM profile of Legal' }), 'p-browser')
-
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Profile of Legal' }), 'p-browser')
     await expect.poll(() => assigned).toEqual({ profile_id: 'p-browser' })
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
   })
 
   test("shows the server's refusal for somebody who is not an admin", async () => {
@@ -246,7 +253,7 @@ describe('VmProfilesPage', () => {
       renderWithProviders(<VmProfilesPage />)
 
       expect(await screen.findByText('App Review bot')).toBeInTheDocument()
-      expect(screen.getByText('Pending')).toBeInTheDocument()
+      expect(screen.getByText('Waiting for you')).toBeInTheDocument()
       expect(screen.getByText(/@playwright\/mcp@0.0.84/)).toBeInTheDocument()
       expect(screen.getByLabelText('Setup script of App Review bot')).toHaveTextContent(
         'ln -sf /opt/chromium/chrome-linux/chrome /opt/google/chrome/chrome',
@@ -267,7 +274,11 @@ describe('VmProfilesPage', () => {
 
       renderWithProviders(<VmProfilesPage />)
       await userEvent.click(await screen.findByRole('button', { name: 'Approve App Review bot' }))
-
+      // It asks first, and says what runs with admin rights.
+      const dialog = await screen.findByRole('alertdialog')
+      expect(dialog).toHaveTextContent("Review bot's cloud workspace gets this profile, and its setup script runs with admin (root) rights")
+      expect(sent).toBeNull()
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Approve' }))
       await expect.poll(() => sent).toEqual({ version: 'v-browser-1' })
       expect(await screen.findByText('Approved: Review bot has its profile')).toBeInTheDocument()
     })
@@ -291,7 +302,7 @@ describe('VmProfilesPage', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Reject App Review bot' }))
 
       await expect.poll(() => sent).toEqual({ reason: 'Use the shared browser profile' })
-      expect(await screen.findByText(/the VM keeps the profile it has/)).toBeInTheDocument()
+      expect(await screen.findByText(/the workspace keeps the profile it has/)).toBeInTheDocument()
     })
 
     test("shows the server's refusal when the request changed since it was read", async () => {
@@ -308,7 +319,7 @@ describe('VmProfilesPage', () => {
 
       renderWithProviders(<VmProfilesPage />)
       await userEvent.click(await screen.findByRole('button', { name: 'Approve App Review bot' }))
-
+      await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Approve' }))
       expect(await screen.findByText(/has changed since it was read/)).toBeInTheDocument()
     })
 
@@ -326,14 +337,16 @@ describe('VmProfilesPage', () => {
       renderWithProviders(<VmProfilesPage />)
 
       const asking = await screen.findByRole('region', { name: 'Request of App Web researcher' })
-      expect(asking).toHaveTextContent('Internet access')
-      expect(asking).toHaveTextContent(/approving lets its VM reach the internet/)
+      expect(within(asking).getByText('Internet', { selector: '.hero-chip' })).toBeInTheDocument()
+      expect(asking).toHaveTextContent(/its workspace could reach the internet/)
       const internal = screen.getByRole('region', { name: 'Request of App Review bot' })
-      expect(internal).toHaveTextContent('Internal network only.')
+      expect(internal).toHaveTextContent('No, internal only.')
       expect(screen.getByRole('button', { name: 'Approve App Review bot' })).toHaveTextContent(/^Approve$/)
 
       await userEvent.click(screen.getByRole('button', { name: 'Approve App Web researcher, with internet access' }))
-
+      const dialog = await screen.findByRole('alertdialog', { name: 'Give App Web researcher internet access?' })
+      expect(dialog).toHaveTextContent('may then reach the internet and send data out')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Approve' }))
       await expect.poll(() => sent).toEqual({ version: 'v-web-1' })
     })
 
@@ -347,7 +360,7 @@ describe('VmProfilesPage', () => {
 
       expect(await screen.findByText('Extension Browser tools')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Approve Extension Browser tools' })).toBeDisabled()
-      expect(screen.getByText('No setup script.')).toBeInTheDocument()
+      expect(screen.getByText(/more than this server allows, so it cannot be approved/)).toBeInTheDocument()
     })
 
     test('says when nobody has asked', async () => {
@@ -357,5 +370,66 @@ describe('VmProfilesPage', () => {
 
       expect(await screen.findByText('No app or extension has asked for anything.')).toBeInTheDocument()
     })
+  })
+
+  test('giving a group a profile with internet asks first and names who gets it', async () => {
+    let assigned: unknown = null
+    server.use(
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () =>
+        HttpResponse.json({ ...OVERVIEW, profiles: [OVERVIEW.profiles[0], { ...BROWSER, internet: true }] }),
+      ),
+      http.put('/v1/portal/orgs/demo-org-001/groups/g-legal/vm-profile', async ({ request }) => {
+        assigned = await request.json()
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    renderWithProviders(<VmProfilesPage />)
+
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Profile of Legal' }), 'p-browser')
+    const dialog = await screen.findByRole('alertdialog', { name: 'Give Legal internet access?' })
+    expect(dialog).toHaveTextContent('Everyone in Legal gets a cloud workspace on Browser')
+    expect(assigned).toBeNull()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Give internet access' }))
+    await expect.poll(() => assigned).toEqual({ profile_id: 'p-browser' })
+  })
+
+  test('deleting a profile asks first and names who moves to the org default', async () => {
+    let deleted = false
+    server.use(
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () =>
+        HttpResponse.json({ ...OVERVIEW, groups: OVERVIEW.groups.map((g) => ({ ...g, vm_profile_id: 'p-browser' })) }),
+      ),
+      http.delete('/v1/portal/orgs/demo-org-001/vm-profiles/p-browser', () => {
+        deleted = true
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    renderWithProviders(<VmProfilesPage />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Browser' }))
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent('Legal uses it and will move to the org default (Standard).')
+    expect(deleted).toBe(false)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete profile' }))
+    await expect.poll(() => deleted).toBe(true)
+    // The org default cannot be deleted.
+    expect(screen.queryByRole('button', { name: 'Delete Standard' })).not.toBeInTheDocument()
+  })
+
+  test('Save says what is missing instead of sending a nameless profile', async () => {
+    let sent = false
+    server.use(
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(OVERVIEW)),
+      http.post('/v1/portal/orgs/demo-org-001/vm-profiles', () => {
+        sent = true
+        return HttpResponse.json(BROWSER)
+      }),
+    )
+    renderWithProviders(<VmProfilesPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'New profile' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+
+    expect(screen.getByText(/Give it a name/)).toBeInTheDocument()
+    expect(sent).toBe(false)
   })
 })
