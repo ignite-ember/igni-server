@@ -2003,9 +2003,6 @@ button.tab[aria-pressed="true"] .count-pill {
   box-shadow: 0 0 0 2px var(--bg, #262624);
 }
 
-  box-shadow: 0 0 0 2px var(--bg-surface, #30302e);
-}
-
 .ncard-open {
   min-width: 0;
   display: flex;

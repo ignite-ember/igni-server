@@ -56,7 +56,7 @@ const CEILINGS: Record<string, number> = {
   // and knob, avatar, glyph and card tiles, the 250px shelf card, the
   // feed badge and header search, dialog padding, menu and card
   // widths, a few 1px hairlines and the scrim.
-  'ui/kit.css': 90,
+  'ui/kit.css': 89,
   'auth/CLIAuthPage.css': 42,
   'pages/GroupsPage.css': 17,
   // Component widths and fixed heights, kept deliberately: Primer
