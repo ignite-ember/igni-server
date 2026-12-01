@@ -12,7 +12,6 @@ import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { SuperAdmin, UserMe } from '../types'
-import { Avatar } from '../ui/Avatar'
 import { Banner } from '../ui/Banner'
 import { Button } from '../ui/Button'
 import { Chip } from '../ui/Chip'
@@ -23,7 +22,9 @@ import { Icon } from '../ui/Icon'
 import { TextInput } from '../ui/inputs'
 import { PageEmpty } from '../ui/PageEmpty'
 import { PageShell } from '../ui/PageShell'
-import { Table, type Column } from '../ui/Table'
+import { Card } from '../ui/Card'
+import { Panel } from '../ui/Panel'
+import { countOf } from '../utils/plural'
 import { useToast } from '../ui/useToast'
 
 function nameOf(admin: SuperAdmin): string {
@@ -89,41 +90,25 @@ export function SuperAdminsPage() {
   const list = admins.data ?? []
   const onlyOne = list.length === 1
 
-  const columns: Column<SuperAdmin>[] = [
-    {
-      key: 'who',
-      header: 'Person',
-      render: (a) => (
-        <span className="person-cell">
-          <Avatar name={nameOf(a)} size="sm" />
-          <span>
-            <span className="cell-truncate">
-              {nameOf(a)} {a.user_id === me.data?.user_id && <Chip>You</Chip>}
-            </span>
-            {a.full_name && a.email && <span className="cell-sub">{a.email}</span>}
-          </span>
-        </span>
-      ),
-    },
-    {
-      key: 'actions',
-      header: <span className="ui-visually-hidden">Actions</span>,
-      width: '110px',
-      actions: true,
-      render: (a) => (
+  const adminCard = (a: SuperAdmin) => (
+    <Card
+      key={a.user_id}
+      name={nameOf(a)}
+      description={a.full_name && a.email ? a.email : 'Super admin'}
+      chips={a.user_id === me.data?.user_id && <Chip>You</Chip>}
+      actions={
         <Button
+          variant="icon"
           size="sm"
-          variant="danger"
-          aria-label={`Remove ${a.email ?? a.user_id} as super admin`}
+          label={`Remove ${a.email ?? a.user_id} as super admin`}
           title={onlyOne ? "The last super admin can't be removed" : undefined}
           disabled={onlyOne}
+          icon={<Icon name="trash" />}
           onClick={() => setRemoving(a)}
-        >
-          Remove
-        </Button>
-      ),
-    },
-  ]
+        />
+      }
+    />
+  )
 
   return (
     <PageShell
@@ -143,7 +128,11 @@ export function SuperAdminsPage() {
       )}
       {admins.isError && <Banner title="Could not load super admins">{refusalOf(admins.error)}</Banner>}
 
-      {list.length > 0 && <Table label="People who manage this server" columns={columns} rows={list} rowKey={(a) => a.user_id} />}
+      {list.length > 0 && (
+        <Panel title="People who manage this server" count={countOf(list.length, 'person', 'people')}>
+          {list.map(adminCard)}
+        </Panel>
+      )}
       {admins.data && list.length === 0 && (
         <PageEmpty
           title="Nobody is listed"
