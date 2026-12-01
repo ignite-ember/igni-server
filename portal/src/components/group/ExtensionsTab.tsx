@@ -29,7 +29,6 @@ function ExtensionCard({ groupId, extension }: { groupId: string; extension: Gro
   })
   return (
     <Card
-      variant="catalog"
       name={extension.name}
       tile={<Icon name="puzzle" />}
       description={extension.description || undefined}

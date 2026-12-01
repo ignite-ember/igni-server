@@ -1,5 +1,5 @@
-import { Banner, Stack } from '../../ui/legacy'
 import { useLicenceNotice } from '../../hooks/useLicenceNotice'
+import { Banner } from '../../ui/Banner'
 
 /**
  * The paid modules' licence, when something needs doing: expiring, lapsed
@@ -17,17 +17,17 @@ export function LicenceBanner() {
   const clock = notice.data?.clock
   if (warnings.length === 0 && !clock) return null
   return (
-    <Stack gap="condensed" className="licence-banner">
-      {clock && <Banner key="clock" variant="warning" title="Licence clock" hideTitle description={clock} />}
+    <div className="shell-banners licence-banner">
+      {clock && (
+        <Banner key="clock" tone="live">
+          {clock}
+        </Banner>
+      )}
       {warnings.map((warning) => (
-        <Banner
-          key={warning.module}
-          variant={warning.state === 'grace' || warning.state === 'valid' ? 'warning' : 'critical'}
-          title="Licence"
-          hideTitle
-          description={warning.message}
-        />
+        <Banner key={warning.module} tone={warning.state === 'grace' || warning.state === 'valid' ? 'live' : 'error'}>
+          {warning.message}
+        </Banner>
       ))}
-    </Stack>
+    </div>
   )
 }

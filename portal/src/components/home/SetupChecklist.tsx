@@ -26,29 +26,31 @@ function StepCard({ item }: { item: ChecklistItem }) {
     </>
   )
   return (
-    <article className="card card--shelf" role="listitem" aria-label={item.title} data-done={item.done ?? undefined}>
+    <article className="card" role="listitem" aria-label={item.title} data-done={item.done ?? undefined}>
       <span className="card-tile-wrap">
         <span className="card-tile" aria-hidden="true">
           <Icon name={item.done ? 'check' : item.icon} />
         </span>
       </span>
-      <div className="card-name-row">
-        {item.href ? (
-          <a className="card-name card-link" href={item.href} target="_blank" rel="noopener noreferrer">
-            {name}
-          </a>
-        ) : (
-          <Link className="card-name card-link" to={item.to ?? '/'}>
-            {name}
-          </Link>
-        )}
-        <span className="card-actions" aria-hidden="true">
-          <Icon name={item.href ? 'external' : 'chevronRight'} className="faint" />
-        </span>
-      </div>
-      <p className="card-desc">{item.hint}</p>
-      <div className="chip-row">
-        {item.done === null ? <Chip>Each person</Chip> : item.done ? <Chip tone="faint">Done</Chip> : <Chip tone="live">To do</Chip>}
+      <div className="card-body">
+        <div className="card-name-row">
+          {item.href ? (
+            <a className="card-name card-link" href={item.href} target="_blank" rel="noopener noreferrer">
+              {name}
+            </a>
+          ) : (
+            <Link className="card-name card-link" to={item.to ?? '/'}>
+              {name}
+            </Link>
+          )}
+          <span className="card-actions" aria-hidden="true">
+            <Icon name={item.href ? 'external' : 'chevronRight'} className="faint" />
+          </span>
+        </div>
+        <p className="card-desc">{item.hint}</p>
+        <div className="chip-row">
+          {item.done === null ? <Chip>Each person</Chip> : item.done ? <Chip tone="faint">Done</Chip> : <Chip tone="live">To do</Chip>}
+        </div>
       </div>
     </article>
   )

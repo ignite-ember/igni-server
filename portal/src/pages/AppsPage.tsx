@@ -169,7 +169,6 @@ export function AppsPage() {
         <CardGrid label="Apps">
           {shown.map((app) => (
             <Card
-              variant="catalog"
               key={app.app_id}
               name={app.name}
               to={`/apps/${app.app_id}`}

@@ -75,7 +75,6 @@ function InstalledCard({
   const name = registration.name
   return (
     <Card
-      variant="catalog"
       name={name}
       to={`/services/${encodeURIComponent(registration.client_id)}`}
       tile={<Icon name="puzzle" />}
@@ -142,7 +141,6 @@ function AvailableCard({ status }: { status: LicenceModuleStatus }) {
   const name = MODULE_NAMES[status.module]
   return (
     <Card
-      variant="catalog"
       name={name}
       tile={<Icon name="puzzle" />}
       description={MODULE_DESCRIPTIONS[status.module] ?? undefined}

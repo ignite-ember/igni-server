@@ -1,6 +1,6 @@
 /**
- * The app's card: a monogram or icon tile, the name with small icon
- * actions beside it, one plain line of what it is, chips, a quiet meta
+ * The app's card (its MCP and plugin cards): a monogram or icon tile
+ * beside the name, small icon actions at the top right, one plain line of what it is, chips, a quiet meta
  * line. The name is the link when the card opens something.
  */
 
@@ -23,14 +23,13 @@ interface CardProps {
   to?: string
   /** A failure's reason, said on the card. */
   problem?: ReactNode
-  variant?: 'shelf' | 'catalog'
   /** A pip on the tile's corner (a person's rank). */
   badge?: ReactNode
   /** A dashed, faded tile: someone who has not joined yet. */
   tileDashed?: boolean
 }
 
-export function Card({ name, tile, description, chips, meta, actions, to, problem, variant = 'shelf', badge, tileDashed = false }: CardProps) {
+export function Card({ name, tile, description, chips, meta, actions, to, problem, badge, tileDashed = false }: CardProps) {
   const title = to ? (
     <Link to={to} className="card-name card-link">
       {name}
@@ -66,18 +65,9 @@ export function Card({ name, tile, description, chips, meta, actions, to, proble
     </>
   )
   return (
-    <article className={variant === 'shelf' ? 'card card--shelf' : 'card card--catalog'} role="listitem" aria-label={name}>
-      {variant === 'shelf' ? (
-        <>
-          {tileNode}
-          {body}
-        </>
-      ) : (
-        <>
-          {tileNode}
-          <div className="card-body">{body}</div>
-        </>
-      )}
+    <article className="card" role="listitem" aria-label={name}>
+      {tileNode}
+      <div className="card-body">{body}</div>
     </article>
   )
 }
