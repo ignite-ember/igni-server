@@ -727,20 +727,44 @@ Branch `redesign/portal-claude-ui`. The checks below were read from the server c
 - **Classes in `ui/kit.css`** that ui-css lacks: the app's page kit (`.button--*`, whose primary is the inverse of the page, where ui-css's `.btn-primary` is the extension gradient; `.page-*`, `.detail-section*`, `.page-empty*`, `.tab`, `.hero-chip`, `.count-pill`), the page model (`.panel-group*`, `.panel-shelf`, `.panel-grid`, `.card*`, `.header-tabs`, `.page-search*`, `.ncard*` feed rows, `.setting-row*`), and `.rank-pip`, `.rank-chip`, `.checklist*`, `.tiles`, `.scope-strip`, `.radio-card*`, `.segmented`, `.drop-zone`, `.code-block`, `.callout`, `.auth-*`, `.sidebar*`.
 - `--inset-top` stays at ui-css's own standalone fallback (0px).
 
+## Final structure (owner-approved consolidation, 2026-12-01)
+
+This supersedes the navigation table in Part 1 §3.1. One kind of thing per page; any split is header tabs kept in `?tab=`; every page has one `h1` equal to its nav label.
+
+| Nav (org) | Route | Tabs (`?tab=`) | Who |
+|---|---|---|---|
+| Home | `/dashboard` | — | everyone |
+| Team | `/team` | all / admins / members / password / invited / deactivated | everyone (actions admin) |
+| Groups | `/groups` | yours / builtin / **limits** (Agent limits, admin) | everyone |
+| Models | `/models` | — | everyone |
+| Apps | `/apps` | — | org admin |
+| Cloud workspaces | `/cloud-workspaces` | profiles (admin) / commands / access | everyone (members: commands, access) |
+| Activity & compliance | `/compliance` | activity / access / data-requests / retention | org admin |
+
+| Nav (Server · all organisations) | Route | Tabs |
+|---|---|---|
+| Organisations | `/organisations` | — |
+| Super admins | `/super-admins` | — |
+| Extensions | `/services` | installed / available / **licence** |
+| Models & limits | `/inference` | connections / limits |
+
+Your account (`/settings`, account menu) has tabs account / keys (API keys) / everyone (Everyone's keys, admin).
+
+**Agent limits** went to Groups: `org_run_quotas` is one row per organisation and reaches igni in each member's group pack (`RunLimitsEntry`), for local and cloud sessions alike, so Cloud workspaces would have implied it only limits the cloud.
+
+**Old addresses** redirect (`components/layout/MovedTo.tsx`, keeping the query and hash): `/vm-profiles` → `/cloud-workspaces?tab=profiles`, `/vm-commands` → `?tab=commands`, `/vm-credentials` → `?tab=access`, `/agent-limits` and `/run-limits` → `/groups?tab=limits`, `/api-keys` → `/settings?tab=keys`, `/erasures` → `/compliance?tab=retention`, `/licence` → `/services?tab=licence`, `/cloud-limits` → `/inference?tab=limits`.
+
+### What the final round did
+
+- The consolidation above; tab pages are thin parents (`CloudWorkspacesPage`, `ModelsAndLimitsPage`, `SettingsPage`, `GroupsPage`, `ServicesPage`) that hand a `PageFrame` (title + header tabs) to the tab's own page.
+- The app's actual components: the sidebar foot is the app's AccountChip and `.dropdown.account-menu` (Signed in as, Appearance with the cycling theme toggle, then Your account, help links, Delete account, Sign out as a secondary button); no igni mark in the sidebar (only the favicon and the signed-out pages); text inputs are the app's `.panel-input` exactly; menus tick the chosen row at the far end with small-capital section labels.
+- Consistency: one title-row height on every page; the server scope line sits in the floating header row so titles do not move; every page has a one-line subtitle; form pages keep the column's left edge; one card layout (tile beside the name) everywhere including Home's steps and Welcome; every empty state has a glyph; no link-blue chips; plain words (Server default, steps, Password, Admin / Member).
+- `ui/legacy.tsx`, `ui/legacyIcons.tsx`, their CSS, `StatCard` and the `react-is` dependency are gone.
+- Checked by eye from screenshots of every route and tab, light and dark, at 1440×900.
+
 ## Still to do on this branch
 
-- [ ] **Remove Primer.** `ui/primer-bridge.css`, Primer's `ThemeProvider` (`ui/PortalThemeProvider.tsx`) and the Primer CSS imports in `main.tsx` stay until the last import is gone. These 75 files under `portal/src` still import `@primer/react`, `@primer/octicons-react` or `styled-components`:
-  - auth: `AuthorizePage`, `CLIAuthPage`, `ChoosePasswordPage` (its fields), `PasswordResetPage`, `SignInCodeRequestForm`, `SignInCodeVerifyForm`, `SignUpDetailsForm`, `SignUpPage` (its fields); tests `CLIAuthPage.hooks`, `LoginPage.exchange`, `LoginPage.providers`
-  - components: `AgentModelField`, `ContentEditor`, `HeldUpdatePanel`, `StatCard`, `VmProfileRequests`; `app/*` (6); `entry/*` (4); `group/*` (8: AddMemberMenu, CopyGroupDialog, EntriesTab, ExtensionsTab, GroupMode, GroupModel, MembersTab, SettingsTab); `inference/*` (15); `layout/DeploymentBanner`, `LicenceBanner`, `NoOrganisation`; `team/RemoveMemberDialog`, `ResetPasswordDialog`, `RevokeSessionsDialog`, `TemporaryPasswordNotice`, `UnsentInvite`, `roles.ts`
-  - `hooks/useServiceDecision`, `lib/entryKinds`, `main.tsx`, `test/setup.tsx`, `ui/PortalThemeProvider`, `pages/__tests__/CompliancePage.test`
-  - pages: `AppDetailPage`, `AppsPage`, `EditEntryPage`, `EditGroupPage`, `EditNodePage`, `InferencePage`, `LicencePage`, `NewEntryPage`, `ServiceDetailPage`, `ServicesPage`, `VmCommandsPage`, `VmProfilesPage`
-- [ ] **The app's page model, still to apply** (the owner's direction of 2026-12-01: cards, panels only for groups of different things, header tabs with counts, a feed for activity, setting rows):
-  - Model connections as cards with a connected/failed chip and the reason on the card.
-  - Extensions and Licence as a catalog with Installed / Available header tabs and the licence state as a chip.
-  - Apps and Cloud workspace profiles as card grids.
-  - Run commands, and the group page's tabs laid out like the app's detail pages.
-  - Your account as setting rows, and Home's checklist in the card language.
-  - The rank insignia on the group People tab.
-- **Rule (owner, 2026-12-01):** on a page that lists one kind of thing, any split (by origin, owner, state) is header tabs with counts, kept in `?tab=`; panels only for genuinely different things side by side.
-- [ ] **Done in the new model:** Team (header tabs with counts in `?tab=`, rank insignia), Groups (Your groups / Built in tabs), API keys, Organisations, Super admins, Background access, Compliance (activity feed, retention with holds), Agent limits, Server limits.
 - [ ] **Visual baselines** (`tests/e2e/visual.spec.ts-snapshots`) need regenerating in the Linux Playwright container; every page changed. The e2e specs' selectors were updated by hand and have not been run.
+- [ ] The account menu leaves out the app's brand row (mark, wordmark, version) because the owner asked for no igni mark outside the favicon and signed-out pages; confirm with the owner.
+- [ ] Server-sent problem text still says "node" ("The node rejected our credentials"); the wording lives in the server, not the portal.
+- [ ] The CLI sign-in organisation picker (`auth/CLIAuthPage.tsx`) still uses the older `entity-card` row.
