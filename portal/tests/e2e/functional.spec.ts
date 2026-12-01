@@ -169,15 +169,22 @@ test.describe('settings', () => {
     const original = (await field.inputValue()).replace(new RegExp(`( ${MARK})+$`), '').trim()
     const changed = `${original} ${MARK}`
 
+    // The name saves itself on Enter (or on leaving the field); there is no Save button.
     await field.fill(changed)
-    await clickAndAwait(page, page.getByRole('button', { name: /Save changes/i }), 'PATCH', /\/v1\/portal\/me$/)
+    await Promise.all([
+      page.waitForResponse((r) => r.request().method() === 'PATCH' && /\/v1\/portal\/me$/.test(r.url())),
+      field.press('Enter'),
+    ])
 
     await page.reload()
     await expect(page.getByLabel(/Full name/i).first()).toHaveValue(changed, { timeout: 10_000 })
 
     // Put it back.
     await page.getByLabel(/Full name/i).first().fill(original)
-    await clickAndAwait(page, page.getByRole('button', { name: /Save changes/i }), 'PATCH', /\/v1\/portal\/me$/)
+    await Promise.all([
+      page.waitForResponse((r) => r.request().method() === 'PATCH' && /\/v1\/portal\/me$/.test(r.url())),
+      page.getByLabel(/Full name/i).first().press('Enter'),
+    ])
     await page.reload()
     // Asserted, not assumed: an unverified cleanup is how the leak
     // above survived several runs unnoticed.
