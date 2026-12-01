@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { auditAction, auditObject, auditSentence, namesFrom, RESULT_WORD } from '../auditSentence'
+import { auditAction, auditObject, auditSentence, groupNamesFrom, namesFrom, RESULT_WORD } from '../auditSentence'
 
 describe('audit sentences', () => {
   test('a known route reads as a phrase, whatever its version prefix', () => {
@@ -52,6 +52,54 @@ describe('audit sentences', () => {
     expect(auditObject({ detail: { subject: 'Bot' } })).toEqual({ thing: 'Bot' })
     expect(auditObject({ detail: { app: '  ' }, target_id: 'x' })).toBeNull()
     expect(auditObject({ detail: null, target_id: null })).toBeNull()
+  })
+
+  describe('the person acted on, as the server records them', () => {
+    // The team list as the portal reads it: an invited member is in it, with status invited and no name yet.
+    const names = namesFrom([
+      { user_id: 'u1', full_name: 'Alex Chen', email: 'alex@x.io' },
+      { user_id: 'u2', full_name: 'Bob Stone', email: 'bob@x.io' },
+      { user_id: 'u7', full_name: null, email: 'new.hire@x.io' },
+    ])
+    const groups = groupNamesFrom([
+      { id: 'g1', name: 'Design' },
+      { id: 'g0', name: 'Default' },
+    ])
+    const by = { actor_email: 'alex@x.io', actor_user_id: 'u1' }
+
+    test('an invitation names the invitee, by their address until they have a name', () => {
+      const ev = { ...by, method: 'POST', route: '/v1/portal/team/invite', target_id: 'u7', detail: { person: 'u7', role: 'member' } }
+      expect(auditSentence(ev, names)).toBe('Alex Chen invited new.hire@x.io')
+      // The detail's person is enough on its own.
+      expect(auditSentence({ ...ev, target_id: null }, names)).toBe('Alex Chen invited new.hire@x.io')
+      // Somebody the page does not know stays "someone", never an id.
+      expect(auditSentence({ ...ev, target_id: 'u9', detail: { person: 'u9', role: 'member' } }, names)).toBe('Alex Chen invited someone')
+    })
+
+    test('a move into a group names the person moved and the group', () => {
+      const ev = { ...by, method: 'POST', route: '/v1/portal/groups/{group_id}/members', target_id: 'u2', detail: { person: 'u2', group_id: 'g1' } }
+      expect(auditSentence(ev, names, groups)).toBe('Alex Chen moved Bob Stone into “Design”')
+      // Without the groups, or with a group the page does not know, the group stays unnamed.
+      expect(auditSentence(ev, names)).toBe('Alex Chen moved Bob Stone into a group')
+      expect(auditSentence({ ...ev, detail: { person: 'u2', group_id: 'g9' } }, names, groups)).toBe('Alex Chen moved Bob Stone into a group')
+    })
+
+    test('taking someone out of a group names them and the group', () => {
+      const ev = { ...by, method: 'DELETE', route: '/v1/portal/groups/{group_id}/members/{user_id}', target_id: 'u2', detail: { person: 'u2', group_id: 'g1' } }
+      expect(auditSentence(ev, names, groups)).toBe('Alex Chen took Bob Stone out of “Design”')
+      expect(auditSentence({ ...ev, target_id: null, detail: { person: 'u2', group_id: 'g1' } }, names, groups)).toBe('Alex Chen took Bob Stone out of “Design”')
+    })
+
+    test('making someone a super admin names them', () => {
+      const ev = { ...by, method: 'POST', route: '/v1/portal/super-admins', target_id: 'u2' }
+      expect(auditSentence(ev, names)).toBe('Alex Chen made Bob Stone a super admin')
+      expect(auditSentence({ ...ev, target_id: null })).toBe('alex@x.io made someone a super admin')
+    })
+
+    test('a group id elsewhere only names a group where the sentence says "a group"', () => {
+      const ev = { ...by, method: 'POST', route: '/v1/portal/api-keys', detail: { group_id: 'g1' } }
+      expect(auditSentence(ev, names, groups)).toBe('Alex Chen created an API key')
+    })
   })
 
   test('results read Allowed, Refused, Failed', () => {

@@ -291,6 +291,28 @@ describe('the audit trail', () => {
     const withCursor = get.mock.calls.filter(([url]) => String(url).includes('before='))
     expect(withCursor).toHaveLength(0)
   })
+
+  it('names the person moved and the group, from the team and groups it reads', async () => {
+    vi.spyOn(client, 'get').mockImplementation(async (url: string) => {
+      if (url === '/portal/team') return { data: { members: [{ user_id: 'u1', full_name: 'Alex', email: 'a@x.io' }, { user_id: 'u2', full_name: null, email: 'new@x.io', status: 'invited' }], total: 2 } } as never
+      if (url === '/portal/groups') return { data: { groups: [{ id: 'g1', name: 'Design' }], total: 1 } } as never
+      const event = { occurred_at: '2026-09-01T10:00:00Z', actor_email: 'a@x.io', actor_user_id: 'u1', target_type: 'user', target_id: 'u2', status_code: 200, outcome: 'success', client_host: null }
+      return {
+        data: {
+          events: [
+            { ...event, id: 'e1', method: 'POST', route: '/v1/portal/groups/{group_id}/members', detail: { person: 'u2', group_id: 'g1' } },
+            { ...event, id: 'e2', method: 'POST', route: '/v1/portal/team/invite', detail: { person: 'u2', role: 'member' } },
+          ],
+          next_before: null,
+        },
+      } as never
+    })
+
+    renderAt('#audit')
+
+    expect(await screen.findByText('Alex moved new@x.io into “Design”')).toBeTruthy()
+    expect(screen.getByText('Alex invited new@x.io')).toBeTruthy()
+  })
 })
 
 describe('erasure', () => {

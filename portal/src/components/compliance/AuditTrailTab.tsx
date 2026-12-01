@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
-import type { AuditEventPage, AuditOutcome, TeamMemberList } from '../../types'
+import type { AuditEventPage, AuditOutcome, OrgGroupList, TeamMemberList } from '../../types'
 import { Banner } from '../../ui/Banner'
 import { Button } from '../../ui/Button'
 import { formatExact } from '../../ui/dates'
@@ -14,7 +14,7 @@ import { PageEmpty } from '../../ui/PageEmpty'
 import { PageLoading } from '../../ui/PageShell'
 import { Feed, type FeedItem } from '../../ui/Feed'
 import { auditFeedItem } from './auditFeed'
-import { namesFrom } from './auditSentence'
+import { groupNamesFrom, namesFrom } from './auditSentence'
 
 
 /** Every change an admin made, newest first, as a day-grouped feed of sentences; a row opens to the raw request. */
@@ -29,6 +29,11 @@ export function AuditTrailTab() {
   const team = useQuery({
     queryKey: ['team-members'],
     queryFn: () => client.get<TeamMemberList>('/portal/team').then((r) => r.data),
+  })
+  // The same read Home uses: a move into or out of a group then names the group.
+  const groups = useQuery({
+    queryKey: ['groups', 'all'],
+    queryFn: () => client.get<OrgGroupList>('/portal/groups').then((r) => r.data),
   })
   const query = useQuery({
     queryKey: ['audit-events', outcome, targetId, before],
@@ -49,8 +54,10 @@ export function AuditTrailTab() {
   }
 
   const names = namesFrom(team.data?.members)
+  const groupNames = groupNamesFrom(groups.data?.groups)
   const items: FeedItem[] = (query.data?.events ?? []).map((e) =>
     auditFeedItem(e, names, {
+      groups: groupNames,
       meta: e.target_id
         ? [
             <button

@@ -422,6 +422,28 @@ describe('People, workspaces, models, activity', () => {
     expect(within(region).getByText('Failed')).toHaveClass('hero-chip--danger')
     expect(within(region).getByRole('link', { name: 'See all' })).toHaveAttribute('href', '/compliance')
   })
+
+  test('recent activity names the invitee, the person moved and the group', async () => {
+    useHome()
+    server.use(
+      http.get('/v1/portal/audit-events', () =>
+        HttpResponse.json({
+          events: [
+            { id: 'ev1', occurred_at: ago(0.01), actor_email: 'alex@ember.sh', actor_user_id: 'u1', method: 'POST', route: '/v1/portal/team/invite', target_type: 'user', target_id: 'u3', detail: { person: 'u3', role: 'member' }, outcome: 'success', status_code: 201 },
+            { id: 'ev2', occurred_at: ago(0.02), actor_email: 'alex@ember.sh', actor_user_id: 'u1', method: 'POST', route: '/v1/portal/groups/{group_id}/members', target_type: 'user', target_id: 'u2', detail: { person: 'u2', group_id: 'g1' }, outcome: 'success', status_code: 200 },
+            { id: 'ev3', occurred_at: ago(0.03), actor_email: 'alex@ember.sh', actor_user_id: 'u1', method: 'DELETE', route: '/v1/portal/groups/{group_id}/members/{user_id}', target_type: 'user', target_id: 'u2', detail: { person: 'u2', group_id: 'g1' }, outcome: 'success', status_code: 204 },
+          ],
+          next_before: null,
+        }),
+      ),
+    )
+    renderWithProviders(<DashboardPage />)
+    const region = await screen.findByRole('region', { name: 'Recent activity' })
+    // u3 is invited: in the team list by address, with no name yet.
+    expect(await within(region).findByText('Alex invited u3@x.com')).toBeInTheDocument()
+    expect(await within(region).findByText('Alex moved Bob into “Group 1”')).toBeInTheDocument()
+    expect(within(region).getByText('Alex took Bob out of “Group 1”')).toBeInTheDocument()
+  })
 })
 
 describe('Setup', () => {

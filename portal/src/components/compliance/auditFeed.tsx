@@ -11,7 +11,7 @@ import { Chip } from '../../ui/Chip'
 import { formatExact, formatRelative } from '../../ui/dates'
 import type { FeedItem } from '../../ui/Feed'
 import { Icon, type IconName } from '../../ui/Icon'
-import { auditSentence, type PeopleNames, RESULT_WORD } from './auditSentence'
+import { auditSentence, type GroupNames, type PeopleNames, RESULT_WORD } from './auditSentence'
 
 const RESULT_ICON: Record<AuditOutcome, IconName> = { success: 'check', denied: 'lock', error: 'alert' }
 const RESULT_HUE: Record<AuditOutcome, string> = { success: 'var(--notify-hue-done)', denied: 'var(--warning)', error: 'var(--danger)' }
@@ -22,10 +22,12 @@ interface Extra {
   /** More meta after the time (Activity's target filter). */
   meta?: ReactNode[]
   detail?: ReactNode
+  /** Groups' names, for a move into or out of a group. */
+  groups?: GroupNames
 }
 
-export function auditFeedItem(e: AuditEvent, names: PeopleNames, { times = 1, meta = [], detail }: Extra = {}): FeedItem {
-  const sentence = auditSentence(e, names)
+export function auditFeedItem(e: AuditEvent, names: PeopleNames, { times = 1, meta = [], detail, groups }: Extra = {}): FeedItem {
+  const sentence = auditSentence(e, names, groups)
   const allowed = e.outcome === 'success'
   return {
     id: e.id,

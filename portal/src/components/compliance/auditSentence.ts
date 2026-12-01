@@ -30,6 +30,7 @@ const PHRASES: Record<string, string> = {
   'DELETE /groups/{group_id}': 'deleted a group',
   'POST /groups/{group_id}/copy': 'copied a group',
   'POST /groups/{group_id}/members': 'moved someone into a group',
+  'DELETE /groups/{group_id}/members/{user_id}': 'took someone out of a group',
   'POST /organizations': 'created an organisation',
   'POST /organizations/{org_id}/domains': 'added a domain to an organisation',
   'DELETE /organizations/{org_id}/domains/{domain}': 'removed a domain from an organisation',
@@ -91,6 +92,9 @@ export function auditAction(event: Pick<AuditEvent, 'method' | 'route'>): string
 /** Who people are, by user id, for the actor and a person acted on: their name, or their address when they have none. */
 export type PeopleNames = ReadonlyMap<string, string>
 
+/** Groups' names by id, for an event whose detail names a group (`group_id`). */
+export type GroupNames = ReadonlyMap<string, string>
+
 type SentenceEvent = Pick<AuditEvent, 'method' | 'route' | 'actor_email'> & Partial<Pick<AuditEvent, 'actor_user_id' | 'target_id' | 'detail'>>
 
 const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null)
@@ -112,10 +116,12 @@ export function auditObject(event: Pick<SentenceEvent, 'target_id' | 'detail'>, 
 
 /**
  * "Alex Chen created a group"; "Alex Chen reset Bob's password"; "Alex
- * Chen registered an app “Triage bot”". The actor is their name when it
- * is known, else their address; someone signed out is "Someone not signed in".
+ * Chen registered an app “Triage bot”"; "Alex Chen moved Bob into
+ * “Design”". The actor is their name when it is known, else their
+ * address; someone signed out is "Someone not signed in". A group named
+ * in the detail (`group_id`) replaces "a group" when its name is known.
  */
-export function auditSentence(event: SentenceEvent, names?: PeopleNames): string {
+export function auditSentence(event: SentenceEvent, names?: PeopleNames, groups?: GroupNames): string {
   const actor = (event.actor_user_id ? names?.get(event.actor_user_id) : undefined) ?? event.actor_email ?? 'Someone not signed in'
   let action = auditAction(event)
   const object = auditObject(event, names)
@@ -124,6 +130,9 @@ export function auditSentence(event: SentenceEvent, names?: PeopleNames): string
   } else if (object) {
     action = `${action} “${object.thing}”`
   }
+  const groupId = text(event.detail?.group_id)
+  const group = groupId ? groups?.get(groupId) : undefined
+  if (group) action = action.replace(/\ba group\b/, `“${group}”`)
   return `${actor} ${action}`
 }
 
@@ -133,6 +142,11 @@ export function namesFrom(members: { user_id: string; full_name: string | null; 
     const name = m.full_name || m.email
     return name ? [[m.user_id, name] as const] : []
   }))
+}
+
+/** Each group's name by id. */
+export function groupNamesFrom(groups: { id: string; name: string }[] | undefined): GroupNames {
+  return new Map((groups ?? []).map((g) => [g.id, g.name] as const))
 }
 
 /** The result as a word, the same in the filter and the table. */
