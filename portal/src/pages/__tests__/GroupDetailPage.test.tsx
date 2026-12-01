@@ -117,7 +117,7 @@ describe('GroupDetailPage', () => {
     )
 
     expect(await screen.findByRole('heading', { name: 'Engineering' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /members/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^People/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /configuration/i })).toBeInTheDocument()
   })
 
@@ -150,7 +150,7 @@ describe('GroupDetailPage', () => {
     )
 
     await screen.findByRole('heading', { name: 'Engineering' })
-    await userEvent.click(screen.getByRole('link', { name: /members/i }))
+    await userEvent.click(screen.getByRole('link', { name: /^People/ }))
     expect(await screen.findByText('Alice Smith')).toBeInTheDocument()
     expect(screen.getByText('Bob Jones')).toBeInTheDocument()
   })
@@ -169,7 +169,7 @@ describe('GroupDetailPage', () => {
     )
 
     await screen.findByRole('heading', { name: 'Engineering' })
-    await userEvent.click(screen.getByRole('link', { name: /members/i }))
+    await userEvent.click(screen.getByRole('link', { name: /^People/ }))
     expect(await screen.findByText(/no members/i)).toBeInTheDocument()
   })
 
@@ -596,8 +596,8 @@ describe('the General tab', () => {
   test('is what you land on', async () => {
     renderGroup()
 
-    // Its description card, rather than the members table.
-    expect(await screen.findByText(/what this group is for/i)).toBeInTheDocument()
+    // Its settings, rather than the members table.
+    expect(await screen.findByText('Where igni runs for this group')).toBeInTheDocument()
   })
 
   /** The stat card with this label — "Members" is also a tab. */
@@ -607,11 +607,10 @@ describe('the General tab', () => {
     )
   }
 
-  test('counts the people in the group', async () => {
+  test('counts the people in the group, in the summary line', async () => {
     renderGroup()
-    await screen.findByText(/what this group is for/i)
 
-    expect(within(statCard('Members')!).getByText('2')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '2 people' })).toBeInTheDocument()
   })
 
   test('counts what the group ships, by kind', async () => {
@@ -625,7 +624,7 @@ describe('the General tab', () => {
   test('says nothing about kinds the group does not ship', async () => {
     // A wall of zeroes is not an overview.
     renderGroup()
-    await screen.findByText(/what this group is for/i)
+    await screen.findByText('Agents')
 
     expect(statCard('Workflows')).toBeUndefined()
   })
@@ -633,20 +632,14 @@ describe('the General tab', () => {
   test('editing the description opens a page, not a dialog', async () => {
     renderGroup()
 
-    const edit = await screen.findByRole('link', { name: /edit/i })
+    const edit = await screen.findByRole('link', { name: 'Edit name and description' })
     expect(edit).toHaveAttribute('href', '/groups/g-1/edit')
   })
 })
 
 describe('the tab counts', () => {
-  /**
-   * Primer reserves the width a tab takes when selected and bold, via
-   * `content: attr(data-content)`. Passing children as an array made
-   * that attribute the string "Members ,[object Object]" — which it
-   * then measured, leaving two tabs a hundred pixels wider than their
-   * text. `counter` is the prop for this.
-   */
-  test('the count is a counter, not a label stuffed into the children', async () => {
+  /** The count is its own pill beside the label, and a tab is a link to its own address. */
+  test('the count is a pill beside the label', async () => {
     server.use(
       http.get('/v1/portal/groups/:groupId', () => HttpResponse.json(GROUP_DATA)),
       http.get('/v1/portal/inference/models', () => HttpResponse.json({ models: [] })),
@@ -659,9 +652,10 @@ describe('the tab counts', () => {
       { route: '/groups/g-1' },
     )
 
-    const tab = await screen.findByRole('link', { name: /^Members/ })
-    const text = tab.querySelector('[data-component="text"]')
-    expect(text?.getAttribute('data-content')).toBe('Members')
+    const tab = await screen.findByRole('link', { name: /^People/ })
+    expect(tab.querySelector('.count-pill')).toHaveTextContent('2')
+    expect(tab).toHaveAttribute('href', '/groups/g-1?tab=members')
+    expect(screen.getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page')
   })
 })
 
@@ -826,7 +820,8 @@ describe('copying a group', () => {
     )
 
     await screen.findByRole('heading', { name: 'Engineering' })
-    await userEvent.click(screen.getByRole('button', { name: /copy group/i }))
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Engineering' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Copy group' }))
     const dialog = await screen.findByRole('dialog')
     const name = within(dialog).getByRole('textbox')
     expect(name).toHaveValue('Engineering (copy)')
@@ -854,5 +849,67 @@ describe('copying a group', () => {
 
     await screen.findByRole('heading', { name: 'Engineering' })
     expect(screen.queryByRole('button', { name: /copy group/i })).not.toBeInTheDocument()
+  })
+})
+
+describe('deleting a group', () => {
+  function renderIt(group: Record<string, unknown> = {}) {
+    server.use(
+      http.get('/v1/portal/groups/:groupId', () => HttpResponse.json({ ...GROUP_DATA, ...group })),
+      http.get('/v1/portal/inference/models', () => HttpResponse.json({ models: [] })),
+      http.get('/v1/portal/groups/:groupId/entries', () => HttpResponse.json(ENTRIES_DATA)),
+    )
+    renderWithProviders(
+      <Routes>
+        <Route path="/groups/:id" element={<GroupDetailPage />} />
+        <Route path="/groups" element={<p>groups list</p>} />
+      </Routes>,
+      { route: '/groups/g-1' },
+    )
+  }
+
+  test('asks first and names the consequence; Cancel deletes nothing', async () => {
+    let deletes = 0
+    server.use(http.delete('/v1/portal/groups/:groupId', () => { deletes += 1; return new HttpResponse(null, { status: 204 }) }))
+    renderIt()
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Engineering' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete group' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete Engineering?' })
+    expect(dialog).toHaveTextContent(/move back to Default/)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(deletes).toBe(0)
+  })
+
+  test('confirming deletes it and returns to the list', async () => {
+    let deleted = ''
+    server.use(http.delete('/v1/portal/groups/:groupId', ({ params }) => { deleted = String(params.groupId); return new HttpResponse(null, { status: 204 }) }))
+    renderIt()
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Engineering' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete group' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete group' }))
+    expect(await screen.findByText('groups list')).toBeInTheDocument()
+    expect(deleted).toBe(GROUP_DATA.id)
+  })
+
+  test("a refusal stays in the dialog in the server's words", async () => {
+    server.use(http.delete('/v1/portal/groups/:groupId', () => HttpResponse.json({ detail: 'Move its people first.' }, { status: 409 })))
+    renderIt()
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Engineering' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete group' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete group' }))
+    expect(await screen.findByText('Move its people first.')).toBeInTheDocument()
+  })
+
+  test('the Default group cannot be deleted, only copied', async () => {
+    renderIt({ is_default: true, name: 'Default' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Default' }))
+    expect(screen.getByRole('menuitem', { name: 'Copy group' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Delete group' })).not.toBeInTheDocument()
+  })
+
+  test('a group with nothing in it warns that its members get no tools', async () => {
+    renderIt({ entry_count: 0 })
+    expect(await screen.findByText('Members of Engineering have no tools yet.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add tools' })).toBeInTheDocument()
   })
 })

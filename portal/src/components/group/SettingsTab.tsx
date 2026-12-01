@@ -1,7 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link as RouterLink } from 'react-router-dom'
-import { Banner, Button, Stack, Text } from '@primer/react'
-import { PencilIcon } from '@primer/octicons-react'
+import { Banner, Stack, Text } from '@primer/react'
 
 import client from '../../api/client'
 import { KIND_BY_ID, KIND_ORDER } from '../../lib/entryKinds'
@@ -64,11 +62,6 @@ export function SettingsTab({
       )}
 
       <Stack direction="horizontal" gap="normal" wrap="wrap">
-        <StatCard
-          label="Members"
-          value={String(group.member_count)}
-          sub={group.member_count === 1 ? 'person' : 'people'}
-        />
         {KIND_ORDER.map((kind) => {
           const count = entries.filter((e) => e.kind === kind).length
           if (count === 0) return null
@@ -82,23 +75,6 @@ export function SettingsTab({
             />
           )
         })}
-      </Stack>
-
-      <Stack className="settings-card" padding="normal" gap="condensed">
-        <Stack direction="horizontal" justify="space-between" align="center">
-          <Text className="settings-section-heading">Description</Text>
-          {canEdit && (
-            <Button as={RouterLink} to={`/groups/${groupId}/edit`} size="small">
-              <PencilIcon /> Edit
-            </Button>
-          )}
-        </Stack>
-        <Text size="small" className="settings-section-caption">
-          What this group is for. Members do not see it; it is here so the next admin knows.
-        </Text>
-        <Text size="medium" className={group.description ? undefined : 'group-detail-muted'}>
-          {group.description || 'No description'}
-        </Text>
       </Stack>
 
       <Stack className="settings-card" padding="normal" gap="condensed">

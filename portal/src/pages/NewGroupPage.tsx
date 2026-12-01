@@ -1,155 +1,126 @@
 import { useState } from 'react'
-import { useNavigate, Link as RouterLink } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  Banner,
-  Breadcrumbs,
-  Button,
-  FormControl,
-  PageHeader,
-  Select,
-  Stack,
-  Text,
-  TextInput,
-  Textarea,
-} from '@primer/react'
+
 import client from '../api/client'
+import { refusalOf } from '../api/refusal'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { OrgGroupList } from '../types'
-import './NewGroupPage.css'
+import { Button } from '../ui/Button'
+import { Field } from '../ui/Field'
+import { Select, TextInput } from '../ui/inputs'
+import { PageShell } from '../ui/PageShell'
+import { RadioCards } from '../ui/RadioCards'
+import { useToast } from '../ui/useToast'
+
+type Start = 'copy' | 'empty'
 
 export function NewGroupPage() {
+  useDocumentTitle('New group')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const toast = useToast()
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [nameError, setNameError] = useState<string | null>(null)
-  // Which group to copy, or '' for an empty one. Any group can be the
-  // template; the Default one holds what igni ships.
+  const [start, setStart] = useState<Start>('copy')
+  // Which group to copy; empty until the list arrives, then Default.
   const [templateId, setTemplateId] = useState('')
 
   const groupsQuery = useQuery({
     queryKey: ['groups', 'templates'],
     queryFn: () => client.get<OrgGroupList>('/portal/groups').then((r) => r.data),
   })
+  const groups = groupsQuery.data?.groups ?? []
+  const chosen = templateId || groups.find((g) => g.is_default)?.id || groups[0]?.id || ''
 
   const createMutation = useMutation({
     mutationFn: (payload: { name: string; description?: string; template_group_id?: string }) =>
-      client.post('/portal/groups', payload).then((r) => r.data),
-    onSuccess: (group: { id: string; name: string }) => {
+      client.post<{ id: string; name: string }>('/portal/groups', payload).then((r) => r.data),
+    onSuccess: (group) => {
       queryClient.invalidateQueries({ queryKey: ['groups'] })
-      navigate(`/groups/${group.id}`)
+      toast({ title: `${group.name} created`, body: 'Next: add people, then review its tools.' })
+      navigate(`/groups/${group.id}?tab=members`)
     },
-    onError: (err: unknown) => {
-      const e = err as { response?: { data?: { detail?: string } } }
-      const detail = e.response?.data?.detail
-      setNameError(detail ?? 'Failed to create group')
-    },
+    onError: (err: unknown) => setNameError(refusalOf(err, 'The group was not created. Try again.')),
   })
 
-  const handleSubmit = (e?: React.FormEvent) => {
-    e?.preventDefault()
+  const handleSubmit = () => {
     const trimmed = name.trim()
     if (!trimmed) {
-      setNameError('Group name is required')
+      setNameError('Give the group a name')
       return
     }
     createMutation.mutate({
       name: trimmed,
       description: description.trim() || undefined,
-      template_group_id: templateId || undefined,
+      template_group_id: start === 'copy' && chosen ? chosen : undefined,
     })
   }
 
   return (
-    <Stack gap="spacious">
-      <Breadcrumbs>
-        <Breadcrumbs.Item href="/groups">Groups</Breadcrumbs.Item>
-        <Breadcrumbs.Item selected>New group</Breadcrumbs.Item>
-      </Breadcrumbs>
-
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <PageHeader.Title as="h1">New group</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Description>
-          <Text size="medium">
-            A group is exactly what its members get: its agents, MCP servers and plugins, and nothing else.
-          </Text>
-        </PageHeader.Description>
-      </PageHeader>
-
-      {createMutation.isError && (
-        <Banner
-          variant="critical"
-          title="Failed to create group"
-          description={(createMutation.error as Error)?.message ?? 'Please try again.'}
-        />
-      )}
-
-      <div className="new-group-form">
-        <form onSubmit={handleSubmit}>
-          <Stack direction="vertical" gap="normal">
-            <FormControl>
-              <FormControl.Label>Name</FormControl.Label>
-              <TextInput
-                value={name}
-                onChange={(e) => { setName(e.currentTarget.value); setNameError(null) }}
-                placeholder="e.g. contractors, engineering, qa"
-                validationStatus={nameError ? 'error' : undefined}
-                autoFocus
-                block
-              />
-              {nameError && <FormControl.Validation variant="error">{nameError}</FormControl.Validation>}
-            </FormControl>
-            <FormControl>
-              <FormControl.Label>
-                Description <Text size="small" className="new-group-muted">(optional)</Text>
-              </FormControl.Label>
-              <Textarea
-                value={description}
-                onChange={(e) => setDescription(e.currentTarget.value)}
-                placeholder="What is this group for?"
-                rows={5}
-                resize="vertical"
-                block
-              />
-            </FormControl>
-            <FormControl>
-              <FormControl.Label>Start from</FormControl.Label>
-              <FormControl.Caption>
-                A group is exactly what its members get. Copying an existing one is how you say
-                &quot;the same as that team, then adjust&quot; — the Default group holds what igni ships.
-              </FormControl.Caption>
-              <Select value={templateId} onChange={(e) => setTemplateId(e.target.value)} block>
-                <Select.Option value="">Empty group</Select.Option>
-                {(groupsQuery.data?.groups ?? []).map((group) => (
-                  <Select.Option key={group.id} value={group.id}>
-                    Copy of {group.name}
-                    {group.is_default ? ' — what igni ships' : ''}
-                    {group.entry_count ? ` (${group.entry_count} entries)` : ''}
-                  </Select.Option>
-                ))}
-              </Select>
-            </FormControl>
-            <Stack direction="horizontal" gap="condensed">
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={createMutation.isPending}
-              >
-                {createMutation.isPending ? 'Creating…' : 'Create group'}
-              </Button>
-              <Button
-                as={RouterLink}
-                to="/groups"
-                disabled={createMutation.isPending}
-              >
-                Cancel
-              </Button>
-            </Stack>
-          </Stack>
-        </form>
-      </div>
-    </Stack>
+    <PageShell
+      title="New group"
+      subtitle="A group decides which agents, tools and connections its members can use."
+      crumbs={[{ label: 'Groups', to: '/groups' }, { label: 'New group' }]}
+      narrow
+    >
+      <form
+        className="form-stack"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault()
+          handleSubmit()
+        }}
+      >
+        <Field label="Name" error={nameError}>
+          <TextInput
+            value={name}
+            onChange={(e) => {
+              setName(e.currentTarget.value)
+              setNameError(null)
+            }}
+            placeholder="e.g. engineering, contractors"
+            autoFocus
+          />
+        </Field>
+        <Field label="Description (only admins see this)">
+          <TextInput value={description} onChange={(e) => setDescription(e.currentTarget.value)} placeholder="What is this group for?" />
+        </Field>
+        <div className="field">
+          <span className="field-label">Start from</span>
+          <RadioCards<Start>
+            legend="Start from"
+            value={start}
+            onChange={setStart}
+            options={[
+              { value: 'copy', title: 'Copy an existing group (recommended)', description: 'Its tools, agents and settings, with nobody in it.' },
+              { value: 'empty', title: 'Start empty', description: 'Members get nothing until you add tools.' },
+            ]}
+          />
+        </div>
+        {start === 'copy' && (
+          <Field label="Group to copy">
+            <Select value={chosen} onChange={(e) => setTemplateId(e.target.value)}>
+              {groups.map((group) => (
+                <option key={group.id} value={group.id}>
+                  {group.name}
+                  {group.is_default ? ' (what igni ships)' : ''}
+                  {group.entry_count ? ` · ${group.entry_count} tools & agents` : ' · nothing in it'}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+        <div className="form-actions">
+          <Link className="button button--secondary" to="/groups">
+            Cancel
+          </Link>
+          <Button type="submit" variant="primary" busy={createMutation.isPending}>
+            Create group
+          </Button>
+        </div>
+      </form>
+    </PageShell>
   )
 }

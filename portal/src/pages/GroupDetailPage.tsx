@@ -1,9 +1,6 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Banner, Breadcrumbs, Button, Label, PageHeader, Stack, UnderlineNav } from '@primer/react'
-import { SkeletonText } from '@primer/react/experimental'
-import { ArrowLeftIcon, CopyIcon } from '@primer/octicons-react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
@@ -16,6 +13,15 @@ import { SettingsTab } from '../components/group/SettingsTab'
 import { useFeedbackBanner } from '../components/group/useFeedbackBanner'
 import { useMe } from '../hooks/useMe'
 import type { OrgGroupDetail } from '../types'
+import { Banner } from '../ui/Banner'
+import { Button } from '../ui/Button'
+import { Callout } from '../ui/Callout'
+import { ConfirmDialog } from '../ui/ConfirmDialog'
+import { Icon } from '../ui/Icon'
+import { Menu, type MenuEntry } from '../ui/Menu'
+import { PageLoading, PageShell } from '../ui/PageShell'
+import { Tabs } from '../ui/Tabs'
+import { countOf } from '../utils/plural'
 import './cards.css'
 import './GroupDetailPage.css'
 
@@ -45,15 +51,15 @@ export function GroupDetailPage() {
 
   const [searchParams, setSearchParams] = useSearchParams()
   const activeTab = tabOf(searchParams.get('tab'))
-  const setActiveTab = (tab: Tab) => {
+  /** The address of a tab: General is the bare page. */
+  const tabHref = (tab: Tab) => {
     const next = new URLSearchParams(searchParams)
-    if (tab === 'settings') {
-      next.delete('tab')
-    } else {
-      next.set('tab', tab)
-    }
-    setSearchParams(next, { replace: true })
+    if (tab === 'settings') next.delete('tab')
+    else next.set('tab', tab)
+    const query = next.toString()
+    return query ? `?${query}` : '?'
   }
+  const setActiveTab = (tab: Tab) => setSearchParams(new URLSearchParams(tabHref(tab).slice(1)), { replace: true })
   const feedback = useFeedbackBanner()
   const showFeedback = feedback.show
 
@@ -68,94 +74,88 @@ export function GroupDetailPage() {
   })
 
   const [copying, setCopying] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const copyButtonRef = useRef<HTMLButtonElement>(null)
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => client.delete(`/portal/groups/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['groups'] })
+      navigate('/groups')
+    },
+  })
 
   if (groupQuery.isLoading) {
     return (
-      <Stack gap="spacious">
-        <PageHeader>
-          <PageHeader.TitleArea>
-            <PageHeader.Title as="h1"><SkeletonText size="bodyMedium" maxWidth={120} /></PageHeader.Title>
-          </PageHeader.TitleArea>
-        </PageHeader>
-        <SkeletonText size="bodyMedium" maxWidth={300} />
-      </Stack>
+      <PageShell title="Group" crumbs={[{ label: 'Groups', to: '/groups' }]}>
+        <PageLoading />
+      </PageShell>
     )
   }
 
   if (groupQuery.isError || !group) {
     return (
-      <Stack gap="spacious">
-        <Banner variant="critical" title="Group not found" description="This group may have been deleted." />
-        <Button onClick={() => navigate('/groups')}><ArrowLeftIcon /> Back to groups</Button>
-      </Stack>
+      <PageShell title="Group not found" crumbs={[{ label: 'Groups', to: '/groups' }]}>
+        <Banner title="This group may have been deleted." />
+        <div>
+          <Button onClick={() => navigate('/groups')}>Back to groups</Button>
+        </div>
+      </PageShell>
     )
   }
 
+  const menu: MenuEntry[] = [
+    { label: 'Copy group', icon: 'copy', onSelect: () => setCopying(true) },
+    ...(group.is_default
+      ? []
+      : [{ label: 'Delete group', icon: 'trash', danger: true, onSelect: () => setDeleting(true) } as MenuEntry]),
+  ]
+
   return (
-    <Stack gap="spacious">
-      <Breadcrumbs>
-        <Breadcrumbs.Item href="/groups">Groups</Breadcrumbs.Item>
-        <Breadcrumbs.Item selected>{group.name}</Breadcrumbs.Item>
-      </Breadcrumbs>
-
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <PageHeader.Title as="h1">{group.name}</PageHeader.Title>
-          {/* TrailingVisual, which Primer defines as the slot for
-              auxiliary information like status — not Actions, where a
-              bare label floated unattached to anything, and not
-              Description, which is a line of prose and was carrying a
-              whole paragraph the General tab already shows. */}
-          <PageHeader.TrailingVisual>
-            <Stack direction="horizontal" gap="condensed" align="center">
-              {group.is_default && <Label variant="secondary">What igni ships</Label>}
-              {group.default_model && <Label variant="accent">{group.default_model}</Label>}
-            </Stack>
-          </PageHeader.TrailingVisual>
-        </PageHeader.TitleArea>
-        {isAdmin && (
-          <PageHeader.Actions>
-            <Button ref={copyButtonRef} leadingVisual={CopyIcon} onClick={() => setCopying(true)}>
-              Copy group
-            </Button>
-          </PageHeader.Actions>
-        )}
-        <PageHeader.Navigation>
-          <UnderlineNav aria-label="Group sections">
-            <UnderlineNav.Item aria-current={activeTab === 'settings' ? 'page' : undefined} onClick={() => setActiveTab('settings')}>
-              General
-            </UnderlineNav.Item>
-            {/* ``counter``, not a Label in the children. Primer reserves
-                the width the label takes when selected and bold, using
-                ``content: attr(data-content)`` — and an array of
-                children stringified to "Members ,[object Object]",
-                which it then measured. Two tabs sat a hundred pixels
-                wider than their text. */}
-            <UnderlineNav.Item
-              aria-current={activeTab === 'members' ? 'page' : undefined}
-              counter={group.member_count > 0 ? group.member_count : undefined}
-              onClick={() => setActiveTab('members')}
-            >
-              Members
-            </UnderlineNav.Item>
-            <UnderlineNav.Item
-              aria-current={activeTab === 'entries' ? 'page' : undefined}
-              counter={group.entry_count > 0 ? group.entry_count : undefined}
-              onClick={() => setActiveTab('entries')}
-            >
-              Configuration
-            </UnderlineNav.Item>
-            <UnderlineNav.Item
-              aria-current={activeTab === 'extensions' ? 'page' : undefined}
-              onClick={() => setActiveTab('extensions')}
-            >
-              Extensions
-            </UnderlineNav.Item>
-          </UnderlineNav>
-        </PageHeader.Navigation>
-      </PageHeader>
-
+    <PageShell
+      crumbs={[{ label: 'Groups', to: '/groups' }, { label: group.name }]}
+      onEscape={() => navigate('/groups')}
+      title={group.name}
+      subtitle={
+        group.is_default ? (
+          'Built in. Copy it to make a group you can change.'
+        ) : (
+          <>
+            {group.description || <span className="faint">No description (only admins see it)</span>}
+            {isAdmin && (
+              <>
+                {' '}
+                <Link className="text-link" to={`/groups/${group.id}/edit`} aria-label="Edit name and description">
+                  Edit
+                </Link>
+              </>
+            )}
+          </>
+        )
+      }
+      actions={
+        isAdmin && (
+          <Menu
+            label={`Actions for ${group.name}`}
+            items={menu}
+            triggerRef={copyButtonRef}
+            trigger={(props) => <Button {...props} variant="icon" label={`Actions for ${group.name}`} icon={<Icon name="more" />} />}
+          />
+        )
+      }
+      below={
+        <Tabs
+          label="Group sections"
+          current={activeTab}
+          items={[
+            { id: 'settings', label: 'General', to: tabHref('settings') },
+            { id: 'members', label: 'People', to: tabHref('members'), count: group.member_count > 0 ? group.member_count : undefined },
+            { id: 'entries', label: 'Configuration', to: tabHref('entries'), count: group.entry_count > 0 ? group.entry_count : undefined },
+            { id: 'extensions', label: 'Extensions', to: tabHref('extensions') },
+          ]}
+        />
+      }
+    >
       {copying && (
         <CopyGroupDialog
           group={group}
@@ -169,8 +169,48 @@ export function GroupDetailPage() {
         />
       )}
 
-      {feedback.banner && (
-        <Banner variant={feedback.banner.variant} title={feedback.banner.message} onDismiss={feedback.dismiss} />
+      {deleting && (
+        <ConfirmDialog
+          title={`Delete ${group.name}?`}
+          consequence={`Its tools and agents go with it, and its ${countOf(group.member_count, 'person', 'people')} move back to Default. This can't be undone.`}
+          confirmLabel="Delete group"
+          danger
+          busy={deleteMutation.isPending}
+          error={deleteMutation.isError ? refusalOf(deleteMutation.error, 'The group was not deleted. Try again.') : undefined}
+          onCancel={() => setDeleting(false)}
+          onConfirm={() => deleteMutation.mutate(group.id)}
+        />
+      )}
+
+      {feedback.banner &&
+        (feedback.banner.variant === 'critical' ? (
+          <Banner title={feedback.banner.message} onDismiss={feedback.dismiss} />
+        ) : (
+          <p className="saved-tick" role="status">
+            <Icon name="check" size={12} /> {feedback.banner.message}
+          </p>
+        ))}
+
+      {activeTab === 'settings' && (
+        <p className="small muted" style={{ margin: 0 }}>
+          <a className="text-link" href={tabHref('members')} onClick={(e) => { e.preventDefault(); setActiveTab('members') }}>
+            {countOf(group.member_count, 'person', 'people')}
+          </a>
+          {' · '}
+          <a className="text-link" href={tabHref('entries')} onClick={(e) => { e.preventDefault(); setActiveTab('entries') }}>
+            {countOf(group.entry_count, 'tool & agent', 'tools & agents')}
+          </a>
+          {' · '}Model: {group.default_model ?? 'the server default'}
+        </p>
+      )}
+
+      {activeTab === 'settings' && group.entry_count === 0 && !group.is_default && (
+        <Callout
+          tone="attention"
+          action={isAdmin ? <Button size="sm" onClick={() => setActiveTab('entries')}>Add tools</Button> : undefined}
+        >
+          Members of {group.name} have no tools yet.
+        </Callout>
       )}
 
       <MembersTab
@@ -181,19 +221,9 @@ export function GroupDetailPage() {
         movePending={moveMemberMutation.isPending}
         active={activeTab === 'members'}
       />
-      <EntriesTab
-        groupId={group.id}
-        isAdmin={isAdmin}
-        active={activeTab === 'entries'}
-        isDefault={group.is_default}
-      />
+      <EntriesTab groupId={group.id} isAdmin={isAdmin} active={activeTab === 'entries'} isDefault={group.is_default} />
       <ExtensionsTab groupId={group.id} isAdmin={isAdmin} active={activeTab === 'extensions'} onFeedback={showFeedback} />
-      <SettingsTab
-        group={group}
-        isAdmin={isAdmin}
-        active={activeTab === 'settings'}
-        onFeedback={showFeedback}
-      />
-    </Stack>
+      <SettingsTab group={group} isAdmin={isAdmin} active={activeTab === 'settings'} onFeedback={showFeedback} />
+    </PageShell>
   )
 }

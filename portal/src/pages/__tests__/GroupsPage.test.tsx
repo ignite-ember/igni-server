@@ -52,83 +52,70 @@ describe('GroupsPage', () => {
     expect(screen.getByText('Contractors')).toBeInTheDocument()
   })
 
-  test('non-admin sees empty state without New group button', async () => {
+  test('each group is a card linking to it by its exact name', async () => {
+    server.use(http.get('/v1/portal/groups', () => HttpResponse.json(GROUPS_DATA)))
+    renderWithProviders(<GroupsPage />, { route: '/groups' })
+    expect(await screen.findByRole('link', { name: 'Engineering' })).toHaveAttribute('href', '/groups/g-1')
+    expect(screen.getByRole('link', { name: 'Contractors' })).toHaveAttribute('href', '/groups/g-2')
+    expect(screen.getByText('2 tools & agents · 3 people')).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+  })
+
+  test('a group with nothing in it says its members get no tools', async () => {
+    server.use(http.get('/v1/portal/groups', () => HttpResponse.json(GROUPS_DATA)))
+    renderWithProviders(<GroupsPage />, { route: '/groups' })
+    expect(await screen.findByText('Nothing yet: members get no tools')).toBeInTheDocument()
+  })
+
+  test('Default stands apart as the built-in template, and an admin can copy it', async () => {
     server.use(
-      http.get('/v1/portal/me', () =>
+      http.get('/v1/portal/groups', () =>
         HttpResponse.json({
-          user_id: 'demo-user-001',
-          email: 'me@ember.sh',
-          full_name: 'Me',
-          created_at: '2026-01-01T00:00:00Z',
-          role: 'member',
-          pending_email: null,
-          auth_provider: 'email',
-          org_id: 'demo-org-001',
-          org_slug: 'demo',
-          org_display_name: 'Demo Org',
-          organizations: [
-            { id: 'demo-org-001', slug: 'demo', display_name: 'Demo Org', role: 'member' },
-          ],
+          groups: [{ ...GROUPS_DATA.groups[0], id: 'g-0', name: 'Default', is_default: true, entry_count: 20 }, GROUPS_DATA.groups[1]],
+          total: 2,
         }),
       ),
     )
     renderWithProviders(<GroupsPage />, { route: '/groups' })
-    expect(await screen.findByText(/no groups yet/i)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /new group/i })).not.toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Default' })).toHaveAttribute('href', '/groups/g-0')
+    expect(screen.getByText(/can't be edited; copy it to make your own/)).toBeInTheDocument()
+    // Only the others are in the grid.
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Copy Default to make your own' }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
-  test('kebab opens with view + delete options', async () => {
-    server.use(
-      http.get('/v1/portal/groups', () => HttpResponse.json(GROUPS_DATA)),
-    )
-    renderWithProviders(<GroupsPage />, { route: '/groups' })
-    await screen.findByText('Engineering')
-    await userEvent.click(screen.getByRole('button', { name: /Actions for Engineering/i }))
-    expect(screen.getByRole('menu')).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: /view details/i })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: /delete/i })).toBeInTheDocument()
-  })
+  test('an admin gets New group; a member does not', async () => {
+    server.use(http.get('/v1/portal/groups', () => HttpResponse.json(GROUPS_DATA)))
+    const { unmount } = renderWithProviders(<GroupsPage />, { route: '/groups' })
+    expect(await screen.findByRole('link', { name: 'New group' })).toHaveAttribute('href', '/groups/new')
+    unmount()
 
-  test('a refused delete tells the admin why', async () => {
-    server.use(
-      http.get('/v1/portal/groups', () => HttpResponse.json(GROUPS_DATA)),
-      http.delete('/v1/portal/groups/g-1', () =>
-        HttpResponse.json({ detail: 'This group still owns entries in use.' }, { status: 409 }),
-      ),
-    )
-    renderWithProviders(<GroupsPage />, { route: '/groups' })
-    await screen.findByText('Engineering')
-    await userEvent.click(screen.getByRole('button', { name: /Actions for Engineering/i }))
-    await userEvent.click(screen.getByRole('menuitem', { name: /delete/i }))
-    await userEvent.click(await screen.findByRole('button', { name: /^delete$/i }))
-
-    expect(await screen.findByText('This group still owns entries in use.')).toBeInTheDocument()
-  })
-
-  test('admin sees Create first group button in empty state', async () => {
     server.use(
       http.get('/v1/portal/me', () =>
-        HttpResponse.json({
-          user_id: 'demo-user-001',
-          email: 'me@ember.sh',
-          full_name: 'Me',
-          created_at: '2026-01-01T00:00:00Z',
-          role: 'admin',
-          pending_email: null,
-          auth_provider: 'email',
-          org_id: 'demo-org-001',
-          org_slug: 'demo',
-          org_display_name: 'Demo Org',
-          organizations: [
-            { id: 'demo-org-001', slug: 'demo', display_name: 'Demo Org', role: 'admin' },
-          ],
-        }),
+        HttpResponse.json({ user_id: 'u', email: 'm@e.sh', full_name: 'M', created_at: '2026-01-01T00:00:00Z', role: 'member', org_id: 'demo-org-001', organizations: [] }),
       ),
-      http.get('/v1/portal/groups', () => HttpResponse.json({ groups: [], total: 0 })),
     )
     renderWithProviders(<GroupsPage />, { route: '/groups' })
-    expect(await screen.findByText(/no groups yet/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /create first group/i })).toHaveAttribute('href', '/groups/new')
+    await screen.findByRole('link', { name: 'Engineering' })
+    expect(screen.queryByRole('link', { name: 'New group' })).not.toBeInTheDocument()
+  })
+
+  test('with only Default, says everyone gets it and what to do next', async () => {
+    server.use(
+      http.get('/v1/portal/groups', () =>
+        HttpResponse.json({ groups: [{ ...GROUPS_DATA.groups[0], name: 'Default', is_default: true }], total: 1 }),
+      ),
+    )
+    renderWithProviders(<GroupsPage />, { route: '/groups' })
+    expect(await screen.findByText('No groups of your own yet')).toBeInTheDocument()
+    expect(screen.getByText(/Everyone gets Default until you make a group/)).toBeInTheDocument()
+  })
+
+  test('the help line says one group per person, and that Default catches everyone else', async () => {
+    server.use(http.get('/v1/portal/groups', () => HttpResponse.json(GROUPS_DATA)))
+    renderWithProviders(<GroupsPage />, { route: '/groups' })
+    expect(await screen.findByText(/Each person is in one group/)).toBeInTheDocument()
   })
 })
 

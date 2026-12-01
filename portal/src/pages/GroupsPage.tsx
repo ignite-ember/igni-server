@@ -1,108 +1,30 @@
-import { useState } from 'react'
-import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Link as RouterLink, useNavigate } from 'react-router-dom'
-import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import {
-  ActionMenu,
-  ActionList,
-  Banner,
-  Button,
-  ConfirmationDialog,
-  IconButton,
-  Label,
-  PageHeader,
-  Pagination,
-  RelativeTime,
-  Stack,
-  Text,
-} from '@primer/react'
-import { Blankslate } from '@primer/react/experimental'
-import {
-  KebabHorizontalIcon,
-  PeopleIcon,
-  PlusIcon,
-  TrashIcon,
-  ArrowRightIcon,
-  GitBranchIcon,
-} from '@primer/octicons-react'
+/**
+ * Groups: what each set of people gets. Default is shown apart as the
+ * template it is; the others are cards. Each person is in exactly one
+ * group, and anyone in none is in Default (see docs/PORTAL_REDESIGN.md).
+ */
+
+import { useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate } from 'react-router-dom'
+
 import client from '../api/client'
-import { refusalOf } from '../api/refusal'
-import type { OrgGroup, OrgGroupDetail, OrgGroupList, UserMe } from '../types'
-import './GroupsPage.css'
+import { CopyGroupDialog } from '../components/group/CopyGroupDialog'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { GROUPS_PAGE_SIZE, useGroups } from '../hooks/useGroups'
+import type { OrgGroupDetail, UserMe } from '../types'
+import { Banner } from '../ui/Banner'
+import { Button } from '../ui/Button'
+import { CardGrid, EntityCard } from '../ui/EntityCard'
+import { Icon } from '../ui/Icon'
+import { PageEmpty } from '../ui/PageEmpty'
+import { PageLoading, PageShell } from '../ui/PageShell'
+import { StatusDot } from '../ui/StatusDot'
 import { countOf } from '../utils/plural'
 
-const PAGE_SIZE = 10
-
-function GroupRow({
-  group,
-  isAdmin,
-  onDelete,
-  onNavigate,
-}: {
-  group: OrgGroupDetail
-  isAdmin: boolean
-  onDelete: (group: OrgGroup) => void
-  onNavigate: (id: string) => void
-}) {
-  return (
-    <div className="groups-row groups-grid-row">
-      <div className="groups-col-name">
-        <RouterLink to={`/groups/${group.id}`} className="groups-row-link">
-          <GitBranchIcon size={14} />
-          <Text weight="semibold" size="small">{group.name}</Text>
-        </RouterLink>
-        {group.description && (
-          <Text size="small" className="groups-muted groups-row-desc">{group.description}</Text>
-        )}
-        {(group.default_model || group.is_default) && (
-          <Stack direction="horizontal" gap="condensed" align="center" className="groups-row-tags">
-            {group.is_default && <Label variant="secondary">What igni ships</Label>}
-            {group.default_model && <Label variant="accent">{group.default_model}</Label>}
-          </Stack>
-        )}
-      </div>
-      <div className="groups-col-members">
-        <PeopleIcon size={14} />
-        <Text size="small">{group.member_count}</Text>
-      </div>
-      <div className="groups-col-entries">
-        <Text size="small">{group.entry_count}</Text>
-      </div>
-      <div className="groups-col-created">
-        <Text size="small" className="groups-muted">
-          <RelativeTime datetime={group.created_at} />
-        </Text>
-      </div>
-      {isAdmin && (
-        <div className="groups-col-actions">
-          <ActionMenu>
-            <ActionMenu.Anchor>
-              <IconButton
-                icon={KebabHorizontalIcon}
-                variant="invisible"
-                size="small"
-                aria-label={`Actions for ${group.name}`}
-              />
-            </ActionMenu.Anchor>
-            <ActionMenu.Overlay>
-              <ActionList>
-                <ActionList.Item onClick={() => onNavigate(group.id)}>
-                  <ActionList.LeadingVisual><ArrowRightIcon /></ActionList.LeadingVisual>
-                  View details
-                </ActionList.Item>
-                {!group.is_default && (
-                  <ActionList.Item variant="danger" onSelect={() => onDelete(group)}>
-                    <ActionList.LeadingVisual><TrashIcon /></ActionList.LeadingVisual>
-                    Delete
-                  </ActionList.Item>
-                )}
-              </ActionList>
-            </ActionMenu.Overlay>
-          </ActionMenu>
-        </div>
-      )}
-    </div>
-  )
+function toolsLine(group: OrgGroupDetail) {
+  if (group.entry_count === 0) return <StatusDot status="attention">Nothing yet: members get no tools</StatusDot>
+  return `${countOf(group.entry_count, 'tool & agent', 'tools & agents')} · ${countOf(group.member_count, 'person', 'people')}`
 }
 
 export function GroupsPage() {
@@ -110,151 +32,130 @@ export function GroupsPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [page, setPage] = useState(0)
+  const [copying, setCopying] = useState<OrgGroupDetail | null>(null)
+  const copyRef = useRef<HTMLButtonElement>(null)
 
   const meQuery = useQuery({
     queryKey: ['me'],
     queryFn: () => client.get<UserMe>('/portal/me').then((r) => r.data),
   })
-
-  const groupsQuery = useQuery({
-    queryKey: ['groups', page],
-    queryFn: () =>
-      client.get<OrgGroupList>('/portal/groups', {
-        params: { offset: page * PAGE_SIZE, limit: PAGE_SIZE },
-      }).then((r) => r.data),
-    placeholderData: keepPreviousData,
-  })
+  const groupsQuery = useGroups(page)
 
   const isAdmin = meQuery.data?.role === 'admin'
-  const data = groupsQuery.data
-  const rows = data?.groups ?? []
-  const total = data?.total ?? 0
-  const totalPages = Math.ceil(total / PAGE_SIZE)
-
-  const [confirmDelete, setConfirmDelete] = useState<OrgGroup | null>(null)
-  const [deleteProblem, setDeleteProblem] = useState<string | null>(null)
-
-  const deleteMutation = useMutation({
-    mutationFn: (groupId: string) => client.delete(`/portal/groups/${groupId}`),
-    onMutate: () => setDeleteProblem(null),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['groups'] }),
-    onError: (err: unknown) => setDeleteProblem(refusalOf(err, 'The group was not deleted. Try again.')),
-  })
-
-  if (meQuery.isLoading) {
-    return (
-      <Stack gap="spacious">
-        <PageHeader>
-          <PageHeader.TitleArea>
-            <PageHeader.Title as="h1">Groups</PageHeader.Title>
-          </PageHeader.TitleArea>
-        </PageHeader>
-      </Stack>
-    )
-  }
+  const rows = groupsQuery.data?.groups ?? []
+  const total = groupsQuery.data?.total ?? 0
+  const totalPages = Math.ceil(total / GROUPS_PAGE_SIZE)
+  const defaultGroup = rows.find((g) => g.is_default)
+  const others = rows.filter((g) => !g.is_default)
 
   return (
-    <Stack gap="spacious">
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <PageHeader.Title as="h1">Groups</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Actions>
-          {isAdmin && (
-            <Button as={RouterLink} to="/groups/new">
-              <PlusIcon /> New group
+    <PageShell
+      title="Groups"
+      subtitle="A group decides which agents, tools and connections its members can use."
+      actions={
+        isAdmin && (
+          <Link className="button button--primary button--md" to="/groups/new">
+            <Icon name="plus" />
+            New group
+          </Link>
+        )
+      }
+    >
+      {groupsQuery.isError && <Banner title="Could not load groups">Try refreshing the page.</Banner>}
+      {(meQuery.isLoading || groupsQuery.isPending) && <PageLoading />}
+
+      {defaultGroup && (
+        <EntityCard
+          to={`/groups/${defaultGroup.id}`}
+          linkLabel={defaultGroup.name}
+          glyph={<Icon name="stack" />}
+          name={
+            <>
+              {defaultGroup.name} <span className="faint small">· built in</span>
+            </>
+          }
+          description="What igni ships. It can't be edited; copy it to make your own."
+          meta={toolsLine(defaultGroup)}
+        />
+      )}
+      {defaultGroup && isAdmin && (
+        <div style={{ marginTop: 'calc(-1 * var(--space-5))' }}>
+          <Button
+            ref={copyRef}
+            size="sm"
+            variant="ghost"
+            icon={<Icon name="copy" />}
+            onClick={() => setCopying(defaultGroup)}
+          >
+            Copy Default to make your own
+          </Button>
+        </div>
+      )}
+
+      {others.length > 0 && (
+        <CardGrid label="Groups">
+          {others.map((group) => (
+            <div role="listitem" key={group.id}>
+              <EntityCard
+                to={`/groups/${group.id}`}
+                linkLabel={group.name}
+                glyph={group.name.charAt(0).toUpperCase()}
+                name={group.name}
+                description={group.description ?? undefined}
+                meta={toolsLine(group)}
+                side={group.default_model ? <span className="chip">{group.default_model}</span> : undefined}
+              />
+            </div>
+          ))}
+        </CardGrid>
+      )}
+
+      {groupsQuery.data && others.length === 0 && (
+        <PageEmpty
+          title="No groups of your own yet"
+          hint={
+            isAdmin
+              ? 'Everyone gets Default until you make a group. Copy Default, or start a new one, to give some people different tools.'
+              : 'Everyone gets Default. An admin can make groups that give some people different tools.'
+          }
+        />
+      )}
+
+      {totalPages > 1 && (
+        <nav className="pagination" aria-label="Pages">
+          <span>
+            {page * GROUPS_PAGE_SIZE + 1}–{Math.min(total, (page + 1) * GROUPS_PAGE_SIZE)} of {total}
+          </span>
+          {page > 0 && (
+            <Button size="sm" onClick={() => setPage(page - 1)}>
+              Previous
             </Button>
           )}
-        </PageHeader.Actions>
-        <PageHeader.Description>
-          <Text size="medium">{countOf(total, 'group')}</Text>
-        </PageHeader.Description>
-      </PageHeader>
-
-      {deleteProblem && (
-        <Banner variant="critical" title="Group not deleted" description={deleteProblem} />
-      )}
-
-      {groupsQuery.isError && (
-        <Banner variant="critical" title="Failed to load groups" description="Please try refreshing the page." />
-      )}
-
-      {rows.length === 0 ? (
-        <Blankslate>
-          <Blankslate.Heading>No groups yet</Blankslate.Heading>
-          <Blankslate.Description>
-            Create groups to assign members and configure entry policies for your organization.
-          </Blankslate.Description>
-          {isAdmin && (
-            <Blankslate.PrimaryAction href="/groups/new">
-              <PlusIcon /> Create first group
-            </Blankslate.PrimaryAction>
+          {page < totalPages - 1 && (
+            <Button size="sm" onClick={() => setPage(page + 1)}>
+              Next
+            </Button>
           )}
-        </Blankslate>
-      ) : (
-        <>
-          <div className="groups-table">
-            <div className="groups-header">
-              <div className="groups-grid-row">
-                <div className="groups-col-name">
-                  <Text size="small" weight="semibold">Name</Text>
-                </div>
-                <div className="groups-col-members">
-                  <Text size="small" weight="semibold">Members</Text>
-                </div>
-                <div className="groups-col-entries">
-                  <Text size="small" weight="semibold">Entries</Text>
-                </div>
-                <div className="groups-col-created">
-                  <Text size="small" weight="semibold">Created</Text>
-                </div>
-                {isAdmin && <div className="groups-col-actions" />}
-              </div>
-            </div>
-            {rows.map((group) => (
-              <GroupRow
-                key={group.id}
-                group={group}
-                isAdmin={isAdmin}
-                onDelete={(g) => setConfirmDelete(g)}
-                onNavigate={(id) => navigate(`/groups/${id}`)}
-              />
-            ))}
-          </div>
-
-          {totalPages > 1 && (
-            <Stack align="end" style={{ marginTop: -24 }}>
-              <nav className="pagination-sm">
-                <Pagination
-                  pageCount={totalPages}
-                  currentPage={page + 1}
-                  onPageChange={(_, newPage) => { setPage(newPage - 1) }}
-                />
-              </nav>
-            </Stack>
-          )}
-        </>
+        </nav>
       )}
 
-      {confirmDelete && (
-        <ConfirmationDialog
-          title="Delete group"
-          confirmButtonContent="Delete"
-          cancelButtonContent="Cancel"
-          confirmButtonType="danger"
-          onClose={(gesture) => {
-            const group = confirmDelete
-            setConfirmDelete(null)
-            if (gesture === 'confirm') {
-              deleteMutation.mutate(group.id)
-            }
+      <p className="help-line">
+        Each person is in one group. Anyone not placed in a group gets Default, and removing someone from a group, or
+        deleting it, moves them back to Default.
+      </p>
+
+      {copying && (
+        <CopyGroupDialog
+          group={copying}
+          returnFocusRef={copyRef}
+          onClose={() => setCopying(null)}
+          onCopied={(copy) => {
+            setCopying(null)
+            queryClient.invalidateQueries({ queryKey: ['groups'] })
+            navigate(`/groups/${copy.id}`)
           }}
-        >
-          <Text size="medium">
-            Are you sure you want to delete <Text weight="semibold">{confirmDelete.name}</Text>? Its entries go with it and its people go back to the Default group. This cannot be undone.
-          </Text>
-        </ConfirmationDialog>
+        />
       )}
-    </Stack>
+    </PageShell>
   )
 }
