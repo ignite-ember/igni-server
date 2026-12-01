@@ -2,7 +2,7 @@
  * GroupDetailPage tests — covers group detail view with Members/Entries tabs.
  */
 import { afterEach, describe, expect, test } from 'vitest'
-import { http, HttpResponse } from 'msw'
+import { http, HttpResponse, type HttpHandler } from 'msw'
 import userEvent from '@testing-library/user-event'
 import { screen, cleanup, waitFor, within } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
@@ -170,7 +170,7 @@ describe('GroupDetailPage', () => {
 
     await screen.findByRole('heading', { name: 'Engineering' })
     await userEvent.click(screen.getByRole('link', { name: /^People/ }))
-    expect(await screen.findByText(/no members/i)).toBeInTheDocument()
+    expect(await screen.findByText('No one in this group yet')).toBeInTheDocument()
   })
 
   test('configuration tab heads each table with its kind', async () => {
@@ -376,7 +376,8 @@ describe('Group model', () => {
 
     renderSettings()
 
-    await screen.findByRole('button', { name: /Deployment default/i })
+    await screen.findByRole('combobox', { name: 'Default model' })
+    await screen.findByRole('option', { name: 'legal-reviewer' })
     expect(calledClientEndpoint).toBe(false)
     expect(localStorage.getItem('igni_token')).not.toBeNull()
   })
@@ -385,14 +386,15 @@ describe('Group model', () => {
     withGroup()
     renderSettings()
 
-    expect(await screen.findByRole('button', { name: /Deployment default/i })).toBeInTheDocument()
+    expect(await screen.findByRole('combobox', { name: 'Default model' })).toHaveDisplayValue('Deployment default')
   })
 
   test('shows the pinned adapter when there is one', async () => {
     withGroup({ default_model: 'legal-reviewer' })
     renderSettings()
 
-    expect(await screen.findByRole('button', { name: /legal-reviewer/i })).toBeInTheDocument()
+    await screen.findByRole('option', { name: 'legal-reviewer' })
+    expect(screen.getByRole('combobox', { name: 'Default model' })).toHaveDisplayValue('legal-reviewer')
   })
 
   test('picking one sends it to the group', async () => {
@@ -407,8 +409,8 @@ describe('Group model', () => {
 
     renderSettings()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: /Deployment default/i }))
-    await user.click(await screen.findByRole('menuitemradio', { name: /legal-reviewer/i }))
+    await screen.findByRole('option', { name: 'legal-reviewer' })
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Default model' }), 'legal-reviewer')
 
     await waitFor(() => expect(patched).toEqual({ default_model: 'legal-reviewer' }))
   })
@@ -427,8 +429,8 @@ describe('Group model', () => {
 
     renderSettings()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: /legal-reviewer/i }))
-    await user.click(await screen.findByRole('menuitemradio', { name: /Deployment default/i }))
+    await screen.findByRole('option', { name: 'legal-reviewer' })
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Default model' }), 'Deployment default')
 
     await waitFor(() => expect(patched).toEqual({ default_model: '' }))
   })
@@ -596,16 +598,10 @@ describe('the General tab', () => {
   test('is what you land on', async () => {
     renderGroup()
 
-    // Its settings, rather than the members table.
-    expect(await screen.findByText('Where igni runs for this group')).toBeInTheDocument()
+    // Its settings, rather than the people.
+    expect(await screen.findByRole('region', { name: 'Where igni runs' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'At a glance' })).toBeInTheDocument()
   })
-
-  /** The stat card with this label — "Members" is also a tab. */
-  function statCard(label: string): HTMLElement | undefined {
-    return Array.from(document.querySelectorAll<HTMLElement>('.stat-card')).find((card) =>
-      card.textContent?.startsWith(label),
-    )
-  }
 
   test('counts the people in the group, in the summary line', async () => {
     renderGroup()
@@ -616,17 +612,19 @@ describe('the General tab', () => {
   test('counts what the group ships, by kind', async () => {
     renderGroup()
 
-    // The counts arrive with the entries, after the card shell.
-    await screen.findByText('Agents')
-    expect(within(statCard('Agents')!).getByText('1')).toBeInTheDocument()
+    // The counts arrive with the entries, as chips beside the total.
+    const byKind = await screen.findByLabelText('By kind')
+    expect(within(byKind).getByText('1 agent')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '1 tool & agent' })).toHaveAttribute('href', '/groups/g-1?tab=entries')
   })
 
   test('says nothing about kinds the group does not ship', async () => {
     // A wall of zeroes is not an overview.
     renderGroup()
-    await screen.findByText('Agents')
+    const byKind = await screen.findByLabelText('By kind')
 
-    expect(statCard('Workflows')).toBeUndefined()
+    expect(within(byKind).getAllByText(/\d/)).toHaveLength(1)
+    expect(within(byKind).queryByText(/workflow/)).not.toBeInTheDocument()
   })
 
   test('editing the description opens a page, not a dialog', async () => {
@@ -742,7 +740,7 @@ describe('moving people between groups', () => {
           memberships: [
             { user_id: 'u-1', group_id: 'g-1', group_name: 'Engineering', is_default: false },
             { user_id: 'u-2', group_id: 'g-1', group_name: 'Engineering', is_default: false },
-            { user_id: 'm-2', group_id: 'g-default', group_name: 'Default', is_default: true },
+            { user_id: 'u-3', group_id: 'g-default', group_name: 'Default', is_default: true },
           ],
         }),
       ),
@@ -766,9 +764,13 @@ describe('moving people between groups', () => {
     render()
 
     await screen.findByText('Alice Smith')
-    const [moveAlice] = await screen.findAllByRole('button', { name: /move to/i })
-    await userEvent.click(moveAlice)
+    await userEvent.click(await screen.findByRole('button', { name: 'Move Alice Smith to another group' }))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Legal' }))
+    // Moving changes what they get, so it asks first and says so.
+    const dialog = await screen.findByRole('alertdialog', { name: 'Move Alice Smith to Legal?' })
+    expect(dialog).toHaveTextContent('leaves Engineering')
+    expect(posted).toBeNull()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Move' }))
 
     await waitFor(() => expect(posted).toEqual({ group: 'g-legal', body: { user_id: 'u-1' } }))
   })
@@ -786,8 +788,7 @@ describe('moving people between groups', () => {
     render()
 
     await screen.findByText('Alice Smith')
-    const [removeAlice] = screen.getAllByRole('button', { name: /remove/i })
-    await userEvent.click(removeAlice)
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Alice Smith from Engineering' }))
 
     expect(await screen.findByText(/go back to the default group/i)).toBeInTheDocument()
   })
@@ -796,8 +797,8 @@ describe('moving people between groups', () => {
     render(true)
 
     await screen.findByText('Alice Smith')
-    expect(screen.queryByRole('button', { name: /remove/i })).not.toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: /move to/i }).length).toBe(2)
+    expect(screen.queryByRole('button', { name: /^remove/i })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /to another group$/ }).length).toBe(2)
   })
 })
 
@@ -911,5 +912,211 @@ describe('deleting a group', () => {
     renderIt({ entry_count: 0 })
     expect(await screen.findByText('Members of Engineering have no tools yet.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add tools' })).toBeInTheDocument()
+  })
+})
+
+describe('the group page in the app model', () => {
+  const ownHandlers: HttpHandler[] = []
+  const use = (...handlers: HttpHandler[]) => ownHandlers.push(...handlers)
+  /** Renders the page at `route`; handlers a test registered before this call still win. */
+  function renderAt(route: string, group: Record<string, unknown> = {}) {
+    const own = [...ownHandlers]
+    ownHandlers.length = 0
+    server.use(
+      ...own,
+      http.get('/v1/portal/groups/:groupId', () => HttpResponse.json({ ...GROUP_DATA, ...group })),
+      http.get('/v1/portal/groups/:groupId/members', () => HttpResponse.json(MEMBERS_DATA)),
+      http.get('/v1/portal/groups/:groupId/entries', () => HttpResponse.json(ENTRIES_DATA)),
+      http.get('/v1/portal/inference/models', () => HttpResponse.json({ models: [] })),
+      http.get('/v1/portal/team', () =>
+        HttpResponse.json({
+          members: [
+            { id: 'u-1', user_id: 'u-1', email: 'alice@ember.sh', full_name: 'Alice Smith', role: 'admin', status: 'active', total_requests: 0, total_tokens: 0, last_active: null, joined_at: '2026-01-01T00:00:00Z' },
+            { id: 'u-2', user_id: 'u-2', email: 'bob@ember.sh', full_name: 'Bob Jones', role: 'member', status: 'active', total_requests: 0, total_tokens: 0, last_active: null, joined_at: '2026-01-01T00:00:00Z' },
+            { id: 'u-3', user_id: 'u-3', email: 'carol@ember.sh', full_name: 'Carol White', role: 'member', status: 'active', total_requests: 0, total_tokens: 0, last_active: null, joined_at: '2026-01-01T00:00:00Z' },
+          ],
+        }),
+      ),
+      http.get('/v1/portal/groups', () => HttpResponse.json({ groups: [GROUP_DATA, { ...GROUP_DATA, id: 'g-legal', name: 'Legal' }], total: 2 })),
+      http.get('/v1/portal/group-memberships', () =>
+        HttpResponse.json({ memberships: [{ user_id: 'u-3', group_id: 'g-legal', group_name: 'Legal', is_default: false }] }),
+      ),
+    )
+    renderWithProviders(
+      <Routes>
+        <Route path="/groups/:id" element={<GroupDetailPage />} />
+      </Routes>,
+      { route },
+    )
+  }
+
+  test('each person on the People tab carries their rank pip, and an admin the chip echoing it', async () => {
+    renderAt('/groups/g-1?tab=members')
+
+    const alice = await screen.findByRole('listitem', { name: 'Alice Smith' })
+    expect(within(alice).getByRole('img', { name: 'Admin' })).toBeInTheDocument()
+    expect(within(alice).getByText('Admin')).toBeInTheDocument()
+    const bob = screen.getByRole('listitem', { name: 'Bob Jones' })
+    expect(within(bob).getByRole('img', { name: 'Member' })).toBeInTheDocument()
+  })
+
+  test('the one primary belongs to the tab: who to move in on People, what to add on Configuration, none on General', async () => {
+    renderAt('/groups/g-1')
+    await screen.findByRole('region', { name: 'Where igni runs' })
+    expect(screen.queryByRole('button', { name: /move someone here/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /new entry/i })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('link', { name: /^People/ }))
+    expect(await screen.findByRole('button', { name: /move someone here/i })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /new entry/i })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('link', { name: /configuration/i }))
+    expect(await screen.findByRole('link', { name: /new entry/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /move someone here/i })).not.toBeInTheDocument()
+  })
+
+  test('moving someone here asks first, names the group they leave, then moves them', async () => {
+    let posted: unknown = null
+    server.use(
+      http.post('/v1/portal/groups/:groupId/members', async ({ params, request }) => {
+        posted = { group: params.groupId, body: await request.json() }
+        return HttpResponse.json({})
+      }),
+    )
+    renderAt('/groups/g-1?tab=members')
+
+    await userEvent.click(await screen.findByRole('button', { name: /move someone here/i }))
+    await userEvent.click(await screen.findByRole('option', { name: /Carol White/ }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Move Carol White to Engineering?' })
+    expect(dialog).toHaveTextContent('leaves Legal')
+    expect(posted).toBeNull()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Move' }))
+
+    await waitFor(() => expect(posted).toEqual({ group: 'g-1', body: { user_id: 'u-3' } }))
+    expect(await screen.findByText('Carol White moved to Engineering')).toBeInTheDocument()
+  })
+
+  test('someone already here cannot be picked again', async () => {
+    renderAt('/groups/g-1?tab=members')
+
+    await userEvent.click(await screen.findByRole('button', { name: /move someone here/i }))
+    expect(await screen.findByRole('option', { name: /Alice Smith/ })).toBeDisabled()
+    expect(screen.getByRole('option', { name: /Alice Smith/ })).toHaveTextContent('Already here')
+  })
+
+  test('removing someone confirms, then sends them back to Default', async () => {
+    let removed = ''
+    server.use(
+      http.delete('/v1/portal/groups/:groupId/members/:userId', ({ params }) => {
+        removed = String(params.userId)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    renderAt('/groups/g-1?tab=members')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Bob Jones from Engineering' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Remove Bob Jones from Engineering?' })
+    expect(removed).toBe('')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(removed).toBe('u-2'))
+  })
+
+  test('an entry card says what it is, from its front matter', async () => {
+    use(
+      http.get('/v1/portal/groups/:groupId/entries', () =>
+        HttpResponse.json({
+          entries: [{ ...ENTRIES_DATA.entries[0], content: '---\nname: code-reviewer\ndescription: Reviews a diff before it merges.\n---\nYou review.' }],
+          total: 1,
+        }),
+      ),
+    )
+    renderAt('/groups/g-1?tab=entries')
+
+    const card = await screen.findByRole('listitem', { name: 'code-reviewer' })
+    expect(within(card).getByText('Reviews a diff before it merges.')).toBeInTheDocument()
+    expect(within(card).getByText('Group default model')).toBeInTheDocument()
+  })
+
+  test('turning an entry off asks first, naming who stops getting it; turning it on does not', async () => {
+    const patches: unknown[] = []
+    server.use(
+      http.patch('/v1/portal/groups/:groupId/entries/:entryId', async ({ request }) => {
+        patches.push(await request.json())
+        return HttpResponse.json({})
+      }),
+    )
+    renderAt('/groups/g-1?tab=entries')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for code-reviewer' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Turn off' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Turn off code-reviewer?' })
+    expect(dialog).toHaveTextContent('The 2 people in Engineering stop getting it')
+    expect(patches).toEqual([])
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }))
+    await waitFor(() => expect(patches).toEqual([{ enabled: false }]))
+  })
+
+  test('an entry that is off says so, and turns on without a question', async () => {
+    const patches: unknown[] = []
+    use(
+      http.get('/v1/portal/groups/:groupId/entries', () =>
+        HttpResponse.json({ entries: [{ ...ENTRIES_DATA.entries[0], enabled: false }], total: 1 }),
+      ),
+      http.patch('/v1/portal/groups/:groupId/entries/:entryId', async ({ request }) => {
+        patches.push(await request.json())
+        return HttpResponse.json({})
+      }),
+    )
+    renderAt('/groups/g-1?tab=entries')
+
+    const card = await screen.findByRole('listitem', { name: 'code-reviewer' })
+    expect(within(card).getByText('Off')).toBeInTheDocument()
+    await userEvent.click(within(card).getByRole('button', { name: 'Actions for code-reviewer' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Turn on' }))
+    await waitFor(() => expect(patches).toEqual([{ enabled: true }]))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  test('deleting an entry names the people who lose it', async () => {
+    renderAt('/groups/g-1?tab=entries')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for code-reviewer' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+    expect(await screen.findByRole('alertdialog', { name: 'Delete code-reviewer?' })).toHaveTextContent(
+      'The 2 people in Engineering lose it on their next sync',
+    )
+  })
+
+  test('an extension switch saves at once and says Saved', async () => {
+    server.use(
+      http.get('/v1/portal/groups/:groupId/extensions', () =>
+        HttpResponse.json({ extensions: [{ extension_id: 'x', name: 'CodeIndex', description: 'Code search.', service_url: 'https://ci.example', enabled: false }] }),
+      ),
+      http.put('/v1/portal/groups/:groupId/extensions/:extensionId', () => new HttpResponse(null, { status: 204 })),
+    )
+    renderAt('/groups/g-1?tab=extensions')
+
+    await userEvent.click(await screen.findByRole('switch', { name: 'CodeIndex' }))
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+  })
+
+  test("an extension the server refuses says why on its card", async () => {
+    server.use(
+      http.get('/v1/portal/groups/:groupId/extensions', () =>
+        HttpResponse.json({ extensions: [{ extension_id: 'x', name: 'CodeIndex', description: '', service_url: 'https://ci.example', enabled: false }] }),
+      ),
+      http.put('/v1/portal/groups/:groupId/extensions/:extensionId', () => HttpResponse.json({ detail: 'The licence does not cover it.' }, { status: 403 })),
+    )
+    renderAt('/groups/g-1?tab=extensions')
+
+    await userEvent.click(await screen.findByRole('switch', { name: 'CodeIndex' }))
+    expect(await screen.findByText('The licence does not cover it.')).toBeInTheDocument()
+  })
+
+  test('a member is told who decides extensions', async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json({ user_id: 'u-9', email: 'm@ember.sh', role: 'member', org_id: 'demo-org-001' })))
+    renderAt('/groups/g-1?tab=extensions')
+
+    expect(await screen.findByText(/only an organisation admin decides/i)).toBeInTheDocument()
   })
 })

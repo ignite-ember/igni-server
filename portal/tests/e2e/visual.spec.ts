@@ -209,7 +209,7 @@ for (const mode of ['light', 'dark'] as const) {
         await page.waitForTimeout(700)
         expect(unmatched, unmatched.join('\n')).toEqual([])
 
-        const card = page.locator('.settings-card', { hasText: 'Where igni runs for this group' })
+        const card = page.getByRole('region', { name: 'Where igni runs' })
         await expect(card).toBeVisible()
         if (shot === 'card') {
           await expect(card).toHaveScreenshot(`${snapshot}.png`, {
@@ -219,8 +219,7 @@ for (const mode of ['light', 'dark'] as const) {
           })
           return
         }
-        await card.getByRole('button', { name: 'Cloud only' }).click()
-        await page.getByRole('menuitemradio', { name: /^This computer only/ }).click()
+        await card.getByRole('radio', { name: 'This computer only' }).click()
         const dialog = page.getByRole('alertdialog')
         await expect(dialog).toBeVisible()
         // The page, not the dialog: the backdrop that fades in is its ancestor.

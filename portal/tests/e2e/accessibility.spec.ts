@@ -206,7 +206,7 @@ test.describe('accessibility', () => {
 
     await page.goto('/groups/d3713926-fc5f-451e-ad0b-3d926bd16d96')
     await page.waitForLoadState('networkidle')
-    const card = page.locator('.settings-card', { hasText: 'Where igni runs for this group' })
+    const card = page.getByRole('region', { name: 'Where igni runs' })
     await expect(card).toBeVisible()
     expect(unmatched, unmatched.join('\n')).toEqual([])
 
@@ -220,8 +220,7 @@ test.describe('accessibility', () => {
     const onPage = summarise((await new AxeBuilder({ page }).withTags(TAGS).analyze()).violations)
     expect(onPage, onPage.join('\n')).toEqual([])
 
-    await card.getByRole('button', { name: 'Cloud only' }).click()
-    await page.getByRole('menuitemradio', { name: /^This computer only/ }).click()
+    await card.getByRole('radio', { name: 'This computer only' }).click()
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toBeVisible()
     // The whole page, not only the dialog: Primer's dialog sits *inside* its

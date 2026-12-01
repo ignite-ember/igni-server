@@ -125,22 +125,21 @@ test.describe('where igni runs for a group', () => {
     const groupId: string = (await created.json()).id
     try {
       await page.goto(`/groups/${groupId}`)
-      const card = page.locator('.settings-card', { hasText: 'Where igni runs for this group' })
+      const card = page.getByRole('region', { name: 'Where igni runs' })
 
       // New groups keep today's behaviour.
-      await card.getByRole('button', { name: 'This computer and the cloud' }).click()
+      await expect(card.getByRole('radio', { name: 'This computer and the cloud' })).toBeChecked()
       await clickAndAwait(
         page,
-        page.getByRole('menuitemradio', { name: /^Cloud only/ }),
+        card.getByRole('radio', { name: 'Cloud only' }),
         'PATCH',
         /\/v1\/portal\/groups\/[^/]+$/,
       )
       await page.reload()
-      await expect(card.getByRole('button', { name: 'Cloud only' })).toBeVisible({ timeout: 10_000 })
+      await expect(card.getByRole('radio', { name: 'Cloud only' })).toBeChecked({ timeout: 10_000 })
 
       // To computers only, through the warning; read back from the server.
-      await card.getByRole('button', { name: 'Cloud only' }).click()
-      await page.getByRole('menuitemradio', { name: /^This computer only/ }).click()
+      await card.getByRole('radio', { name: 'This computer only' }).click()
       await clickAndAwait(
         page,
         page.getByRole('alertdialog').getByRole('button', { name: 'Switch off the cloud' }),
@@ -148,7 +147,7 @@ test.describe('where igni runs for a group', () => {
         /\/v1\/portal\/groups\/[^/]+$/,
       )
       await page.reload()
-      await expect(card.getByRole('button', { name: 'This computer only' })).toBeVisible({ timeout: 10_000 })
+      await expect(card.getByRole('radio', { name: 'This computer only' })).toBeChecked({ timeout: 10_000 })
       const stored = await (await page.request.get(`/v1/portal/groups/${groupId}`)).json()
       expect(stored.mode).toBe('local')
     } finally {

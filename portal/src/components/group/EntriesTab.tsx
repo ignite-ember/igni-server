@@ -1,265 +1,163 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link as RouterLink } from 'react-router-dom'
-import { ActionList, ActionMenu, Banner, Button, ConfirmationDialog, IconButton, Label, Stack, Text } from '../../ui/legacy'
-import { Blankslate, DataTable, Table } from '../../ui/legacy'
-import {
-  CheckCircleIcon,
-  CircleSlashIcon,
-  DiffAddedIcon,
-  KebabHorizontalIcon,
-  PencilIcon,
-  PlusIcon,
-  TrashIcon,
-} from '../../ui/legacyIcons'
+import { useNavigate } from 'react-router-dom'
 
 import client from '../../api/client'
+import { refusalOf } from '../../api/refusal'
 import { KIND_BY_ID, KIND_ORDER, prettySource } from '../../lib/entryKinds'
-import type { OrgGroupEntry, OrgGroupEntryList } from '../../types'
+import type { OrgGroupDetail, OrgGroupEntry, OrgGroupEntryList } from '../../types'
+import { Banner } from '../../ui/Banner'
+import { Button } from '../../ui/Button'
+import { Callout } from '../../ui/Callout'
+import { Card } from '../../ui/Card'
+import { Chip } from '../../ui/Chip'
+import { ConfirmDialog } from '../../ui/ConfirmDialog'
+import { formatRelative } from '../../ui/dates'
+import { Icon } from '../../ui/Icon'
+import { Menu, type MenuEntry } from '../../ui/Menu'
+import { PageEmpty } from '../../ui/PageEmpty'
+import { PageLoading } from '../../ui/PageShell'
+import { Panel } from '../../ui/Panel'
+import { countOf } from '../../utils/plural'
+import { describedAs } from './entryDescription'
 
-export function EntriesTab({
-  groupId,
-  isAdmin,
-  active,
-  isDefault,
-}: {
-  groupId: string
-  isAdmin: boolean
-  active: boolean
-  /** The standard set: shown, never changed. */
-  isDefault: boolean
-}) {
-  const entriesQuery = useQuery({
-    queryKey: ['group-entries', groupId],
-    queryFn: () => client.get<OrgGroupEntryList>(`/portal/groups/${groupId}/entries`).then((r) => r.data),
-    enabled: active,
-  })
+type Pending = { entry: OrgGroupEntry; action: 'delete' | 'off' }
 
+/**
+ * What the group gives its members, as cards: one panel per kind, because
+ * an agent, an MCP server and a settings file are genuinely different
+ * things. Turning one off or deleting it asks first and says who loses it.
+ */
+export function EntriesTab({ group, isAdmin }: { group: OrgGroupDetail; isAdmin: boolean }) {
   const queryClient = useQueryClient()
-  const [confirmDelete, setConfirmDelete] = useState<OrgGroupEntry | null>(null)
-
-  const deleteMutation = useMutation({
-    mutationFn: (entryId: string) => client.delete(`/portal/groups/${groupId}/entries/${entryId}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['group-entries', groupId] }),
+  const navigate = useNavigate()
+  const entriesQuery = useQuery({
+    queryKey: ['group-entries', group.id],
+    queryFn: () => client.get<OrgGroupEntryList>(`/portal/groups/${group.id}/entries`).then((r) => r.data),
   })
+  const [pending, setPending] = useState<Pending | null>(null)
 
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ['group-entries', group.id] })
+    queryClient.invalidateQueries({ queryKey: ['group', group.id] })
+  }
+  const deleteMutation = useMutation({
+    mutationFn: (entryId: string) => client.delete(`/portal/groups/${group.id}/entries/${entryId}`),
+    onSuccess: () => {
+      refresh()
+      setPending(null)
+    },
+  })
   const toggleMutation = useMutation({
     mutationFn: ({ entryId, enabled }: { entryId: string; enabled: boolean }) =>
-      client.patch(`/portal/groups/${groupId}/entries/${entryId}`, { enabled }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['group-entries', groupId] }),
+      client.patch(`/portal/groups/${group.id}/entries/${entryId}`, { enabled }),
+    onSuccess: () => {
+      refresh()
+      setPending(null)
+    },
   })
 
-  const entries: OrgGroupEntry[] = entriesQuery.data?.entries ?? []
-  const canEdit = isAdmin && !isDefault
+  const entries = entriesQuery.data?.entries ?? []
+  // The Default group is what igni ships: shown, never changed.
+  const canEdit = isAdmin && !group.is_default
+  const people = countOf(group.member_count, 'person', 'people')
 
-  if (!active) return null
+  if (entriesQuery.isPending) return <PageLoading />
+
+  const menuFor = (entry: OrgGroupEntry): MenuEntry[] => [
+    { label: 'Edit', icon: 'pencil', onSelect: () => navigate(`/groups/${group.id}/entries/${entry.id}/edit`) },
+    entry.enabled
+      ? { label: 'Turn off', icon: 'slash', onSelect: () => setPending({ entry, action: 'off' }) }
+      : { label: 'Turn on', icon: 'check', onSelect: () => toggleMutation.mutate({ entryId: entry.id, enabled: true }) },
+    { kind: 'divider' },
+    { label: 'Delete', icon: 'trash', danger: true, onSelect: () => setPending({ entry, action: 'delete' }) },
+  ]
 
   return (
-    <Stack direction="vertical" gap="normal" padding="normal">
-      {entriesQuery.isError && <Banner variant="critical" title="Failed to load entries" />}
+    <>
+      {entriesQuery.isError && <Banner title="Could not load what this group gives" />}
+      {toggleMutation.isError && !pending && (
+        <Banner title={refusalOf(toggleMutation.error, 'That did not change. Try again.')} onDismiss={() => toggleMutation.reset()} />
+      )}
 
-      {isDefault && (
-        <Banner
-          variant="info"
-          title="This is what igni ships"
-          description="Read-only, and the group every other one starts from. Create a group from it to make your own version."
-        />
+      {group.is_default && (
+        <Callout>
+          This is what igni ships: read-only, and the group every other one starts from. Copy it to make a group you can
+          change.
+        </Callout>
       )}
 
       {entries.length === 0 ? (
-        <Blankslate spacious>
-          <Blankslate.Heading>Nothing configured yet</Blankslate.Heading>
-          <Blankslate.Description>
-            This group gives its members nothing yet. Add agents, MCP servers, plugins or settings —
-            what is here is exactly what they get.
-          </Blankslate.Description>
-          {canEdit && (
-            <Blankslate.PrimaryAction href={`/groups/${groupId}/entries/new`}>
-              <PlusIcon /> Create first entry
-            </Blankslate.PrimaryAction>
-          )}
-        </Blankslate>
+        <PageEmpty
+          icon="box"
+          title="Nothing configured yet"
+          hint={`Members of ${group.name} get nothing until you add agents, MCP servers, plugins or settings. What is here is exactly what they get.`}
+        />
       ) : (
-        /* One table per kind, headed by it.
-         *
-         * A single table with a Kind column made you read every row to
-         * answer "which of these are MCP servers?", and on a group that
-         * is all agents it printed "Agents" nineteen times — a column
-         * carrying no information. A heading answers the question
-         * without reading a row, and it lets each kind show the columns
-         * that mean something for it: a model only applies to an agent,
-         * a source only to a plugin.
-         */
-        <Stack direction="vertical" gap="normal">
-          <Stack direction="horizontal" justify="space-between" align="center">
-            <Text size="small" className="group-detail-muted">
-              Exactly what this group&apos;s members get — nothing else is shipped to them.
-            </Text>
-            {canEdit && (
-              <Button as={RouterLink} to={`/groups/${groupId}/entries/new`} variant="primary" size="small">
-                <PlusIcon /> New entry
-              </Button>
-            )}
-          </Stack>
-
-          {KIND_ORDER.map((kind) => {
-            const rows = entries.filter((e) => e.kind === kind)
-            if (rows.length === 0) return null
-            const KindIcon = KIND_BY_ID[kind]?.icon ?? DiffAddedIcon
-            return (
-              <Table.Container key={kind} className="group-entries-table">
-                <Table.Title id={`group-entries-${kind}`}>
-                  {KIND_BY_ID[kind]?.label ?? kind} <Label variant="secondary">{rows.length}</Label>
-                </Table.Title>
-                <DataTable
-                  aria-labelledby={`group-entries-${kind}`}
-                  data={rows}
-                  columns={[
-                    {
-                      header: 'Name',
-                      field: 'entry_name' as const,
-                      rowHeader: true,
-                      renderCell: (row: OrgGroupEntry) => (
-                        <Stack direction="horizontal" gap="condensed" align="center">
-                          <KindIcon className="group-detail-muted" />
-                          <RouterLink to={`/groups/${groupId}/entries/${row.id}/edit`}>
-                            {row.entry_name}
-                          </RouterLink>
-                          {!row.enabled && <Label variant="secondary">Disabled</Label>}
-                        </Stack>
-                      ),
-                    },
-                    // A model is an agent's, and a source is a plugin's.
-                    // Showing both columns everywhere would be four
-                    // tables of em dashes.
-                    ...(kind === 'agents'
-                      ? [
-                          {
-                            header: 'Model',
-                            id: 'model',
-                            field: 'id' as const,
-                            width: 200,
-                            renderCell: (row: OrgGroupEntry) =>
-                              row.model ? (
-                                <Label variant="accent">{row.model}</Label>
-                              ) : (
-                                <Text size="small" className="group-detail-muted">
-                                  Group default
-                                </Text>
-                              ),
-                          },
-                        ]
-                      : []),
-                    ...(kind === 'plugins'
-                      ? [
-                          {
-                            header: 'Source',
-                            id: 'source',
-                            field: 'id' as const,
-                            width: 200,
-                            renderCell: (row: OrgGroupEntry) => (
-                              <Text size="small" className="group-detail-muted">
-                                {row.source_url ? prettySource(row.source_url) : 'Inline'}
-                              </Text>
-                            ),
-                          },
-                        ]
-                      : []),
-                    {
-                      header: 'Updated',
-                      field: 'updated_at' as const,
-                      width: 120,
-                      renderCell: (row: OrgGroupEntry) => (
-                        <Text size="small" className="group-detail-muted">
-                          {new Date(row.updated_at).toLocaleDateString()}
-                        </Text>
-                      ),
-                    },
-                    ...(canEdit
-                      ? [
-                          {
-                            id: 'actions',
-                            header: '',
-                            field: 'id' as const,
-                            width: 'auto' as const,
-                            renderCell: (row: OrgGroupEntry) => (
-                              <ActionMenu>
-                                <ActionMenu.Anchor>
-                                  <IconButton
-                                    icon={KebabHorizontalIcon}
-                                    aria-label={`Actions for ${row.entry_name}`}
-                                    variant="invisible"
-                                    size="small"
-                                  />
-                                </ActionMenu.Anchor>
-                                <ActionMenu.Overlay>
-                                  <ActionList>
-                                    <ActionList.LinkItem
-                                      href={`/groups/${groupId}/entries/${row.id}/edit`}
-                                    >
-                                      <ActionList.LeadingVisual>
-                                        <PencilIcon />
-                                      </ActionList.LeadingVisual>
-                                      Edit
-                                    </ActionList.LinkItem>
-                                    <ActionList.Item
-                                      onSelect={() =>
-                                        toggleMutation.mutate({
-                                          entryId: row.id,
-                                          enabled: !row.enabled,
-                                        })
-                                      }
-                                    >
-                                      <ActionList.LeadingVisual>
-                                        {row.enabled ? <CircleSlashIcon /> : <CheckCircleIcon />}
-                                      </ActionList.LeadingVisual>
-                                      {row.enabled ? 'Disable' : 'Enable'}
-                                    </ActionList.Item>
-                                    <ActionList.Divider />
-                                    <ActionList.Item
-                                      variant="danger"
-                                      onSelect={() => setConfirmDelete(row)}
-                                    >
-                                      <ActionList.LeadingVisual>
-                                        <TrashIcon />
-                                      </ActionList.LeadingVisual>
-                                      Delete
-                                    </ActionList.Item>
-                                  </ActionList>
-                                </ActionMenu.Overlay>
-                              </ActionMenu>
-                            ),
-                          },
-                        ]
-                      : []),
-                  ]}
+        KIND_ORDER.map((kind) => {
+          const rows = entries.filter((e) => e.kind === kind)
+          if (rows.length === 0) return null
+          const spec = KIND_BY_ID[kind]
+          return (
+            <Panel key={kind} title={spec?.label ?? kind} count={countOf(rows.length, spec?.singular ?? kind, `${spec?.singular ?? kind}s`)} layout="grid">
+              {rows.map((entry) => (
+                <Card
+                  key={entry.id}
+                  name={entry.entry_name}
+                  to={`/groups/${group.id}/entries/${entry.id}/edit`}
+                  tile={<Icon name={spec?.icon ?? 'box'} />}
+                  description={describedAs(entry.content)}
+                  chips={
+                    <>
+                      {!entry.enabled && <Chip tone="faint">Off</Chip>}
+                      {kind === 'agents' && <Chip>{entry.model ?? 'Group default model'}</Chip>}
+                      {kind === 'plugins' && <Chip>{entry.source_url ? prettySource(entry.source_url) : 'Inline'}</Chip>}
+                    </>
+                  }
+                  meta={[`Updated ${formatRelative(entry.updated_at)}`]}
+                  actions={
+                    canEdit && (
+                      <Menu
+                        label={`Actions for ${entry.entry_name}`}
+                        items={menuFor(entry)}
+                        trigger={(props) => (
+                          <Button {...props} variant="icon" size="sm" label={`Actions for ${entry.entry_name}`} icon={<Icon name="more" />} />
+                        )}
+                      />
+                    )
+                  }
                 />
-              </Table.Container>
-            )
-          })}
-        </Stack>
+              ))}
+            </Panel>
+          )
+        })
       )}
 
-      {/* Deleting an entry takes something away from everyone in the
-          group on their next sync, which is worth a question first. */}
-      {confirmDelete && (
-        <ConfirmationDialog
-          title="Delete entry"
-          confirmButtonContent="Delete"
-          cancelButtonContent="Cancel"
-          confirmButtonType="danger"
-          onClose={(gesture) => {
-            if (gesture === 'confirm') deleteMutation.mutate(confirmDelete.id)
-            setConfirmDelete(null)
-          }}
-        >
-          <Text>
-            Delete <Text weight="semibold">{confirmDelete.entry_name}</Text>? Everyone in this group
-            loses it on their next sync.
-          </Text>
-        </ConfirmationDialog>
-      )}
+      {entries.length > 0 && <p className="help-line">Exactly what {group.name}’s members get. Nothing else is shipped to them.</p>}
 
-    </Stack>
+      {pending?.action === 'delete' && (
+        <ConfirmDialog
+          title={`Delete ${pending.entry.entry_name}?`}
+          consequence={`The ${people} in ${group.name} lose it on their next sync. This can't be undone.`}
+          confirmLabel="Delete"
+          danger
+          busy={deleteMutation.isPending}
+          error={deleteMutation.isError ? refusalOf(deleteMutation.error, 'It was not deleted. Try again.') : undefined}
+          onCancel={() => setPending(null)}
+          onConfirm={() => deleteMutation.mutate(pending.entry.id)}
+        />
+      )}
+      {pending?.action === 'off' && (
+        <ConfirmDialog
+          title={`Turn off ${pending.entry.entry_name}?`}
+          consequence={`The ${people} in ${group.name} stop getting it on their next sync. It stays here, and you can turn it back on.`}
+          confirmLabel="Turn off"
+          busy={toggleMutation.isPending}
+          error={toggleMutation.isError ? refusalOf(toggleMutation.error, 'It was not turned off. Try again.') : undefined}
+          onCancel={() => setPending(null)}
+          onConfirm={() => toggleMutation.mutate({ entryId: pending.entry.id, enabled: false })}
+        />
+      )}
+    </>
   )
 }
