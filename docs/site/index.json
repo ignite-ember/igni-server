@@ -193,6 +193,11 @@
         },
         {
           "level": 2,
+          "id": "shared-connections-and-an-organisation-s-own",
+          "title": "Shared connections, and an organisation's own"
+        },
+        {
+          "level": 2,
           "id": "describing-a-node",
           "title": "Describing a node"
         },
@@ -261,6 +266,11 @@
           "level": 2,
           "id": "accounts-organisations-and-roles",
           "title": "Accounts, organisations and roles"
+        },
+        {
+          "level": 2,
+          "id": "your-organisation-s-own-models",
+          "title": "Your organisation's own models"
         },
         {
           "level": 2,

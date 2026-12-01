@@ -15,6 +15,36 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **An organisation's own model connections.** A connection is now shared (the
+  super admin's, every organisation's) or owned by one organisation
+  (`inference_nodes.owner_org_id`, migration 0034). Organisation admins add,
+  edit, drain and remove their own from the portal with their own credentials;
+  shared ones are read-only to them, and another organisation's answer `404`
+  exactly as an id that does not exist. A super admin sees every connection
+  with its owner and manages all of them, and may add one for an organisation
+  (`"scope": "organization"`, `"org_id"`). Every connection there before is
+  shared, so nothing changes on upgrade.
+- **Routing prefers the organisation's own.** Only the caller's organisation's
+  connections and the shared ones are candidates; its own are tried first and
+  the shared ones when none of its own can take the request (none serves the
+  model, all full or drained, or the one in use failed). Another organisation's
+  connection never serves a request. `/v1/chat/models`,
+  `/v1/portal/inference/models`, a group's pinned model and the 60-second model
+  cache are per organisation.
+- **Usage says whose connection served it.** `chat_usage.backend_scope`
+  (`shared` or `organization`, tenant migration t0036) beside `backend_id`, and
+  `igni_chat_leases_total{scope}`.
+
+### Security
+
+- An organisation admin's connection may not use an auth method that signs as
+  the server itself (`ambient`, `managed_identity`, `impersonate`,
+  `assume_role`), nor point at the server's loopback or a link-local/metadata
+  address, on add, edit or discover. `GET /v1/portal/inference/auth-methods`
+  marks those methods `server_identity`.
+
 ## [0.9.0] - 2026-12-01
 
 A release that changes an interface: the licence payload's second format,
