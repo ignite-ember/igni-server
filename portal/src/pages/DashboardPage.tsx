@@ -36,6 +36,7 @@ import {
   useAllGroups,
   useApiKeys,
   useAudit,
+  useAwakeTime,
   useClients,
   useCredentials,
   useDeploymentNotices,
@@ -45,7 +46,9 @@ import {
   useHeldUpdates,
   useInference,
   useLicence,
+  useLicenceSeats,
   useMemberships,
+  useModelUsage,
   useMyGroup,
   useProfileRequests,
   useProfiles,
@@ -56,6 +59,7 @@ import {
   useVmCaps,
 } from '../components/home/homeQueries'
 import { HOME_TABS, type HomeTab, homeTabsFor, LABELS, tabLink } from '../components/home/homeTabs'
+import { CloudTimeSection } from '../components/home/CloudTimeSection'
 import { KeysSection } from '../components/home/KeysSection'
 import { LicenceSection } from '../components/home/LicenceSection'
 import { InstallAppSection, YourGroupSection, YourKeysSection } from '../components/home/MemberSections'
@@ -112,6 +116,7 @@ function AdminHome({ me, orgId, isSuper, tab, frame }: HomeProps) {
   const [now] = useState(() => Date.now())
   const [scope, setScope] = useState<UsageScope>('team')
   const usage = useUsage(scope)
+  const models = useModelUsage(scope, tab === 'usage')
   const team = useTeam(true)
   const memberships = useMemberships(true)
   const groups = useAllGroups(true)
@@ -128,6 +133,8 @@ function AdminHome({ me, orgId, isSuper, tab, frame }: HomeProps) {
   const clients = useClients(isSuper)
   const held = useHeldUpdates(isSuper)
   const licence = useLicence(isSuper)
+  const seats = useLicenceSeats(isSuper && tab === 'licence')
+  const awake = useAwakeTime(orgId, tab === 'cloud')
   const notices = useDeploymentNotices(isSuper)
   const orgs = useDeploymentOrgs(isSuper && tab === 'server')
   const vmCaps = useVmCaps(isSuper && tab === 'server')
@@ -187,6 +194,7 @@ function AdminHome({ me, orgId, isSuper, tab, frame }: HomeProps) {
         memberships={memberships.data?.memberships}
         superAdminId={superAdminId}
         now={now}
+        models={{ data: models.data, isError: models.isError, retry: () => void models.refetch() }}
       />
     )
   } else if (tab === 'people') {
@@ -200,11 +208,22 @@ function AdminHome({ me, orgId, isSuper, tab, frame }: HomeProps) {
     body = (
       <div className="home-grid">
         <WorkspacesSection profiles={profiles} memberships={memberships.data?.memberships} spaces={spaces} credentials={credentials} />
+        <CloudTimeSection awake={awake.data} loading={awake.isLoading} error={awake.isError} retry={() => void awake.refetch()} now={now} />
         <ModelsSection inference={inference.data} loading={inference.isLoading} error={inference.isError} retry={() => void inference.refetch()} canManage={isSuper} />
       </div>
     )
   } else if (tab === 'licence' && isSuper) {
-    body = <LicenceSection licence={licence.data} clients={clients.data} loading={licence.isLoading} error={licence.isError} retry={() => void licence.refetch()} />
+    body = (
+      <LicenceSection
+        licence={licence.data}
+        clients={clients.data}
+        loading={licence.isLoading}
+        error={licence.isError}
+        retry={() => void licence.refetch()}
+        seats={{ data: seats.data, isError: seats.isError, retry: () => void seats.refetch() }}
+        now={now}
+      />
+    )
   } else if (tab === 'server' && isSuper) {
     body = <ServerStrip orgs={orgs.data} inference={inference.data} vmCaps={vmCaps.data} runCaps={runCaps.data} notices={notices.data?.notices} overLimit={overLimit} />
   } else {
@@ -272,6 +291,7 @@ function AdminHome({ me, orgId, isSuper, tab, frame }: HomeProps) {
 function MemberHome({ me, tab, frame }: HomeProps) {
   const [now] = useState(() => Date.now())
   const usage = useUsage('personal')
+  const models = useModelUsage('personal', tab === 'usage')
   const myGroup = useMyGroup(true)
   const groups = useAllGroups(true)
   const keys = useApiKeys(true)
@@ -280,7 +300,18 @@ function MemberHome({ me, tab, frame }: HomeProps) {
   const tabs = homeTabsFor(false, false).map((t) => ({ value: t, label: LABELS[t], count: t === 'overview' && needs.items.length > 0 ? needs.items.length : undefined }))
 
   if (tab === 'usage') {
-    return frame(tabs, <UsageSection usage={usage.data} loading={usage.isLoading} error={usage.isError} retry={() => void usage.refetch()} scope="personal" now={now} />)
+    return frame(
+      tabs,
+      <UsageSection
+        usage={usage.data}
+        loading={usage.isLoading}
+        error={usage.isError}
+        retry={() => void usage.refetch()}
+        scope="personal"
+        now={now}
+        models={{ data: models.data, isError: models.isError, retry: () => void models.refetch() }}
+      />,
+    )
   }
   const glance: Glance[] = [
     {

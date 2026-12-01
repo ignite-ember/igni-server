@@ -1,15 +1,17 @@
 /**
  * Usage over the last 30 days: the totals, a trend of tokens and requests
- * per day, and for the team the busiest people and the groups they are in.
- * The server has no per-model breakdown, so there is no model list here.
+ * per day, the most-used models, and for the team the busiest people and
+ * the groups they are in. The models are their own read: a server older
+ * than it says so in their place, and the rest of the section stands.
  */
 
-import type { OrgGroupMembership, TeamMember } from '../../types'
+import type { ModelUsageResponse, OrgGroupMembership, TeamMember } from '../../types'
 import { formatTokens } from '../../utils/formatTokens'
 import { RankPip } from '../people/Insignia'
-import { HomeSection, Stat } from './HomeSection'
+import { HomeError, HomeSection, HomeUnavailable, Stat } from './HomeSection'
 import { activeDays, busiestDay, busiestPeople, fillDays, usageByGroup } from './homeData'
-import type { UsageResponse, UsageScope } from './homeQueries'
+import { modelRows } from './homeInsights'
+import { UNAVAILABLE, type Optional, type UsageResponse, type UsageScope } from './homeQueries'
 import { shortDay } from './trendGeometry'
 import { UsageTrend } from './UsageTrend'
 
@@ -26,6 +28,8 @@ interface UsageSectionProps {
   memberships?: OrgGroupMembership[]
   superAdminId?: string
   now: number
+  /** Tokens per model over the same window and scope; undefined while loading. */
+  models?: { data: Optional<ModelUsageResponse> | undefined; isError: boolean; retry: () => void }
 }
 
 function Bar({ share }: { share: number }) {
@@ -36,7 +40,32 @@ function Bar({ share }: { share: number }) {
   )
 }
 
-export function UsageSection({ usage, loading, error, retry, scope, onScope, members, memberships, superAdminId, now }: UsageSectionProps) {
+function MostUsedModels({ models }: { models: NonNullable<UsageSectionProps['models']> }) {
+  if (models.isError && models.data === undefined) return <HomeError what="the models" retry={models.retry} />
+  if (models.data === UNAVAILABLE) return <HomeUnavailable what="Most-used models" />
+  if (!models.data) return null
+  const rows = modelRows(models.data.models)
+  if (rows.length === 0) return null
+  return (
+    <div className="home-list-block">
+      <h3 className="home-sub">Most-used models</h3>
+      <ol className="home-rank-list" aria-label="Most-used models">
+        {rows.map((m) => (
+          <li key={m.model} className="home-rank-row">
+            <span className="home-rank-who">
+              <span className="home-rank-name">{m.model}</span>
+              <span className="faint small">{m.requests === 1 ? '1 request' : `${m.requests.toLocaleString()} requests`}</span>
+            </span>
+            <Bar share={m.share} />
+            <span className="home-num">{formatTokens(m.tokens)}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
+export function UsageSection({ usage, loading, error, retry, scope, onScope, members, memberships, superAdminId, now, models }: UsageSectionProps) {
   const points = usage ? fillDays(usage.data, 30, now) : []
   const hasUsage = !!usage && (usage.total_tokens > 0 || usage.total_requests > 0 || usage.data.length > 0)
   const best = busiestDay(points)
@@ -82,6 +111,7 @@ export function UsageSection({ usage, loading, error, retry, scope, onScope, mem
             {best && <Stat value={shortDay(best.date)} label="Busiest day" hint={`${formatTokens(best.total_tokens)} tokens`} />}
           </div>
           <UsageTrend points={points} />
+          {models && <MostUsedModels models={models} />}
           {(people.length > 0 || groups.length > 0) && (
             <div className="home-split">
               {people.length > 0 && (

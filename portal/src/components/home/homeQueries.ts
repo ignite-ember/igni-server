@@ -5,6 +5,7 @@
  */
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
 
 import client from '../../api/client'
 import type {
@@ -15,8 +16,11 @@ import type {
   HeldExtensionUpdate,
   InferenceStatus,
   LicenceOverview,
+  LicenceSeatsResponse,
+  ModelUsageResponse,
   OrgGroupList,
   OrgGroupMembershipList,
+  OrgAwakeTime,
   OrgGroupSummary,
   OrgSpaceQuota,
   PlatformRunCaps,
@@ -42,6 +46,52 @@ export interface UsageResponse {
 export type UsageScope = 'personal' | 'team'
 
 const get = <T>(path: string, params?: Record<string, unknown>) => client.get<T>(path, { params }).then((r) => r.data)
+
+/** What an optional read gives when this server is older than the endpoint: the section says so. */
+export const UNAVAILABLE = 'unavailable' as const
+export type Optional<T> = T | typeof UNAVAILABLE
+
+/**
+ * A read of an endpoint newer servers have and older ones do not: a 404, or
+ * an answer without the field the section needs, is `UNAVAILABLE` rather than
+ * an error, so the section explains itself calmly instead of offering a retry
+ * that cannot help. Anything else that fails is still an error.
+ */
+export async function getOptional<T>(path: string, has: (data: unknown) => boolean, params?: Record<string, unknown>): Promise<Optional<T>> {
+  try {
+    const data = await get<unknown>(path, params)
+    return has(data) ? (data as T) : UNAVAILABLE
+  } catch (err) {
+    if (isAxiosError(err) && err.response?.status === 404) return UNAVAILABLE
+    throw err
+  }
+}
+
+const isObject = (d: unknown): d is Record<string, unknown> => typeof d === 'object' && d !== null
+
+export const useModelUsage = (scope: UsageScope, enabled: boolean) =>
+  useQuery({
+    queryKey: ['usage-models', 30, scope],
+    queryFn: () =>
+      getOptional<ModelUsageResponse>('/portal/usage/models', (d) => isObject(d) && Array.isArray(d.models), { days: 30, scope, limit: 5 }),
+    placeholderData: keepPreviousData,
+    enabled,
+  })
+
+/** Super admins only, like the licence it is joined with. */
+export const useLicenceSeats = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['licence-seats'],
+    queryFn: () => getOptional<LicenceSeatsResponse>('/portal/licence/seats', (d) => isObject(d) && Array.isArray(d.modules)),
+    enabled,
+  })
+
+export const useAwakeTime = (orgId: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['awake-time', orgId],
+    queryFn: () => getOptional<OrgAwakeTime>(`/portal/orgs/${orgId}/awake-time`, (d) => isObject(d) && typeof d.used_vm_seconds === 'number'),
+    enabled: enabled && !!orgId,
+  })
 
 export const useUsage = (scope: UsageScope) =>
   useQuery({

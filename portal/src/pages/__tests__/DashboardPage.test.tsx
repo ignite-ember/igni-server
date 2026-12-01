@@ -51,14 +51,32 @@ interface Opts {
   nodes?: unknown[] | 'error'
   team?: unknown[] | 'error'
   calm?: boolean
+  /** The newer insight reads: answered, absent (a server older than them: 404), or refused. */
+  insights?: 'some' | 'absent' | 'forbidden'
 }
+
+const MODELS = [
+  { model: 'igni-1', input_tokens: 600_000, output_tokens: 300_000, total_tokens: 900_000, request_count: 30 },
+  { model: 'gpt-5.1', input_tokens: 200_000, output_tokens: 100_000, total_tokens: 300_000, request_count: 12 },
+]
+const SEATS = [{ module: 'fleet', people: 12, band: 50, over_band: false, grace_ends: null, term_start: '2026-01-01', client_id: 'gw', reported_at: ago(0.0001) }]
+const AWAKE = { org_id: 'org-1', month: '2026-12', used_vm_seconds: 34_200, allowance_vm_seconds: 360_000, enforced: false, today_vm_seconds: 3_600, reported_at: ago(0.0001) }
 
 function useHome(opts: Opts = {}) {
   const fail = () => HttpResponse.json({ detail: 'boom' }, { status: 500 })
   const groups = [{ id: 'g0', name: 'Default', description: 'What igni ships.', is_default: true, member_count: 3, entry_count: 20, mode: 'local_and_cloud', default_model: null as string | null }]
   for (let i = 0; i < (opts.customGroups ?? 1); i++) groups.push({ id: `g${i + 1}`, name: `Group ${i + 1}`, description: '', is_default: false, member_count: 1, entry_count: 4, mode: 'cloud', default_model: 'igni-1' })
   const calm = opts.calm ?? false
+  const insight = (body: Record<string, unknown>) => () =>
+    opts.insights === 'absent'
+      ? HttpResponse.json({ detail: 'Not Found' }, { status: 404 })
+      : opts.insights === 'forbidden'
+        ? HttpResponse.json({ detail: 'Forbidden' }, { status: 403 })
+        : HttpResponse.json(body)
   server.use(
+    http.get('/v1/portal/usage/models', insight({ days: 30, scope: 'team', models: MODELS })),
+    http.get('/v1/portal/licence/seats', insight({ modules: SEATS })),
+    http.get('/v1/portal/orgs/:orgId/awake-time', insight(AWAKE)),
     http.get('/v1/portal/me', () => HttpResponse.json({ ...ME, role: opts.role ?? 'admin', is_super_admin: opts.superAdmin ?? false })),
     http.get('/v1/portal/usage', ({ request }) => {
       if (opts.usage === 'error') return fail()
@@ -207,6 +225,54 @@ describe('Needs you (admin)', () => {
 })
 
 describe('Usage', () => {
+  test('the most-used models, busiest first, with tokens and requests', async () => {
+    useHome()
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=usage' })
+    const models = await screen.findByRole('list', { name: 'Most-used models' })
+    const rows = within(models).getAllByRole('listitem')
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringMatching(/^igni-130 requests.*900\.0K$/), expect.stringMatching(/^gpt-5\.112 requests.*300\.0K$/)])
+  })
+
+  test('the models follow the You / Team switch', async () => {
+    useHome()
+    const scopes: (string | null)[] = []
+    server.use(
+      http.get('/v1/portal/usage/models', ({ request }) => {
+        scopes.push(new URL(request.url).searchParams.get('scope'))
+        return HttpResponse.json({ days: 30, scope: 'team', models: MODELS })
+      }),
+    )
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=usage' })
+    await screen.findByRole('list', { name: 'Most-used models' })
+    await userEvent.click(screen.getByRole('button', { name: 'You' }))
+    await screen.findByText('1.5M')
+    expect(scopes).toEqual(['team', 'personal'])
+  })
+
+  test('no model used: no model list', async () => {
+    useHome()
+    server.use(http.get('/v1/portal/usage/models', () => HttpResponse.json({ days: 30, scope: 'team', models: [] })))
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=usage' })
+    expect(await screen.findByText('2.5M')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Most-used models' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/not available on this server version/)).not.toBeInTheDocument()
+  })
+
+  test('an older server without the models read says so calmly, and the rest of usage stands', async () => {
+    useHome({ insights: 'absent' })
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=usage' })
+    expect(await screen.findByText('Most-used models: not available on this server version.')).toBeInTheDocument()
+    expect(screen.getByText('2.5M')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  test('a refused models read is an error with a retry, not a version note', async () => {
+    useHome({ insights: 'forbidden' })
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=usage' })
+    expect(await screen.findByText('Could not load the models.')).toBeInTheDocument()
+    expect(screen.queryByText(/not available on this server version/)).not.toBeInTheDocument()
+  })
+
   test('totals with their gloss, the trend, and the busiest people and groups for the team', async () => {
     useHome()
     renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=usage' })
@@ -291,6 +357,40 @@ describe('People, workspaces, models, activity', () => {
     expect(rows[1]).toHaveTextContent('Over server limits')
     expect(await screen.findByRole('progressbar', { name: 'App spaces: 4 of 10' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: '2 workspaces · 1 not picked up' })).toHaveAttribute('href', '/cloud-workspaces?tab=access')
+  })
+
+  test('cloud time: used this month against the allowance, today, and that nothing enforces it', async () => {
+    useHome()
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=cloud' })
+    const cloud = await screen.findByRole('region', { name: 'Cloud time' })
+    expect(await within(cloud).findByRole('progressbar', { name: /^Used in December 2026: 9\.5 h of 100 h$/ })).toBeInTheDocument()
+    expect(within(cloud).getByText('1 h')).toBeInTheDocument()
+    expect(within(cloud).getByText(/The allowance is not enforced/)).toHaveTextContent('Fleet reported just now.')
+  })
+
+  test('cloud time with no allowance is unlimited, and nothing reported says so', async () => {
+    useHome()
+    server.use(http.get('/v1/portal/orgs/:orgId/awake-time', () => HttpResponse.json({ ...AWAKE, used_vm_seconds: 0, allowance_vm_seconds: null, today_vm_seconds: 0, reported_at: null })))
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=cloud' })
+    const cloud = await screen.findByRole('region', { name: 'Cloud time' })
+    expect(await within(cloud).findByText('0 h · no allowance set')).toBeInTheDocument()
+    expect(within(cloud).queryByRole('progressbar')).not.toBeInTheDocument()
+    expect(within(cloud).queryByText('Today')).not.toBeInTheDocument()
+    expect(within(cloud).getByText(/Fleet has not reported any time yet\./)).toBeInTheDocument()
+  })
+
+  test('cloud time on an older server says so calmly; a refusal is an error', async () => {
+    useHome({ insights: 'absent' })
+    const { unmount } = renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=cloud' })
+    const cloud = await screen.findByRole('region', { name: 'Cloud time' })
+    expect(await within(cloud).findByText('Cloud time used: not available on this server version.')).toBeInTheDocument()
+    expect(within(cloud).queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Cloud workspaces' })).toBeInTheDocument()
+    unmount()
+    useHome({ insights: 'forbidden' })
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=cloud' })
+    const refused = await screen.findByRole('region', { name: 'Cloud time' })
+    expect(await within(refused).findByText('Could not load cloud time.')).toBeInTheDocument()
   })
 
   test('models: each connection with its health chip and reason', async () => {
@@ -451,8 +551,35 @@ describe('Roles', () => {
     renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=licence' })
     const licence = await screen.findByRole('region', { name: 'Extensions & licence' })
     expect(await within(licence).findByText('Acme')).toBeInTheDocument()
-    expect(within(licence).getByText('Expires in 40 days · Up to 50 people')).toBeInTheDocument()
+    expect(await within(licence).findByText('Expires in 40 days · 12 of 50 people · reported just now')).toBeInTheDocument()
     expect(within(licence).getByText('Licensed')).toBeInTheDocument()
+    expect(within(licence).queryByText('Over the band')).not.toBeInTheDocument()
+  })
+
+  test('the licence tab: a module that has not reported says so, never a number', async () => {
+    useHome({ superAdmin: true })
+    server.use(http.get('/v1/portal/licence/seats', () => HttpResponse.json({ modules: [] })))
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=licence' })
+    const licence = await screen.findByRole('region', { name: 'Extensions & licence' })
+    expect(await within(licence).findByText('Expires in 40 days · Up to 50 people · count not reported')).toBeInTheDocument()
+  })
+
+  test('the licence tab: over the band says so', async () => {
+    useHome({ superAdmin: true })
+    server.use(http.get('/v1/portal/licence/seats', () => HttpResponse.json({ modules: [{ ...SEATS[0], people: 64, over_band: true }] })))
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=licence' })
+    const licence = await screen.findByRole('region', { name: 'Extensions & licence' })
+    expect(await within(licence).findByText('Over the band')).toBeInTheDocument()
+    expect(within(licence).getByText(/64 of 50 people/)).toBeInTheDocument()
+  })
+
+  test('the licence tab on an older server: the band alone, and why there is no count', async () => {
+    useHome({ superAdmin: true, insights: 'absent' })
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=licence' })
+    const licence = await screen.findByRole('region', { name: 'Extensions & licence' })
+    expect(await within(licence).findByText('People counted against the band: not available on this server version.')).toBeInTheDocument()
+    expect(within(licence).getByText('Expires in 40 days · Up to 50 people')).toBeInTheDocument()
+    expect(within(licence).queryByRole('alert')).not.toBeInTheDocument()
   })
 
   test("a member sees their own Home: two tabs, their group, the app and their keys, nobody else's", async () => {

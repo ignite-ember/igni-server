@@ -1,7 +1,7 @@
 /**
  * Cloud workspaces: each profile and who uses it, app spaces against their
- * limit, and how many workspaces have background access. The monthly cloud
- * time quota is stored but not measured yet, so no usage of it is shown.
+ * limit, and how many workspaces have background access. The cloud time
+ * used against the monthly allowance is its own section (CloudTimeSection).
  */
 
 import { countOf } from '../../utils/plural'

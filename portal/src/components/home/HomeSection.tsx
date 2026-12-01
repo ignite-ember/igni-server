@@ -88,3 +88,12 @@ export function Stat({ value, label, to, hint }: { value: ReactNode; label: stri
     <div className="home-stat">{inner}</div>
   )
 }
+
+/** A part of a section this server is too old to answer: said once, calmly, with no retry. */
+export function HomeUnavailable({ what }: { what: string }) {
+  return (
+    <p className="home-unavailable muted small">
+      {what}: not available on this server version.
+    </p>
+  )
+}
