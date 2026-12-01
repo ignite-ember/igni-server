@@ -43,11 +43,19 @@ from __future__ import annotations
 
 import pathlib
 import re
+import warnings
 
 import pytest
 
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 _PORTAL = _ROOT / 'portal/src'
+
+#: Calls the portal makes ahead of the server, each handled on the page (a
+#: 404 falls back to built-in sample data) and named with the change that
+#: serves it. An entry the API serves is ignored and warned about: delete it.
+_AHEAD_OF_THE_SERVER: dict[tuple[str, str], str] = {
+    ('GET', '/v1/portal/orgs/{}/cloud-live'): 'igni-server#122 (the Live tab shows sample data until then)',
+}
 
 #: `client.get<Type>('/path')` and friends. The method is captured
 #: because calling a GET-only route with POST is a 405 the portal
@@ -133,7 +141,10 @@ class TestBothSidesWereFound:
 
 def test_every_path_the_portal_calls_is_served():
     served = _served()
-    unserved = {key: files for key, files in _called().items() if key not in served}
+    for key, change in _AHEAD_OF_THE_SERVER.items():
+        if key in served:
+            warnings.warn(f'{key[0]} {key[1]} is served now ({change}): delete its entry', stacklevel=1)
+    unserved = {key: files for key, files in _called().items() if key not in served and key not in _AHEAD_OF_THE_SERVER}
 
     assert not unserved, (
         'the portal requests these and the API does not serve them: '
