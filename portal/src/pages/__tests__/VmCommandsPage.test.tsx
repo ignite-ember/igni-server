@@ -1,11 +1,12 @@
 /**
- * Commands in VMs: running one in a VM, queueing a job for a group, and
- * the audit log of what ran where.
+ * Run commands: one in your own workspace at once, one in someone else's or
+ * in many after a confirm that names who is affected, and the history as
+ * Commands / Batch jobs tabs whose rows open to the result.
  */
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { VmCommandsPage } from '../VmCommandsPage'
@@ -44,18 +45,40 @@ function serve() {
   )
 }
 
-describe('VmCommandsPage', () => {
-  test('shows the audit log', async () => {
-    serve()
+function member() {
+  server.use(
+    http.get('/v1/portal/me', () =>
+      HttpResponse.json({ user_id: 'demo-user-001', email: 'm@x.io', full_name: 'M', role: 'member', org_id: 'demo-org-001', organizations: [] }),
+    ),
+  )
+}
 
+describe('VmCommandsPage', () => {
+  test('the history says what ran where, who asked, and how it ended; a row opens to its output', async () => {
+    serve()
+    server.use(http.get('/v1/vm/commands', () => HttpResponse.json({ commands: [{ ...FINISHED, output: 'jq is already the newest version' }] })))
+    const user = userEvent.setup()
     renderWithProviders(<VmCommandsPage />)
 
-    expect(await screen.findByText('apt-get install -y jq')).toBeInTheDocument()
-    expect(screen.getByText('exit 0')).toBeInTheDocument()
-    expect(screen.getByText(/in their own VM/)).toBeInTheDocument()
+    const feed = await screen.findByLabelText('Commands')
+    expect(await within(feed).findByText('apt-get install -y jq')).toBeInTheDocument()
+    const chip = within(feed).getByText('exit 0')
+    expect(chip).toHaveAttribute('data-status', 'ok')
+    expect(within(feed).getByText(/in their own workspace/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Output of apt-get install -y jq')).not.toBeInTheDocument()
+    await user.click(within(feed).getByRole('button', { name: /apt-get install -y jq/ }))
+    expect(screen.getByLabelText('Output of apt-get install -y jq')).toHaveTextContent('jq is already the newest version')
   })
 
-  test('runs a command in my own VM', async () => {
+  test('a failed command is a red chip', async () => {
+    serve()
+    server.use(http.get('/v1/vm/commands', () => HttpResponse.json({ commands: [{ ...FINISHED, exit_code: 2 }] })))
+    renderWithProviders(<VmCommandsPage />)
+
+    expect(await screen.findByText('exit 2')).toHaveAttribute('data-status', 'broken')
+  })
+
+  test('runs a command in my own workspace at once, without asking', async () => {
     serve()
     let sent: unknown = null
     server.use(
@@ -64,16 +87,42 @@ describe('VmCommandsPage', () => {
         return HttpResponse.json(FINISHED, { status: 202 })
       }),
     )
-
     renderWithProviders(<VmCommandsPage />)
-    const form = await screen.findByRole('form', { name: 'Run a command' })
-    await userEvent.type(form.querySelector('input')!, 'echo hi')
+    expect(await screen.findByTestId('when-line')).toHaveTextContent('Runs now, waking the workspace')
+    await userEvent.type(screen.getByRole('textbox', { name: 'Command' }), 'echo hi')
     await userEvent.click(screen.getByRole('button', { name: 'Run' }))
 
     await expect.poll(() => sent).toEqual({ producer: { kind: 'person', id: 'demo-user-001' }, command: 'echo hi' })
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(await screen.findByText('Queued')).toBeInTheDocument()
   })
 
-  test('queues a job for a group', async () => {
+  test('running in someone else’s workspace asks first and names them', async () => {
+    serve()
+    let sent: unknown = null
+    server.use(
+      http.get('/v1/portal/apps', () => HttpResponse.json({ apps: [{ app_id: 'app-1', client_id: 'app-1', name: 'Review bot', owner_user_id: 'x', owner_email: null, thumbprint: 't', vm_profile_id: null, created_at: '2026-10-26T10:00:00Z' }] })),
+      http.post('/v1/vm/commands', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json(FINISHED, { status: 202 })
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<VmCommandsPage />)
+
+    await user.click(await screen.findByRole('button', { name: 'One person or app' }))
+    await screen.findByRole('option', { name: 'App: Review bot' })
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Whose workspace' }), 'app:app-1')
+    await user.type(screen.getByRole('textbox', { name: 'Command' }), 'echo hi')
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+
+    const dialog = screen.getByRole('alertdialog', { name: "Run as admin on App Review bot's workspace?" })
+    expect(sent).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: 'Run' }))
+    await expect.poll(() => sent).toEqual({ producer: { kind: 'app', id: 'app-1' }, command: 'echo hi' })
+  })
+
+  test('queues a job for a group after a confirm that names the group', async () => {
     serve()
     let sent: unknown = null
     server.use(
@@ -82,15 +131,93 @@ describe('VmCommandsPage', () => {
         return HttpResponse.json({ jobs: [] }, { status: 202 })
       }),
     )
-
+    const user = userEvent.setup()
     renderWithProviders(<VmCommandsPage />)
-    const form = await screen.findByRole('form', { name: 'Queue a job' })
-    await screen.findByRole('option', { name: 'Legal' })
-    const [, group] = form.querySelectorAll('select')
-    await userEvent.selectOptions(group, 'g-legal')
-    await userEvent.type(form.querySelector('input')!, 'pip install x')
-    await userEvent.click(screen.getByRole('button', { name: 'Queue job' }))
 
+    await user.click(await screen.findByRole('button', { name: 'Many workspaces' }))
+    expect(screen.getByTestId('when-line')).toHaveTextContent('each workspace runs it the next time it wakes')
+    await screen.findByRole('option', { name: 'Legal' })
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Group' }), 'g-legal')
+    await user.type(screen.getByRole('textbox', { name: 'Command' }), 'pip install x')
+    await user.click(screen.getByRole('button', { name: 'Queue' }))
+
+    const dialog = screen.getByRole('alertdialog', { name: 'Run as admin on every workspace in the group Legal?' })
+    expect(sent).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: 'Queue' }))
     await expect.poll(() => sent).toEqual({ scope: { kind: 'group', id: 'g-legal' }, command: 'pip install x' })
+  })
+
+  test('every organisation needs the command typed again', async () => {
+    serve()
+    server.use(
+      http.get('/v1/portal/me', () =>
+        HttpResponse.json({ user_id: 'demo-user-001', email: 'a@x.io', full_name: 'A', role: 'admin', is_super_admin: true, org_id: 'demo-org-001', organizations: [] }),
+      ),
+    )
+    let sent: unknown = null
+    server.use(http.post('/v1/vm/jobs', async ({ request }) => { sent = await request.json(); return HttpResponse.json({}, { status: 202 }) }))
+    const user = userEvent.setup()
+    renderWithProviders(<VmCommandsPage />)
+
+    await user.click(await screen.findByRole('button', { name: 'Many workspaces' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'For' }), 'platform')
+    await user.type(screen.getByRole('textbox', { name: 'Command' }), 'apt-get update')
+    await user.click(screen.getByRole('button', { name: 'Queue' }))
+
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent('every workspace in every organisation on this server')
+    const go = within(dialog).getByRole('button', { name: 'Queue' })
+    expect(go).toBeDisabled()
+    await user.type(within(dialog).getByRole('textbox'), 'apt-get update')
+    await user.click(go)
+    await expect.poll(() => sent).toEqual({ scope: { kind: 'platform', id: null }, command: 'apt-get update' })
+  })
+
+  test('Run says what is missing instead of sending nothing', async () => {
+    serve()
+    let sent = false
+    server.use(http.post('/v1/vm/commands', () => { sent = true; return HttpResponse.json(FINISHED) }))
+    renderWithProviders(<VmCommandsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Run' }))
+
+    expect(screen.getByText('Type the command to run.')).toBeInTheDocument()
+    expect(sent).toBe(false)
+  })
+
+  test('batch jobs are a tab, kept in ?tab=, with cancel', async () => {
+    serve()
+    let cancelled = ''
+    server.use(
+      http.get('/v1/vm/jobs', () =>
+        HttpResponse.json({ jobs: [{ job_id: 'j1', org_id: 'demo-org-001', scope: { kind: 'group', id: 'g-legal' }, command: 'pip install x', timeout_s: 600, requested_by: { kind: 'person', id: 'demo-user-001', acting_as: 'org_admin' }, created_at: '2026-10-26T10:00:00Z', cancelled_at: null, handed_out: 3, finished: 2 }] }),
+      ),
+      http.post('/v1/vm/jobs/:id/cancel', ({ params }) => { cancelled = String(params.id); return HttpResponse.json({}) }),
+    )
+    renderWithProviders(<VmCommandsPage />, { route: '/vm-commands?tab=jobs' })
+
+    const feed = await screen.findByLabelText('Batch jobs')
+    expect(await within(feed).findByText('Group: Legal · asked by You')).toBeInTheDocument()
+    expect(within(feed).getByText('3 handed out · 2 finished')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Commands')).not.toBeInTheDocument()
+    await userEvent.click(within(feed).getByRole('button', { name: 'Cancel pip install x' }))
+    await expect.poll(() => cancelled).toBe('j1')
+  })
+
+  test('a member runs only in their own workspace and sees no batch jobs', async () => {
+    serve()
+    member()
+    renderWithProviders(<VmCommandsPage />)
+
+    expect(await screen.findByText('Run a command on your own cloud workspace, with full admin (root) rights.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Many workspaces' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Batch jobs/ })).not.toBeInTheDocument()
+  })
+
+  test('nothing run yet says so', async () => {
+    serve()
+    server.use(http.get('/v1/vm/commands', () => HttpResponse.json({ commands: [] })))
+    renderWithProviders(<VmCommandsPage />)
+
+    expect(await screen.findByText('Nothing has run yet')).toBeInTheDocument()
   })
 })

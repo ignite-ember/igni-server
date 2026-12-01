@@ -1,21 +1,16 @@
 import { Fragment, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom'
-import {
-  Banner,
-  Breadcrumbs,
-  Button,
-  Heading,
-  Label,
-  Link,
-  PageHeader,
-  RelativeTime,
-  Spinner,
-  Stack,
-  Text,
-} from '../ui/legacy'
-import { Blankslate } from '../ui/legacy'
-import { ArrowLeftIcon, PackageIcon, ServerIcon } from '../ui/legacyIcons'
+import { useNavigate, useParams } from 'react-router-dom'
+import { Banner } from '../ui/Banner'
+import { Button } from '../ui/Button'
+import { Callout } from '../ui/Callout'
+import { Chip } from '../ui/Chip'
+import { CLIENT_STATE } from '../components/extensions/modules'
+import { formatExact, formatRelative } from '../ui/dates'
+import { Icon } from '../ui/Icon'
+import { PageEmpty } from '../ui/PageEmpty'
+import { PageLoading, PageShell } from '../ui/PageShell'
+import { StatusChip } from '../ui/StatusChip'
 import client from '../api/client'
 import { HeldUpdatePanel } from '../components/HeldUpdatePanel'
 import { refusalOf } from '../api/refusal'
@@ -28,9 +23,8 @@ import {
   type ManifestPackaging,
   type ManifestPromptEdit,
 } from '../lib/extensionManifest'
-import { KIND_LABEL, STATE_LABEL } from '../lib/registeredClients'
+import { KIND_LABEL } from '../lib/registeredClients'
 import type { ExtensionReview, RegisteredClientDetail, ServiceExtensionDetail, UserMe } from '../types'
-import './cards.css'
 import './ServicesPage.css'
 import './ServiceDetailPage.css'
 
@@ -75,20 +69,20 @@ function shownDefault(value: unknown): string {
 /** A `section` with a heading other parts of the page and tests can name it by. */
 function Section({ id, title, caption, children }: { id: string; title: string; caption?: ReactNode; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="settings-card service-section">
-      <Stack gap="normal">
-        <Stack gap="condensed">
-          <Heading as="h2" variant="small" id={id}>
+    <section aria-labelledby={id} className="detail-section service-section">
+      <div className="sd-col sd-col--loose">
+        <div className="sd-col">
+          <h2 className="detail-section-title" id={id}>
             {title}
-          </Heading>
+          </h2>
           {caption && (
-            <Text size="small" className="settings-section-caption">
+            <span className="small muted">
               {caption}
-            </Text>
+            </span>
           )}
-        </Stack>
+        </div>
         {children}
-      </Stack>
+      </div>
     </section>
   )
 }
@@ -96,20 +90,20 @@ function Section({ id, title, caption, children }: { id: string; title: string; 
 /** One kind of thing inside a section: a small heading, then the list or "None". */
 function Part({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   return (
-    <Stack gap="condensed">
-      <Text as="h3" size="medium" weight="semibold" className="service-part-heading">
+    <div className="sd-col">
+      <h3 className="service-part-heading">
         {title}
-      </Text>
+      </h3>
       {count === 0 ? (
-        <Text size="small" className="settings-section-caption">
+        <span className="small muted">
           None
-        </Text>
+        </span>
       ) : (
         <ul className="service-list" aria-label={title}>
           {children}
         </ul>
       )}
-    </Stack>
+    </div>
   )
 }
 
@@ -131,7 +125,7 @@ function Facts({ label, rows }: { label: string; rows: [string, ReactNode][] }) 
 }
 
 function NotStated() {
-  return <span className="settings-section-caption">Not stated</span>
+  return <span className="muted">Not stated</span>
 }
 
 function WhatItIs({ extension, manifest }: { extension: ServiceExtensionDetail; manifest: ExtensionManifest }) {
@@ -151,20 +145,20 @@ function WhatItIs({ extension, manifest }: { extension: ServiceExtensionDetail; 
           [
             'How it runs',
             packaging ? (
-              <Stack gap="none">
-                <Text>{PACKAGING_LABEL[packaging.kind]}</Text>
+              <div className="sd-col sd-col--tight">
+                <span>{PACKAGING_LABEL[packaging.kind]}</span>
                 {packaging.details.map((detail) => (
-                  <Text size="small" key={detail.label}>
+                  <span className="small" key={detail.label}>
                     {detail.label}: <Code>{detail.value}</Code>
-                  </Text>
+                  </span>
                 ))}
-              </Stack>
+              </div>
             ) : (
               <NotStated />
             ),
           ],
           ['SHA-256', <Code>{extension.sha256}</Code>],
-          ['Published', <RelativeTime datetime={extension.published_at} />],
+          ['Published', <span title={formatExact(extension.published_at)}>{formatRelative(extension.published_at)}</span>],
         ]}
       />
     </Section>
@@ -178,25 +172,25 @@ function WhatItAdds({ manifest }: { manifest: ExtensionManifest }) {
       <Part title="Pages" count={pages.length}>
         {pages.map((page) => (
           <li key={page.kind}>
-            <Stack direction="horizontal" align="center" gap="condensed" wrap="wrap">
-              <Text weight="semibold">{page.label}</Text>
+            <div className="sd-row">
+              <span className="sd-strong">{page.label}</span>
               <Code>{page.kind}</Code>
-              {page.sidebar && <Label variant="secondary">In the sidebar</Label>}
-            </Stack>
+              {page.sidebar && <Chip>In the sidebar</Chip>}
+            </div>
           </li>
         ))}
       </Part>
       <Part title="Menu entries" count={menu.length}>
         {menu.map((entry) => (
           <li key={`${entry.label}-${entry.command ?? ''}`}>
-            <Text weight="semibold">{entry.label}</Text>
+            <span className="sd-strong">{entry.label}</span>
             {entry.command && (
               <>
                 {' '}
                 <Code>{entry.command}</Code>
               </>
             )}
-            {entry.desc && <Text className="settings-section-caption"> — {entry.desc}</Text>}
+            {entry.desc && <span className="muted"> — {entry.desc}</span>}
           </li>
         ))}
       </Part>
@@ -204,43 +198,43 @@ function WhatItAdds({ manifest }: { manifest: ExtensionManifest }) {
         {commands.map((command) => (
           <li key={command.command}>
             <Code>{command.command}</Code>
-            {command.desc && <Text className="settings-section-caption"> — {command.desc}</Text>}
+            {command.desc && <span className="muted"> — {command.desc}</span>}
           </li>
         ))}
       </Part>
       <Part title="Status indicators" count={indicators.length}>
         {indicators.map((indicator) => (
           <li key={indicator.id}>
-            <Stack gap="none">
-              <Stack direction="horizontal" align="center" gap="condensed" wrap="wrap">
-                <Text weight="semibold">{indicator.label}</Text>
+            <div className="sd-col sd-col--tight">
+              <div className="sd-row">
+                <span className="sd-strong">{indicator.label}</span>
                 <Code>{indicator.id}</Code>
-              </Stack>
-              <Text size="small" className="settings-section-caption">
+              </div>
+              <span className="small muted">
                 {[
                   indicator.opens ? `Opens ${indicator.opens}` : null,
                   indicator.intervalSeconds !== null ? `refreshes every ${indicator.intervalSeconds} seconds` : null,
                 ]
                   .filter(Boolean)
                   .join('; ') || 'Shown in the status bar'}
-              </Text>
-            </Stack>
+              </span>
+            </div>
           </li>
         ))}
       </Part>
       <Part title="Settings" count={settings.length}>
         {settings.map((setting) => (
           <li key={setting.key}>
-            <Stack gap="none">
-              <Stack direction="horizontal" align="center" gap="condensed" wrap="wrap">
-                <Text weight="semibold">{setting.label ?? setting.key}</Text>
+            <div className="sd-col sd-col--tight">
+              <div className="sd-row">
+                <span className="sd-strong">{setting.label ?? setting.key}</span>
                 <Code>{setting.key}</Code>
-                {setting.type && <Label variant="secondary">{setting.type}</Label>}
-              </Stack>
-              <Text size="small" className="settings-section-caption">
+                {setting.type && <Chip>{setting.type}</Chip>}
+              </div>
+              <span className="small muted">
                 Default: <Code>{shownDefault(setting.default)}</Code>
-              </Text>
-            </Stack>
+              </span>
+            </div>
           </li>
         ))}
       </Part>
@@ -268,7 +262,7 @@ function WhatItMayTouch({ manifest }: { manifest: ExtensionManifest }) {
             : []),
         ]}
       />
-      <Stack gap="condensed">
+      <div className="sd-col">
         <Part title="Network egress" count={p.egress.length}>
           {p.egress.map((host) => (
             <li key={host}>
@@ -276,11 +270,11 @@ function WhatItMayTouch({ manifest }: { manifest: ExtensionManifest }) {
             </li>
           ))}
         </Part>
-        <Text size="small" className="settings-section-caption">
+        <span className="small muted">
           What its pages may connect to, besides its own service — igni sets their content security policy from this
           list. Its process on each machine is not limited by it: approving this service is trusting its code.
-        </Text>
-      </Stack>
+        </span>
+      </div>
       <Part title="Secrets" count={p.secrets.length}>
         {p.secrets.map((secret) => (
           <li key={secret}>
@@ -288,52 +282,52 @@ function WhatItMayTouch({ manifest }: { manifest: ExtensionManifest }) {
           </li>
         ))}
       </Part>
-      <Stack gap="condensed">
+      <div className="sd-col">
         <Part title="Tools for the agent" count={p.tools.length}>
           {p.tools.map((tool) => (
             <li key={tool.name}>
-              <Stack direction="horizontal" align="center" gap="condensed" wrap="wrap">
+              <div className="sd-row">
                 <Code>{tool.name}</Code>
-                <Text size="small" className="settings-section-caption">
+                <span className="small muted">
                   {describeHints(tool) ?? 'does not state all four hints'}
-                </Text>
-              </Stack>
+                </span>
+              </div>
             </li>
           ))}
         </Part>
         {p.tools.length > 0 && (
-          <Text size="small" className="settings-section-caption">
+          <span className="small muted">
             {p.toolAudience === 'own-agents'
               ? 'Only the agents in its own plugin may call these.'
               : 'Any agent may call these.'}
-          </Text>
+          </span>
         )}
-      </Stack>
+      </div>
       <Part title="What it may reach in igni" count={p.host.length}>
         {p.host.map((grant) => (
           <li key={grant}>
-            <Stack direction="horizontal" align="center" gap="condensed" wrap="wrap">
+            <div className="sd-row">
               <Code>{grant}</Code>
               {HOST_GRANT_NOTE[grant] && (
-                <Text size="small" className="settings-section-caption">
+                <span className="small muted">
                   {HOST_GRANT_NOTE[grant]}
-                </Text>
+                </span>
               )}
-            </Stack>
+            </div>
           </li>
         ))}
       </Part>
       <Part title="igni's hook events it answers" count={p.hooks.length}>
         {p.hooks.map((hook) => (
           <li key={hook.event}>
-            <Stack direction="horizontal" align="center" gap="condensed" wrap="wrap">
+            <div className="sd-row">
               <Code>{hook.event}</Code>
-              <Text size="small" className="settings-section-caption">
+              <span className="small muted">
                 {hook.decides
                   ? 'Asked before it happens: may stop it, or change it.'
                   : 'Told when it happens; nothing waits on it.'}
-              </Text>
-            </Stack>
+              </span>
+            </div>
           </li>
         ))}
       </Part>
@@ -347,10 +341,10 @@ function WhatItMayTouch({ manifest }: { manifest: ExtensionManifest }) {
       <Part title="Calls its pages may make" count={p.rpc.length}>
         {p.rpc.map((method) => (
           <li key={method}>
-            <Stack direction="horizontal" align="center" gap="condensed" wrap="wrap">
+            <div className="sd-row">
               <Code>{method}</Code>
-              {manifest.reachesIgni(method) && <Label variant="attention">igni&apos;s own data</Label>}
-            </Stack>
+              {manifest.reachesIgni(method) && <Chip tone="attention">igni&apos;s own data</Chip>}
+            </div>
           </li>
         ))}
       </Part>
@@ -369,17 +363,17 @@ function WhatItShips({ manifest }: { manifest: ExtensionManifest }) {
       <Part title="Assets" count={assets.length}>
         {assets.map((asset) => (
           <li key={`${asset.name}-${asset.platform}`}>
-            <Stack gap="none">
-              <Stack direction="horizontal" align="center" gap="condensed" wrap="wrap">
-                <Text weight="semibold">{asset.name}</Text>
-                <Text className="settings-section-caption">{PLATFORM_LABEL[asset.platform] ?? asset.platform}</Text>
+            <div className="sd-col sd-col--tight">
+              <div className="sd-row">
+                <span className="sd-strong">{asset.name}</span>
+                <span className="muted">{PLATFORM_LABEL[asset.platform] ?? asset.platform}</span>
                 <Code>{asset.file}</Code>
-                <Text size="small" className="settings-section-caption">
+                <span className="small muted">
                   {shownSize(asset.size)}
                   {asset.unpack ? ', unpacked on install' : ''}
-                </Text>
-              </Stack>
-              <Text size="small" className="settings-section-caption">
+                </span>
+              </div>
+              <span className="small muted">
                 SHA-256 <Code>{asset.sha256 ?? 'not stated'}</Code>
                 {asset.source && (
                   <>
@@ -387,8 +381,8 @@ function WhatItShips({ manifest }: { manifest: ExtensionManifest }) {
                     from <Code>{asset.source}</Code>
                   </>
                 )}
-              </Text>
-            </Stack>
+              </span>
+            </div>
           </li>
         ))}
       </Part>
@@ -406,28 +400,28 @@ function ItsPlugin({ plugin }: { plugin: ExtensionPluginContents }) {
       <Part title="Agents" count={plugin.agents.length}>
         {plugin.agents.map((agent) => (
           <li key={agent.file ?? agent.name}>
-            <Stack gap="none">
-              <Stack direction="horizontal" align="center" gap="condensed" wrap="wrap">
-                <Text weight="semibold">{agent.name}</Text>
-                <Label variant="secondary">New agent</Label>
-              </Stack>
-              {agent.description && <Text size="small">{agent.description}</Text>}
+            <div className="sd-col sd-col--tight">
+              <div className="sd-row">
+                <span className="sd-strong">{agent.name}</span>
+                <Chip>New agent</Chip>
+              </div>
+              {agent.description && <span className="small">{agent.description}</span>}
               {agent.file && (
-                <Text size="small" className="settings-section-caption">
+                <span className="small muted">
                   <Code>{agent.file}</Code>
-                </Text>
+                </span>
               )}
-            </Stack>
+            </div>
           </li>
         ))}
       </Part>
       <Part title="Skills" count={plugin.skills.length}>
         {plugin.skills.map((skill) => (
           <li key={skill.name}>
-            <Stack gap="none">
-              <Text weight="semibold">{skill.name}</Text>
-              {skill.description && <Text size="small">{skill.description}</Text>}
-            </Stack>
+            <div className="sd-col sd-col--tight">
+              <span className="sd-strong">{skill.name}</span>
+              {skill.description && <span className="small">{skill.description}</span>}
+            </div>
           </li>
         ))}
       </Part>
@@ -439,20 +433,20 @@ function ItsPlugin({ plugin }: { plugin: ExtensionPluginContents }) {
 function While({ when }: { when: string | null }) {
   if (!when) return null
   return (
-    <Text size="small" className="settings-section-caption">
+    <span className="small muted">
       {' '}
       — only while <Code>{when}</Code> holds
-    </Text>
+    </span>
   )
 }
 
 function From({ source, from }: { source: string | null; from: string | null }) {
   if (!source && !from) return null
   return (
-    <Text size="small" className="settings-section-caption">
+    <span className="small muted">
       {' '}
       — from {source === 'tool' ? 'its tool' : (source ?? 'its')} {from && <Code>{from}</Code>}
-    </Text>
+    </span>
   )
 }
 
@@ -485,19 +479,19 @@ function WhatItDoesToThePrompts({ manifest, plugin }: { manifest: ExtensionManif
           const agent = override.target.startsWith('agent:') ? described.get(override.target.slice('agent:'.length)) : undefined
           return (
             <li key={override.target} className="service-replaces">
-              <Stack gap="none">
-                <Stack direction="horizontal" align="center" gap="condensed" wrap="wrap">
+              <div className="sd-col sd-col--tight">
+                <div className="sd-row">
                   <Code>{override.target}</Code>
-                  <Label variant="attention">Its own {promptName(override.target)}</Label>
-                  {override.exclusive && <Label variant="severe">Takes no one else&apos;s edits</Label>}
-                </Stack>
-                {agent?.description && <Text size="small">{agent.description}</Text>}
-                <Text size="small" className="settings-section-caption">
+                  <Chip tone="attention">Its own {promptName(override.target)}</Chip>
+                  {override.exclusive && <Chip tone="danger">Takes no one else&apos;s edits</Chip>}
+                </div>
+                {agent?.description && <span className="small">{agent.description}</span>}
+                <span className="small muted">
                   Its sections: {override.sections.join(', ')}
                   <From source={override.source} from={override.from} />
                   <While when={override.when} />
-                </Text>
-              </Stack>
+                </span>
+              </div>
             </li>
           )
         })}
@@ -505,18 +499,18 @@ function WhatItDoesToThePrompts({ manifest, plugin }: { manifest: ExtensionManif
       <Part title="Prompts it edits" count={edits.length}>
         {targets.map((target) => (
           <li key={target}>
-            <Stack gap="none">
+            <div className="sd-col sd-col--tight">
               <Code>{target}</Code>
               {edits
                 .filter((edit) => edit.target === target)
                 .map((edit) => (
-                  <Text key={`${edit.op} ${edit.section} ${edit.name}`} size="small" className="settings-section-caption">
+                  <span className="small muted" key={`${edit.op} ${edit.section} ${edit.name}`}>
                     It {editSentence(edit)}
                     <From source={edit.source} from={edit.from} />
                     <While when={edit.when} />
-                  </Text>
+                  </span>
                 ))}
-            </Stack>
+            </div>
           </li>
         ))}
       </Part>
@@ -550,55 +544,51 @@ function ItsCollisions({ review }: { review: ExtensionReview }) {
       caption="Things only one extension can have. Two that want the same one collide, and the one higher in the priority order on the Services page has it — for everybody."
     >
       {review.unknown_targets.length > 0 && (
-        <Banner
-          variant="warning"
-          title="It names parts of igni's prompts this igni does not have"
-          description={`Its text for ${review.unknown_targets.join(', ')} would land nowhere.`}
-        />
+        <Callout tone="attention">
+          <strong>It names parts of igni&apos;s prompts this igni does not have</strong>
+          <br />
+          {`Its text for ${review.unknown_targets.join(', ')} would land nowhere.`}
+        </Callout>
       )}
       {review.igni_commands.length > 0 && (
-        <Banner
-          variant="critical"
-          title="It declares igni's own commands"
-          description={`igni answers ${review.igni_commands.join(', ')} itself, so the extension's never run. igni switches them off.`}
-        />
+        <Banner title="It declares igni's own commands">{`igni answers ${review.igni_commands.join(', ')} itself, so the extension's never run. igni switches them off.`}</Banner>
       )}
       {review.switched_off.length > 0 && (
-        <Banner
-          variant="warning"
-          title="It loses some of what it wants"
-          description={review.switched_off.map((off) => `${off.claim}: ${off.reason}`).join(' · ')}
-        />
+        <Callout tone="attention">
+          <strong>It loses some of what it wants</strong>
+          <br />
+          {review.switched_off.map((off) => `${off.claim}: ${off.reason}`).join(' · ')}
+        </Callout>
       )}
       {review.dropped.length > 0 && (
-        <Banner
-          variant="warning"
-          title="Some of its edits land nowhere"
-          description={review.dropped.map((drop) => `${drop.claim}: ${drop.reason}`).join(' · ')}
-        />
+        <Callout tone="attention">
+          <strong>Some of its edits land nowhere</strong>
+          <br />
+          {review.dropped.map((drop) => `${drop.claim}: ${drop.reason}`).join(' · ')}
+        </Callout>
       )}
       {Object.keys(review.drops_others).length > 0 && (
-        <Banner
-          variant="warning"
-          title="Its override leaves out other extensions' edits"
-          description={Object.entries(review.drops_others)
+        <Callout tone="attention">
+          <strong>Its override leaves out other extensions&apos; edits</strong>
+          <br />
+          {Object.entries(review.drops_others)
             .map(([extension, drops]) => `${extension}: ${drops.map((drop) => drop.claim).join(', ')}`)
             .join(' · ')}
-        />
+        </Callout>
       )}
       <Part title="Collisions" count={review.collisions.length}>
         {review.collisions.map((collision) => (
           <li key={`${collision.claim} ${collision.extensions.join(' ')}`}>
-            <Stack gap="condensed">
-              <Stack direction="horizontal" align="center" gap="condensed" wrap="wrap">
+            <div className="sd-col">
+              <div className="sd-row">
                 <Code>{collision.claim}</Code>
-                <Text size="small">between {collision.extensions.join(', ')}</Text>
-              </Stack>
-              <Text size="small" className="settings-section-caption">
+                <span className="small">between {collision.extensions.join(', ')}</span>
+              </div>
+              <span className="small muted">
                 {collision.winner ? `${collision.winner} has it by priority` : 'Nobody holds the whole prompt'}
                 {collision.losers.length > 0 && ` — ${collision.losers.join(', ')} lose${collision.losers.length === 1 ? 's' : ''} it`}
-              </Text>
-            </Stack>
+              </span>
+            </div>
           </li>
         ))}
       </Part>
@@ -631,13 +621,13 @@ function TheExtension({ extension }: { extension: ServiceExtensionDetail }) {
   ]
 
   return (
-    <Stack gap="normal">
+    <div className="sd-col sd-col--loose">
       {takesOver.length > 0 && (
-        <Banner
-          variant="warning"
-          title="It takes over part of igni"
-          description={`While it runs, people get its ${takesOver.join('; ')} instead of igni's.`}
-        />
+        <Callout tone="attention">
+          <strong>It takes over part of igni</strong>
+          <br />
+          {`While it runs, people get its ${takesOver.join('; ')} instead of igni's.`}
+        </Callout>
       )}
       <WhatItIs extension={extension} manifest={manifest} />
       {extension.review && <ItsCollisions review={extension.review} />}
@@ -647,7 +637,7 @@ function TheExtension({ extension }: { extension: ServiceExtensionDetail }) {
       <WhatItDoesToThePrompts manifest={manifest} plugin={plugin} />
       <ItsPlugin plugin={plugin} />
       <AsSent manifest={extension.manifest} />
-    </Stack>
+    </div>
   )
 }
 
@@ -683,151 +673,119 @@ export function ServiceDetailPage() {
   })
   useDocumentTitle(detail.data ? detail.data.name : 'Service')
 
+  const crumbs = [{ label: 'Extensions', to: '/services' }, { label: detail.data?.name ?? 'Extension' }]
+
   if (me.data && me.data.is_super_admin !== true) {
     return (
-      <Blankslate>
-        <Blankslate.Heading>Super admins only</Blankslate.Heading>
-        <Blankslate.Description>This page is for the people who own this igni install.</Blankslate.Description>
-      </Blankslate>
+      <PageShell title="Extension" crumbs={crumbs} serverScope>
+        <PageEmpty icon="lock" title="Super admins only" hint="This page is for the people who run this igni server." />
+      </PageShell>
     )
   }
 
   if (detail.isError) {
     const missing = (detail.error as { response?: { status?: number } }).response?.status === 404
     return (
-      <Stack gap="normal">
-        <Breadcrumbs>
-          <Breadcrumbs.Item href="/services">Services</Breadcrumbs.Item>
-        </Breadcrumbs>
+      <PageShell title={missing ? 'No such extension' : 'Extension'} crumbs={crumbs} serverScope onEscape={() => navigate('/services')}>
         {missing ? (
-          <Blankslate>
-            <Blankslate.Heading>No such service</Blankslate.Heading>
-            <Blankslate.Description>
-              It may have been removed. A service that is still running registers again when it next starts.
-            </Blankslate.Description>
-          </Blankslate>
+          <PageEmpty
+            icon="puzzle"
+            title="No such extension"
+            hint="It may have been removed. An extension that is still running registers again when it next starts."
+          />
         ) : (
-          <Banner variant="critical" title="Could not load this service" description={refusalOf(detail.error)} />
+          <Banner title="Could not load this extension">{refusalOf(detail.error)}</Banner>
         )}
-        <div>
-          <Button as={RouterLink} to="/services" leadingVisual={ArrowLeftIcon}>
-            Back to services
-          </Button>
-        </div>
-      </Stack>
+      </PageShell>
     )
   }
 
-  if (!detail.data) return <Spinner />
+  if (!detail.data) return <PageLoading label="Loading the extension…" />
 
   const registration = detail.data
-  const state = STATE_LABEL[registration.state]
+  const state = CLIENT_STATE[registration.state]
   const pending = registration.state === 'pending'
   const extension = registration.extension_detail
 
   return (
-    <Stack gap="spacious">
-      <Breadcrumbs>
-        <Breadcrumbs.Item href="/services">Services</Breadcrumbs.Item>
-        <Breadcrumbs.Item selected>{registration.name}</Breadcrumbs.Item>
-      </Breadcrumbs>
+    <PageShell
+      title={registration.name}
+      crumbs={crumbs}
+      serverScope
+      onEscape={() => navigate('/services')}
+      below={
+        <div className="chip-row">
+          <StatusChip status={state.status}>{state.word}</StatusChip>
+          <Chip>{KIND_LABEL[registration.kind]}</Chip>
+          {registration.held_version && <Chip tone="attention">Update asks for more: {registration.held_version}</Chip>}
+        </div>
+      }
+      actions={
+        <>
+          {registration.state !== 'approved' && (
+            <Button
+              variant={pending ? 'primary' : 'secondary'}
+              icon={<Icon name="check" />}
+              onClick={() => request(registration, 'approve')}
+              disabled={decide.isPending}
+              aria-label={`Approve ${registration.name}`}
+            >
+              Approve
+            </Button>
+          )}
+          {registration.state === 'approved' && (
+            <Button variant="danger" onClick={() => request(registration, 'revoke')} disabled={decide.isPending} aria-label={`Revoke ${registration.name}`}>
+              Revoke
+            </Button>
+          )}
+          {registration.state !== 'approved' && (
+            <Button variant="danger" onClick={() => request(registration, 'remove')} disabled={decide.isPending} aria-label={`Remove ${registration.name}`}>
+              Remove
+            </Button>
+          )}
+        </>
+      }
+    >
+      {decide.isError && <Banner title="Not changed">{refusalOf(decide.error)}</Banner>}
 
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <PageHeader.LeadingVisual>
-            <ServerIcon />
-          </PageHeader.LeadingVisual>
-          <PageHeader.Title>{registration.name}</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Actions>
-          <Stack direction="horizontal" gap="condensed">
-            {registration.state !== 'approved' && (
-              <Button
-                variant={pending ? 'primary' : 'default'}
-                onClick={() => request(registration, 'approve')}
-                disabled={decide.isPending}
-                aria-label={`Approve ${registration.name}`}
-              >
-                Approve
-              </Button>
-            )}
-            {registration.state === 'approved' && (
-              <Button
-                variant="danger"
-                onClick={() => request(registration, 'revoke')}
-                disabled={decide.isPending}
-                aria-label={`Revoke ${registration.name}`}
-              >
-                Revoke
-              </Button>
-            )}
-            {registration.state !== 'approved' && (
-              <Button
-                variant="danger"
-                onClick={() => request(registration, 'remove')}
-                disabled={decide.isPending}
-                aria-label={`Remove ${registration.name}`}
-              >
-                Remove
-              </Button>
-            )}
-          </Stack>
-        </PageHeader.Actions>
-        <PageHeader.Description>
-          <Stack direction="horizontal" align="center" gap="condensed" wrap="wrap">
-            <Label variant="secondary">{KIND_LABEL[registration.kind]}</Label>
-            <Label variant={state.variant}>{state.text}</Label>
-            {registration.held_version && (
-              <Label variant="attention">Update asks for more: {registration.held_version}</Label>
-            )}
-          </Stack>
-        </PageHeader.Description>
-      </PageHeader>
-
-      {decide.isError && <Banner variant="critical" title="Not changed" description={refusalOf(decide.error)} />}
-
-      <section
-        aria-labelledby="service-thumbprint"
-        className={`settings-card service-section${pending ? ' services-card-pending' : ''}`}
-      >
-        <Stack gap="condensed">
-          <Heading as="h2" variant="small" id="service-thumbprint">
+      <section aria-labelledby="service-thumbprint" className={pending ? 'detail-section services-card-pending' : 'detail-section'}>
+        <div className="detail-section-head">
+          <h2 className="detail-section-title" id="service-thumbprint">
             Key thumbprint
-          </Heading>
-          <code className="services-thumbprint">{registration.thumbprint}</code>
-          <Text size="small">
-            Approve only if this matches, character for character, the thumbprint {registration.name} printed in its
-            own log when it started. Anybody who can reach igni can register under any name; only the thumbprint says
-            this registration, and the extension below, came from the service you deployed.
-          </Text>
-          <Stack gap="none">
-            <Text size="small">
-              Web:{' '}
-              <Link className="services-detail" href={registration.base_url} target="_blank" rel="noopener noreferrer">
-                {registration.base_url}
-              </Link>
-            </Text>
-            {registration.redirect_uris.length > 0 && (
-              <Text size="small">
-                Returns people to:{' '}
-                <span className="services-detail">{registration.redirect_uris.join(', ')}</span>
-              </Text>
-            )}
-            <Text size="small">
-              Client ID: <span className="services-detail">{registration.client_id}</span>
-            </Text>
-            <Text size="small" className="settings-section-caption">
-              Registered <RelativeTime datetime={registration.created_at} />
-              {registration.decided_at && (
-                <>
-                  {' '}
-                  · {registration.state === 'revoked' ? 'revoked' : 'approved'}{' '}
-                  <RelativeTime datetime={registration.decided_at} />
-                </>
-              )}
-            </Text>
-          </Stack>
-        </Stack>
+          </h2>
+        </div>
+        <code className="services-thumbprint" aria-label="Key thumbprint">
+          {registration.thumbprint}
+        </code>
+        <p className="help-line">
+          Approve only if this matches, character for character, the thumbprint {registration.name} printed in its own log
+          when it started. Anybody who can reach igni can register under any name; only the thumbprint says this
+          registration, and the extension below, came from the one you started.
+        </p>
+        <dl className="facts">
+          <dt>Website</dt>
+          <dd>
+            <a className="text-link services-detail" href={registration.base_url} target="_blank" rel="noopener noreferrer">
+              {registration.base_url}
+            </a>
+          </dd>
+          {registration.redirect_uris.length > 0 && (
+            <>
+              <dt>Returns people to</dt>
+              <dd className="services-detail">{registration.redirect_uris.join(', ')}</dd>
+            </>
+          )}
+          <dt>Client ID</dt>
+          <dd className="services-detail">{registration.client_id}</dd>
+          <dt>Registered</dt>
+          <dd title={formatExact(registration.created_at)}>{formatRelative(registration.created_at)}</dd>
+          {registration.decided_at && (
+            <>
+              <dt>{registration.state === 'revoked' ? 'Revoked' : 'Approved'}</dt>
+              <dd title={formatExact(registration.decided_at)}>{formatRelative(registration.decided_at)}</dd>
+            </>
+          )}
+        </dl>
       </section>
 
       {registration.held_update && <HeldUpdatePanel held={registration.held_update} />}
@@ -835,30 +793,20 @@ export function ServiceDetailPage() {
       {extension ? (
         <TheExtension extension={extension} />
       ) : registration.kind === 'platform' ? (
-        <Blankslate>
-          <Blankslate.Visual>
-            <PackageIcon size={24} />
-          </Blankslate.Visual>
-          <Blankslate.Heading>Ships no extension</Blankslate.Heading>
-          <Blankslate.Description>
-            A platform client, such as Fleet&apos;s gateway or a node agent, runs igni&apos;s own infrastructure
-            and puts nothing on people&apos;s machines, so it has no extension to show.
-          </Blankslate.Description>
-        </Blankslate>
+        <PageEmpty
+          icon="box"
+          title="Ships no extension"
+          hint="A platform client, such as Fleet's gateway or a node agent, runs igni's own infrastructure and puts nothing on people's machines, so it has no extension to show."
+        />
       ) : (
-        <Blankslate>
-          <Blankslate.Visual>
-            <PackageIcon size={24} />
-          </Blankslate.Visual>
-          <Blankslate.Heading>Has not uploaded its extension yet</Blankslate.Heading>
-          <Blankslate.Description>
-            A service uploads its extension when it starts, and everything in it is shown here. Nothing reaches
-            people&apos;s machines until the service is approved.
-          </Blankslate.Description>
-        </Blankslate>
+        <PageEmpty
+          icon="box"
+          title="Has not uploaded its extension yet"
+          hint="An extension uploads what it ships when it starts, and everything in it is shown here. Nothing reaches people's machines until it is approved."
+        />
       )}
 
       {dialog}
-    </Stack>
+    </PageShell>
   )
 }

@@ -303,7 +303,9 @@ test.describe('VM profile requests', () => {
 
       await page.goto('/vm-profiles')
       await expect(page.getByLabel(`Setup script of App ${name}`)).toHaveText('true')
-      await clickAndAwait(page, page.getByRole('button', { name: `Approve App ${name}` }), 'POST', /\/vm-profile-requests\/[^/]+\/approve$/)
+      // Approving asks first, saying what runs with admin rights.
+      await page.getByRole('button', { name: `Approve App ${name}` }).click()
+      await clickAndAwait(page, page.getByRole('alertdialog').getByRole('button', { name: 'Approve' }), 'POST', /\/vm-profile-requests\/[^/]+\/approve$/)
 
       await page.reload()
       await expect(page.getByText(new RegExp(`Approved: .*App ${name}`))).toBeVisible({ timeout: 10_000 })
