@@ -1,10 +1,10 @@
 /** One square tile per producer, in a stable order; arrows move between tiles, hover or focus shows a card. */
 
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 
 import { Icon } from '../../../ui/Icon'
 import { LiveCard } from './LiveCard'
-import { tileClass, tileLabel } from './liveModel'
+import { placeTip, tileClass, tileLabel, type TipPlace } from './liveModel'
 import type { LiveProducer } from './types'
 
 interface LiveGridProps {
@@ -24,10 +24,20 @@ function columnsOf(grid: HTMLElement): number {
   return Math.max(1, n)
 }
 
+interface Tip extends TipPlace {
+  id: string
+}
+
 export function LiveGrid({ producers, label, now, selectedId, onSelect }: LiveGridProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [focusIdx, setFocusIdx] = useState(0)
-  const [shown, setShown] = useState<string | null>(null)
+  const [tip, setTip] = useState<Tip | null>(null)
+  const shown = tip?.id ?? null
+  const show = (id: string, el: HTMLElement) => {
+    const panel = (el.closest('.live-board') ?? el.closest('.live-grid') ?? el).getBoundingClientRect()
+    setTip({ id, ...placeTip(el.getBoundingClientRect(), panel, window.innerHeight) })
+  }
+  const hide = (id: string) => setTip((t) => (t?.id === id ? null : t))
   const active = Math.min(focusIdx, Math.max(0, producers.length - 1))
 
   const move = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -62,18 +72,18 @@ export function LiveGrid({ producers, label, now, selectedId, onSelect }: LiveGr
               aria-describedby={shown === p.producer_id ? tipId : undefined}
               tabIndex={i === active ? 0 : -1}
               onClick={() => onSelect(p.producer_id)}
-              onFocus={() => {
+              onFocus={(e) => {
                 setFocusIdx(i)
-                setShown(p.producer_id)
+                show(p.producer_id, e.currentTarget)
               }}
-              onBlur={() => setShown((s) => (s === p.producer_id ? null : s))}
-              onMouseEnter={() => setShown(p.producer_id)}
-              onMouseLeave={() => setShown((s) => (s === p.producer_id ? null : s))}
+              onBlur={() => hide(p.producer_id)}
+              onMouseEnter={(e) => show(p.producer_id, e.currentTarget)}
+              onMouseLeave={() => hide(p.producer_id)}
             >
               <Icon name={p.kind === 'person' ? 'person' : p.kind === 'app' ? 'grid' : 'box'} size={16} />
             </button>
-            {shown === p.producer_id && (
-              <div className="live-tip" role="tooltip" id={tipId}>
+            {tip && tip.id === p.producer_id && (
+              <div className={`live-tip${tip.above ? ' live-tip--above' : ''}`} role="tooltip" id={tipId} style={{ '--tip-shift': `${tip.shift}px` } as CSSProperties}>
                 <LiveCard producer={p} now={now} compact />
               </div>
             )}

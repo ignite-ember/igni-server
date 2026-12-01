@@ -55,3 +55,21 @@ export function tileLabel(p: LiveProducer, now: number): string {
 export function formatMib(mib: number): string {
   return mib >= 1024 ? `${(mib / 1024).toFixed(mib >= 10240 ? 0 : 1)} GB` : `${Math.round(mib)} MB`
 }
+
+const TIP_W = 240
+const TIP_H = 190
+const GAP = 8
+
+export interface TipPlace {
+  above: boolean
+  /** Horizontal shift from the tile's centre that keeps the card inside the panel. */
+  shift: number
+}
+
+/** Below the tile unless the viewport has no room there; clamped inside the panel horizontally. */
+export function placeTip(tile: DOMRect, panel: DOMRect, viewportH: number): TipPlace {
+  const above = viewportH - tile.bottom < TIP_H + GAP && tile.top - panel.top > TIP_H + GAP
+  const centre = tile.left + tile.width / 2
+  const left = Math.min(Math.max(centre - TIP_W / 2, panel.left), panel.right - TIP_W)
+  return { above, shift: Math.round(left - (centre - TIP_W / 2)) }
+}

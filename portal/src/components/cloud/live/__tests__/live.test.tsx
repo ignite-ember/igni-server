@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { renderWithProviders } from '../../../../test/render'
 import { server } from '../../../../test/server'
 import { LiveTab, SAMPLE_NOTE } from '../LiveTab'
-import { nextOrder, tileClass } from '../liveModel'
+import { nextOrder, placeTip, tileClass } from '../liveModel'
 import { sampleCloudLive } from '../sampleData'
 import type { CloudLive, LiveProducer } from '../types'
 
@@ -116,5 +116,23 @@ describe('polling', () => {
       await vi.advanceTimersByTimeAsync(16000)
     })
     expect(calls).toBe(before)
+  })
+})
+
+describe('hover card placement', () => {
+  const rect = (left: number, top: number, w: number, h: number) => ({ left, top, width: w, height: h, right: left + w, bottom: top + h, x: left, y: top, toJSON: () => ({}) }) as DOMRect
+  const panel = rect(100, 300, 800, 400)
+
+  test('opens below the tile when there is room', () => {
+    expect(placeTip(rect(400, 320, 52, 52), panel, 1000)).toEqual({ above: false, shift: 0 })
+  })
+
+  test('flips above only without room below', () => {
+    expect(placeTip(rect(400, 640, 52, 52), panel, 760).above).toBe(true)
+  })
+
+  test('stays inside the panel horizontally', () => {
+    expect(placeTip(rect(100, 320, 52, 52), panel, 1000).shift).toBe(94)
+    expect(placeTip(rect(848, 320, 52, 52), panel, 1000).shift).toBe(-94)
   })
 })
