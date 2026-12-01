@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 
 import { useMe } from '../../hooks/useMe'
@@ -13,13 +14,23 @@ const WITHOUT_AN_ORGANISATION = ['/settings', '/super-admins', '/organisations',
 export function AppShell() {
   const location = useLocation()
   const meQuery = useMe()
+  const paneRef = useRef<HTMLElement>(null)
+
+  // The pane is the only scroller: a new page starts at its top, and the
+  // pane takes focus so PageUp, PageDown and Space scroll it straight away.
+  useEffect(() => {
+    const pane = paneRef.current
+    if (!pane) return
+    pane.scrollTop = 0
+    if (!pane.contains(document.activeElement)) pane.focus({ preventScroll: true })
+  }, [location.pathname])
   const inNoOrganisation = meQuery.data !== undefined && (meQuery.data.organizations ?? []).length === 0
   const pageNeedsOne = !WITHOUT_AN_ORGANISATION.some((path) => location.pathname.startsWith(path))
 
   return (
     <div className="shell">
       <Sidebar />
-      <main className="shell-main">
+      <main ref={paneRef} className="shell-main" tabIndex={-1}>
         <DeploymentBanner isSuperAdmin={meQuery.data?.is_super_admin === true} />
         <LicenceBanner />
         {inNoOrganisation && pageNeedsOne ? (

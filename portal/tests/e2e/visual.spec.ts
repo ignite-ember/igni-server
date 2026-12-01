@@ -36,6 +36,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test, expect, type Page } from '@playwright/test'
 import { VISUAL_ROUTES } from './visual-routes'
+import { showWholePane } from './pane'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const FIXTURES = join(HERE, 'fixtures', 'api')
@@ -143,6 +144,8 @@ for (const mode of ['light', 'dark'] as const) {
         // The page it asked for, not wherever the router sent it.
         expect(new URL(page.url()).pathname).toBe(route.path)
 
+        const fold = page.viewportSize()
+        await showWholePane(page)
         await expect(page).toHaveScreenshot(`${snapshot}.png`, {
           fullPage: true,
           // Measured rather than guessed. Two full runs at
@@ -159,6 +162,7 @@ for (const mode of ['light', 'dark'] as const) {
           animations: 'disabled',
           caret: 'hide',
         })
+        if (fold) await page.setViewportSize(fold)
       })
     }
   })

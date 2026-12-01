@@ -19,7 +19,7 @@
   --measure: 900px;
   --control-h: 32px;
   --control-h-sm: 28px;
-  --header-h: 58px;
+  --header-h: 60px;
   --ease-quick: 0.12s ease;
   --ease-pop: 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 
@@ -84,8 +84,17 @@
 
 html,
 body {
+  height: 100%;
   margin: 0;
   background: var(--bg);
+  /* No rubber-band on the window: a bounce moved the whole frame. */
+  overscroll-behavior: none;
+}
+
+/* Signed in, the shell never scrolls the window: only its content pane
+   scrolls (the app's body lock). Signed-out pages still scroll the window. */
+body:has(.shell) {
+  overflow: hidden;
 }
 
 /* The app's body: 14px at 1.65, a step up from ui-css's extension page. */

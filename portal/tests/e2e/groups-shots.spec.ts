@@ -9,6 +9,7 @@
  */
 import { test, expect } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
+import { showWholePane } from './pane'
 
 const OUT = process.env.SHOT_DIR ?? 'shots'
 
@@ -43,6 +44,7 @@ test('group screens', { tag: '@manual' }, async ({ page }) => {
 
   await page.goto('/groups')
   await settle(page)
+  await showWholePane(page)
   await page.screenshot({ path: `${OUT}/01-groups-list.png`, fullPage: true })
 
   // The Default group — the read-only one.
@@ -50,16 +52,19 @@ test('group screens', { tag: '@manual' }, async ({ page }) => {
   await expect(defaultRow).toBeVisible()
   await defaultRow.click()
   await settle(page)
+  await showWholePane(page)
   await page.screenshot({ path: `${OUT}/02-default-members.png`, fullPage: true })
 
   await page.getByRole('link', { name: /configuration/i }).click()
   await settle(page)
+  await showWholePane(page)
   await page.screenshot({ path: `${OUT}/03-default-configuration.png`, fullPage: true })
 
   const firstEntry = page.locator('a[href*="/entries/"]').first()
   const entryHref = await firstEntry.getAttribute('href')
   await firstEntry.click()
   await settle(page)
+  await showWholePane(page)
   await page.screenshot({ path: `${OUT}/04-default-entry-readonly.png`, fullPage: true })
   test.info().annotations.push({ type: 'entry', description: entryHref ?? '' })
 
@@ -70,13 +75,16 @@ test('group screens', { tag: '@manual' }, async ({ page }) => {
   await settle(page)
   await page.getByRole('link', { name: /configuration/i }).click()
   await settle(page)
+  await showWholePane(page)
   await page.screenshot({ path: `${OUT}/05-ordinary-configuration.png`, fullPage: true })
 
   await page.getByRole('link', { name: /general/i }).click()
   await settle(page)
+  await showWholePane(page)
   await page.screenshot({ path: `${OUT}/06-ordinary-general.png`, fullPage: true })
 
   await page.goto('/groups/new')
   await settle(page)
+  await showWholePane(page)
   await page.screenshot({ path: `${OUT}/07-new-group.png`, fullPage: true })
 })
