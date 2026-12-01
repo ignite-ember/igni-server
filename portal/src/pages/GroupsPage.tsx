@@ -4,7 +4,7 @@
  * group, and anyone in none is in Default (see docs/PORTAL_REDESIGN.md).
  */
 
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -15,16 +15,42 @@ import { GROUPS_PAGE_SIZE, useGroups } from '../hooks/useGroups'
 import type { OrgGroupDetail, UserMe } from '../types'
 import { Banner } from '../ui/Banner'
 import { Button } from '../ui/Button'
-import { CardGrid, EntityCard } from '../ui/EntityCard'
+import { Card } from '../ui/Card'
+import { Chip } from '../ui/Chip'
 import { Icon } from '../ui/Icon'
 import { PageEmpty } from '../ui/PageEmpty'
 import { PageLoading, PageShell } from '../ui/PageShell'
-import { StatusDot } from '../ui/StatusDot'
+import { Panel } from '../ui/Panel'
 import { countOf } from '../utils/plural'
 
-function toolsLine(group: OrgGroupDetail) {
-  if (group.entry_count === 0) return <StatusDot status="attention">Nothing yet: members get no tools</StatusDot>
-  return `${countOf(group.entry_count, 'tool & agent', 'tools & agents')} · ${countOf(group.member_count, 'person', 'people')}`
+const RUNS_ON: Record<string, string> = {
+  local: 'On their computers',
+  cloud: 'In the cloud',
+  local_and_cloud: 'Computer or cloud',
+}
+
+/** A group says what its members get: tools and agents, its model, where igni runs, and who is in it. */
+function GroupCard({ group, description, actions }: { group: OrgGroupDetail; description?: string; actions?: ReactNode }) {
+  return (
+    <Card
+      name={group.name}
+      to={`/groups/${group.id}`}
+      tile={<Icon name="stack" />}
+      description={description}
+      actions={actions}
+      chips={
+        group.entry_count === 0 ? (
+          <Chip tone="attention">Nothing yet: members get no tools</Chip>
+        ) : (
+          <>
+            <Chip>{countOf(group.entry_count, 'tool & agent', 'tools & agents')}</Chip>
+            {group.default_model && <Chip>{group.default_model}</Chip>}
+          </>
+        )
+      }
+      meta={[countOf(group.member_count, 'person', 'people'), RUNS_ON[group.mode ?? 'local_and_cloud']]}
+    />
+  )
 }
 
 export function GroupsPage() {
@@ -65,49 +91,32 @@ export function GroupsPage() {
       {(meQuery.isLoading || groupsQuery.isPending) && <PageLoading />}
 
       {defaultGroup && (
-        <EntityCard
-          to={`/groups/${defaultGroup.id}`}
-          linkLabel={defaultGroup.name}
-          glyph={<Icon name="stack" />}
-          name={
-            <>
-              {defaultGroup.name} <span className="faint small">· built in</span>
-            </>
-          }
-          description="What igni ships. It can't be edited; copy it to make your own."
-          meta={toolsLine(defaultGroup)}
-        />
-      )}
-      {defaultGroup && isAdmin && (
-        <div style={{ marginTop: 'calc(-1 * var(--space-5))' }}>
-          <Button
-            ref={copyRef}
-            size="sm"
-            variant="ghost"
-            icon={<Icon name="copy" />}
-            onClick={() => setCopying(defaultGroup)}
-          >
-            Copy Default to make your own
-          </Button>
-        </div>
+        <Panel title="Built in" count="what igni ships">
+          <GroupCard
+            group={defaultGroup}
+            description="What igni ships. It can't be edited; copy it to make your own."
+            actions={
+              isAdmin && (
+                <Button
+                  ref={copyRef}
+                  variant="icon"
+                  size="sm"
+                  label="Copy Default to make your own"
+                  icon={<Icon name="copy" />}
+                  onClick={() => setCopying(defaultGroup)}
+                />
+              )
+            }
+          />
+        </Panel>
       )}
 
       {others.length > 0 && (
-        <CardGrid label="Groups">
+        <Panel title="Your groups" count={countOf(others.length, 'group')} layout="grid">
           {others.map((group) => (
-            <div role="listitem" key={group.id}>
-              <EntityCard
-                to={`/groups/${group.id}`}
-                linkLabel={group.name}
-                glyph={group.name.charAt(0).toUpperCase()}
-                name={group.name}
-                description={group.description ?? undefined}
-                meta={toolsLine(group)}
-                side={group.default_model ? <span className="hero-chip">{group.default_model}</span> : undefined}
-              />
-            </div>
+            <GroupCard key={group.id} group={group} description={group.description ?? undefined} />
           ))}
-        </CardGrid>
+        </Panel>
       )}
 
       {groupsQuery.data && others.length === 0 && (

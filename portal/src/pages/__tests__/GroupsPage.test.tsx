@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
-import { screen, cleanup } from '@testing-library/react'
+import { screen, cleanup, within } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { GroupsPage } from '../GroupsPage'
@@ -57,7 +57,10 @@ describe('GroupsPage', () => {
     renderWithProviders(<GroupsPage />, { route: '/groups' })
     expect(await screen.findByRole('link', { name: 'Engineering' })).toHaveAttribute('href', '/groups/g-1')
     expect(screen.getByRole('link', { name: 'Contractors' })).toHaveAttribute('href', '/groups/g-2')
-    expect(screen.getByText('2 tools & agents · 3 people')).toBeInTheDocument()
+    const card = screen.getByRole('listitem', { name: 'Engineering' })
+    expect(card).toHaveTextContent('2 tools & agents')
+    expect(card).toHaveTextContent('3 people')
+    expect(within(screen.getByRole('region', { name: 'Your groups' })).getAllByRole('listitem')).toHaveLength(2)
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
   })
 
@@ -79,8 +82,9 @@ describe('GroupsPage', () => {
     renderWithProviders(<GroupsPage />, { route: '/groups' })
     expect(await screen.findByRole('link', { name: 'Default' })).toHaveAttribute('href', '/groups/g-0')
     expect(screen.getByText(/can't be edited; copy it to make your own/)).toBeInTheDocument()
-    // Only the others are in the grid.
-    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    // Default has its own panel; only the others are in Your groups.
+    expect(within(screen.getByRole('region', { name: 'Built in' })).getByRole('listitem', { name: 'Default' })).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Your groups' })).getAllByRole('listitem')).toHaveLength(1)
     await userEvent.click(screen.getByRole('button', { name: 'Copy Default to make your own' }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
