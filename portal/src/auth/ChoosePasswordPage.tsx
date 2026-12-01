@@ -1,18 +1,21 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Banner, Button, FormControl, Spinner, Stack, TextInput } from '../ui/legacy'
 import { useMutation } from '@tanstack/react-query'
 import client from '../api/client'
 import { formRefusalOf } from '../api/refusal'
 import { AuthShell } from '../ui/AuthShell'
+import { Banner } from '../ui/Banner'
+import { Button } from '../ui/Button'
+import { Field } from '../ui/Field'
+import { PasswordInput } from '../ui/inputs'
+import { PasswordRuleList } from './PasswordRuleList'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { SignInResponse } from '../types'
 import { missingPasswordRules } from './passwordRules'
 import { safeReturnTo } from './returnTo'
 import { useAuth } from './useAuth'
-import './LoginPage.css'
 
-const SAME_AS_TEMPORARY = 'Choose a password different from the one you signed in with.'
+const SAME_AS_TEMPORARY = 'Choose a password different from the temporary one.'
 
 /**
  * Where an account holding an admin-issued password chooses its own.
@@ -32,6 +35,7 @@ export function ChoosePasswordPage() {
   const [chosen, setChosen] = useState('')
   const [confirm, setConfirm] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<{ current?: string; chosen?: string; confirm?: string }>({})
 
   const missing = missingPasswordRules(chosen)
 
@@ -47,24 +51,30 @@ export function ChoosePasswordPage() {
     onError: (err) => setError(formRefusalOf(err, 'Could not change your password. Try again.')),
   })
 
+  // The button is never disabled: each problem is said on its own field.
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (chosen !== confirm) {
-      setError('The two new passwords do not match.')
-      return
+    const next = {
+      current: current ? undefined : 'Enter the temporary password your admin gave you',
+      chosen: !chosen
+        ? 'Choose a new password'
+        : missing.length > 0
+          ? `Still missing: ${missing.join(', ').toLowerCase()}`
+          : chosen === current
+            ? SAME_AS_TEMPORARY
+            : undefined,
+      confirm: undefined as string | undefined,
     }
-    if (chosen === current) {
-      setError(SAME_AS_TEMPORARY)
-      return
-    }
+    if (!next.chosen && chosen !== confirm) next.confirm = "The two new passwords don't match"
+    setFieldErrors(next)
+    if (next.current || next.chosen || next.confirm) return
     setError(null)
     change.mutate()
   }
 
-  const ready = current !== '' && chosen !== '' && confirm !== '' && missing.length === 0
-
   return (
     <AuthShell
+      testId="choose-password"
       title="Choose your password"
       subtitle="Your admin gave you a temporary password. Choose your own to continue."
       footer={
@@ -76,59 +86,23 @@ export function ChoosePasswordPage() {
         </>
       }
     >
-        {error && <Banner variant="critical" title={error} onDismiss={() => setError(null)} />}
+      {error && <Banner title={error} onDismiss={() => setError(null)} />}
 
-        <form onSubmit={submit}>
-          <Stack gap="normal">
-            <FormControl>
-              <FormControl.Label>Temporary password</FormControl.Label>
-              <TextInput
-                type="password"
-                value={current}
-                onChange={(e) => setCurrent(e.target.value)}
-                block
-                autoFocus
-                autoComplete="current-password"
-                aria-label="Temporary password"
-                contrast
-              />
-            </FormControl>
-
-            <FormControl>
-              <FormControl.Label>New password</FormControl.Label>
-              <TextInput
-                type="password"
-                value={chosen}
-                onChange={(e) => setChosen(e.target.value)}
-                block
-                autoComplete="new-password"
-                aria-label="New password"
-                contrast
-                validationStatus={missing.length > 0 ? 'error' : undefined}
-              />
-              {missing.length > 0 && (
-                <FormControl.Validation variant="error">Missing: {missing.join(', ')}</FormControl.Validation>
-              )}
-            </FormControl>
-
-            <FormControl>
-              <FormControl.Label>Confirm new password</FormControl.Label>
-              <TextInput
-                type="password"
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                block
-                autoComplete="new-password"
-                aria-label="Confirm new password"
-                contrast
-              />
-            </FormControl>
-
-            <Button type="submit" variant="primary" block disabled={change.isPending || !ready}>
-              {change.isPending ? <Spinner size="small" /> : 'Set password and continue'}
-            </Button>
-          </Stack>
-        </form>
+      <form className="form-stack" noValidate onSubmit={submit}>
+        <Field label="Temporary password" error={fieldErrors.current}>
+          <PasswordInput value={current} onChange={(e) => setCurrent(e.target.value)} autoFocus autoComplete="current-password" />
+        </Field>
+        <Field label="New password" error={fieldErrors.chosen}>
+          <PasswordInput value={chosen} onChange={(e) => setChosen(e.target.value)} autoComplete="new-password" />
+        </Field>
+        <PasswordRuleList password={chosen} />
+        <Field label="Confirm new password" error={fieldErrors.confirm}>
+          <PasswordInput value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
+        </Field>
+        <Button type="submit" variant="primary" block busy={change.isPending}>
+          Set password and continue
+        </Button>
+      </form>
     </AuthShell>
   )
 }

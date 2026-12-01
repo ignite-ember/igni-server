@@ -1,25 +1,20 @@
 import { useState } from 'react'
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import {
-  Banner,
-  Button,
-  FormControl,
-  Spinner,
-  Stack,
-  Text,
-  TextInput,
-} from '../ui/legacy'
 import { useMutation } from '@tanstack/react-query'
 import client from '../api/client'
 import { formRefusalOf, refusalOf } from '../api/refusal'
 import { useAuth } from './useAuth'
 import { AuthShell } from '../ui/AuthShell'
+import { Banner } from '../ui/Banner'
+import { Button } from '../ui/Button'
+import { Field } from '../ui/Field'
+import { TextInput } from '../ui/inputs'
+import { CodeStep } from './CodeStep'
 import { OtherWaysIn } from './OtherWaysIn'
 import { safeReturnTo } from './returnTo'
 import { SignUpDetailsForm, type SignUpDetails } from './SignUpDetailsForm'
 import { useAuthMethods } from './useAuthMethods'
-import './LoginPage.css'
 
 type Step = 'email' | 'code' | 'details'
 
@@ -47,6 +42,7 @@ export function SignUpPage() {
   const [email, setEmail] = useState(searchParams.get('email') || '')
   const [code, setCode] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [emailError, setEmailError] = useState<string | null>(null)
 
   // After signup we land users on /welcome (CLI install).
   // Callers that explicitly pass ?returnTo=... still win — e.g. igni
@@ -85,15 +81,8 @@ export function SignUpPage() {
 
   const handleSendCode = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!email.trim()) return
+    if (!email.trim()) return setEmailError('Enter your email')
     sendCodeMutation.mutate()
-  }
-
-  const handleVerifyCode = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!code.trim()) return
-    setError(null)
-    setStep('details')
   }
 
   const isLoading = sendCodeMutation.isPending || signUpMutation.isPending
@@ -133,93 +122,47 @@ export function SignUpPage() {
     <AuthShell
       caption={`Step ${STEP_NUMBER[step]} of 3`}
       title={HEADINGS[step]}
-      subtitle={SUBTITLES[step]}
+      subtitle={step === 'code' ? `We sent a 6-digit code to ${email}.` : SUBTITLES[step]}
       footer={footer}
     >
-        {error && (
-          <Banner
-            variant="critical"
-            title={error}
-            onDismiss={() => setError(null)}
-          />
-        )}
+      {error && <Banner title={error} onDismiss={() => setError(null)} />}
 
-        {step === 'email' && (
-          <Stack gap="normal">
-            {/* Email */}
-            <form onSubmit={handleSendCode}>
-              <Stack gap="normal">
-                <FormControl>
-                  <FormControl.Label>Email address</FormControl.Label>
-                  <TextInput
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    block
-                    autoFocus
-                    aria-label="Email address"
-                    contrast
-                  />
-                </FormControl>
-
-                <Button
-                  type="submit"
-                  variant="primary"
-                  block
-                  disabled={isLoading || !email.trim()}
-                >
-                  {isLoading ? <Spinner size="small" /> : 'Send verification code'}
-                </Button>
-              </Stack>
-            </form>
-
-            <OtherWaysIn methods={methods} returnTo={returnTo} />
-          </Stack>
-        )}
-
-        {step === 'code' && (
-          <form onSubmit={handleVerifyCode}>
-            <Stack gap="normal">
-              <Text as="p" size="medium" className="login-hint">
-                We sent a verification code to{' '}
-                <Text weight="semibold">{email}</Text>.
-              </Text>
-
-              <FormControl>
-                <FormControl.Label>Verification code</FormControl.Label>
-                <TextInput
-                  type="text"
-                  placeholder="XXXXXX"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  block
-                  autoFocus
-                  autoComplete="one-time-code"
-                  aria-label="Verification code"
-                  contrast
-                  className="login-code-input"
-                />
-              </FormControl>
-
-              <Button
-                type="submit"
-                variant="primary"
-                block
-                disabled={!code.trim()}
-              >
-                Verify
-              </Button>
-            </Stack>
+      {step === 'email' && (
+        <>
+          <form className="form-stack" noValidate onSubmit={handleSendCode}>
+            <Field label="Email address" error={emailError}>
+              <TextInput
+                type="email"
+                value={email}
+                autoComplete="email"
+                autoFocus
+                onChange={(e) => {
+                  setEmail(e.target.value)
+                  setEmailError(null)
+                }}
+              />
+            </Field>
+            <Button type="submit" variant="primary" block busy={isLoading}>
+              Send verification code
+            </Button>
           </form>
-        )}
+          <OtherWaysIn methods={methods} returnTo={returnTo} />
+        </>
+      )}
 
-        {step === 'details' && (
-          <SignUpDetailsForm
-            pending={signUpMutation.isPending}
-            onSubmit={(details) => signUpMutation.mutate(details)}
-            onInvalid={setError}
-          />
-        )}
+      {step === 'code' && (
+        <CodeStep
+          label="Verification code"
+          submitLabel="Verify"
+          onCode={(value) => {
+            setCode(value)
+            setError(null)
+            setStep('details')
+          }}
+        />
+      )}
+
+      {step === 'details' && <SignUpDetailsForm pending={signUpMutation.isPending} onSubmit={(details) => signUpMutation.mutate(details)} />}
     </AuthShell>
   )
 }
