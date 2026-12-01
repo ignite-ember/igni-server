@@ -135,7 +135,7 @@ describe('ServiceDetailPage', () => {
 
     renderAt('client-gateway')
 
-    expect(await screen.findByRole('heading', { name: 'Ships no extension' })).toBeInTheDocument()
+    expect(await screen.findByText('Ships no extension')).toBeInTheDocument()
     expect(screen.queryByText(/Has not uploaded its extension/)).not.toBeInTheDocument()
     expect(screen.queryByText(/uploads its extension when it starts/)).not.toBeInTheDocument()
   })
@@ -518,8 +518,8 @@ describe('ServiceDetailPage', () => {
 
     renderAt('client-gone')
 
-    expect(await screen.findByText('No such service')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Back to services' })).toHaveAttribute('href', '/services')
+    expect(await screen.findByRole('heading', { level: 1, name: 'No such extension' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Extensions' })).toHaveAttribute('href', '/services')
   })
 
   test('is not for anybody else', async () => {

@@ -84,3 +84,31 @@
     margin-bottom: var(--space-4);
   }
 }
+
+/* The page's own stacks, from when it was laid out with Primer's Stack. */
+.sd-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.sd-col--tight {
+  gap: 0;
+}
+
+.sd-col--loose {
+  gap: var(--space-8);
+}
+
+.sd-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.sd-strong {
+  font-weight: 600;
+  color: var(--fg);
+}
