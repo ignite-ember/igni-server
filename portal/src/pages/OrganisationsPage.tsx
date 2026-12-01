@@ -27,7 +27,7 @@ import { Menu, type MenuEntry } from '../ui/Menu'
 import { PageEmpty } from '../ui/PageEmpty'
 import { PageShell } from '../ui/PageShell'
 import { Card } from '../ui/Card'
-import { Panel } from '../ui/Panel'
+import { CardGrid } from '../ui/CardGrid'
 import { SearchTool } from '../ui/SearchTool'
 import { useToast } from '../ui/useToast'
 import { countOf } from '../utils/plural'
@@ -149,9 +149,9 @@ export function OrganisationsPage() {
       </Callout>
 
       {orgs.data && (
-        <Panel title="Organisations" count={countOf(orgs.data.length, 'organisation')} layout="grid">
+        <CardGrid label="Organisations">
           {orgs.data.filter((o) => !q || `${o.display_name} ${o.domains.join(' ')}`.toLowerCase().includes(q)).map(orgCard)}
-        </Panel>
+        </CardGrid>
       )}
 
       {pending?.kind === 'add' && (

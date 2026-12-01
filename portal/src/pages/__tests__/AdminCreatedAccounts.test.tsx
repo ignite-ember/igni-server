@@ -150,8 +150,8 @@ describe('The members list', () => {
     const nia = await screen.findByRole('listitem', { name: 'Nia' })
     const ada = screen.getByRole('listitem', { name: 'Ada' })
 
-    // A panel of its own, and the chip on the card.
-    expect(within(screen.getByRole('region', { name: 'Password not set' })).getByRole('listitem', { name: 'Nia' })).toBeInTheDocument()
+    // A tab of its own, and the chip on the card.
+    expect(screen.getByRole('button', { name: /^Password not set/ })).toHaveTextContent('1')
     expect(within(nia).getByText('Password not set')).toBeInTheDocument()
     // An ordinary active account carries no state chip at all.
     expect(within(ada).queryByText('Password not set')).not.toBeInTheDocument()

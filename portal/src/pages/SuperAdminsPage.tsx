@@ -23,8 +23,7 @@ import { TextInput } from '../ui/inputs'
 import { PageEmpty } from '../ui/PageEmpty'
 import { PageShell } from '../ui/PageShell'
 import { Card } from '../ui/Card'
-import { Panel } from '../ui/Panel'
-import { countOf } from '../utils/plural'
+import { CardGrid } from '../ui/CardGrid'
 import { useToast } from '../ui/useToast'
 
 function nameOf(admin: SuperAdmin): string {
@@ -129,9 +128,7 @@ export function SuperAdminsPage() {
       {admins.isError && <Banner title="Could not load super admins">{refusalOf(admins.error)}</Banner>}
 
       {list.length > 0 && (
-        <Panel title="People who manage this server" count={countOf(list.length, 'person', 'people')}>
-          {list.map(adminCard)}
-        </Panel>
+        <CardGrid label="People who manage this server">{list.map(adminCard)}</CardGrid>
       )}
       {admins.data && list.length === 0 && (
         <PageEmpty

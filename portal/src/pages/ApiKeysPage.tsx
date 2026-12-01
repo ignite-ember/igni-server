@@ -29,8 +29,7 @@ import { PageEmpty } from '../ui/PageEmpty'
 import { PageShell } from '../ui/PageShell'
 import { Card } from '../ui/Card'
 import { HeaderTabs } from '../ui/HeaderTabs'
-import { Panel } from '../ui/Panel'
-import { countOf } from '../utils/plural'
+import { CardGrid } from '../ui/CardGrid'
 import { useToast } from '../ui/useToast'
 
 const LIFETIMES: ApiKeyLifetime[] = [30, 90, 365]
@@ -236,9 +235,7 @@ export function ApiKeysPage() {
           hint="Create one for a script, a CI job or anything else that should act as you."
         />
       ) : (
-        <Panel title={whose === 'everyone' && showWhose ? 'Every key in this organisation' : 'Your keys'} count={countOf(list.length, 'key')} layout="grid">
-          {list.map(keyCard)}
-        </Panel>
+        <CardGrid label="API keys">{list.map(keyCard)}</CardGrid>
       )}
 
       {creating && (

@@ -6,7 +6,7 @@ export function Avatar({ name, size = 'md', square = false }: { name: string; si
   const classes = ['avatar', size === 'sm' && 'avatar--sm', square && 'avatar--square'].filter(Boolean).join(' ')
   return (
     <span className={classes} aria-hidden="true">
-      {initialsOf(name) || '?'}
+      {name.trim() ? initialsOf(name) || '?' : ''}
     </span>
   )
 }

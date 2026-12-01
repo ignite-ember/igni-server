@@ -8,6 +8,7 @@ import { describe, expect, test, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
 import { screen, within } from '@testing-library/react'
+import { Route, Routes, useLocation } from 'react-router-dom'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { TeamPage } from '../TeamPage'
@@ -75,6 +76,11 @@ const TEAM_MEMBERS = {
   total: 3,
 }
 
+function Where() {
+  const { search } = useLocation()
+  return <p data-testid="where">{search}</p>
+}
+
 describe('TeamPage', () => {
   test('renders members with role + status badges (admin view)', async () => {
     server.use(
@@ -87,29 +93,50 @@ describe('TeamPage', () => {
     expect(await screen.findByText('Bob')).toBeInTheDocument()
     expect(screen.getByText('bob@ember.sh')).toBeInTheDocument()
     expect(screen.getByText('pending@ember.sh')).toBeInTheDocument()
-    // The role is the panel a person sits in.
-    expect(screen.getByRole('heading', { name: 'Admins' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Members' })).toBeInTheDocument()
+    // The role is the tab a person is under.
+    expect(screen.getByRole('button', { name: /^Admins/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Members/ })).toBeInTheDocument()
     // Only an unusual state gets a chip: no green "Active" pill.
     expect(screen.queryByText(/^Active$/i)).not.toBeInTheDocument()
-    expect(screen.getByText(/^Invited$/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Invited/ })).toBeInTheDocument()
   })
 
-  test('people sit in panels by kind, as cards; usage is a request count on the card', async () => {
+  test('people are cards under header tabs by kind, with counts; the tab is kept in the URL', async () => {
     server.use(
       http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
       http.get('/v1/portal/team', () => HttpResponse.json(TEAM_MEMBERS)),
     )
 
-    renderWithProviders(<TeamPage />)
+    renderWithProviders(
+      <Routes>
+        <Route path="/team" element={<><TeamPage /><Where /></>} />
+      </Routes>,
+      { route: '/team' },
+    )
     await screen.findByText('Bob')
 
-    expect(within(screen.getByRole('region', { name: 'Admins' })).getByRole('listitem', { name: 'Me' })).toHaveTextContent('12 requests')
-    const bob = within(screen.getByRole('region', { name: 'Members' })).getByRole('listitem', { name: 'Bob' })
-    expect(bob).toHaveTextContent('Not active yet')
-    expect(bob).not.toHaveTextContent('requests')
-    expect(within(screen.getByRole('region', { name: 'Invited' })).getByRole('listitem', { name: 'pending@ember.sh' })).toBeInTheDocument()
+    const tabs = screen.getByRole('group', { name: 'Show' })
+    expect(within(tabs).getAllByRole('button').map((b) => b.textContent)).toEqual(['All3', 'Admins1', 'Members1', 'Invited1'])
+    expect(within(tabs).getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByRole('listitem')).toHaveLength(3)
+    expect(screen.getByRole('listitem', { name: 'Me' })).toHaveTextContent('12 requests')
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+
+    await userEvent.click(within(tabs).getByRole('button', { name: /^Invited/ }))
+    expect(screen.getAllByRole('listitem').map((c) => c.getAttribute('aria-label'))).toEqual(['pending@ember.sh'])
+    expect(screen.getByTestId('where')).toHaveTextContent('?tab=invited')
+  })
+
+  test('a tab named in the URL opens on that tab', async () => {
+    server.use(
+      http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
+      http.get('/v1/portal/team', () => HttpResponse.json(TEAM_MEMBERS)),
+    )
+    renderWithProviders(<TeamPage />, { route: '/team?tab=members' })
+    expect(await screen.findByRole('listitem', { name: 'Bob' })).toBeInTheDocument()
+    expect(screen.queryByRole('listitem', { name: 'Me' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Members/ })).toHaveAttribute('aria-pressed', 'true')
   })
 
   test('search narrows the cards by name or address', async () => {
@@ -266,7 +293,7 @@ describe('TeamPage', () => {
     expect(screen.queryByRole('button', { name: /^Actions for /i })).not.toBeInTheDocument()
   })
 
-  test('the subtitle counts active and invited people', async () => {
+  test('one h1, and the counts live on the tabs', async () => {
     server.use(
       http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
       http.get('/v1/portal/team', () => HttpResponse.json(TEAM_MEMBERS)),
@@ -274,7 +301,7 @@ describe('TeamPage', () => {
 
     renderWithProviders(<TeamPage />)
 
-    expect(await screen.findByText('2 active · 1 invited')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^Admins/ })).toHaveTextContent('1')
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
   })
 

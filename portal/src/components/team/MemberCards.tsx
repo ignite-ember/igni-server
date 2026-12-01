@@ -6,33 +6,15 @@ import { Card } from '../../ui/Card'
 import { Chip } from '../../ui/Chip'
 import { formatRelative } from '../../ui/dates'
 import { Icon } from '../../ui/Icon'
-import { Panel } from '../../ui/Panel'
+import { CardGrid } from '../../ui/CardGrid'
 import { countOf } from '../../utils/plural'
 import { MemberActions, type MemberActionHandlers } from './MemberActions'
+import { kindOf, type TeamTab } from './teamKinds'
 
 /** What an invited card offers. */
 export interface InviteHandlers {
   onResend: (member: TeamMember) => void
   onCancel: (member: TeamMember) => void
-}
-
-type Kind = 'admins' | 'members' | 'password' | 'invited' | 'deactivated'
-
-const PANELS: { kind: Kind; title: string }[] = [
-  { kind: 'admins', title: 'Admins' },
-  { kind: 'members', title: 'Members' },
-  { kind: 'password', title: 'Password not set' },
-  { kind: 'invited', title: 'Invited' },
-  { kind: 'deactivated', title: 'Deactivated' },
-]
-
-/** Which panel a person sits in: an unusual state wins over the role. */
-function kindOf(m: TeamMember): Kind {
-  if (m.status === 'invited') return 'invited'
-  if (m.status === 'deactivated') return 'deactivated'
-  // An account an admin made, still on its temporary password.
-  if (m.must_change_password) return 'password'
-  return m.role === 'admin' ? 'admins' : 'members'
 }
 
 function PersonCard({
@@ -83,31 +65,26 @@ function PersonCard({
   )
 }
 
-/** The team as cards, in a panel per kind; empty panels are left out. */
-export function MemberPanels({
+/** The selected tab's people as one grid of cards. */
+export function MemberCards({
   members,
+  tab,
   selfId,
   handlers,
   invites,
 }: {
   members: TeamMember[]
+  tab: TeamTab
   selfId: string | undefined
   handlers: MemberActionHandlers | null
   invites?: InviteHandlers | null
 }) {
+  const shown = tab === 'all' ? members : members.filter((m) => kindOf(m) === tab)
   return (
-    <>
-      {PANELS.map(({ kind, title }) => {
-        const people = members.filter((m) => kindOf(m) === kind)
-        if (people.length === 0) return null
-        return (
-          <Panel key={kind} title={title} count={countOf(people.length, 'person', 'people')}>
-            {people.map((m) => (
-              <PersonCard key={m.id} member={m} isSelf={m.id === selfId} handlers={handlers} invites={invites ?? null} />
-            ))}
-          </Panel>
-        )
-      })}
-    </>
+    <CardGrid label="People">
+      {shown.map((m) => (
+        <PersonCard key={m.id} member={m} isSelf={m.id === selfId} handlers={handlers} invites={invites ?? null} />
+      ))}
+    </CardGrid>
   )
 }

@@ -4,7 +4,8 @@ import { useQuery } from '@tanstack/react-query'
 import client from '../api/client'
 import { AddMemberForm } from '../components/team/AddMemberForm'
 import type { MemberActionHandlers } from '../components/team/MemberActions'
-import { MemberPanels } from '../components/team/MemberPanels'
+import { MemberCards } from '../components/team/MemberCards'
+import { TEAM_TABS, teamTabs } from '../components/team/teamKinds'
 import { RemoveMemberDialog } from '../components/team/RemoveMemberDialog'
 import { ResetPasswordDialog } from '../components/team/ResetPasswordDialog'
 import { RevokeSessionsDialog } from '../components/team/RevokeSessionsDialog'
@@ -21,7 +22,9 @@ import { Dialog } from '../ui/Dialog'
 import { Icon } from '../ui/Icon'
 import { PageEmpty } from '../ui/PageEmpty'
 import { PageLoading, PageShell } from '../ui/PageShell'
+import { HeaderTabs } from '../ui/HeaderTabs'
 import { SearchTool } from '../ui/SearchTool'
+import { useTabParam } from '../ui/useTabParam'
 import { useToast } from '../ui/useToast'
 import './TeamPage.css'
 
@@ -29,12 +32,6 @@ import './TeamPage.css'
 interface PendingConfirmation {
   action: 'remove' | 'revoke' | 'reset' | 'cancel-invite'
   member: TeamMember
-}
-
-function summary(members: TeamMember[]): string {
-  const active = members.filter((m) => m.status === 'active').length
-  const invited = members.filter((m) => m.status === 'invited').length
-  return [`${active} active`, invited ? `${invited} invited` : null].filter(Boolean).join(' · ')
 }
 
 export function TeamPage() {
@@ -58,6 +55,7 @@ export function TeamPage() {
   const [issued, setIssued] = useState<IssuedPassword | null>(null)
   const [unsent, setUnsent] = useState<InvitedMember | null>(null)
   const [query, setQuery] = useState('')
+  const [tab, setTab] = useTabParam(TEAM_TABS, 'all')
   // Success is a toast; a failure stays on the page until dismissed.
   const report = (variant: FeedbackVariant, message: string) => {
     if (variant === 'success') toast({ title: message })
@@ -91,7 +89,8 @@ export function TeamPage() {
   return (
     <PageShell
       title="Team"
-      subtitle={members.length > 0 ? summary(members) : 'Everyone in this organisation.'}
+      subtitle={members.length > 0 ? undefined : 'Everyone in this organisation.'}
+      tabs={members.length > 0 && <HeaderTabs label="Show" value={tab} onChange={setTab} tabs={teamTabs(members)} />}
       tools={members.length > 0 && <SearchTool value={query} onChange={setQuery} placeholder="Search people" />}
       actions={
         isAdmin && (
@@ -112,7 +111,8 @@ export function TeamPage() {
 
       {members.length > 0 && shown.length === 0 && <PageEmpty title="Nobody matches" hint="Try another name or address." />}
       {members.length > 0 ? (
-        <MemberPanels
+        <MemberCards
+          tab={tab}
           members={shown}
           selfId={currentUser?.user_id}
           handlers={isAdmin ? handlers : null}

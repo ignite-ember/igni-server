@@ -106,7 +106,7 @@ test.describe('TeamPage invite flow', () => {
     // New row appears in the member table (success banner also mentions the
     // email; scope to the row that has the "Invited" badge to disambiguate).
     await expect(page.getByText('newbie@x.com', { exact: true })).toBeVisible()
-    await expect(page.getByText(/^Invited$/i)).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Invited/ })).toBeVisible()
   })
 
   test('duplicate invite surfaces 409 detail in the feedback banner', async ({ page }) => {
