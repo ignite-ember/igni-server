@@ -275,6 +275,43 @@ rather than claiming a message was sent. That is the difference between
 "invites work without email" and "invites are silently broken without
 email".
 
+### Accounts an admin creates
+
+An invitation still needs the person to receive a sign-up code. Where
+they cannot, an org admin creates the account instead:
+`POST /v1/portal/team/accounts` with `email`, `full_name` and `role`, on
+one of the organisation's domains (the same rule as an invite). The
+answer carries a `temporary_password`, generated with `secrets` and
+returned in that response only; the server keeps its bcrypt hash and
+never logs it. A pending invitation for the address becomes the account.
+An address that already has an account is refused with `409`.
+`POST /v1/portal/team/{user_id}/reset-password` issues a member a new
+temporary password the same way and ends every session they hold, VM
+credentials and API keys included. Accounts that sign in through SSO or
+Google are refused there with `409`: igni keeps no password for them.
+
+Until the person chooses their own password the account holds
+`must_change_password`. Signing in still works and says so
+(`"password_change_required": true`), but every route except
+`POST /v1/change-password` answers:
+
+```
+403 {"detail": {"code": "password_change_required",
+                "message": "Choose a new password before you continue."}}
+```
+
+The check is in `Subjects.require_existing_user`, which every
+authenticated request passes, so it covers `/v1/cli/token`, chat and
+every portal route without each of them knowing.
+`tests/test_a_pending_password_change_opens_one_route.py` walks the live
+router to keep it that way. The change takes the current password and a
+new one that meets the password rules and is not the temporary one; it
+ends every earlier session (whoever else saw the temporary password
+loses theirs) and returns a fresh token. The portal does this on a
+"Choose your password" screen before anything else, then carries on to
+where the person was going — the desktop app's `/cli-auth` hand-off
+included, so the app signs in exactly as it always has.
+
 
 ## 5. Git providers
 
