@@ -47,7 +47,7 @@ export function OrgMenu({ isSuperAdmin }: { isSuperAdmin: boolean }) {
         <span className="sidebar-row-meta">{activeOrg ? (activeOrg.role === 'admin' ? 'Admin' : 'Member') : 'Not in one yet'}</span>
       </span>
       {/* Named by what it shows, then what it does (WCAG 2.5.3). */}
-      <span className="visually-hidden">Switch organization</span>
+      <span className="ui-visually-hidden">Switch organization</span>
       <Icon name="chevronUpDown" />
     </button>
   )

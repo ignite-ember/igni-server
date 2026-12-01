@@ -87,8 +87,8 @@ export function NewGroupPage() {
         <Field label="Description (only admins see this)">
           <TextInput value={description} onChange={(e) => setDescription(e.currentTarget.value)} placeholder="What is this group for?" />
         </Field>
-        <div className="field">
-          <span className="field-label">Start from</span>
+        <div className="ui-field">
+          <span className="ui-label">Start from</span>
           <RadioCards<Start>
             legend="Start from"
             value={start}

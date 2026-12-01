@@ -25,7 +25,7 @@ interface TableProps<T> {
 export function Table<T>({ columns, rows, rowKey, label, onRowClick, expanded }: TableProps<T>) {
   return (
     <div className="table-wrap">
-      <table className="table" aria-label={label}>
+      <table className="ui-table table" aria-label={label}>
         <colgroup>
           {columns.map((c) => (
             <col key={c.key} style={c.width ? { width: c.width } : undefined} />

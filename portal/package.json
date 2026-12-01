@@ -17,6 +17,7 @@
     "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
+    "@ignite-ember/ui-css": "^0.2.4",
     "@monaco-editor/react": "^4.7.0",
     "@primer/octicons-react": "^19.42.0",
     "@primer/react": "^39.0.0-rc.0aa873f54",

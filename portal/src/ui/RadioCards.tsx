@@ -22,7 +22,7 @@ export function RadioCards<V extends string>({ legend, value, options, onChange,
   const name = useId()
   return (
     <fieldset className="radio-cards" disabled={disabled}>
-      <legend className="visually-hidden">{legend}</legend>
+      <legend className="ui-visually-hidden">{legend}</legend>
       {options.map((option) => (
         <label key={option.value} className="radio-card">
           <input

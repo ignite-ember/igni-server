@@ -32,7 +32,7 @@ export function Button({
   children,
   ...rest
 }: ButtonProps) {
-  const lead = busy ? <span className="spinner" aria-hidden="true" /> : icon
+  const lead = busy ? <span className="ui-spinner" aria-hidden="true" /> : icon
   const classes = ['button', `button--${variant}`, `button--${size}`, block && 'button--block', className]
     .filter(Boolean)
     .join(' ')

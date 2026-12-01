@@ -48,13 +48,13 @@ const PX = /(?<![\w-])(\d+(?:\.\d+)?)px/g
  * documentation pages, and their ceilings went with them.
  */
 const CEILINGS: Record<string, number> = {
-  // The token sheet itself: it is where the hex values and the type,
-  // spacing and radius scales are defined (a copy of the igni app's).
-  'ui/theme.css': 101,
+  // The tokens ui-css lacks: the app's light theme and a few portal-only
+  // sizes. Everything else comes from @ignite-ember/ui-css.
+  'ui/theme.css': 49,
   // The kit's fixed component sizes, taken from the app: switch track
   // and knob, avatar and glyph squares, dialog padding, menu and card
   // widths, a few 1px hairlines and the scrim.
-  'ui/kit.css': 67,
+  'ui/kit.css': 49,
   'auth/CLIAuthPage.css': 42,
   'pages/GroupsPage.css': 17,
   // Component widths and fixed heights, kept deliberately: Primer

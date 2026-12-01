@@ -42,7 +42,7 @@ function NewKey({ created, onDismiss }: { created: CreatedApiKey; onDismiss: () 
           This is the only time the key is shown. Give it to the program that needs it; anyone holding it can act as you
           until it expires or you revoke it.
         </span>
-        <input className="visually-hidden" readOnly value={created.api_key} aria-label="Your new API key" />
+        <input className="ui-visually-hidden" readOnly value={created.api_key} aria-label="Your new API key" />
         <CodeBlock code={created.api_key} label="Copy key" />
       </div>
     </Banner>
@@ -118,7 +118,7 @@ function NewKeyDialog({
         </Select>
       </Field>
       {create.isError && (
-        <p className="field-error" role="alert">
+        <p className="ui-error" role="alert">
           {refusalOf(create.error)}
         </p>
       )}
@@ -192,7 +192,7 @@ export function ApiKeysPage() {
     { key: 'expires', header: 'Expires', width: '16%', render: (k) => <Expiry apiKey={k} /> },
     {
       key: 'actions',
-      header: <span className="visually-hidden">Actions</span>,
+      header: <span className="ui-visually-hidden">Actions</span>,
       width: '90px',
       actions: true,
       render: (k) => (

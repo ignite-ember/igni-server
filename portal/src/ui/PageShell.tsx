@@ -75,7 +75,7 @@ export function PageShell({ title, subtitle, actions, crumbs, serverScope, below
 export function PageLoading({ label = 'Loading…' }: { label?: string }) {
   return (
     <div className="page-loading" role="status">
-      <span className="spinner" aria-hidden="true" />
+      <span className="ui-spinner" aria-hidden="true" />
       {label}
     </div>
   )

@@ -103,7 +103,7 @@ export function GroupsPage() {
                 name={group.name}
                 description={group.description ?? undefined}
                 meta={toolsLine(group)}
-                side={group.default_model ? <span className="chip">{group.default_model}</span> : undefined}
+                side={group.default_model ? <span className="hero-chip">{group.default_model}</span> : undefined}
               />
             </div>
           ))}

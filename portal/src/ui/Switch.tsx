@@ -18,7 +18,7 @@ export function Switch({ checked, onChange, label, showLabel = false, disabled, 
       <button
         type="button"
         role="switch"
-        className="switch"
+        className="ui-switch"
         aria-checked={checked}
         aria-label={label}
         disabled={disabled}

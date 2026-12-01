@@ -83,7 +83,7 @@ export function Menu({ trigger, items, label, placement = 'end', block = false, 
     }
   }
 
-  const placementClass = placement === 'up' ? 'menu menu--up' : placement === 'start' ? 'menu menu--start' : 'menu'
+  const placementClass = placement === 'up' ? 'overflow-list menu menu--up' : placement === 'start' ? 'overflow-list menu menu--start' : 'overflow-list menu'
 
   return (
     <span ref={rootRef} className={block ? 'menu-anchor menu-anchor--block' : 'menu-anchor'}>
@@ -97,7 +97,7 @@ export function Menu({ trigger, items, label, placement = 'end', block = false, 
       {open && (
         <div ref={menuRef} id={id} role="menu" aria-label={label} className={placementClass} onKeyDown={onKeyDown}>
           {items.map((item, index) => {
-            if (item.kind === 'divider') return <div key={index} role="separator" className="menu-divider" />
+            if (item.kind === 'divider') return <div key={index} role="separator" className="overflow-sep" />
             if (item.kind === 'label') return <div key={index} className="menu-label">{item.label}</div>
             const radio = item.checked !== undefined
             const inner = (
@@ -114,7 +114,7 @@ export function Menu({ trigger, items, label, placement = 'end', block = false, 
                 {item.external && <Icon name="external" size={12} />}
               </>
             )
-            const className = item.danger ? 'menu-item menu-item--danger' : 'menu-item'
+            const className = item.danger ? 'overflow-item menu-item overflow-item-danger' : 'overflow-item menu-item'
             if (item.href) {
               return (
                 <a

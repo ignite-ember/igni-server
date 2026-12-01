@@ -71,13 +71,13 @@ export function ConfirmDialog({
         </Field>
       )}
       {requiredCheck !== undefined && (
-        <label className="check">
+        <label className="ui-check">
           <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
           <span>{requiredCheck}</span>
         </label>
       )}
       {error && (
-        <p className="field-error" role="alert">
+        <p className="ui-error" role="alert">
           {error}
         </p>
       )}

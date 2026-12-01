@@ -22,9 +22,9 @@ export function Field({ label, hint, error, labelAction, children, className }: 
   const describedBy = [props['aria-describedby'], hintId, errorId].filter(Boolean).join(' ') || undefined
 
   return (
-    <div className={['field', className].filter(Boolean).join(' ')}>
+    <div className={['ui-field', className].filter(Boolean).join(' ')}>
       <div className="field-label-row">
-        <label className="field-label" htmlFor={id}>
+        <label className="ui-label" htmlFor={id}>
           {label}
         </label>
         {labelAction && <span className="field-label-action">{labelAction}</span>}
@@ -35,12 +35,12 @@ export function Field({ label, hint, error, labelAction, children, className }: 
         'aria-invalid': error ? true : props['aria-invalid'],
       })}
       {hint && (
-        <p className="field-hint" id={hintId}>
+        <p className="ui-hint" id={hintId}>
           {hint}
         </p>
       )}
       {error && (
-        <p className="field-error" id={errorId} role="alert">
+        <p className="ui-error" id={errorId} role="alert">
           {error}
         </p>
       )}

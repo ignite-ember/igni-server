@@ -53,7 +53,7 @@ export function AccountMenu({ me, isLoading }: { me: UserMe | undefined; isLoadi
               <span className="sidebar-row-title">{isLoading ? '' : displayName}</span>
               {me?.full_name && me.email && <span className="sidebar-row-meta">{me.email}</span>}
             </span>
-            <span className="visually-hidden">Account menu</span>
+            <span className="ui-visually-hidden">Account menu</span>
             <Icon name="chevronUpDown" />
           </button>
         )}

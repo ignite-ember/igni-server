@@ -146,8 +146,8 @@ export function AddMemberForm({
           />
         </Field>
       </div>
-      <div className="field">
-        <span className="field-label">How they get in</span>
+      <div className="ui-field">
+        <span className="ui-label">How they get in</span>
         <RadioCards<Access>
           legend="How they get in"
           value={access}

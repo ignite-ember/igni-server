@@ -45,11 +45,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={show}>
       {children}
       {createPortal(
-        <div className="toasts" role="status" aria-live="polite">
+        <div className="ui-toasts" role="status" aria-live="polite">
           {toasts.map((t) => (
-            <div key={t.id} className={t.tone === 'danger' ? 'toast toast--danger' : 'toast'}>
+            <div key={t.id} className="ui-toast toast" data-tone={t.tone === 'danger' ? 'danger' : 'success'}>
               <Icon name={t.tone === 'danger' ? 'alert' : 'check'} />
-              <div className="toast-body">
+              <div className="ui-toast-body">
                 <strong>{t.title}</strong>
                 {t.body && <div className="muted small">{t.body}</div>}
               </div>

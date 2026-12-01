@@ -104,7 +104,7 @@ export function MembersTable({
   if (handlers) {
     columns.push({
       key: 'actions',
-      header: <span className="visually-hidden">Actions</span>,
+      header: <span className="ui-visually-hidden">Actions</span>,
       width: '48px',
       actions: true,
       render: (row) => <MemberActions member={row} isSelf={row.id === selfId} handlers={handlers} />,

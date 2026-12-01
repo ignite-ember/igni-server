@@ -15,7 +15,7 @@ export function SetupChecklist({ steps, extra }: { steps: SetupStep[]; extra?: R
           <span className="checklist-text">
             <Link to={step.to} className="checklist-title">
               {step.title}
-              <span className="visually-hidden">{step.done ? ' (done)' : ' (to do)'}</span>
+              <span className="ui-visually-hidden">{step.done ? ' (done)' : ' (to do)'}</span>
             </Link>
             <span className="checklist-hint">{step.hint}</span>
           </span>

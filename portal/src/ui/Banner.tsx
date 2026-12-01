@@ -15,9 +15,9 @@ interface BannerProps {
 
 export function Banner({ tone = 'error', title, children, action, onDismiss }: BannerProps) {
   return (
-    <div className={tone === 'error' ? 'banner' : 'banner banner--live'} role={tone === 'error' ? 'alert' : 'status'}>
+    <div className={tone === 'error' ? 'ui-banner banner' : 'ui-banner banner banner--live'} data-tone={tone === 'error' ? 'danger' : 'warning'} role={tone === 'error' ? 'alert' : 'status'}>
       <Icon name={tone === 'error' ? 'alert' : 'info'} />
-      <div className="banner-body">
+      <div className="ui-banner-body">
         {title && <strong className="banner-title">{title}</strong>}
         {children}
       </div>

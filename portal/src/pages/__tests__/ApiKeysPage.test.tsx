@@ -133,7 +133,7 @@ describe('ApiKeysPage', () => {
     server.use(http.get('/v1/portal/api-keys', () => HttpResponse.json({ keys: [{ ...NIGHTLY, expires_at: soon }] })))
     renderWithProviders(<ApiKeysPage />)
     const chip = await screen.findByText('in 3 days')
-    expect(chip.closest('.chip--attention')).not.toBeNull()
+    expect(chip.closest('.hero-chip--attention')).not.toBeNull()
   })
 
   test("an admin sees Mine by default and can show everyone's, with the owner", async () => {

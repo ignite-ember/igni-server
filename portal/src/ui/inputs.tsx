@@ -8,14 +8,14 @@ import { Icon } from './Icon'
 type InputProps = InputHTMLAttributes<HTMLInputElement> & { mono?: boolean }
 
 export const TextInput = forwardRef<HTMLInputElement, InputProps>(function TextInput({ mono, className, ...rest }, ref) {
-  return <input ref={ref} {...rest} className={['input', mono && 'input--mono', className].filter(Boolean).join(' ')} />
+  return <input ref={ref} {...rest} className={['panel-input', 'input', mono && 'input--mono', className].filter(Boolean).join(' ')} />
 })
 
 type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & { mono?: boolean }
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea({ mono, className, ...rest }, ref) {
   return (
-    <textarea ref={ref} {...rest} className={['textarea', mono && 'textarea--mono', className].filter(Boolean).join(' ')} />
+    <textarea ref={ref} {...rest} className={['ui-textarea', mono && 'textarea--mono', className].filter(Boolean).join(' ')} />
   )
 })
 
@@ -23,7 +23,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   { className, ...rest },
   ref,
 ) {
-  return <select ref={ref} {...rest} className={['select', className].filter(Boolean).join(' ')} />
+  return <select ref={ref} {...rest} className={['ui-select', className].filter(Boolean).join(' ')} />
 })
 
 /** A password field with a show/hide toggle. */
