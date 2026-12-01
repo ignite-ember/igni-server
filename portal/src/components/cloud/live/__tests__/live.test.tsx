@@ -1,0 +1,120 @@
+/** Cloud workspaces · Live: tiles, stable order, state classes, sample mode, polling while visible. */
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+
+import { renderWithProviders } from '../../../../test/render'
+import { server } from '../../../../test/server'
+import { LiveTab, SAMPLE_NOTE } from '../LiveTab'
+import { nextOrder, tileClass } from '../liveModel'
+import { sampleCloudLive } from '../sampleData'
+import type { CloudLive, LiveProducer } from '../types'
+
+const URL = '/v1/portal/orgs/org-1/cloud-live'
+
+function producer(id: string, name: string, kind: LiveProducer['kind'] = 'person', state: LiveProducer['state'] = 'asleep'): LiveProducer {
+  return { producer_id: id, kind, name, user_id: null, state, awake_since: null, profile: 'Standard', node_id: null, cpu_pct: null, memory_used_mib: null, memory_ceiling_mib: 4096 }
+}
+
+function snapshot(producers: LiveProducer[]): CloudLive {
+  return {
+    reported_at: new Date().toISOString(),
+    stale: false,
+    interval_s: 5,
+    summary: { awake: producers.filter((p) => p.state !== 'asleep').length, producers_total: producers.length, memory_used_mib: 0, memory_capacity_mib: null, awake_seconds_today: 0 },
+    producers,
+  }
+}
+
+const tileNames = () => within(screen.getByRole('group', { name: 'Workspaces' })).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' — ')[0])
+
+afterEach(() => {
+  vi.useRealTimers()
+  Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
+})
+
+describe('LiveTab', () => {
+  test('one tile per producer, people before apps, by name', async () => {
+    server.use(http.get(URL, () => HttpResponse.json(snapshot([producer('a', 'Zed', 'app'), producer('b', 'Bea'), producer('c', 'Al')]))))
+    renderWithProviders(<LiveTab orgId="org-1" />)
+    await screen.findByRole('group', { name: 'Workspaces' })
+    expect(tileNames()).toEqual(['Al', 'Bea', 'Zed'])
+    expect(screen.queryByText(SAMPLE_NOTE)).not.toBeInTheDocument()
+  })
+
+  test('a 404 shows the labelled sample data', async () => {
+    server.use(http.get(URL, () => new HttpResponse(null, { status: 404 })))
+    renderWithProviders(<LiveTab orgId="org-1" />)
+    expect(await screen.findByText(SAMPLE_NOTE)).toBeInTheDocument()
+    const tiles = within(screen.getByRole('group', { name: 'Workspaces' })).getAllByRole('button')
+    expect(tiles).toHaveLength(sampleCloudLive().producers.length)
+    expect(tiles.some((t) => t.getAttribute('aria-label')?.startsWith('Maria Lopez — working, awake 12 min'))).toBe(true)
+  })
+
+  test('each state maps to its class and the tile carries it', async () => {
+    expect(tileClass('working')).toBe('live-tile live-tile--working')
+    expect(tileClass('asleep')).toBe('live-tile live-tile--asleep')
+    server.use(http.get(URL, () => HttpResponse.json(snapshot([producer('a', 'Ann', 'person', 'working'), producer('b', 'Bot', 'app', 'waking')]))))
+    renderWithProviders(<LiveTab orgId="org-1" />)
+    await screen.findByRole('group', { name: 'Workspaces' })
+    const [ann, bot] = within(screen.getByRole('group', { name: 'Workspaces' })).getAllByRole('button')
+    expect(ann).toHaveClass('live-tile--working', 'live-tile--person')
+    expect(bot).toHaveClass('live-tile--waking', 'live-tile--app')
+  })
+})
+
+describe('stable order', () => {
+  test('updates never re-sort; new producers join at the end', () => {
+    const first = nextOrder([], [producer('b', 'Bea'), producer('a', 'Al')])
+    expect(first).toEqual(['a', 'b'])
+    const next = nextOrder(first, [producer('b', 'Aaron', 'person', 'working'), producer('a', 'Al'), producer('c', 'Aa')])
+    expect(next).toEqual(['a', 'b', 'c'])
+    expect(nextOrder(next, [producer('c', 'Aa'), producer('a', 'Al')])).toEqual(['a', 'c'])
+  })
+
+  test('the rendered grid keeps its order across a poll', async () => {
+    let n = 0
+    server.use(
+      http.get(URL, () => {
+        n += 1
+        return HttpResponse.json(snapshot(n === 1 ? [producer('a', 'Al'), producer('b', 'Bea')] : [producer('b', 'Aaron', 'person', 'working'), producer('a', 'Al')]))
+      }),
+    )
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    renderWithProviders(<LiveTab orgId="org-1" />)
+    await screen.findByRole('group', { name: 'Workspaces' })
+    expect(tileNames()).toEqual(['Al', 'Bea'])
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5100)
+    })
+    await waitFor(() => expect(tileNames()).toEqual(['Al', 'Aaron']))
+  })
+})
+
+describe('polling', () => {
+  test('polls every 5 s while visible and pauses while hidden', async () => {
+    let calls = 0
+    server.use(
+      http.get(URL, () => {
+        calls += 1
+        return HttpResponse.json(snapshot([producer('a', 'Al')]))
+      }),
+    )
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    renderWithProviders(<LiveTab orgId="org-1" />)
+    await screen.findByRole('group', { name: 'Workspaces' })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5100)
+    })
+    await waitFor(() => expect(calls).toBe(2))
+    act(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    const before = calls
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(16000)
+    })
+    expect(calls).toBe(before)
+  })
+})

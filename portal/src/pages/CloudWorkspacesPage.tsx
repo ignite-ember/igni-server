@@ -1,6 +1,6 @@
 /**
- * Cloud workspaces: one page, three tabs. Profiles (an admin's) set each
- * workspace's size; Commands run something on them; Background access is
+ * Cloud workspaces: one page, four tabs. Profiles (an admin's) set each
+ * workspace's size; Live (an admin's) shows who is awake right now; Commands run something on them; Background access is
  * what lets them work while nobody is signed in. A member sees the last two,
  * for their own workspace.
  */
@@ -9,6 +9,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 
 import client from '../api/client'
+import { LiveTab } from '../components/cloud/live/LiveTab'
 import { useMe } from '../hooks/useMe'
 import type { VmCredential, VmProfilesOverview } from '../types'
 import { HeaderTabs, type HeaderTab } from '../ui/HeaderTabs'
@@ -18,7 +19,7 @@ import { VmCommandsPage } from './VmCommandsPage'
 import { VmCredentialsPage } from './VmCredentialsPage'
 import { VmProfilesPage } from './VmProfilesPage'
 
-const CLOUD_TABS = ['profiles', 'commands', 'access'] as const
+const CLOUD_TABS = ['profiles', 'live', 'commands', 'access'] as const
 type CloudTab = (typeof CLOUD_TABS)[number]
 
 export function CloudWorkspacesPage() {
@@ -40,6 +41,7 @@ export function CloudWorkspacesPage() {
 
   const items: HeaderTab<CloudTab>[] = [
     ...(isAdmin ? [{ value: 'profiles' as const, label: 'Profiles', count: profiles.data?.profiles.length }] : []),
+    ...(isAdmin ? [{ value: 'live' as const, label: 'Live' }] : []),
     { value: 'commands', label: 'Commands' },
     { value: 'access', label: 'Background access', count: access.data?.length },
   ]
@@ -56,6 +58,7 @@ export function CloudWorkspacesPage() {
     )
   }
   if (tab === 'profiles') return <VmProfilesPage frame={frame} />
+  if (tab === 'live') return <LiveTab frame={frame} orgId={orgId} />
   if (tab === 'access') return <VmCredentialsPage frame={frame} />
   return <VmCommandsPage frame={frame} />
 }
