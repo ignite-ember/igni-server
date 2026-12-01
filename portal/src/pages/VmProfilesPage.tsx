@@ -60,6 +60,7 @@ function ProfileCard({ profile, data, onEdit, onDelete }: { profile: VmProfile; 
   const packages = packageCount(profile)
   return (
     <Card
+      variant="catalog"
       name={profile.name}
       tile={<Icon name="box" />}
       description={sizeLine(profile)}

@@ -32,6 +32,7 @@ export function ConnectionCard({
   const editable = node.source === 'pinned'
   return (
     <Card
+      variant="catalog"
       name={node.id}
       to={connectionPath(node.id)}
       tile={<Icon name="plug" />}
