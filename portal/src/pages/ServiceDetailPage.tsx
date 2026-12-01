@@ -125,7 +125,7 @@ function Facts({ label, rows }: { label: string; rows: [string, ReactNode][] }) 
 }
 
 function NotStated() {
-  return <span className="settings-section-caption">Not stated</span>
+  return <span className="muted">Not stated</span>
 }
 
 function WhatItIs({ extension, manifest }: { extension: ServiceExtensionDetail; manifest: ExtensionManifest }) {
