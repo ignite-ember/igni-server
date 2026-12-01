@@ -114,3 +114,12 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* The app's category hues for feed badges (paint values). */
+:root {
+  --notify-hue-notice: #a5a49e;
+  --notify-hue-done: #7fb48a;
+  --notify-hue-people: #b39bd9;
+  --notify-hue-connection: #cf9f5a;
+  --notify-hue-background: #8ba7d8;
+}

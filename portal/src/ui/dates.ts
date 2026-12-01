@@ -38,3 +38,13 @@ export function formatRelative(value: string | null | undefined, now: number = D
   if (days < 30) return future ? `in ${days} days` : `${days} days ago`
   return formatDay(value)
 }
+
+/** "Today", "Yesterday", or the day. */
+export function dayLabel(iso: string, now: Date = new Date()): string {
+  const d = new Date(iso)
+  const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const days = Math.round((start(now) - start(d)) / 86_400_000)
+  if (days === 0) return 'Today'
+  if (days === 1) return 'Yesterday'
+  return formatDay(iso)
+}

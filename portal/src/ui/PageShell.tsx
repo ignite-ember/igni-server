@@ -14,6 +14,10 @@ interface PageShellProps {
   subtitle?: ReactNode
   /** At most one primary action, top right. */
   actions?: ReactNode
+  /** Segmented tabs beside the title (HeaderTabs). */
+  tabs?: ReactNode
+  /** Icon tools before the action: search, sort, refresh. */
+  tools?: ReactNode
   crumbs?: Crumb[]
   /** "Server settings · apply to every organisation" on SERVER pages. */
   serverScope?: boolean
@@ -30,7 +34,7 @@ export function ScopeStrip() {
   return <p className="scope-strip">Server settings · apply to every organisation</p>
 }
 
-export function PageShell({ title, subtitle, actions, crumbs, serverScope, below, narrow, children, testId, onEscape }: PageShellProps) {
+export function PageShell({ title, subtitle, actions, tabs, tools, crumbs, serverScope, below, narrow, children, testId, onEscape }: PageShellProps) {
   useEffect(() => {
     if (!onEscape) return
     const onKey = (e: KeyboardEvent) => {
@@ -61,12 +65,18 @@ export function PageShell({ title, subtitle, actions, crumbs, serverScope, below
         <div className="page-head-inner">
           {serverScope && <ScopeStrip />}
           <div className="page-title-row">
-            <div className="page-title-text">
+            <div className="page-title-group">
               <h1 className="page-title">{title}</h1>
-              {subtitle && <p className="page-subtitle">{subtitle}</p>}
+              {tabs}
             </div>
-            {actions && <div className="page-actions">{actions}</div>}
+            {(tools || actions) && (
+              <div className="page-actions">
+                {tools}
+                {actions}
+              </div>
+            )}
           </div>
+          {subtitle && <p className="page-subtitle">{subtitle}</p>}
           {below && <div style={{ marginTop: 'var(--space-6)' }}>{below}</div>}
         </div>
       </header>
