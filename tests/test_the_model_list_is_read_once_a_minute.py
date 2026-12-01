@@ -23,8 +23,10 @@ class _Pool:
     def __init__(self, *answers: dict[str, Wire] | Exception) -> None:
         self._answers = list(answers)
         self.reads = 0
+        self.orgs: list[str | None] = []
 
-    async def models_by_wire(self) -> dict[str, Wire]:
+    async def models_by_wire(self, *, org_id: str | None) -> dict[str, Wire]:
+        self.orgs.append(org_id)
         answer = self._answers[min(self.reads, len(self._answers) - 1)]
         self.reads += 1
         if isinstance(answer, Exception):
@@ -41,12 +43,12 @@ _LATER = {'m-c': Wire.OPENAI}
 
 
 async def test_each_model_is_listed_once_in_the_order_first_named():
-    assert await _catalog(_Pool(_TWO)).models() == [ChatModelEntry(id='m-a'), ChatModelEntry(id='m-b')]
+    assert await _catalog(_Pool(_TWO)).models(org_id='org-1') == [ChatModelEntry(id='m-a'), ChatModelEntry(id='m-b')]
 
 
 async def test_each_model_says_which_api_serves_it():
     pool = _Pool({'gpt': Wire.OPENAI, 'claude': Wire.ANTHROPIC})
-    assert await _catalog(pool).models() == [
+    assert await _catalog(pool).models(org_id='org-1') == [
         ChatModelEntry(id='gpt', api=Wire.OPENAI),
         ChatModelEntry(id='claude', api=Wire.ANTHROPIC),
     ]
@@ -56,8 +58,8 @@ async def test_a_second_call_within_the_ttl_does_not_reach_the_pool():
     pool = _Pool(_TWO, _LATER)
     catalog = _catalog(pool)
 
-    await catalog.models()
-    again = await catalog.models()
+    await catalog.models(org_id='org-1')
+    again = await catalog.models(org_id='org-1')
 
     assert pool.reads == 1
     assert [m.id for m in again] == ['m-a', 'm-b']
@@ -67,21 +69,21 @@ async def test_after_the_ttl_the_pool_is_read_again():
     pool = _Pool(_TWO, _LATER)
     catalog = _catalog(pool, ttl=0.05)
 
-    await catalog.models()
+    await catalog.models(org_id='org-1')
     await asyncio.sleep(0.1)
 
-    assert [m.id for m in await catalog.models()] == ['m-c']
+    assert [m.id for m in await catalog.models(org_id='org-1')] == ['m-c']
     assert pool.reads == 2
 
 
 async def test_clear_forgets_the_listing():
     pool = _Pool(_TWO, _LATER)
     catalog = _catalog(pool)
-    await catalog.models()
+    await catalog.models(org_id='org-1')
 
     catalog.clear()
 
-    assert [m.id for m in await catalog.models()] == ['m-c']
+    assert [m.id for m in await catalog.models(org_id='org-1')] == ['m-c']
 
 
 async def test_a_failed_read_is_not_cached():
@@ -89,17 +91,17 @@ async def test_a_failed_read_is_not_cached():
     catalog = _catalog(pool)
 
     with pytest.raises(ConnectionError):
-        await catalog.models()
+        await catalog.models(org_id='org-1')
 
-    assert [m.id for m in await catalog.models()] == ['m-a', 'm-b']
+    assert [m.id for m in await catalog.models(org_id='org-1')] == ['m-a', 'm-b']
 
 
 async def test_a_caller_that_changes_its_list_does_not_change_the_cache():
     catalog = _catalog(_Pool(_TWO))
 
-    (await catalog.models()).clear()
+    (await catalog.models(org_id='org-1')).clear()
 
-    assert len(await catalog.models()) == 2
+    assert len(await catalog.models(org_id='org-1')) == 2
 
 
 async def test_no_node_at_all_is_an_empty_list_and_not_cached():
@@ -110,5 +112,27 @@ async def test_no_node_at_all_is_an_empty_list_and_not_cached():
     pool = _Pool(BackendConfigError('No inference backends are available.'), _TWO)
     catalog = _catalog(pool)
 
-    assert await catalog.models() == []
-    assert [m.id for m in await catalog.models()] == ['m-a', 'm-b'], 'the first node back is listed at once'
+    assert await catalog.models(org_id='org-1') == []
+    assert [m.id for m in await catalog.models(org_id='org-1')] == [
+        'm-a',
+        'm-b',
+    ], 'the first node back is listed at once'
+
+
+async def test_the_pool_is_asked_for_the_organisation_listed_for():
+    pool = _Pool(_TWO)
+
+    await _catalog(pool).models(org_id='org-7')
+
+    assert pool.orgs == ['org-7']
+
+
+async def test_no_organisation_is_cached_apart_from_every_organisation():
+    pool = _Pool(_TWO, _LATER)
+    catalog = _catalog(pool)
+
+    await catalog.models(org_id='org-1')
+    alone = await catalog.models(org_id=None)
+
+    assert [m.id for m in alone] == ['m-c']
+    assert pool.orgs == ['org-1', None]

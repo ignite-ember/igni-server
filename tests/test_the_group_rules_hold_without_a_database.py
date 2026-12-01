@@ -139,9 +139,11 @@ class _Pool:
     def __init__(self, served: list[str]) -> None:
         self._served = served
         self.asked = 0
+        self.orgs: list[str] = []
 
-    async def list_available_models(self) -> list[tuple[str, str]]:
+    async def list_available_models(self, *, org_id: str) -> list[tuple[str, str]]:
         self.asked += 1
+        self.orgs.append(org_id)
         return [(model, 'http://gpu-01:8000/v1') for model in self._served]
 
 
@@ -157,22 +159,23 @@ class TestAModelNothingServes:
     async def test_a_served_model_passes_and_an_unserved_one_names_what_is(self):
         served = ServedModels(pools=_Pools(_Pool(['zeta', 'alpha'])))  # type: ignore[arg-type]
 
-        await served.refuse_unserved('alpha')
+        await served.refuse_unserved('alpha', org_id='org-1')
+        assert served._pools.get_pool().orgs == ['org-1'], 'the pool is asked for the organisation saving it'
         with pytest.raises(ModelNotServed) as refused:
-            await served.refuse_unserved('legal-reviewr')
+            await served.refuse_unserved('legal-reviewr', org_id='org-1')
         assert str(refused.value) == "No inference node serves 'legal-reviewr'. Available: alpha, zeta."
 
     async def test_no_model_asks_the_pool_nothing(self):
         pool = _Pool([])
 
         for model in (None, ''):
-            await ServedModels(pools=_Pools(pool)).refuse_unserved(model)  # type: ignore[arg-type]
+            await ServedModels(pools=_Pools(pool)).refuse_unserved(model, org_id='org-1')  # type: ignore[arg-type]
 
         assert pool.asked == 0
 
     async def test_an_empty_pool_says_none(self):
         with pytest.raises(ModelNotServed) as refused:
-            await ServedModels(pools=_Pools(_Pool([]))).refuse_unserved('m')  # type: ignore[arg-type]
+            await ServedModels(pools=_Pools(_Pool([]))).refuse_unserved('m', org_id='org-1')  # type: ignore[arg-type]
 
         assert str(refused.value).endswith('Available: none.')
 
@@ -181,18 +184,18 @@ class TestAModelNothingServes:
         served = ServedModels(pools=_Pools(_Pool(['legal-reviewer'])))  # type: ignore[arg-type]
 
         with pytest.raises(ModelNotServed):
-            await served.refuse_unserved('http://gpu-01:8000/v1')
+            await served.refuse_unserved('http://gpu-01:8000/v1', org_id='org-1')
 
     @pytest.mark.parametrize('failure', [ConnectionError('redis is down'), RuntimeError('unreadable'), KeyError('x')])
     async def test_a_pool_that_cannot_be_read_skips_the_check_and_says_so(self, failure, caplog):
         """Group administration must not need the GPUs up, however the pool fails."""
 
         class _Broken:
-            async def list_available_models(self) -> list[tuple[str, str]]:
+            async def list_available_models(self, *, org_id: str) -> list[tuple[str, str]]:
                 raise failure
 
         with caplog.at_level('WARNING', logger='app.services.portal.served_models'):
-            await ServedModels(pools=_Pools(_Broken())).refuse_unserved('legal-reviewer')  # type: ignore[arg-type]
+            await ServedModels(pools=_Pools(_Broken())).refuse_unserved('legal-reviewer', org_id='org-1')  # type: ignore[arg-type]
 
         assert "Could not check model 'legal-reviewer' against the pool" in caplog.text
 
@@ -201,7 +204,7 @@ class TestAModelNothingServes:
             def get_pool(self) -> _Pool:
                 raise RuntimeError('no chat pool is configured')
 
-        await ServedModels(pools=_NoPool()).refuse_unserved('legal-reviewer')  # type: ignore[arg-type]
+        await ServedModels(pools=_NoPool()).refuse_unserved('legal-reviewer', org_id='org-1')  # type: ignore[arg-type]
 
 
 class TestWhatThePortalIsTold:

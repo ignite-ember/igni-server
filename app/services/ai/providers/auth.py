@@ -59,6 +59,16 @@ class AuthMethod(StrEnum):
         """Signed with credentials the server obtains and renews, rather than static ones or nothing."""
         return self not in (AuthMethod.NONE, AuthMethod.API_KEY, AuthMethod.ACCESS_KEYS)
 
+    @property
+    def uses_server_identity(self) -> bool:
+        """Signs with the identity the server runs as, so whoever adds it spends the install's cloud access."""
+        return self in (
+            AuthMethod.AMBIENT,
+            AuthMethod.MANAGED_IDENTITY,
+            AuthMethod.IMPERSONATE,
+            AuthMethod.ASSUME_ROLE,
+        )
+
 
 #: How a sentence names each method.
 _LABELS: Mapping[AuthMethod, str] = MappingProxyType(

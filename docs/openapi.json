@@ -1135,6 +1135,10 @@
             ],
             "title": "Secret"
           },
+          "server_identity": {
+            "title": "Server Identity",
+            "type": "boolean"
+          },
           "settings": {
             "items": {
               "type": "string"
@@ -1147,7 +1151,8 @@
           "method",
           "settings",
           "optional",
-          "secret"
+          "secret",
+          "server_identity"
         ],
         "title": "AuthMethodView",
         "type": "object"
@@ -2570,6 +2575,15 @@
         },
         "title": "CompletionUsage",
         "type": "object"
+      },
+      "ConnectionScope": {
+        "description": "A connection's scope; an organisation's own is preferred over a shared one serving the same model.",
+        "enum": [
+          "shared",
+          "organization"
+        ],
+        "title": "ConnectionScope",
+        "type": "string"
       },
       "CopyGroupRequest": {
         "description": "Copy a group: its entries, extensions and settings, under a new name, with nobody in it.",
@@ -7526,6 +7540,17 @@
             "title": "Multimodal",
             "type": "boolean"
           },
+          "owner_org_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Org Id"
+          },
           "registered_at": {
             "anyOf": [
               {
@@ -7536,6 +7561,10 @@
               }
             ],
             "title": "Registered At"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ConnectionScope",
+            "default": "shared"
           },
           "source": {
             "title": "Source",
@@ -9428,6 +9457,18 @@
             "title": "Node Id",
             "type": "string"
           },
+          "org_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With scope organization: the owning organisation. A super admin may name any; absent is the caller's",
+            "title": "Org Id"
+          },
           "project": {
             "anyOf": [
               {
@@ -9451,6 +9492,17 @@
             ],
             "description": "Vertex AI or Bedrock: where the model runs, e.g. europe-west4, eu-central-1",
             "title": "Region"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionScope"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "shared (every organisation's; a super admin's only) or organization (one organisation's own). Absent: shared for a super admin, the admin's own organisation otherwise"
           }
         },
         "required": [
@@ -9667,6 +9719,17 @@
             "title": "Node Id",
             "type": "string"
           },
+          "owner_org_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Org Id"
+          },
           "project": {
             "anyOf": [
               {
@@ -9688,6 +9751,9 @@
               }
             ],
             "title": "Region"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ConnectionScope"
           }
         },
         "required": [
@@ -9704,7 +9770,9 @@
           "model_ids",
           "auth",
           "auth_settings",
-          "has_credential"
+          "has_credential",
+          "scope",
+          "owner_org_id"
         ],
         "title": "PinnedNodeView",
         "type": "object"
@@ -16816,7 +16884,7 @@
     },
     "/v1/chat/models": {
       "get": {
-        "description": "List the model identifiers this deployment serves. Not per-org: there is no per-org override.",
+        "description": "List the model identifiers the caller's organisation may use: its own connections and the shared ones.",
         "operationId": "list_chat_models_v1_chat_models_get",
         "responses": {
           "200": {
@@ -22077,7 +22145,7 @@
     },
     "/v1/portal/inference": {
       "get": {
-        "description": "Live inference node statistics and health.",
+        "description": "Live statistics and health of the connections the caller sees: an organisation admin the shared ones and its organisation's own, a super admin every one.",
         "operationId": "get_inference_status_v1_portal_inference_get",
         "responses": {
           "200": {
@@ -22135,7 +22203,7 @@
     },
     "/v1/portal/inference/models": {
       "get": {
-        "description": "Model ids the inference nodes serve, for choosing a group default.",
+        "description": "Model ids the organisation's own connections and the shared ones serve, for choosing a group default.",
         "operationId": "list_models_v1_portal_inference_models_get",
         "responses": {
           "200": {
@@ -22162,7 +22230,7 @@
     },
     "/v1/portal/inference/nodes": {
       "post": {
-        "description": "Add a GPU node by hand. It is routed to immediately and never expires.",
+        "description": "Add a model connection: a GPU node or a cloud model service. It is routed to immediately and never expires. A super admin's is shared unless scope is organization; an organisation admin's is its organisation's own, and may not sign as the server or point at it.",
         "operationId": "add_node_v1_portal_inference_nodes_post",
         "requestBody": {
           "content": {
@@ -22256,7 +22324,7 @@
     },
     "/v1/portal/inference/nodes/{node_id}": {
       "delete": {
-        "description": "Remove a node added here. Idempotent.",
+        "description": "Remove a connection added here. Idempotent for a super admin. An organisation admin removes only its own: a shared one is 403, and another organisation's — or one that is gone — 404.",
         "operationId": "remove_node_v1_portal_inference_nodes__node_id__delete",
         "parameters": [
           {
@@ -22295,7 +22363,7 @@
         ]
       },
       "get": {
-        "description": "One node added here, for the edit form. 404 for a node this deployment did not add.",
+        "description": "One connection added here, for the edit form. 404 for a node this deployment did not add, and for another organisation's connection.",
         "operationId": "get_node_v1_portal_inference_nodes__node_id__get",
         "parameters": [
           {
@@ -22341,7 +22409,7 @@
         ]
       },
       "patch": {
-        "description": "Change a node added here. Omitting api_key leaves the stored one alone.",
+        "description": "Change a connection added here. Omitting api_key leaves the stored one alone. An organisation admin changes only its own; a shared one is 403, and another organisation's 404.",
         "operationId": "edit_node_v1_portal_inference_nodes__node_id__patch",
         "parameters": [
           {
@@ -22399,7 +22467,7 @@
     },
     "/v1/portal/inference/nodes/{node_id}/drain": {
       "delete": {
-        "description": "Let this node serve again. Idempotent.",
+        "description": "Let this node serve again. Idempotent for a super admin; an organisation admin resumes only its own connections.",
         "operationId": "resume_node_v1_portal_inference_nodes__node_id__drain_delete",
         "parameters": [
           {
@@ -22438,7 +22506,7 @@
         ]
       },
       "post": {
-        "description": "Stop routing new requests to this node. Works for any node, however it got here — registered, added from the portal, or named in the static config. In-flight requests finish on it. The decision has no expiry and survives the node re-registering or restarting; only Resume clears it.",
+        "description": "Stop routing new requests to this node. Works for any node, however it got here — registered, added from the portal, or named in the static config. In-flight requests finish on it. The decision has no expiry and survives the node re-registering or restarting; only Resume clears it. An organisation admin drains only its own connections.",
         "operationId": "drain_node_v1_portal_inference_nodes__node_id__drain_post",
         "parameters": [
           {

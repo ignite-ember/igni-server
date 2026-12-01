@@ -222,6 +222,16 @@ CHAT_QUEUE_WAIT = Histogram(
     registry=REGISTRY,
 )
 
+# Which connections serve the model requests: shared, or an organisation's
+# own. Two values, so an organisation's own capacity running dry shows as
+# its traffic moving to the shared connections.
+CHAT_LEASES = Counter(
+    'igni_chat_leases_total',
+    'Model requests given a slot on a connection, by the connection\'s scope (shared or organization).',
+    ['scope'],
+    registry=REGISTRY,
+)
+
 # Pairs with `igni_audit_write_failures_total`: on its own a failure count
 # says nothing about whether the trail is being written at all, and "zero
 # failures" reads identically on a healthy deployment and on one where the
@@ -277,6 +287,10 @@ OBSERVATIONAL = {
     'igni_chat_queue_wait_seconds': (
         'Waits of minutes are expected for agent runs on a saturated deployment; the threshold is '
         "the operator's, against their own nodes."
+    ),
+    'igni_chat_leases_total': (
+        'Which scope serves the traffic is a mix the organisations choose; a shift to the shared '
+        'connections is a reading for the operator, not a fault.'
     ),
     'igni_audit_events_written_total': (
         'The denominator for the failure counter. Alerting on it would mean alerting on a quiet afternoon.'

@@ -17,13 +17,16 @@ import { isCloud, KINDS } from './kinds'
 export function ConnectionCard({
   node,
   canManage,
+  scopeLabel,
   testing,
   onTest,
   onRemove,
 }: {
   node: NodeStatus
-  /** A super admin: connections serve every organisation (SER-32). */
+  /** May test, edit and remove it: a super admin any, an organisation admin its own organisation's. */
   canManage: boolean
+  /** Whose it is, as a chip: "Shared", "This organisation", or the owning organisation's name. */
+  scopeLabel?: string
   testing: boolean
   onTest: () => void
   onRemove: () => void
@@ -43,6 +46,7 @@ export function ConnectionCard({
           {node.drain && <Chip tone="faint">Not serving</Chip>}
           {node.metrics?.waiting ? <Chip tone="attention">{node.metrics.waiting} queued</Chip> : null}
           <Chip>{isCloud(node.kind) ? KINDS[node.kind].label : 'Own server'}</Chip>
+          {scopeLabel && <Chip tone="faint">{scopeLabel}</Chip>}
         </>
       }
       meta={[

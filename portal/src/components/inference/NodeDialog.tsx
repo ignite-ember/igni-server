@@ -24,8 +24,11 @@ import { draftProblem, EMPTY_DRAFT, type NodeDraft, pinnedNodeOf } from './nodeD
  * an own server can be added, and if it cannot load the dialog says so
  * rather than quietly offering less. Add is never greyed out: pressing it
  * says what is missing.
+ *
+ * For an organisation's own connection the methods that sign as the server
+ * itself are not offered: the organisation brings its own key or credential.
  */
-export function NodeDialog({ onClose }: { onClose: () => void }) {
+export function NodeDialog({ onClose, forOrganisation = false }: { onClose: () => void; forOrganisation?: boolean }) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const table = useAuthMethods()
@@ -34,7 +37,8 @@ export function NodeDialog({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const [tried, setTried] = useState(false)
   const edit = (change: Partial<NodeDraft>) => setDraft((current) => ({ ...current, ...change }))
-  const methods = methodsOf(table.data, draft.kind)
+  const offered = (kind: BackendKind) => methodsOf(table.data, kind).filter((m) => !(forOrganisation && m.server_identity))
+  const methods = offered(draft.kind)
   const method = methods.find((m) => m.method === draft.auth.method)
 
   const kinds: BackendKind[] = table.data?.map((row) => row.kind) ?? ['openai']
@@ -44,7 +48,7 @@ export function NodeDialog({ onClose }: { onClose: () => void }) {
     const kind = kinds.find((k) => k === value)
     if (!kind) return
     // A new provider starts from its own default method, keeping only the name.
-    setDraft({ ...EMPTY_DRAFT, kind, nodeId: draft.nodeId, auth: defaultAuth(methodsOf(table.data, kind)) })
+    setDraft({ ...EMPTY_DRAFT, kind, nodeId: draft.nodeId, auth: defaultAuth(offered(kind)) })
     setProbe(null)
   }
 
@@ -53,7 +57,12 @@ export function NodeDialog({ onClose }: { onClose: () => void }) {
     onMutate: () => setError(null),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: INFERENCE_STATUS_KEY })
-      toast({ title: `${draft.nodeId} added`, body: 'igni starts sending requests to it once it answers.' })
+      toast({
+        title: `${draft.nodeId} added`,
+        body: forOrganisation
+          ? 'Your organisation’s requests go to it first once it answers.'
+          : 'igni starts sending requests to it once it answers.',
+      })
       onClose()
     },
     onError: (err) => setError(refusalOf(err, 'Could not add the connection.')),
@@ -61,7 +70,7 @@ export function NodeDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog
-      title="Add a model connection"
+      title={forOrganisation ? 'Add a connection for this organisation' : 'Add a model connection'}
       onClose={onClose}
       busy={add.isPending}
       onSubmit={() => {
@@ -80,6 +89,12 @@ export function NodeDialog({ onClose }: { onClose: () => void }) {
       }
     >
       {error && <Banner title="Could not add the connection">{error}</Banner>}
+      {forOrganisation && (
+        <p className="help-line">
+          Only your organisation sees it and sends requests to it, before the shared connections. It signs in with your own key
+          or credential.
+        </p>
+      )}
       {table.isError && (
         <Banner title="Cloud providers are unavailable">
           The server&apos;s list of providers and how they sign in did not load, so only your own GPU server can be added.

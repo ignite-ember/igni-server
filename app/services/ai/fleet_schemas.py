@@ -100,3 +100,27 @@ class NodeNotServing(LookupError):
     def __init__(self, node_id: str) -> None:
         super().__init__(f'No inference node {node_id!r} is serving this deployment')
         self.node_id = node_id
+
+
+class SharedConnectionReadOnly(PermissionError):
+    """An organisation admin tried to change a shared connection: only a super admin may."""
+
+    def __init__(self, node_id: str) -> None:
+        super().__init__(f'Connection {node_id!r} is shared with every organisation: only a super admin can change it')
+        self.node_id = node_id
+
+
+class ScopeNotAllowed(PermissionError):
+    """A connection added with a scope or an owner the user may not give it."""
+
+
+class OwnerOrgUnknown(LookupError):
+    """A super admin named an organisation to own a connection that does not exist."""
+
+    def __init__(self, org_id: str) -> None:
+        super().__init__(f'No organisation {org_id!r}')
+        self.org_id = org_id
+
+
+class OrgConnectionRefused(ValueError):
+    """An organisation's own connection that would use the install's identity or reach the server itself."""

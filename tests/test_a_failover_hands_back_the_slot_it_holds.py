@@ -88,9 +88,10 @@ class TestACallerWhoLeavesDuringTheBackoff:
             await task
 
         assert pool.acquired == ['lease-1', 'lease-2']
-        assert pool.released == ['lease-1', 'lease-2'], (
-            f'released {pool.released}: the lease taken for the retry would sit on its node for 900s'
-        )
+        assert pool.released == [
+            'lease-1',
+            'lease-2',
+        ], f'released {pool.released}: the lease taken for the retry would sit on its node for 900s'
 
     async def test_the_retry_after_the_pause_is_sent_to_the_new_node(self):
         """The switch before the pause is the one the next attempt uses."""
@@ -193,7 +194,7 @@ class _FailingPool(SpyPool):
             raise ConnectionError('redis went away')
         await super().release(held)
 
-    async def acquire(self, user_id, *, model=None, exclude_backend_id=None):
+    async def acquire(self, user_id, *, org_id=None, model=None, exclude_backend_id=None):
         if self._acquire_fails:
             raise RuntimeError('pool unreadable')
         return await super().acquire(user_id, model=model, exclude_backend_id=exclude_backend_id)
@@ -279,5 +280,24 @@ class TestTheContextWhenItsPartsFail:
                 'stream': True,
                 'backend_id': 'node-1',
                 'kind': 'openai',
+                'backend_scope': 'shared',
             }
         ]
+
+    async def test_the_row_says_an_organisations_own_connection_served_it(self):
+        rows = UsageRows()
+        ctx = _ctx(SpyPool(), usage_db=rows)
+        ctx.switch_to(lease(2).model_copy(update={'owner_org_id': 'org-1'}))
+
+        await ctx.log_usage(
+            CompletionUsage(prompt_tokens=1, completion_tokens=2, total_tokens=3), duration=1, stream=False
+        )
+
+        assert (rows.rows[0]['backend_id'], rows.rows[0]['backend_scope']) == ('node-2', 'organization')
+
+    async def test_a_failover_takes_the_next_node_for_the_callers_organisation(self):
+        pool = SpyPool()
+
+        await _ctx(pool).fail_over(failed_backend_id='node-1')
+
+        assert pool.orgs == ['org-1']

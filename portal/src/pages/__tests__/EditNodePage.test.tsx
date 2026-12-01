@@ -11,7 +11,7 @@ import { http, HttpResponse } from 'msw'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
-import { describe, expect, test } from 'vitest'
+import { beforeEach, describe, expect, test } from 'vitest'
 
 import type { PinnedNode, PinnedNodeUpdate } from '../../types'
 import { EditNodePage } from '../EditNodePage'
@@ -119,7 +119,18 @@ function capturePatch(answer: PinnedNode = STORED): PinnedNodeUpdate[] {
   return sent
 }
 
+/** The signed-in account: a super admin unless a test says otherwise. */
+function signedInAs(me: Record<string, unknown>) {
+  server.use(
+    http.get('/v1/portal/me', () =>
+      HttpResponse.json({ user_id: 'u', role: 'admin', org_id: 'org-a', organizations: [{ id: 'org-a' }], ...me }),
+    ),
+  )
+}
+
 describe('The node edit page', () => {
+  beforeEach(() => signedInAs({ is_super_admin: true }))
+
   test('it loads the stored definition, not the live status', async () => {
     // `GET /inference` reports what the fleet is *doing* and carries no
     // `enabled` at all, so a form built from it would silently drop a
@@ -562,5 +573,52 @@ describe('The node edit page', () => {
     expect(removed).toBe(false)
     await user.click(screen.getByRole('button', { name: 'Remove connection' }))
     await waitFor(() => expect(removed).toBe(true))
+  })
+})
+
+
+describe('An organisation admin on a connection page', () => {
+  function serveLiveOf(scope: 'shared' | 'organization') {
+    server.use(
+      http.get('/v1/portal/inference', () =>
+        HttpResponse.json({
+          nodes: [
+            {
+              id: 'gpu-01', base_url: 'http://gpu-01.internal:8000/v1', kind: 'openai', models: ['igni-1.0-27b'],
+              multimodal: false, source: 'pinned', in_flight: 0, max_concurrent: 4, utilization: 0,
+              health: { state: 'healthy', detail: null, latency_ms: 5 }, metrics: null, last_seen_seconds_ago: null,
+              registered_at: null, drain: null, scope, owner_org_id: scope === 'organization' ? 'org-a' : null,
+            },
+          ],
+          total_in_flight: 0, total_capacity: 4, utilization: 0, registration_enabled: false, heartbeat_interval_seconds: 60,
+        }),
+      ),
+    )
+  }
+
+  beforeEach(() => signedInAs({ is_super_admin: false }))
+
+  test('its own connection can be changed and stopped, and leads back to Models', async () => {
+    serveStored({ scope: 'organization', owner_org_id: 'org-a' })
+    serveLiveOf('organization')
+    renderPage()
+    const user = userEvent.setup()
+
+    expect(await screen.findByDisplayValue('http://gpu-01.internal:8000/v1')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Models' })).toHaveAttribute('href', '/models')
+    expect(screen.getByText('This organisation')).toBeInTheDocument()
+    await user.click(await screen.findByRole('switch', { name: 'Stop serving gpu-01' }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Your organisation’s requests go to its other connections')
+  })
+
+  test('a shared connection is shown, not offered for change', async () => {
+    serveStored({ scope: 'shared', owner_org_id: null })
+    serveLiveOf('shared')
+    renderPage()
+
+    expect(await screen.findByText(/only a super admin can change it/)).toBeInTheDocument()
+    expect(screen.queryByDisplayValue('http://gpu-01.internal:8000/v1')).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: /Stop serving/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument()
   })
 })

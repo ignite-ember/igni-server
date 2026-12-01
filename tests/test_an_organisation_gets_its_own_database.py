@@ -562,11 +562,7 @@ class TestAnOrganisationsSessionIsTheManagersScope:
         # engine this test's own pool needs is built as the test opens its
         # first connection. Whether that reaches the log at all depends on
         # what another test left the root logger's level at.
-        said = [
-            r.getMessage()
-            for r in caplog.records
-            if r.name == 'app.db.sql' and r.levelno == logging.ERROR
-        ]
+        said = [r.getMessage() for r in caplog.records if r.name == 'app.db.sql' and r.levelno == logging.ERROR]
         assert said == [
             'Database pool exhausted: no connection within 0.5s (ceiling 1). '
             'Raise DB_POOL_SIZE/DB_MAX_OVERFLOW, or reduce concurrency in front of it.'

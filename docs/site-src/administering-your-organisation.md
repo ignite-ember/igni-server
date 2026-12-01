@@ -45,6 +45,16 @@ curl -X POST https://igni.example.com/v1/portal/clients/$CLIENT_ID/held-update/r
 
 The portal selects the active organisation with an `X-Org-Id` header (a CLI token's baked-in `org` claim wins over it). The caller must be an active member of whatever is requested, or the request is 403, and `require_admin` then tests the role **in that organisation**. Slugs are 3–32 characters, lowercase alphanumeric and hyphens, no hyphen at either end; omit one and it is derived from the display name, falling back to `org-<12 hex>` for a name that yields nothing valid.
 
+## Your organisation's own models
+
+**Models** in the portal lists the connections your organisation's requests can go to: the **shared** ones the super admin set up for every organisation, and your organisation's **own**. An organisation admin adds its own with **Add connection** — a GPU server or a cloud model service, with your organisation's own key or credential — and tests, edits and removes them there. Shared ones are shown read-only. Nobody outside your organisation sees your connections or uses them, and you never see another organisation's.
+
+When one of your own connections serves the model a request asks for, it is used first; the shared ones take over only when none of yours can — every one is busy, drained, or has just failed. A group's model can be any model your own connections or the shared ones serve, and igni's model list shows the same.
+
+Your own connections sign in with credentials you give. A method that would sign as the server itself (its managed identity, a role or service account it can assume) is offered only for shared connections, and an address on the server itself or its cloud metadata service is refused. The details are in [Inference backends](/docs/server/inference-backends).
+
+A super admin manages shared connections under **Server › Models & limits**, sees every organisation's there with its owner, and can change or remove any of them.
+
 ## What an ordinary member can see
 
 The portal is not an admin console with a few member pages; it is largely open to any active member, with `require_admin` on specific routes. Worth knowing before you decide whether to give developers portal logins.

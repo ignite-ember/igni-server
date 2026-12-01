@@ -107,9 +107,9 @@ class TestNothingGoogleSpecificIsRequired:
             timeout=180,
         )
 
-        assert result.returncode == 0, (
-            f'the app does not import in an environment with no Google Cloud variables:\n{result.stderr[-2000:]}'
-        )
+        assert (
+            result.returncode == 0
+        ), f'the app does not import in an environment with no Google Cloud variables:\n{result.stderr[-2000:]}'
         assert 'imported FastAPI' in result.stdout, result.stdout
         # The cloud credential libraries load only when a backend of that
         # cloud is configured (app/services/ai/providers): booting loads none.
@@ -296,6 +296,6 @@ class TestNoTestLeavesTheEnvironmentBehind:
 
         before = os.environ.get('APP_ENV')
         assert the_app() is not None
-        assert os.environ.get('APP_ENV') == before, (
-            f'the_app() left APP_ENV as {os.environ.get("APP_ENV")!r}, was {before!r}'
-        )
+        assert (
+            os.environ.get('APP_ENV') == before
+        ), f'the_app() left APP_ENV as {os.environ.get("APP_ENV")!r}, was {before!r}'

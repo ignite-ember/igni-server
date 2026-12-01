@@ -118,7 +118,14 @@ def _estimate(pieces: list[str]) -> int:
 
 
 class _PoolWithNoOtherNode(SpyPool):
-    async def acquire(self, user_id: str, *, model: str | None = None, exclude_backend_id: str | None = None):
+    async def acquire(
+        self,
+        user_id: str,
+        *,
+        org_id: str | None = None,
+        model: str | None = None,
+        exclude_backend_id: str | None = None,
+    ):
         raise RuntimeError('every node is taken')
 
 

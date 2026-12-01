@@ -88,7 +88,7 @@ class RegisteredService:
         return self.client_id
 
     async def approve_everywhere(self) -> None:
-        """Approved by every organisation that exists now, as migration 0035 leaves an upgraded deployment."""
+        """Approved by every organisation that exists now, as migration 0036 leaves an upgraded deployment."""
         async with RegisteredClientDB().session_scope() as session:
             org_ids = [str(org_id) for org_id in (await session.execute(select(Organization.id))).scalars().all()]
         await self.approve_in(*org_ids)

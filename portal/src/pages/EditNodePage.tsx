@@ -27,6 +27,7 @@ import { INFERENCE_STATUS_KEY } from '../components/inference/fleet'
 import { isCloud, KINDS } from '../components/inference/kinds'
 import { draftOf, draftProblem, type NodeDraft, pinnedNodeUpdateOf } from '../components/inference/nodeDraft'
 import { RemoveConnectionDialog } from '../components/inference/RemoveConnectionDialog'
+import { managesConnection, scopeOf, SCOPE_WORD } from '../components/inference/scope'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useMe } from '../hooks/useMe'
 import type { InferenceStatus, NodeStatus, PinnedNode } from '../types'
@@ -49,14 +50,17 @@ import { useSavedFlash } from '../ui/useSavedFlash'
 import { useToast } from '../ui/useToast'
 import { countOf } from '../utils/plural'
 
-const BACK = '/inference'
+/** Where a connection's page leads back to: the server's list, or the organisation's own Models page. */
+function backOf(own: boolean, superAdmin: boolean): { to: string; label: string } {
+  return own && !superAdmin ? { to: '/models', label: 'Models' } : { to: '/inference', label: 'Model connections' }
+}
 
 export function EditNodePage() {
   const { nodeId = '' } = useParams<{ nodeId: string }>()
   useDocumentTitle(nodeId)
   const navigate = useNavigate()
   const me = useMe()
-  const canManage = me.data?.is_super_admin === true
+  const superAdmin = me.data?.is_super_admin === true
 
   const live = useQuery({
     queryKey: INFERENCE_STATUS_KEY,
@@ -74,19 +78,24 @@ export function EditNodePage() {
 
   const kind = stored.data?.kind ?? node?.kind
   const state = node ? CONNECTION_STATE[node.health.state] : null
+  const owner = stored.data ?? node
+  const own = owner ? scopeOf(owner) === 'organization' : false
+  const canManage = owner ? managesConnection(owner, me.data) : superAdmin
+  const back = backOf(own, superAdmin)
 
   return (
     <PageShell
       title={nodeId}
-      crumbs={[{ label: 'Model connections', to: BACK }, { label: nodeId }]}
-      onEscape={() => navigate(BACK)}
-      serverScope
+      crumbs={[{ label: back.label, to: back.to }, { label: nodeId }]}
+      onEscape={() => navigate(back.to)}
+      serverScope={!own}
       subtitle={kind ? KINDS[kind].label : undefined}
       below={
         state && (
           <div className="chip-row">
             <StatusChip status={state.status}>{state.word}</StatusChip>
             {node?.drain && <Chip tone="faint">Not serving</Chip>}
+            {owner?.scope !== undefined && !superAdmin && <Chip tone="faint">{SCOPE_WORD[scopeOf(owner)]}</Chip>}
           </div>
         )
       }
@@ -96,9 +105,14 @@ export function EditNodePage() {
       {live.isError && <Banner title="Could not load what it is doing">{refusalOf(live.error)}</Banner>}
 
       {node && <LiveSection node={node} />}
-      {node && <ServingSection node={node} canManage={canManage} />}
+      {node && <ServingSection node={node} canManage={canManage} own={own} />}
 
-      {stored.data && <NodeForm key={nodeId} node={stored.data} live={node} />}
+      {stored.data && canManage && (
+        <NodeForm key={nodeId} node={stored.data} live={node} own={own} superAdmin={superAdmin} back={back.to} />
+      )}
+      {stored.data && !canManage && (
+        <Callout>Shared with every organisation on this server, so only a super admin can change it.</Callout>
+      )}
 
       {!stored.isPending && definedElsewhere && (
         <Callout>
@@ -196,7 +210,7 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
  * routing, not the definition. Stopping affects every organisation, so it
  * asks first; resuming does not.
  */
-function ServingSection({ node, canManage }: { node: NodeStatus; canManage: boolean }) {
+function ServingSection({ node, canManage, own }: { node: NodeStatus; canManage: boolean; own: boolean }) {
   const queryClient = useQueryClient()
   const [asking, setAsking] = useState(false)
   const [saved, flash] = useSavedFlash()
@@ -243,7 +257,9 @@ function ServingSection({ node, canManage }: { node: NodeStatus; canManage: bool
           onCancel={() => setAsking(false)}
           consequence={
             <p>
-              Every organisation&apos;s requests go to the other connections instead.{' '}
+              {own
+                ? 'Your organisation’s requests go to its other connections, then the shared ones, instead.'
+                : "Every organisation's requests go to the other connections instead."}{' '}
               {node.in_flight > 0 ? `${countOf(node.in_flight, 'request')} running now will finish.` : 'Nothing is running on it now.'} It
               stays listed, and the switch turns it back on.
             </p>
@@ -258,7 +274,20 @@ function ServingSection({ node, canManage }: { node: NodeStatus; canManage: bool
  * The settings of a connection added here, initialised from props rather
  * than seeded by an effect, so a refetch never discards what is being typed.
  */
-function NodeForm({ node, live }: { node: PinnedNode; live: NodeStatus | undefined }) {
+function NodeForm({
+  node,
+  live,
+  own,
+  superAdmin,
+  back,
+}: {
+  node: PinnedNode
+  live: NodeStatus | undefined
+  /** One organisation's own connection. */
+  own: boolean
+  superAdmin: boolean
+  back: string
+}) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const toast = useToast()
@@ -273,7 +302,10 @@ function NodeForm({ node, live }: { node: PinnedNode; live: NodeStatus | undefin
   const lastSent = useRef<string | null>(null)
 
   const cloud = isCloud(node.kind)
-  const methods = methodsOf(table.data, node.kind)
+  // An organisation admin's own connection signs in with its own credentials; the stored method stays offered.
+  const methods = methodsOf(table.data, node.kind).filter(
+    (m) => superAdmin || !own || !m.server_identity || m.method === node.auth,
+  )
   const method = methods.find((m) => m.method === draft.auth.method)
   // Only the stored method's secret can be kept by leaving the field blank;
   // a newly chosen method has none stored yet.
@@ -300,7 +332,7 @@ function NodeForm({ node, live }: { node: PinnedNode; live: NodeStatus | undefin
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: INFERENCE_STATUS_KEY })
       toast({ title: `${node.node_id} removed`, body: 'No organisation sends requests to it any more.' })
-      navigate(BACK)
+      navigate(back)
     },
   })
 
@@ -380,7 +412,10 @@ function NodeForm({ node, live }: { node: PinnedNode; live: NodeStatus | undefin
         {errorAt('capacity')}
       </DetailSection>
 
-      <DetailSection title="Remove connection" description="Every organisation stops getting answers from it. The machine or service itself is untouched.">
+      <DetailSection
+        title="Remove connection"
+        description={`${own ? 'Your organisation stops' : 'Every organisation stops'} getting answers from it. The machine or service itself is untouched.`}
+      >
         <div>
           <Button ref={removeRef} variant="danger" onClick={() => setRemoving(true)}>
             Remove {node.node_id}
@@ -398,13 +433,19 @@ function NodeForm({ node, live }: { node: PinnedNode; live: NodeStatus | undefin
             editAndSave({ enabled: false })
           }}
           onCancel={() => setConfirmOff(false)}
-          consequence={<p>No organisation on this server gets answers from it until it is turned back on here.</p>}
+          consequence={
+            <p>
+              {own ? 'Your organisation gets no answers' : 'No organisation on this server gets answers'} from it until it is
+              turned back on here.
+            </p>
+          }
         />
       )}
       {removing && (
         <RemoveConnectionDialog
           id={node.node_id}
           inFlight={live?.in_flight ?? 0}
+          own={own}
           busy={remove.isPending}
           error={remove.isError ? refusalOf(remove.error, 'Could not remove the connection.') : null}
           onConfirm={() => remove.mutate()}

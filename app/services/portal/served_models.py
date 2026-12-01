@@ -17,8 +17,8 @@ class ServedModels:
     def __init__(self, *, pools: PoolManager | None = None) -> None:
         self._pools = pools or PoolManager()
 
-    async def refuse_unserved(self, model: str | None) -> None:
-        """Refuse a model no node in the chat pool answers to.
+    async def refuse_unserved(self, model: str | None, *, org_id: str) -> None:
+        """Refuse a model no node *org_id* may use answers to: its own connections and the shared ones.
 
         Caught when the group or agent is saved rather than at request
         time, because the failure is otherwise invisible until somebody
@@ -35,7 +35,7 @@ class ServedModels:
             return
 
         try:
-            pairs = await self._pools.get_pool().list_available_models()
+            pairs = await self._pools.get_pool().list_available_models(org_id=org_id)
         except Exception as exc:  # noqa: BLE001 — a broken pool must not block group edits
             logger.warning('Could not check model %r against the pool: %s', model, exc)
             return
@@ -44,18 +44,18 @@ class ServedModels:
         if model not in served:
             raise ModelNotServed(model, served)
 
-    async def refuse_unroutable_pin(self, model: str | None) -> None:
+    async def refuse_unroutable_pin(self, model: str | None, *, org_id: str) -> None:
         """Refuse a group model that nothing serves, or that only `/v1/messages` serves.
 
         A group's pin applies to a `/v1/chat/completions` request that
         names no model; an Anthropic Messages request always names one.
         Skipped like :meth:`refuse_unserved` when the pool cannot be read.
         """
-        await self.refuse_unserved(model)
+        await self.refuse_unserved(model, org_id=org_id)
         if not model:
             return
         try:
-            chat_models = await self._pools.get_pool().models_on(Wire.OPENAI)
+            chat_models = await self._pools.get_pool().models_on(Wire.OPENAI, org_id=org_id)
         except Exception as exc:  # noqa: BLE001 — a broken pool must not block group edits
             logger.warning('Could not check model %r against the chat-completions pool: %s', model, exc)
             return

@@ -84,7 +84,12 @@ export interface AuthMethodInfo {
   /** Settings it takes but does not need, such as a role's external ID. */
   optional: AuthSetting[]
   secret: 'api_key' | 'credential' | null
+  /** Signs as the server itself: offered for shared connections only. Absent from a server before per-organisation connections. */
+  server_identity?: boolean
 }
+
+/** Whose a model connection is: every organisation's, or one organisation's own. */
+export type ConnectionScope = 'shared' | 'organization'
 
 /** A kind and its methods, from the server's own table — the first is its default. */
 export interface BackendKindInfo {
@@ -115,6 +120,10 @@ export interface NodeStatus {
    * back — so this is what tells the two states apart.
    */
   drain: NodeDrain | null
+  /** Absent from a server before per-organisation connections, where every connection is shared. */
+  scope?: ConnectionScope
+  /** The owning organisation; null for a shared connection. */
+  owner_org_id?: string | null
 }
 
 export interface NodeDrain {
@@ -141,6 +150,8 @@ export interface PinnedNode {
   auth_settings: Partial<Record<AuthSetting, string>>
   /** Whether a credential is stored — never what it is. */
   has_credential: boolean
+  scope?: ConnectionScope
+  owner_org_id?: string | null
 }
 
 /**
@@ -177,6 +188,8 @@ export interface PinnedNodeInput {
   auth?: AuthMethod
   auth_settings?: Partial<Record<AuthSetting, string>>
   credential?: string
+  /** Absent: shared for a super admin, the admin's own organisation otherwise. */
+  scope?: ConnectionScope
 }
 
 /** An address to ask what it serves, before adding it as a node. */

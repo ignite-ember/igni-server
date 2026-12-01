@@ -4,26 +4,33 @@ import { Link } from 'react-router-dom'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
-import type { InferenceStatus } from '../../types'
+import type { InferenceStatus, NodeStatus, UserMe } from '../../types'
 import { CardGrid } from '../../ui/CardGrid'
 import { DetailSection } from '../../ui/DetailSection'
 import { StatusChip } from '../../ui/StatusChip'
 import { ConnectionCard } from './ConnectionCard'
 import { INFERENCE_STATUS_KEY, nodesOf } from './fleet'
+import { managesConnection, scopeOf, SCOPE_WORD } from './scope'
 import { teamAiStatus } from './teamAiStatus'
+import { useConnectionActions } from './useConnectionActions'
 
 /**
  * "Your team's AI": a status chip and, when it is not working, why — then
- * each connection as a read-only card with its own chip and reason.
+ * each connection as a card with its own chip and reason.
+ *
+ * With *scoped* (a server that knows organisations' own connections), each
+ * card says whose it is — the organisation's own first — and the ones *me*
+ * may manage get test, edit and remove. Otherwise every card is read-only.
  */
-export function ModelStatusCard({ canManage }: { canManage: boolean }) {
+export function ModelStatusCard({ canManage, me, scoped = false }: { canManage: boolean; me?: UserMe; scoped?: boolean }) {
   const query = useQuery({
     queryKey: INFERENCE_STATUS_KEY,
     queryFn: () => client.get<InferenceStatus>('/portal/inference').then((r) => r.data),
     refetchInterval: 30_000,
   })
   const forbidden = isAxiosError(query.error) && query.error.response?.status === 403
-  const nodes = query.data ? nodesOf(query.data) : []
+  const nodes = query.data ? ordered(nodesOf(query.data), scoped) : []
+  const actions = useConnectionActions()
 
   return (
     <>
@@ -43,10 +50,19 @@ export function ModelStatusCard({ canManage }: { canManage: boolean }) {
       {nodes.length > 0 && (
         <CardGrid label="Model connections">
           {nodes.map((node) => (
-            <ConnectionCard key={node.id} node={node} canManage={false} testing={false} onTest={() => undefined} onRemove={() => undefined} />
+            <ConnectionCard
+              key={node.id}
+              node={node}
+              canManage={scoped && managesConnection(node, me)}
+              scopeLabel={scoped && node.scope !== undefined ? SCOPE_WORD[scopeOf(node)] : undefined}
+              testing={actions.testing === node.id}
+              onTest={() => void actions.test(node)}
+              onRemove={() => actions.askToRemove(node)}
+            />
           ))}
         </CardGrid>
       )}
+      {actions.dialog}
     </>
   )
 }
@@ -64,4 +80,10 @@ function StatusBody({ status }: { status: InferenceStatus }) {
       )}
     </div>
   )
+}
+
+/** The organisation's own connections first when scoped; otherwise as given. */
+function ordered(nodes: NodeStatus[], scoped: boolean): NodeStatus[] {
+  if (!scoped) return nodes
+  return [...nodes.filter((n) => scopeOf(n) === 'organization'), ...nodes.filter((n) => scopeOf(n) === 'shared')]
 }

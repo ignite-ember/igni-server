@@ -74,6 +74,9 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         # `PERSONAL_DATA_COLUMNS`; an inference node's is not.
         'audit_events.org_id',
         'inference_nodes.org_id',
+        # The organisation that owns a model connection, or null for a shared
+        # one: whose connection it is, never a person's.
+        'inference_nodes.owner_org_id',
         'org_groups.org_id',
         'person_event_owner.org_id',
     }
@@ -125,6 +128,8 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         # its kind. The person is `chat_usage.user_id`, classified elsewhere.
         'chat_usage.backend_id',
         'chat_usage.kind',
+        # Whether that backend was shared or the organisation's own.
+        'chat_usage.backend_scope',
         # How much of the prompt the cache read and wrote: counts, of a turn.
         'chat_usage.cache_read_tokens',
         'chat_usage.cache_write_tokens',

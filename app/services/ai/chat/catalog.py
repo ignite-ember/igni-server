@@ -1,4 +1,4 @@
-"""The model identifiers this deployment serves, as `/chat/models` lists them."""
+"""The model identifiers an organisation may use, as `/chat/models` lists them."""
 
 from __future__ import annotations
 
@@ -8,18 +8,19 @@ from app.api.base_v1.schema.chat import ChatModelEntry
 from app.services.ai.backend_provider import BackendConfigError
 from app.services.ai.pool_manager import PoolManager
 
-_KEY = 'models'
+#: The cache key of a caller in no organisation, who gets the shared connections only.
+_NO_ORG = ''
 
 
 class ChatModelCatalog:
-    """The pool's distinct model ids, cached for *ttl* seconds."""
+    """Each organisation's distinct model ids — its own connections' and the shared — cached for *ttl* seconds."""
 
-    def __init__(self, *, pools: PoolManager, ttl: float = 60) -> None:
+    def __init__(self, *, pools: PoolManager, ttl: float = 60, max_orgs: int = 1024) -> None:
         self._pools = pools
-        self._cache: TTLCache[str, list[ChatModelEntry]] = TTLCache(maxsize=1, ttl=ttl)
+        self._cache: TTLCache[str, list[ChatModelEntry]] = TTLCache(maxsize=max_orgs, ttl=ttl)
 
-    async def models(self) -> list[ChatModelEntry]:
-        """Each model once, in the order the pool first names it. Not per-org: the pool is global.
+    async def models(self, *, org_id: str | None) -> list[ChatModelEntry]:
+        """Each model *org_id* may use once, in the order the pool first names it; cached per organisation.
 
         A model served by several nodes is listed once; every call goes
         through this proxy, so the caller needs only the ids.
@@ -30,14 +31,15 @@ class ChatModelCatalog:
         500 there broke them whenever the GPUs were off. Not cached, so
         the first node back is listed on the next call.
         """
-        if _KEY not in self._cache:
+        key = org_id or _NO_ORG
+        if key not in self._cache:
             try:
-                served = await self._pools.get_pool().models_by_wire()
+                served = await self._pools.get_pool().models_by_wire(org_id=org_id)
             except BackendConfigError:
                 return []
-            self._cache[_KEY] = [ChatModelEntry(id=model_id, api=wire) for model_id, wire in served.items()]
-        return list(self._cache[_KEY])
+            self._cache[key] = [ChatModelEntry(id=model_id, api=wire) for model_id, wire in served.items()]
+        return list(self._cache[key])
 
     def clear(self) -> None:
-        """Forget the cached listing."""
+        """Forget every cached listing."""
         self._cache.clear()

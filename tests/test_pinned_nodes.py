@@ -439,7 +439,7 @@ class TestModelsForTheGroupPicker:
 
     @pytest.fixture(autouse=True)
     def served(self, monkeypatch):
-        async def _list(self):
+        async def _list(self, *, org_id):
             return [
                 ('igni-1.0-27b', 'http://gpu-01:8000/v1'),
                 ('legal-reviewer', 'http://gpu-01:8000/v1'),
@@ -468,7 +468,7 @@ class TestModelsForTheGroupPicker:
         """A deployment that has configured nothing is a state to render."""
         from app.services.ai.backend_provider import BackendConfigError
 
-        async def _boom(self):
+        async def _boom(self, *, org_id):
             raise BackendConfigError('nothing configured')
 
         monkeypatch.setattr('app.services.ai.backend_pool.InferenceBackendPool.list_available_models', _boom)

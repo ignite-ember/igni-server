@@ -56,7 +56,9 @@ _REFUSALS: dict[int | str, dict[str, Any]] = {
     '/chat/models',
     response_model=ChatModelsResponse,
     status_code=status.HTTP_200_OK,
-    description='List the model identifiers this deployment serves. Not per-org: there is no per-org override.',
+    description=(
+        "List the model identifiers the caller's organisation may use: its own connections and the shared ones."
+    ),
 )
 async def list_chat_models(
     request: Request,
@@ -64,8 +66,8 @@ async def list_chat_models(
     services: ChatServices = Depends(chat_services),
 ) -> ChatModelsResponse:
     with AuthRefusals():
-        await services.callers.assert_current_member(request=request, token=token)
-    return ChatModelsResponse(models=await services.catalog.models())
+        caller = await services.callers.current_member(request=request, token=token)
+    return ChatModelsResponse(models=await services.catalog.models(org_id=caller.org_id))
 
 
 @router.post(

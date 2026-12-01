@@ -70,9 +70,10 @@ class TestResolvingTheCaller:
     async def test_the_model_list_asserts_membership_of_the_named_organisation(self):
         resolver, orgs, _ = _resolver()
 
-        await resolver.assert_current_member(request=_request({'x-org-id': 'org-3'}), token='session')
+        caller = await resolver.current_member(request=_request({'x-org-id': 'org-3'}), token='session')
 
         orgs.resolve.assert_awaited_once_with('session', org_id='org-3')
+        assert caller == ChatCaller(user_id='ada', org_id='org-9'), 'the organisation membership resolved to'
 
 
 class TestThePreferredModel:

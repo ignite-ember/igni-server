@@ -29,12 +29,10 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
     """Nodes an admin added from the portal."""
 
     async def list_all(self) -> list[InferenceNode]:
-        """Every pinned node, across every org.
+        """Every portal-added connection, shared and every organisation's.
 
-        Not org-scoped, and deliberately so: the inference fleet belongs
-        to the deployment rather than to an organization within it, and
-        routing has no org to scope by. ``org_id`` records who added the
-        node, not who may use it.
+        Routing filters by ``owner_org_id`` per request (`InferenceBackend.visible_to`),
+        so one cached list serves every organisation.
         """
         async with self.session_scope() as session:
             rows = (await session.execute(select(InferenceNode).order_by(InferenceNode.node_id))).scalars().all()
@@ -54,6 +52,7 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
         # than ownership, so a node whose registering org has since been
         # deleted keeps working with no org recorded.
         org_id: str | None,
+        owner_org_id: str | None,
         created_by_user_id: str,
     ) -> InferenceNode:
         """Store *backend*, already validated, with its secrets encrypted."""
@@ -62,6 +61,7 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
                 id=str(uuid.uuid4()),
                 node_id=backend.id,
                 org_id=org_id,
+                owner_org_id=owner_org_id,
                 base_url=backend.base_url,
                 models=list(backend.models),
                 api_key=encrypt_secret(backend.api_key) if backend.api_key else None,
@@ -205,4 +205,5 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
             model_ids=dict(node.model_ids),
             auth=AuthMethod(node.auth),
             auth_settings=dict(node.auth_settings),
+            owner_org_id=node.owner_org_id,
         )

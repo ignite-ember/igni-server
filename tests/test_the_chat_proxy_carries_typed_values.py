@@ -106,6 +106,7 @@ class TestSwitchingNodes:
                 'stream': True,
                 'backend_id': 'node-2',
                 'kind': 'openai',
+                'backend_scope': 'shared',
             }
         ]
 

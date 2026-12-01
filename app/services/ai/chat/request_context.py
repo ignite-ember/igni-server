@@ -82,7 +82,9 @@ class ChatRequestContext:
         """
         try:
             await self._pool.release(self._lease)
-            lease = await self._pool.acquire(self.user_id, exclude_backend_id=failed_backend_id, model=self.model)
+            lease = await self._pool.acquire(
+                self.user_id, org_id=self.org_id, exclude_backend_id=failed_backend_id, model=self.model
+            )
         except Exception as exc:  # noqa: BLE001 — named boundary: nothing left to try
             raise NoOtherNode(str(exc)) from exc
         self.switch_to(lease)
@@ -104,6 +106,7 @@ class ChatRequestContext:
                 stream=stream,
                 backend_id=self._lease.backend_id,
                 kind=self._lease.kind.value,
+                backend_scope=self._lease.scope.value,
             )
         except Exception as exc:  # noqa: BLE001 — usage is not the response
             logger.warning('Failed to log chat usage: %s', exc)

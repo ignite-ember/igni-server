@@ -187,57 +187,36 @@ class TestTheChatShapeSaysEnoughToDebugA400:
 
 
 class TestTheModelListingClaimsNothingItDoesNotDo:
-    def test_it_takes_no_org_argument(self):
-        """It took one, ignored it, and was cached on it — so the cache
-        held up to 10,000 identical entries keyed on an argument that
-        changed nothing, and three separate places read as though model
-        access were scoped per organisation."""
+    def test_it_takes_the_organisation_it_lists_for(self):
+        """It took an org once, ignored it and was cached on it. Now the list
+        is the organisation's own connections and the shared ones, so the
+        org is the cache key and the filter (both proven in
+        `test_an_organisation_routes_to_its_own_connections_first.py`)."""
         import inspect
 
         from app.services.ai.chat.catalog import ChatModelCatalog
 
-        assert list(inspect.signature(ChatModelCatalog.models).parameters) == ['self'], (
-            'the model lookup takes a parameter again; if it is an org, make sure it actually filters'
-        )
+        assert list(inspect.signature(ChatModelCatalog.models).parameters) == ['self', 'org_id']
 
-    def test_the_endpoint_does_not_advertise_an_org_override(self):
-        """Read from the OpenAPI schema, not the source.
-
-        Grepping the file for `org override` matched the comment
-        explaining that the claim was removed, and the corrected
-        description saying there is no override. Fifth time in this
-        review a source sweep has matched prose about the thing instead
-        of the thing — and here the published description is what a
-        customer actually reads, so it is also the better target.
-        """
+    def test_the_endpoint_says_the_list_is_the_organisations(self):
+        """Read from the OpenAPI schema, not the source: the published description is what a customer reads."""
         import app.main as main
 
         described = main.app.openapi()['paths']['/v1/chat/models']['get']['description']
 
-        # Only the positive claim is asserted, and the negative one has
-        # been abandoned on purpose. `'org override' not in description`
-        # failed against the description I wrote to *deny* an org
-        # override, because "per-org override" contains it. A negative
-        # substring assertion on prose cannot be made to work: any
-        # sentence denying a phrase contains the phrase. What can be
-        # checked is that the description commits to the true behaviour,
-        # and that the function takes no org argument — which is the
-        # test above, and is about code rather than words.
-        assert 'not per-org' in described.lower(), (
-            f'the published description does not state that model access is global: {described!r}'
-        )
+        assert "caller's organisation" in described and 'shared' in described, described
 
     async def test_it_still_requires_an_active_member(self, client):
-        """Removing the org *filter* must not remove the org *check* —
+        """The org *filter* must not replace the org *check* —
         that is what makes this endpoint require a current member rather
         than anybody holding a token."""
         source = (_ROOT / 'app/api/base_v1/endpoints/client/chat.py').read_text()
         listing = source[source.index('async def list_chat_models') : source.index('async def chat_completions')]
 
-        assert 'assert_current_member' in listing
+        assert 'current_member' in listing
 
         callers = (_ROOT / 'app/services/ai/chat/callers.py').read_text()
-        check = callers[callers.index('async def assert_current_member') : callers.index('async def _person')]
+        check = callers[callers.index('async def current_member') : callers.index('async def _person')]
         assert 'self._person(' in check
         person = callers[callers.index('async def _person') : callers.index('def _org_header')]
         assert 'self._orgs.resolve(' in person

@@ -730,7 +730,7 @@ The server's decision still wins: a service the super admin revoked acts
 nowhere, whatever organisations approved, and a held update reaches no
 machine until the super admin approves it.
 
-**Upgrading.** Migration `0035` approves every service approved for the
+**Upgrading.** Migration `0036` approves every service approved for the
 server at that moment in every organisation that exists at that moment, so
 nothing an organisation uses stops. Pending and revoked services, and
 organisations created afterwards, start with nothing approved.

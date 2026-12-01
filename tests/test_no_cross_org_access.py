@@ -55,8 +55,10 @@ async def _two_orgs(db):
 # that matters: the org check must happen before the lookup, or a stranger
 # learns which identifiers are real from the difference between 403 and 404.
 CROSS_ORG_CALLS: list[tuple[str, str]] = [
-    # The inference fleet serves every organisation, so only a super admin
-    # changes it (SER-32). An org admin of another organisation is refused.
+    # A model connection is shared or one organisation's own. Another
+    # organisation's answers exactly as one that does not exist (404), and
+    # a shared one is a super admin's to change (403).
+    ('GET', '/portal/inference/nodes/{other}'),
     ('PATCH', '/portal/inference/nodes/{other}'),
     ('DELETE', '/portal/inference/nodes/{other}'),
     ('POST', '/portal/inference/nodes/{other}/drain'),
@@ -154,13 +156,6 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
 # against the live router and an endpoint that is simply absent from both
 # tables would go unnoticed.
 DELIBERATELY_NOT_ORG_SCOPED: list[tuple[str, str]] = [
-    # The inference fleet is deployment-level. `InferenceNodeDB.list_all`:
-    # "Not org-scoped, and deliberately so: the inference fleet belongs to
-    # the deployment rather than to an organization within it." So any org
-    # admin may *read* a node back, for the status page. Changing one is a
-    # super admin's (`require_node_manager`, SER-32): those routes are in
-    # CROSS_ORG_CALLS, refused to an org admin.
-    ('GET', '/portal/inference/nodes/{other}'),
     # Scoped to the caller's *own* org, so a foreign user resolves to "no
     # group here" rather than to the victim's group.
     ('GET', '/portal/users/{victim}/group'),
@@ -268,7 +263,7 @@ def test_every_parametrised_portal_endpoint_is_covered():
 
 
 class TestTheDeliberateExceptions:
-    """Three endpoints answer 2xx to a foreign identifier on purpose.
+    """Endpoints that answer a foreign identifier in a way worth checking for its reason.
 
     Each is checked for the *reason*, not the status — a 200 is only
     acceptable here if nothing about the other organisation comes back with
@@ -292,13 +287,13 @@ class TestTheDeliberateExceptions:
 
     @pytest.mark.parametrize(
         'method,suffix',
-        [('POST', '/drain'), ('DELETE', '/drain'), ('PATCH', ''), ('DELETE', '')],
+        [('GET', ''), ('POST', '/drain'), ('DELETE', '/drain'), ('PATCH', ''), ('DELETE', '')],
     )
-    async def test_an_org_admin_cannot_change_the_shared_fleet(self, client, cross_org, method, suffix):
-        """The fleet serves every organisation, so a node one organisation's
-        admin added would receive the others' prompts, and one they drained
-        would push the others' traffic elsewhere. Changing it is a super
-        admin's decision (SER-32)."""
+    async def test_a_connection_an_org_admin_cannot_see_is_not_found(self, client, cross_org, method, suffix):
+        """Another organisation's connection, or none at all, answers 404 to an
+        organisation admin — never 403, which would say it exists. Proven
+        against real connections in
+        `test_an_organisation_manages_its_own_model_connections.py`."""
         subs = cross_org['subs']
 
         response = await client.request(
@@ -308,17 +303,4 @@ class TestTheDeliberateExceptions:
             json={} if method in ('POST', 'PATCH') else None,
         )
 
-        assert response.status_code == 403, response.text
-        assert 'super admin' in response.text
-
-    async def test_an_org_admin_can_still_read_a_node_back(self, client, cross_org):
-        """Reading stays an org admin's: the status page shows the fleet.
-        A node that does not exist answers 404, not 403."""
-        subs = cross_org['subs']
-
-        response = await client.get(
-            f'/portal/inference/nodes/{subs["other"]}',
-            headers=auth_header(cross_org['token']),
-        )
-
-        assert response.status_code != 403, response.text
+        assert response.status_code == 404, response.text

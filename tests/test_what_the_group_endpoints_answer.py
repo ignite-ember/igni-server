@@ -228,7 +228,7 @@ class TestAModelOnTheGroup:
         """What the chat pool answers to, settable per test."""
         served: list[str] = ['lora-legal']
 
-        async def _served(self):
+        async def _served(self, *, org_id):
             return [(name, 'http://gpu-01:8000/v1') for name in served]
 
         monkeypatch.setattr('app.services.ai.backend_pool.InferenceBackendPool.list_available_models', _served)
@@ -372,7 +372,7 @@ class TestAnEntryThatBreaksARule:
     async def test_a_model_nothing_serves_is_reported_before_a_bad_content_type(self, client, admin, monkeypatch):
         """The served check sits between the kind rules and the content-type rules."""
 
-        async def _served(self):
+        async def _served(self, *, org_id):
             return [('igni-1.0-27b', 'http://gpu-01:8000/v1')]
 
         monkeypatch.setattr('app.services.ai.backend_pool.InferenceBackendPool.list_available_models', _served)
@@ -390,7 +390,7 @@ class TestAnEntryThatBreaksARule:
     async def test_a_model_on_an_entry_that_does_not_exist_is_not_found(self, client, admin, monkeypatch, model):
         """Without a row there is no kind to check the model against; the store's 404 answers."""
 
-        async def _served(self):
+        async def _served(self, *, org_id):
             return [('legal-reviewer', 'http://gpu-01:8000/v1')]
 
         monkeypatch.setattr('app.services.ai.backend_pool.InferenceBackendPool.list_available_models', _served)

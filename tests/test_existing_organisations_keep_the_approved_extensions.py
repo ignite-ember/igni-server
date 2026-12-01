@@ -1,4 +1,4 @@
-"""Migration 0035: every service approved today stays approved in every organisation that exists today.
+"""Migration 0036: every service approved today stays approved in every organisation that exists today.
 
 A new organisation starts with none approved; pending, revoked, platform and
 app registrations are carried over nowhere. Run in a scratch database of its own.
@@ -85,7 +85,7 @@ def _approvals() -> set[tuple[object, ...]]:
 
 
 def test_existing_organisations_keep_only_the_services_approved_for_the_server(scratch_db):
-    command.upgrade(scratch_db, '0034')
+    command.upgrade(scratch_db, '0035')
     _org('acme')
     _org('globex')
     _client('codeindex', kind='service', state='approved')
@@ -95,7 +95,7 @@ def test_existing_organisations_keep_only_the_services_approved_for_the_server(s
     _client('gateway', kind='platform', state='approved')
     _client('bot', kind='app', state='approved', org_id='acme')
 
-    command.upgrade(scratch_db, '0035')
+    command.upgrade(scratch_db, '0036')
 
     assert _approvals() == {
         ('acme', 'codeindex', 'approved', None),
@@ -107,7 +107,7 @@ def test_existing_organisations_keep_only_the_services_approved_for_the_server(s
     _org('initech')
     assert not [row for row in _approvals() if row[0] == 'initech']
 
-    command.downgrade(scratch_db, '0034')
+    command.downgrade(scratch_db, '0035')
     assert not _run("SELECT 1 FROM pg_tables WHERE tablename = 'organisation_extension_approvals'")
     command.upgrade(scratch_db, 'head')
     assert {row[0] for row in _approvals()} == {'acme', 'globex', 'initech'}

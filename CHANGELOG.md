@@ -17,6 +17,25 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ### Added
 
+- **An organisation's own model connections.** A connection is now shared (the
+  super admin's, every organisation's) or owned by one organisation
+  (`inference_nodes.owner_org_id`, migration 0035). Organisation admins add,
+  edit, drain and remove their own from the portal with their own credentials;
+  shared ones are read-only to them, and another organisation's answer `404`
+  exactly as an id that does not exist. A super admin sees every connection
+  with its owner and manages all of them, and may add one for an organisation
+  (`"scope": "organization"`, `"org_id"`). Every connection there before is
+  shared, so nothing changes on upgrade.
+- **Routing prefers the organisation's own.** Only the caller's organisation's
+  connections and the shared ones are candidates; its own are tried first and
+  the shared ones when none of its own can take the request (none serves the
+  model, all full or drained, or the one in use failed). Another organisation's
+  connection never serves a request. `/v1/chat/models`,
+  `/v1/portal/inference/models`, a group's pinned model and the 60-second model
+  cache are per organisation.
+- **Usage says whose connection served it.** `chat_usage.backend_scope`
+  (`shared` or `organization`, tenant migration t0036) beside `backend_id`, and
+  `igni_chat_leases_total{scope}`.
 - **Most-used models.** `GET /v1/portal/usage/models?days&scope&limit`: tokens
   and requests per model over the window, busiest first; `team` needs an org
   admin, as on `/usage`.
@@ -51,13 +70,21 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   URL and are not offered it at `/authorize`, and its extension is not listed,
   served or offered to the organisation's groups and apps. Erasure, export
   and an organisation's deletion still reach a service the organisation once
-  approved. Server revocation and held updates still win. Migration `0035`
+  approved. Server revocation and held updates still win. Migration `0036`
   keeps every service approved today approved in every existing
   organisation; a new organisation starts with none.
   `GET /v1/portal/clients` gives each service's `approved_organisations`.
 - **The audit trail names the person.** Inviting someone, moving a person into
   or out of a group and making a super admin now record the person as the
   target (and the group in the detail), so the activity feed says who.
+
+### Security
+
+- An organisation admin's connection may not use an auth method that signs as
+  the server itself (`ambient`, `managed_identity`, `impersonate`,
+  `assume_role`), nor point at the server's loopback or a link-local/metadata
+  address, on add, edit or discover. `GET /v1/portal/inference/auth-methods`
+  marks those methods `server_identity`.
 
 ## [0.9.0] - 2026-12-01
 

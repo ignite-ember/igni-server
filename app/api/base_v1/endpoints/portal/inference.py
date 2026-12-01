@@ -18,12 +18,18 @@ degraded or unreachable. Nothing is hidden for failing — a node an admin
 added that cannot be reached stays on the page and turns red, because
 "it disappeared" is a worse answer than "it is down".
 
-## Admin-only
+## Admin-only, and scoped to the organisation
 
 Base URLs and node names describe the shape of a private network, and
-the write endpoints add machines that every developer's prompts get sent
-to. An ordinary member has no reason to enumerate the first and must not
-be able to do the second.
+the write endpoints add machines that developers' prompts get sent to.
+An ordinary member has no reason to enumerate the first and must not be
+able to do the second.
+
+A connection is shared — a super admin's, serving every organisation —
+or one organisation's own. An organisation admin sees the shared ones and
+its own, and adds, changes, drains and removes only its own; another
+organisation's answer exactly as a connection that does not exist. A
+super admin sees and manages every one.
 """
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
@@ -40,11 +46,22 @@ from app.api.base_v1.schema.pinned_nodes import BackendKindView, PinnedNodeCreat
 from app.api.base_v1.schema.portal.user import PortalUser
 from app.config import settings
 from app.security.portal_auth import get_current_portal_user, require_admin
-from app.services.ai.fleet_schemas import NodeDefinitionInvalid, NodeIdTaken, NodeNotAdded, NodeNotServing
+from app.services.ai.connection_viewer import ConnectionViewer
+from app.services.ai.fleet_schemas import (
+    NodeDefinitionInvalid,
+    NodeIdTaken,
+    NodeNotAdded,
+    NodeNotServing,
+    OrgConnectionRefused,
+    OwnerOrgUnknown,
+    ScopeNotAllowed,
+    SharedConnectionReadOnly,
+)
 from app.services.ai.fleet_status import FleetStatus
 from app.services.ai.health import NodeHealthProbe
 from app.services.ai.node_registry import HEARTBEAT_INTERVAL_SECONDS
 from app.services.ai.node_rotation import NodeRotation
+from app.services.ai.org_connection_rules import OrgConnectionRules
 from app.services.ai.pinned_nodes import PinnedNodes
 from app.services.ai.providers.credentials import CloudCredentials
 from app.services.ai.schemas import HealthState
@@ -52,19 +69,14 @@ from app.services.ai.schemas import HealthState
 router = APIRouter()
 
 
-def require_node_manager(current_user: PortalUser = Depends(get_current_portal_user)) -> PortalUser:
-    """A super admin: may add, change, probe, drain or remove a node.
+def require_connection_manager(current_user: PortalUser = Depends(get_current_portal_user)) -> PortalUser:
+    """A super admin, or an organisation admin: may add, probe, change, drain or remove connections.
 
-    The pool serves every organisation on the install, so a node one
-    organisation's admin adds would receive the others' prompts, and a node
-    they drain would push the others' traffic elsewhere. Changing it is the
-    install's decision, not one organisation's (product gap SER-32).
+    Which connections is `PinnedNodes`' and `NodeRotation`'s to say: an
+    organisation admin only its own organisation's, a super admin every one.
     """
-    if not current_user.is_super_admin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail='Only a super admin can change inference nodes: they serve every organisation',
-        )
+    if not (current_user.is_super_admin or current_user.org_role == 'admin'):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Admin access required')
     return current_user
 
 
@@ -81,6 +93,10 @@ def fleet_status(probe: NodeHealthProbe = Depends(node_probe)) -> FleetStatus:
     return FleetStatus(probe=probe)
 
 
+def org_connection_rules() -> OrgConnectionRules:
+    return OrgConnectionRules()
+
+
 def pinned_nodes() -> PinnedNodes:
     return PinnedNodes()
 
@@ -93,14 +109,17 @@ def node_rotation() -> NodeRotation:
     '/inference',
     response_model=InferenceStatusView,
     status_code=status.HTTP_200_OK,
-    description='Live inference node statistics and health.',
+    description=(
+        "Live statistics and health of the connections the caller sees: an organisation admin the shared ones "
+        "and its organisation's own, a super admin every one."
+    ),
 )
 async def get_inference_status(
     current_user: PortalUser = Depends(require_admin),
     fleet: FleetStatus = Depends(fleet_status),
 ) -> InferenceStatusView:
     return InferenceStatusView.of(
-        await fleet.snapshot(),
+        await fleet.snapshot(viewer=ConnectionViewer.of(current_user)),
         registration_enabled=bool(settings.node_registration_token),
         heartbeat_interval_seconds=HEARTBEAT_INTERVAL_SECONDS,
     )
@@ -110,7 +129,7 @@ async def get_inference_status(
     '/inference/models',
     response_model=AvailableModels,
     status_code=status.HTTP_200_OK,
-    description='Model ids the inference nodes serve, for choosing a group default.',
+    description="Model ids the organisation's own connections and the shared ones serve, for choosing a group default.",
 )
 async def list_models(
     current_user: PortalUser = Depends(require_admin),
@@ -124,7 +143,10 @@ async def list_models(
     indistinguishable to the browser from an expired session — so asking
     for it logs the admin out.
     """
-    return AvailableModels(models=await fleet.model_ids(), chat_completions=await fleet.chat_model_ids())
+    org_id = current_user.org_id or None
+    return AvailableModels(
+        models=await fleet.model_ids(org_id=org_id), chat_completions=await fleet.chat_model_ids(org_id=org_id)
+    )
 
 
 @router.post(
@@ -135,8 +157,9 @@ async def list_models(
 )
 async def discover_node(
     body: NodeProbeRequest = Body(...),
-    current_user: PortalUser = Depends(require_node_manager),
+    current_user: PortalUser = Depends(require_connection_manager),
     probe: NodeHealthProbe = Depends(node_probe),
+    rules: OrgConnectionRules = Depends(org_connection_rules),
 ) -> NodeProbeResult:
     """Read the node's own model list.
 
@@ -145,7 +168,15 @@ async def discover_node(
     not error — the node simply never gets selected for that model — and
     LoRA adapter names are whatever the operator passed to
     ``--lora-modules``, which nobody remembers.
+
+    An organisation admin may not have the server probe itself or its
+    cloud metadata service (`OrgConnectionRules`).
     """
+    if not current_user.is_super_admin:
+        try:
+            await rules.refuse_internal_address(body.base_url)
+        except OrgConnectionRefused as exc:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
     served = await probe.list_models(base_url=body.base_url, api_key=body.api_key)
     return NodeProbeResult(
         reachable=served.health.state is not HealthState.UNREACHABLE,
@@ -170,26 +201,37 @@ async def auth_methods(current_user: PortalUser = Depends(require_admin)) -> lis
     '/inference/nodes',
     response_model=PinnedNodeView,
     status_code=status.HTTP_201_CREATED,
-    description='Add a GPU node by hand. It is routed to immediately and never expires.',
+    description=(
+        'Add a model connection: a GPU node or a cloud model service. It is routed to immediately and never '
+        "expires. A super admin's is shared unless scope is organization; an organisation admin's is its "
+        "organisation's own, and may not sign as the server or point at it."
+    ),
 )
 async def add_node(
     body: PinnedNodeCreate = Body(...),
-    current_user: PortalUser = Depends(require_node_manager),
+    current_user: PortalUser = Depends(require_connection_manager),
     nodes: PinnedNodes = Depends(pinned_nodes),
 ) -> PinnedNodeView:
     try:
         node = await nodes.add(body, by=current_user)
     except NodeIdTaken as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
-    except NodeDefinitionInvalid as exc:
+    except (NodeDefinitionInvalid, OrgConnectionRefused) as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+    except ScopeNotAllowed as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except OwnerOrgUnknown as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return PinnedNodeView.of(node)
 
 
 @router.get(
     '/inference/nodes/{node_id}',
     response_model=PinnedNodeView,
-    description='One node added here, for the edit form. 404 for a node this deployment did not add.',
+    description=(
+        'One connection added here, for the edit form. 404 for a node this deployment did not add, and for '
+        "another organisation's connection."
+    ),
 )
 async def get_node(
     node_id: str,
@@ -210,7 +252,7 @@ async def get_node(
     offering none.
     """
     try:
-        node = await nodes.get(node_id)
+        node = await nodes.get(node_id, by=current_user)
     except NodeNotAdded as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -222,19 +264,24 @@ async def get_node(
 @router.patch(
     '/inference/nodes/{node_id}',
     response_model=PinnedNodeView,
-    description='Change a node added here. Omitting api_key leaves the stored one alone.',
+    description=(
+        'Change a connection added here. Omitting api_key leaves the stored one alone. An organisation admin '
+        'changes only its own; a shared one is 403, and another organisation\'s 404.'
+    ),
 )
 async def edit_node(
     node_id: str,
     body: PinnedNodeUpdate = Body(...),
-    current_user: PortalUser = Depends(require_node_manager),
+    current_user: PortalUser = Depends(require_connection_manager),
     nodes: PinnedNodes = Depends(pinned_nodes),
 ) -> PinnedNodeView:
     try:
-        node = await nodes.edit(node_id, body.changes())
+        node = await nodes.edit(node_id, body.changes(), by=current_user)
     except NodeNotAdded as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    except NodeDefinitionInvalid as exc:
+    except SharedConnectionReadOnly as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except (NodeDefinitionInvalid, OrgConnectionRefused) as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
     return PinnedNodeView.of(node)
 
@@ -242,14 +289,22 @@ async def edit_node(
 @router.delete(
     '/inference/nodes/{node_id}',
     status_code=status.HTTP_204_NO_CONTENT,
-    description='Remove a node added here. Idempotent.',
+    description=(
+        'Remove a connection added here. Idempotent for a super admin. An organisation admin removes only its '
+        "own: a shared one is 403, and another organisation's — or one that is gone — 404."
+    ),
 )
 async def remove_node(
     node_id: str,
-    current_user: PortalUser = Depends(require_node_manager),
+    current_user: PortalUser = Depends(require_connection_manager),
     nodes: PinnedNodes = Depends(pinned_nodes),
 ) -> Response:
-    await nodes.remove(node_id, by=current_user)
+    try:
+        await nodes.remove(node_id, by=current_user)
+    except NodeNotAdded as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except SharedConnectionReadOnly as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -260,31 +315,41 @@ async def remove_node(
         'Stop routing new requests to this node. Works for any node, however it got here — '
         'registered, added from the portal, or named in the static config. In-flight requests '
         'finish on it. The decision has no expiry and survives the node re-registering or '
-        'restarting; only Resume clears it.'
+        'restarting; only Resume clears it. An organisation admin drains only its own connections.'
     ),
 )
 async def drain_node(
     node_id: str,
     body: NodeDrainRequest = Body(default=NodeDrainRequest()),
-    current_user: PortalUser = Depends(require_node_manager),
+    current_user: PortalUser = Depends(require_connection_manager),
     rotation: NodeRotation = Depends(node_rotation),
 ) -> NodeDrainView:
     try:
         record = await rotation.drain(node_id, by=current_user, reason=body.reason)
     except NodeNotServing as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except SharedConnectionReadOnly as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
     return NodeDrainView(**record.model_dump(exclude={'node_id'}))
 
 
 @router.delete(
     '/inference/nodes/{node_id}/drain',
     status_code=status.HTTP_204_NO_CONTENT,
-    description='Let this node serve again. Idempotent.',
+    description=(
+        'Let this node serve again. Idempotent for a super admin; an organisation admin resumes only its own '
+        'connections.'
+    ),
 )
 async def resume_node(
     node_id: str,
-    current_user: PortalUser = Depends(require_node_manager),
+    current_user: PortalUser = Depends(require_connection_manager),
     rotation: NodeRotation = Depends(node_rotation),
 ) -> Response:
-    await rotation.resume(node_id, by=current_user)
+    try:
+        await rotation.resume(node_id, by=current_user)
+    except NodeNotServing as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except SharedConnectionReadOnly as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
