@@ -123,3 +123,31 @@ body {
   --notify-hue-connection: #cf9f5a;
   --notify-hue-background: #8ba7d8;
 }
+
+/* Rank hues for people's insignia: the app's category hues (gold =
+   connection, blue = background, purple = people, teal = update). */
+:root {
+  --rank-gold: #cf9f5a;
+  --rank-blue: #8ba7d8;
+  --rank-purple: #b39bd9;
+  --rank-teal: #5fb3a8;
+  --rank-neutral: #a5a49e;
+}
+
+:root[data-theme="light"] {
+  --rank-gold: #8f6420;
+  --rank-blue: #4a6aa6;
+  --rank-purple: #7b5aa9;
+  --rank-teal: #2a7d73;
+  --rank-neutral: #6e6d68;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --rank-gold: #8f6420;
+    --rank-blue: #4a6aa6;
+    --rank-purple: #7b5aa9;
+    --rank-teal: #2a7d73;
+    --rank-neutral: #6e6d68;
+  }
+}

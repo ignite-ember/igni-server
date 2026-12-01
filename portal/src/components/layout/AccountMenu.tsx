@@ -2,6 +2,8 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../../auth/useAuth'
+import { useOrg } from '../../auth/useOrg'
+import { RankPip } from '../people/Insignia'
 import type { UserMe } from '../../types'
 import { Avatar } from '../../ui/Avatar'
 import { Icon } from '../../ui/Icon'
@@ -15,6 +17,7 @@ export function AccountMenu({ me, isLoading }: { me: UserMe | undefined; isLoadi
   const { logout } = useAuth()
   const navigate = useNavigate()
   const { preference, setPreference } = useThemePreference()
+  const { activeOrg } = useOrg()
   const [deleting, setDeleting] = useState(false)
   const anchorRef = useRef<HTMLButtonElement | null>(null)
   const displayName = me?.full_name || me?.email || ''
@@ -48,7 +51,10 @@ export function AccountMenu({ me, isLoading }: { me: UserMe | undefined; isLoadi
             type="button"
             className="sidebar-row-button"
           >
-            <Avatar name={displayName || '?'} />
+            <span className="avatar-wrap">
+              <Avatar name={displayName} />
+              {me && <RankPip rank={me.is_super_admin ? 'super_admin' : activeOrg?.role === 'admin' ? 'admin' : 'member'} />}
+            </span>
             <span className="sidebar-row-text">
               <span className="sidebar-row-title">{isLoading ? '' : displayName}</span>
               {me?.full_name && me.email && <span className="sidebar-row-meta">{me.email}</span>}

@@ -22,6 +22,7 @@ import { Icon } from '../ui/Icon'
 import { TextInput } from '../ui/inputs'
 import { PageEmpty } from '../ui/PageEmpty'
 import { PageShell } from '../ui/PageShell'
+import { RankChip, RankPip } from '../components/people/Insignia'
 import { Card } from '../ui/Card'
 import { CardGrid } from '../ui/CardGrid'
 import { useToast } from '../ui/useToast'
@@ -93,8 +94,14 @@ export function SuperAdminsPage() {
     <Card
       key={a.user_id}
       name={nameOf(a)}
-      description={a.full_name && a.email ? a.email : 'Super admin'}
-      chips={a.user_id === me.data?.user_id && <Chip>You</Chip>}
+      description={a.full_name && a.email ? a.email : undefined}
+      badge={<RankPip rank="super_admin" />}
+      chips={
+        <>
+          <RankChip rank="super_admin" />
+          {a.user_id === me.data?.user_id && <Chip>You</Chip>}
+        </>
+      }
       actions={
         <Button
           variant="icon"

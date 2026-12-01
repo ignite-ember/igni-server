@@ -115,6 +115,7 @@ export function TeamPage() {
           tab={tab}
           members={shown}
           selfId={currentUser?.user_id}
+          selfIsSuperAdmin={currentUser?.is_super_admin === true}
           handlers={isAdmin ? handlers : null}
           invites={
             isAdmin

@@ -2213,3 +2213,57 @@ button.tab[aria-pressed="true"] .count-pill {
   background: var(--bg-raised, #3a3a37);
 }
 
+
+/* ── Rank insignia ─────────────────────────────────────────────── */
+
+.card-tile-wrap {
+  position: relative;
+  align-self: flex-start;
+  flex: none;
+}
+
+.card-tile--dashed {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+  outline: 1px dashed var(--border);
+  outline-offset: -1px;
+  opacity: 0.75;
+}
+
+.rank-pip {
+  position: absolute;
+  right: -5px;
+  bottom: 1px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-circle);
+  background: var(--rank-hue);
+  color: var(--bg-surface);
+  box-shadow: 0 0 0 2px var(--bg-surface);
+}
+
+.rank-pip[data-rank="member"] {
+  background: var(--bg-raised);
+  color: var(--rank-hue);
+}
+
+.rank-chip {
+  background: color-mix(in srgb, var(--rank-hue) 16%, transparent);
+  color: color-mix(in srgb, var(--rank-hue) 70%, var(--fg));
+}
+
+.avatar-wrap {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+}
+
+.avatar-wrap .rank-pip {
+  right: -4px;
+  bottom: -3px;
+  width: 14px;
+  height: 14px;
+}

@@ -48,14 +48,15 @@ const PX = /(?<![\w-])(\d+(?:\.\d+)?)px/g
  * documentation pages, and their ceilings went with them.
  */
 const CEILINGS: Record<string, number> = {
-  // The tokens ui-css lacks: the app's light theme and a few portal-only
+  // The tokens ui-css lacks: the app's light theme, the rank and feed
+  // hues (both themes), and a few portal-only
   // sizes. Everything else comes from @ignite-ember/ui-css.
-  'ui/theme.css': 54,
+  'ui/theme.css': 69,
   // The kit's fixed component sizes, taken from the app: switch track
   // and knob, avatar, glyph and card tiles, the 250px shelf card, the
   // feed badge and header search, dialog padding, menu and card
   // widths, a few 1px hairlines and the scrim.
-  'ui/kit.css': 82,
+  'ui/kit.css': 90,
   'auth/CLIAuthPage.css': 42,
   'pages/GroupsPage.css': 17,
   // Component widths and fixed heights, kept deliberately: Primer

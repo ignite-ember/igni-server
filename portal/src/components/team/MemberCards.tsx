@@ -9,6 +9,8 @@ import { Icon } from '../../ui/Icon'
 import { CardGrid } from '../../ui/CardGrid'
 import { countOf } from '../../utils/plural'
 import { MemberActions, type MemberActionHandlers } from './MemberActions'
+import { RankChip, RankPip } from '../people/Insignia'
+import { rankOf } from '../people/ranks'
 import { kindOf, type TeamTab } from './teamKinds'
 
 /** What an invited card offers. */
@@ -20,16 +22,19 @@ export interface InviteHandlers {
 function PersonCard({
   member,
   isSelf,
+  selfIsSuperAdmin,
   handlers,
   invites,
 }: {
   member: TeamMember
   isSelf: boolean
+  selfIsSuperAdmin: boolean
   handlers: MemberActionHandlers | null
   invites: InviteHandlers | null
 }) {
   const name = member.full_name ?? member.email
   const invited = member.status === 'invited'
+  const rank = rankOf(member, isSelf && selfIsSuperAdmin)
   const actions: ReactNode = (
     <>
       {invited && invites && (
@@ -44,15 +49,14 @@ function PersonCard({
   return (
     <Card
       name={name}
-      description={member.full_name ? member.email : member.role === 'admin' ? 'Admin' : 'Member'}
+      description={member.full_name ? member.email : invited ? 'Has not joined yet' : undefined}
       actions={actions}
+      badge={<RankPip rank={rank} />}
+      tileDashed={invited}
       chips={
         <>
+          <RankChip rank={rank} />
           {isSelf && <Chip>You</Chip>}
-          {member.full_name && (kindOf(member) === 'password' || kindOf(member) === 'deactivated') && (
-            <Chip>{member.role === 'admin' ? 'Admin' : 'Member'}</Chip>
-          )}
-          {member.must_change_password && member.status === 'active' && <Chip tone="attention">Password not set</Chip>}
           {member.status === 'deactivated' && <Chip tone="faint">Deactivated</Chip>}
         </>
       }
@@ -70,12 +74,14 @@ export function MemberCards({
   members,
   tab,
   selfId,
+  selfIsSuperAdmin = false,
   handlers,
   invites,
 }: {
   members: TeamMember[]
   tab: TeamTab
   selfId: string | undefined
+  selfIsSuperAdmin?: boolean
   handlers: MemberActionHandlers | null
   invites?: InviteHandlers | null
 }) {
@@ -83,7 +89,7 @@ export function MemberCards({
   return (
     <CardGrid label="People">
       {shown.map((m) => (
-        <PersonCard key={m.id} member={m} isSelf={m.id === selfId} handlers={handlers} invites={invites ?? null} />
+        <PersonCard key={m.id} member={m} isSelf={m.id === selfId} selfIsSuperAdmin={selfIsSuperAdmin} handlers={handlers} invites={invites ?? null} />
       ))}
     </CardGrid>
   )

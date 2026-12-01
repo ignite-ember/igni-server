@@ -24,9 +24,13 @@ interface CardProps {
   /** A failure's reason, said on the card. */
   problem?: ReactNode
   variant?: 'shelf' | 'catalog'
+  /** A pip on the tile's corner (a person's rank). */
+  badge?: ReactNode
+  /** A dashed, faded tile: someone who has not joined yet. */
+  tileDashed?: boolean
 }
 
-export function Card({ name, tile, description, chips, meta, actions, to, problem, variant = 'shelf' }: CardProps) {
+export function Card({ name, tile, description, chips, meta, actions, to, problem, variant = 'shelf', badge, tileDashed = false }: CardProps) {
   const title = to ? (
     <Link to={to} className="card-name card-link">
       {name}
@@ -34,7 +38,14 @@ export function Card({ name, tile, description, chips, meta, actions, to, proble
   ) : (
     <span className="card-name">{name}</span>
   )
-  const tileNode = <span className="card-tile" aria-hidden="true">{tile ?? initialsOf(name)}</span>
+  const tileNode = (
+    <span className="card-tile-wrap">
+      <span className={tileDashed ? 'card-tile card-tile--dashed' : 'card-tile'} aria-hidden="true">
+        {tile ?? initialsOf(name)}
+      </span>
+      {badge}
+    </span>
+  )
   const words = (meta ?? []).filter((m) => m !== null && m !== undefined && m !== false && m !== '')
   const body = (
     <>
