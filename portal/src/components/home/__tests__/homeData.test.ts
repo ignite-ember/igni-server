@@ -36,6 +36,7 @@ import {
   peopleSummary,
   orgExtensionNeeds,
   pendingClientNeeds,
+  profileApprovalNeeds,
   profileRequestNeeds,
   profileUse,
   recentEvents,
@@ -44,6 +45,7 @@ import {
   staleInviteNeeds,
   usageByGroup,
 } from '../homeData'
+import { BROWSER, OVERVIEW, REFUSED_BUILD, STANDARD } from '../../../test/fixtures/vmProfiles'
 import { homeTabsFor } from '../homeTabs'
 import { niceCeiling, shortDay, trendGeometry } from '../trendGeometry'
 
@@ -85,6 +87,25 @@ describe('Needs you', () => {
     expect(many.title).toBe('3 workspace setup requests are waiting')
     expect(many.body).toBe('From “A”, “B” and 1 more.')
     expect(many.action.label).toBe('Review 3 requests')
+  })
+
+  test('a profile whose refused build waits for approval is one row to its page; approved or ready ones are not', () => {
+    expect(profileApprovalNeeds(undefined)).toEqual([])
+    expect(profileApprovalNeeds(OVERVIEW)).toEqual([])
+    const ready = { ...STANDARD, last_build: { ...REFUSED_BUILD, state: 'ready' as const, refused: null } }
+    const approved = { ...STANDARD, id: 'p-ok', last_build: { ...REFUSED_BUILD, awaiting_approval: [] } }
+    const waiting = { ...BROWSER, last_build: REFUSED_BUILD }
+    const items = profileApprovalNeeds({ ...OVERVIEW, profiles: [ready, approved, waiting] })
+    expect(items).toEqual([
+      {
+        id: 'profile-approval-p-browser',
+        tone: 'live',
+        category: 'Cloud workspaces',
+        title: 'Browser is waiting for your approval',
+        body: 'Its last build was refused for 2 privileged changes from ssl-cert and the setup script. The layer is not built until you decide.',
+        action: { label: 'Review Browser', to: '/cloud-workspaces/profiles/p-browser' },
+      },
+    ])
   })
 
   test('an extension the organisation never decided on is offered for approval; a revoked one is not nagged', () => {

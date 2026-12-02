@@ -69,3 +69,10 @@ class PrivilegedPathsSuperAdminOnly(VmProfileRefused):
 
     def __init__(self) -> None:
         super().__init__("Only a super admin may add privileged paths; an organisation's admin may remove them")
+
+
+class BuildPathsNotAwaiting(VmProfileRefused):
+    """The paths approved are not exactly those the profile's last build is waiting for."""
+
+    def __init__(self) -> None:
+        super().__init__("These are not the paths the profile's last build is waiting for; reload the page")

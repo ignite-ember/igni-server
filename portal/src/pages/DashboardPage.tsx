@@ -27,6 +27,7 @@ import {
   peopleSummary,
   orgExtensionNeeds,
   pendingClientNeeds,
+  profileApprovalNeeds,
   profileRequestNeeds,
   sortNeeds,
   spaceUse,
@@ -166,6 +167,7 @@ function AdminHome({ me, orgId, isSuper, tab, frame }: HomeProps) {
     ...(isSuper
       ? [
           { label: 'extensions', isLoading: clients.isLoading, isError: clients.isError, items: pendingClientNeeds(clients.data ?? []) },
+          { label: 'workspace profiles', isLoading: profiles.isLoading, isError: profiles.isError, items: profileApprovalNeeds(profiles.data) },
           { label: 'extension updates', isLoading: held.isLoading, isError: held.isError, items: heldUpdateNeeds(held.data ?? []) },
           { label: 'the licence', isLoading: notice.isLoading, isError: notice.isError, items: notice.data ? licenceNeeds(notice.data) : [] },
           { label: 'server warnings', isLoading: notices.isLoading, isError: notices.isError, items: deploymentNeeds(notices.data?.notices ?? []) },

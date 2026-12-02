@@ -1,22 +1,24 @@
 /**
  * Cloud workspace profiles: how big each workspace is and whether it
- * reaches the internet. An org admin defines them as cards and gives one to
- * each group and app (a person gets their group's); apps' and extensions'
- * setup requests wait here for approval. A super admin may open any
- * organisation's with `?org=`.
+ * reaches the internet. An org admin defines them as cards, each opening
+ * its own page, and gives one to each group and app (a person gets their
+ * group's); apps' and extensions' setup requests wait here for approval,
+ * and a profile whose build was refused says so on its card. A super admin
+ * may open any organisation's with `?org=`.
  */
 
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
-import { ProfileDialog } from '../components/profiles/ProfileDialog'
+import { profilePath } from '../components/profiles/paths'
+import { awaitingOf } from '../components/profiles/privilegedAreas'
 import { appCleanupLine, gb, pauseLine, sizeLine, sleepLine } from '../components/profiles/units'
 import { VmProfileRequests } from '../components/VmProfileRequests'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import type { ProducerAssignment, UserMe, VmProfile, VmProfileSettings, VmProfilesOverview } from '../types'
+import type { ProducerAssignment, UserMe, VmProfile, VmProfilesOverview } from '../types'
 import { Banner } from '../ui/Banner'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
@@ -33,21 +35,6 @@ import { useSavedFlash } from '../ui/useSavedFlash'
 import { useToast } from '../ui/useToast'
 import { countOf } from '../utils/plural'
 
-const BLANK: VmProfileSettings = {
-  name: '',
-  memory_mib: 4096,
-  normal_memory_mib: 1024,
-  vcpus: 1,
-  idle_before_pause_s: 10,
-  expected_memory_mib: null,
-  packages: { apt: [], pip: [], npm: [] },
-  setup_script: null,
-  erase_after_idle_days: null,
-  internet: false,
-  pause_max_s: null,
-  privileged_paths: [],
-}
-
 function packageCount(p: VmProfile): number {
   return p.packages.apt.length + p.packages.pip.length + p.packages.npm.length
 }
@@ -57,12 +44,55 @@ function usersOf(profile: VmProfile, data: VmProfilesOverview): ProducerAssignme
   return [...data.groups, ...data.apps].filter((a) => a.vm_profile_id === profile.id)
 }
 
-function ProfileCard({ profile, data, onEdit, onDelete }: { profile: VmProfile; data: VmProfilesOverview; onEdit: () => void; onDelete: () => void }) {
+/** "/etc/ssl/private/key.pem, /etc/profile.d/corp.sh and 2 more". */
+function shortPaths(paths: string[], max = 2): string[] {
+  return paths.length <= max ? paths : [...paths.slice(0, max), `and ${paths.length - max} more`]
+}
+
+/** A refused build waiting for a super admin: the paths, and for a super admin the way to the approval. */
+function WaitingNotice({ profile, to, isSuperAdmin }: { profile: VmProfile; to: string; isSuperAdmin: boolean }) {
+  const waiting = awaitingOf(profile)
+  if (waiting.length === 0) return null
+  return (
+    <div className="card-waiting" role="status" aria-label={`${profile.name} is waiting for a super admin`}>
+      <span className="card-waiting-title">Waiting for a super admin</span>
+      <span className="small muted">Its last build was refused for {countOf(waiting.length, 'privileged change')}:</span>
+      <ul className="card-waiting-paths">
+        {shortPaths(waiting.map((w) => w.path)).map((path) => (
+          <li key={path}>{path}</li>
+        ))}
+      </ul>
+      {isSuperAdmin && (
+        <Link className="button button--secondary button--sm card-waiting-action" to={to}>
+          Review and approve
+        </Link>
+      )}
+    </div>
+  )
+}
+
+function ProfileCard({
+  profile,
+  data,
+  to,
+  isSuperAdmin,
+  onEdit,
+  onDelete,
+}: {
+  profile: VmProfile
+  data: VmProfilesOverview
+  to: string
+  isSuperAdmin: boolean
+  onEdit: () => void
+  onDelete: () => void
+}) {
   const users = usersOf(profile, data)
   const packages = packageCount(profile)
   return (
     <Card
       name={profile.name}
+      to={to}
+      extra={awaitingOf(profile).length > 0 ? <WaitingNotice profile={profile} to={to} isSuperAdmin={isSuperAdmin} /> : undefined}
       tile={<Icon name="box" />}
       description={sizeLine(profile)}
       problem={profile.within_caps ? undefined : "It asks for more than this server allows; workspaces get the server's limits instead."}
@@ -170,7 +200,7 @@ export function VmProfilesPage({ frame }: { frame?: PageFrame }) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const [params] = useSearchParams()
-  const [editing, setEditing] = useState<VmProfile | 'new' | null>(null)
+  const navigate = useNavigate()
   const [deleting, setDeleting] = useState<VmProfile | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -179,7 +209,8 @@ export function VmProfilesPage({ frame }: { frame?: PageFrame }) {
     queryFn: () => client.get<UserMe>('/portal/me').then((r) => r.data),
     staleTime: 5 * 60 * 1000,
   })
-  const orgId = params.get('org') ?? me.data?.org_id ?? ''
+  const org = params.get('org')
+  const orgId = org ?? me.data?.org_id ?? ''
   const overview = useQuery({
     queryKey: ['vm-profiles', orgId],
     queryFn: () => client.get<VmProfilesOverview>(`/portal/orgs/${orgId}/vm-profiles`).then((r) => r.data),
@@ -192,16 +223,6 @@ export function VmProfilesPage({ frame }: { frame?: PageFrame }) {
   }
   const failed = (err: unknown) => setError(refusalOf(err))
 
-  const save = useMutation({
-    mutationFn: (settings: VmProfileSettings) =>
-      editing && editing !== 'new'
-        ? client.put(`/portal/orgs/${orgId}/vm-profiles/${editing.id}`, settings)
-        : client.post(`/portal/orgs/${orgId}/vm-profiles`, settings),
-    onSuccess: () => {
-      setEditing(null)
-      done('Profile saved')
-    },
-  })
   const remove = useMutation({
     mutationFn: (profileId: string) => client.delete(`/portal/orgs/${orgId}/vm-profiles/${profileId}`),
     onSuccess: () => {
@@ -239,7 +260,7 @@ export function VmProfilesPage({ frame }: { frame?: PageFrame }) {
       tabs={frame?.tabs}
       subtitle="Each person's assistant works in its own isolated cloud workspace. A profile sets its size and whether it can reach the internet."
       actions={
-        <Button variant="primary" icon={<Icon name="plus" />} onClick={() => setEditing('new')} disabled={!data}>
+        <Button variant="primary" icon={<Icon name="plus" />} onClick={() => navigate(`/cloud-workspaces/profiles/new${org ? `?org=${encodeURIComponent(org)}` : ''}`)} disabled={!data}>
           New profile
         </Button>
       }
@@ -260,10 +281,9 @@ export function VmProfilesPage({ frame }: { frame?: PageFrame }) {
                 key={p.id}
                 profile={p}
                 data={data}
-                onEdit={() => {
-                  save.reset()
-                  setEditing(p)
-                }}
+                to={profilePath(p.id, org)}
+                isSuperAdmin={me.data?.is_super_admin === true}
+                onEdit={() => navigate(profilePath(p.id, org))}
                 onDelete={() => {
                   remove.reset()
                   setDeleting(p)
@@ -308,20 +328,6 @@ export function VmProfilesPage({ frame }: { frame?: PageFrame }) {
         </>
       )}
 
-      {editing && (
-        <ProfileDialog
-          key={editing === 'new' ? 'new' : editing.id}
-          title={editing === 'new' ? 'New profile' : `Edit ${editing.name}`}
-          initial={editing === 'new' ? BLANK : editing}
-          saving={save.isPending}
-          error={save.isError ? refusalOf(save.error) : null}
-          maxIdleDays={data?.caps.max_erase_after_idle_days ?? null}
-          maxPauseS={data?.caps.max_pause_s ?? null}
-          isSuperAdmin={me.data?.is_super_admin === true}
-          onSave={(settings) => save.mutate(settings)}
-          onClose={() => setEditing(null)}
-        />
-      )}
       {deleting && data && (
         <ConfirmDialog
           danger

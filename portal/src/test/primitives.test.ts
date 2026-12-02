@@ -51,7 +51,8 @@ const CEILINGS: Record<string, number> = {
   // The tokens ui-css lacks: the app's light theme, the rank and feed
   // hues (both themes), and a few portal-only
   // sizes. Everything else comes from @ignite-ember/ui-css.
-  'ui/theme.css': 74,
+  // and the wide detail page's 1400px column (`--measure-wide`).
+  'ui/theme.css': 75,
   // The kit's fixed component sizes, taken from the app: switch track
   // and knob, avatar, glyph and card tiles, the 250px shelf card, the
   // feed badge and header search, dialog padding, menu and card
@@ -59,8 +60,11 @@ const CEILINGS: Record<string, number> = {
   // menu and theme-toggle hairlines, its 7px field padding, and its
   // picker list's 184px width, 340px height and hairline, and the
   // fields' 1px focus ring; the sidebar Server zone's hairline and
-  // scope-chip border; the chosen-organisations list's hairline.
-  'ui/kit.css': 99,
+  // scope-chip border; the chosen-organisations list's hairline; the card
+  // grid's 1px row track (each card spans its own height in them), the
+  // refused build box's hairline, the build log's 320px height and the
+  // profile page's 110px narrowest field (three to a row in its column).
+  'ui/kit.css': 103,
   'pages/GroupsPage.css': 17,
   // Component widths and fixed heights, kept deliberately: there is no
   // token for "how wide a filter dropdown should be", and a

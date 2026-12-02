@@ -989,6 +989,31 @@ export interface VmProfileSettings {
   privileged_paths?: string[] | null
 }
 
+/** A privileged path a layer build changed that the profile does not list, and the Debian package owning it (null: the setup script). */
+export interface NeededPrivilegedPath {
+  path: string
+  package: string | null
+}
+
+/** The latest build of a profile's layer, as the cloud's gateway reported it. */
+export interface LastLayerBuild {
+  layer_id: string
+  packages_version: string
+  state: 'ready' | 'failed'
+  at: string
+  node: string | null
+  dropped: string[]
+  privileged_paths: string[]
+  /** R5: it changed privileged paths the profile does not list; R3: another rule. */
+  refused: 'R3' | 'R5' | null
+  needs_privileged: NeededPrivilegedPath[]
+  /** The build log's words on why it failed. */
+  reason: string | null
+  received_at: string
+  /** The paths of a build refused for R5 the profile does not list yet: what waits for a super admin. */
+  awaiting_approval: NeededPrivilegedPath[]
+}
+
 export interface VmProfile extends VmProfileSettings {
   id: string
   is_default: boolean
@@ -997,6 +1022,8 @@ export interface VmProfile extends VmProfileSettings {
   within_caps: boolean
   created_at: string
   updated_at: string
+  /** Null before the gateway reported a build. */
+  last_build?: LastLayerBuild | null
 }
 
 export interface PlatformVmCaps {

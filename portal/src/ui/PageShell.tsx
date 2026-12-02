@@ -30,6 +30,8 @@ interface PageShellProps {
   /** A row under the title that stays with the header (tabs). */
   below?: ReactNode
   narrow?: boolean
+  /** A detail page that uses a wide window: the page's column grows to `--measure-wide`. */
+  wide?: boolean
   children?: ReactNode
   testId?: string
   /** Escape goes back to the last crumb with a link. */
@@ -40,7 +42,7 @@ export function ScopeStrip() {
   return <p className="scope-strip">Server settings · apply to every organisation</p>
 }
 
-export function PageShell({ title, subtitle, actions, tabs, tools, crumbs, serverScope, below, narrow, children, testId, onEscape }: PageShellProps) {
+export function PageShell({ title, subtitle, actions, tabs, tools, crumbs, serverScope, below, narrow, wide, children, testId, onEscape }: PageShellProps) {
   useEffect(() => {
     if (!onEscape) return
     const onKey = (e: KeyboardEvent) => {
@@ -54,7 +56,7 @@ export function PageShell({ title, subtitle, actions, tabs, tools, crumbs, serve
   }, [onEscape])
 
   return (
-    <div className="page" data-testid={testId}>
+    <div className={wide ? 'page page--wide' : 'page'} data-testid={testId}>
       <header className="page-head">
         {/* The app's floating header row: the crumbs live here, the title below. */}
         <div className="app-header">

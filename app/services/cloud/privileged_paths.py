@@ -49,6 +49,11 @@ class PrivilegedPaths:
             return True
         return any(path == entry or (entry.endswith('/') and path.startswith(entry)) for entry in DANGEROUS)
 
+    @staticmethod
+    def covered(path: str, listed: list[str]) -> bool:
+        """Whether *listed* names *path*: equal to an entry, or under a directory entry."""
+        return any(path == entry or (entry.endswith('/') and path.startswith(entry)) for entry in listed)
+
     @classmethod
     def refusal(cls, path: str) -> str | None:
         """Why *path* may not be listed, or None."""

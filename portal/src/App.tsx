@@ -32,6 +32,7 @@ import { AppsPage } from "./pages/AppsPage";
 import { AppDetailPage } from "./pages/AppDetailPage";
 import { ModelsPage } from "./pages/ModelsPage";
 import { CloudWorkspacesPage } from "./pages/CloudWorkspacesPage";
+import { VmProfilePage } from "./pages/VmProfilePage";
 import { ModelsAndLimitsPage } from "./pages/ModelsAndLimitsPage";
 import { ServerCommandsPage } from "./pages/ServerCommandsPage";
 import { MovedTo } from "./components/layout/MovedTo";
@@ -99,6 +100,8 @@ export default function App() {
                       <Route path="apps/:appId" element={<AppDetailPage />} />
                       <Route path="extensions" element={<OrgExtensionsPage />} />
                       <Route path="cloud-workspaces" element={<CloudWorkspacesPage />} />
+                      <Route path="cloud-workspaces/profiles/new" element={<VmProfilePage />} />
+                      <Route path="cloud-workspaces/profiles/:id" element={<VmProfilePage />} />
                       {/* Old addresses keep working, landing on the page and tab they became: e2e, docs and the desktop app link to them. */}
                       <Route path="vm-profiles" element={<MovedTo to="/cloud-workspaces" tab="profiles" />} />
                       <Route path="vm-commands" element={<MovedTo to="/cloud-workspaces" tab="commands" />} />

@@ -2,11 +2,13 @@
 
 import { useId, type ReactNode } from 'react'
 
+import { CardGrid } from './CardGrid'
+
 interface PanelProps {
   title: ReactNode
   /** The faint count beside the title, in words ("2 people"). */
   count?: ReactNode
-  /** `shelf` scrolls sideways (the app's agent groups); `grid` wraps in two columns (the plugins catalog). */
+  /** `shelf` scrolls sideways (the app's agent groups); `grid` flows in two columns (CardGrid). */
   layout?: 'shelf' | 'grid'
   actions?: ReactNode
   children: ReactNode
@@ -23,9 +25,13 @@ export function Panel({ title, count, layout = 'shelf', actions, children }: Pan
         {count !== undefined && <span className="panel-group-count">{count}</span>}
         {actions && <span className="panel-group-actions">{actions}</span>}
       </header>
-      <div className={layout === 'shelf' ? 'panel-shelf' : 'panel-grid'} role="list">
-        {children}
-      </div>
+      {layout === 'shelf' ? (
+        <div className="panel-shelf" role="list">
+          {children}
+        </div>
+      ) : (
+        <CardGrid labelledBy={id}>{children}</CardGrid>
+      )}
     </section>
   )
 }

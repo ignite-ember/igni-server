@@ -111,6 +111,20 @@ class VmProfilesDB(TenantData):
         assert found is not None
         return found
 
+    async def set_privileged_paths(
+        self, org_id: str, profile_id: str, paths: list[str], *, by_user_id: str
+    ) -> VmProfile:
+        """Give the profile exactly *paths* as its privileged paths, and its editor."""
+        async with self.session_scope(org_id) as session:
+            await session.execute(
+                update(VmProfile)
+                .where(VmProfile.id == profile_id)
+                .values(privileged_paths=paths, updated_by_user_id=by_user_id, updated_at=datetime.now(timezone.utc))
+            )
+        found = await self.get(org_id, profile_id)
+        assert found is not None
+        return found
+
     async def remove(self, org_id: str, profile_id: str) -> None:
         """Delete it; the groups and apps that had it go back to the default (`SET NULL`)."""
         async with self.session_scope(org_id) as session:

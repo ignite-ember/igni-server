@@ -105,6 +105,7 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     ('POST', '/portal/orgs/{org_b}/vm-profiles'),
     ('PUT', '/portal/orgs/{org_b}/vm-profiles/{other}'),
     ('DELETE', '/portal/orgs/{org_b}/vm-profiles/{other}'),
+    ('POST', '/portal/orgs/{org_b}/vm-profiles/{other}/approve-build-paths'),
     ('PUT', '/portal/orgs/{org_b}/groups/{group}/vm-profile'),
     ('PUT', '/portal/orgs/{org_b}/apps/{other}/vm-profile'),
     # And the requests apps and extensions make for a profile (§12.3).

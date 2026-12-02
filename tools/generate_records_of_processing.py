@@ -395,6 +395,14 @@ NO_PERSONAL_DATA: tuple[tuple[str, str], ...] = (
         'alive.',
     ),
     (
+        'vm_profile_builds',
+        "The last build of each VM profile's layer, as the cloud's gateway "
+        'reported it: the layer, its packages version, ready or failed, when '
+        'and on which node, the paths it dropped or needed and the build '
+        "log's reason. Software configuration, not people. Replaced by the "
+        'next build; removed with the profile.',
+    ),
+    (
         'tenants',
         "Which database holds each organisation's rows: an organisation id, "
         'a number, a database name and a state. The organisation itself is '

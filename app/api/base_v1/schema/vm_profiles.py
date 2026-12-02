@@ -11,6 +11,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field, model_validator, StringConstraints
 
 from app.api.base_v1.schema.effective_vm_profile import EffectiveVmProfile, VmPackages
+from app.api.base_v1.schema.last_layer_build import LastLayerBuild
 from app.api.base_v1.schema.vm_commands import Requester
 from app.config import settings
 from app.security.producer import ProducerRef
@@ -123,6 +124,8 @@ class VmProfileResponse(VmProfileSettings):
     within_caps: bool
     created_at: datetime
     updated_at: datetime
+    last_build: LastLayerBuild | None = None
+    """The latest build of its layer the gateway reported; null before the first."""
 
 
 class PlatformVmCapsBody(BaseModel):

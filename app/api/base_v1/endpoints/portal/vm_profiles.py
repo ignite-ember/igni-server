@@ -7,6 +7,7 @@ super admin's alone. See `docs/service-identity.md` §12.
 
 from fastapi import APIRouter, Depends, Request, Response, status
 
+from app.api.base_v1.schema.approve_build_paths import ApproveBuildPaths
 from app.api.base_v1.schema.audit_detail import (
     PathsChange,
     ProfilePrivilegedPathsAudit,
@@ -106,6 +107,24 @@ async def replace_profile(
     with VmProfileRefusals():
         saved = await VmProfiles().replace(
             authority.org_id, profile_id, body, by_user_id=authority.user_id, may_grant=authority.is_super_admin
+        )
+    _audit_saved(request, saved)
+    return saved.profile
+
+
+@router.post('/orgs/{org_id}/vm-profiles/{profile_id}/approve-build-paths', response_model=VmProfileResponse)
+async def approve_build_paths(
+    request: Request,
+    org_id: str,
+    profile_id: str,
+    body: ApproveBuildPaths,
+    admin: PortalAccount = Depends(require_super_admin),
+) -> VmProfileResponse:
+    """Add exactly the privileged paths the profile's refused build is waiting for; 409 if they differ."""
+    authority = await require_org_authority(org_id, admin)
+    with VmProfileRefusals():
+        saved = await VmProfiles().approve_build_paths(
+            authority.org_id, profile_id, body.paths, by_user_id=admin.user_id
         )
     _audit_saved(request, saved)
     return saved.profile

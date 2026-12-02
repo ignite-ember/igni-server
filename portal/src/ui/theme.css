@@ -17,6 +17,8 @@
   --radius-md: 10px;
   --sidebar-w: 260px;
   --measure: 900px;
+  /* A detail page that uses a wide window: two columns from 1200px. */
+  --measure-wide: 1400px;
   --control-h: 32px;
   --control-h-sm: 28px;
   --header-h: 60px;

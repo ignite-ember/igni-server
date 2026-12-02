@@ -34,17 +34,20 @@ from app.db.sql.apps import AppsDB
 from app.db.sql.models.app_space import SPACE
 from app.db.sql.models.registered_client import APP
 from app.db.sql.models.vm_profile import VmProfile
+from app.db.sql.models.vm_profile_build import VmProfileBuild
 from app.db.sql.registered_clients import RegisteredClientDB
 from app.db.sql.spaces import SpacesDB
 from app.db.sql.team import TeamDB
 from app.db.sql.vm_profiles import VmProfileNameTaken, VmProfilesDB
 from app.security.producer import ProducerRef
+from app.services.cloud.layer_builds import LayerBuilds
 from app.services.cloud.privileged_paths import PrivilegedPaths
 from app.services.cloud.vm_caps import VmCaps
 from app.services.cloud.vm_defaults import VmDefaults
 from app.services.cloud.vm_profile_errors import (
     AppNotFound,
     AppNotInOrg,
+    BuildPathsNotAwaiting,
     DefaultProfileKept,
     GroupNotFound,
     MemberNotInOrg,
@@ -74,6 +77,7 @@ class VmProfiles:
         team: TeamDB | None = None,
         groups: GroupExtensions | None = None,
         apps: AppsDB | None = None,
+        builds: LayerBuilds | None = None,
     ) -> None:
         self._db = db or VmProfilesDB()
         self._caps = caps or VmCaps()
@@ -83,6 +87,7 @@ class VmProfiles:
         self._team = team or TeamDB()
         self._groups = groups or GroupExtensions()
         self._apps = apps or AppsDB()
+        self._builds = builds or LayerBuilds()
 
     @staticmethod
     def settings_of(profile: VmProfile) -> VmProfileSettings:
@@ -143,7 +148,9 @@ class VmProfiles:
             privileged_paths=list(effective.privileged_paths or []),
         )
 
-    def response(self, profile: VmProfile, caps: PlatformVmCapsBody) -> VmProfileResponse:
+    def response(
+        self, profile: VmProfile, caps: PlatformVmCapsBody, build: VmProfileBuild | None = None
+    ) -> VmProfileResponse:
         settings = self.settings_of(profile)
         effective = VmCaps.clamped(settings, caps)
         return VmProfileResponse(
@@ -155,6 +162,7 @@ class VmProfiles:
             within_caps=VmCaps.refusal(settings, caps) is None,
             created_at=profile.created_at,
             updated_at=profile.updated_at,
+            last_build=LayerBuilds.last(build, list(profile.privileged_paths or [])) if build else None,
         )
 
     async def default(self, org_id: str) -> VmProfile:
@@ -175,12 +183,13 @@ class VmProfiles:
         default = await self.default(org_id)
         caps = await self._caps.get()
         clients = {client.client_id: client.name for client in await self._clients.apps_of(org_id)}
+        builds = {build.profile_id: build for build in await self._builds.of_org(org_id)}
         return VmProfilesOverview(
             org_id=org_id,
             caps=caps,
             quota=await self._quotas.get(org_id),
             default_profile_id=default.id,
-            profiles=[self.response(profile, caps) for profile in await self._db.all(org_id)],
+            profiles=[self.response(profile, caps, builds.get(profile.id)) for profile in await self._db.all(org_id)],
             groups=[
                 ProducerAssignment(id=group.id, name=group.name, vm_profile_id=group.vm_profile_id)
                 for group in await self._db.groups(org_id)
@@ -219,7 +228,27 @@ class VmProfiles:
             profile = await self._db.replace(org_id, self._row(settings, id=profile_id, updated_by_user_id=by_user_id))
         except VmProfileNameTaken as exc:
             raise ProfileNameTaken(settings.name) from exc
-        return VmProfileSaved(profile=self.response(profile, await self._caps.get()), privileged_paths_before=before)
+        build = await self._builds.of_profile(org_id, profile_id)
+        return VmProfileSaved(
+            profile=self.response(profile, await self._caps.get(), build), privileged_paths_before=before
+        )
+
+    async def approve_build_paths(
+        self, org_id: str, profile_id: str, paths: list[str], *, by_user_id: str
+    ) -> VmProfileSaved:
+        """Add exactly the paths the profile's last build is waiting for; a super admin's call."""
+        profile = await self._profile(org_id, profile_id)
+        before = list(profile.privileged_paths or [])
+        build = await self._builds.of_profile(org_id, profile_id)
+        waiting = {entry.path for entry in LayerBuilds.awaiting(build, before)} if build else set()
+        if not waiting or set(paths) != waiting:
+            raise BuildPathsNotAwaiting()
+        stored = await self._db.set_privileged_paths(
+            org_id, profile_id, PrivilegedPaths.checked(before + paths), by_user_id=by_user_id
+        )
+        return VmProfileSaved(
+            profile=self.response(stored, await self._caps.get(), build), privileged_paths_before=before
+        )
 
     async def delete(self, org_id: str, profile_id: str) -> None:
         profile = await self._profile(org_id, profile_id)
