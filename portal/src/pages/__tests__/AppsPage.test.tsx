@@ -40,6 +40,17 @@ describe('AppsPage', () => {
     expect(card).toHaveTextContent('thumb-1')
   })
 
+  test('tags an app with the group it works in, and nothing when it has none', async () => {
+    const inGroup: OrgApp = { ...BOT, app_id: 'app-2', client_id: 'app-2', name: 'Triage bot', group_id: 'g-1', group_name: 'Support' }
+    server.use(http.get('/v1/portal/apps', () => HttpResponse.json({ apps: [BOT, inGroup] })))
+
+    renderWithProviders(<AppsPage />)
+
+    const tagged = await screen.findByRole('listitem', { name: 'Triage bot' })
+    expect(tagged.querySelector('.hero-chip')).toHaveTextContent('Support')
+    expect(screen.getByRole('listitem', { name: 'Review bot' }).querySelector('.hero-chip')).toBeNull()
+  })
+
   test('registers one with its public key', async () => {
     let sent: unknown = null
     server.use(

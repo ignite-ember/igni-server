@@ -19,6 +19,7 @@ import { Banner } from '../ui/Banner'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { CardGrid } from '../ui/CardGrid'
+import { Chip } from '../ui/Chip'
 import { formatDay } from '../ui/dates'
 import { Dialog } from '../ui/Dialog'
 import { Field } from '../ui/Field'
@@ -173,6 +174,7 @@ export function AppsPage() {
               name={app.name}
               to={`/apps/${app.app_id}`}
               description={`Owner: ${app.owner_email ?? 'nobody'}`}
+              chips={app.group_name ? <Chip title="The app works in this group's setup">{app.group_name}</Chip> : undefined}
               meta={[
                 <span key="key" className="mono" title="Key thumbprint">
                   {app.thumbprint}
