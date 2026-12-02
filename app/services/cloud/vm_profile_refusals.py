@@ -15,6 +15,8 @@ from app.services.cloud.vm_profile_errors import (
     AppNotFound,
     DefaultProfileKept,
     GroupNotFound,
+    PrivilegedPathRefused,
+    PrivilegedPathsSuperAdminOnly,
     ProducerNotInOrg,
     ProfileBeyondCaps,
     ProfileNameTaken,
@@ -23,7 +25,7 @@ from app.services.cloud.vm_profile_errors import (
 
 
 class VmProfileRefusals:
-    """`with VmProfileRefusals(): ...` turns a profile refusal into a 400, 404 or 409.
+    """`with VmProfileRefusals(): ...` turns a profile refusal into a 400, 403, 404 or 409.
 
     Anything else passes through untouched.
     """
@@ -37,7 +39,9 @@ class VmProfileRefusals:
         exc: BaseException | None,
         traceback: TracebackType | None,
     ) -> None:
-        if isinstance(exc, ProfileBeyondCaps):
+        if isinstance(exc, PrivilegedPathsSuperAdminOnly):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+        if isinstance(exc, ProfileBeyondCaps | PrivilegedPathRefused):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
         if isinstance(exc, ProfileNotFound | GroupNotFound | AppNotFound | ProducerNotInOrg):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

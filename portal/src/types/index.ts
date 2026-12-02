@@ -980,6 +980,13 @@ export interface VmProfileSettings {
    * (air-gapped, or without the capability) keeps the VM internal-only.
    */
   internet?: boolean
+  /** Seconds a paused VM stays in memory before it goes to disk; null: 300. At most the server's `max_pause_s`. */
+  pause_max_s?: number | null
+  /**
+   * Dangerous guest paths the profile's layer may change. Only a super admin
+   * adds one; an org admin may remove. Left out on a save: kept as it is.
+   */
+  privileged_paths?: string[] | null
 }
 
 export interface VmProfile extends VmProfileSettings {
@@ -1000,6 +1007,8 @@ export interface PlatformVmCaps {
   max_volume_gib?: number
   /** The longest `erase_after_idle_days` a profile may have; null: no maximum. */
   max_erase_after_idle_days?: number | null
+  /** The longest a profile may keep a paused VM in memory, in seconds. */
+  max_pause_s?: number
   updated_at?: string | null
 }
 

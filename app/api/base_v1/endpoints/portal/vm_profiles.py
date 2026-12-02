@@ -7,7 +7,13 @@ super admin's alone. See `docs/service-identity.md` §12.
 
 from fastapi import APIRouter, Depends, Request, Response, status
 
-from app.api.base_v1.schema.audit_detail import VmProfileAssignedAudit, VmProfileDecisionAudit, VmProfileSavedAudit
+from app.api.base_v1.schema.audit_detail import (
+    PathsChange,
+    ProfilePrivilegedPathsAudit,
+    VmProfileAssignedAudit,
+    VmProfileDecisionAudit,
+    VmProfileSavedAudit,
+)
 from app.api.base_v1.schema.portal.user import PortalAccount
 from app.api.base_v1.schema.vm_profile_requests import (
     ApproveVmProfileRequest,
@@ -15,6 +21,7 @@ from app.api.base_v1.schema.vm_profile_requests import (
     VmProfileRequestList,
     VmProfileRequestRecord,
 )
+from app.api.base_v1.schema.vm_profile_saved import VmProfileSaved
 from app.api.base_v1.schema.vm_profiles import (
     AssignVmProfile,
     OrgVmQuotaBody,
@@ -60,17 +67,32 @@ async def overview(authority: OrgAuthority = Depends(require_org_authority)) -> 
     return await VmProfiles().overview(authority.org_id)
 
 
-@router.post('/orgs/{org_id}/vm-profiles', response_model=VmProfileResponse, status_code=status.HTTP_201_CREATED)
-async def create_profile(
-    request: Request, body: VmProfileSettings, authority: OrgAuthority = Depends(require_org_authority)
-) -> VmProfileResponse:
-    with VmProfileRefusals():
-        profile = await VmProfiles().create(authority.org_id, body, by_user_id=authority.user_id)
+def _audit_saved(request: Request, saved: VmProfileSaved) -> None:
+    """The profile saved, and its privileged paths' change when they changed."""
+    profile = saved.profile
     RequestAudit.of(request).set_target(target_type='vm_profile', target_id=profile.id)
     RequestAudit.of(request).add_detail(
         VmProfileSavedAudit(name=profile.name, version=profile.version, internet=profile.internet)
     )
-    return profile
+    if profile.privileged_paths != saved.privileged_paths_before:
+        RequestAudit.of(request).add_detail(
+            ProfilePrivilegedPathsAudit(
+                privileged_paths=PathsChange(was=saved.privileged_paths_before, now=profile.privileged_paths)
+            )
+        )
+
+
+@router.post('/orgs/{org_id}/vm-profiles', response_model=VmProfileResponse, status_code=status.HTTP_201_CREATED)
+async def create_profile(
+    request: Request, body: VmProfileSettings, authority: OrgAuthority = Depends(require_org_authority)
+) -> VmProfileResponse:
+    """A new profile. Only a super admin lists privileged paths on it (§12.5)."""
+    with VmProfileRefusals():
+        saved = await VmProfiles().create(
+            authority.org_id, body, by_user_id=authority.user_id, may_grant=authority.is_super_admin
+        )
+    _audit_saved(request, saved)
+    return saved.profile
 
 
 @router.put('/orgs/{org_id}/vm-profiles/{profile_id}', response_model=VmProfileResponse)
@@ -80,13 +102,13 @@ async def replace_profile(
     body: VmProfileSettings,
     authority: OrgAuthority = Depends(require_org_authority),
 ) -> VmProfileResponse:
+    """Every setting. Privileged paths left out are kept; only a super admin adds one, an org admin may remove."""
     with VmProfileRefusals():
-        profile = await VmProfiles().replace(authority.org_id, profile_id, body, by_user_id=authority.user_id)
-    RequestAudit.of(request).set_target(target_type='vm_profile', target_id=profile_id)
-    RequestAudit.of(request).add_detail(
-        VmProfileSavedAudit(name=profile.name, version=profile.version, internet=profile.internet)
-    )
-    return profile
+        saved = await VmProfiles().replace(
+            authority.org_id, profile_id, body, by_user_id=authority.user_id, may_grant=authority.is_super_admin
+        )
+    _audit_saved(request, saved)
+    return saved.profile
 
 
 @router.delete('/orgs/{org_id}/vm-profiles/{profile_id}', status_code=status.HTTP_204_NO_CONTENT)

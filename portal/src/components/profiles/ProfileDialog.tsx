@@ -6,6 +6,7 @@ import { Button } from '../../ui/Button'
 import { Callout } from '../../ui/Callout'
 import { Dialog } from '../../ui/Dialog'
 import { Field } from '../../ui/Field'
+import { Icon } from '../../ui/Icon'
 import { Textarea, TextInput } from '../../ui/inputs'
 import { gbText, mibOf } from './units'
 
@@ -17,10 +18,13 @@ function packageList(text: string): string[] {
     .filter(Boolean)
 }
 
+/** The warning a privileged path carries wherever it is shown. */
+export const PRIVILEGED_WARNING = "Lets this profile's layer change how every program, shell or trust setting works in every cloud workspace using it."
+
 /**
  * A profile's settings in a dialog: size in GB, sleeping, disk, app cleanup,
- * internet, packages and the setup script. Save says what is wrong instead
- * of being greyed out.
+ * internet, packages, the setup script and its privileged changes. Save says
+ * what is wrong instead of being greyed out.
  */
 export function ProfileDialog({
   title,
@@ -28,6 +32,8 @@ export function ProfileDialog({
   saving,
   error,
   maxIdleDays,
+  maxPauseS = null,
+  isSuperAdmin = false,
   onSave,
   onClose,
 }: {
@@ -37,6 +43,10 @@ export function ProfileDialog({
   error: string | null
   /** The server's longest `erase_after_idle_days`; null: none. */
   maxIdleDays: number | null
+  /** The server's longest pause in memory, in seconds; null: not known. */
+  maxPauseS?: number | null
+  /** Only a super admin adds privileged paths; anybody may remove one. */
+  isSuperAdmin?: boolean
   onSave: (settings: VmProfileSettings) => void
   onClose: () => void
 }) {
@@ -53,6 +63,9 @@ export function ProfileDialog({
   const [script, setScript] = useState(initial.setup_script ?? '')
   const [eraseDays, setEraseDays] = useState(initial.erase_after_idle_days == null ? '' : String(initial.erase_after_idle_days))
   const [internet, setInternet] = useState(initial.internet === true)
+  const [pause, setPause] = useState(initial.pause_max_s == null ? '' : String(initial.pause_max_s))
+  const [privileged, setPrivileged] = useState<string[]>(initial.privileged_paths ?? [])
+  const [adding, setAdding] = useState('')
   // Empty on a new profile: the server's standard size. An existing one
   // shows and sends back what it has, so saving never resets a disk set
   // through the API.
@@ -68,6 +81,8 @@ export function ProfileDialog({
     if (normalMib === null) found.normal = 'Enter a size in GB, such as 1 or 0.5.'
     if (memoryMib === null) found.memory = 'Enter a size in GB, such as 4.'
     if (expected.trim() && mibOf(expected) === null) found.expected = 'Enter a size in GB, or leave it empty.'
+    if (pause.trim() && !(Number.isInteger(Number(pause)) && Number(pause) >= 0)) found.pause = 'Enter whole seconds, 0 or more, or leave it empty.'
+    else if (pause.trim() && maxPauseS !== null && Number(pause) > maxPauseS) found.pause = `This server allows at most ${maxPauseS} seconds.`
     setProblems(found)
     if (Object.keys(found).length > 0 || normalMib === null || memoryMib === null) return
     onSave({
@@ -81,6 +96,8 @@ export function ProfileDialog({
       setup_script: script.trim() ? script : null,
       erase_after_idle_days: eraseDays.trim() ? Number(eraseDays) : null,
       internet,
+      pause_max_s: pause.trim() ? Number(pause) : null,
+      privileged_paths: privileged,
       ...(volume.trim() && { volume_gib: Number(volume) }),
       ...(volumeMax.trim() && { volume_max_gib: Number(volumeMax) }),
     })
@@ -127,6 +144,19 @@ export function ProfileDialog({
           <span>Never sleep</span>
         </label>
       </div>
+      <Field
+        label="Keep a paused workspace in memory for up to (seconds)"
+        hint={
+          <>
+            Then put it to disk. A paused workspace resumes instantly and counts as asleep; one on disk wakes a little slower and frees
+            its memory. 0: straight to disk. Empty: 300 seconds.
+            {maxPauseS !== null && ` This server allows at most ${maxPauseS} seconds.`}
+          </>
+        }
+        error={problems.pause}
+      >
+        <TextInput type="number" min={0} max={maxPauseS ?? 86400} value={pause} placeholder="300" onChange={(e) => setPause(e.target.value)} />
+      </Field>
       <div className="form-row">
         <Field label="Disk (GB)" hint="The disk a new workspace of this profile gets.">
           <TextInput type="number" min={1} value={volume} placeholder="Standard" onChange={(e) => setVolume(e.target.value)} />
@@ -180,6 +210,47 @@ export function ProfileDialog({
       <Field label="Setup script" hint="Runs with admin (root) rights when the profile is built, after the packages.">
         <Textarea mono value={script} onChange={(e) => setScript(e.target.value)} rows={4} />
       </Field>
+      <section aria-label="Privileged changes">
+        <h3 className="detail-section-title">Privileged changes</h3>
+        <Callout tone="attention">
+          <strong>{PRIVILEGED_WARNING}</strong> The layer may change only the system paths listed here, such as trusted certificates
+          or login-shell files. {isSuperAdmin ? 'Only a super admin can add one.' : 'Only a super admin can add one; you can remove one.'}
+        </Callout>
+        {privileged.length === 0 ? (
+          <p className="help-line">None: the layer may not change any of them.</p>
+        ) : (
+          <ul className="privileged-paths" aria-label="Privileged paths">
+            {privileged.map((path) => (
+              <li key={path}>
+                <code>{path}</code>
+                <Button variant="icon" size="sm" label={`Remove ${path}`} icon={<Icon name="trash" />} onClick={() => setPrivileged(privileged.filter((p) => p !== path))} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {isSuperAdmin && (
+          <div className="form-row">
+            <Field label="Add a privileged path" hint="An absolute path, or a directory ending in /, such as /etc/ssl/certs/ or /etc/profile.d/.">
+              <TextInput mono value={adding} onChange={(e) => setAdding(e.target.value)} />
+            </Field>
+            <Button
+              style={{ alignSelf: 'end' }}
+              disabled={!adding.trim()}
+              onClick={() => {
+                const path = adding.trim()
+                if (!privileged.includes(path)) setPrivileged([...privileged, path].sort())
+                setAdding('')
+              }}
+            >
+              Add path
+            </Button>
+          </div>
+        )}
+        <p className="help-line">
+          If the server refuses to build this profile&apos;s layer because it changes such a path, the Fleet server&apos;s build log
+          names the paths; a super admin adds them here.
+        </p>
+      </section>
     </Dialog>
   )
 }

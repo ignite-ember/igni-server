@@ -21,16 +21,25 @@ class ProfileVersion:
     #: answer by re-provisioning every VM). The version is a stable contract
     #: with the gateway, so this is a deliberate exception: dropping it is a
     #: fleet-wide re-provision and needs its own rollout.
-    LATER_FIELDS: dict[str, object] = {'erase_after_idle_days': None, 'internet': False}
+    LATER_FIELDS: dict[str, tuple[object, ...]] = {
+        'erase_after_idle_days': (None,),
+        'internet': (False,),
+        'pause_max_s': (None,),
+        'privileged_paths': (None, []),
+    }
 
     @classmethod
     def of(cls, profile_id: str, effective: VmProfileSettings) -> str:
         values = effective.model_dump(mode='json')
         for field, then in cls.LATER_FIELDS.items():
-            if values.get(field) == then:
+            if field in values and values[field] in then:
                 values.pop(field)
         return cls.digest({'id': profile_id, **values})
 
     @classmethod
     def packages(cls, effective: VmProfileShape) -> str:
-        return cls.digest({'packages': effective.packages.model_dump(), 'setup_script': effective.setup_script})
+        """The layer's version: its packages and setup script, and the privileged paths it may change."""
+        layer: dict[str, object] = {'packages': effective.packages.model_dump(), 'setup_script': effective.setup_script}
+        if isinstance(effective, VmProfileSettings) and effective.privileged_paths:
+            layer['privileged_paths'] = effective.privileged_paths
+        return cls.digest(layer)

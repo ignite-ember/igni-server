@@ -31,7 +31,7 @@ const BOSS = {
   is_super_admin: true,
 }
 
-const CAPS = { max_memory_mib: 4096, max_vcpus: 4, max_idle_before_pause_s: 600, max_volume_gib: 20, max_erase_after_idle_days: null, updated_at: null }
+const CAPS = { max_memory_mib: 4096, max_vcpus: 4, max_idle_before_pause_s: 600, max_volume_gib: 20, max_erase_after_idle_days: null, max_pause_s: 3600, updated_at: null }
 
 function serve(onPut: (body: unknown) => void) {
   server.use(
@@ -58,7 +58,7 @@ describe('CloudLimitsPage', () => {
     await userEvent.clear(memory)
     await userEvent.type(memory, '8')
     await userEvent.tab()
-    await expect.poll(() => sent).toEqual([{ max_memory_mib: 8192, max_vcpus: 4, max_idle_before_pause_s: 600, max_volume_gib: 20, max_erase_after_idle_days: null }])
+    await expect.poll(() => sent).toEqual([{ max_memory_mib: 8192, max_vcpus: 4, max_idle_before_pause_s: 600, max_volume_gib: 20, max_erase_after_idle_days: null, max_pause_s: 3600 }])
     expect(await screen.findByText('Saved')).toBeInTheDocument()
   })
 
@@ -81,6 +81,19 @@ describe('CloudLimitsPage', () => {
     await userEvent.type(field, '30')
     await userEvent.tab()
     await expect.poll(() => sent).toEqual([expect.objectContaining({ max_erase_after_idle_days: 30, max_volume_gib: 20 })])
+  })
+
+  test('the longest pause in memory is shown in minutes and saved in seconds', async () => {
+    const sent: unknown[] = []
+    serve((b) => sent.push(b))
+    renderWithProviders(<CloudLimitsPage />)
+    const field = await screen.findByRole('spinbutton', { name: 'Longest a paused workspace stays in memory (minutes)' })
+    expect(field).toHaveValue(60)
+    expect(screen.getByText(/Paused counts as asleep/)).toBeInTheDocument()
+    await userEvent.clear(field)
+    await userEvent.type(field, '10')
+    await userEvent.tab()
+    await expect.poll(() => sent).toEqual([expect.objectContaining({ max_pause_s: 600, max_memory_mib: 4096 })])
   })
 
   test("sets the server's agent limits, leaving the rest to igni's defaults", async () => {

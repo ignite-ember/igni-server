@@ -47,7 +47,7 @@ function AwakeTime({ orgId, canEdit }: { orgId: string; canEdit: boolean }) {
   const note = quota.data.enforced ? 'Workspaces stop waking once it is used up.' : 'Reported on Home, not enforced yet.'
 
   return (
-    <DetailSection title="Awake time" description="How long this organisation's cloud workspaces may be awake in a calendar month, all together.">
+    <DetailSection title="Awake time" description="How long this organisation's cloud workspaces may be awake in a calendar month, all together. Awake means running: a paused or sleeping workspace is not counted.">
       {canEdit ? (
         <CapRow
           label="Awake hours per month"

@@ -52,6 +52,8 @@ class VmProfilesDB(TenantData):
                     volume_max_gib=standard.volume_max_gib,
                     erase_after_idle_days=standard.erase_after_idle_days,
                     internet=standard.internet,
+                    privileged_paths=standard.privileged_paths,
+                    pause_max_s=standard.pause_max_s,
                 )
                 .on_conflict_do_nothing()
             )
@@ -97,6 +99,8 @@ class VmProfilesDB(TenantData):
                         volume_max_gib=profile.volume_max_gib,
                         erase_after_idle_days=profile.erase_after_idle_days,
                         internet=profile.internet,
+                        privileged_paths=profile.privileged_paths,
+                        pause_max_s=profile.pause_max_s,
                         updated_by_user_id=profile.updated_by_user_id,
                         updated_at=datetime.now(timezone.utc),
                     )

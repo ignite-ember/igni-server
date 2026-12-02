@@ -122,6 +122,21 @@ class Change(BaseModel):
     now: str = Field(alias='to')
 
 
+class PathsChange(BaseModel):
+    """A list setting before and after, as `{"from": [...], "to": [...]}`."""
+
+    model_config = ConfigDict(serialize_by_alias=True, populate_by_name=True)
+
+    was: list[str] = Field(alias='from')
+    now: list[str] = Field(alias='to')
+
+
+class ProfilePrivilegedPathsAudit(BaseModel):
+    """A VM profile's privileged paths, changed: what its layer may change in every workspace given it (§12.5)."""
+
+    privileged_paths: PathsChange
+
+
 class ExtensionAvailabilityAudit(BaseModel):
     """Who an extension is available to, changed: `all` or `chosen`, and the chosen organisations' ids."""
 

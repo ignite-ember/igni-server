@@ -9,6 +9,8 @@ export interface LiveProducer {
   name: string
   user_id: string | null
   state: LiveState
+  /** Asleep but still held in its node's memory: paused, not yet on disk. Paused counts as asleep. */
+  paused?: boolean
   awake_since: string | null
   profile: string | null
   node_id: string | null

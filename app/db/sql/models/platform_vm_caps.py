@@ -27,6 +27,8 @@ class PlatformVmCaps(Base):
     #: The longest `erase_after_idle_days` a profile may have; null allows
     #: any, including never. Set, a profile must erase within it.
     max_erase_after_idle_days: Mapped[int | None] = Column(Integer, nullable=True)
+    #: The longest `pause_max_s` a profile may have; a profile is served clamped to it.
+    max_pause_s: Mapped[int] = Column(Integer, nullable=False, server_default=text('3600'), default=3600)
     updated_by_user_id: Mapped[str | None] = Column(
         Text, ForeignKey('users.user_id', ondelete='SET NULL'), nullable=True
     )

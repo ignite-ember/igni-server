@@ -35,6 +35,7 @@ function WorkspaceLimits({ caps }: { caps: PlatformVmCaps }) {
         max_idle_before_pause_s: next.max_idle_before_pause_s,
         ...(next.max_volume_gib != null && { max_volume_gib: next.max_volume_gib }),
         max_erase_after_idle_days: next.max_erase_after_idle_days ?? null,
+        ...(next.max_pause_s != null && { max_pause_s: next.max_pause_s }),
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['vm-caps'] }),
   })
@@ -96,6 +97,16 @@ function WorkspaceLimits({ caps }: { caps: PlatformVmCaps }) {
           onCommit={(v) => apply({ max_idle_before_pause_s: v === null ? null : v * 60 })}
         />
         {sleepSaved && <span className="saved-tick">Saved</span>}
+        <CapRow
+          label="Longest a paused workspace stays in memory (minutes)"
+          hint="A paused workspace resumes instantly; after this it is put to disk and frees its memory. Paused counts as asleep, not awake."
+          initial={caps.max_pause_s == null ? null : Math.round(caps.max_pause_s / 60)}
+          min={0}
+          max={1440}
+          optional
+          emptyLabel="As now"
+          onCommit={(v) => apply({ max_pause_s: v === null ? undefined : v * 60 })}
+        />
       </DetailSection>
 
       <DetailSection title="App cleanup">

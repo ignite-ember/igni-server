@@ -60,8 +60,31 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   chat request reads none; a change shows at once in the worker that took it
   and within 30 seconds in the others. The use counters are always live.
 
+- **Privileged layer paths on a VM profile.** `privileged_paths` lists the
+  dangerous guest paths a profile's layer may change (the dynamic linker,
+  trusted certificates, login-shell files, `/etc/python3*/`, PAM, sudo, apt's
+  configuration); any path outside that set is refused (400). Only a super
+  admin adds a path (403 for an org admin); an org admin's save keeps the
+  list, and may remove entries. Every change is audited as
+  `{"privileged_paths": {"from", "to"}}`. The feed's `profile` carries it and
+  both `profile_version` and `packages_version` move when it changes (tenant
+  migration t0038). The profile dialog has a *Privileged changes* section,
+  editable by a super admin only (`docs/service-identity.md` §12.5).
+- **How long a paused workspace stays in memory.** `pause_max_s` on a VM
+  profile (null: 300 s; 0–86400) and the platform cap `max_pause_s` (default
+  3600, `CLOUD_VM__CAP_MAX_PAUSE_S`; shared migration 0041). A profile above
+  the cap is refused; one saved before the cap was lowered is served clamped.
+  The feed's `profile` always carries the number; a profile that names none
+  keeps its `profile_version`. Set on the profile dialog and on *Server
+  limits* (§12.5).
+
 ### Changed
 
+- **A paused workspace is asleep.** The live snapshot accepts Fleet 0.1.8's
+  per-VM `state` of `running` or `paused`; a paused VM (and one an older
+  gateway calls `suspending`) is shown asleep, dimmed, with `paused: true` on
+  `LiveProducer`, and is not counted awake. The portal's awake-time text says
+  awake means running (§12.5).
 - **A new model connection gets an id of its own.** Adding one
   (`POST /v1/portal/inference/nodes`) keeps the `node_id` typed as the
   connection's `name` and stores the name plus a random suffix as its id, so

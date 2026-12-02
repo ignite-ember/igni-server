@@ -176,7 +176,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 |---|---|---|---|---|
 | `org_apps` | 3 | `created_at`, `created_by_user_id`, `owner_user_id` | — | 3 |
 | `org_app_extensions` | 4 | `app_id`, `enabled_at`, `enabled_by_user_id`, `extension_id` | — | 1 |
-| `vm_profiles` | 5 | `created_at`, `created_by_user_id`, `name`, `updated_at`, `updated_by_user_id` | — | 13 |
+| `vm_profiles` | 5 | `created_at`, `created_by_user_id`, `name`, `updated_at`, `updated_by_user_id` | — | 15 |
 | `vm_profile_requests` | 6 | `decided_at`, `decided_by_user_id`, `reason`, `state`, `subject_id`, `subject_kind` | — | 8 |
 | `vm_commands` | 13 | `command`, `created_at`, `error`, `exit_code`, `finished_at`, `output`, `producer_id`, `producer_kind`, `requested_as`, `requested_by_id`, `requested_by_kind`, `started_at`, `state` | — | 6 |
 | `vm_jobs` | 7 | `cancelled_at`, `cancelled_by_id`, `command`, `created_at`, `requested_as`, `requested_by_id`, `requested_by_kind` | — | 4 |
@@ -194,7 +194,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 | `vm_credentials` | 11 | `created_at`, `created_by_id`, `created_by_kind`, `last_used_at`, `producer_id`, `producer_kind`, `revoked_at`, `revoked_by_id`, `revoked_reason` | `previous_hashes`, `secret_hash` | 8 |
 | `person_mcp_approvals` | 4 | `approved_at`, `server_name`, `source`, `user_id` | — | 1 |
 | `person_event_owner` | 3 | `owner`, `updated_at`, `user_id` | — | 1 |
-| `platform_vm_caps` | 1 | — | `updated_by_user_id` | 7 |
+| `platform_vm_caps` | 1 | — | `updated_by_user_id` | 8 |
 | `org_vm_quotas` | 1 | — | `updated_by_user_id` | 3 |
 | `app_spaces` | 1 | — | `external_id` | 3 |
 | `platform_space_caps` | 1 | — | `updated_by_user_id` | 4 |

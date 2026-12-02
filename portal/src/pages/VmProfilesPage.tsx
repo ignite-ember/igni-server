@@ -13,7 +13,7 @@ import { useSearchParams } from 'react-router-dom'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { ProfileDialog } from '../components/profiles/ProfileDialog'
-import { appCleanupLine, gb, sizeLine, sleepLine } from '../components/profiles/units'
+import { appCleanupLine, gb, pauseLine, sizeLine, sleepLine } from '../components/profiles/units'
 import { VmProfileRequests } from '../components/VmProfileRequests'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { ProducerAssignment, UserMe, VmProfile, VmProfileSettings, VmProfilesOverview } from '../types'
@@ -44,6 +44,8 @@ const BLANK: VmProfileSettings = {
   setup_script: null,
   erase_after_idle_days: null,
   internet: false,
+  pause_max_s: null,
+  privileged_paths: [],
 }
 
 function packageCount(p: VmProfile): number {
@@ -74,11 +76,17 @@ function ProfileCard({ profile, data, onEdit, onDelete }: { profile: VmProfile; 
           ) : (
             <Chip tone="faint">Internal only</Chip>
           )}
+          {(profile.privileged_paths?.length ?? 0) > 0 && (
+            <Chip tone="attention">
+              <span aria-label={`${profile.name} may make privileged changes`}>Privileged changes</span>
+            </Chip>
+          )}
           {!profile.within_caps && <Chip tone="danger">Over this server&apos;s limits</Chip>}
         </>
       }
       meta={[
         sleepLine(profile.idle_before_pause_s),
+        pauseLine(profile.pause_max_s),
         appCleanupLine(profile.erase_after_idle_days),
         packages > 0 ? countOf(packages, 'package') : null,
         profile.is_default ? null : users.length > 0 ? `Used by ${users.map((u) => u.name).join(', ')}` : 'Not used yet',
@@ -308,6 +316,8 @@ export function VmProfilesPage({ frame }: { frame?: PageFrame }) {
           saving={save.isPending}
           error={save.isError ? refusalOf(save.error) : null}
           maxIdleDays={data?.caps.max_erase_after_idle_days ?? null}
+          maxPauseS={data?.caps.max_pause_s ?? null}
+          isSuperAdmin={me.data?.is_super_admin === true}
           onSave={(settings) => save.mutate(settings)}
           onClose={() => setEditing(null)}
         />

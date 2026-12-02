@@ -9,16 +9,19 @@ from pydantic import BaseModel, Field
 
 #: A VM that is not asleep, as the gateway sees it: working, awake and idle, or on its way in or out.
 AwakeState = Literal['working', 'idle', 'suspending', 'waking']
+#: What a gateway may say of a VM: an awake state, or Fleet 0.1.8's `running` or `paused`. A paused VM is
+#: asleep (`docs/service-identity.md` §12.5), and so is one an older gateway calls `suspending`.
+ReportedState = Literal['working', 'idle', 'suspending', 'waking', 'running', 'paused']
 ProducerKind = Literal['person', 'app', 'space']
 
 
 class LiveVm(BaseModel):
-    """One VM that is not asleep, in the gateway's snapshot."""
+    """One VM in the gateway's snapshot: awake, or paused in memory (asleep)."""
 
     org_id: str = Field(min_length=1)
     kind: ProducerKind
     producer_id: str = Field(min_length=1)
-    state: AwakeState
+    state: ReportedState
     awake_since: datetime | None = None
     node_id: str | None = None
     cpu_pct: float | None = Field(default=None, ge=0)
@@ -63,6 +66,8 @@ class LiveProducer(BaseModel):
     #: The person's user id; null for an app or a space.
     user_id: str | None = None
     state: AwakeState | Literal['asleep'] = 'asleep'
+    #: Asleep but still held in its node's memory: paused, not yet on disk.
+    paused: bool = False
     awake_since: datetime | None = None
     #: Its VM profile's name.
     profile: str | None = None

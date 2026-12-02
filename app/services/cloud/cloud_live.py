@@ -1,8 +1,10 @@
 """The live view of the cloud: the gateway's snapshot laid over the producers igni server knows.
 
 The gateway sends only the VMs that are not asleep; every other active
-producer of the organisation is shown asleep. Positions never depend on
-state: producers are sorted by kind, then name, then id.
+producer of the organisation is shown asleep. A VM it says is paused (or,
+before Fleet 0.1.8, suspending) is asleep too: awake means running.
+Positions never depend on state: producers are sorted by kind, then name,
+then id.
 """
 
 from __future__ import annotations
@@ -10,6 +12,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from app.api.base_v1.schema.cloud_live import (
+    AwakeState,
     CloudLiveAck,
     CloudLiveReport,
     CloudLiveSummary,
@@ -25,6 +28,10 @@ from app.db.sql.cloud_roster import CloudRosterDB, RosterProducer
 STALE_AFTER_INTERVALS = 3
 #: The interval shown before any snapshot says its own.
 DEFAULT_INTERVAL_S = 5
+#: CPU, in per cent of one vCPU, from which a VM reported `running` is shown working (the gateway's own rule).
+WORKING_CPU_PCT = 5.0
+#: What a gateway says of a VM paused in memory: asleep.
+_PAUSED = ('paused', 'suspending')
 
 _KIND_ORDER = {'person': 0, 'app': 1, 'space': 2}
 
@@ -88,17 +95,27 @@ class CloudLive:
         return sorted(shown.values(), key=lambda p: (_KIND_ORDER.get(p.kind, 9), p.name.casefold(), p.producer_id))
 
     @staticmethod
+    def _awake_state(vm: LiveVm) -> AwakeState:
+        """What a VM the gateway calls `running` is shown as; any other awake state as it is."""
+        if vm.state == 'running':
+            return 'working' if (vm.cpu_pct or 0.0) >= WORKING_CPU_PCT else 'idle'
+        return vm.state  # type: ignore[return-value]
+
+    @staticmethod
     def _producer(producer: RosterProducer, vm: LiveVm | None) -> LiveProducer:
+        paused = vm is not None and vm.state in _PAUSED
+        live = None if paused else vm
         return LiveProducer(
             producer_id=producer.producer_id,
             kind=producer.producer_kind,  # type: ignore[arg-type]
             name=producer.name,
             user_id=producer.producer_id if producer.producer_kind == 'person' else None,
-            state=vm.state if vm else 'asleep',
-            awake_since=vm.awake_since if vm else None,
+            state=CloudLive._awake_state(live) if live else 'asleep',
+            paused=paused,
+            awake_since=live.awake_since if live else None,
             profile=producer.profile_name,
             node_id=vm.node_id if vm else None,
-            cpu_pct=vm.cpu_pct if vm else None,
-            memory_used_mib=vm.memory_used_mib if vm else None,
-            memory_ceiling_mib=producer.memory_ceiling_mib or (vm.memory_limit_mib if vm else None),
+            cpu_pct=live.cpu_pct if live else None,
+            memory_used_mib=live.memory_used_mib if live else None,
+            memory_ceiling_mib=producer.memory_ceiling_mib or (live.memory_limit_mib if live else None),
         )

@@ -24,6 +24,7 @@ class VmProfile(TenantBase):
         UniqueConstraint('name', name='uq_vm_profiles_name'),
         Index('uq_vm_profiles_one_default', 'is_default', unique=True, postgresql_where=text('is_default')),
         CheckConstraint('erase_after_idle_days IS NULL OR erase_after_idle_days >= 1', name='ck_vm_profiles_idle_days'),
+        CheckConstraint('pause_max_s IS NULL OR pause_max_s BETWEEN 0 AND 86400', name='ck_vm_profiles_pause_max_s'),
     )
 
     id: Mapped[str] = Column(Text, primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -59,6 +60,12 @@ class VmProfile(TenantBase):
     #: it is a security decision; a node that may not grant it (air-gapped,
     #: or without the capability) starts the VM internal-only anyway.
     internet: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('false'), default=False)
+    #: Dangerous guest paths the profile's layer may change (§12.5); only a super admin adds one.
+    privileged_paths: Mapped[list[str]] = Column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb"), default=list
+    )
+    #: Seconds a paused VM stays in memory before it goes to disk; null: the default, 300.
+    pause_max_s: Mapped[int | None] = Column(Integer, nullable=True)
     created_by_user_id: Mapped[str | None] = Column(Text, nullable=True)
     updated_by_user_id: Mapped[str | None] = Column(Text, nullable=True)
     created_at: Mapped[datetime] = Column(

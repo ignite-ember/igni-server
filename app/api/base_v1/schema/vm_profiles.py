@@ -6,8 +6,9 @@ See `docs/service-identity.md` §12.
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_validator, StringConstraints
 
 from app.api.base_v1.schema.effective_vm_profile import EffectiveVmProfile, VmPackages
 from app.api.base_v1.schema.vm_commands import Requester
@@ -22,6 +23,15 @@ MAX_VOLUME_GIB = 65536
 
 #: The most days anything may name for erasure after inactivity — the caps set the real limit.
 MAX_IDLE_DAYS = 3650
+
+#: How long a paused VM stays in memory when its profile names nothing, in seconds.
+DEFAULT_PAUSE_MAX_S = 300
+
+#: The longest pause in memory anything may name, in seconds — the caps set the real limit.
+MAX_PAUSE_S = 86400
+
+#: The most privileged paths one profile may name.
+MAX_PRIVILEGED_PATHS = 64
 
 
 class VmProfileShape(BaseModel):
@@ -90,9 +100,19 @@ class VmProfileSettings(VmProfileShape):
     """Everything a profile says — what an org admin writes, whole."""
 
     name: str = Field(min_length=1, max_length=60)
+    #: Seconds a paused VM stays in memory before it goes to disk; 0: at
+    #: once. Null: `DEFAULT_PAUSE_MAX_S`. Served clamped to `max_pause_s`.
+    pause_max_s: int | None = Field(default=None, ge=0, le=MAX_PAUSE_S)
+    #: Dangerous guest paths the profile's layer may change (§12.5). Only a
+    #: super admin adds one; an org admin may remove. Null keeps what the
+    #: profile has.
+    privileged_paths: list[Annotated[str, StringConstraints(max_length=512)]] | None = Field(
+        default=None, max_length=MAX_PRIVILEGED_PATHS
+    )
 
 
 class VmProfileResponse(VmProfileSettings):
+    privileged_paths: list[str] = Field(default_factory=list)
     id: str
     is_default: bool
     #: Changes whenever anything in the profile does.
@@ -117,6 +137,8 @@ class PlatformVmCapsBody(BaseModel):
     #: The longest `erase_after_idle_days`; null allows any, never
     #: included. Set, every profile must erase an unwoken VM within it.
     max_erase_after_idle_days: int | None = Field(default=None, ge=1, le=MAX_IDLE_DAYS)
+    #: The longest a profile may keep a paused VM in memory, in seconds.
+    max_pause_s: int = Field(default=3600, ge=0, le=MAX_PAUSE_S)
 
 
 class PlatformVmCapsResponse(PlatformVmCapsBody):
