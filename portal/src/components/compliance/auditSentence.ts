@@ -25,6 +25,7 @@ const PHRASES: Record<string, string> = {
   'DELETE /clients/{client_id}': 'removed an extension',
   'POST /clients/{client_id}/held-update/approve': "approved an extension's update",
   'POST /clients/{client_id}/held-update/reject': "rejected an extension's update",
+  'PUT /clients/{client_id}/availability': 'changed which organisations an extension is available to',
   'POST /groups': 'created a group',
   'PATCH /groups/{group_id}': 'changed a group',
   'DELETE /groups/{group_id}': 'deleted a group',

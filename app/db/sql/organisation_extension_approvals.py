@@ -4,22 +4,38 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, exists, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.db.sql import SQLAlchemySessionManager
+from app.db.sql.models.extension_availability import ExtensionAvailability
 from app.db.sql.models.organisation_extension_approval import (
     ORG_APPROVED,
     ORG_REVOKED,
     OrganisationExtensionApproval,
 )
 from app.db.sql.models.registered_client import APPROVED, RegisteredClient, SERVICE
+from app.db.sql.schemas.available_to import AvailableTo
 from app.db.sql.schemas.organisation_extension_approval import OrganisationApprovalCount
 from app.utils.singleton import SingletonMeta
 
 
 class OrganisationExtensionApprovalDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
-    """Rows are kept on revocation, so a service the organisation once let in is still told to erase."""
+    """Rows are kept on revocation, so a service the organisation once let in is still told to erase.
+
+    An approval counts only while the service is available to the organisation; erasure ignores that.
+    """
+
+    @staticmethod
+    def _available() -> ColumnElement[bool]:
+        """The approving organisation is one the service is available to."""
+        return or_(
+            RegisteredClient.available_to == AvailableTo.ALL,
+            exists().where(
+                ExtensionAvailability.client_id == OrganisationExtensionApproval.client_id,
+                ExtensionAvailability.org_id == OrganisationExtensionApproval.org_id,
+            ),
+        )
 
     async def of(self, org_id: str) -> list[OrganisationExtensionApproval]:
         """Every decision this organisation made, approved or revoked."""
@@ -30,7 +46,7 @@ class OrganisationExtensionApprovalDB(SQLAlchemySessionManager, metaclass=Single
             return list(result.scalars().all())
 
     async def allows(self, org_id: str, client_id: str) -> bool:
-        """The service is approved for the server and by this organisation."""
+        """The service is approved for the server, available to this organisation and approved by it."""
         async with self.session_scope() as session:
             result = await session.execute(
                 select(OrganisationExtensionApproval.client_id)
@@ -41,12 +57,13 @@ class OrganisationExtensionApprovalDB(SQLAlchemySessionManager, metaclass=Single
                     OrganisationExtensionApproval.state == ORG_APPROVED,
                     RegisteredClient.state == APPROVED,
                     RegisteredClient.kind == SERVICE,
+                    self._available(),
                 )
             )
             return result.first() is not None
 
     async def approved_client_ids(self, org_id: str) -> set[str]:
-        """The services this organisation approved that the server still approves."""
+        """The services this organisation approved that the server still approves and makes available to it."""
         async with self.session_scope() as session:
             result = await session.execute(
                 select(OrganisationExtensionApproval.client_id)
@@ -55,6 +72,7 @@ class OrganisationExtensionApprovalDB(SQLAlchemySessionManager, metaclass=Single
                     OrganisationExtensionApproval.org_id == org_id,
                     OrganisationExtensionApproval.state == ORG_APPROVED,
                     RegisteredClient.state == APPROVED,
+                    self._available(),
                 )
             )
             return {str(client_id) for client_id in result.scalars().all()}
@@ -68,22 +86,26 @@ class OrganisationExtensionApprovalDB(SQLAlchemySessionManager, metaclass=Single
             return {str(client_id) for client_id in result.scalars().all()}
 
     async def approving_org_ids(self, client_id: str) -> set[str]:
-        """Every organisation that approves this service now."""
+        """Every organisation that approves this service now and that it is available to."""
         async with self.session_scope() as session:
             result = await session.execute(
-                select(OrganisationExtensionApproval.org_id).where(
+                select(OrganisationExtensionApproval.org_id)
+                .join(RegisteredClient, RegisteredClient.client_id == OrganisationExtensionApproval.client_id)
+                .where(
                     OrganisationExtensionApproval.client_id == client_id,
                     OrganisationExtensionApproval.state == ORG_APPROVED,
+                    self._available(),
                 )
             )
             return {str(org_id) for org_id in result.scalars().all()}
 
     async def counts(self) -> list[OrganisationApprovalCount]:
-        """Per service, how many organisations approve it now."""
+        """Per service, how many organisations it is available to approve it now."""
         async with self.session_scope() as session:
             result = await session.execute(
                 select(OrganisationExtensionApproval.client_id, func.count())
-                .where(OrganisationExtensionApproval.state == ORG_APPROVED)
+                .join(RegisteredClient, RegisteredClient.client_id == OrganisationExtensionApproval.client_id)
+                .where(OrganisationExtensionApproval.state == ORG_APPROVED, self._available())
                 .group_by(OrganisationExtensionApproval.client_id)
             )
             return [

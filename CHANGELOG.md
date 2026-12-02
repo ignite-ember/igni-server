@@ -40,6 +40,18 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   entry carries `multimodal`, true only when every connection serving that
   model to the caller's organisation is multimodal; igni-core shows images to
   a model from `read_document` only when it is true.
+- **An extension for chosen organisations.** The super admin can make an
+  extension available to chosen organisations only
+  (`PUT /v1/portal/clients/{client_id}/availability`
+  `{"available_to": "chosen", "org_ids": [...]}`; shared migration 0037,
+  `registered_clients.available_to` and `extension_availability`). Every
+  extension stays available to every organisation until then. An organisation
+  that is not chosen is treated as one that has not approved it: no service
+  token, no service call, no token for its URL, no portal sign-in, not listed.
+  Its approval is kept and counts again once it is chosen again; revoking
+  always works; erasure and export still reach a service it once approved.
+  The extension's page has an *Available to* section and its card says how
+  many organisations it is available to (`docs/service-identity.md` §8.5).
 
 ### Changed
 

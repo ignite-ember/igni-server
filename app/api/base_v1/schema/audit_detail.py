@@ -122,6 +122,14 @@ class Change(BaseModel):
     now: str = Field(alias='to')
 
 
+class ExtensionAvailabilityAudit(BaseModel):
+    """Who an extension is available to, changed: `all` or `chosen`, and the chosen organisations' ids."""
+
+    client: str
+    mode: Change
+    organisations: Change
+
+
 class GroupModeChangedAudit(BaseModel):
     """Where igni runs for a group's people, changed (`local`, `cloud`, `local_and_cloud`)."""
 

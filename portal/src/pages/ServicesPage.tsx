@@ -39,6 +39,7 @@ import { SearchTool } from '../ui/SearchTool'
 import { StatusChip } from '../ui/StatusChip'
 import { useSavedFlash } from '../ui/useSavedFlash'
 import { useTabParam } from '../ui/useTabParam'
+import { availableToLine } from '../components/availability/availableTo'
 import '../components/extensions/extensions.css'
 import { LicenceTab } from './LicencePage'
 
@@ -112,6 +113,9 @@ function InstalledCard({
           ? registration.approved_organisations === 1
             ? 'Approved by 1 organisation'
             : `Approved by ${registration.approved_organisations} organisations`
+          : undefined,
+        registration.kind === 'service'
+          ? availableToLine({ available_to: registration.available_to ?? 'all', org_ids: registration.available_org_ids ?? [] }) ?? undefined
           : undefined,
         ...(licence ? licenceMeta(licence) : []),
       ]}

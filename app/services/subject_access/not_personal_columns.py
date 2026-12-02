@@ -24,6 +24,7 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'registered_clients.state',
         'registered_clients.created_at',
         'registered_clients.decided_at',
+        'registered_clients.available_to',
         # An organisation's own approval of an extension: software and a decision; who decided is personal.
         'organisation_extension_approvals.org_id',
         'organisation_extension_approvals.client_id',

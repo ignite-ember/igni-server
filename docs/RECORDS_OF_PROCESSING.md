@@ -216,7 +216,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 | Table | Held | Returned on a subject-access request | Withheld | Not personal |
 |---|---|---|---|---|
-| `registered_clients` | 1 | — | `decided_by_user_id` | 11 |
+| `registered_clients` | 1 | — | `decided_by_user_id` | 12 |
 | `organisation_extension_approvals` | 1 | — | `decided_by_user_id` | 4 |
 | `extension_priority` | 1 | — | `set_by_user_id` | 4 |
 
@@ -226,6 +226,7 @@ The shared database holds these as well. None has a column that could name a per
 
 | Table | What it holds |
 |---|---|
+| `extension_availability` | The organisations a super admin made an extension available to, while it is available to chosen organisations only: a service and an organisation per row. Software and organisations, not people. Removed with either. |
 | `service_extensions` | The extension each registered service ships to people's machines: the bundle archive itself (up to 400 MiB of wheels), its manifest, a summary of its plugin, its digest and the service's signature over it. Software, uploaded by a service and distributed to every signed-in machine once a super admin approves the service. Removed with the registration it belongs to. |
 | `extension_assets` | The files a registered service's extension runs that are not Python — a database distribution, a Java runtime, a model — one row per digest: the bytes (up to 1 GiB each), their size and the service's signature over them. Software, uploaded by a service beside its extension and distributed with it. Removed when no version the service holds declares it, or with the registration it belongs to. |
 | `org_domains` | The email domains each organisation claims — `acme.com`, not anybody's address — which decide the organisation a new account joins. |

@@ -334,6 +334,12 @@ ACTIVITIES: tuple[Activity, ...] = (
 #: comparing it with the schema, as a record that had missed them.
 NO_PERSONAL_DATA: tuple[tuple[str, str], ...] = (
     (
+        'extension_availability',
+        'The organisations a super admin made an extension available to, while it '
+        'is available to chosen organisations only: a service and an organisation '
+        'per row. Software and organisations, not people. Removed with either.',
+    ),
+    (
         'service_extensions',
         "The extension each registered service ships to people's machines: "
         'the bundle archive itself (up to 400 MiB of wheels), its manifest, '

@@ -177,6 +177,7 @@ DELIBERATELY_NOT_ORG_SCOPED: list[tuple[str, str]] = [
     # reason: its version reaches every organisation's machines.
     ('POST', '/portal/clients/{other}/held-update/approve'),
     ('POST', '/portal/clients/{other}/held-update/reject'),
+    ('PUT', '/portal/clients/{other}/availability'),
 ]
 
 _ALLOWED_STATUSES = {400, 401, 403, 404, 405, 409, 422, 501, 502, 503}

@@ -162,6 +162,8 @@ export const defaultHandlers = [
   http.get('/v1/portal/orgs/:orgId/vm-profile-requests', () => HttpResponse.json({ requests: [] })),
   http.get('/v1/portal/orgs/:orgId/extensions', ({ params }) => HttpResponse.json({ org_id: params.orgId, extensions: [], awaiting: 0 })),
   http.get('/v1/portal/me/group/pack', () => HttpResponse.json(null)),
+  // The organisation picker of an extension's or a shared connection's "Available to".
+  http.get('/v1/portal/deployment/organizations', () => HttpResponse.json([])),
 
   // The inference page polls this; a deployment with no GPUs configured
   // is a legitimate state, so the default is an empty fleet rather than

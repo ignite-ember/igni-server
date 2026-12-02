@@ -427,7 +427,13 @@ export interface RegisteredClient {
   held_version?: string | null
   /** How many organisations approve it for themselves; absent from an older server. */
   approved_organisations?: number
+  /** Every organisation, or only `available_org_ids`; absent from an older server. */
+  available_to?: AvailableTo
+  available_org_ids?: string[]
 }
+
+/** Who an extension or a shared connection is available to. */
+export type AvailableTo = 'all' | 'chosen'
 
 /** The extension a service ships, as the list of services shows it. */
 export interface ServiceExtensionSummary {
