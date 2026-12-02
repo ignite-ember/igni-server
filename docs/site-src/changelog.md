@@ -6,7 +6,7 @@ igni server is the API, the portal and the migrations. It versions on its own ca
 
 | Package | What it is | Repository | Version now |
 |---|---|---|---|
-| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.10.0 |
+| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.11.0 |
 
 The **Helm chart** version (`0.3.0`) moves independently of the server app version. Keep the two separate.
 
@@ -16,9 +16,9 @@ As of 2026-12-02:
 
 | | Published |
 |---|---|
-| igni server | the git tags **v0.10.0** (and **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
+| igni server | the git tags **v0.11.0** (and **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
-**This documentation describes 0.10.0** — the current release, which is the version the rest of the server pages are written against.
+**This documentation describes 0.11.0** — the current release, which is the version the rest of the server pages are written against.
 
 ## igni server 0.7.0: the pools are gone
 
@@ -93,6 +93,17 @@ The server has moved on three times since 0.7.0. **0.8.1 was the release before 
 - **Cloud use, reported.** Usage per model, people counted against each module's band, cloud time per organisation against its quota (reported, never enforced) and a live snapshot of every awake workspace. Fleet 0.1.6, Artifacts 0.1.2 and CodeIndex 0.1.1 report it; older module versions keep working and report nothing.
 
 The offline bundle carries Fleet 0.1.6, Artifacts 0.1.2 and CodeIndex 0.1.1.
+
+## igni server 0.11.0: an app in a group
+
+**0.11.0 changes interfaces**: an app may now be put in a group, an app's and a space's token are taken by the model list, and the model list says which models take images. Nothing changes for an existing app on upgrade: no app is in a group until an admin puts it in one.
+
+- **An app in a group.** An organisation's admin puts an app in one of its groups, and the app gets what a person in the group gets: the group's pack, extensions, VM profile and default model. The app's own settings are kept and apply again once it leaves the group. A group that runs igni only locally cannot take an app.
+- **An app's igni finds its models.** `GET /v1/chat/models` answers an app's and a space's token; an app in a group gets the group's default model first.
+- **The model list says which models take images.** Each model carries `multimodal`, true only when every connection serving it to the organisation takes images.
+- **The app card names its group**, with the group icon, and Groups has that icon in the sidebar.
+
+The offline bundle carries Fleet 0.1.7, Artifacts 0.1.2 and CodeIndex 0.1.1. Fleet 0.1.7 fixes the guest image's apt sources, which pointed at the machine that built it.
 
 ## Where the release notes live
 
