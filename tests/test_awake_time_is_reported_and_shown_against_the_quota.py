@@ -180,7 +180,7 @@ async def test_an_interval_may_end_exactly_at_midnight() -> None:
 
 async def test_only_a_platform_client_reports(client, acme) -> None:
     module = RegisteredService(kind='service', name='CodeIndex')
-    await module.approve()
+    await module.approve(in_orgs=(acme.org_id,))
     service = await token_for(client, module, organisation=acme.org_id)
     body = _report(_aligned(15), {acme.org_id: 1})
 

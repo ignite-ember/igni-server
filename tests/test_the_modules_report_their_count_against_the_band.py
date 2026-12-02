@@ -27,7 +27,7 @@ async def _module(client, name: str = 'CodeIndex') -> tuple[RegisteredService, d
     """A paid module's own service token, as CodeIndex and Artifacts call igni with."""
     acme = await CloudOrg(client, slug=f'acme-{name.lower()}').create()
     module = RegisteredService(kind='service', name=name)
-    await module.approve()
+    await module.approve(in_orgs=(acme.org_id,))
     return module, await token_for(client, module, organisation=acme.org_id)
 
 

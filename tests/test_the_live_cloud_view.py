@@ -237,7 +237,7 @@ class TestWhoSeesIt:
 
     async def test_only_a_platform_client_sends_a_snapshot(self, client, acme) -> None:
         module = RegisteredService(kind='service', name='CodeIndex')
-        await module.approve()
+        await module.approve(in_orgs=(acme.org_id,))
         service = await token_for(client, module, organisation=acme.org_id)
 
         assert (await client.put(_REPORT, json=_snapshot([]))).status_code == 401
