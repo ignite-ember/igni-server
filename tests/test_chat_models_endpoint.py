@@ -9,12 +9,13 @@ import pytest
 
 from app.services.ai.backend import InferenceBackend
 from app.services.ai.chat.services import chat_services, ChatServices
+from app.services.ai.schemas import ServedModel
 from tests.backend_pool_fakes import pool_over
 from tests.conftest import auth_header, create_org, create_user, make_token
 
 
-async def _nothing() -> dict:
-    return {}
+async def _nothing() -> list:
+    return []
 
 
 def _cfg(key_id: str, model: str, base_url: str = 'http://gpu-01.internal:8000/v1') -> InferenceBackend:
@@ -63,9 +64,9 @@ class TestListChatModels:
         # Each model once, in the order the pool first names it, with the API it is served on.
         assert body == {
             'models': [
-                {'id': 'claude-opus-4-7', 'api': 'openai'},
-                {'id': 'claude-haiku-4-5', 'api': 'openai'},
-                {'id': 'claude-opus-5-5', 'api': 'anthropic'},
+                {'id': 'claude-opus-4-7', 'api': 'openai', 'multimodal': False},
+                {'id': 'claude-haiku-4-5', 'api': 'openai', 'multimodal': False},
+                {'id': 'claude-opus-5-5', 'api': 'anthropic', 'multimodal': False},
             ]
         }
         # ``base_url`` is deliberately not returned — the CLI always
@@ -79,7 +80,7 @@ class TestListChatModels:
         org = await create_org(db, owner_user_id='u-empty', slug='empty-org', display_name='Empty')
         token = make_token('u-empty', org_id=str(org.id))
 
-        empty = SimpleNamespace(models_by_wire=lambda *, org_id: _nothing())
+        empty = SimpleNamespace(served_models=lambda *, org_id: _nothing())
 
         with patch('app.services.ai.pool_manager.PoolManager.get_pool', new=lambda _self: empty):
             resp = await client.get('/chat/models', headers=auth_header(token))
@@ -98,11 +99,11 @@ class TestTheListIsTheCallersOrganisations:
         served = {str(org_a.id): {'a-model': 'openai', 'shared': 'openai'}, str(org_b.id): {'shared': 'openai'}}
         asked: list[str | None] = []
 
-        async def _models_by_wire(*, org_id):
+        async def _served_models(*, org_id):
             asked.append(org_id)
-            return served[org_id]
+            return [ServedModel(id=model, wire=wire, multimodal=False) for model, wire in served[org_id].items()]
 
-        spy = SimpleNamespace(models_by_wire=_models_by_wire)
+        spy = SimpleNamespace(served_models=_served_models)
         with patch('app.services.ai.pool_manager.PoolManager.get_pool', new=lambda _self: spy):
             a = await client.get('/chat/models', headers=auth_header(make_token('u-a', org_id=str(org_a.id))))
             b = await client.get('/chat/models', headers=auth_header(make_token('u-b', org_id=str(org_b.id))))

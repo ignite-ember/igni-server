@@ -364,7 +364,7 @@ class TestAModelIsServedOnItsOwnApi:
         assert str(refused.value) == 'No backend serves /v1/messages on this deployment'
 
     async def test_the_models_listing_says_which_api_serves_each(self, mixed):
-        assert await mixed.models_by_wire() == {
+        assert {model.id: model.wire for model in await mixed.served_models()} == {
             'shared': Wire.OPENAI,
             'vllm-only': Wire.OPENAI,
             'claude': Wire.ANTHROPIC,

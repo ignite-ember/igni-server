@@ -36,6 +36,10 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   app's organisation's own connections and the shared ones; an app in a group,
   and its spaces, get the group's default model first, which igni takes as its
   default. A person's answer is unchanged.
+- **The model list says which models take images.** Each `GET /v1/chat/models`
+  entry carries `multimodal`, true only when every connection serving that
+  model to the caller's organisation is multimodal; igni-core shows images to
+  a model from `read_document` only when it is true.
 
 ## [0.10.0] - 2026-12-02
 

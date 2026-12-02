@@ -14,24 +14,25 @@ import pytest
 from app.api.base_v1.schema.chat import ChatModelEntry
 from app.services.ai.chat.catalog import ChatModelCatalog
 from app.services.ai.providers.kinds import Wire
+from app.services.ai.schemas import ServedModel
 from tests.chat_proxy import pools
 
 
 class _Pool:
-    """A pool whose `models_by_wire` answers each read in turn; an exception answer is raised."""
+    """A pool whose `served_models` answers each read in turn; an exception answer is raised."""
 
     def __init__(self, *answers: dict[str, Wire] | Exception) -> None:
         self._answers = list(answers)
         self.reads = 0
         self.orgs: list[str | None] = []
 
-    async def models_by_wire(self, *, org_id: str | None) -> dict[str, Wire]:
+    async def served_models(self, *, org_id: str | None) -> list[ServedModel]:
         self.orgs.append(org_id)
         answer = self._answers[min(self.reads, len(self._answers) - 1)]
         self.reads += 1
         if isinstance(answer, Exception):
             raise answer
-        return answer
+        return [ServedModel(id=model, wire=wire, multimodal=False) for model, wire in answer.items()]
 
 
 def _catalog(pool: _Pool, *, ttl: float = 60) -> ChatModelCatalog:

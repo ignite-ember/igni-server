@@ -145,6 +145,15 @@ class ProbedNode(BaseModel):
     needs_credentials: bool = False
 
 
+class ServedModel(BaseModel):
+    """One model an organisation may use, the API it is served on, and whether it takes images."""
+
+    id: str
+    wire: Wire
+    #: True only when every backend serving it to the organisation is multimodal: the router may pick any.
+    multimodal: bool
+
+
 class BackendStatus(BaseModel):
     """One backend as the portal sees it: what it is, and how busy.
 

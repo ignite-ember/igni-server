@@ -1905,6 +1905,12 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "multimodal": {
+            "default": false,
+            "description": "Takes image input: true only when every connection serving it to the caller's organisation does",
+            "title": "Multimodal",
+            "type": "boolean"
           }
         },
         "required": [

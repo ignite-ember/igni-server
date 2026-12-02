@@ -193,9 +193,9 @@ async def test_a_persons_answer_is_unchanged_by_the_groups_their_org_pins(client
     assert response.status_code == 200
     assert response.json() == {
         'models': [
-            {'id': 'igni-1.0-27b', 'api': 'openai'},
-            {'id': 'legal-reviewer', 'api': 'openai'},
-            {'id': 'acme-model', 'api': 'openai'},
+            {'id': 'igni-1.0-27b', 'api': 'openai', 'multimodal': False},
+            {'id': 'legal-reviewer', 'api': 'openai', 'multimodal': False},
+            {'id': 'acme-model', 'api': 'openai', 'multimodal': False},
         ]
     }
 
