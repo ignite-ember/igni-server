@@ -158,6 +158,22 @@ async def test_an_apps_life(world):
     assert await ProducerFeed().reconcile() == 0
 
 
+async def test_an_apps_group(world):
+    await world.call('POST', f'/portal/apps/{world.app}/vm-credential')
+    await world.call(
+        'PUT', f'/portal/orgs/{world.acme.org_id}/groups/{world.legal}/vm-profile', json={'profile_id': world.browser}
+    )
+    await _escaped()
+    await world.call('PATCH', f'/portal/apps/{world.app}', json={'group_id': world.legal})
+    assert await _escaped() == 0
+    await world.call('PATCH', f'/portal/groups/{world.legal}', json={'mode': 'local'})
+    assert await _escaped() == 0
+    await world.call('PATCH', f'/portal/groups/{world.legal}', json={'mode': 'cloud'})
+    assert await _escaped() == 0
+    await world.call('DELETE', f'/portal/groups/{world.legal}')
+    assert await _escaped() == 0
+
+
 async def test_lowering_the_caps(world):
     await world.call(
         'PUT', f'/portal/orgs/{world.acme.org_id}/apps/{world.app}/vm-profile', json={'profile_id': world.browser}

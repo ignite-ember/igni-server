@@ -326,7 +326,7 @@ class TestTheFeed:
 
         assert [(r['subject_id'], r['reason']) for r in revoked['revocations']] == [(ada, 'inactive')]
 
-    async def test_the_trigger_marks_the_groups_people_on_a_change_of_mode(self, client, acme):
+    async def test_the_trigger_marks_the_groups_people_and_apps_on_a_change_of_mode(self, client, acme):
         legal = await acme.group('Legal')
         async with TenantSessions().session_scope(acme.org_id) as session:
             await session.execute(text('DELETE FROM producer_feed_marks'))
@@ -338,7 +338,8 @@ class TestTheFeed:
                 await session.execute(select(TenantProducerFeedMark.producer_kind, TenantProducerFeedMark.producer_id))
             ).all()
 
-        assert [tuple(mark) for mark in marks] == [('person', '*')]
+        # Every app and space too: an app an admin put in the group runs where it does.
+        assert sorted(tuple(mark) for mark in marks) == [('app', '*'), ('person', '*'), ('space', '*')]
 
 
 async def _sign_in(client, session: str):

@@ -150,12 +150,13 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'inference_nodes.credential',
     }
     | {
-        # The cloud's VMs: which profile a group or app has, what a
+        # The cloud's VMs: which profile a group or app has, which group an app is in, what a
         # profile gives a VM, the platform's caps and an organisation's
         # quota, and how the node agent handled a command. Configuration
         # and plumbing; who decided or asked is classified in `personal_columns.py`.
         'org_groups.vm_profile_id',
         'org_apps.vm_profile_id',
+        'org_apps.group_id',
         'registered_clients.org_id',
         'vm_profiles.is_default',
         'vm_profiles.memory_mib',

@@ -40,6 +40,18 @@ class AppsDB(TenantData):
             if app is not None:
                 app.owner_user_id = owner_user_id
 
+    async def set_group(self, org_id: str, app_id: str, group_id: str | None) -> None:
+        async with self.session_scope(org_id) as session:
+            app = await session.get(OrgApp, app_id)
+            if app is not None:
+                app.group_id = group_id
+
+    async def group_of(self, org_id: str, app_id: str) -> str | None:
+        """The group the app is in; None for none, or no such app."""
+        async with self.session_scope(org_id) as session:
+            app = await session.get(OrgApp, app_id)
+            return app.group_id if app is not None else None
+
     async def remove(self, org_id: str, app_id: str) -> None:
         async with self.session_scope(org_id) as session:
             await session.execute(delete(OrgApp).where(OrgApp.app_id == app_id))

@@ -12,7 +12,14 @@ from types import TracebackType
 from fastapi import HTTPException, status
 
 from app.services.identity.jwk import KeysRefused, TooManyKeys
-from app.services.portal.app_errors import AppKeyTaken, AppNotFound, ExtensionNotShipped, OwnerNotInOrg
+from app.services.portal.app_errors import (
+    AppKeyTaken,
+    AppNotFound,
+    ExtensionNotShipped,
+    GroupNotInOrg,
+    GroupRunsOnlyLocally,
+    OwnerNotInOrg,
+)
 
 
 class AppRefusals:
@@ -34,7 +41,7 @@ class AppRefusals:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST, detail=f'At most {exc.limit} keys per app'
             ) from exc
-        if isinstance(exc, KeysRefused | OwnerNotInOrg):
+        if isinstance(exc, KeysRefused | OwnerNotInOrg | GroupNotInOrg | GroupRunsOnlyLocally):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
         if isinstance(exc, AppNotFound | ExtensionNotShipped):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

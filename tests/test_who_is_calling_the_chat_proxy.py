@@ -23,9 +23,13 @@ def _request(headers: dict[str, str] | None = None) -> Request:
     return Request({'type': 'http', 'method': 'POST', 'path': '/chat/completions', 'headers': raw})
 
 
-def _resolver(*, machine: ProducerCaller | None = None, group_model: str | None = 'group-model'):
+def _resolver(
+    *, machine: ProducerCaller | None = None, group_model: str | None = 'group-model', app_model: str | None = None
+):
     orgs = SimpleNamespace(resolve=AsyncMock(return_value=OrgContext(user_id='ada', org_id='org-9')))
-    group_models = SimpleNamespace(model_for_user=AsyncMock(return_value=group_model))
+    group_models = SimpleNamespace(
+        model_for_user=AsyncMock(return_value=group_model), model_for_app=AsyncMock(return_value=app_model)
+    )
     resolver = ChatCallerResolver(
         producers=SimpleNamespace(machine=AsyncMock(return_value=machine)),  # type: ignore[arg-type]
         orgs=orgs,  # type: ignore[arg-type]
@@ -80,10 +84,17 @@ class TestThePreferredModel:
     PERSON = ChatCaller(user_id='ada', org_id='org-1')
     MACHINE = ChatCaller(user_id='app:a', org_id='org-1', app_id='a', is_machine=True)
 
-    async def test_a_machine_that_sends_an_empty_model_asks_for_none(self):
+    async def test_a_machine_in_no_group_that_sends_an_empty_model_asks_for_none(self):
         resolver, _, group_models = _resolver()
 
         assert await resolver.preferred_model(caller=self.MACHINE, requested='') is None
+        group_models.model_for_user.assert_not_awaited()
+        group_models.model_for_app.assert_awaited_once_with('org-1', 'a')
+
+    async def test_a_machine_whose_app_is_in_a_group_gets_the_groups(self):
+        resolver, _, group_models = _resolver(app_model='legal-reviewer')
+
+        assert await resolver.preferred_model(caller=self.MACHINE, requested=None) == 'legal-reviewer'
         group_models.model_for_user.assert_not_awaited()
 
     async def test_a_person_who_sends_an_empty_model_gets_their_groups(self):
@@ -97,3 +108,4 @@ class TestThePreferredModel:
 
         assert await resolver.preferred_model(caller=self.MACHINE, requested='m-2') == 'm-2'
         group_models.model_for_user.assert_not_awaited()
+        group_models.model_for_app.assert_not_awaited()

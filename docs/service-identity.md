@@ -959,7 +959,8 @@ extension SDK offers this as `ext.host.notifications.notify(notification)`.
 
 In the cloud (igni's `docs/CLOUD.md`) there are **two kinds of producer**,
 not connected to each other: **people**, each in exactly one group, and
-**apps**, which act only as themselves — in no group, never for a person.
+**apps**, which act only as themselves, never for a person — each in at
+most one group, which an org admin chooses (§11.4).
 Each producer gets a microVM of its own. Two more parts of the
 deployment act for no organisation at all: the **gateway** and the
 **node agent**, which are **platform clients**.
@@ -973,13 +974,13 @@ anywhere.
 
 | Call (org admin, in the portal's organisation) | Does |
 |---|---|
-| `GET /v1/portal/apps` | `{"apps": [{app_id, client_id, name, owner_user_id, owner_email, thumbprint, vm_profile_id, created_at}]}` |
+| `GET /v1/portal/apps` | `{"apps": [{app_id, client_id, name, owner_user_id, owner_email, thumbprint, vm_profile_id, group_id, group_name, created_at}]}` |
 | `POST /v1/portal/apps` `{"name", "owner_user_id", "jwks": {"keys": [public JWK]}}` | 201, the app; approved by that act. The owner must be an active member; a key another client holds is a 409; a private JWK is a 400 |
-| `GET` / `PATCH /v1/portal/apps/{app_id}` `{"name"?, "owner_user_id"?}` | read, rename, change owner |
+| `GET` / `PATCH /v1/portal/apps/{app_id}` `{"name"?, "owner_user_id"?, "group_id"?}` | read, rename, change owner, put it in a group (`null` takes it out; §11.4) |
 | `PUT /v1/portal/apps/{app_id}/keys` `{"jwks"}` | a key rotation: the old keys stop at once |
 | `DELETE /v1/portal/apps/{app_id}` | 204; token requests stop at once, tokens already issued expire within ten minutes |
 | `GET /v1/portal/apps/{app_id}/extensions` | every approved extension with this app's switch, the shape of §8.3 |
-| `PUT /v1/portal/apps/{app_id}/extensions/{extension_id}` `{"enabled"}` | 204; off until switched on, exactly as a group's — and an app's list has nothing to do with any group's |
+| `PUT /v1/portal/apps/{app_id}/extensions/{extension_id}` `{"enabled"}` | 204; off until switched on, exactly as a group's — and an app's list has nothing to do with any group's, and is inert while the app is in one |
 
 The app's `app_id` is its `client_id` at the token endpoint. It obtains
 tokens as itself with `client_credentials` and `private_key_jwt` (§3) —
@@ -987,8 +988,9 @@ tokens as itself with `client_credentials` and `private_key_jwt` (§3) —
 `invalid_target`. The token: `token_use` = `app`, `sub` = the app id,
 `org`, `kind` = `app`, and **no `group`**. With it the app reads
 `GET /v1/extensions` — its own enabled list, `group: null`,
-`producer: {"kind": "app", …}` — runs commands in its own VM (§13), and
-is what the gateway authenticates.
+`producer: {"kind": "app", …}` (its group's list and id while it is in
+one, §11.4) — runs commands in its own VM (§13), and is what the gateway
+authenticates.
 
 A registered client of kind `app` belongs to one organisation
 (`registered_clients.org_id`, a constraint makes the two go together);
@@ -1032,7 +1034,8 @@ GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000,
   when they join, are deactivated (by an admin or by SCIM), leave, their
   group's mode goes to or from `local`, or they get another effective
   profile (a group move, a profile edited, a cap lowered); an app when it is registered, the cloud is enabled or
-  disabled for it, it is deleted, or its profile changes. A deleted
+  disabled for it, it is deleted, its profile changes, or it is put in or taken out of a group, or its group's
+  profile or mode changes (§11.4). A deleted
   organisation's producers are listed inactive.
 - **`producer.kind`:** `person`, `app` or `space` (§17).
 - **`owner`:** a space's app, `{"kind": "app", "id": <app_id>}`, so the
@@ -1053,7 +1056,8 @@ GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000,
   wake with 1008 `group_local_only`, kick a live connection, and refuse
   `POST /v1/sign-in` with 403 and the same reason — but keep the VM: the
   row is not `removed`, nothing is erased, and the group moving back
-  lists the person `active` again. A deactivated member is `active:
+  lists the person `active` again. The same for an app in such a group,
+  and its spaces (§11.4). A deactivated member is `active:
   false` with no reason. Treat an unknown token as plain inactive.
 - **`removed`:** the owner removed the producer for good: it is never
   usable again, and its VM is suspended at once; the gateway **erases
@@ -1130,11 +1134,45 @@ GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000,
   removed is **never purged**: its VM still exists, suspended, and the
   row is how the gateway knows it.
 
+### 11.4 An app in a group
+
+An org admin may put an app in one of the organisation's groups
+(`PATCH /v1/portal/apps/{app_id}` `{"group_id"}`, audited with the app as
+the target), so that a person in that group finds in their own VM the
+environment the app works in. While it is in the group the app gets
+exactly what a person in the group gets, **in place of** its own
+settings — nothing is merged:
+
+- **the group's pack**: `GET /v1/portal/me/group/pack` with the app's
+  token answers the group's pack — agents, hooks, MCP servers, policy,
+  mode, run limits — signed with `sub` = the app id and its `org`, with
+  the same ETag revalidation as a person's. An app in no group gets the
+  signed "no pack". A space's token gets its app's pack, signed for the
+  space;
+- **the group's extensions** in `GET /v1/extensions`, which names the
+  group (`group`, `group_name`);
+- **the group's VM profile**, in the feed (§11.3) and wherever its
+  profile is read; a change to the group's profile or mode reaches the
+  app and its spaces at once;
+- **the group's default model**, for a chat request from its VM (or its
+  spaces') that names none.
+
+The app's own profile and extension list are kept, and apply again once
+it is out of the group: `group_id: null`, or the group deleted — the
+reference is `ON DELETE SET NULL`, so the app goes back to its own
+settings, never to the Default group. A group whose `mode` is `local` is
+refused with a 400, as is a group of another organisation; a group that
+switches to `local` afterwards lists the app and its spaces inactive with
+`inactive_reason: group_local_only`, the people's rule. The app's token
+still carries no `group`: the pack and the extension listing read the
+group live. The app's VM stays its own — separate, encrypted, signed in
+to by nobody.
+
 ## 12. VM profiles
 
 An org admin defines named **profiles** and assigns one to each group
-and each app; a person gets their one group's, and a group or app with
-none gets the organisation's **default** profile ("Standard": 1024 MiB
+and each app; a person gets their one group's, an app in a group the
+group's (§11.4), and a group or app with none gets the organisation's **default** profile ("Standard": 1024 MiB
 normally and up to 4096 MiB, 1 vCPU, paused after 10 s idle — made the first time anything asks, and
 never deletable). A profile holds:
 
@@ -1750,7 +1788,8 @@ vm_credential=<the current credential>
   `{"error": "invalid_grant", "error_description", "reason":
   "group_local_only"}`, so a VM somehow still awake cannot renew. The
   family is **not** revoked: the group moving back lets the VM renew
-  again. Apps and spaces are in no group and are never refused for it.
+  again. Apps and spaces are never refused for it; an app in a group that
+  runs only locally is listed inactive in the feed instead (§11.4).
 
 **A person's**, when they sign in through the gateway. The gateway hands
 the person's own session to their cloud igni, which exchanges it:
@@ -1845,7 +1884,7 @@ An app that serves people of its own — customers of a review bot, users
 of a tutoring app — declares a **space** for each of them. A space is a
 full producer, the third kind beside people and apps: a VM, a volume,
 keys and a database login of its own, in the app's organisation, owned
-by the app and in no group. In the VM igni runs as
+by the app and in its app's group, if it has one (§11.4). In the VM igni runs as
 `IGNI_PRODUCER=space:<space_id>`.
 
 `space_id` is igni server's (a UUID); `external_id` is the app's own name

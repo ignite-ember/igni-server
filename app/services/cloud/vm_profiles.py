@@ -4,8 +4,9 @@ An org admin defines named profiles — memory (the most a VM may have,
 and what it normally has), vCPUs, how long idle before a pause (or never),
 how long an app's unwoken VM is kept before it is erased, and the
 packages built into the profile's read-only layer — and assigns one to
-each group and each app. A person gets their one group's; a group or app
-with none gets the organisation's default profile. A super admin sets
+each group and each app. A person gets their one group's, and an app in a
+group the group's; a group or app with none gets the organisation's
+default profile. A super admin sets
 the platform's caps (`VmCaps`), which every profile must fit, and may
 define and assign profiles in any organisation
 (`docs/service-identity.md` §12).
@@ -27,6 +28,7 @@ from app.api.base_v1.schema.vm_profiles import (
     VmProfileSettings,
     VmProfilesOverview,
 )
+from app.db.sql.apps import AppsDB
 from app.db.sql.models.app_space import SPACE
 from app.db.sql.models.registered_client import APP
 from app.db.sql.models.vm_profile import VmProfile
@@ -67,6 +69,7 @@ class VmProfiles:
         spaces: SpacesDB | None = None,
         team: TeamDB | None = None,
         groups: GroupExtensions | None = None,
+        apps: AppsDB | None = None,
     ) -> None:
         self._db = db or VmProfilesDB()
         self._caps = caps or VmCaps()
@@ -75,6 +78,7 @@ class VmProfiles:
         self._spaces = spaces or SpacesDB()
         self._team = team or TeamDB()
         self._groups = groups or GroupExtensions()
+        self._apps = apps or AppsDB()
 
     @staticmethod
     def settings_of(profile: VmProfile) -> VmProfileSettings:
@@ -209,7 +213,7 @@ class VmProfiles:
             raise AppNotFound()
 
     async def assigned(self, org_id: str, producer: ProducerRef) -> str | None:
-        """The profile id assigned to the producer's group or app; None for the default.
+        """The profile id assigned to the producer's group, or the app's group or else the app; None for the default.
 
         Raises `ProducerNotInOrg` for no such producer.
         """
@@ -220,17 +224,18 @@ class VmProfiles:
                 raise SpaceNotInOrg()
             producer = ProducerRef(kind=APP, id=space.app_id)
         if producer.kind == APP:
-            exists, profile_id = await self._db.of_app(org_id, producer.id)
-            if not exists:
+            app = await self._apps.get(org_id, producer.id)
+            if app is None:
                 raise AppNotInOrg()
-            return profile_id
+            # An app an admin put in a group gets the group's profile in place of its own.
+            return await self._db.of_group(org_id, app.group_id) if app.group_id else app.vm_profile_id
         if await self._team.get_active_member(org_id, producer.id) is None:
             raise MemberNotInOrg()
         group = await self._groups.group_of(producer.id, org_id)
         return await self._db.of_group(org_id, group) if group else None
 
     async def for_producer(self, org_id: str, producer: ProducerRef) -> ProducerVmProfile:
-        """What the producer's VM gets: their group's (a person) or its own (an app), else the default."""
+        """What the producer's VM gets: their group's (a person), its group's or its own (an app), else the default."""
         profile_id = await self.assigned(org_id, producer)
         profile = (await self._db.get(org_id, profile_id) if profile_id else None) or await self.default(org_id)
         effective = VmCaps.clamped(self.settings_of(profile), await self._caps.get())

@@ -15,6 +15,23 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **An app in a group.** An org admin may put an app in one of the
+  organisation's groups (`PATCH /v1/portal/apps/{app_id}` `{"group_id"}`,
+  `org_apps.group_id`, tenant migration t0037). While it is in the group the
+  app gets exactly what a person in the group gets, in place of its own
+  settings: the group's signed pack (`GET /v1/portal/me/group/pack` now
+  answers an app's token, signed with `sub` = the app id, and a space's token
+  with its app's pack), its extensions, its VM profile and its default model.
+  The app's own profile and extension list are kept and apply again once it is
+  taken out, or once the group is deleted. A group that runs igni only locally
+  is refused; one that switches to local afterwards lists the app and its
+  spaces inactive with `group_local_only`. An app's token still names no
+  group. The portal's app page has a *Group* setting and shows the extensions
+  and VM profile as the group's while one is set
+  (`docs/service-identity.md` §11.4).
+
 ## [0.10.0] - 2026-12-02
 
 ### Added

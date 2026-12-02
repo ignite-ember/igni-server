@@ -7877,6 +7877,28 @@
             "title": "Created At",
             "type": "string"
           },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "group_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Name"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -13651,6 +13673,18 @@
       },
       "UpdateAppRequest": {
         "properties": {
+          "group_id": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
           "name": {
             "anyOf": [
               {
@@ -22961,7 +22995,7 @@
     },
     "/v1/portal/me/group/pack": {
       "get": {
-        "description": "The current user's group pack, signed. Any signed-in account.\n\nAn account rather than an org member: igni asks for this on every\nsession, and an account in no organisation yet is a normal state\nthat has no pack, not a refusal for the CLI to report. It gets a\nsigned \"no pack\" so igni can clear the policy it cached.\n\nRevalidates: a client that sends back the ``ETag`` it holds gets a\n304 and no body when nothing has changed (see ``GroupPackDelivery``).\n\nRevalidation, not caching: every response leaves here with\n``no-store`` (see ``DisableCacheMiddleware``), so a ``Cache-Control``\nset here would not be delivered. ``no-store`` stops a cache *storing*\nthe pack and leaves conditional revalidation alone, so the client asks\nevery time and the saving is in the answer, not in the asking.",
+        "description": "The current user's group pack, signed. Any signed-in account, app or space.\n\nAn account rather than an org member: igni asks for this on every\nsession, and an account in no organisation yet is a normal state\nthat has no pack, not a refusal for the CLI to report. It gets a\nsigned \"no pack\" so igni can clear the policy it cached.\n\nAn app gets the pack of the group an admin put it in, and a space its\napp's, each signed for itself; an app in no group gets the signed\n\"no pack\" (`docs/service-identity.md` §11).\n\nRevalidates: a client that sends back the ``ETag`` it holds gets a\n304 and no body when nothing has changed (see ``GroupPackDelivery``).\n\nRevalidation, not caching: every response leaves here with\n``no-store`` (see ``DisableCacheMiddleware``), so a ``Cache-Control``\nset here would not be delivered. ``no-store`` stops a cache *storing*\nthe pack and leaves conditional revalidation alone, so the client asks\nevery time and the saving is in the answer, not in the asking.",
         "operationId": "get_my_group_pack_v1_portal_me_group_pack_get",
         "responses": {
           "200": {

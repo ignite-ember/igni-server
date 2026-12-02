@@ -29,6 +29,11 @@ class AppDiscardedAudit(BaseModel):
     fresh_app: str | None
 
 
+class AppGroupSetAudit(BaseModel):
+    #: The group the app is now in; null for none.
+    group_id: str | None
+
+
 class GroupExtensionSetAudit(BaseModel):
     extension: str
     enabled: bool

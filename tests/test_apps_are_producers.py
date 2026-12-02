@@ -6,7 +6,8 @@ the app's public key. The app then obtains tokens as itself with
 service uses — for its own organisation only. Its token carries
 `kind: app` and no group; its extensions are its own list, off until an
 org admin switches them on, and that list is all `GET /v1/extensions`
-gives it.
+gives it — unless an org admin put it in a group, whose list it then has
+in place of its own.
 """
 
 from __future__ import annotations
@@ -180,24 +181,61 @@ class TestItsExtensions:
         assert [(e['extension_id'], e['apps']) for e in after['extensions']] == [('igni.codeindex', [app.client_id])]
         assert (await client.get('/extensions/igni.codeindex/bundle', headers=headers)).status_code == 200
 
-    async def test_a_group_switch_does_not_reach_an_app_nor_the_other_way(self, client, acme):
+    async def test_a_group_switch_reaches_only_the_app_in_that_group(self, client, acme):
         await shipped(client, 'igni.codeindex')
         await shipped(client, 'igni.artifacts')
         legal = await acme.group('Legal')
         _, person = await acme.person('ada@acme.com', legal)
         app = await acme.app()
+        other = await acme.app('Other bot')
         await acme.switch_group(legal, 'igni.codeindex')
-        await acme.switch_app(app.client_id, 'igni.artifacts')
+        await acme.switch_app(other.client_id, 'igni.artifacts')
+        await client.patch(f'/portal/apps/{app.client_id}', json={'group_id': legal}, headers=acme.admin)
 
         mine = (await client.get('/extensions', headers=person)).json()
         its = (await client.get('/extensions', headers=await acme.app_token(app))).json()
+        others = (await client.get('/extensions', headers=await acme.app_token(other))).json()
 
         assert [e['extension_id'] for e in mine['extensions']] == ['igni.codeindex']
         assert mine['producer']['kind'] == 'person'
-        assert [e['extension_id'] for e in its['extensions']] == ['igni.artifacts']
+        assert [e['extension_id'] for e in its['extensions']] == ['igni.codeindex']
+        assert (its['producer'], its['group']) == ({'kind': 'app', 'id': app.client_id}, legal)
+        assert [e['extension_id'] for e in others['extensions']] == ['igni.artifacts']
+        assert others['group'] is None
         assert (
-            await client.get('/extensions/igni.codeindex/bundle', headers=await acme.app_token(app))
+            await client.get('/extensions/igni.codeindex/bundle', headers=await acme.app_token(other))
         ).status_code == 404
+
+    async def test_an_app_in_a_group_has_the_groups_list_in_place_of_its_own(self, client, acme):
+        await shipped(client, 'igni.codeindex')
+        await shipped(client, 'igni.artifacts')
+        legal = await acme.group('Legal')
+        app = await acme.app()
+        await acme.switch_group(legal, 'igni.codeindex')
+        await acme.switch_app(app.client_id, 'igni.artifacts')
+        headers = await acme.app_token(app)
+
+        await client.patch(f'/portal/apps/{app.client_id}', json={'group_id': legal}, headers=acme.admin)
+        assigned = (await client.get('/extensions', headers=headers)).json()
+        bundle = await client.get('/extensions/igni.artifacts/bundle', headers=headers)
+        await client.patch(f'/portal/apps/{app.client_id}', json={'group_id': None}, headers=acme.admin)
+        unassigned = (await client.get('/extensions', headers=headers)).json()
+
+        assert [e['extension_id'] for e in assigned['extensions']] == ['igni.codeindex']
+        assert assigned['group'] == legal
+        assert bundle.status_code == 404
+        assert [e['extension_id'] for e in unassigned['extensions']] == ['igni.artifacts']
+        assert unassigned['group'] is None
+
+    async def test_its_token_still_names_no_group(self, client, acme):
+        legal = await acme.group('Legal')
+        app = await acme.app()
+        await client.patch(f'/portal/apps/{app.client_id}', json={'group_id': legal}, headers=acme.admin)
+
+        headers = await acme.app_token(app)
+
+        claims = jwt.decode(headers['Authorization'].split()[1], options={'verify_signature': False})
+        assert 'group' not in claims
 
     async def test_the_portal_lists_and_switches_an_apps_extensions(self, client, acme):
         await shipped(client, 'igni.codeindex')

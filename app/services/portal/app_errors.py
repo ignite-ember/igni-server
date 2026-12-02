@@ -19,6 +19,18 @@ class OwnerNotInOrg(ValueError):
         super().__init__('The owner must be an active member of the organisation')
 
 
+class GroupNotInOrg(ValueError):
+    def __init__(self) -> None:
+        super().__init__("The group must be one of the organisation's")
+
+
+class GroupRunsOnlyLocally(ValueError):
+    """An app runs in the cloud, and the group runs igni only on people's computers."""
+
+    def __init__(self) -> None:
+        super().__init__("This group runs igni only on its people's computers; an app runs in the cloud")
+
+
 class AppKeyTaken(Exception):
     """Another registered client already holds the app's first key.
 

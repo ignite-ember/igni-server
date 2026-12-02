@@ -6,7 +6,8 @@ then decides which groups use its extension — that is enablement, and it
 is off until they do (`docs/service-identity.md` §8.3). A person gets an
 extension when it is on for their group — a person is in exactly one; igni server serves its
 bundle and assets to them and to nobody else, and igni installs and
-offers only those.
+offers only those. An app an admin put in a group gets that group's,
+in place of its own list (`docs/service-identity.md` §11).
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from fastapi import HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.base_v1.schema.portal.groups import GroupExtension, GroupExtensionList
-from app.db.sql.apps import AppExtensionsDB
+from app.db.sql.apps import AppExtensionsDB, AppsDB
 from app.db.sql.group_extensions import GroupExtensionsDB
 from app.db.sql.groups import GroupsDB
 from app.db.sql.models.app_space import SPACE
@@ -29,12 +30,12 @@ from app.services.portal.default_group import DefaultGroup
 
 
 class Entitlement(BaseModel):
-    """What one producer gets: a person through their one group, an app through its own list."""
+    """What one producer gets: a person through their one group, an app through its group or else its own list."""
 
     model_config = ConfigDict(frozen=True)
 
-    #: The person's group in the organisation they are signed in to;
-    #: always null for an app, which is in no group.
+    #: The person's group in the organisation they are signed in to, or
+    #: the group an admin put an app in; null for an app in none.
     group: str | None = None
     #: That group's name, for a client to show (the id means nothing to a person).
     group_name: str | None = None
@@ -111,20 +112,27 @@ class GroupExtensions:
         summary = await self._group_summary_of(user_id, org_id)
         if summary is None or org_id is None:
             return Entitlement()
-        group = summary.id
+        return await self._of_group(org_id, summary.id, summary.name)
+
+    async def _of_group(self, org_id: str, group: str, group_name: str) -> Entitlement:
+        """What anybody in *group* gets: the approved extensions on for it."""
         every = await self._enabled.groups_enabling(org_id)
         apps = await AppExtensionsDB().apps_enabling(org_id)
         approved = await self._gate.extension_ids(org_id)
         mine = [extension_id for extension_id, groups in every.items() if group in groups and extension_id in approved]
         return Entitlement(
             group=group,
-            group_name=summary.name,
+            group_name=group_name,
             enabled={extension_id: every[extension_id] for extension_id in mine},
             apps={extension_id: apps.get(extension_id, []) for extension_id in mine},
         )
 
     async def of_app(self, app_id: str, org_id: str) -> Entitlement:
-        """What an app gets: the extensions on its own list. It is in no group."""
+        """What an app gets: its group's extensions when an admin put it in one, else those on its own list."""
+        group_id = await AppsDB().group_of(org_id, app_id)
+        group = await self._groups.get_group(org_id, group_id=group_id) if group_id else None
+        if group is not None:
+            return await self._of_group(org_id, group.id, group.name)
         apps = await AppExtensionsDB().apps_enabling(org_id)
         every = await self._enabled.groups_enabling(org_id)
         approved = await self._gate.extension_ids(org_id)

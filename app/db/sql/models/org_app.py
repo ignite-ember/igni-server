@@ -3,8 +3,8 @@
 An app is registered by an org admin: its name and keys are a registered
 client of kind `app` on the shared plane (`registered_clients`, whose
 `client_id` is `app_id` here); what is the organisation's own about it
-lives here. An app is in no group and acts only as itself, never on
-behalf of a person (`docs/service-identity.md` §11).
+lives here. An app is in at most one group, which an admin chooses, and
+acts only as itself, never on behalf of a person (`docs/service-identity.md` §11).
 """
 
 from datetime import datetime, timezone
@@ -26,6 +26,9 @@ class OrgApp(TenantBase):
     #: The VM profile its producers' microVMs get in the cloud; null is
     #: the organisation's default profile.
     vm_profile_id: Mapped[str | None] = Column(Text, ForeignKey('vm_profiles.id', ondelete='SET NULL'), nullable=True)
+    #: The group whose pack, extensions, VM profile and model it gets in
+    #: place of its own; null is none, and so its own.
+    group_id: Mapped[str | None] = Column(Text, ForeignKey('org_groups.id', ondelete='SET NULL'), nullable=True)
     created_by_user_id: Mapped[str | None] = Column(Text, nullable=True)
     created_at: Mapped[datetime] = Column(
         TIMESTAMP(timezone=True),

@@ -111,7 +111,11 @@ class PeopleStates(KindStates):
 
 
 class AppStates(KindStates):
-    """An app is there while registered; it is active once the cloud is enabled for it."""
+    """An app is there while registered; it is active once the cloud is enabled for it.
+
+    An app an admin put in a group has the group's profile, and is inactive
+    (`group_local_only`) while the group runs igni only on people's computers.
+    """
 
     kind = APP
 
@@ -134,22 +138,27 @@ class AppStates(KindStates):
     async def of(self, org_id: str, *, ids: list[str], profiles: ProducerProfiles) -> Census:
         registered = await self._feed.apps_in(org_id, ids)
         held = await self._tenant.apps(org_id, registered)
-        cloud = await self._tenant.with_credential(org_id, APP, list(held))
-        grown = await self._volumes.of(org_id, APP, list(held))
+        app_ids = [app.app_id for app in held]
+        cloud = await self._tenant.with_credential(org_id, APP, app_ids)
+        grown = await self._volumes.of(org_id, APP, app_ids)
         # A legal hold on an app keeps it from erasure — after inactivity, or once discarded (§18.2).
         on_hold = await self._holds.held_apps(org_id)
-        removed = {app_id for app_id in ids if app_id not in held}
-        return Census(
-            states=[
+        removed = {app_id for app_id in ids if app_id not in app_ids}
+        states = []
+        for app in held:
+            local_only = profiles.app_runs_locally(app)
+            states.append(
                 profiles.state(
-                    self._key(org_id, app_id),
-                    profile_id=profile,
-                    active=app_id in cloud,
-                    grown=grown.get(app_id),
-                    legal_hold=app_id in on_hold,
+                    self._key(org_id, app.app_id),
+                    profile_id=profiles.of_app(app),
+                    active=app.app_id in cloud and not local_only,
+                    inactive_reason=GROUP_LOCAL_ONLY if app.app_id in cloud and local_only else None,
+                    grown=grown.get(app.app_id),
+                    legal_hold=app.app_id in on_hold,
                 )
-                for app_id, profile in held.items()
-            ],
+            )
+        return Census(
+            states=states,
             removed=removed,
             held=removed & on_hold,
             held_apps=on_hold,
@@ -157,7 +166,7 @@ class AppStates(KindStates):
 
 
 class SpaceStates(KindStates):
-    """A space is there while declared and its app registered; it has its app's profile."""
+    """A space is there while declared and its app registered; it has its app's profile, and its app's group's mode."""
 
     kind = SPACE
 
@@ -193,15 +202,16 @@ class SpaceStates(KindStates):
         apps_of = await self._spaces.apps_of(org_id, ids)
         owners = sorted(set(apps_of.values()))
         registered = set(await self._feed.apps_in(org_id, owners))
-        held = await self._tenant.apps(org_id, sorted(registered))
+        held = {app.app_id: app for app in await self._tenant.apps(org_id, sorted(registered))}
         grown = await self._volumes.of(org_id, SPACE, list(apps_of))
         # A hold on the app covers its spaces.
         on_hold = await self._holds.held_apps(org_id)
         states = [
             profiles.state(
                 self._key(org_id, space_id),
-                profile_id=held[app_id],
-                active=True,
+                profile_id=profiles.of_app(held[app_id]),
+                active=not profiles.app_runs_locally(held[app_id]),
+                inactive_reason=GROUP_LOCAL_ONLY,
                 owner=app_id,
                 grown=grown.get(space_id),
                 legal_hold=app_id in on_hold,
