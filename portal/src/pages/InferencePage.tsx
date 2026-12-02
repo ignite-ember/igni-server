@@ -126,7 +126,7 @@ export function InferencePage({ frame }: { frame?: PageFrame }) {
           </p>
           {groups.map((group) => (
             <section key={group.key} aria-label={group.title}>
-              {groups.length > 1 && <h2 className="panel-group-title">{group.title}</h2>}
+              {(groups.length > 1 || group.key !== 'shared') && <h2 className="panel-group-title">{group.title}</h2>}
               <CardGrid label={group.title}>
                 {group.nodes.map((node) => (
                   <ConnectionCard

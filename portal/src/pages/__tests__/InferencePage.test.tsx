@@ -472,6 +472,18 @@ describe('Each organisation’s own connections, for a super admin', () => {
     expect(within(screen.getByRole('region', { name: 'Shared with 2 organisations' })).getByRole('listitem', { name: 'narrow-1' })).toBeInTheDocument()
   })
 
+  test('a lone connection shared with chosen organisations still says so', async () => {
+    respondWith(
+      status({
+        nodes: [node({ id: 'narrow-1', scope: 'shared', owner_org_id: null, available_to: 'chosen', available_org_ids: ['org-a'] })],
+      }),
+    )
+    renderWithProviders(<InferencePage />)
+
+    await card('narrow-1')
+    expect(screen.getByRole('heading', { level: 2, name: 'Shared with 1 organisation' })).toBeInTheDocument()
+  })
+
   test('with no organisation’s own, the list is one group as before', async () => {
     respondWith(status({ nodes: [node({ id: 'shared-1', scope: 'shared', owner_org_id: null })] }))
     renderWithProviders(<InferencePage />)

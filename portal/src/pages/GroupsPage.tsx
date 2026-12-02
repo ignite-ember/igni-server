@@ -87,7 +87,7 @@ export function GroupsPage() {
       title="Groups"
       subtitle={
         tab === 'limits'
-          ? "What one answer may spend, for everyone in the organisation. The server's limits are the maximum."
+          ? "What one answer may spend, for everyone in the organisation. Where you set nothing, the server's default applies."
           : 'A group decides which agents, tools and connections its members can use.'
       }
       tabs={
