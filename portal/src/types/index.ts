@@ -100,6 +100,8 @@ export interface BackendKindInfo {
 
 export interface NodeStatus {
   id: string
+  /** What the admin called it; absent from an older server, where the id is the name. */
+  name?: string
   base_url: string
   kind: BackendKind
   /** Every id this node answers to: the base model, plus any LoRA adapters. */
@@ -124,6 +126,10 @@ export interface NodeStatus {
   scope?: ConnectionScope
   /** The owning organisation; null for a shared connection. */
   owner_org_id?: string | null
+  /** A shared connection's reach; absent from an older server, where it is every organisation. */
+  available_to?: AvailableTo
+  /** The chosen organisations, told to a super admin only. */
+  available_org_ids?: string[]
 }
 
 export interface NodeDrain {
@@ -135,7 +141,10 @@ export interface NodeDrain {
 
 /** A node an admin added by hand. The api_key is never returned. */
 export interface PinnedNode {
+  /** The id the server gave it: the name chosen plus a random suffix, or the id typed before names. */
   node_id: string
+  /** What the admin called it; absent from an older server, where the id is the name. */
+  name?: string
   base_url: string
   models: string[]
   max_concurrent: number
@@ -152,6 +161,8 @@ export interface PinnedNode {
   has_credential: boolean
   scope?: ConnectionScope
   owner_org_id?: string | null
+  available_to?: AvailableTo
+  available_org_ids?: string[]
 }
 
 /**
@@ -172,9 +183,13 @@ export interface PinnedNodeUpdate {
   auth_settings?: Partial<Record<AuthSetting, string>>
   api_key?: string
   credential?: string
+  /** A shared connection's reach, a super admin's to set. */
+  available_to?: AvailableTo
+  org_ids?: string[]
 }
 
 export interface PinnedNodeInput {
+  /** The name chosen; the server gives the connection its own id. */
   node_id: string
   base_url?: string
   models: string[]
@@ -190,6 +205,9 @@ export interface PinnedNodeInput {
   credential?: string
   /** Absent: shared for a super admin, the admin's own organisation otherwise. */
   scope?: ConnectionScope
+  /** A shared connection's reach, a super admin's to set; absent is every organisation. */
+  available_to?: AvailableTo
+  org_ids?: string[]
 }
 
 /** An address to ask what it serves, before adding it as a node. */
@@ -427,7 +445,39 @@ export interface RegisteredClient {
   held_version?: string | null
   /** How many organisations approve it for themselves; absent from an older server. */
   approved_organisations?: number
+  /** Every organisation, or only `available_org_ids`; absent from an older server. */
+  available_to?: AvailableTo
+  available_org_ids?: string[]
 }
+
+/** The calendar period a usage budget counts over, in UTC. */
+export type BudgetPeriod = 'day' | 'month'
+
+/** One usage budget as set: tokens (input plus output), requests, or both. */
+export interface ModelBudgetInput {
+  model: string
+  period: BudgetPeriod
+  max_tokens: number | null
+  max_requests: number | null
+}
+
+/** A budget with what was used of it in the period now running. */
+export interface ModelBudget extends ModelBudgetInput {
+  used_tokens: number
+  used_requests: number
+  resets_at: string
+}
+
+/** GET /portal/orgs/{org_id}/model-budgets. */
+export interface ModelBudgets {
+  org_id: string
+  budgets: ModelBudget[]
+  updated_by: string | null
+  updated_at: string | null
+}
+
+/** Who an extension or a shared connection is available to. */
+export type AvailableTo = 'all' | 'chosen'
 
 /** The extension a service ships, as the list of services shows it. */
 export interface ServiceExtensionSummary {
@@ -960,7 +1010,7 @@ export interface OrgVmQuota {
   updated_at: string | null
 }
 
-/** The four limits on one agent turn; null leaves a value to the level above. */
+/** The four limits on one agent turn; null leaves a value to the level below. */
 export interface RunLimitsValues {
   max_tool_calls: number | null
   max_turn_seconds: number | null
@@ -987,7 +1037,8 @@ export interface PlatformRunCaps extends RunLimitsValues {
 /** GET /portal/orgs/{org_id}/run-quota. */
 export interface OrgRunQuota extends RunLimitsValues {
   org_id: string
-  caps: PlatformRunCaps
+  /** The server's values, which apply where the organisation sets nothing. */
+  defaults: PlatformRunCaps
   effective: EffectiveRunLimits
   updated_by: string | null
   updated_at: string | null

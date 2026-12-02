@@ -522,6 +522,46 @@ describe('ServiceDetailPage', () => {
     expect(screen.getByRole('link', { name: 'Extensions' })).toHaveAttribute('href', '/services')
   })
 
+  test('the super admin narrows an extension to chosen organisations and saves it', async () => {
+    serve({ ...ARTIFACTS, available_to: 'all', available_org_ids: [] })
+    const sent: unknown[] = []
+    server.use(
+      http.get('/v1/portal/deployment/organizations', () =>
+        HttpResponse.json([
+          { id: 'o1', slug: 'acme', display_name: 'Acme', domains: [], members: 3 },
+          { id: 'o2', slug: 'globex', display_name: 'Globex', domains: [], members: 2 },
+        ]),
+      ),
+      http.put('/v1/portal/clients/:clientId/availability', async ({ request }) => {
+        const body = (await request.json()) as { available_to: string; org_ids: string[] }
+        sent.push(body)
+        return HttpResponse.json({ ...ARTIFACTS, ...body, available_org_ids: body.org_ids })
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderAt('client-artifacts')
+    const section = await screen.findByRole('region', { name: 'Available to' })
+    expect(within(section).getByRole('radio', { name: /Every organisation/ })).toBeChecked()
+    expect(within(section).getByRole('button', { name: 'Save' })).toBeDisabled()
+
+    await user.click(within(section).getByRole('radio', { name: /Chosen organisations/ }))
+    await user.click(within(section).getByRole('checkbox', { name: 'Globex' }))
+    await user.click(within(section).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(sent).toEqual([{ available_to: 'chosen', org_ids: ['o2'] }]))
+    await waitFor(() => expect(within(section).getByRole('button', { name: 'Save' })).toBeDisabled())
+  })
+
+  test('a platform client has no organisation choice', async () => {
+    serve({ ...ARTIFACTS, kind: 'platform', extension: null, extension_detail: null })
+
+    renderAt('client-artifacts')
+
+    expect(await screen.findByText('Ships no extension')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Available to' })).toBeNull()
+  })
+
   test('is not for anybody else', async () => {
     server.use(http.get('/v1/portal/me', () => HttpResponse.json({ ...ME, is_super_admin: false })))
 

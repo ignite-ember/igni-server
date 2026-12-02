@@ -13,6 +13,7 @@ from __future__ import annotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.db.sql.models.inference_node import InferenceNode
+from app.db.sql.schemas.available_to import AvailableTo
 from app.db.sql.schemas.inference_node import NodeChanges
 from app.services.ai.backend import InferenceBackend
 from app.services.ai.connection_scope import ConnectionScope
@@ -29,11 +30,14 @@ class PinnedNodeCreate(BaseModel):
     node_id: str = Field(
         min_length=1,
         max_length=128,
-        # Ids namespace Redis keys, so the characters are constrained
-        # rather than trusted — a colon would let one node reach outside
-        # its own gauge.
+        # The id is built from the name, and ids namespace Redis keys, so
+        # the characters are constrained rather than trusted — a colon
+        # would let one node reach outside its own gauge.
         pattern=r'^[A-Za-z0-9._-]+$',
-        description='Stable identifier, unique across every source',
+        description=(
+            "The connection's name, unique among the organisation's own connections or among the shared ones. "
+            'The server gives the connection its own id: this name plus a random suffix'
+        ),
     )
     kind: BackendKind = Field(
         default=BackendKind.OPENAI,
@@ -88,6 +92,11 @@ class PinnedNodeCreate(BaseModel):
             "With scope organization: the owning organisation. A super admin may name any; absent is the caller's"
         ),
     )
+    available_to: AvailableTo | None = Field(
+        default=None,
+        description="A shared connection's reach, set by a super admin: all (the default) or chosen (org_ids only)",
+    )
+    org_ids: list[str] | None = Field(default=None, description='With available_to chosen: the organisations')
 
     def backend(self) -> InferenceBackend:
         """The node as the router will see it. Raises `BackendInvalid` naming every rule it breaks."""
@@ -135,6 +144,10 @@ class PinnedNodeUpdate(BaseModel):
     # unless this edit gives them.
     auth: AuthMethod | None = None
     auth_settings: dict[str, str] | None = None
+    #: A shared connection's reach (a super admin's to set); absent leaves it, and `org_ids`, unchanged.
+    available_to: AvailableTo | None = None
+    #: With `available_to` chosen: the organisations; absent keeps the ones chosen before.
+    org_ids: list[str] | None = None
 
     @field_validator('base_url')
     @classmethod
@@ -152,7 +165,7 @@ class PinnedNodeUpdate(BaseModel):
         an explicitly empty `api_key` means clear it. Dumping everything
         would turn every edit into a write of every field.
         """
-        return NodeChanges(**self.model_dump(exclude_unset=True))
+        return NodeChanges(**self.model_dump(exclude_unset=True, exclude={'available_to', 'org_ids'}))
 
 
 class PinnedNodeView(BaseModel):
@@ -163,6 +176,8 @@ class PinnedNodeView(BaseModel):
     """
 
     node_id: str
+    #: What the admin called it: the name it was added under, or the id when it predates names.
+    name: str
     base_url: str
     models: list[str]
     max_concurrent: int
@@ -181,12 +196,16 @@ class PinnedNodeView(BaseModel):
     scope: ConnectionScope
     #: The owning organisation; None for a shared connection.
     owner_org_id: str | None
+    #: A shared connection's reach: every organisation, or `available_org_ids`.
+    available_to: AvailableTo = AvailableTo.ALL
+    available_org_ids: list[str] = Field(default_factory=list)
 
     @classmethod
-    def of(cls, node: InferenceNode) -> PinnedNodeView:
+    def of(cls, node: InferenceNode, available_org_ids: list[str] | None = None) -> PinnedNodeView:
         """Project a stored node for the portal."""
         return cls(
             node_id=str(node.node_id),
+            name=str(node.name or node.node_id),
             base_url=str(node.base_url),
             models=list(node.models or []),
             max_concurrent=int(node.max_concurrent),
@@ -202,6 +221,8 @@ class PinnedNodeView(BaseModel):
             has_credential=bool(node.credential),
             scope=ConnectionScope.of(node.owner_org_id),
             owner_org_id=node.owner_org_id,
+            available_to=AvailableTo(node.available_to),
+            available_org_ids=sorted(available_org_ids or []),
         )
 
 

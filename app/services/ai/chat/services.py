@@ -18,6 +18,7 @@ from app.services.ai.chat.upstream_client import UpstreamChatClient
 from app.services.ai.fair_queue import FairQueue
 from app.services.ai.messages.proxy import MessagesProxy
 from app.services.ai.messages.upstream import MessagesUpstream
+from app.services.ai.model_budgets import ModelBudgets
 from app.services.ai.pool_manager import PoolManager
 from app.services.ai.providers.credentials import CloudCredentials
 from app.services.ai.token_estimate import TokenEstimator
@@ -50,8 +51,10 @@ class ChatServices:
         catalog: ChatModelCatalog | None = None,
         credentials: CloudCredentials | None = None,
         messages_upstream: MessagesUpstream | None = None,
+        budgets: ModelBudgets | None = None,
     ) -> None:
         pools = pools or PoolManager()
+        budgets = budgets or ModelBudgets()
         self._tails = tails or TailRunner()
         self._callers = callers or ChatCallerResolver(
             producers=Producers(), orgs=OrgContexts(), group_models=GroupModelService()
@@ -73,6 +76,7 @@ class ChatServices:
             tails=self._tails,
             retry=retry,
             max_wait=settings.chat_queue_max_wait_seconds,
+            budgets=budgets,
         )
         self._proxy = ChatProxy(
             callers=self._callers,
@@ -81,6 +85,7 @@ class ChatServices:
             usage_db=usage_db,
             streamer=ChatStreamer(upstream=upstream, estimator=estimator, tails=self._tails, retry=retry),
             completions=ChatCompletionService(upstream=upstream, estimator=estimator, tails=self._tails, retry=retry),
+            budgets=budgets,
         )
 
     @classmethod
@@ -89,6 +94,12 @@ class ChatServices:
         services: ChatServices | None = getattr(app.state, 'chat_services', None)
         if services is None:
             services = app.state.chat_services = cls(credentials=CloudCredentials.of_app(app))
+        return services
+
+    @classmethod
+    def built_for(cls, app: Starlette) -> ChatServices | None:
+        """The app's instance if one was built; None builds nothing."""
+        services: ChatServices | None = getattr(app.state, 'chat_services', None)
         return services
 
     @property

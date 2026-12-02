@@ -18,8 +18,9 @@ acquire must be paired with a release.
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from app.db.sql.schemas.available_to import AvailableTo
 from app.services.ai.backend import InferenceBackend
 from app.services.ai.node_drain import NodeDrain
 from app.services.ai.providers.kinds import BackendKind, Wire
@@ -163,6 +164,8 @@ class BackendStatus(BaseModel):
     """
 
     id: str
+    #: What the portal calls it; None shows the id.
+    name: str | None = None
     base_url: str
     models: list[str]
     multimodal: bool
@@ -189,6 +192,10 @@ class BackendStatus(BaseModel):
 
     #: The organisation owning the connection; None is shared.
     owner_org_id: str | None = None
+    #: A shared connection's reach: every organisation, or chosen ones.
+    available_to: AvailableTo = AvailableTo.ALL
+    #: The chosen organisations, told to a super admin only; empty otherwise.
+    available_org_ids: list[str] = Field(default_factory=list)
 
     @property
     def utilization(self) -> float:

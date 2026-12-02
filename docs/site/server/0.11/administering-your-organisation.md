@@ -53,7 +53,7 @@ When one of your own connections serves the model a request asks for, it is used
 
 Your own connections sign in with credentials you give. A method that would sign as the server itself (its managed identity, a role or service account it can assume) is offered only for shared connections, and an address on the server itself or its cloud metadata service is refused. The details are in [Inference backends](/docs/server/inference-backends).
 
-A super admin manages shared connections under **Server › Models & limits**, sees every organisation's there with its owner, and can change or remove any of them.
+A super admin manages shared connections under **Server › Models & limits**, sees every organisation's there with its owner, and can change or remove any of them. A shared connection added there can be made available to chosen organisations only (**Available to** on the connection's page); an organisation that is not chosen does not see it on its Models page and its requests never go to it.
 
 ## What an ordinary member can see
 
@@ -225,6 +225,10 @@ curl -X POST https://igni.example.com/v1/portal/apps \
 A VM runs with its normal memory; while it needs more — a native build, say — it is given more, up to the most, if its node has room, and it goes back to normal once the need is over and before it is paused. Memory above the normal size costs nothing until a VM uses it. A new idle time or normal memory applies at once; a new most memory or CPU count at the producer's next cold boot. Changed packages rebuild the profile's layer, picked up at each VM's next cold boot.
 
 **Limits.** A super admin sets the platform's caps on **Cloud limits** — the largest ceiling, the most vCPUs, the longest idle, the longest an app's VM may go unwoken before it is erased — and every profile must fit them; one saved before a cap was lowered is marked *Over the platform limits* and served clamped. The same page holds each organisation's quota of awake VM time, which is recorded but **not enforced yet**. A super admin can open any organisation's profiles from there and define or assign them.
+
+**Usage budgets.** A super admin can limit an organisation's use of a model per day or per month (UTC), in tokens, requests or both, from **Organisations › Model budgets…**. The organisation's admins see each budget and what has been used of it on their **Models** page. Once a budget is used up, requests to that model are refused with a plain sentence saying when it resets; requests already running finish, so use can go slightly over.
+
+**Agent limits.** A super admin sets the server's default limits on one agent turn on **Server limits** — the most tool calls, the longest a turn may run, a token cap (0 is none) and whether a turn that repeats the same call is stopped. An org admin sets the organisation's own under **Groups › Agent limits**; each value set there replaces the server's, higher or lower, and the server's applies to whatever the organisation leaves empty. What applies reaches every member's sessions in their group's pack.
 
 ### Commands in VMs
 

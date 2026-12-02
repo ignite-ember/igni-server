@@ -24,6 +24,7 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'registered_clients.state',
         'registered_clients.created_at',
         'registered_clients.decided_at',
+        'registered_clients.available_to',
         # An organisation's own approval of an extension: software and a decision; who decided is personal.
         'organisation_extension_approvals.org_id',
         'organisation_extension_approvals.client_id',
@@ -77,6 +78,8 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         # The organisation that owns a model connection, or null for a shared
         # one: whose connection it is, never a person's.
         'inference_nodes.owner_org_id',
+        # Whether a shared connection serves every organisation or chosen ones.
+        'inference_nodes.available_to',
         'org_groups.org_id',
         'person_event_owner.org_id',
     }
@@ -106,6 +109,7 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'org_group_entries.source_ref',
         'org_group_entries.source_subdir',
         'org_group_entries.model',
+        'inference_nodes.name',
         'inference_nodes.base_url',
         'inference_nodes.models',
         'inference_nodes.max_concurrent',
@@ -269,6 +273,12 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'org_run_quotas.max_turn_tokens',
         'org_run_quotas.detect_loops',
         'org_run_quotas.updated_at',
+        'org_model_budgets.org_id',
+        'org_model_budgets.model',
+        'org_model_budgets.period',
+        'org_model_budgets.max_tokens',
+        'org_model_budgets.max_requests',
+        'org_model_budgets.updated_at',
         'licence_seat_reports.module',
         'licence_seat_reports.people',
         'licence_seat_reports.band',

@@ -12,6 +12,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.db.sql.schemas.available_to import AvailableTo
 from app.services.ai.backend import InferenceBackend
 from app.services.ai.connection_scope import ConnectionScope
 from app.services.ai.fleet_schemas import FleetSnapshot
@@ -164,6 +165,8 @@ class NodeStatusView(BaseModel):
     """
 
     id: str
+    #: What the portal shows: the name it was added under, or the id when it has none.
+    name: str
     base_url: str
     models: list[str]
     multimodal: bool
@@ -186,10 +189,19 @@ class NodeStatusView(BaseModel):
     scope: ConnectionScope = ConnectionScope.SHARED
     #: The owning organisation; None for a shared connection.
     owner_org_id: str | None = None
+    #: A shared connection's reach: every organisation, or chosen ones.
+    available_to: AvailableTo = AvailableTo.ALL
+    #: The chosen organisations, told to a super admin only; empty otherwise.
+    available_org_ids: list[str] = Field(default_factory=list)
 
     @classmethod
     def of(cls, status: BackendStatus) -> 'NodeStatusView':
-        return cls(**status.model_dump(), utilization=status.utilization, scope=ConnectionScope.of(status.owner_org_id))
+        return cls(
+            **status.model_dump(exclude={'name'}),
+            name=status.name or status.id,
+            utilization=status.utilization,
+            scope=ConnectionScope.of(status.owner_org_id),
+        )
 
 
 class InferenceStatusView(BaseModel):

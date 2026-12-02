@@ -46,6 +46,13 @@ class QueueTimeoutRefusal(ChatRefused):
         )
 
 
+class BudgetSpentRefusal(ChatRefused):
+    """The organisation used its allowance of this model for the day or month; said for the person."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
+
+
 class ModelUnavailableRefusal(ChatRefused):
     """No node serves the model asked for."""
 

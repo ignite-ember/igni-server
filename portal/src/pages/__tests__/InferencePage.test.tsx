@@ -122,6 +122,28 @@ describe('The connection cards', () => {
     expect(within(await card('gpu-01')).getByRole('link', { name: 'gpu-01' })).toHaveAttribute('href', '/inference/nodes/gpu-01/edit')
   })
 
+  test('a connection added under a name shows the name, and is opened and removed by its id', async () => {
+    respondWith(status({ nodes: [node({ id: 'gpu-01-3f9a1c2e', name: 'gpu-01', source: 'pinned' })] }))
+    let removed = ''
+    server.use(
+      http.delete('/v1/portal/inference/nodes/:id', ({ params }) => {
+        removed = String(params.id)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    renderWithProviders(<InferencePage />)
+    const user = userEvent.setup()
+
+    const c = await card('gpu-01')
+    expect(within(c).getByRole('link', { name: 'gpu-01' })).toHaveAttribute('href', '/inference/nodes/gpu-01-3f9a1c2e/edit')
+    expect(c).not.toHaveTextContent('3f9a1c2e')
+    await user.click(within(c).getByRole('button', { name: 'Remove gpu-01' }))
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Remove gpu-01?')
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove connection' }))
+    await waitFor(() => expect(removed).toBe('gpu-01-3f9a1c2e'))
+    expect(await screen.findByText('gpu-01 removed')).toBeInTheDocument()
+  })
+
   test('the summary counts connections, busy slots and the ones needing attention', async () => {
     respondWith(
       status({
@@ -450,6 +472,38 @@ describe('Each organisation’s own connections, for a super admin', () => {
     expect(within(await card('a-own')).getByText('Acme')).toBeInTheDocument()
     expect(within(await card('a-own')).getByRole('button', { name: 'Test a-own' })).toBeInTheDocument()
     expect(within(await card('shared-1')).queryByText('Acme')).not.toBeInTheDocument()
+  })
+
+  test('a connection shared with chosen organisations is in its own group, by how many', async () => {
+    respondWith(
+      status({
+        nodes: [
+          node({ id: 'shared-1', scope: 'shared', owner_org_id: null, available_to: 'all', available_org_ids: [] }),
+          node({ id: 'narrow-1', scope: 'shared', owner_org_id: null, available_to: 'chosen', available_org_ids: ['org-a', 'org-b'] }),
+        ],
+      }),
+    )
+    renderWithProviders(<InferencePage />)
+
+    await waitFor(() =>
+      expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+        'Shared with every organisation',
+        'Shared with 2 organisations',
+      ]),
+    )
+    expect(within(screen.getByRole('region', { name: 'Shared with 2 organisations' })).getByRole('listitem', { name: 'narrow-1' })).toBeInTheDocument()
+  })
+
+  test('a lone connection shared with chosen organisations still says so', async () => {
+    respondWith(
+      status({
+        nodes: [node({ id: 'narrow-1', scope: 'shared', owner_org_id: null, available_to: 'chosen', available_org_ids: ['org-a'] })],
+      }),
+    )
+    renderWithProviders(<InferencePage />)
+
+    await card('narrow-1')
+    expect(screen.getByRole('heading', { level: 2, name: 'Shared with 1 organisation' })).toBeInTheDocument()
   })
 
   test('with no organisation’s own, the list is one group as before', async () => {

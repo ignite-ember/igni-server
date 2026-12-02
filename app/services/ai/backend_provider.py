@@ -176,6 +176,7 @@ class InferenceBackendProvider:
         """
         try:
             rows = await self._pinned.list_all()
+            chosen = {row.subject_id: row.org_ids for row in await self._pinned.all_chosen()}
         except Exception as exc:  # noqa: BLE001 — a stored node must not be able to break routing
             logger.warning('Could not read pinned inference nodes, skipping them: %s', exc)
             return []
@@ -185,7 +186,7 @@ class InferenceBackendProvider:
             if not row.enabled or str(row.node_id) in taken:
                 continue
             try:
-                backends.append(self._pinned.to_backend(row))
+                backends.append(self._pinned.to_backend(row, chosen.get(str(row.node_id), [])))
             except (SecretDecryptError, SecretCipherUnavailable) as exc:
                 # Its key will not decrypt (rotated without keeping the
                 # old one, or no key configured): this node goes, the

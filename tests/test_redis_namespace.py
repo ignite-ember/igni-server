@@ -7,6 +7,7 @@ The rule lives in ``app/db/redis/keys.py``; this holds the code to it.
 """
 
 from app.db.redis.keys import key, NAMESPACE
+from app.db.redis.model_usage_counter import ModelUsageCounter
 from app.services.ai.backend_pool import InferenceBackendPool
 from app.services.ai.node_registry import _KEY_PREFIX as REGISTRY_PREFIX
 
@@ -34,3 +35,8 @@ class TestThePoolStaysInside:
 class TestTheRegistryStaysInside:
     def test_registered_nodes_are_namespaced(self):
         assert REGISTRY_PREFIX.startswith(NAMESPACE)
+
+
+class TestTheUsageCounterStaysInside:
+    def test_a_budget_counter_is_namespaced(self):
+        assert ModelUsageCounter.key_of('org-1', 'm', 'day', '2026-12-02').startswith(NAMESPACE + 'usage:')

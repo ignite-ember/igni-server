@@ -1,14 +1,11 @@
-"""The limits on an agent's turn: the super admin's caps on the platform, and an organisation's own.
+"""The limits on an agent's turn: the server's defaults, and an organisation's own in their place.
 
-Unset, an organisation's value is the platform's, and the platform's is
-igni's default. An organisation may only set a value tighter than the
-platform's; a cap lowered later clamps what it set. What an organisation's
-sessions get reaches igni in their group pack (`RunLimitsEntry`).
+An organisation's value replaces the server's, field by field; unset, the
+server's applies, and the server's unset value is igni's default. What an
+organisation's sessions get reaches igni in their group pack (`RunLimitsEntry`).
 """
 
 from __future__ import annotations
-
-from fastapi import HTTPException, status
 
 from app.api.base_v1.schema.run_limits import EffectiveRunLimits, RunCapsResponse, RunLimitsBody, RunQuotaResponse
 from app.db.sql.models.run_limits import OrgRunQuota, PlatformRunCaps
@@ -17,7 +14,7 @@ from app.db.sql.user import UserDB
 
 
 class RunLimits:
-    """The platform's caps on a turn and each organisation's own limits."""
+    """The server's default limits on a turn and each organisation's own."""
 
     def __init__(self, *, db: RunLimitsDB | None = None, users: UserDB | None = None) -> None:
         self._db = db or RunLimitsDB()
@@ -40,22 +37,19 @@ class RunLimits:
         return await self.caps()
 
     async def quota(self, org_id: str) -> RunQuotaResponse:
-        caps = await self.caps()
+        defaults = await self.caps()
         row = await self._db.quota(org_id)
         own = self._values(row) if row else RunLimitsBody()
         return RunQuotaResponse(
             **own.model_dump(),
             org_id=org_id,
-            caps=caps,
-            effective=caps.effective.tightened(own),
+            defaults=defaults,
+            effective=defaults.effective.overridden(own),
             updated_by=await self._address(row.updated_by_user_id) if row else None,
             updated_at=row.updated_at if row else None,
         )
 
     async def set_quota(self, org_id: str, body: RunLimitsBody, *, by_user_id: str) -> RunQuotaResponse:
-        excess = (await self.caps()).effective.excess(body)
-        if excess is not None:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=excess)
         await self._db.put_quota(OrgRunQuota(org_id=org_id, **body.model_dump(), updated_by_user_id=by_user_id))
         return await self.quota(org_id)
 

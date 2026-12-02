@@ -85,4 +85,45 @@ describe('Models', () => {
     expect(screen.getAllByText('No response within 3s')).toHaveLength(2)
     expect(screen.getByRole('listitem', { name: 'n1' })).toHaveTextContent('Failed')
   })
+
+  test('an organisation with a budget sees its use of each budgeted model against it', async () => {
+    server.use(
+      http.get('/v1/portal/me', () => HttpResponse.json(me(false))),
+      http.get('/v1/portal/inference', () => HttpResponse.json(healthy)),
+      http.get('/v1/portal/orgs/o1/model-budgets', () =>
+        HttpResponse.json({
+          org_id: 'o1',
+          budgets: [
+            {
+              model: 'igni-1',
+              period: 'month',
+              max_tokens: 100000,
+              max_requests: null,
+              used_tokens: 75000,
+              used_requests: 12,
+              resets_at: '2027-01-01T00:00:00Z',
+            },
+          ],
+          updated_by: 'root@example.com',
+          updated_at: '2026-12-01T00:00:00Z',
+        }),
+      ),
+    )
+    renderWithProviders(<ModelsPage />)
+
+    const meter = await screen.findByRole('progressbar', { name: 'igni-1, monthly: tokens: 75,000 of 100,000' })
+    expect(meter).toHaveAttribute('aria-valuenow', '75')
+    expect(screen.queryByRole('progressbar', { name: /requests/ })).toBeNull()
+  })
+
+  test('an organisation without a budget shows no budget section', async () => {
+    server.use(
+      http.get('/v1/portal/me', () => HttpResponse.json(me(false))),
+      http.get('/v1/portal/inference', () => HttpResponse.json(healthy)),
+    )
+    renderWithProviders(<ModelsPage />)
+
+    expect(await screen.findByText('Working')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Usage budgets' })).toBeNull()
+  })
 })

@@ -11,7 +11,7 @@ back out, to anyone.
 from __future__ import annotations
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from app.db.sql.models.inference_node import InferenceNode
 from app.services.ai.pool_manager import PoolManager
@@ -85,12 +85,17 @@ async def connections(client, orgs):
     ]
     for resp in created:
         assert resp.status_code == 201, resp.text
-    return orgs
+    # Each connection's id, by the name it was added under: the server chooses ids.
+    return {**orgs, **{resp.json()['name']: resp.json()['node_id'] for resp in created}}
 
 
-async def _stored(db, node_id: str) -> InferenceNode | None:
+async def _stored(db, name: str) -> InferenceNode | None:
+    """The row added under *name*, or with that id."""
     db.expire_all()
-    return (await db.execute(select(InferenceNode).where(InferenceNode.node_id == node_id))).scalars().first()
+    found = await db.execute(
+        select(InferenceNode).where(or_(InferenceNode.name == name, InferenceNode.node_id == name))
+    )
+    return found.scalars().first()
 
 
 class TestAdding:
@@ -284,7 +289,9 @@ class TestAnOrganisationsConnectionUsesItsOwnCredentials:
         )
         assert cloud.status_code == 201, cloud.text
 
-        resp = await client.patch('/portal/inference/nodes/cloud-a', json={'auth': 'ambient'}, headers=connections['a'])
+        resp = await client.patch(
+            f"/portal/inference/nodes/{cloud.json()['node_id']}", json={'auth': 'ambient'}, headers=connections['a']
+        )
 
         assert resp.status_code == 422, resp.text
         stored = await _stored(db, 'cloud-a')
@@ -335,7 +342,7 @@ class TestAnOrganisationsConnectionCannotReachTheServer:
 
     async def test_an_edit_to_its_own_address_is_refused(self, client, connections, db):
         resp = await client.patch(
-            '/portal/inference/nodes/a-own',
+            f"/portal/inference/nodes/{connections['a-own']}",
             json={'base_url': 'http://169.254.169.254/latest'},
             headers=connections['a'],
         )
@@ -367,12 +374,12 @@ class TestReading:
     async def test_an_org_admin_sees_its_own_and_the_shared(self, client, connections):
         nodes = (await client.get('/portal/inference', headers=connections['a'])).json()['nodes']
 
-        assert {(n['id'], n['scope']) for n in nodes} == {('a-own', 'organization'), ('shared-1', 'shared')}
+        assert {(n['name'], n['scope']) for n in nodes} == {('a-own', 'organization'), ('shared-1', 'shared')}
 
     async def test_the_other_organisation_sees_its_own_and_the_shared(self, client, connections):
         nodes = (await client.get('/portal/inference', headers=connections['b'])).json()['nodes']
 
-        assert {n['id'] for n in nodes} == {'b-own', 'shared-1'}
+        assert {n['id'] for n in nodes} == {connections['b-own'], connections['shared-1']}
 
     async def test_the_status_carries_nothing_of_another_organisation(self, client, connections):
         resp = await client.get('/portal/inference', headers=connections['a'])
@@ -384,7 +391,7 @@ class TestReading:
     async def test_a_super_admin_sees_every_connection_and_whose_it_is(self, client, connections):
         nodes = (await client.get('/portal/inference', headers=connections['super'])).json()['nodes']
 
-        owners = {n['id']: n['owner_org_id'] for n in nodes}
+        owners = {n['name']: n['owner_org_id'] for n in nodes}
         assert owners == {'shared-1': None, 'a-own': connections['a_id'], 'b-own': connections['b_id']}
 
     async def test_the_totals_count_only_what_the_admin_sees(self, client, connections):
@@ -393,27 +400,29 @@ class TestReading:
         assert status['total_capacity'] == 64 * 2
 
     async def test_an_org_admin_reads_its_own_back(self, client, connections):
-        resp = await client.get('/portal/inference/nodes/a-own', headers=connections['a'])
+        resp = await client.get(f"/portal/inference/nodes/{connections['a-own']}", headers=connections['a'])
 
         assert resp.status_code == 200, resp.text
         assert resp.json()['scope'] == 'organization'
 
     async def test_an_org_admin_reads_a_shared_one_back(self, client, connections):
-        resp = await client.get('/portal/inference/nodes/shared-1', headers=connections['a'])
+        resp = await client.get(f"/portal/inference/nodes/{connections['shared-1']}", headers=connections['a'])
 
         assert resp.status_code == 200, resp.text
         assert resp.json()['scope'] == 'shared'
 
     async def test_another_organisations_reads_as_one_that_does_not_exist(self, client, connections):
-        theirs = await client.get('/portal/inference/nodes/b-own', headers=connections['a'])
+        theirs = await client.get(f"/portal/inference/nodes/{connections['b-own']}", headers=connections['a'])
         missing = await client.get('/portal/inference/nodes/no-such', headers=connections['a'])
 
         assert theirs.status_code == missing.status_code == 404
-        assert theirs.json()['detail'].replace('b-own', 'X') == missing.json()['detail'].replace('no-such', 'X')
+        assert theirs.json()['detail'].replace(connections['b-own'], 'X') == missing.json()['detail'].replace(
+            'no-such', 'X'
+        )
         assert '10.2.0.1' not in theirs.text
 
     async def test_a_super_admin_reads_any_back(self, client, connections):
-        resp = await client.get('/portal/inference/nodes/b-own', headers=connections['super'])
+        resp = await client.get(f"/portal/inference/nodes/{connections['b-own']}", headers=connections['super'])
 
         assert resp.status_code == 200, resp.text
         assert resp.json()['owner_org_id'] == connections['b_id']
@@ -424,10 +433,12 @@ class TestCredentialsNeverComeBack:
         reads = []
         for who in ('a', 'b', 'super'):
             reads.append(await client.get('/portal/inference', headers=connections[who]))
-            for node_id in ('a-own', 'b-own', 'shared-1'):
-                reads.append(await client.get(f'/portal/inference/nodes/{node_id}', headers=connections[who]))
+            for name in ('a-own', 'b-own', 'shared-1'):
+                reads.append(await client.get(f'/portal/inference/nodes/{connections[name]}', headers=connections[who]))
         reads.append(
-            await client.patch('/portal/inference/nodes/a-own', json={'max_concurrent': 8}, headers=connections['a'])
+            await client.patch(
+                f"/portal/inference/nodes/{connections['a-own']}", json={'max_concurrent': 8}, headers=connections['a']
+            )
         )
 
         for resp in reads:
@@ -447,7 +458,9 @@ class TestCredentialsNeverComeBack:
 
 class TestChanging:
     async def test_an_org_admin_changes_its_own(self, client, connections, db):
-        resp = await client.patch('/portal/inference/nodes/a-own', json={'max_concurrent': 7}, headers=connections['a'])
+        resp = await client.patch(
+            f"/portal/inference/nodes/{connections['a-own']}", json={'max_concurrent': 7}, headers=connections['a']
+        )
 
         assert resp.status_code == 200, resp.text
         stored = await _stored(db, 'a-own')
@@ -455,7 +468,7 @@ class TestChanging:
 
     async def test_a_shared_one_is_read_only_to_an_org_admin(self, client, connections, db):
         resp = await client.patch(
-            '/portal/inference/nodes/shared-1', json={'max_concurrent': 7}, headers=connections['a']
+            f"/portal/inference/nodes/{connections['shared-1']}", json={'max_concurrent': 7}, headers=connections['a']
         )
 
         assert resp.status_code == 403, resp.text
@@ -465,7 +478,9 @@ class TestChanging:
 
     async def test_another_organisations_is_not_found_and_untouched(self, client, connections, db):
         resp = await client.patch(
-            '/portal/inference/nodes/b-own', json={'base_url': 'http://10.1.0.66:8000/v1'}, headers=connections['a']
+            f"/portal/inference/nodes/{connections['b-own']}",
+            json={'base_url': 'http://10.1.0.66:8000/v1'},
+            headers=connections['a'],
         )
 
         assert resp.status_code == 404, resp.text
@@ -474,7 +489,7 @@ class TestChanging:
 
     async def test_a_super_admin_changes_an_organisations(self, client, connections, db):
         resp = await client.patch(
-            '/portal/inference/nodes/b-own', json={'max_concurrent': 5}, headers=connections['super']
+            f"/portal/inference/nodes/{connections['b-own']}", json={'max_concurrent': 5}, headers=connections['super']
         )
 
         assert resp.status_code == 200, resp.text
@@ -484,7 +499,9 @@ class TestChanging:
 
     async def test_a_super_admin_changes_a_shared_one(self, client, connections):
         resp = await client.patch(
-            '/portal/inference/nodes/shared-1', json={'max_concurrent': 5}, headers=connections['super']
+            f"/portal/inference/nodes/{connections['shared-1']}",
+            json={'max_concurrent': 5},
+            headers=connections['super'],
         )
 
         assert resp.status_code == 200, resp.text
@@ -492,19 +509,19 @@ class TestChanging:
 
 class TestRemoving:
     async def test_an_org_admin_removes_its_own(self, client, connections, db):
-        resp = await client.delete('/portal/inference/nodes/a-own', headers=connections['a'])
+        resp = await client.delete(f"/portal/inference/nodes/{connections['a-own']}", headers=connections['a'])
 
         assert resp.status_code == 204, resp.text
         assert await _stored(db, 'a-own') is None
 
     async def test_a_shared_one_cannot_be_removed_by_an_org_admin(self, client, connections, db):
-        resp = await client.delete('/portal/inference/nodes/shared-1', headers=connections['a'])
+        resp = await client.delete(f"/portal/inference/nodes/{connections['shared-1']}", headers=connections['a'])
 
         assert resp.status_code == 403, resp.text
         assert await _stored(db, 'shared-1') is not None
 
     async def test_another_organisations_is_not_found_and_stays(self, client, connections, db):
-        resp = await client.delete('/portal/inference/nodes/b-own', headers=connections['a'])
+        resp = await client.delete(f"/portal/inference/nodes/{connections['b-own']}", headers=connections['a'])
 
         assert resp.status_code == 404, resp.text
         assert await _stored(db, 'b-own') is not None
@@ -515,7 +532,7 @@ class TestRemoving:
         assert resp.status_code == 404
 
     async def test_a_super_admin_removes_an_organisations(self, client, connections, db):
-        resp = await client.delete('/portal/inference/nodes/b-own', headers=connections['super'])
+        resp = await client.delete(f"/portal/inference/nodes/{connections['b-own']}", headers=connections['super'])
 
         assert resp.status_code == 204, resp.text
         assert await _stored(db, 'b-own') is None
@@ -523,41 +540,53 @@ class TestRemoving:
 
 class TestDrainingAndResuming:
     async def test_an_org_admin_drains_and_resumes_its_own(self, client, connections):
-        drained = await client.post('/portal/inference/nodes/a-own/drain', json={}, headers=connections['a'])
-        resumed = await client.delete('/portal/inference/nodes/a-own/drain', headers=connections['a'])
+        drained = await client.post(
+            f"/portal/inference/nodes/{connections['a-own']}/drain", json={}, headers=connections['a']
+        )
+        resumed = await client.delete(f"/portal/inference/nodes/{connections['a-own']}/drain", headers=connections['a'])
 
         assert (drained.status_code, resumed.status_code) == (200, 204), (drained.text, resumed.text)
 
     async def test_a_shared_one_is_drained_by_a_super_admin_only(self, client, connections):
-        refused = await client.post('/portal/inference/nodes/shared-1/drain', json={}, headers=connections['a'])
-        allowed = await client.post('/portal/inference/nodes/shared-1/drain', json={}, headers=connections['super'])
-        not_resumed = await client.delete('/portal/inference/nodes/shared-1/drain', headers=connections['a'])
+        refused = await client.post(
+            f"/portal/inference/nodes/{connections['shared-1']}/drain", json={}, headers=connections['a']
+        )
+        allowed = await client.post(
+            f"/portal/inference/nodes/{connections['shared-1']}/drain", json={}, headers=connections['super']
+        )
+        not_resumed = await client.delete(
+            f"/portal/inference/nodes/{connections['shared-1']}/drain", headers=connections['a']
+        )
 
         assert refused.status_code == 403, refused.text
         assert allowed.status_code == 200, allowed.text
         assert not_resumed.status_code == 403, not_resumed.text
         nodes = (await client.get('/portal/inference', headers=connections['super'])).json()['nodes']
-        assert next(n for n in nodes if n['id'] == 'shared-1')['drain'] is not None
-        await client.delete('/portal/inference/nodes/shared-1/drain', headers=connections['super'])
+        assert next(n for n in nodes if n['name'] == 'shared-1')['drain'] is not None
+        await client.delete(f"/portal/inference/nodes/{connections['shared-1']}/drain", headers=connections['super'])
 
     async def test_another_organisations_cannot_be_drained_or_resumed(self, client, connections):
-        drained = await client.post('/portal/inference/nodes/b-own/drain', json={}, headers=connections['a'])
+        drained = await client.post(
+            f"/portal/inference/nodes/{connections['b-own']}/drain", json={}, headers=connections['a']
+        )
         assert drained.status_code == 404, drained.text
 
-        await client.post('/portal/inference/nodes/b-own/drain', json={}, headers=connections['b'])
-        resumed = await client.delete('/portal/inference/nodes/b-own/drain', headers=connections['a'])
+        await client.post(f"/portal/inference/nodes/{connections['b-own']}/drain", json={}, headers=connections['b'])
+        resumed = await client.delete(f"/portal/inference/nodes/{connections['b-own']}/drain", headers=connections['a'])
         assert resumed.status_code == 404, resumed.text
 
         nodes = (await client.get('/portal/inference', headers=connections['b'])).json()['nodes']
-        assert next(n for n in nodes if n['id'] == 'b-own')['drain'] is not None, 'org A resumed org B node'
-        await client.delete('/portal/inference/nodes/b-own/drain', headers=connections['b'])
+        assert next(n for n in nodes if n['name'] == 'b-own')['drain'] is not None, 'org A resumed org B node'
+        await client.delete(f"/portal/inference/nodes/{connections['b-own']}/drain", headers=connections['b'])
 
     async def test_an_org_admin_resumes_its_own_switched_off_connection(self, client, connections):
         """Switched off, it is not served — but it is still the organisation's to resume."""
-        await client.post('/portal/inference/nodes/a-own/drain', json={}, headers=connections['a'])
-        await client.patch('/portal/inference/nodes/a-own', json={'enabled': False}, headers=connections['a'])
+        await client.post(f"/portal/inference/nodes/{connections['a-own']}/drain", json={}, headers=connections['a'])
+        await client.patch(
+            f"/portal/inference/nodes/{connections['a-own']}", json={'enabled': False}, headers=connections['a']
+        )
 
-        resp = await client.delete('/portal/inference/nodes/a-own/drain', headers=connections['a'])
+        resp = await client.delete(f"/portal/inference/nodes/{connections['a-own']}/drain", headers=connections['a'])
 
         assert resp.status_code == 204, resp.text
 
@@ -604,17 +633,17 @@ class TestRouting:
         await pool.release(a)
         await pool.release(b)
 
-        assert (a.backend_id, b.backend_id) == ('a-own', 'b-own')
+        assert (a.backend_id, b.backend_id) == (connections['a-own'], connections['b-own'])
         assert (a.owner_org_id, b.owner_org_id) == (connections['a_id'], connections['b_id'])
 
     async def test_once_its_own_is_removed_the_organisation_falls_back_to_the_shared(self, client, connections):
-        await client.delete('/portal/inference/nodes/a-own', headers=connections['a'])
+        await client.delete(f"/portal/inference/nodes/{connections['a-own']}", headers=connections['a'])
         pool = PoolManager().get_pool()
 
         lease = await pool.acquire('admin-a', org_id=connections['a_id'])
         await pool.release(lease)
 
-        assert lease.backend_id == 'shared-1'
+        assert lease.backend_id == connections['shared-1']
 
     async def test_another_organisations_model_is_not_routable(self, connections):
         from app.services.ai.schemas import ModelNotAvailableError

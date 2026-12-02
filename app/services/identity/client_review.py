@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from app.db.sql.extension_availability import ExtensionAvailabilityDB
 from app.db.sql.models.registered_client import RegisteredClient
 from app.db.sql.models.service_extension import ServiceExtension
 from app.db.sql.organisation_extension_approvals import OrganisationExtensionApprovalDB
@@ -38,6 +39,8 @@ class ReviewedClient:
     held: ServiceExtension | None = None
     approved_organisations: int = 0
     """How many organisations approve it for themselves."""
+    available_org_ids: tuple[str, ...] = ()
+    """The organisations it is available to while it is available to chosen ones only."""
 
 
 @dataclass(frozen=True)
@@ -69,6 +72,7 @@ class ClientReview:
         held_updates: HeldUpdates | None = None,
         reviews: ExtensionReviews | None = None,
         approvals: OrganisationExtensionApprovalDB | None = None,
+        availability: ExtensionAvailabilityDB | None = None,
     ) -> None:
         self._clients = clients or RegisteredClientDB()
         self._registry = registry or ClientRegistry(store=self._clients)
@@ -76,17 +80,20 @@ class ClientReview:
         self._held_updates = held_updates or HeldUpdates(store=self._store, clients=self._clients)
         self._reviews = reviews or ExtensionReviews(store=self._store)
         self._approvals = approvals or OrganisationExtensionApprovalDB()
+        self._availability = availability or ExtensionAvailabilityDB()
 
     async def all(self) -> list[ReviewedClient]:
         extensions = await self._store.all_described()
         held = await self._store.all_held()
         counts = {count.client_id: count.organisations for count in await self._approvals.counts()}
+        chosen = {row.subject_id: tuple(row.org_ids) for row in await self._availability.all_chosen()}
         return [
             ReviewedClient(
                 client=client,
                 extension=extensions.get(client.client_id),
                 held=held.get(client.client_id),
                 approved_organisations=counts.get(client.client_id, 0),
+                available_org_ids=chosen.get(client.client_id, ()),
             )
             for client in await self._registry.all()
         ]
@@ -148,6 +155,7 @@ class ClientReview:
             extension=await self._store.of(client.client_id),
             held=await self._store.held_of(client.client_id),
             approved_organisations=len(await self._approvals.approving_org_ids(client.client_id)),
+            available_org_ids=tuple(sorted(await self._availability.org_ids(client.client_id))),
         )
 
 

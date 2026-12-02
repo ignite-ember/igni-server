@@ -26,7 +26,7 @@ import type {
 } from '../../types'
 import { MODULE_NAMES, LICENCE_STATE } from '../extensions/modules'
 import { CONNECTION_STATE, problemOf } from '../inference/display'
-import { connectionPath } from '../inference/fleet'
+import { connectionName, connectionPath } from '../inference/fleet'
 import { DOCS_URL } from '../layout/sidebarResources'
 import { rankOf, type Rank } from '../people/ranks'
 import type { TeamTab } from '../team/teamKinds'
@@ -135,9 +135,9 @@ export function connectionNeeds(inference: InferenceStatus, canManage: boolean):
         id: `connection-${n.id}`,
         tone: failed ? ('danger' as const) : ('live' as const),
         category: 'Models',
-        title: `${n.id} ${failed ? 'failed' : 'is having trouble'}`,
+        title: `${connectionName(n)} ${failed ? 'failed' : 'is having trouble'}`,
         body: problemOf(n) ?? undefined,
-        action: canManage ? { label: `Open ${n.id}`, to: connectionPath(n.id) } : { label: 'Open Models', to: '/models' },
+        action: canManage ? { label: `Open ${connectionName(n)}`, to: connectionPath(n.id) } : { label: 'Open Models', to: '/models' },
       }
     })
 }
@@ -453,6 +453,8 @@ export function spaceUse(quota: OrgSpaceQuota): { used: number; allowed: number 
 
 export interface ConnectionChip {
   id: string
+  /** What the connection is called, shown in place of its id. */
+  name: string
   models: string[]
   status: Status
   word: string
@@ -461,8 +463,8 @@ export interface ConnectionChip {
 
 export function connectionChips(nodes: NodeStatus[]): ConnectionChip[] {
   return [...nodes]
-    .sort((a, b) => a.id.localeCompare(b.id))
-    .map((n) => ({ id: n.id, models: n.models, ...CONNECTION_STATE[n.health.state], problem: problemOf(n) }))
+    .sort((a, b) => connectionName(a).localeCompare(connectionName(b)) || a.id.localeCompare(b.id))
+    .map((n) => ({ id: n.id, name: connectionName(n), models: n.models, ...CONNECTION_STATE[n.health.state], problem: problemOf(n) }))
 }
 
 /** "2 of 3 connected", or what is wrong when none is. */

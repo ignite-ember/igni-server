@@ -15,6 +15,73 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **An extension for chosen organisations.** The super admin can make an
+  extension available to chosen organisations only
+  (`PUT /v1/portal/clients/{client_id}/availability`
+  `{"available_to": "chosen", "org_ids": [...]}`; shared migration 0037,
+  `registered_clients.available_to` and `extension_availability`). Every
+  extension stays available to every organisation until then. An organisation
+  that is not chosen is treated as one that has not approved it: no service
+  token, no service call, no token for its URL, no portal sign-in, not listed.
+  Its approval is kept and counts again once it is chosen again; revoking
+  always works; erasure and export still reach a service it once approved.
+  The extension's page has an *Available to* section and its card says how
+  many organisations it is available to (`docs/service-identity.md` §8.5).
+- **A shared model connection for chosen organisations.** The super admin can
+  make a shared connection added in the portal available to chosen
+  organisations only (`available_to` and `org_ids` on
+  `POST`/`PATCH /v1/portal/inference/nodes`; shared migration 0038,
+  `inference_nodes.available_to` and `inference_node_orgs`). Every connection
+  stays available to every organisation until then; static and registering
+  nodes always are. For an organisation that is not chosen it never routes,
+  lists or validates a pin, and its Models page does not show it; reading,
+  editing, removing, draining or resuming it answers exactly as an unknown id
+  does (404, same body), where a chosen organisation's admin is told it is
+  read-only. The super admin still sees and manages it.
+  `GET /v1/portal/inference` and the connection carry `available_to` and, for
+  a super admin, `available_org_ids`. The change is audited and clears the
+  model list cache at once. The connection's page has
+  an *Available to* section and the server's connections are grouped by it.
+- **Usage budgets per organisation and model.** The super admin can give an
+  organisation a budget on a model per calendar day or month (UTC), in tokens
+  (input plus output), requests or both
+  (`PUT /v1/portal/orgs/{org_id}/model-budgets`; shared migration 0039,
+  `org_model_budgets`). Its admins see their use against each budget
+  (`GET`, and a meter on the Models page). Once a budget is spent the next
+  request — a person's, an app's or a space's, on `/v1/chat/completions` or
+  `/v1/messages` — is refused with 403 and a sentence for the person, before
+  anything is sent upstream. Use is counted in Redis as calls end, for
+  budgeted models only, and rebuilt from `chat_usage` when Redis lost it;
+  calls already running when a budget runs out still finish, so it can be
+  overshot by what was in flight. The Organisations page sets them. Each
+  worker holds an organisation's budgets (none included) for 30 seconds, so a
+  chat request reads none; a change shows at once in the worker that took it
+  and within 30 seconds in the others. The use counters are always live.
+
+### Changed
+
+- **A new model connection gets an id of its own.** Adding one
+  (`POST /v1/portal/inference/nodes`) keeps the `node_id` typed as the
+  connection's `name` and stores the name plus a random suffix as its id, so
+  a 409 no longer tells an org admin that another organisation, or a shared
+  connection they cannot see, uses that id. A name is refused only within the
+  caller's own scope: the owning organisation's connections, or the shared
+  ones. The portal shows the name everywhere (`name` on `PinnedNodeView` and
+  `NodeStatusView`); existing connections keep their ids and go by them
+  (migration 0040). **Interface change:** the id to read, edit or remove a new
+  connection by is the `node_id` the add returns.
+- **An organisation's agent limits replace the server's.** The super admin's
+  agent limits (`PUT /v1/portal/run-caps`) are now defaults: an organisation's
+  own value (`PUT /v1/portal/orgs/{org_id}/run-quota`) replaces the server's,
+  field by field, instead of having to fit under it, so an org admin may allow
+  more tool calls or time, lift a token cap or turn loop detection off. The
+  server's value applies where the organisation sets nothing, igni's own where
+  neither does. The field bounds stay (at least 1 tool call and 1 second; 0
+  tokens is no limit). **Interface change:** `RunQuotaResponse.caps` is now
+  `defaults`. Space and VM caps stay ceilings.
+
 ## [0.11.0] - 2026-12-02
 
 ### Added

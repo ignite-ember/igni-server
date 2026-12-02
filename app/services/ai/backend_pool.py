@@ -39,6 +39,7 @@ import redis.asyncio as aioredis
 
 from app.config import settings
 from app.db.redis.keys import key as redis_key
+from app.db.sql.schemas.available_to import AvailableTo
 from app.monitoring import CHAT_LEASES
 from app.services.ai.backend import BackendLease, InferenceBackend
 from app.services.ai.backend_provider import BackendConfigError, InferenceBackendProvider
@@ -310,6 +311,7 @@ class InferenceBackendPool:
             statuses.append(
                 BackendStatus(
                     id=backend.id,
+                    name=backend.display_name,
                     base_url=backend.base_url,
                     models=list(backend.models),
                     multimodal=backend.multimodal,
@@ -332,6 +334,8 @@ class InferenceBackendPool:
                     registered_at=node.registered_at if node is not None else None,
                     drain=drains.get(backend.id),
                     owner_org_id=backend.owner_org_id,
+                    available_to=AvailableTo.ALL if backend.available_org_ids is None else AvailableTo.CHOSEN,
+                    available_org_ids=sorted(backend.available_org_ids or ()) if viewer.every_org else [],
                 )
             )
         return statuses

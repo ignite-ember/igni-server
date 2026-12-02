@@ -27,6 +27,7 @@ from app.db.sql.inference_nodes import InferenceNodeDB
 from app.services.ai.backend import InferenceBackend
 from app.services.ai.schemas import HealthState, NodeHealth
 from tests.conftest import auth_header, create_org, create_user, make_token
+from tests.portal_backends import added
 
 NODE = {
     'node_id': 'gpu-hand-01',
@@ -69,13 +70,14 @@ class TestReadingOneBack:
     """
 
     async def test_an_admin_gets_the_stored_definition(self, client, admin):
-        await client.post('/portal/inference/nodes', json=NODE, headers=admin)
+        node_id = await added(client, NODE, admin)
 
-        resp = await client.get('/portal/inference/nodes/gpu-hand-01', headers=admin)
+        resp = await client.get(f'/portal/inference/nodes/{node_id}', headers=admin)
 
         assert resp.status_code == 200, resp.text
         body = resp.json()
-        assert body['node_id'] == 'gpu-hand-01'
+        assert body['node_id'] == node_id
+        assert body['name'] == 'gpu-hand-01'
         assert body['base_url'] == NODE['base_url']
         assert body['models'] == NODE['models']
         assert body['max_concurrent'] == 32
@@ -87,9 +89,9 @@ class TestReadingOneBack:
     async def test_the_api_key_never_comes_back(self, client, admin):
         """`has_api_key` instead, so the form can say "stored — leave
         blank to keep it" without the credential crossing the wire."""
-        await client.post('/portal/inference/nodes', json={**NODE, 'api_key': 'a-real-key'}, headers=admin)
+        node_id = await added(client, {**NODE, 'api_key': 'a-real-key'}, admin)
 
-        body = (await client.get('/portal/inference/nodes/gpu-hand-01', headers=admin)).json()
+        body = (await client.get(f'/portal/inference/nodes/{node_id}', headers=admin)).json()
 
         assert body['has_api_key'] is True
         assert 'a-real-key' not in str(body)
@@ -119,7 +121,9 @@ class TestAdding:
     async def test_an_admin_can_add_a_node(self, client, admin):
         resp = await client.post('/portal/inference/nodes', json=NODE, headers=admin)
         assert resp.status_code == 201
-        assert resp.json()['node_id'] == 'gpu-hand-01'
+        # The name typed, plus a suffix: the id is the server's to choose.
+        assert resp.json()['node_id'].startswith('gpu-hand-01-')
+        assert resp.json()['name'] == 'gpu-hand-01'
 
     async def test_a_member_cannot(self, client, member):
         """The write path adds a machine every developer's prompts get
@@ -131,11 +135,11 @@ class TestAdding:
         """No restart, and no waiting out the provider's reload interval —
         this process just changed the fleet, so it invalidates its own
         cache."""
-        await client.post('/portal/inference/nodes', json=NODE, headers=admin)
+        node_id = await added(client, NODE, admin)
 
         resp = await client.get('/portal/inference', headers=admin)
         chat = resp.json()
-        assert [n['id'] for n in chat['nodes']] == ['gpu-hand-01']
+        assert [(n['id'], n['name']) for n in chat['nodes']] == [(node_id, 'gpu-hand-01')]
 
     async def test_it_is_labelled_pinned(self, client, admin):
         """Distinct from static and registered, because the three are
@@ -158,31 +162,34 @@ class TestAdding:
         assert resp.status_code == 422
 
     async def test_an_id_with_a_colon_is_refused(self, client, admin):
-        """Ids namespace Redis keys."""
+        """Ids are built from the name and namespace Redis keys."""
         resp = await client.post('/portal/inference/nodes', json={**NODE, 'node_id': 'a:b'}, headers=admin)
         assert resp.status_code == 422
 
 
 class TestIdCollisions:
-    """One machine must not end up with two entries."""
+    """Ids are global, so the server picks them: a name is refused only where the caller can see it."""
 
-    async def test_a_duplicate_is_refused(self, client, admin):
-        await client.post('/portal/inference/nodes', json=NODE, headers=admin)
+    async def test_a_name_already_shared_is_refused(self, client, admin):
+        await added(client, NODE, admin)
         resp = await client.post('/portal/inference/nodes', json=NODE, headers=admin)
         assert resp.status_code == 409
-        assert 'already been added' in resp.json()['detail']
+        assert (
+            resp.json()['detail']
+            == "There is already a shared connection called 'gpu-hand-01'. Choose a different name."
+        )
 
-    async def test_a_statically_configured_id_is_refused(self, client, admin, monkeypatch):
+    async def test_a_statically_configured_id_is_a_free_name(self, client, admin, monkeypatch):
+        """The static entry keeps its id; the new connection gets one of its own."""
         from app.services.ai.pool_manager import PoolManager
 
         monkeypatch.setattr(PoolManager().provider, 'static_backend_ids', lambda: {'gpu-hand-01'})
         resp = await client.post('/portal/inference/nodes', json=NODE, headers=admin)
-        assert resp.status_code == 409
-        assert 'static configuration' in resp.json()['detail']
+        assert resp.status_code == 201, resp.text
+        assert resp.json()['node_id'] != 'gpu-hand-01'
 
-    async def test_a_registered_id_is_refused(self, client, admin, monkeypatch):
-        """Otherwise the same GPU is both self-registering and pinned, and
-        its concurrency gauge is shared between two entries."""
+    async def test_a_registered_id_is_a_free_name(self, client, admin, monkeypatch):
+        """The registered node keeps its id and its own concurrency gauge."""
 
         class Registered:
             async def list_nodes(self):
@@ -193,15 +200,33 @@ class TestIdCollisions:
 
         monkeypatch.setattr('app.services.ai.pinned_nodes.NodeRegistry', Registered)
         resp = await client.post('/portal/inference/nodes', json=NODE, headers=admin)
-        assert resp.status_code == 409
-        assert 'cluster automation' in resp.json()['detail']
+        assert resp.status_code == 201, resp.text
+        assert resp.json()['node_id'] != 'gpu-hand-01'
+
+    async def test_a_generated_id_already_held_elsewhere_is_never_used(self, client, admin, monkeypatch):
+        """A suffix that lands on a static or registered id is drawn again."""
+        from app.services.ai.pool_manager import PoolManager
+
+        suffixes = iter(['aaaaaaaa', 'bbbbbbbb', 'cccccccc'])
+        monkeypatch.setattr('app.services.ai.pinned_nodes.secrets.token_hex', lambda _: next(suffixes))
+        monkeypatch.setattr(PoolManager().provider, 'static_backend_ids', lambda: {'gpu-hand-01-aaaaaaaa'})
+
+        class Registered:
+            async def list_nodes(self):
+                return []
+
+            async def get(self, node_id):
+                return object() if node_id == 'gpu-hand-01-bbbbbbbb' else None
+
+        monkeypatch.setattr('app.services.ai.pinned_nodes.NodeRegistry', Registered)
+        assert await added(client, NODE, admin) == 'gpu-hand-01-cccccccc'
 
 
 class TestEditing:
     async def test_a_node_can_be_repointed(self, client, admin):
-        await client.post('/portal/inference/nodes', json=NODE, headers=admin)
+        node_id = await added(client, NODE, admin)
         resp = await client.patch(
-            '/portal/inference/nodes/gpu-hand-01',
+            f'/portal/inference/nodes/{node_id}',
             json={'base_url': 'http://moved.internal:8000/v1'},
             headers=admin,
         )
@@ -211,26 +236,26 @@ class TestEditing:
     async def test_omitting_the_key_leaves_it_alone(self, client, admin):
         """The portal never sends the stored key back, so treating absent
         as "clear" would wipe the credential on every unrelated edit."""
-        await client.post('/portal/inference/nodes', json={**NODE, 'api_key': 'keep-me'}, headers=admin)
-        await client.patch('/portal/inference/nodes/gpu-hand-01', json={'model': 'other'}, headers=admin)
+        node_id = await added(client, {**NODE, 'api_key': 'keep-me'}, admin)
+        await client.patch(f'/portal/inference/nodes/{node_id}', json={'model': 'other'}, headers=admin)
 
-        stored = await InferenceNodeDB().get_by_node_id('gpu-hand-01')
+        stored = await InferenceNodeDB().get_by_node_id(node_id)
         assert stored is not None
         assert InferenceNodeDB().to_backend(stored).api_key == 'keep-me'
 
     async def test_an_empty_key_clears_it(self, client, admin):
         """The explicit way to remove a credential."""
-        await client.post('/portal/inference/nodes', json={**NODE, 'api_key': 'remove-me'}, headers=admin)
-        await client.patch('/portal/inference/nodes/gpu-hand-01', json={'api_key': ''}, headers=admin)
+        node_id = await added(client, {**NODE, 'api_key': 'remove-me'}, admin)
+        await client.patch(f'/portal/inference/nodes/{node_id}', json={'api_key': ''}, headers=admin)
 
-        stored = await InferenceNodeDB().get_by_node_id('gpu-hand-01')
+        stored = await InferenceNodeDB().get_by_node_id(node_id)
         assert stored is not None
         assert stored.api_key is None
 
     async def test_disabling_takes_it_out_of_rotation_without_deleting_it(self, client, admin):
         """For a node being worked on: keep the entry, stop routing."""
-        await client.post('/portal/inference/nodes', json=NODE, headers=admin)
-        await client.patch('/portal/inference/nodes/gpu-hand-01', json={'enabled': False}, headers=admin)
+        node_id = await added(client, NODE, admin)
+        await client.patch(f'/portal/inference/nodes/{node_id}', json={'enabled': False}, headers=admin)
 
         resp = await client.get('/portal/inference', headers=admin)
         chat = resp.json()
@@ -252,25 +277,25 @@ class TestTheKeyIsEncryptedAtRest:
     route (and rotated by ``tools/rotate_secret_key.py``)."""
 
     async def test_the_stored_value_is_a_ciphertext(self, client, admin):
-        await client.post('/portal/inference/nodes', json={**NODE, 'api_key': 'node-secret'}, headers=admin)
+        node_id = await added(client, {**NODE, 'api_key': 'node-secret'}, admin)
 
-        stored = await InferenceNodeDB().get_by_node_id('gpu-hand-01')
+        stored = await InferenceNodeDB().get_by_node_id(node_id)
 
         assert stored is not None and stored.api_key
         assert 'node-secret' not in str(stored.api_key)
         assert str(stored.api_key).startswith('gAAAAA')
 
     async def test_routing_gets_the_key_itself(self, client, admin):
-        await client.post('/portal/inference/nodes', json={**NODE, 'api_key': 'node-secret'}, headers=admin)
-        await client.patch('/portal/inference/nodes/gpu-hand-01', json={'api_key': 'a-new-one'}, headers=admin)
+        node_id = await added(client, {**NODE, 'api_key': 'node-secret'}, admin)
+        await client.patch(f'/portal/inference/nodes/{node_id}', json={'api_key': 'a-new-one'}, headers=admin)
 
         from app.services.ai.pool_manager import PoolManager
 
         backends = await PoolManager().provider.load()
 
-        (node,) = [b for b in backends if b.id == 'gpu-hand-01']
+        (node,) = [b for b in backends if b.id == node_id]
         assert node.api_key == 'a-new-one'
-        stored = await InferenceNodeDB().get_by_node_id('gpu-hand-01')
+        stored = await InferenceNodeDB().get_by_node_id(node_id)
         assert stored is not None and 'a-new-one' not in str(stored.api_key)
 
     async def test_a_key_that_will_not_decrypt_costs_that_node_only(self, client, admin, monkeypatch):
@@ -285,28 +310,26 @@ class TestTheKeyIsEncryptedAtRest:
         await client.post('/portal/inference/nodes', json={**NODE, 'api_key': 'old-key-secret'}, headers=admin)
         monkeypatch.setattr(settings, 'secret_encryption_key', Fernet.generate_key().decode())
         monkeypatch.setattr(settings, 'secret_encryption_keys_previous', '')
-        await client.post(
-            '/portal/inference/nodes', json={**NODE, 'node_id': 'gpu-hand-02', 'api_key': 'new'}, headers=admin
-        )
+        second = await added(client, {**NODE, 'node_id': 'gpu-hand-02', 'api_key': 'new'}, admin)
 
         backends = await PoolManager().provider.load()
 
-        assert [b.id for b in backends] == ['gpu-hand-02']
+        assert [b.id for b in backends] == [second]
 
 
 class TestRemoving:
     async def test_a_node_can_be_removed(self, client, admin):
-        await client.post('/portal/inference/nodes', json=NODE, headers=admin)
-        assert (await client.delete('/portal/inference/nodes/gpu-hand-01', headers=admin)).status_code == 204
+        node_id = await added(client, NODE, admin)
+        assert (await client.delete(f'/portal/inference/nodes/{node_id}', headers=admin)).status_code == 204
 
         resp = await client.get('/portal/inference', headers=admin)
         chat = resp.json()
         assert chat['nodes'] == []
 
     async def test_removing_twice_still_succeeds(self, client, admin):
-        await client.post('/portal/inference/nodes', json=NODE, headers=admin)
-        assert (await client.delete('/portal/inference/nodes/gpu-hand-01', headers=admin)).status_code == 204
-        assert (await client.delete('/portal/inference/nodes/gpu-hand-01', headers=admin)).status_code == 204
+        node_id = await added(client, NODE, admin)
+        assert (await client.delete(f'/portal/inference/nodes/{node_id}', headers=admin)).status_code == 204
+        assert (await client.delete(f'/portal/inference/nodes/{node_id}', headers=admin)).status_code == 204
 
     async def test_a_member_cannot_remove(self, client, member):
         resp = await client.delete('/portal/inference/nodes/gpu-hand-01', headers=member)
@@ -321,13 +344,13 @@ class TestItNeverDisappears:
             return {b.id: NodeHealth(state=HealthState.UNREACHABLE, detail='No response within 3s') for b in backends}
 
         monkeypatch.setattr('app.services.ai.health.NodeHealthProbe.check_all', _all)
-        await client.post('/portal/inference/nodes', json=NODE, headers=admin)
+        node_id = await added(client, NODE, admin)
 
         resp = await client.get('/portal/inference', headers=admin)
         chat = resp.json()
         node = chat['nodes'][0]
 
-        assert node['id'] == 'gpu-hand-01'
+        assert node['id'] == node_id
         assert node['health']['state'] == 'unreachable'
         assert node['health']['detail'] == 'No response within 3s'
 

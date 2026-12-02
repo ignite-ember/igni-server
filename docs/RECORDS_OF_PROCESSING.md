@@ -19,7 +19,7 @@
 
 igni runs in the customer's own infrastructure and no data reaches the vendor, so the customer is the controller and there is no processor relationship to describe. What a controller cannot write without the vendor is the inventory: what the software stores, why, and for how long. That is what follows.
 
-It covers **234 classified personal-data columns across 47 tables**, plus one table whose personal data lives in a JSON payload, grouped into 8 processing activities.
+It covers **235 classified personal-data columns across 48 tables**, plus one table whose personal data lives in a JSON payload, grouped into 8 processing activities.
 
 ## Documents are processed by a paired service
 
@@ -158,7 +158,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 | Table | Held | Returned on a subject-access request | Withheld | Not personal |
 |---|---|---|---|---|
-| `inference_nodes` | 2 | `created_at`, `created_by_user_id` | — | 18 |
+| `inference_nodes` | 2 | `created_at`, `created_by_user_id` | — | 20 |
 
 ### The cloud's producers and their VMs
 
@@ -201,6 +201,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 | `org_space_quotas` | 1 | — | `updated_by_user_id` | 4 |
 | `platform_run_caps` | 1 | — | `updated_by_user_id` | 6 |
 | `org_run_quotas` | 1 | — | `updated_by_user_id` | 6 |
+| `org_model_budgets` | 1 | — | `updated_by_user_id` | 6 |
 
 ### Registered services and apps
 
@@ -216,7 +217,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 | Table | Held | Returned on a subject-access request | Withheld | Not personal |
 |---|---|---|---|---|
-| `registered_clients` | 1 | — | `decided_by_user_id` | 11 |
+| `registered_clients` | 1 | — | `decided_by_user_id` | 12 |
 | `organisation_extension_approvals` | 1 | — | `decided_by_user_id` | 4 |
 | `extension_priority` | 1 | — | `set_by_user_id` | 4 |
 
@@ -226,6 +227,8 @@ The shared database holds these as well. None has a column that could name a per
 
 | Table | What it holds |
 |---|---|
+| `inference_node_orgs` | The organisations a super admin let use a shared model connection, while it is available to chosen organisations only: a connection and an organisation per row. Infrastructure and organisations, not people. Removed with either. |
+| `extension_availability` | The organisations a super admin made an extension available to, while it is available to chosen organisations only: a service and an organisation per row. Software and organisations, not people. Removed with either. |
 | `service_extensions` | The extension each registered service ships to people's machines: the bundle archive itself (up to 400 MiB of wheels), its manifest, a summary of its plugin, its digest and the service's signature over it. Software, uploaded by a service and distributed to every signed-in machine once a super admin approves the service. Removed with the registration it belongs to. |
 | `extension_assets` | The files a registered service's extension runs that are not Python — a database distribution, a Java runtime, a model — one row per digest: the bytes (up to 1 GiB each), their size and the service's signature over them. Software, uploaded by a service beside its extension and distributed with it. Removed when no version the service holds declares it, or with the registration it belongs to. |
 | `org_domains` | The email domains each organisation claims — `acme.com`, not anybody's address — which decide the organisation a new account joins. |

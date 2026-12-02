@@ -86,8 +86,8 @@ export function InferencePage({ frame }: { frame?: PageFrame }) {
     >
       {!forbidden && meQuery.data && !canManage && (
         <p className="help-line">
-          Only a super admin can add or change shared connections: they serve every organisation. Your organisation&apos;s own are
-          on the Models page.
+          Only a super admin can add or change shared connections: they serve every organisation, or the ones the super admin
+          chose. Your organisation&apos;s own are on the Models page.
         </p>
       )}
 
@@ -126,7 +126,7 @@ export function InferencePage({ frame }: { frame?: PageFrame }) {
           </p>
           {groups.map((group) => (
             <section key={group.key} aria-label={group.title}>
-              {groups.length > 1 && <h2 className="panel-group-title">{group.title}</h2>}
+              {(groups.length > 1 || group.key !== 'shared') && <h2 className="panel-group-title">{group.title}</h2>}
               <CardGrid label={group.title}>
                 {group.nodes.map((node) => (
                   <ConnectionCard
@@ -175,9 +175,19 @@ interface ConnectionGroup {
   nodes: NodeStatus[]
 }
 
-/** The shared connections, then each organisation's own under its name; one group when there are no organisations' own. */
+/**
+ * The connections shared with every organisation, then those shared with chosen ones by how many, then each
+ * organisation's own under its name; one group when every connection is shared with every organisation.
+ */
 function groupsOf(nodes: NodeStatus[], orgs: DeploymentOrg[] | undefined): ConnectionGroup[] {
-  const shared = nodes.filter((n) => scopeOf(n) === 'shared')
+  const everyone = nodes.filter((n) => scopeOf(n) === 'shared' && n.available_to !== 'chosen')
+  const chosen = nodes.filter((n) => scopeOf(n) === 'shared' && n.available_to === 'chosen')
+  const counts = [...new Set(chosen.map((n) => n.available_org_ids?.length ?? 0))].sort((a, b) => a - b)
+  const narrowed = counts.map((count) => ({
+    key: `chosen:${count}`,
+    title: `Shared with ${countOf(count, 'organisation')}`,
+    nodes: chosen.filter((n) => (n.available_org_ids?.length ?? 0) === count),
+  }))
   const owners = [...new Set(nodes.filter((n) => scopeOf(n) === 'organization').map((n) => n.owner_org_id ?? ''))]
   const nameOf = (id: string) => orgs?.find((o) => o.id === id)?.display_name ?? 'An organisation'
   const owned = owners
@@ -188,6 +198,10 @@ function groupsOf(nodes: NodeStatus[], orgs: DeploymentOrg[] | undefined): Conne
       nodes: nodes.filter((n) => scopeOf(n) === 'organization' && (n.owner_org_id ?? '') === id),
     }))
     .sort((a, b) => a.title.localeCompare(b.title))
-  if (owned.length === 0) return [{ key: 'shared', title: 'Model connections', nodes: shared }]
-  return [...(shared.length ? [{ key: 'shared', title: 'Shared with every organisation', nodes: shared }] : []), ...owned]
+  if (owned.length === 0 && narrowed.length === 0) return [{ key: 'shared', title: 'Model connections', nodes: everyone }]
+  return [
+    ...(everyone.length ? [{ key: 'shared', title: 'Shared with every organisation', nodes: everyone }] : []),
+    ...narrowed,
+    ...owned,
+  ]
 }

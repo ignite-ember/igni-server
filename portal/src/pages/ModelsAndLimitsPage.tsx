@@ -1,4 +1,4 @@
-/** Models & limits, a server page: where igni sends requests (Model connections) and the ceilings every organisation works within (Server limits). */
+/** Models & limits, a server page: where igni sends requests (Model connections) and the ceilings and defaults every organisation works with (Server limits). */
 
 import { HeaderTabs } from '../ui/HeaderTabs'
 import { useTabParam } from '../ui/useTabParam'

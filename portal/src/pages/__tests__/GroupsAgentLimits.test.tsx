@@ -1,7 +1,7 @@
 /**
  * Agent limits, the admin's tab of Groups: the organisation's own limits on
- * an agent's turn, under the platform's caps, which the tab shows as the
- * ceiling. They reach every member's sessions in their group's pack.
+ * an agent's turn, in place of the server's defaults, which the tab shows.
+ * They reach every member's sessions in their group's pack.
  */
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
@@ -27,11 +27,11 @@ const ADMIN = {
 }
 
 function quota(extra: Record<string, unknown> = {}) {
-  return { ...UNSET, org_id: 'o1', caps: CAPS, effective: CAPS.effective, updated_by: null, updated_at: null, ...extra }
+  return { ...UNSET, org_id: 'o1', defaults: CAPS, effective: CAPS.effective, updated_by: null, updated_at: null, ...extra }
 }
 
 describe('Groups › Agent limits', () => {
-  test("each limit is a row that saves on its own, inheriting the rest, with the server's ceiling said", async () => {
+  test("each limit is a row that saves on its own, inheriting the rest, with the server's default said", async () => {
     const sent: unknown[] = []
     server.use(
       http.get('/v1/portal/me', () => HttpResponse.json(ADMIN)),
@@ -44,7 +44,7 @@ describe('Groups › Agent limits', () => {
 
     renderWithProviders(<GroupsPage />, { route: '/groups?tab=limits' })
 
-    expect(await screen.findByText(/The server allows at most: 40 steps, 300 s, 50000 tokens/)).toBeInTheDocument()
+    expect(await screen.findByText(/The server default is 40 steps, 300 s, 50000 tokens/)).toBeInTheDocument()
     expect(screen.getByText('0 means no limit. Default: 50000 (the server).')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
 
@@ -78,12 +78,31 @@ describe('Groups › Agent limits', () => {
     expect(sent).toEqual([])
   })
 
-  test("says why the server refused a limit looser than the server's, on that row", async () => {
+  test("a limit above the server's default saves like any other", async () => {
+    const sent: unknown[] = []
+    server.use(
+      http.get('/v1/portal/me', () => HttpResponse.json(ADMIN)),
+      http.get('/v1/portal/orgs/o1/run-quota', () => HttpResponse.json(quota())),
+      http.put('/v1/portal/orgs/o1/run-quota', async ({ request }) => {
+        sent.push(await request.json())
+        return HttpResponse.json(quota({ max_tool_calls: 99 }))
+      }),
+    )
+
+    renderWithProviders(<GroupsPage />, { route: '/groups?tab=limits' })
+    await userEvent.type(await screen.findByRole('spinbutton', { name: 'Max steps per answer' }), '99')
+    await userEvent.tab()
+
+    await expect.poll(() => sent).toEqual([{ ...UNSET, max_tool_calls: 99 }])
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+  })
+
+  test('says why the server refused a limit, on that row', async () => {
     server.use(
       http.get('/v1/portal/me', () => HttpResponse.json(ADMIN)),
       http.get('/v1/portal/orgs/o1/run-quota', () => HttpResponse.json(quota())),
       http.put('/v1/portal/orgs/o1/run-quota', () =>
-        HttpResponse.json({ detail: 'The platform allows at most 40 tool calls in a turn' }, { status: 400 }),
+        HttpResponse.json({ detail: 'Only an admin of this organisation can change its limits' }, { status: 403 }),
       ),
     )
 
@@ -91,7 +110,7 @@ describe('Groups › Agent limits', () => {
     await userEvent.type(await screen.findByRole('spinbutton', { name: 'Max steps per answer' }), '99')
     await userEvent.tab()
 
-    expect(await screen.findByText('The platform allows at most 40 tool calls in a turn')).toBeInTheDocument()
+    expect(await screen.findByText('Only an admin of this organisation can change its limits')).toBeInTheDocument()
     expect(screen.queryByText('Saved')).not.toBeInTheDocument()
   })
 

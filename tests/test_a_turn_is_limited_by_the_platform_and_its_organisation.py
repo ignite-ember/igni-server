@@ -1,11 +1,11 @@
-"""The limits on an agent's turn: the super admin's caps, an organisation's own, and what igni gets.
+"""The limits on an agent's turn: the super admin's defaults, an organisation's own, and what igni gets.
 
 Four limits — `max_tool_calls`, `max_turn_seconds`, `max_turn_tokens`
-(0: no ceiling) and `detect_loops`. An organisation's unset value is the
-platform's, the platform's unset value igni's default; an organisation's
-may only be tighter than the platform's. What an organisation's sessions
-run under reaches igni as the group pack's `run-limits` settings entry,
-which igni merges into its `limits` block.
+(0: no ceiling) and `detect_loops`. An organisation's value replaces the
+server's, field by field; its unset value is the server's, the server's
+unset value igni's default. What an organisation's sessions run under
+reaches igni as the group pack's `run-limits` settings entry, which igni
+merges into its `limits` block.
 """
 
 from __future__ import annotations
@@ -56,7 +56,7 @@ class TestNothingSet:
         assert (caps['updated_by'], caps['updated_at']) == (None, None)
         assert {k: quota[k] for k in UNSET} == UNSET
         assert quota['effective'] == DEFAULTS
-        assert quota['caps']['effective'] == DEFAULTS
+        assert quota['defaults']['effective'] == DEFAULTS
 
 
 class TestThePlatformsCaps:
@@ -98,7 +98,7 @@ class TestAnOrganisationsOwn:
         body = saved.json()
         assert (body['max_tool_calls'], body['max_turn_seconds']) == (None, 120)
         assert body['effective'] == {**DEFAULTS, 'max_tool_calls': 30, 'max_turn_seconds': 120}
-        assert body['caps']['effective']['max_turn_seconds'] == 600
+        assert body['defaults']['effective']['max_turn_seconds'] == 600
         assert body['updated_by'] == 'admin@acme.com'
 
     async def test_an_org_admin_sets_it_and_a_member_does_not(self, client, acme):
@@ -119,64 +119,72 @@ class TestAnOrganisationsOwn:
         assert cleared.json()['effective'] == DEFAULTS
 
 
-class TestThePlatformsCapIsTheCeiling:
+class TestTheServersValueIsOnlyTheDefault:
     @pytest.mark.parametrize(
-        ('body', 'said'),
+        ('body', 'field', 'value'),
         [
-            ({'max_tool_calls': 41}, 'at most 40 tool calls'),
-            ({'max_turn_seconds': 301}, 'at most 300 seconds'),
-            ({'detect_loops': False}, 'cannot turn that off'),
+            ({'max_tool_calls': 41}, 'max_tool_calls', 41),
+            ({'max_turn_seconds': 301}, 'max_turn_seconds', 301),
+            ({'detect_loops': False}, 'detect_loops', False),
         ],
         ids=['calls', 'seconds', 'loops'],
     )
-    async def test_above_the_default_caps_is_refused(self, client, acme, body, said):
-        refused = await client.put(_quota(acme), json=body, headers=acme.admin)
+    async def test_above_the_default_is_accepted(self, client, acme, body, field, value):
+        saved = await client.put(_quota(acme), json=body, headers=acme.admin)
 
-        assert refused.status_code == 400
-        assert said in refused.json()['detail']
-        assert (await client.get(_quota(acme), headers=acme.admin)).json()['effective'] == DEFAULTS
+        assert saved.status_code == 200, saved.text
+        assert (await client.get(_quota(acme), headers=acme.admin)).json()['effective'] == {**DEFAULTS, field: value}
 
-    async def test_a_token_ceiling_cannot_be_raised_or_lifted(self, client, boss):
+    async def test_an_organisation_may_raise_or_lift_a_server_token_cap(self, client, boss):
         await client.put('/portal/run-caps', json={'max_turn_tokens': 1000}, headers=boss.admin)
 
         above = await client.put(_quota(boss), json={'max_turn_tokens': 1001}, headers=boss.admin)
         lifted = await client.put(_quota(boss), json={'max_turn_tokens': 0}, headers=boss.admin)
-        lower = await client.put(_quota(boss), json={'max_turn_tokens': 999}, headers=boss.admin)
 
-        assert (above.status_code, lifted.status_code, lower.status_code) == (400, 400, 200)
-        assert 'at most 1000 tokens' in above.json()['detail']
-        assert lower.json()['effective']['max_turn_tokens'] == 999
+        assert (above.status_code, lifted.status_code) == (200, 200)
+        assert above.json()['effective']['max_turn_tokens'] == 1001
+        assert lifted.json()['effective']['max_turn_tokens'] == 0
 
-    async def test_with_no_platform_token_ceiling_an_organisation_may_set_one(self, client, acme):
+    async def test_with_no_server_token_cap_an_organisation_may_set_one(self, client, acme):
         saved = await client.put(_quota(acme), json={'max_turn_tokens': 20_000}, headers=acme.admin)
 
         assert saved.json()['effective']['max_turn_tokens'] == 20_000
 
-    async def test_with_loops_allowed_on_the_platform_an_organisation_chooses(self, client, boss):
-        await client.put('/portal/run-caps', json={'detect_loops': False}, headers=boss.admin)
+    async def test_an_organisation_may_turn_off_loop_detection_the_server_keeps_on(self, client, boss):
+        await client.put('/portal/run-caps', json={'detect_loops': True}, headers=boss.admin)
 
         off = await client.put(_quota(boss), json={'detect_loops': False}, headers=boss.admin)
-        on = await client.put(_quota(boss), json={'detect_loops': True}, headers=boss.admin)
 
+        assert off.status_code == 200, off.text
         assert off.json()['effective']['detect_loops'] is False
-        assert on.json()['effective']['detect_loops'] is True
 
-    async def test_a_raised_cap_lets_an_organisation_go_higher(self, client, boss):
-        await client.put('/portal/run-caps', json={'max_tool_calls': 100}, headers=boss.admin)
+    async def test_an_organisation_may_be_stricter_than_the_server(self, client, boss):
+        await client.put('/portal/run-caps', json={'max_tool_calls': 100, 'detect_loops': False}, headers=boss.admin)
 
-        saved = await client.put(_quota(boss), json={'max_tool_calls': 80}, headers=boss.admin)
+        saved = await client.put(_quota(boss), json={'max_tool_calls': 8, 'detect_loops': True}, headers=boss.admin)
 
-        assert saved.status_code == 200, saved.text
-        assert saved.json()['effective']['max_tool_calls'] == 80
+        assert (saved.json()['effective']['max_tool_calls'], saved.json()['effective']['detect_loops']) == (8, True)
 
-    async def test_a_cap_lowered_later_clamps_what_the_organisation_set(self, client, boss):
+    async def test_a_server_change_leaves_an_organisations_own_values_alone(self, client, boss):
         await client.put(_quota(boss), json={'max_tool_calls': 30, 'max_turn_seconds': 200}, headers=boss.admin)
 
-        await client.put('/portal/run-caps', json={'max_tool_calls': 12, 'max_turn_seconds': 60}, headers=boss.admin)
+        await client.put(
+            '/portal/run-caps',
+            json={'max_tool_calls': 12, 'max_turn_seconds': 60, 'max_turn_tokens': 500},
+            headers=boss.admin,
+        )
         body = (await client.get(_quota(boss), headers=boss.admin)).json()
 
         assert (body['max_tool_calls'], body['max_turn_seconds']) == (30, 200)
-        assert (body['effective']['max_tool_calls'], body['effective']['max_turn_seconds']) == (12, 60)
+        assert body['effective'] == {**DEFAULTS, 'max_tool_calls': 30, 'max_turn_seconds': 200, 'max_turn_tokens': 500}
+
+    @pytest.mark.parametrize(
+        'body',
+        [{'max_tool_calls': 0}, {'max_turn_seconds': 0}, {'max_turn_tokens': -1}],
+        ids=['no-calls', 'no-time', 'negative-tokens'],
+    )
+    async def test_the_field_bounds_still_hold(self, client, acme, body):
+        assert (await client.put(_quota(acme), json=body, headers=acme.admin)).status_code == 422
 
 
 class TestTheAuditTrail:
@@ -201,11 +209,11 @@ class TestTheAuditTrail:
 
     async def test_a_refused_change_is_recorded_as_refused(self, client, acme):
         await client.put('/portal/run-caps', json={'max_tool_calls': 5}, headers=acme.admin)
-        await client.put(_quota(acme), json={'max_tool_calls': 99}, headers=acme.admin)
+        await client.put(_quota(acme), json={'max_tool_calls': 0}, headers=acme.admin)
 
         statuses = {r['route'].rsplit('/', 1)[-1]: r['status_code'] for r in audit_rows(actor_user_id=acme.admin_id)}
 
-        assert (statuses['run-caps'], statuses['run-quota']) == (403, 400)
+        assert (statuses['run-caps'], statuses['run-quota']) == (403, 422)
 
 
 class TestTheSessionGetsThem:
@@ -219,6 +227,20 @@ class TestTheSessionGetsThem:
         claims = jwt.decode(body['signed_pack'], options={'verify_signature': False})
 
         expected = {**DEFAULTS, 'max_tool_calls': 30, 'max_turn_tokens': 8000}
+        assert _limits_entry(body) == expected
+        assert _limits_entry(claims['policy']) == expected
+
+    async def test_an_organisations_value_above_the_server_default_reaches_the_pack(self, client, boss):
+        _, session = await boss.person('ada@acme.com', await boss.group('Legal'))
+        await client.put('/portal/run-caps', json={'max_tool_calls': 30, 'max_turn_tokens': 1000}, headers=boss.admin)
+        await client.put(
+            _quota(boss), json={'max_tool_calls': 120, 'max_turn_tokens': 0, 'detect_loops': False}, headers=boss.admin
+        )
+
+        body = (await client.get('/portal/me/group/pack', headers=session)).json()
+        claims = jwt.decode(body['signed_pack'], options={'verify_signature': False})
+
+        expected = {**DEFAULTS, 'max_tool_calls': 120, 'max_turn_tokens': 0, 'detect_loops': False}
         assert _limits_entry(body) == expected
         assert _limits_entry(claims['policy']) == expected
 

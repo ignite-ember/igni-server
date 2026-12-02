@@ -264,6 +264,7 @@ ACTIVITIES: tuple[Activity, ...] = (
             'org_space_quotas',
             'platform_run_caps',
             'org_run_quotas',
+            'org_model_budgets',
         ),
         retention=(
             'For the life of the organisation. Commands are the audit log of '
@@ -333,6 +334,19 @@ ACTIVITIES: tuple[Activity, ...] = (
 #: a record that left them out without saying so would read, to somebody
 #: comparing it with the schema, as a record that had missed them.
 NO_PERSONAL_DATA: tuple[tuple[str, str], ...] = (
+    (
+        'inference_node_orgs',
+        'The organisations a super admin let use a shared model connection, while '
+        'it is available to chosen organisations only: a connection and an '
+        'organisation per row. Infrastructure and organisations, not people. '
+        'Removed with either.',
+    ),
+    (
+        'extension_availability',
+        'The organisations a super admin made an extension available to, while it '
+        'is available to chosen organisations only: a service and an organisation '
+        'per row. Software and organisations, not people. Removed with either.',
+    ),
     (
         'service_extensions',
         "The extension each registered service ships to people's machines: "

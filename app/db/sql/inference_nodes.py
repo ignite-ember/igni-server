@@ -1,15 +1,19 @@
 """Database layer for portal-managed inference nodes."""
 
+from collections.abc import Iterable
 from datetime import datetime, timezone
 import json
 import logging
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.db.sql import SQLAlchemySessionManager
 from app.db.sql.models.inference_node import InferenceNode
+from app.db.sql.models.inference_node_org import InferenceNodeOrg
+from app.db.sql.schemas.available_to import AvailableTo
+from app.db.sql.schemas.chosen_organisations import ChosenOrganisations
 from app.db.sql.schemas.inference_node import NodeChanges, NodeIdAlreadyRegistered
 from app.services.ai.backend import InferenceBackend
 from app.services.ai.providers.auth import AuthMethod, default_method
@@ -38,11 +42,62 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
             rows = (await session.execute(select(InferenceNode).order_by(InferenceNode.node_id))).scalars().all()
             return list(rows)
 
+    async def org_ids_of(self, node_id: str) -> set[str]:
+        """The organisations chosen for this connection."""
+        async with self.session_scope() as session:
+            result = await session.execute(select(InferenceNodeOrg.org_id).where(InferenceNodeOrg.node_id == node_id))
+            return {str(org_id) for org_id in result.scalars().all()}
+
+    async def reach_of(self, node: InferenceNode) -> frozenset[str] | None:
+        """The organisations a chosen connection serves; None when it serves every one."""
+        if node.available_to != AvailableTo.CHOSEN:
+            return None
+        return frozenset(await self.org_ids_of(str(node.node_id)))
+
+    async def all_chosen(self) -> list[ChosenOrganisations]:
+        """Every connection's chosen organisations, keyed by `node_id`."""
+        async with self.session_scope() as session:
+            result = await session.execute(
+                select(InferenceNodeOrg.node_id, InferenceNodeOrg.org_id).order_by(
+                    InferenceNodeOrg.node_id, InferenceNodeOrg.org_id
+                )
+            )
+            chosen: dict[str, list[str]] = {}
+            for node_id, org_id in result.all():
+                chosen.setdefault(str(node_id), []).append(str(org_id))
+            return [ChosenOrganisations(subject_id=key, org_ids=value) for key, value in chosen.items()]
+
+    async def put_availability(self, node_id: str, available_to: AvailableTo, org_ids: set[str]) -> bool:
+        """Set it in one transaction; chosen organisations are kept only while it is `chosen`. False when gone."""
+        async with self.session_scope() as session:
+            node = (
+                (await session.execute(select(InferenceNode).where(InferenceNode.node_id == node_id))).scalars().first()
+            )
+            if node is None:
+                return False
+            node.available_to = available_to
+            node.updated_at = datetime.now(timezone.utc)
+            await session.execute(delete(InferenceNodeOrg).where(InferenceNodeOrg.node_id == node_id))
+            if available_to == AvailableTo.CHOSEN:
+                session.add_all(InferenceNodeOrg(node_id=node_id, org_id=org_id) for org_id in sorted(org_ids))
+            return True
+
     async def get_by_node_id(self, node_id: str) -> InferenceNode | None:
         async with self.session_scope() as session:
             return (
                 (await session.execute(select(InferenceNode).where(InferenceNode.node_id == node_id))).scalars().first()
             )
+
+    async def is_named(self, name: str, *, owner_org_id: str | None) -> bool:
+        """Whether a connection with *owner_org_id*'s scope is called *name*; a row with no name goes by its id."""
+        async with self.session_scope() as session:
+            found = await session.execute(
+                select(InferenceNode.id)
+                .where(InferenceNode.owner_org_id.is_not_distinct_from(owner_org_id))
+                .where(func.coalesce(InferenceNode.name, InferenceNode.node_id) == name)
+                .limit(1)
+            )
+            return found.first() is not None
 
     async def create(
         self,
@@ -60,6 +115,7 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
             node = InferenceNode(
                 id=str(uuid.uuid4()),
                 node_id=backend.id,
+                name=backend.name,
                 org_id=org_id,
                 owner_org_id=owner_org_id,
                 base_url=backend.base_url,
@@ -179,7 +235,7 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
             return [str(raw)] if raw else []
         return [str(name) for name in parsed] if isinstance(parsed, list) else [str(parsed)]
 
-    def to_backend(self, node: InferenceNode) -> InferenceBackend:
+    def to_backend(self, node: InferenceNode, chosen_org_ids: Iterable[str] = ()) -> InferenceBackend:
         """The routing model for a stored node.
 
         A method rather than a loose function taking the row first:
@@ -190,9 +246,12 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
         is decrypted here, the one place it is used. A key that will not
         decrypt raises ``SecretDecryptError``: routing to the node without
         it would fail every request with the node's 401 instead.
+
+        *chosen_org_ids* are the organisations a connection available to chosen ones may serve.
         """
         return InferenceBackend(
             id=str(node.node_id),
+            name=node.name,
             base_url=str(node.base_url),
             models=self._models_of(node),
             api_key=decrypt_secret(str(node.api_key)) if node.api_key else None,
@@ -206,4 +265,5 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
             auth=AuthMethod(node.auth),
             auth_settings=dict(node.auth_settings),
             owner_org_id=node.owner_org_id,
+            available_org_ids=frozenset(chosen_org_ids) if node.available_to == AvailableTo.CHOSEN else None,
         )

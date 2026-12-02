@@ -1291,6 +1291,26 @@
         "title": "Authorize",
         "type": "object"
       },
+      "AvailabilityBody": {
+        "description": "Every organisation, or the chosen ones; `org_ids` is ignored for `all`.",
+        "properties": {
+          "available_to": {
+            "$ref": "#/components/schemas/AvailableTo"
+          },
+          "org_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Org Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "available_to"
+        ],
+        "title": "AvailabilityBody",
+        "type": "object"
+      },
       "AvailableModels": {
         "description": "Model ids this deployment serves, deduplicated and sorted.\n\nIncludes LoRA adapters, since a node answers to each of them by name\nand any of them is a legitimate choice for a group.",
         "properties": {
@@ -1313,6 +1333,15 @@
         },
         "title": "AvailableModels",
         "type": "object"
+      },
+      "AvailableTo": {
+        "description": "Every organisation, or only the ones a super admin chose.",
+        "enum": [
+          "all",
+          "chosen"
+        ],
+        "title": "AvailableTo",
+        "type": "string"
       },
       "AwakeTimeReportAck": {
         "description": "Whether the interval was recorded now (false: it already was).",
@@ -1434,6 +1463,15 @@
         },
         "title": "Body_ack_v1_platform_orgs__org_id__vm_commands__command_id__ack_post",
         "type": "object"
+      },
+      "BudgetPeriod": {
+        "description": "A calendar day or a calendar month.",
+        "enum": [
+          "day",
+          "month"
+        ],
+        "title": "BudgetPeriod",
+        "type": "string"
       },
       "BulkSupport": {
         "properties": {
@@ -1942,6 +1980,17 @@
             "title": "Approved Organisations",
             "type": "integer"
           },
+          "available_org_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Available Org Ids",
+            "type": "array"
+          },
+          "available_to": {
+            "$ref": "#/components/schemas/AvailableTo",
+            "default": "all"
+          },
           "base_url": {
             "title": "Base Url",
             "type": "string"
@@ -2100,6 +2149,17 @@
             "default": 0,
             "title": "Approved Organisations",
             "type": "integer"
+          },
+          "available_org_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Available Org Ids",
+            "type": "array"
+          },
+          "available_to": {
+            "$ref": "#/components/schemas/AvailableTo",
+            "default": "all"
           },
           "base_url": {
             "title": "Base Url",
@@ -6826,6 +6886,169 @@
         "title": "Meta",
         "type": "object"
       },
+      "ModelBudgetBody": {
+        "description": "What one model may be used for in one calendar day or month (UTC); at least one limit.",
+        "properties": {
+          "max_requests": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Requests"
+          },
+          "max_tokens": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tokens"
+          },
+          "model": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/BudgetPeriod"
+          }
+        },
+        "required": [
+          "model",
+          "period"
+        ],
+        "title": "ModelBudgetBody",
+        "type": "object"
+      },
+      "ModelBudgetView": {
+        "description": "A budget, and what was used of it in the period now running.",
+        "properties": {
+          "max_requests": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Requests"
+          },
+          "max_tokens": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tokens"
+          },
+          "model": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/BudgetPeriod"
+          },
+          "resets_at": {
+            "format": "date-time",
+            "title": "Resets At",
+            "type": "string"
+          },
+          "used_requests": {
+            "title": "Used Requests",
+            "type": "integer"
+          },
+          "used_tokens": {
+            "title": "Used Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "period",
+          "used_tokens",
+          "used_requests",
+          "resets_at"
+        ],
+        "title": "ModelBudgetView",
+        "type": "object"
+      },
+      "ModelBudgetsBody": {
+        "description": "The organisation's whole set of budgets; each model and period once.",
+        "properties": {
+          "budgets": {
+            "items": {
+              "$ref": "#/components/schemas/ModelBudgetBody"
+            },
+            "maxItems": 200,
+            "title": "Budgets",
+            "type": "array"
+          }
+        },
+        "title": "ModelBudgetsBody",
+        "type": "object"
+      },
+      "ModelBudgetsResponse": {
+        "properties": {
+          "budgets": {
+            "items": {
+              "$ref": "#/components/schemas/ModelBudgetView"
+            },
+            "title": "Budgets",
+            "type": "array"
+          },
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "required": [
+          "org_id",
+          "budgets"
+        ],
+        "title": "ModelBudgetsResponse",
+        "type": "object"
+      },
       "ModelUsagePoint": {
         "description": "One model's tokens and requests over the window.",
         "properties": {
@@ -7481,6 +7704,17 @@
       "NodeStatusView": {
         "description": "One node, as the portal shows it.\n\n``utilization`` is computed here rather than in the browser so every\nconsumer agrees on what it means, and because it is the number an\noperator actually reads — \"in flight over capacity\" is the same\ninformation but has to be divided in your head.",
         "properties": {
+          "available_org_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Available Org Ids",
+            "type": "array"
+          },
+          "available_to": {
+            "$ref": "#/components/schemas/AvailableTo",
+            "default": "all"
+          },
           "base_url": {
             "title": "Base Url",
             "type": "string"
@@ -7546,6 +7780,10 @@
             "title": "Multimodal",
             "type": "boolean"
           },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
           "owner_org_id": {
             "anyOf": [
               {
@@ -7583,6 +7821,7 @@
         },
         "required": [
           "id",
+          "name",
           "base_url",
           "models",
           "multimodal",
@@ -9425,6 +9664,17 @@
             "title": "Auth Settings",
             "type": "object"
           },
+          "available_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AvailableTo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A shared connection's reach, set by a super admin: all (the default) or chosen (org_ids only)"
+          },
           "base_url": {
             "default": "",
             "description": "Where the API is served, e.g. http://gpu-3:8000/v1, or an Azure resource's .../openai/v1. Built from project and region for vertex_openai.",
@@ -9478,7 +9728,7 @@
             "type": "boolean"
           },
           "node_id": {
-            "description": "Stable identifier, unique across every source",
+            "description": "The connection's name, unique among the organisation's own connections or among the shared ones. The server gives the connection its own id: this name plus a random suffix",
             "maxLength": 128,
             "minLength": 1,
             "pattern": "^[A-Za-z0-9._-]+$",
@@ -9496,6 +9746,21 @@
             ],
             "description": "With scope organization: the owning organisation. A super admin may name any; absent is the caller's",
             "title": "Org Id"
+          },
+          "org_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With available_to chosen: the organisations",
+            "title": "Org Ids"
           },
           "project": {
             "anyOf": [
@@ -9577,6 +9842,16 @@
               }
             ],
             "title": "Auth Settings"
+          },
+          "available_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AvailableTo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "base_url": {
             "anyOf": [
@@ -9663,6 +9938,20 @@
             ],
             "title": "Multimodal"
           },
+          "org_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Org Ids"
+          },
           "project": {
             "anyOf": [
               {
@@ -9701,6 +9990,17 @@
             },
             "title": "Auth Settings",
             "type": "object"
+          },
+          "available_org_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Available Org Ids",
+            "type": "array"
+          },
+          "available_to": {
+            "$ref": "#/components/schemas/AvailableTo",
+            "default": "all"
           },
           "base_url": {
             "title": "Base Url",
@@ -9742,6 +10042,10 @@
           "multimodal": {
             "title": "Multimodal",
             "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
           },
           "node_id": {
             "title": "Node Id",
@@ -9786,6 +10090,7 @@
         },
         "required": [
           "node_id",
+          "name",
           "base_url",
           "models",
           "max_concurrent",
@@ -11615,7 +11920,7 @@
         "type": "object"
       },
       "RunCapsResponse": {
-        "description": "The platform's caps as set, and what they come to with igni's defaults.",
+        "description": "The server's defaults as set, and what they come to with igni's own.",
         "properties": {
           "detect_loops": {
             "anyOf": [
@@ -11787,9 +12092,9 @@
         "type": "object"
       },
       "RunQuotaResponse": {
-        "description": "An organisation's own limits as set, the platform's caps above them, and what its sessions get.",
+        "description": "An organisation's own limits as set, the server's defaults under them, and what its sessions get.",
         "properties": {
-          "caps": {
+          "defaults": {
             "$ref": "#/components/schemas/RunCapsResponse"
           },
           "detect_loops": {
@@ -11872,7 +12177,7 @@
         },
         "required": [
           "org_id",
-          "caps",
+          "defaults",
           "effective"
         ],
         "title": "RunQuotaResponse",
@@ -20882,6 +21187,82 @@
         ]
       }
     },
+    "/v1/portal/clients/{client_id}/availability": {
+      "put": {
+        "description": "Every organisation, or chosen ones; an organisation's approval is kept while it is not among them.",
+        "operationId": "set_availability_v1_portal_clients__client_id__availability_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Break-glass key; not needed when signed in as a super admin",
+            "in": "header",
+            "name": "x-super-admin-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Break-glass key; not needed when signed in as a super admin",
+              "title": "X-Super-Admin-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvailabilityBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Availability",
+        "tags": [
+          "Portal - Registered clients"
+        ]
+      }
+    },
     "/v1/portal/clients/{client_id}/held-update/approve": {
       "post": {
         "description": "The held version becomes the approved one, and machines receive it.",
@@ -22270,7 +22651,7 @@
     },
     "/v1/portal/inference/nodes": {
       "post": {
-        "description": "Add a model connection: a GPU node or a cloud model service. It is routed to immediately and never expires. A super admin's is shared unless scope is organization; an organisation admin's is its organisation's own, and may not sign as the server or point at it.",
+        "description": "Add a model connection: a GPU node or a cloud model service. It is routed to immediately and never expires. A super admin's is shared unless scope is organization; an organisation admin's is its organisation's own, and may not sign as the server or point at it. node_id is the name chosen: the connection gets an id of its own, that name plus a random suffix, returned as node_id. 409 only for a name already used in the same scope: the organisation's own connections, or the shared ones.",
         "operationId": "add_node_v1_portal_inference_nodes_post",
         "requestBody": {
           "content": {
@@ -22364,7 +22745,7 @@
     },
     "/v1/portal/inference/nodes/{node_id}": {
       "delete": {
-        "description": "Remove a connection added here. Idempotent for a super admin. An organisation admin removes only its own: a shared one is 403, and another organisation's — or one that is gone — 404.",
+        "description": "Remove a connection added here. Idempotent for a super admin. An organisation admin removes only its own: a shared one it sees is 403, and another organisation's, a shared one it is not chosen for, or one that is gone, 404.",
         "operationId": "remove_node_v1_portal_inference_nodes__node_id__delete",
         "parameters": [
           {
@@ -22403,7 +22784,7 @@
         ]
       },
       "get": {
-        "description": "One connection added here, for the edit form. 404 for a node this deployment did not add, and for another organisation's connection.",
+        "description": "One connection added here, for the edit form. 404 for a node this deployment did not add, for another organisation's connection, and for a shared one the caller's organisation is not chosen for.",
         "operationId": "get_node_v1_portal_inference_nodes__node_id__get",
         "parameters": [
           {
@@ -22449,7 +22830,7 @@
         ]
       },
       "patch": {
-        "description": "Change a connection added here. Omitting api_key leaves the stored one alone. An organisation admin changes only its own; a shared one is 403, and another organisation's 404.",
+        "description": "Change a connection added here. Omitting api_key leaves the stored one alone. An organisation admin changes only its own; a shared one it sees is 403, and another organisation's, or a shared one it is not chosen for, 404.",
         "operationId": "edit_node_v1_portal_inference_nodes__node_id__patch",
         "parameters": [
           {
@@ -24405,6 +24786,110 @@
         ]
       }
     },
+    "/v1/portal/orgs/{org_id}/model-budgets": {
+      "get": {
+        "description": "Each budget with what was used of it in the day or month now running (UTC).",
+        "operationId": "get_budgets_v1_portal_orgs__org_id__model_budgets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelBudgetsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Budgets",
+        "tags": [
+          "Portal - Model budgets"
+        ]
+      },
+      "put": {
+        "description": "The organisation's budgets become exactly these; a request past one is refused with 403 until it resets.",
+        "operationId": "set_budgets_v1_portal_orgs__org_id__model_budgets_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelBudgetsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelBudgetsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Budgets",
+        "tags": [
+          "Portal - Model budgets"
+        ]
+      }
+    },
     "/v1/portal/orgs/{org_id}/producers/person/{user_id}/exports": {
       "post": {
         "description": "Ask for an export of a removed incarnation's data while it waits for erasure.",
@@ -24771,7 +25256,7 @@
         ]
       },
       "put": {
-        "description": "An org admin's own limits, each no looser than the platform's.",
+        "description": "An org admin's own limits, each in place of the server's default.",
         "operationId": "set_quota_v1_portal_orgs__org_id__run_quota_put",
         "parameters": [
           {

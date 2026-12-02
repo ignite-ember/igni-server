@@ -274,9 +274,66 @@ describe('The node edit page', () => {
 
     renderPage()
 
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('gpu-01')
+    expect(await screen.findByRole('heading', { level: 1, name: 'gpu-01' })).toBeInTheDocument()
     const crumb = await screen.findByRole('link', { name: 'Model connections' })
     expect(crumb).toHaveAttribute('href', '/inference')
+  })
+
+  test('a connection added under a name is titled, labelled and removed by the name, never its generated id', async () => {
+    const id = 'gpu-01-3f9a1c2e'
+    server.use(http.get(`/v1/portal/inference/nodes/${id}`, () => HttpResponse.json({ ...STORED, node_id: id, name: 'gpu-01' })))
+    let removed = false
+    server.use(http.delete(`/v1/portal/inference/nodes/${id}`, () => { removed = true; return new HttpResponse(null, { status: 204 }) }))
+    renderPage(id)
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'gpu-01' })).toBeInTheDocument()
+    expect(screen.queryByText(/3f9a1c2e/)).toBeNull()
+    await waitFor(() => expect(document.title).toContain('gpu-01'))
+    expect(document.title).not.toContain('3f9a1c2e')
+    await user.click(await screen.findByRole('button', { name: 'Remove gpu-01' }))
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Remove gpu-01?')
+    await user.click(screen.getByRole('button', { name: 'Remove connection' }))
+    await waitFor(() => expect(removed).toBe(true))
+  })
+
+  test('a super admin chooses the organisations a shared connection serves', async () => {
+    serveStored({ scope: 'shared', owner_org_id: null, available_to: 'all', available_org_ids: [] })
+    server.use(
+      http.get('/v1/portal/deployment/organizations', () =>
+        HttpResponse.json([
+          { id: 'org-a', slug: 'a', display_name: 'Acme', domains: [], members: 1 },
+          { id: 'org-b', slug: 'b', display_name: 'Beta', domains: [], members: 1 },
+        ]),
+      ),
+    )
+    const sent = capturePatch({ ...STORED, available_to: 'chosen', available_org_ids: ['org-b'] })
+    const user = userEvent.setup()
+    renderPage()
+
+    const section = await screen.findByRole('region', { name: 'Available to' })
+    await user.click(within(section).getByRole('radio', { name: /Chosen organisations/ }))
+    await user.click(await within(section).findByRole('checkbox', { name: 'Beta' }))
+    await user.click(within(section).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(sent).toEqual([{ available_to: 'chosen', org_ids: ['org-b'] }]))
+  })
+
+  test("an organisation's own connection has no organisation choice", async () => {
+    serveStored({ scope: 'organization', owner_org_id: 'org-a' })
+    renderPage()
+
+    expect(await screen.findByRole('region', { name: 'Capacity' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Available to' })).toBeNull()
+  })
+
+  test('an org admin is told a narrowed shared connection is shared with chosen organisations', async () => {
+    signedInAs({ is_super_admin: false })
+    serveStored({ scope: 'shared', owner_org_id: null, available_to: 'chosen', available_org_ids: [] })
+    renderPage()
+
+    expect(await screen.findByText(/Shared with your organisation and others the super admin chose/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Available to' })).toBeNull()
   })
 
   describe('a cloud backend', () => {

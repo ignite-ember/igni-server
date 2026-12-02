@@ -735,6 +735,30 @@ server at that moment in every organisation that exists at that moment, so
 nothing an organisation uses stops. Pending and revoked services, and
 organisations created afterwards, start with nothing approved.
 
+### 8.5 Available to every organisation, or to chosen ones
+
+A service the super admin approved is available to **every organisation**
+until the super admin chooses some. Chosen, it is available only to them:
+everywhere the table above says "without the organisation's approval", an
+organisation that is not chosen is treated as one that has not approved it,
+and its own list (`GET /v1/portal/orgs/{org_id}/extensions`) no longer shows
+it; approving it there is a 404.
+
+| Call (a super admin, or the break-glass key) | Does |
+|---|---|
+| `PUT /v1/portal/clients/{client_id}/availability` `{available_to: "all" \| "chosen", org_ids}` | the client's detail. 400 for a platform client or an app, 404 for no such client, 422 naming an organisation that does not exist. `org_ids` is ignored for `all` and forgotten |
+
+`GET /v1/portal/clients` and `GET /v1/portal/clients/{client_id}` carry
+`available_to` and `available_org_ids`; `approved_organisations` counts only
+organisations it is available to. The change is audited
+(`registered_client`, with `mode` and `organisations` as `{from, to}`).
+
+Narrowing keeps decisions. An organisation that is no longer chosen keeps
+its approval, which counts again the moment it is chosen again or the
+service is made available to every organisation. Revoking always works,
+chosen or not. Erasure, export and an organisation's deletion still reach a
+service the organisation approved at some time.
+
 ## 9. An extension's token for its service
 
 The extension never holds the person's igni session. The host does the

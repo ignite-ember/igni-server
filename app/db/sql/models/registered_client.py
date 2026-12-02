@@ -19,11 +19,12 @@ at once, and the tokens it already holds expire within minutes.
 from datetime import datetime, timezone
 import uuid
 
-from sqlalchemy import CheckConstraint, Column, ForeignKey, Index, Text, TIMESTAMP
+from sqlalchemy import CheckConstraint, Column, ForeignKey, Index, Text, text, TIMESTAMP
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped
 
 from app.db.sql.models import Base
+from app.db.sql.schemas.available_to import AvailableTo
 
 SERVICE = 'service'
 APP = 'app'
@@ -42,6 +43,7 @@ class RegisteredClient(Base):
         Index('idx_registered_clients_org', 'org_id'),
         CheckConstraint("kind IN ('service', 'app', 'platform')", name='ck_registered_clients_kind'),
         CheckConstraint("(kind = 'app') = (org_id IS NOT NULL)", name='ck_registered_clients_app_has_org'),
+        CheckConstraint("available_to IN ('all', 'chosen')", name='ck_registered_clients_available_to'),
     )
 
     client_id: Mapped[str] = Column(Text, primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -67,3 +69,5 @@ class RegisteredClient(Base):
     decided_by_user_id: Mapped[str | None] = Column(
         Text, ForeignKey('users.user_id', ondelete='SET NULL'), nullable=True
     )
+    available_to: Mapped[str] = Column(Text, nullable=False, default=AvailableTo.ALL, server_default=text("'all'"))
+    """A service's reach: every organisation, or the ones in `extension_availability`."""

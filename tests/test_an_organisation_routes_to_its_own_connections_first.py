@@ -60,7 +60,10 @@ class _Pinned:
     async def list_all(self):
         return [SimpleNamespace(node_id=backend.id, enabled=True, backend=backend) for backend in self._backends]
 
-    def to_backend(self, row) -> InferenceBackend:
+    async def all_chosen(self):
+        return []
+
+    def to_backend(self, row, chosen_org_ids=()) -> InferenceBackend:
         return row.backend
 
 

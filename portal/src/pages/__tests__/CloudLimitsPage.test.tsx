@@ -18,7 +18,7 @@ const NO_CAPS = { ...UNSET, effective: DEFAULTS, updated_by: null, updated_at: n
 const turnLimitsUnset = [
   http.get('/v1/portal/run-caps', () => HttpResponse.json(NO_CAPS)),
   http.get('/v1/portal/orgs/:orgId/run-quota', ({ params }) =>
-    HttpResponse.json({ ...UNSET, org_id: params.orgId, caps: NO_CAPS, effective: DEFAULTS, updated_by: null, updated_at: null }),
+    HttpResponse.json({ ...UNSET, org_id: params.orgId, defaults: NO_CAPS, effective: DEFAULTS, updated_by: null, updated_at: null }),
   ),
 ]
 
@@ -105,7 +105,7 @@ describe('CloudLimitsPage', () => {
     renderWithProviders(<CloudLimitsPage />)
     await screen.findByRole('spinbutton', { name: 'Most memory (GB)' })
     expect(screen.queryByText(/awake VM-seconds/)).not.toBeInTheDocument()
-    expect(screen.getByText(/Organisations can set stricter limits/)).toBeInTheDocument()
+    expect(screen.getByText(/Each organisation can set its own; these apply where it hasn't/)).toBeInTheDocument()
   })
 
   test('is not for anybody else', async () => {

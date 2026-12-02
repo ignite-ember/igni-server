@@ -60,6 +60,7 @@ from .endpoints.portal import (
     groups,
     inference,
     licence,
+    model_budgets,
     organisation_extensions,
     organizations,
     producer_exports as portal_producer_exports,
@@ -127,6 +128,7 @@ portal_router.include_router(portal_vm_credentials.router, tags=['Portal - VM cr
 portal_router.include_router(portal_api_keys.router, tags=['Portal - API keys'])
 portal_router.include_router(space_limits.router, tags=['Portal - Spaces'])
 portal_router.include_router(run_limits.router, tags=['Portal - Run limits'])
+portal_router.include_router(model_budgets.router, tags=['Portal - Model budgets'])
 portal_router.include_router(producer_volumes.router, tags=['Portal - VM profiles'])
 portal_router.include_router(portal_retention.router, tags=['Portal - Retention'])
 portal_router.include_router(portal_producer_exports.router, tags=['Portal - Retention'])

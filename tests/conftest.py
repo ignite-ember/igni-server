@@ -27,6 +27,7 @@ from app.db.sql.models.organization import Organization
 from app.db.sql.models.user import User
 from app.db.sql.tenancy import TenantSessions
 from app.services.ai.backend_provider import InferenceBackendProvider
+from app.services.ai.org_budget_cache import OrgBudgetCache
 from app.services.ai.pool_manager import PoolManager
 from app.services.ai.schemas import HealthState, NodeHealth, RegisteredNode
 from app.services.auth.jwt_service import JWTService
@@ -386,6 +387,7 @@ async def _clean_tables():
     from app.db.sql import SQLAlchemySessionManager
 
     await SQLAlchemySessionManager.dispose_all()
+    OrgBudgetCache.forget()
 
     # Each organisation's own database goes, not just its rows: the
     # registry in the shared plane is truncated below, so the next test's

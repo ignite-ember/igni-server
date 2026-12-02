@@ -107,9 +107,15 @@ class InferenceBackend(BaseModel):
     # text-only node when the request carries images.
     multimodal: bool = False
 
+    #: What the portal calls it; None shows the id. Only a portal-added row has one.
+    name: str | None = None
+
     #: The organisation that owns this connection; None is shared. Only a
     #: portal-added row sets it: the static list and registration are shared.
     owner_org_id: str | None = None
+
+    #: For a shared connection, the organisations that may use it; None is every organisation.
+    available_org_ids: frozenset[str] | None = None
 
     @classmethod
     def validated(cls, **fields: object) -> InferenceBackend:
@@ -133,9 +139,16 @@ class InferenceBackend(BaseModel):
         """Shared, or one organisation's own."""
         return ConnectionScope.of(self.owner_org_id)
 
+    @property
+    def display_name(self) -> str:
+        """Its name, or its id when it has none."""
+        return self.name or self.id
+
     def visible_to(self, org_id: str | None) -> bool:
-        """Whether *org_id*'s traffic may be routed here: shared, or its own."""
-        return self.owner_org_id is None or (org_id is not None and self.owner_org_id == org_id)
+        """Whether *org_id*'s traffic may be routed here: its own, or shared with every or with it."""
+        if self.owner_org_id is not None:
+            return org_id is not None and self.owner_org_id == org_id
+        return self.available_org_ids is None or (org_id is not None and org_id in self.available_org_ids)
 
     def serves(self, model: str | None) -> bool:
         """Whether this node can answer for ``model``.
@@ -212,7 +225,7 @@ class InferenceBackend(BaseModel):
         believe the key was in use. Saying so at load time is cheaper than
         that afternoon.
         """
-        where = f'Backend {self.id!r} ({self.kind.value})'
+        where = f'Backend {self.display_name!r} ({self.kind.value})'
         if self.kind.is_vertex and not (self.project and self.region):
             raise ValueError(f'{where}: a Vertex backend needs its project and region')
         if self.kind is BackendKind.BEDROCK and not self.region:

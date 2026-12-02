@@ -12,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { useOrg } from '../auth/useOrg'
+import { ModelBudgetsDialog } from '../components/budgets/ModelBudgetsDialog'
 import { CreateOrgDialog } from '../components/org/CreateOrgDialog'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { DeploymentOrg, UserMe } from '../types'
@@ -32,7 +33,10 @@ import { SearchTool } from '../ui/SearchTool'
 import { useToast } from '../ui/useToast'
 import { countOf } from '../utils/plural'
 
-type Pending = { kind: 'add'; org: DeploymentOrg } | { kind: 'remove'; org: DeploymentOrg; domain: string }
+type Pending =
+  | { kind: 'add'; org: DeploymentOrg }
+  | { kind: 'remove'; org: DeploymentOrg; domain: string }
+  | { kind: 'budgets'; org: DeploymentOrg }
 
 export function OrganisationsPage() {
   useDocumentTitle('Organisations')
@@ -95,6 +99,12 @@ export function OrganisationsPage() {
       ? [{ label: 'Open', icon: 'chevronRight', description: 'Switch to this organisation', onSelect: () => switchOrg(org.id) } as MenuEntry]
       : []),
     { label: 'Add domain…', icon: 'plus', onSelect: () => setPending({ kind: 'add', org }) },
+    {
+      label: 'Model budgets…',
+      icon: 'gauge',
+      description: 'Limit its use of a model per day or month',
+      onSelect: () => setPending({ kind: 'budgets', org }),
+    },
     ...org.domains.map(
       (d): MenuEntry => ({
         label: `Remove ${d}…`,
@@ -197,6 +207,8 @@ export function OrganisationsPage() {
           onConfirm={() => remove.mutate({ org: pending.org, value: pending.domain })}
         />
       )}
+
+      {pending?.kind === 'budgets' && <ModelBudgetsDialog org={pending.org} onClose={close} />}
 
       {creating && <CreateOrgDialog onClose={() => setCreating(false)} returnFocusRef={createRef} />}
     </PageShell>

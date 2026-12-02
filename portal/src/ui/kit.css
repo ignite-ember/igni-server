@@ -983,6 +983,24 @@
   color: var(--fg-muted);
 }
 
+/* The organisations under "Chosen organisations": a card like the choices above, not a browser fieldset. */
+.org-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.org-choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-5) var(--space-7);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+}
+
 .segmented {
   display: inline-flex;
   gap: var(--space-1);
