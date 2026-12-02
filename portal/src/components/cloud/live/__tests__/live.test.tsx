@@ -61,6 +61,17 @@ describe('LiveTab', () => {
     expect(ann).toHaveClass('live-tile--working', 'live-tile--person')
     expect(bot).toHaveClass('live-tile--waking', 'live-tile--app')
   })
+
+  test('a paused workspace is shown asleep, dimmed, and said to be paused in memory', async () => {
+    const paused = { ...producer('a', 'Ann'), paused: true, node_id: 'n1' }
+    server.use(http.get(URL, () => HttpResponse.json(snapshot([paused, producer('b', 'Bea', 'person', 'idle')]))))
+    renderWithProviders(<LiveTab orgId="org-1" />)
+    await screen.findByRole('group', { name: 'Workspaces' })
+    const [ann] = within(screen.getByRole('group', { name: 'Workspaces' })).getAllByRole('button')
+    expect(ann).toHaveClass('live-tile--asleep')
+    expect(ann).toHaveAttribute('aria-label', 'Ann — asleep, paused in memory')
+    expect(screen.getByText(/awake means running/)).toBeInTheDocument()
+  })
 })
 
 describe('stable order', () => {

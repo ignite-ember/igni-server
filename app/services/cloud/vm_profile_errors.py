@@ -58,3 +58,14 @@ class AppNotInOrg(ProducerNotInOrg):
 class MemberNotInOrg(ProducerNotInOrg):
     def __init__(self) -> None:
         super().__init__('No such active member in this organisation')
+
+
+class PrivilegedPathRefused(VmProfileRefused):
+    """A privileged path outside the dangerous set, or not a path; the message says which."""
+
+
+class PrivilegedPathsSuperAdminOnly(VmProfileRefused):
+    """Only a super admin adds a privileged path; an org admin may only remove one."""
+
+    def __init__(self) -> None:
+        super().__init__("Only a super admin may add privileged paths; an organisation's admin may remove them")

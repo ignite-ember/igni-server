@@ -23,6 +23,7 @@ class VmDefaults:
             max_idle_before_pause_s=c.cap_max_idle_before_pause_s,
             max_volume_gib=c.cap_max_volume_gib,
             max_erase_after_idle_days=c.cap_max_erase_after_idle_days,
+            max_pause_s=c.cap_max_pause_s,
         )
 
     @staticmethod

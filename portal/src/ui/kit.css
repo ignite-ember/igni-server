@@ -1405,6 +1405,26 @@ a.hero-chip:hover {
   color: var(--fg-faint);
 }
 
+/* A profile's privileged paths: one per row, each with its remove button. */
+.privileged-paths {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.privileged-paths li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
 .disclosure > summary {
   cursor: pointer;
   font-size: var(--text-sm);

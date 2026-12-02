@@ -61,7 +61,7 @@ function Legend() {
         <span className="live-swatch live-swatch--idle" aria-hidden="true" /> awake, idle
       </li>
       <li>
-        <span className="live-swatch live-swatch--asleep" aria-hidden="true" /> asleep, using no memory
+        <span className="live-swatch live-swatch--asleep" aria-hidden="true" /> asleep: paused or on disk (awake means running)
       </li>
       <li>
         <Icon name="grid" size={14} /> an app

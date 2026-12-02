@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from app.api.base_v1.schema.vm_profiles import (
+    DEFAULT_PAUSE_MAX_S,
     PlatformVmCapsBody,
     PlatformVmCapsResponse,
     VmProfileSettings,
@@ -29,6 +30,7 @@ class VmCaps:
             max_idle_before_pause_s=row.max_idle_before_pause_s,
             max_volume_gib=row.max_volume_gib,
             max_erase_after_idle_days=row.max_erase_after_idle_days,
+            max_pause_s=row.max_pause_s,
             updated_at=row.updated_at,
         )
 
@@ -57,6 +59,10 @@ class VmCaps:
             settings.erase_after_idle_days is None or settings.erase_after_idle_days > most_days
         ):
             return f'A VM not woken for {most_days} days must have its workspace erased on this platform'
+        if isinstance(settings, VmProfileSettings):
+            pause = settings.pause_max_s
+            if pause is not None and pause > caps.max_pause_s:
+                return f'A paused VM may stay in memory for at most {caps.max_pause_s} seconds on this platform'
         return None
 
     @staticmethod
@@ -71,6 +77,10 @@ class VmCaps:
         most_days = caps.max_erase_after_idle_days
         if most_days is not None:
             days = most_days if days is None else min(days, most_days)
+        pause = settings.pause_max_s
+        # Null stays null while the default fits, so the version of a profile that names none does not move.
+        if pause is not None or DEFAULT_PAUSE_MAX_S > caps.max_pause_s:
+            pause = min(DEFAULT_PAUSE_MAX_S if pause is None else pause, caps.max_pause_s)
         return settings.model_copy(
             update={
                 'memory_mib': memory,
@@ -83,5 +93,6 @@ class VmCaps:
                 'volume_max_gib': min(settings.volume_max_gib, caps.max_volume_gib),
                 'volume_gib': min(settings.volume_gib, caps.max_volume_gib),
                 'erase_after_idle_days': days,
+                'pause_max_s': pause,
             }
         )

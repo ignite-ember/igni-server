@@ -26,6 +26,14 @@ export function sleepLine(seconds: number | null): string {
   return `Sleeps after ${Math.round(seconds / 60)} minutes idle`
 }
 
+/** How long a paused workspace keeps its memory before it goes to disk; null is the server's 300 seconds. */
+export function pauseLine(seconds: number | null | undefined): string {
+  const s = seconds ?? 300
+  if (s === 0) return 'Goes to disk when it sleeps'
+  if (s < 120) return `Paused in memory for ${s} s, then to disk`
+  return `Paused in memory for ${Math.round(s / 60)} minutes, then to disk`
+}
+
 /** How a profile treats an app's workspace nobody wakes. */
 export function appCleanupLine(days: number | null | undefined): string {
   return days == null ? "An app's unused workspace is kept" : `An app's workspace is deleted after ${days} ${days === 1 ? 'day' : 'days'} unused`

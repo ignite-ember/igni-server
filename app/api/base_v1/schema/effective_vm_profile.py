@@ -58,3 +58,10 @@ class EffectiveVmProfile(BaseModel):
     #: allows. The node grants it only where it may (§12.4). Absent on a
     #: row written before profiles had it: false.
     internet: bool = False
+    #: Seconds a paused VM stays in memory before it goes to disk, as
+    #: served: the profile's or 300, clamped to the caps. Absent on a row
+    #: written before profiles had it: 300.
+    pause_max_s: int = 300
+    #: Dangerous guest paths the profile's layer may change (§12.5).
+    #: Absent on a row written before profiles had it: none.
+    privileged_paths: list[str] = Field(default_factory=list)

@@ -1046,7 +1046,8 @@ GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000,
                       "profile": {"profile_id", "profile_name", "memory_mib", "normal_memory_mib",
                                   "expected_memory_mib", "vcpus", "idle_before_pause_s",
                                   "packages": {"apt", "pip", "npm"}, "setup_script",
-                                  "volume_max_gib", "erase_after_idle_days", "internet"} | null,
+                                  "volume_max_gib", "erase_after_idle_days", "internet",
+                                  "pause_max_s", "privileged_paths"} | null,
                       "volume_gib", "legal_hold", "changed_at"}],
        "cursor": "<opaque: pass it back as since>"}
 → 400 for a cursor the feed did not give
@@ -1216,21 +1217,24 @@ never deletable). A profile holds:
 | `volume_max_gib` | how far an admin may grow one producer's volume (§12.1), in GiB (default 50); at least `volume_gib`, else 422 |
 | `erase_after_idle_days` | **apps and their spaces only:** a VM not woken for this many days has its memory, snapshots, volume and keys erased; the app stays and its next wake starts fresh (§12.2). `null` (default) is never; 1–3650. A person's VM is never erased this way while they are a member |
 | `internet` | whether a VM with the profile may reach the internet (default `false`: only what its node allows, `[[network.allow]]`). A security grant, made per profile, never per node; a node grants it only when it may (§12.4) |
+| `pause_max_s` | seconds a paused VM stays in memory before its node puts it to disk (§12.5); `null` (default) is 300, `0` puts it to disk at once; 0–86400, and at most the platform's `max_pause_s` |
+| `privileged_paths` | the dangerous guest paths the profile's layer may change (§12.5), default `[]`. **Only a super admin adds one**; an org admin's save keeps the list (leave it out, or send it back) and may remove entries |
 
 The **platform's caps** — the largest ceiling, the most vCPUs, the
 longest idle (`null`: any, never included), the largest volume a
 profile may let a VM grow to (`max_volume_gib`) and the longest an app's
 VM may go unwoken before it is erased (`max_erase_after_idle_days`;
 `null`, the default: any, never included — set, every profile must
-erase within it, and one saved before is served clamped) — are the super admin's. A
+erase within it, and one saved before is served clamped) and the longest a paused VM stays in
+memory (`max_pause_s`, default 3600) — are the super admin's. A
 profile that asks for more is refused (400, saying which); one saved
 before a cap was lowered is served **clamped** to it and shows
 `within_caps: false` (a volume's size and maximum clamped to
 `max_volume_gib`). Until a super admin sets them the caps are the
 deployment's (`CLOUD_VM__CAP_MAX_MEMORY_MIB`, `__CAP_MAX_VCPUS`,
 `__CAP_MAX_IDLE_BEFORE_PAUSE_S`, `__CAP_MAX_VOLUME_GIB`,
-`__CAP_MAX_ERASE_AFTER_IDLE_DAYS`: 8192 MiB, 4 vCPUs, 3600 s, 200 GiB and
-none by default). The Standard profile, and the value a
+`__CAP_MAX_ERASE_AFTER_IDLE_DAYS`, `__CAP_MAX_PAUSE_S`: 8192 MiB, 4 vCPUs, 3600 s, 200 GiB,
+none and 3600 s by default). The Standard profile, and the value a
 profile body leaves out, are the deployment's too (`CLOUD_VM__STANDARD_*`:
 name, memory, normal memory, vCPUs, idle, volume and its maximum). An organisation's **quota** of awake VM time
 (`awake_vm_seconds_per_month`, null unlimited) is set by a super admin
@@ -1263,7 +1267,10 @@ VMs that are not asleep (`PUT /v1/platform/cloud-live`, a platform call:
 `{taken_at, interval_s, vms: [{org_id, kind, producer_id, state, awake_since,
 node_id, cpu_pct, memory_used_mib, memory_limit_mib}], nodes: [{node_id, vms,
 memory_used_mib, memory_capacity_mib}]}`, `state` one of `working`, `idle`,
-`waking`, `suspending`). A newer snapshot replaces the last; an older or
+`waking`, `suspending`, and from Fleet 0.1.8 `running` or `paused`). **Awake means running:**
+a VM reported `paused` (or `suspending`, an older gateway's word for paused in place) is shown
+`asleep` with `paused: true`, its use not counted; `running` is shown `working` from 5 % CPU,
+`idle` below (§12.5). A newer snapshot replaces the last; an older or
 equal one is ignored (`recorded: false`). It is kept in Redis only, for 15
 minutes, never in Postgres. The portal lays it over the producers feed, so
 a producer the snapshot does not name is `asleep`; a snapshot older than
@@ -1282,7 +1289,7 @@ with every start; there is no per-producer call for it:
 "profile": {"profile_id", "profile_name",
             "memory_mib", "normal_memory_mib", "expected_memory_mib", "vcpus", "idle_before_pause_s",
             "packages": {"apt", "pip", "npm"}, "setup_script", "volume_max_gib",
-            "erase_after_idle_days", "internet"},
+            "erase_after_idle_days", "internet", "pause_max_s", "privileged_paths"},
 "volume_gib", "legal_hold"
 ```
 
@@ -1290,7 +1297,7 @@ Values are effective (clamped to the caps). `profile_version` is a hash
 of the profile's id and every effective value, so it changes exactly
 when anything the VM gets changes — including the producer moving to a
 group with another profile, or a cap being lowered. `packages_version`
-covers only the packages and the setup script: a new one means the
+covers only the packages, the setup script and the privileged paths: a new one means the
 profile's layer must be rebuilt. A new timeout applies at once; a new
 ceiling or CPU count at the producer's next cold boot (igni's
 `CLOUD.md` §2). `volume_gib` is the producer's own (§12.1);
@@ -1478,6 +1485,53 @@ log (Fleet's `docs/node-agent.md`). A change applies at the VM's next start
 or resume at the latest. Every profile that existed before has
 `internet: false` (t0026), and a request's `version` leaves `internet` out
 while it is `false`, so nothing already decided goes back to pending.
+
+### 12.5 Privileged layers, the pause in memory, and paused counted asleep
+
+**Privileged paths.** A profile's layer (its packages and setup script)
+may not change a path that changes how every program, shell or trust
+setting works in the workspace unless the profile lists it in
+`privileged_paths`. The dangerous set: `/etc/ld.so.preload`,
+`/etc/ld.so.conf`, `/etc/ld.so.conf.d/`, `/etc/ssl/`,
+`/usr/local/share/ca-certificates/`, `/etc/profile`, `/etc/profile.d/`,
+`/etc/bash.bashrc`, `/etc/environment`, `/etc/environment.d/`,
+`/etc/python3*/` (as `/etc/python3.12/`), `/etc/pam.d/`, `/etc/sudoers`,
+`/etc/sudoers.d/`, `/etc/security/` and `/etc/apt/apt.conf.d/`. Each entry
+is an absolute path, or a directory ending in `/`, under one of them; any
+other is refused (400). The list is stored sorted, each path once.
+
+- **Only a super admin adds a path** (`POST` or `PUT` naming one the
+  profile does not have: 403 for an org admin). An org admin's `PUT` that
+  leaves the field out, or sends `null`, keeps the list; one that sends a
+  subset removes the rest. Approving an app's or an extension's request
+  never changes it: a request cannot carry it.
+- **Every change is audited** on the profile's row
+  (`target_type: vm_profile`) as `{"privileged_paths": {"from": [...],
+  "to": [...]}}`.
+- **It reaches the gateway** in the feed's `profile`, and both
+  `profile_version` and `packages_version` move when it changes.
+  Fleet's builder allows a dangerous path the layer adds only when it
+  equals an entry or lies under one ending in `/`, and signs the layer's
+  manifest with `privileged` and the exact `privileged_paths` it added.
+- **A refused build** (`refused: R5`, `needs_privileged: [paths]`) does
+  not reach igni server today: no gateway call reports layer builds. Fleet
+  logs it on the node; a super admin reads the paths in that build log and
+  adds them on the profile (portal: Cloud workspaces › Profiles, the
+  profile's "Privileged changes").
+
+**The pause in memory.** A VM idle for `idle_before_pause_s` is paused in
+place and keeps its memory for `pause_max_s` seconds (`null`: 300), then
+its node snapshots it to disk and frees the memory; `0` goes to disk at
+once. A profile may name at most the platform's `max_pause_s` (400 above
+it); one saved before the cap was lowered is served clamped. The feed
+always carries the number (`pause_max_s`: the profile's or 300, clamped);
+a profile that names none keeps the `profile_version` it had. A node short
+of memory may put a paused VM to disk sooner.
+
+**Paused counts as asleep.** The gateway counts only running VMs in awake
+time and in the live view, so an organisation's awake hours are hours
+running. A snapshot may still name a paused VM (`state: "paused"`); the
+portal shows it asleep, dimmed, as "paused in memory".
 
 ## 13. Commands in a producer's VM
 

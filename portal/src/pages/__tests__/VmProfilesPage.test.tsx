@@ -11,7 +11,7 @@ import { screen, within } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { VmProfilesPage } from '../VmProfilesPage'
-import { BROWSER, BROWSER_REQUEST, EXTENSION_REQUEST, INTERNET_REQUEST, OVERVIEW } from '../../test/fixtures/vmProfiles'
+import { BROWSER, BROWSER_REQUEST, EXTENSION_REQUEST, INTERNET_REQUEST, OVERVIEW, STANDARD } from '../../test/fixtures/vmProfiles'
 import { chooseOption } from '../../test/chooseOption'
 
 describe('VmProfilesPage', () => {
@@ -432,5 +432,79 @@ describe('VmProfilesPage', () => {
 
     expect(screen.getByText(/Give it a name/)).toBeInTheDocument()
     expect(sent).toBe(false)
+  })
+
+  describe('privileged changes and the pause in memory', () => {
+    const CORP = { ...BROWSER, privileged_paths: ['/etc/ssl/certs/corp-ca.pem'], pause_max_s: 120 }
+    const WITH_CORP = { ...OVERVIEW, caps: { ...OVERVIEW.caps, max_pause_s: 600 }, profiles: [STANDARD, CORP] }
+
+    function serve(onPut: (body: Record<string, unknown>) => void, superAdmin: boolean) {
+      server.use(
+        http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(WITH_CORP)),
+        http.put('/v1/portal/orgs/demo-org-001/vm-profiles/p-browser', async ({ request }) => {
+          onPut((await request.json()) as Record<string, unknown>)
+          return HttpResponse.json(CORP)
+        }),
+        ...(superAdmin
+          ? [
+              http.get('/v1/portal/me', () =>
+                HttpResponse.json({ user_id: 'boss', email: 'boss@acmecorp.io', full_name: 'The Boss', created_at: '2026-01-01T00:00:00Z', organizations: [], org_id: 'demo-org-001', is_super_admin: true }),
+              ),
+            ]
+          : []),
+      )
+    }
+
+    test('an org admin sees the paths and the warning, may remove one and may not add one', async () => {
+      let sent: Record<string, unknown> | null = null
+      serve((b) => (sent = b), false)
+      renderWithProviders(<VmProfilesPage />)
+
+      expect(await screen.findByLabelText('Browser may make privileged changes')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Edit Browser' }))
+      const section = within(screen.getByRole('region', { name: 'Privileged changes' }))
+      expect(section.getByText(/change how every program, shell or trust setting works in every cloud workspace using it/)).toBeInTheDocument()
+      expect(section.getByText('/etc/ssl/certs/corp-ca.pem')).toBeInTheDocument()
+      expect(section.queryByRole('textbox', { name: /Add a privileged path/ })).not.toBeInTheDocument()
+      await userEvent.click(section.getByRole('button', { name: 'Remove /etc/ssl/certs/corp-ca.pem' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+
+      await expect.poll(() => sent?.privileged_paths).toEqual([])
+      expect(sent!.pause_max_s).toBe(120)
+    })
+
+    test('a super admin adds a path', async () => {
+      let sent: Record<string, unknown> | null = null
+      serve((b) => (sent = b), true)
+      renderWithProviders(<VmProfilesPage />)
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit Browser' }))
+      const section = within(screen.getByRole('region', { name: 'Privileged changes' }))
+      await userEvent.type(section.getByRole('textbox', { name: /Add a privileged path/ }), '/etc/profile.d/')
+      await userEvent.click(section.getByRole('button', { name: 'Add path' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+
+      await expect.poll(() => sent?.privileged_paths).toEqual(['/etc/profile.d/', '/etc/ssl/certs/corp-ca.pem'])
+    })
+
+    test("the pause in memory is refused above the server's cap and empty sends the default", async () => {
+      let sent: Record<string, unknown> | null = null
+      serve((b) => (sent = b), false)
+      renderWithProviders(<VmProfilesPage />)
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit Browser' }))
+      const pause = screen.getByRole('spinbutton', { name: /Keep a paused workspace in memory/ })
+      expect(pause).toHaveValue(120)
+      await userEvent.clear(pause)
+      await userEvent.type(pause, '601')
+      await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+      expect(screen.getByText('This server allows at most 600 seconds.')).toBeInTheDocument()
+      expect(sent).toBe(null)
+      await userEvent.clear(pause)
+      await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+
+      await expect.poll(() => sent).not.toBe(null)
+      expect(sent!.pause_max_s).toBe(null)
+    })
   })
 })

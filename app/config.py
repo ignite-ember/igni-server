@@ -48,6 +48,9 @@ class CloudVmConfig(BaseModel):
     cap_max_erase_after_idle_days: int | None = Field(
         default=None, ge=1, description='None: no maximum, never erasing included'
     )
+    cap_max_pause_s: int = Field(
+        default=3600, ge=0, le=86400, description='The longest a paused VM stays in memory before it goes to disk'
+    )
 
 
 class AIConfig(BaseModel):

@@ -170,7 +170,10 @@ class VmProfileRequests:
         """The profile an earlier approval made, replaced in place; or a new one."""
         existing = await self._profiles_db.get(authority.org_id, request.profile_id) if request.profile_id else None
         if existing is not None and not existing.is_default:
-            settings = VmProfileSettings(name=existing.name, **request.requested.model_dump())
+            # What only the profile says (its pause, its privileged paths) stays as it is.
+            settings = VmProfileSettings(
+                name=existing.name, pause_max_s=existing.pause_max_s, **request.requested.model_dump()
+            )
             await self._profiles.replace(authority.org_id, existing.id, settings, by_user_id=authority.user_id)
             return existing.id
         name = await self._free_name(authority.org_id, request.subject.profile_name()[:_NAME_LENGTH])
@@ -179,7 +182,7 @@ class VmProfileRequests:
             VmProfileSettings(name=name, **request.requested.model_dump()),
             by_user_id=authority.user_id,
         )
-        return made.id
+        return made.profile.id
 
     async def _free_name(self, org_id: str, base: str) -> str:
         """`base`, or `base (2)`, `base (3)`… — the first no profile in the organisation has."""

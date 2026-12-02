@@ -19,7 +19,7 @@ export function LiveCard({ producer: p, now, compact = false }: { producer: Live
         <StatusChip status={CHIP[p.state]}>{STATE_WORD[p.state]}</StatusChip>
       </div>
       <p className="live-card-meta">
-        {[KIND_WORD[p.kind], p.profile ?? 'No profile', awake ? `awake ${awake}` : 'using no memory', !compact && p.node_id ? `on ${p.node_id}` : null]
+        {[KIND_WORD[p.kind], p.profile ?? 'No profile', awake ? `awake ${awake}` : p.paused ? 'paused in memory' : 'using no memory', !compact && p.node_id ? `on ${p.node_id}` : null]
           .filter(Boolean)
           .join(' · ')}
       </p>

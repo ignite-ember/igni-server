@@ -159,13 +159,16 @@ class TestTheProfileSays:
     async def test_unset_it_leaves_every_version_as_it_was(self, client, acme):
         """Adding the field must not change every producer's version: the gateway would re-provision every VM.
 
-        `internet` came later still (t0026) and is left out the same way."""
+        `internet` came later still (t0026), and `pause_max_s` and `privileged_paths` later again (t0038); each is
+        left out the same way."""
         [standard] = (await client.get(_profiles(acme), headers=acme.admin)).json()['profiles']
         settings_now = VmProfiles.settings_of(await VmProfiles().default(acme.org_id))
         before = ProfileVersion.digest(
             {
                 'id': standard['id'],
-                **settings_now.model_dump(mode='json', exclude={'erase_after_idle_days', 'internet'}),
+                **settings_now.model_dump(
+                    mode='json', exclude={'erase_after_idle_days', 'internet', 'pause_max_s', 'privileged_paths'}
+                ),
             }
         )
 

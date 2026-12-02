@@ -49,7 +49,7 @@ export function awakeFor(p: LiveProducer, now: number): string | null {
 
 export function tileLabel(p: LiveProducer, now: number): string {
   const awake = awakeFor(p, now)
-  return `${p.name} — ${STATE_WORD[p.state]}${awake ? `, awake ${awake}` : ''}`
+  return `${p.name} — ${STATE_WORD[p.state]}${p.paused ? ', paused in memory' : ''}${awake ? `, awake ${awake}` : ''}`
 }
 
 export function formatMib(mib: number): string {

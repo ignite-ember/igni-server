@@ -3871,6 +3871,18 @@
           "packages": {
             "$ref": "#/components/schemas/VmPackages"
           },
+          "pause_max_s": {
+            "default": 300,
+            "title": "Pause Max S",
+            "type": "integer"
+          },
+          "privileged_paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Privileged Paths",
+            "type": "array"
+          },
           "profile_id": {
             "title": "Profile Id",
             "type": "string"
@@ -6431,6 +6443,11 @@
             ],
             "title": "Node Id"
           },
+          "paused": {
+            "default": false,
+            "title": "Paused",
+            "type": "boolean"
+          },
           "producer_id": {
             "title": "Producer Id",
             "type": "string"
@@ -6486,7 +6503,7 @@
         "type": "object"
       },
       "LiveVm": {
-        "description": "One VM that is not asleep, in the gateway's snapshot.",
+        "description": "One VM in the gateway's snapshot: awake, or paused in memory (asleep).",
         "properties": {
           "awake_since": {
             "anyOf": [
@@ -6571,7 +6588,9 @@
               "working",
               "idle",
               "suspending",
-              "waking"
+              "waking",
+              "running",
+              "paused"
             ],
             "title": "State",
             "type": "string"
@@ -10144,6 +10163,13 @@
             "title": "Max Memory Mib",
             "type": "integer"
           },
+          "max_pause_s": {
+            "default": 3600,
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "Max Pause S",
+            "type": "integer"
+          },
           "max_vcpus": {
             "maximum": 256.0,
             "minimum": 1.0,
@@ -10196,6 +10222,13 @@
             "maximum": 1048576.0,
             "minimum": 128.0,
             "title": "Max Memory Mib",
+            "type": "integer"
+          },
+          "max_pause_s": {
+            "default": 3600,
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "Max Pause S",
             "type": "integer"
           },
           "max_vcpus": {
@@ -10953,6 +10986,18 @@
           },
           "packages": {
             "$ref": "#/components/schemas/VmPackages"
+          },
+          "pause_max_s": {
+            "default": 300,
+            "title": "Pause Max S",
+            "type": "integer"
+          },
+          "privileged_paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Privileged Paths",
+            "type": "array"
           },
           "profile_id": {
             "title": "Profile Id",
@@ -15416,6 +15461,26 @@
             "title": "Packages Version",
             "type": "string"
           },
+          "pause_max_s": {
+            "anyOf": [
+              {
+                "maximum": 86400.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pause Max S"
+          },
+          "privileged_paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Privileged Paths",
+            "type": "array"
+          },
           "setup_script": {
             "anyOf": [
               {
@@ -15571,6 +15636,35 @@
           },
           "packages": {
             "$ref": "#/components/schemas/VmPackages"
+          },
+          "pause_max_s": {
+            "anyOf": [
+              {
+                "maximum": 86400.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pause Max S"
+          },
+          "privileged_paths": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                "maxItems": 64,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privileged Paths"
           },
           "setup_script": {
             "anyOf": [
@@ -25645,6 +25739,7 @@
         ]
       },
       "post": {
+        "description": "A new profile. Only a super admin lists privileged paths on it (§12.5).",
         "operationId": "create_profile_v1_portal_orgs__org_id__vm_profiles_post",
         "parameters": [
           {
@@ -25749,6 +25844,7 @@
         ]
       },
       "put": {
+        "description": "Every setting. Privileged paths left out are kept; only a super admin adds one, an org admin may remove.",
         "operationId": "replace_profile_v1_portal_orgs__org_id__vm_profiles__profile_id__put",
         "parameters": [
           {

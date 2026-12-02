@@ -48,7 +48,7 @@ export function CloudTimeSection({ awake, loading, error, retry, now }: CloudTim
             </p>
           )}
           <p className="home-empty-hint">
-            The time workspaces spent awake, summed over the organisation. The allowance is not enforced: nothing stops at it.{' '}
+            The time workspaces spent awake (awake = running; paused or on disk is asleep), summed over the organisation. The allowance is not enforced: nothing stops at it.{' '}
             {data.reported_at ? `Fleet ${reportedAgo(data.reported_at, now)}.` : 'Fleet has not reported any time yet.'}
           </p>
         </>

@@ -20,7 +20,9 @@ from __future__ import annotations
 import uuid
 
 from app.api.base_v1.schema.effective_vm_profile import EffectiveVmProfile, VmPackages
+from app.api.base_v1.schema.vm_profile_saved import VmProfileSaved
 from app.api.base_v1.schema.vm_profiles import (
+    DEFAULT_PAUSE_MAX_S,
     PlatformVmCapsBody,
     ProducerAssignment,
     ProducerVmProfile,
@@ -37,6 +39,7 @@ from app.db.sql.spaces import SpacesDB
 from app.db.sql.team import TeamDB
 from app.db.sql.vm_profiles import VmProfileNameTaken, VmProfilesDB
 from app.security.producer import ProducerRef
+from app.services.cloud.privileged_paths import PrivilegedPaths
 from app.services.cloud.vm_caps import VmCaps
 from app.services.cloud.vm_defaults import VmDefaults
 from app.services.cloud.vm_profile_errors import (
@@ -45,6 +48,7 @@ from app.services.cloud.vm_profile_errors import (
     DefaultProfileKept,
     GroupNotFound,
     MemberNotInOrg,
+    PrivilegedPathsSuperAdminOnly,
     ProfileBeyondCaps,
     ProfileNameTaken,
     ProfileNotFound,
@@ -95,12 +99,29 @@ class VmProfiles:
             volume_max_gib=profile.volume_max_gib,
             erase_after_idle_days=profile.erase_after_idle_days,
             internet=profile.internet,
+            pause_max_s=profile.pause_max_s,
+            privileged_paths=list(profile.privileged_paths or []),
         )
 
     @staticmethod
     def _row(settings: VmProfileSettings, **extra: object) -> VmProfile:
         """A profile row holding *settings*, not yet stored."""
-        return VmProfile(**settings.model_dump(exclude={'packages'}), packages=settings.packages.model_dump(), **extra)
+        return VmProfile(
+            **settings.model_dump(exclude={'packages', 'privileged_paths'}),
+            packages=settings.packages.model_dump(),
+            privileged_paths=list(settings.privileged_paths or []),
+            **extra,
+        )
+
+    @staticmethod
+    def _privileged(settings: VmProfileSettings, before: list[str], *, may_grant: bool) -> VmProfileSettings:
+        """*settings* with the privileged paths to store: null keeps *before*; only *may_grant* adds one."""
+        if settings.privileged_paths is None:
+            return settings.model_copy(update={'privileged_paths': before})
+        paths = PrivilegedPaths.checked(settings.privileged_paths)
+        if not may_grant and not set(paths) <= set(before):
+            raise PrivilegedPathsSuperAdminOnly()
+        return settings.model_copy(update={'privileged_paths': paths})
 
     @staticmethod
     def served(profile: VmProfile, effective: VmProfileSettings) -> EffectiveVmProfile:
@@ -118,6 +139,8 @@ class VmProfiles:
             volume_max_gib=effective.volume_max_gib,
             erase_after_idle_days=effective.erase_after_idle_days,
             internet=effective.internet,
+            pause_max_s=DEFAULT_PAUSE_MAX_S if effective.pause_max_s is None else effective.pause_max_s,
+            privileged_paths=list(effective.privileged_paths or []),
         )
 
     def response(self, profile: VmProfile, caps: PlatformVmCapsBody) -> VmProfileResponse:
@@ -170,7 +193,11 @@ class VmProfiles:
             ],
         )
 
-    async def create(self, org_id: str, settings: VmProfileSettings, *, by_user_id: str) -> VmProfileResponse:
+    async def create(
+        self, org_id: str, settings: VmProfileSettings, *, by_user_id: str, may_grant: bool = False
+    ) -> VmProfileSaved:
+        """A new profile; only *may_grant* (a super admin) lists privileged paths on it."""
+        settings = self._privileged(settings, [], may_grant=may_grant)
         await self._fits(settings)
         await self.default(org_id)
         try:
@@ -179,18 +206,20 @@ class VmProfiles:
             )
         except VmProfileNameTaken as exc:
             raise ProfileNameTaken(settings.name) from exc
-        return self.response(profile, await self._caps.get())
+        return VmProfileSaved(profile=self.response(profile, await self._caps.get()))
 
     async def replace(
-        self, org_id: str, profile_id: str, settings: VmProfileSettings, *, by_user_id: str
-    ) -> VmProfileResponse:
-        await self._profile(org_id, profile_id)
+        self, org_id: str, profile_id: str, settings: VmProfileSettings, *, by_user_id: str, may_grant: bool = False
+    ) -> VmProfileSaved:
+        """Every setting of the profile; only *may_grant* (a super admin) adds a privileged path."""
+        before = list((await self._profile(org_id, profile_id)).privileged_paths or [])
+        settings = self._privileged(settings, before, may_grant=may_grant)
         await self._fits(settings)
         try:
             profile = await self._db.replace(org_id, self._row(settings, id=profile_id, updated_by_user_id=by_user_id))
         except VmProfileNameTaken as exc:
             raise ProfileNameTaken(settings.name) from exc
-        return self.response(profile, await self._caps.get())
+        return VmProfileSaved(profile=self.response(profile, await self._caps.get()), privileged_paths_before=before)
 
     async def delete(self, org_id: str, profile_id: str) -> None:
         profile = await self._profile(org_id, profile_id)
