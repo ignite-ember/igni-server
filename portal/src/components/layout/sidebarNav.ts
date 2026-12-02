@@ -33,7 +33,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: 'Home', path: 'dashboard', icon: 'home' },
       { label: 'Team', path: 'team', icon: 'person' },
-      { label: 'Groups', path: 'groups', icon: 'stack' },
+      { label: 'Groups', path: 'groups', icon: 'people' },
       // Everyone sees whether the team's AI works; managing it is a server page.
       { label: 'Models', path: 'models', icon: 'sparkle' },
       { label: 'Apps', path: 'apps', icon: 'grid', adminOnly: true },

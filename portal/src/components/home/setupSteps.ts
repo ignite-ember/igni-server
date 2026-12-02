@@ -39,7 +39,7 @@ export function setupSteps(facts: SetupFacts): SetupStep[] {
       hint: 'A group sets the agents, tools and connections its members can use.',
       to: '/groups',
       action: 'Make a group',
-      icon: 'stack',
+      icon: 'people',
       done: (facts.customGroups ?? 0) > 0,
     },
     {
