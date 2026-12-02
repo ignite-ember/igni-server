@@ -36,6 +36,6 @@ async def get_quota(authority: OrgAuthority = Depends(require_org_authority)) ->
 async def set_quota(
     request: Request, body: RunLimitsBody, authority: OrgAuthority = Depends(require_org_authority)
 ) -> RunQuotaResponse:
-    """An org admin's own limits, each no looser than the platform's."""
+    """An org admin's own limits, each in place of the server's default."""
     RequestAudit.of(request).add_detail(body)
     return await RunLimits().set_quota(authority.org_id, body, by_user_id=authority.user_id)

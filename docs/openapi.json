@@ -24970,7 +24970,7 @@
         ]
       },
       "put": {
-        "description": "An org admin's own limits, each no looser than the platform's.",
+        "description": "An org admin's own limits, each in place of the server's default.",
         "operationId": "set_quota_v1_portal_orgs__org_id__run_quota_put",
         "parameters": [
           {
