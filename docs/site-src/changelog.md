@@ -6,19 +6,19 @@ igni server is the API, the portal and the migrations. It versions on its own ca
 
 | Package | What it is | Repository | Version now |
 |---|---|---|---|
-| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.9.0 |
+| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.10.0 |
 
 The **Helm chart** version (`0.3.0`) moves independently of the server app version. Keep the two separate.
 
 ## What is published
 
-As of 2026-12-01:
+As of 2026-12-02:
 
 | | Published |
 |---|---|
-| igni server | the git tags **v0.9.0** (and **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
+| igni server | the git tags **v0.10.0** (and **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
-**This documentation describes 0.9.0** — the current release, which is the version the rest of the server pages are written against.
+**This documentation describes 0.10.0** — the current release, which is the version the rest of the server pages are written against.
 
 ## igni server 0.7.0: the pools are gone
 
@@ -82,6 +82,17 @@ The server has moved on three times since 0.7.0. **0.8.1 was the release before 
 **What a customer does:** nothing, if the licence stays in format 1. A customer who wants the band to bind upgrades the server and the paid modules first, and installs a format-2 licence afterwards.
 
 **Not in this release:** the portal's daily licence usage sample, the licence usage view and the over-band notice wording. The band binds and the modules answer with it; the portal's own view of the licence is still to come.
+
+## igni server 0.10.0: each organisation its own
+
+**0.10.0 changes two interfaces**, extension approval and model connections, which are now per organisation. Nothing changes for an existing organisation on upgrade: every extension approved before stays approved in every existing organisation, and every model connection there before becomes a shared one.
+
+- **Each organisation approves an extension for itself.** The super admin's approval makes an extension available on the server; an organisation's admins then approve it for their organisation, and only then can it act there. A new organisation starts with none.
+- **Models per organisation, plus shared ones.** An organisation adds its own model connections with its own credentials and uses them first; the server's shared connections are the fallback. Another organisation's connection never serves a request.
+- **The portal, rebuilt.** Seven pages for an organisation and a Server section only super admins see; Home says what needs you, and Cloud workspaces has a live view with one tile per cloud workspace.
+- **Cloud use, reported.** Usage per model, people counted against each module's band, cloud time per organisation against its quota (reported, never enforced) and a live snapshot of every awake workspace. Fleet 0.1.6, Artifacts 0.1.2 and CodeIndex 0.1.1 report it; older module versions keep working and report nothing.
+
+The offline bundle carries Fleet 0.1.6, Artifacts 0.1.2 and CodeIndex 0.1.1.
 
 ## Where the release notes live
 

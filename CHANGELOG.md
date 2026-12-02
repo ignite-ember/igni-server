@@ -15,6 +15,8 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-02
+
 ### Added
 
 - **An organisation's own model connections.** A connection is now shared (the
@@ -59,6 +61,20 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ### Changed
 
+- **The portal, rebuilt in the igni app's language.** Seven pages for an
+  organisation (Home, Team, Groups, Models, Apps, Cloud workspaces, Activity &
+  compliance) and a Server section only super admins see, set apart in the
+  sidebar. Cards, tabs and setting rows that save themselves replace the
+  tables and long forms; anything with consequences asks first. Home has tabs
+  for what needs you, usage, the organisation at a glance and recent activity,
+  and Cloud workspaces has a Live tab with one tile per cloud workspace.
+- **An organisation's pages act only within it.** Cloud workspaces › Commands
+  targets one workspace, a person or app, a group or profile, or the whole
+  organisation, and takes a script rather than one line; running a command
+  across organisations is the super admin's own page, Server › Run across
+  organisations. Data requests are cards with their state and their own
+  action. Cloud workspaces › Limits shows the organisation's space quota,
+  which its admins set within the server's caps, and its monthly awake time.
 - **Each organisation approves an extension for itself.** A super admin's
   approval of a service now makes it *available* on the server; an
   organisation's admin then approves it for their organisation
@@ -783,7 +799,8 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/ignite-ember/igni-server/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/ignite-ember/igni-server/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/ignite-ember/igni-server/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/ignite-ember/igni-server/compare/v0.7.1...v0.8.0
