@@ -44,6 +44,7 @@ def approve_service(j: Journey) -> Outcome | str:
     j.state.svc = svc['client_id']
     if svc.get('state') != 'approved':
         j.admin('POST', f"/v1/portal/clients/{svc['client_id']}/approve")
+    j.admin('POST', f"/v1/portal/orgs/{j.state.org}/extensions/{svc['client_id']}/approve")
     after = j.admin('GET', f"/v1/portal/clients/{svc['client_id']}").json()
     extension = json.dumps(after.get('extension'))[:120] if after.get('extension') else None
     return (
@@ -183,7 +184,7 @@ def subject_access(j: Journey) -> Outcome | str:
 
 STEPS = [
     Step(
-        name='7a the service (Team Notes, or the journey fixture) registered itself; the super admin approves it',
+        name='7a the service (Team Notes, or the journey fixture) registered itself; both admins approve it',
         area='service',
         run=approve_service,
     ),
