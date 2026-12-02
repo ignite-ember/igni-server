@@ -57,7 +57,8 @@ _REFUSALS: dict[int | str, dict[str, Any]] = {
     response_model=ChatModelsResponse,
     status_code=status.HTTP_200_OK,
     description=(
-        "List the model identifiers the caller's organisation may use: its own connections and the shared ones."
+        "List the model identifiers the caller's organisation may use: its own connections and the shared ones. "
+        "A person's session, an app's token or a space's; an app's group model, or its space's, is listed first."
     ),
 )
 async def list_chat_models(
@@ -66,8 +67,9 @@ async def list_chat_models(
     services: ChatServices = Depends(chat_services),
 ) -> ChatModelsResponse:
     with AuthRefusals():
-        caller = await services.callers.current_member(request=request, token=token)
-    return ChatModelsResponse(models=await services.catalog.models(org_id=caller.org_id))
+        caller = await services.callers.resolve(request=request, token=token)
+    first = await services.callers.listed_first(caller=caller)
+    return ChatModelsResponse(models=await services.catalog.models(org_id=caller.org_id, first=first))
 
 
 @router.post(

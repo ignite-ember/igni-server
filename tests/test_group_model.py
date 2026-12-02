@@ -202,6 +202,15 @@ class TestRouting:
         monkeypatch.setattr('app.db.sql.group_summaries.GroupSummariesDB.get_active_user_group_summary', _detached)
         assert await GroupModelService().model_for_user('anyone') is None
 
+    async def test_a_failed_app_lookup_costs_the_default_not_the_request(self, monkeypatch):
+        """The same for an app's group, read on every request its VM makes."""
+
+        async def _detached(self, *args, **kwargs):
+            raise OrganisationDetached('org-gone')
+
+        monkeypatch.setattr('app.db.sql.apps.AppsDB.group_of', _detached)
+        assert await GroupModelService().model_for_app('org-gone', 'app-1') is None
+
     async def test_a_deactivated_member_falls_back_to_the_default(self, client, admin, db):
         """The pin is the organisation's configuration, and somebody whose
         membership no longer holds is served like any other stranger."""

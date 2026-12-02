@@ -58,6 +58,7 @@ from app.services.ai.schemas import (
     NodeHealth,
     NodeMetrics,
     RegisteredNode,
+    ServedModel,
 )
 
 logger = logging.getLogger(__name__)
@@ -234,16 +235,20 @@ class InferenceBackendPool:
         redis_client = await self._get_redis()
         await redis_client.zrem(f'{self._inflight_prefix}{lease.backend_id}', lease.lease_id)
 
-    async def models_by_wire(self, *, org_id: str | None = None) -> dict[str, Wire]:
-        """Each model a backend *org_id* may use serves, once, and the API it is served on."""
+    async def served_models(self, *, org_id: str | None = None) -> list[ServedModel]:
+        """Each model a backend *org_id* may use serves, once, in the order first named."""
         backends = self._visible(await self._provider.load(), org_id)
         drained = await self._drains.drained_ids()
-        served: dict[str, Wire] = {}
+        served: dict[str, ServedModel] = {}
         for backend in backends:
             if backend.id not in drained:
                 for name in backend.models:
-                    served.setdefault(name, backend.wire)
-        return served
+                    known = served.get(name)
+                    if known is None:
+                        served[name] = ServedModel(id=name, wire=backend.wire, multimodal=backend.multimodal)
+                    elif not backend.multimodal:
+                        known.multimodal = False
+        return list(served.values())
 
     async def models_on(self, wire: Wire, *, org_id: str | None = None) -> set[str]:
         """Every model a backend *org_id* may use serves on `wire` — a model may be served on both."""

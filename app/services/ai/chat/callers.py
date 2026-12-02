@@ -36,13 +36,11 @@ class ChatCallerResolver:
             )
         return await self._person(token=token, org_id=self._org_header(request))
 
-    async def current_member(self, *, request: Request, token: str) -> ChatCaller:
-        """The caller, once they are a current member of the organisation they name.
-
-        The model list is that organisation's — its own connections and the
-        shared ones — so the membership asserted here is also what scopes it.
-        """
-        return await self._person(token=token, org_id=self._org_header(request))
+    async def listed_first(self, *, caller: ChatCaller) -> str | None:
+        """The model an app's or a space's listing names first, its group's pin; None for a person."""
+        if not (caller.is_machine and caller.org_id and caller.app_id):
+            return None
+        return await self._group_models.model_for_app(caller.org_id, caller.app_id)
 
     async def _person(self, *, token: str, org_id: str | None) -> ChatCaller:
         """A person, asserting current membership of *org_id*; raises `AuthRefused` otherwise."""
@@ -55,7 +53,11 @@ class ChatCallerResolver:
         return request.headers.get('x-org-id')
 
     async def preferred_model(self, *, caller: ChatCaller, requested: str | None) -> str | None:
-        """An explicit choice wins; otherwise a person's group's pin, if it set one."""
-        if requested or caller.is_machine:
-            return requested or None
+        """An explicit choice wins; otherwise a person's group's pin, or the pin of the group an app is in."""
+        if requested:
+            return requested
+        if caller.is_machine:
+            if not (caller.org_id and caller.app_id):
+                return None
+            return await self._group_models.model_for_app(caller.org_id, caller.app_id)
         return await self._group_models.model_for_user(caller.user_id)

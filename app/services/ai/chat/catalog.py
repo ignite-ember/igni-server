@@ -19,26 +19,34 @@ class ChatModelCatalog:
         self._pools = pools
         self._cache: TTLCache[str, list[ChatModelEntry]] = TTLCache(maxsize=max_orgs, ttl=ttl)
 
-    async def models(self, *, org_id: str | None) -> list[ChatModelEntry]:
+    async def models(self, *, org_id: str | None, first: str | None = None) -> list[ChatModelEntry]:
         """Each model *org_id* may use once, in the order the pool first names it; cached per organisation.
 
         A model served by several nodes is listed once; every call goes
-        through this proxy, so the caller needs only the ids.
+        through this proxy, so the caller needs only the ids — and whether
+        it takes images, true only when every node serving it does.
 
         No node at all — none configured, or the last registered one
         stopped or expired, as a cluster stopped overnight does — is an
         empty list, not an error: clients discover models on start, and a
         500 there broke them whenever the GPUs were off. Not cached, so
         the first node back is listed on the next call.
+
+        *first*, when listed, leads: a client takes the first model as its
+        default, so an app's group pin is what its igni picks.
         """
         key = org_id or _NO_ORG
         if key not in self._cache:
             try:
-                served = await self._pools.get_pool().models_by_wire(org_id=org_id)
+                served = await self._pools.get_pool().served_models(org_id=org_id)
             except BackendConfigError:
                 return []
-            self._cache[key] = [ChatModelEntry(id=model_id, api=wire) for model_id, wire in served.items()]
-        return list(self._cache[key])
+            self._cache[key] = [
+                ChatModelEntry(id=model.id, api=model.wire, multimodal=model.multimodal) for model in served
+            ]
+        listed = list(self._cache[key])
+        lead = [entry for entry in listed if entry.id == first]
+        return lead + [entry for entry in listed if entry.id != first]
 
     def clear(self) -> None:
         """Forget every cached listing."""

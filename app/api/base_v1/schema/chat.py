@@ -129,6 +129,10 @@ class ChatModelEntry(BaseModel):
     id: str
     #: The API it is served on: ``openai`` here, ``anthropic`` on ``/v1/messages``.
     api: Wire = Wire.OPENAI
+    multimodal: bool = Field(
+        default=False,
+        description="Takes image input: true only when every connection serving it to the caller's organisation does",
+    )
 
 
 class ChatModelsResponse(BaseModel):

@@ -2,8 +2,9 @@
 
 Org admin only, in the organisation the portal is acting in. An app is
 registered with a name, an owner and its public keys, gets tokens as
-itself (`client_credentials`, `private_key_jwt`), is in no group, and has
-its own list of extensions, off until switched on here
+itself (`client_credentials`, `private_key_jwt`), and has its own list of
+extensions, off until switched on here — unless an admin puts it in a
+group, whose environment it then gets in place of its own
 (`docs/service-identity.md` §11).
 """
 
@@ -11,6 +12,7 @@ from fastapi import APIRouter, Depends, Request, Response, status
 
 from app.api.base_v1.schema.audit_detail import (
     AppDiscardedAudit,
+    AppGroupSetAudit,
     AppRegisteredAudit,
     GroupExtensionSetAudit,
     KeysReplacedAudit,
@@ -64,7 +66,10 @@ async def update_app(
 ) -> OrgAppResponse:
     RequestAudit.of(request).set_target(target_type='app', target_id=app_id)
     with AppRefusals():
-        return await OrgApps().update(current_user.org_id, app_id, body=body)
+        app = await OrgApps().update(current_user.org_id, app_id, body=body)
+    if 'group_id' in body.model_fields_set:
+        RequestAudit.of(request).add_detail(AppGroupSetAudit(group_id=app.group_id))
+    return app
 
 
 @router.put('/apps/{app_id}/keys', response_model=OrgAppResponse)

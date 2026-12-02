@@ -1,8 +1,8 @@
 """`ChatModelCatalog`: each model the pool serves and the API it is served on, read once per TTL.
 
 `/chat/models` is called by every client on start; the listing is
-cached so that does not reach the pool each time. A failed read is not
-cached, and `clear` forgets.
+cached so that does not reach the pool each time; a caller's first model
+leads its answer only. A failed read is not cached, and `clear` forgets.
 """
 
 from __future__ import annotations
@@ -14,24 +14,25 @@ import pytest
 from app.api.base_v1.schema.chat import ChatModelEntry
 from app.services.ai.chat.catalog import ChatModelCatalog
 from app.services.ai.providers.kinds import Wire
+from app.services.ai.schemas import ServedModel
 from tests.chat_proxy import pools
 
 
 class _Pool:
-    """A pool whose `models_by_wire` answers each read in turn; an exception answer is raised."""
+    """A pool whose `served_models` answers each read in turn; an exception answer is raised."""
 
     def __init__(self, *answers: dict[str, Wire] | Exception) -> None:
         self._answers = list(answers)
         self.reads = 0
         self.orgs: list[str | None] = []
 
-    async def models_by_wire(self, *, org_id: str | None) -> dict[str, Wire]:
+    async def served_models(self, *, org_id: str | None) -> list[ServedModel]:
         self.orgs.append(org_id)
         answer = self._answers[min(self.reads, len(self._answers) - 1)]
         self.reads += 1
         if isinstance(answer, Exception):
             raise answer
-        return answer
+        return [ServedModel(id=model, wire=wire, multimodal=False) for model, wire in answer.items()]
 
 
 def _catalog(pool: _Pool, *, ttl: float = 60) -> ChatModelCatalog:
@@ -136,3 +137,19 @@ async def test_no_organisation_is_cached_apart_from_every_organisation():
 
     assert [m.id for m in alone] == ['m-c']
     assert pool.orgs == ['org-1', None]
+
+
+async def test_the_model_named_first_leads_and_the_cache_keeps_the_pools_order():
+    pool = _Pool(_TWO)
+    catalog = _catalog(pool)
+
+    led = await catalog.models(org_id='org-1', first='m-b')
+    plain = await catalog.models(org_id='org-1')
+
+    assert [m.id for m in led] == ['m-b', 'm-a']
+    assert [m.id for m in plain] == ['m-a', 'm-b']
+    assert pool.reads == 1
+
+
+async def test_a_first_model_no_connection_serves_is_not_listed():
+    assert [m.id for m in await _catalog(_Pool(_TWO)).models(org_id='org-1', first='gone')] == ['m-a', 'm-b']

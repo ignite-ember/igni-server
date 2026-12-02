@@ -1,7 +1,8 @@
 /**
- * One app, in sections: its own extension switches and cloud workspace
- * profile (saved as they change, with "Saved"), background access, keys, a
- * legal hold and discarding it — each consequential one behind a confirm.
+ * One app, in sections: its group, its own extension switches and cloud
+ * workspace profile (saved as they change, with "Saved") — the group's,
+ * read-only, while it is in one — background access, keys, a legal hold
+ * and discarding it — each consequential one behind a confirm.
  */
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
@@ -22,6 +23,8 @@ const BOT = {
   owner_email: 'alex@ember.sh',
   thumbprint: 'thumb-1',
   vm_profile_id: null,
+  group_id: null,
+  group_name: null,
   created_at: '2026-10-26T10:00:00Z',
 }
 
@@ -79,6 +82,75 @@ describe('AppDetailPage', () => {
 
     await expect.poll(() => assigned).toEqual({ profile_id: 'p-browser' })
     expect(await screen.findByText('Saved')).toBeInTheDocument()
+  })
+
+  test('in a group, it shows the group\'s extensions and profile read-only, linking to the group', async () => {
+    server.use(
+      http.get('/v1/portal/apps/app-1', () => HttpResponse.json({ ...BOT, vm_profile_id: 'p-browser', group_id: 'g-legal', group_name: 'Legal' })),
+      http.get('/v1/portal/apps/app-1/extensions', () =>
+        HttpResponse.json({
+          extensions: [{ extension_id: 'igni.artifacts', name: 'Artifacts', description: '', service_url: 'https://a', enabled: true }],
+        }),
+      ),
+      http.get('/v1/portal/groups/g-legal/extensions', () =>
+        HttpResponse.json({
+          extensions: [{ extension_id: 'igni.codeindex', name: 'CodeIndex', description: '', service_url: 'https://c', enabled: true }],
+        }),
+      ),
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(OVERVIEW)),
+    )
+
+    page()
+
+    const codeIndex = await screen.findByRole('switch', { name: 'CodeIndex' })
+    expect(codeIndex).toBeChecked()
+    expect(codeIndex).toBeDisabled()
+    expect(screen.queryByRole('switch', { name: 'Artifacts' })).not.toBeInTheDocument()
+    const profile = screen.getByRole('combobox', { name: 'Cloud workspace profile' })
+    expect(profile).toBeDisabled()
+    // The group has no profile of its own: the app gets the org default, not its own Browser.
+    expect(profile).toHaveTextContent('Org default (Standard)')
+    for (const link of screen.getAllByRole('link', { name: 'Legal' })) expect(link).toHaveAttribute('href', '/groups/g-legal')
+    expect(screen.getAllByRole('link', { name: 'Legal' })).toHaveLength(2)
+  })
+
+  test('puts the app in a group', async () => {
+    let sent: unknown = null
+    common()
+    server.use(
+      http.get('/v1/portal/groups', () =>
+        HttpResponse.json({
+          groups: [
+            {
+              id: 'g-legal',
+              org_id: 'demo-org-001',
+              name: 'Legal',
+              description: null,
+              default_model: null,
+              theme: null,
+              is_default: false,
+              mode: 'cloud',
+              created_by_user_id: 'u',
+              created_at: '2026-10-26T10:00:00Z',
+              updated_at: '2026-10-26T10:00:00Z',
+              member_count: 0,
+              entry_count: 0,
+            },
+          ],
+          total: 1,
+        }),
+      ),
+      http.patch('/v1/portal/apps/app-1', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json({ ...BOT, group_id: 'g-legal', group_name: 'Legal' })
+      }),
+    )
+
+    page()
+    await offered('Legal')
+    await chooseOption(screen.getByRole('combobox', { name: 'Group' }), 'g-legal')
+
+    await expect.poll(() => sent).toEqual({ group_id: 'g-legal' })
   })
 
   test('enables the cloud for the app without showing its credential', async () => {

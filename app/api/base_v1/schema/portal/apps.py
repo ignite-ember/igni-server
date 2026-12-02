@@ -25,6 +25,9 @@ class RegisterAppRequest(BaseModel):
 class UpdateAppRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     owner_user_id: str | None = Field(default=None, min_length=1)
+    #: The group whose environment the app gets in place of its own; null
+    #: takes it out of its group. Left out, the group is not changed.
+    group_id: str | None = Field(default=None, min_length=1)
 
 
 class ReplaceAppKeysRequest(BaseModel):
@@ -46,6 +49,10 @@ class OrgAppResponse(BaseModel):
     thumbprint: str
     #: Its VM profile in the cloud; null is the organisation's default.
     vm_profile_id: str | None = None
+    #: The group whose pack, extensions, VM profile and model it gets in
+    #: place of its own; null is none.
+    group_id: str | None = None
+    group_name: str | None = None
     created_at: datetime
 
 
@@ -55,7 +62,7 @@ class OrgAppList(BaseModel):
 
 class DiscardAppRequest(BaseModel):
     #: Register a new app at once with the old one's name, key, owner,
-    #: VM profile, extensions and cloud credential: a fresh VM, same app.
+    #: VM profile, group, extensions and cloud credential: a fresh VM, same app.
     start_fresh: bool = False
 
 

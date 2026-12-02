@@ -70,6 +70,15 @@ class Census(BaseModel):
     held_apps: set[str] = Field(default_factory=set)
 
 
+class FeedApp(BaseModel):
+    """An app, as the feed needs it: its own profile, and the group it is in."""
+
+    app_id: str
+    vm_profile_id: str | None
+    #: While set, the group's profile and mode apply in place of the app's own.
+    group_id: str | None
+
+
 class Member(BaseModel):
     """A person's membership, as the feed needs it."""
 

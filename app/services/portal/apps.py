@@ -5,7 +5,8 @@ An app is the cloud's other kind of producer (`docs/service-identity.md`
 public keys; it is then a registered client of kind `app` in that
 organisation, approved by that act, and obtains `app` tokens as itself
 with `client_credentials` and `private_key_jwt` — the mechanism services
-use. It is in no group and acts only as itself. Discarding one is
+use. An admin may put it in a group, whose environment it then gets in
+place of its own; it acts only as itself. Discarding one is
 `AppDiscard`; its extensions are `AppExtensions`.
 """
 
@@ -21,7 +22,9 @@ from app.api.base_v1.schema.portal.apps import (
     UpdateAppRequest,
 )
 from app.db.sql.apps import AppsDB
+from app.db.sql.groups import GroupsDB
 from app.db.sql.models.org_app import OrgApp
+from app.db.sql.models.org_group import LOCAL
 from app.db.sql.models.registered_client import APP, APPROVED, RegisteredClient
 from app.db.sql.registered_clients import RegisteredClientDB
 from app.db.sql.team import TeamDB
@@ -29,7 +32,7 @@ from app.db.sql.vm_profile_requests import VmProfileRequestsDB
 from app.services.cloud.spaces import Spaces
 from app.services.cloud.vm_credentials import VmCredentials
 from app.services.identity.jwk import JwkSet
-from app.services.portal.app_errors import AppKeyTaken, AppNotFound, OwnerNotInOrg
+from app.services.portal.app_errors import AppKeyTaken, AppNotFound, GroupNotInOrg, GroupRunsOnlyLocally, OwnerNotInOrg
 from app.services.portal.app_views import AppViews
 
 
@@ -46,6 +49,7 @@ class OrgApps:
         credentials: VmCredentials | None = None,
         spaces: Spaces | None = None,
         profile_requests: VmProfileRequestsDB | None = None,
+        groups: GroupsDB | None = None,
     ) -> None:
         self._clients = clients or RegisteredClientDB()
         self._apps = apps or AppsDB()
@@ -54,6 +58,7 @@ class OrgApps:
         self._credentials = credentials or VmCredentials()
         self._spaces = spaces or Spaces()
         self._profile_requests = profile_requests or VmProfileRequestsDB()
+        self._groups = groups or GroupsDB()
 
     async def is_member(self, org_id: str, user_id: str) -> bool:
         """Whether *user_id* is an active member of the organisation, as an app's owner must be."""
@@ -117,7 +122,19 @@ class OrgApps:
             await self._apps.set_owner(org_id, app_id, body.owner_user_id)
         if body.name is not None:
             await self._clients.rename(app_id, body.name.strip())
+        if 'group_id' in body.model_fields_set:
+            await self.set_group(org_id, app_id, body.group_id)
         return await self.get(org_id, app_id)
+
+    async def set_group(self, org_id: str, app_id: str, group_id: str | None) -> None:
+        """Put the app in a group of the organisation, or in none; never one that runs igni only locally."""
+        if group_id is not None:
+            group = await self._groups.get_group(org_id, group_id=group_id)
+            if group is None or str(group.org_id) != org_id:
+                raise GroupNotInOrg()
+            if group.mode == LOCAL:
+                raise GroupRunsOnlyLocally()
+        await self._apps.set_group(org_id, app_id, group_id)
 
     async def replace_keys(self, org_id: str, app_id: str, *, body: ReplaceAppKeysRequest) -> OrgAppResponse:
         await self.client(org_id, app_id)

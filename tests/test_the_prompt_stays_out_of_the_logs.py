@@ -196,7 +196,7 @@ class TestTheModelListingClaimsNothingItDoesNotDo:
 
         from app.services.ai.chat.catalog import ChatModelCatalog
 
-        assert list(inspect.signature(ChatModelCatalog.models).parameters) == ['self', 'org_id']
+        assert list(inspect.signature(ChatModelCatalog.models).parameters) == ['self', 'org_id', 'first']
 
     def test_the_endpoint_says_the_list_is_the_organisations(self):
         """Read from the OpenAPI schema, not the source: the published description is what a customer reads."""
@@ -208,16 +208,16 @@ class TestTheModelListingClaimsNothingItDoesNotDo:
 
     async def test_it_still_requires_an_active_member(self, client):
         """The org *filter* must not replace the org *check* —
-        that is what makes this endpoint require a current member rather
-        than anybody holding a token."""
+        a person is still asserted a current member, and a machine must
+        hold a live app or space token."""
         source = (_ROOT / 'app/api/base_v1/endpoints/client/chat.py').read_text()
         listing = source[source.index('async def list_chat_models') : source.index('async def chat_completions')]
 
-        assert 'current_member' in listing
+        assert 'callers.resolve(' in listing
 
         callers = (_ROOT / 'app/services/ai/chat/callers.py').read_text()
-        check = callers[callers.index('async def current_member') : callers.index('async def _person')]
-        assert 'self._person(' in check
+        check = callers[callers.index('    async def resolve') : callers.index('async def listed_first')]
+        assert 'self._producers.machine(' in check and 'self._person(' in check
         person = callers[callers.index('async def _person') : callers.index('def _org_header')]
         assert 'self._orgs.resolve(' in person
 

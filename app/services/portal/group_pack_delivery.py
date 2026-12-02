@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 
-from app.api.base_v1.schema.portal.group_pack import SignedNoPack, SignedOrgGroupPack
+from app.api.base_v1.schema.portal.group_pack import OrgGroupPack, SignedNoPack, SignedOrgGroupPack
+from app.security.producer import ProducerCaller
 from app.services.portal.group_pack_service import GroupPackService
 from app.services.portal.group_pack_signature import GroupPackSigner
 
@@ -19,7 +20,7 @@ class PackAnswer:
 
 
 class GroupPackDelivery:
-    """Builds the pack answer for one account, signing only when the client lacks it.
+    """Builds the pack answer for one account or app, signing only when the client lacks it.
 
     igni polls every few minutes from every running session, and the
     answer is almost always "same as before". The ETag is computed first
@@ -40,19 +41,31 @@ class GroupPackDelivery:
         or with a key that has since been rotated out.
         """
         pack = await self._packs.get_my_group_pack(user_id=user_id, org_id=org_id)
+        return self._answer(pack, subject=user_id, org_id=org_id, held_etag=held_etag)
+
+    async def answer_machine(self, caller: ProducerCaller, *, held_etag: str | None) -> PackAnswer:
+        """The pack of the group an app is in, signed for the app or for one of its spaces (`caller`)."""
+        org_id = str(caller.org_id)
+        pack = await self._packs.get_app_group_pack(app_id=caller.app_id or caller.id, org_id=org_id)
+        return self._answer(pack, subject=caller.id, org_id=org_id, held_etag=held_etag)
+
+    def _answer(
+        self, pack: OrgGroupPack | None, *, subject: str, org_id: str | None, held_etag: str | None
+    ) -> PackAnswer:
+        """*pack* signed for *subject* in *org_id*, or a signed "no pack"; nothing when *held_etag* is current."""
         if pack is None:
-            etag = self._absent_etag(self._signer.binding(subject=user_id, org_id=org_id))
+            etag = self._absent_etag(self._signer.binding(subject=subject, org_id=org_id))
             if held_etag == etag:
                 return PackAnswer(etag=etag)
             return PackAnswer(
                 etag=etag,
-                body=SignedNoPack(signed_pack=self._signer.sign_absence(subject=user_id, org_id=org_id)),
+                body=SignedNoPack(signed_pack=self._signer.sign_absence(subject=subject, org_id=org_id)),
             )
 
-        etag = pack.etag(bound_to=self._signer.binding(subject=user_id, org_id=pack.org_id))
+        etag = pack.etag(bound_to=self._signer.binding(subject=subject, org_id=pack.org_id))
         if held_etag == etag:
             return PackAnswer(etag=etag)
-        signed = self._signer.sign(pack, subject=user_id, org_id=pack.org_id)
+        signed = self._signer.sign(pack, subject=subject, org_id=pack.org_id)
         return PackAnswer(
             etag=etag, body=SignedOrgGroupPack(**pack.model_dump(), org_id=pack.org_id, signed_pack=signed)
         )

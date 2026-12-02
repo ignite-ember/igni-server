@@ -9,7 +9,7 @@ from app.db.sql.models.org_app import OrgApp
 from app.db.sql.models.org_group_member import OrgGroupMember
 from app.db.sql.models.producer_feed import TenantProducerFeedMark
 from app.db.sql.models.vm_credential import VmCredential
-from app.db.sql.schemas.producer_feed import FeedMark
+from app.db.sql.schemas.producer_feed import FeedApp, FeedMark
 from app.db.sql.tenancy import TenantData
 
 
@@ -45,16 +45,18 @@ class ProducerFeedTenantDB(TenantData):
                 found.update({str(user_id): str(group_id) for user_id, group_id in rows.all()})
         return found
 
-    async def apps(self, org_id: str, app_ids: list[str] | None) -> dict[str, str | None]:
-        """The organisation's apps among these (all, for None), with each one's profile."""
-        found: dict[str, str | None] = {}
+    async def apps(self, org_id: str, app_ids: list[str] | None) -> list[FeedApp]:
+        """The organisation's apps among these (all, for None), with each one's profile and group."""
+        every = select(OrgApp.app_id, OrgApp.vm_profile_id, OrgApp.group_id)
+        queries = [every] if app_ids is None else [every.where(OrgApp.app_id.in_(part)) for part in chunks(app_ids)]
+        found: list[FeedApp] = []
         async with self.session_scope(org_id) as session:
-            if app_ids is None:
-                rows = await session.execute(select(OrgApp.app_id, OrgApp.vm_profile_id))
-                return {str(app_id): profile for app_id, profile in rows.all()}
-            for part in chunks(app_ids):
-                rows = await session.execute(select(OrgApp.app_id, OrgApp.vm_profile_id).where(OrgApp.app_id.in_(part)))
-                found.update({str(app_id): profile for app_id, profile in rows.all()})
+            for query in queries:
+                rows = await session.execute(query)
+                found.extend(
+                    FeedApp(app_id=str(app_id), vm_profile_id=profile, group_id=group)
+                    for app_id, profile, group in rows.all()
+                )
         return found
 
     async def with_credential(self, org_id: str, kind: str, producer_ids: list[str]) -> set[str]:

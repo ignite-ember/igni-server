@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from app.api.base_v1.schema.vm_profiles import PlatformVmCapsBody
-from app.db.sql.models.org_group import LOCAL_AND_CLOUD
+from app.db.sql.models.org_group import LOCAL, LOCAL_AND_CLOUD
 from app.db.sql.models.producer_volume import ProducerVolumeSize
 from app.db.sql.models.vm_profile import VmProfile
-from app.db.sql.schemas.producer_feed import ProducerKey, ProducerState
+from app.db.sql.schemas.producer_feed import FeedApp, ProducerKey, ProducerState
 from app.db.sql.vm_profiles import VmProfilesDB
 from app.services.cloud.vm_caps import VmCaps
 from app.services.cloud.vm_profile_versions import ProfileVersion
@@ -15,7 +15,7 @@ from app.services.cloud.volume_sizes import VolumeSizes
 
 
 class ProducerProfiles:
-    """An organisation's profiles, which group gets which, where each runs igni, and the state they give a producer."""
+    """An organisation's profiles, which group or app gets which, where each runs igni, and the state they give."""
 
     def __init__(
         self,
@@ -72,6 +72,14 @@ class ProducerProfiles:
         if group is None:
             return self._default_group_mode
         return self._group_modes.get(group, LOCAL_AND_CLOUD)
+
+    def of_app(self, app: FeedApp) -> str | None:
+        """The profile an app gets: its group's while it is in one, else its own."""
+        return self._group_profiles.get(app.group_id) if app.group_id is not None else app.vm_profile_id
+
+    def app_runs_locally(self, app: FeedApp) -> bool:
+        """Whether the group an app is in runs igni only on people's computers; an app in none never does."""
+        return app.group_id is not None and self.mode_of(app.group_id) == LOCAL
 
     def state(
         self,

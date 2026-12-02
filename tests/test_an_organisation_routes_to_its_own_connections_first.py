@@ -25,7 +25,12 @@ from app.services.ai.backend_provider import BackendConfigError, InferenceBacken
 from app.services.ai.chat.catalog import ChatModelCatalog
 from app.services.ai.connection_scope import ConnectionScope
 from app.services.ai.providers.kinds import BackendKind, Wire
-from app.services.ai.schemas import AllBackendsDrainedError, ModelNotAvailableError, NoBackendAvailableError
+from app.services.ai.schemas import (
+    AllBackendsDrainedError,
+    ModelNotAvailableError,
+    NoBackendAvailableError,
+    ServedModel,
+)
 from tests.backend_pool_fakes import FakeRedis, FakeRegistry
 
 ORG_A = 'org-a'
@@ -273,8 +278,9 @@ class TestTheModelListsArePerOrganisation:
             ]
         )
 
-    async def test_models_by_wire(self):
-        assert set(await self._pool().models_by_wire(org_id=ORG_A)) == {'a-model', 'shared-model', 'claude-x'}
+    async def test_served_models(self):
+        served = await self._pool().served_models(org_id=ORG_A)
+        assert {model.id for model in served} == {'a-model', 'shared-model', 'claude-x'}
 
     async def test_models_on_a_wire(self):
         assert await self._pool().models_on(Wire.OPENAI, org_id=ORG_A) == {'a-model', 'shared-model'}
@@ -284,7 +290,7 @@ class TestTheModelListsArePerOrganisation:
         assert names == {'b-model', 'shared-model', 'claude-x'}
 
     async def test_no_organisation_lists_the_shared_only(self):
-        assert set(await self._pool().models_by_wire(org_id=None)) == {'shared-model', 'claude-x'}
+        assert {model.id for model in await self._pool().served_models(org_id=None)} == {'shared-model', 'claude-x'}
 
 
 class _Pools:
@@ -299,9 +305,9 @@ class _CountingPool:
     def __init__(self) -> None:
         self.asked: list[str | None] = []
 
-    async def models_by_wire(self, *, org_id: str | None):
+    async def served_models(self, *, org_id: str | None) -> list[ServedModel]:
         self.asked.append(org_id)
-        return {f'{org_id}-model': Wire.OPENAI}
+        return [ServedModel(id=f'{org_id}-model', wire=Wire.OPENAI, multimodal=False)]
 
 
 class TestTheCatalogIsCachedPerOrganisation:

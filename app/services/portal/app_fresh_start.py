@@ -1,4 +1,4 @@
-"""A fresh app in a discarded one's place: same name, key, owner, VM profile, extensions and credential."""
+"""A fresh app in a discarded one's place: same name, key, owner, VM profile, group, extensions and credential."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ class CarriedOver(BaseModel):
     jwks: SubmittedJwks
     owner_user_id: str | None
     vm_profile_id: str | None
+    group_id: str | None = None
     extension_ids: list[str]
     cloud: bool
 
@@ -54,6 +55,7 @@ class AppFreshStart:
             jwks=SubmittedJwks.of(JwkSet.model_validate(client.jwks or {})),
             owner_user_id=app.owner_user_id if app else None,
             vm_profile_id=profile_id,
+            group_id=app.group_id if app else None,
             extension_ids=sorted(await self._extensions.enabled_in(org_id, app_id)),
             cloud=bool(await self._credential_rows.active(org_id, producer_kind=APP, producer_id=app_id)),
         )
@@ -70,6 +72,8 @@ class AppFreshStart:
         )
         if carried.vm_profile_id is not None:
             await self._profiles.assign_app(org_id, fresh.app_id, carried.vm_profile_id)
+        if carried.group_id is not None:
+            await self._app_rows.set_group(org_id, fresh.app_id, carried.group_id)
         for extension_id in carried.extension_ids:
             await self._extensions.enable(org_id, fresh.app_id, extension_id, by_user_id)
         if carried.cloud:
