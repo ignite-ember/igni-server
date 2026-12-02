@@ -15,6 +15,8 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-02
+
 ### Added
 
 - **An app in a group.** An org admin may put an app in one of the
@@ -104,6 +106,15 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   neither does. The field bounds stay (at least 1 tool call and 1 second; 0
   tokens is no limit). **Interface change:** `RunQuotaResponse.caps` is now
   `defaults`. Space and VM caps stay ceilings.
+
+### Changed
+
+- **An app's card names its group.** The portal's Apps page tags an app that
+  works in a group with the group's name and the group icon, and Groups shows
+  that icon in the sidebar and on Home's setup step.
+- **The bundle carries Fleet 0.1.7.** `containers/release/artefacts.tsv`
+  pins `igni-fleet` 0.1.7 in place of 0.1.6. Fleet 0.1.7 fixes the guest
+  image's apt sources, which pointed at the machine that built it.
 
 ## [0.10.0] - 2026-12-02
 
@@ -889,7 +900,8 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/ignite-ember/igni-server/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/ignite-ember/igni-server/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/ignite-ember/igni-server/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/ignite-ember/igni-server/compare/v0.8.0...v0.8.1
