@@ -21,14 +21,6 @@ class OrgModelBudgetDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
             )
             return list(result.scalars().all())
 
-    async def for_model(self, org_id: str, model: str) -> list[OrgModelBudget]:
-        """The budgets on this model in this organisation, a day's and a month's at most."""
-        async with self.session_scope() as session:
-            result = await session.execute(
-                select(OrgModelBudget).where(OrgModelBudget.org_id == org_id, OrgModelBudget.model == model)
-            )
-            return list(result.scalars().all())
-
     async def replace(self, org_id: str, budgets: list[OrgModelBudget]) -> None:
         """The organisation's budgets become exactly *budgets*, in one transaction."""
         async with self.session_scope() as session:

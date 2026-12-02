@@ -4,7 +4,8 @@ A budget is checked before anything is sent upstream and counted when the
 call ends, so calls already running when it is spent still finish: the
 overshoot is bounded by what is in flight. Only a model an organisation has
 a budget on is counted, so nothing is counted for anyone else. A budget or
-counter that cannot be read lets the request go.
+counter that cannot be read lets the request go. The budgets themselves
+are cached per process for a short while (`OrgBudgetCache`); the counters are not.
 """
 
 from __future__ import annotations
@@ -16,11 +17,11 @@ import logging
 from app.db.redis.model_usage_counter import ModelUsageCounter
 from app.db.sql.chat_usage import ChatUsageDB
 from app.db.sql.models.org_model_budget import OrgModelBudget
-from app.db.sql.org_model_budgets import OrgModelBudgetDB
 from app.db.sql.schemas.budget_period import BudgetPeriod
 from app.db.sql.schemas.period_use import PeriodUse
 from app.services.ai.budget_window import BudgetWindow
 from app.services.ai.chat.errors import BudgetSpentRefusal
+from app.services.ai.org_budget_cache import OrgBudgetCache
 
 logger = logging.getLogger(__name__)
 
@@ -31,12 +32,12 @@ class ModelBudgets:
     def __init__(
         self,
         *,
-        budgets: OrgModelBudgetDB | None = None,
+        budgets: OrgBudgetCache | None = None,
         usage: ChatUsageDB | None = None,
         counter: ModelUsageCounter | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
-        self._budgets = budgets or OrgModelBudgetDB()
+        self._cache = budgets
         self._usage = usage or ChatUsageDB()
         self._counter = counter or ModelUsageCounter()
         self._clock = clock or (lambda: datetime.now(timezone.utc))
@@ -46,7 +47,7 @@ class ModelBudgets:
         if org_id is None or not model:
             return None
         try:
-            for budget in await self._budgets.for_model(org_id, model):
+            for budget in await self._budgets().for_model(org_id, model):
                 window = BudgetWindow.of(BudgetPeriod(budget.period), self._clock())
                 if self._spent(budget, await self.used(org_id, model, window)):
                     return BudgetSpentRefusal(window.refusal_sentence(model))
@@ -59,7 +60,7 @@ class ModelBudgets:
         if org_id is None:
             return
         try:
-            for budget in await self._budgets.for_model(org_id, model):
+            for budget in await self._budgets().for_model(org_id, model):
                 window = BudgetWindow.of(BudgetPeriod(budget.period), self._clock())
                 counter = ModelUsageCounter.key_of(org_id, model, window.period, window.period_id)
                 seed = None if await self._counter.exists(counter) else await self._from_rows(org_id, model, window)
@@ -76,6 +77,10 @@ class ModelBudgets:
         return await self._counter.seed(
             counter, await self._from_rows(org_id, model, window), expire_at=window.expire_at
         )
+
+    def _budgets(self) -> OrgBudgetCache:
+        """The one given, else this process's, looked up each time so nothing holds a stale one."""
+        return self._cache or OrgBudgetCache()
 
     def window(self, period: BudgetPeriod) -> BudgetWindow:
         """The period as it is now."""

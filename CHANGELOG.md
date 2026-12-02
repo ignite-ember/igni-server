@@ -78,7 +78,10 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   anything is sent upstream. Use is counted in Redis as calls end, for
   budgeted models only, and rebuilt from `chat_usage` when Redis lost it;
   calls already running when a budget runs out still finish, so it can be
-  overshot by what was in flight. The Organisations page sets them.
+  overshot by what was in flight. The Organisations page sets them. Each
+  worker holds an organisation's budgets (none included) for 30 seconds, so a
+  chat request reads none; a change shows at once in the worker that took it
+  and within 30 seconds in the others. The use counters are always live.
 
 ### Changed
 

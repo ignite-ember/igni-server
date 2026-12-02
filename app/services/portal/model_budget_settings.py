@@ -10,6 +10,7 @@ from app.db.sql.organizations import OrganizationDB
 from app.db.sql.schemas.budget_period import BudgetPeriod
 from app.db.sql.user import UserDB
 from app.services.ai.model_budgets import ModelBudgets
+from app.services.ai.org_budget_cache import OrgBudgetCache
 from app.services.portal.org_errors import OrgNotFound
 
 
@@ -23,7 +24,9 @@ class ModelBudgetSettings:
         budgets: ModelBudgets | None = None,
         users: UserDB | None = None,
         orgs: OrganizationDB | None = None,
+        cache: OrgBudgetCache | None = None,
     ) -> None:
+        self._cache = cache
         self._orgs = orgs or OrganizationDB()
         self._db = db or OrgModelBudgetDB()
         self._budgets = budgets or ModelBudgets()
@@ -41,7 +44,10 @@ class ModelBudgetSettings:
         )
 
     async def replace(self, org_id: str, body: ModelBudgetsBody, *, by_user_id: str | None) -> ModelBudgetsResponse:
-        """Raises `OrgNotFound` for an organisation that does not exist."""
+        """Raises `OrgNotFound` for an organisation that does not exist.
+
+        This process sees the change at once; other workers within `OrgBudgetCache`'s TTL.
+        """
         if await self._orgs.get_by_id(org_id) is None:
             raise OrgNotFound()
         await self._db.replace(
@@ -58,6 +64,7 @@ class ModelBudgetSettings:
                 for budget in body.budgets
             ],
         )
+        (self._cache or OrgBudgetCache()).invalidate(org_id)
         return await self.of(org_id)
 
     @staticmethod

@@ -7,6 +7,7 @@ OpenAI route and the Anthropic one alike. Use is counted when a call ends,
 in Redis, for budgeted models only, and reseeded from the organisation's
 usage rows when Redis has lost it. People, apps and spaces all spend the
 organisation's budget. The organisation's admins see their use against it.
+Each process holds an organisation's budgets for 30 seconds, none included.
 """
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ import redis.asyncio as aioredis
 from app.api.base_v1.schema.chat import CompletionUsage
 from app.config import settings
 from app.db.redis.keys import key
+from app.db.sql.models.org_model_budget import OrgModelBudget
+from app.db.sql.org_model_budgets import OrgModelBudgetDB
 from app.db.sql.schemas.budget_period import BudgetPeriod
 from app.services.ai.backend import BackendLease
 from app.services.ai.budget_window import BudgetWindow
@@ -29,6 +32,7 @@ from app.services.ai.chat.schemas import UpstreamCompletion
 from app.services.ai.chat.services import chat_services, ChatServices
 from app.services.ai.messages.upstream import MessagesUpstream
 from app.services.ai.model_budgets import ModelBudgets
+from app.services.ai.org_budget_cache import OrgBudgetCache
 from app.services.ai.providers.auth import AuthMethod
 from app.services.ai.providers.kinds import BackendKind
 from tests.chat_proxy import NO_BACKOFF, pools, SpyPool
@@ -326,6 +330,80 @@ class TestTheCount:
         assert before is None
         assert spent is not None and spent.status_code == 403
         assert afresh is None
+
+
+class Clock:
+    """A monotonic clock the test moves."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+@pytest.fixture
+def clock():
+    """This process's budget cache, on a clock the test moves."""
+    moved = Clock()
+    OrgBudgetCache.forget()
+    OrgBudgetCache(timer=moved)
+    yield moved
+    OrgBudgetCache.forget()
+
+
+@pytest.fixture
+def reads(monkeypatch):
+    """Every read of an organisation's budget rows, by organisation."""
+    seen: list[str] = []
+    original = OrgModelBudgetDB.of
+
+    async def counted(self, org_id: str) -> list[OrgModelBudget]:
+        seen.append(org_id)
+        return await original(self, org_id)
+
+    monkeypatch.setattr(OrgModelBudgetDB, 'of', counted)
+    return seen
+
+
+class TestTheBudgetsAreCached:
+    async def test_a_second_request_in_the_window_reads_no_budget(self, client, acme, node, clock, reads):
+        await _budget(client, acme, {'model': 'm', 'period': 'month', 'max_requests': 5})
+        reads.clear()
+
+        first = await _chat(client, acme.admin, node)
+        clock.now += 29
+        second = await _chat(client, acme.admin, node)
+
+        assert (first.status_code, second.status_code) == (200, 200)
+        assert reads == [acme.org_id]
+
+    async def test_an_organisation_without_budgets_is_cached_too(self, client, acme, node, clock, reads):
+        statuses = [(await _chat(client, acme.admin, node)).status_code for _ in range(3)]
+
+        assert statuses == [200, 200, 200]
+        assert reads == [acme.org_id]
+
+    async def test_a_change_here_is_seen_by_the_next_request(self, client, acme, node, clock):
+        await _budget(client, acme, {'model': 'm', 'period': 'month', 'max_requests': 5})
+        await _chat(client, acme.admin, node)
+
+        await _budget(client, acme, {'model': 'm', 'period': 'month', 'max_requests': 1})
+        refused = await _chat(client, acme.admin, node)
+
+        assert refused.status_code == 403
+
+    async def test_a_change_from_another_worker_is_seen_after_the_ttl(self, client, acme, node, clock):
+        await _chat(client, acme.admin, node)
+        await OrgModelBudgetDB().replace(
+            acme.org_id, [OrgModelBudget(org_id=acme.org_id, model='m', period='month', max_requests=1)]
+        )
+
+        within = await _chat(client, acme.admin, node)
+        clock.now += 31
+        after = await _chat(client, acme.admin, node)
+
+        assert (within.status_code, after.status_code) == (200, 403)
 
 
 class TestThePeriods:
