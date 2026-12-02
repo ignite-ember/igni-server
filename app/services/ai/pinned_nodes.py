@@ -167,8 +167,9 @@ class PinnedNodes:
         """Delete the connection. Already gone is success for a super admin: it is out of rotation either way.
 
         An organisation admin gets `NodeNotAdded` for an id that is not one
-        of the connections they see — gone, or another organisation's — and
-        `SharedConnectionReadOnly` for a shared one.
+        of the connections they see — gone, another organisation's, or a
+        shared one their organisation is not chosen for — and
+        `SharedConnectionReadOnly` for a shared one they see.
         """
         if by.is_super_admin:
             await self._nodes.delete(node_id)
@@ -182,8 +183,7 @@ class PinnedNodes:
         node = await self._nodes.get_by_node_id(node_id)
         if node is None:
             raise NodeNotAdded(node_id)
-        chosen = frozenset(await self._nodes.org_ids_of(node_id)) if node.available_to == AvailableTo.CHOSEN else None
-        if not ConnectionViewer.of(by).sees_reach(node.owner_org_id, chosen):
+        if not ConnectionViewer.of(by).sees_reach(node.owner_org_id, await self._nodes.reach_of(node)):
             raise NodeNotAdded(node_id)
         return node
 

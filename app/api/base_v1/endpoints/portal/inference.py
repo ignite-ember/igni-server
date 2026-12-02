@@ -28,8 +28,9 @@ able to do the second.
 A connection is shared — a super admin's, serving every organisation —
 or one organisation's own. An organisation admin sees the shared ones and
 its own, and adds, changes, drains and removes only its own; another
-organisation's answer exactly as a connection that does not exist. A
-super admin sees and manages every one.
+organisation's, and a shared one its organisation is not chosen for,
+answer exactly as a connection that does not exist. A super admin sees
+and manages every one.
 """
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
@@ -237,8 +238,8 @@ async def add_node(
     '/inference/nodes/{node_id}',
     response_model=PinnedNodeView,
     description=(
-        'One connection added here, for the edit form. 404 for a node this deployment did not add, and for '
-        "another organisation's connection."
+        'One connection added here, for the edit form. 404 for a node this deployment did not add, for '
+        "another organisation's connection, and for a shared one the caller's organisation is not chosen for."
     ),
 )
 async def get_node(
@@ -274,7 +275,8 @@ async def get_node(
     response_model=PinnedNodeView,
     description=(
         'Change a connection added here. Omitting api_key leaves the stored one alone. An organisation admin '
-        'changes only its own; a shared one is 403, and another organisation\'s 404.'
+        "changes only its own; a shared one it sees is 403, and another organisation's, or a shared one it is "
+        'not chosen for, 404.'
     ),
 )
 async def edit_node(
@@ -304,7 +306,8 @@ async def edit_node(
     status_code=status.HTTP_204_NO_CONTENT,
     description=(
         'Remove a connection added here. Idempotent for a super admin. An organisation admin removes only its '
-        "own: a shared one is 403, and another organisation's — or one that is gone — 404."
+        "own: a shared one it sees is 403, and another organisation's, a shared one it is not chosen for, or "
+        'one that is gone, 404.'
     ),
 )
 async def remove_node(

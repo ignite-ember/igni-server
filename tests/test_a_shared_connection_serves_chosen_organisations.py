@@ -201,3 +201,67 @@ class TestTheSuperAdminStillSeesIt:
         nodes = {n['id']: n for n in (await client.get('/portal/inference', headers=narrowed['a'])).json()['nodes']}
 
         assert (nodes['narrow-1']['available_to'], nodes['narrow-1']['available_org_ids']) == ('chosen', [])
+
+
+#: Every org-admin route on one connection: method, path suffix, body.
+ROUTES = [
+    ('GET', '', None),
+    ('PATCH', '', {'max_concurrent': 3}),
+    ('DELETE', '', None),
+    ('POST', '/drain', {}),
+    ('DELETE', '/drain', None),
+]
+ROUTE_IDS = ['read', 'edit', 'remove', 'drain', 'resume']
+
+
+async def _call(client, method: str, node_id: str, suffix: str, body: dict | None, headers: dict[str, str]):
+    url = f'/portal/inference/nodes/{node_id}{suffix}'
+    if body is None:
+        return await client.request(method, url, headers=headers)
+    return await client.request(method, url, json=body, headers=headers)
+
+
+class TestToAnOrganisationNotChosenItDoesNotExist:
+    @pytest.mark.parametrize(('method', 'suffix', 'body'), ROUTES, ids=ROUTE_IDS)
+    async def test_every_route_answers_as_a_made_up_id(self, client, narrowed, method, suffix, body):
+        narrow = await _call(client, method, 'narrow-1', suffix, body, narrowed['b'])
+        ghost = await _call(client, method, 'ghost-1', suffix, body, narrowed['b'])
+
+        assert narrow.status_code == ghost.status_code == 404, narrow.text
+        assert narrow.json() == {'detail': ghost.json()['detail'].replace('ghost-1', 'narrow-1')}
+
+    async def test_nothing_was_changed_by_trying(self, client, narrowed):
+        for method, suffix, body in ROUTES:
+            await _call(client, method, 'narrow-1', suffix, body, narrowed['b'])
+
+        listed = (await client.get('/portal/inference', headers=narrowed['super'])).json()['nodes']
+        status = {n['id']: n for n in listed}
+        stored = (await client.get('/portal/inference/nodes/narrow-1', headers=narrowed['super'])).json()
+
+        assert stored['max_concurrent'] != 3
+        assert status['narrow-1']['drain'] is None
+
+
+class TestAChosenOrganisationSeesItReadOnly:
+    async def test_reads_it(self, client, narrowed):
+        response = await client.get('/portal/inference/nodes/narrow-1', headers=narrowed['a'])
+
+        assert response.status_code == 200, response.text
+
+    @pytest.mark.parametrize(('method', 'suffix', 'body'), ROUTES[1:], ids=ROUTE_IDS[1:])
+    async def test_is_told_it_is_read_only(self, client, narrowed, method, suffix, body):
+        response = await _call(client, method, 'narrow-1', suffix, body, narrowed['a'])
+
+        assert response.status_code == 403, response.text
+        assert 'only a super admin' in response.json()['detail']
+
+
+class TestTheSuperAdminManagesIt:
+    async def test_reads_edits_drains_resumes_and_removes_it(self, client, narrowed):
+        statuses = [
+            (await _call(client, method, 'narrow-1', suffix, body, narrowed['super'])).status_code
+            for method, suffix, body in [ROUTES[0], ROUTES[1], ROUTES[3], ROUTES[4], ROUTES[2]]
+        ]
+
+        assert statuses == [200, 200, 200, 204, 204]
+        assert await InferenceNodeDB().get_by_node_id('narrow-1') is None

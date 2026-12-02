@@ -59,10 +59,13 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   `inference_nodes.available_to` and `inference_node_orgs`). Every connection
   stays available to every organisation until then; static and registering
   nodes always are. For an organisation that is not chosen it never routes,
-  lists or validates a pin, and its Models page does not show it; the super
-  admin still sees it. `GET /v1/portal/inference` and the connection carry
-  `available_to` and, for a super admin, `available_org_ids`. The change is
-  audited and clears the model list cache at once. The connection's page has
+  lists or validates a pin, and its Models page does not show it; reading,
+  editing, removing, draining or resuming it answers exactly as an unknown id
+  does (404, same body), where a chosen organisation's admin is told it is
+  read-only. The super admin still sees and manages it.
+  `GET /v1/portal/inference` and the connection carry `available_to` and, for
+  a super admin, `available_org_ids`. The change is audited and clears the
+  model list cache at once. The connection's page has
   an *Available to* section and the server's connections are grouped by it.
 - **Usage budgets per organisation and model.** The super admin can give an
   organisation a budget on a model per calendar day or month (UTC), in tokens

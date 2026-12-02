@@ -7,8 +7,9 @@ which is this deployment's own business, and an operator draining a GPU
 during an incident should not first have to work out how it arrived.
 
 A super admin drains and resumes any node. An organisation admin drains
-and resumes only its own connections: a shared one is refused, and
-another organisation's answers as a node that does not exist.
+and resumes only its own connections: a shared one it sees is refused, and
+another organisation's, or a shared one its organisation is not chosen
+for, answers as a node that does not exist.
 """
 
 import logging
@@ -45,7 +46,7 @@ class NodeRotation:
         Raises `NodeNotServing` for an id nothing serves — or that *by*
         may not see — because a drain on a typo is a decision that silently
         applies to nothing and looks like it worked; `SharedConnectionReadOnly`
-        for an organisation admin draining a shared node. Nothing to
+        for an organisation admin draining a shared node it sees. Nothing to
         invalidate: the drain is read on every acquire rather than baked
         into the cached backend list.
         """
@@ -53,7 +54,7 @@ class NodeRotation:
         if served is None:
             raise NodeNotServing(node_id)
         if isinstance(served, InferenceBackend):
-            self._refuse_unless_managed(node_id, served.owner_org_id, by=by)
+            self._refuse_unless_managed(node_id, served.owner_org_id, served.available_org_ids, by=by)
         elif not by.is_super_admin:
             # The backend list could not be read: only a super admin drains blind.
             raise NodeNotServing(node_id)
@@ -77,17 +78,19 @@ class NodeRotation:
     async def _refuse_resume(self, node_id: str, *, by: PortalUser) -> None:
         served = await self._served(node_id)
         if isinstance(served, InferenceBackend):
-            self._refuse_unless_managed(node_id, served.owner_org_id, by=by)
+            self._refuse_unless_managed(node_id, served.owner_org_id, served.available_org_ids, by=by)
             return
         stored = await self._nodes.get_by_node_id(node_id)
         if stored is None:
             raise NodeNotServing(node_id)
-        self._refuse_unless_managed(node_id, stored.owner_org_id, by=by)
+        self._refuse_unless_managed(node_id, stored.owner_org_id, await self._nodes.reach_of(stored), by=by)
 
     @staticmethod
-    def _refuse_unless_managed(node_id: str, owner_org_id: str | None, *, by: PortalUser) -> None:
+    def _refuse_unless_managed(
+        node_id: str, owner_org_id: str | None, available_org_ids: frozenset[str] | None, *, by: PortalUser
+    ) -> None:
         viewer = ConnectionViewer.of(by)
-        if not viewer.sees_owner(owner_org_id):
+        if not viewer.sees_reach(owner_org_id, available_org_ids):
             raise NodeNotServing(node_id)
         if not viewer.manages_owner(owner_org_id):
             raise SharedConnectionReadOnly(node_id)

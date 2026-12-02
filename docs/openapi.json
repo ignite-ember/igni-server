@@ -22735,7 +22735,7 @@
     },
     "/v1/portal/inference/nodes/{node_id}": {
       "delete": {
-        "description": "Remove a connection added here. Idempotent for a super admin. An organisation admin removes only its own: a shared one is 403, and another organisation's — or one that is gone — 404.",
+        "description": "Remove a connection added here. Idempotent for a super admin. An organisation admin removes only its own: a shared one it sees is 403, and another organisation's, a shared one it is not chosen for, or one that is gone, 404.",
         "operationId": "remove_node_v1_portal_inference_nodes__node_id__delete",
         "parameters": [
           {
@@ -22774,7 +22774,7 @@
         ]
       },
       "get": {
-        "description": "One connection added here, for the edit form. 404 for a node this deployment did not add, and for another organisation's connection.",
+        "description": "One connection added here, for the edit form. 404 for a node this deployment did not add, for another organisation's connection, and for a shared one the caller's organisation is not chosen for.",
         "operationId": "get_node_v1_portal_inference_nodes__node_id__get",
         "parameters": [
           {
@@ -22820,7 +22820,7 @@
         ]
       },
       "patch": {
-        "description": "Change a connection added here. Omitting api_key leaves the stored one alone. An organisation admin changes only its own; a shared one is 403, and another organisation's 404.",
+        "description": "Change a connection added here. Omitting api_key leaves the stored one alone. An organisation admin changes only its own; a shared one it sees is 403, and another organisation's, or a shared one it is not chosen for, 404.",
         "operationId": "edit_node_v1_portal_inference_nodes__node_id__patch",
         "parameters": [
           {

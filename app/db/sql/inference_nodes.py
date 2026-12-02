@@ -48,6 +48,12 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
             result = await session.execute(select(InferenceNodeOrg.org_id).where(InferenceNodeOrg.node_id == node_id))
             return {str(org_id) for org_id in result.scalars().all()}
 
+    async def reach_of(self, node: InferenceNode) -> frozenset[str] | None:
+        """The organisations a chosen connection serves; None when it serves every one."""
+        if node.available_to != AvailableTo.CHOSEN:
+            return None
+        return frozenset(await self.org_ids_of(str(node.node_id)))
+
     async def all_chosen(self) -> list[ChosenOrganisations]:
         """Every connection's chosen organisations, keyed by `node_id`."""
         async with self.session_scope() as session:
