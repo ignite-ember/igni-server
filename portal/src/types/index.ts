@@ -124,6 +124,10 @@ export interface NodeStatus {
   scope?: ConnectionScope
   /** The owning organisation; null for a shared connection. */
   owner_org_id?: string | null
+  /** A shared connection's reach; absent from an older server, where it is every organisation. */
+  available_to?: AvailableTo
+  /** The chosen organisations, told to a super admin only. */
+  available_org_ids?: string[]
 }
 
 export interface NodeDrain {
@@ -152,6 +156,8 @@ export interface PinnedNode {
   has_credential: boolean
   scope?: ConnectionScope
   owner_org_id?: string | null
+  available_to?: AvailableTo
+  available_org_ids?: string[]
 }
 
 /**
@@ -172,6 +178,9 @@ export interface PinnedNodeUpdate {
   auth_settings?: Partial<Record<AuthSetting, string>>
   api_key?: string
   credential?: string
+  /** A shared connection's reach, a super admin's to set. */
+  available_to?: AvailableTo
+  org_ids?: string[]
 }
 
 export interface PinnedNodeInput {
@@ -190,6 +199,9 @@ export interface PinnedNodeInput {
   credential?: string
   /** Absent: shared for a super admin, the admin's own organisation otherwise. */
   scope?: ConnectionScope
+  /** A shared connection's reach, a super admin's to set; absent is every organisation. */
+  available_to?: AvailableTo
+  org_ids?: string[]
 }
 
 /** An address to ask what it serves, before adding it as a node. */

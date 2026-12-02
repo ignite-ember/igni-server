@@ -262,3 +262,31 @@ describe('Adding Claude', () => {
     expect(sent[0]).not.toHaveProperty('base_url')
   })
 })
+
+describe('Choosing who a shared connection serves', () => {
+  test('a shared connection is sent with the chosen organisations', async () => {
+    const sent = captureAdd()
+    server.use(
+      http.get('/v1/portal/deployment/organizations', () =>
+        HttpResponse.json([{ id: 'org-a', slug: 'a', display_name: 'Acme', domains: [], members: 1 }]),
+      ),
+    )
+    const user = await openAs(/^anthropic/i)
+    await user.type(screen.getByRole('textbox', { name: /^models/i }), 'claude-opus-5-5')
+    await user.type(screen.getByLabelText(/api key/i), 'sk-ant')
+    await user.type(screen.getByRole('textbox', { name: /^name/i }), 'anthropic')
+    await user.click(screen.getByRole('radio', { name: /Chosen organisations/ }))
+    await user.click(await screen.findByRole('checkbox', { name: 'Acme' }))
+    await user.click(submit())
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ node_id: 'anthropic', available_to: 'chosen', org_ids: ['org-a'] })
+  })
+
+  test("an organisation's own connection offers no choice", async () => {
+    renderWithProviders(<NodeDialog onClose={vi.fn()} forOrganisation />)
+
+    expect(await screen.findByRole('combobox', { name: /provider$/i })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Chosen organisations/ })).toBeNull()
+  })
+})

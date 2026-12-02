@@ -32,11 +32,24 @@ from datetime import datetime, timezone
 from typing import Any
 import uuid
 
-from sqlalchemy import Boolean, Column, ForeignKey, func, Index, Integer, Text, text, TIMESTAMP, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Column,
+    ForeignKey,
+    func,
+    Index,
+    Integer,
+    Text,
+    text,
+    TIMESTAMP,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped
 
 from app.db.sql.models import Base
+from app.db.sql.schemas.available_to import AvailableTo
 
 
 class InferenceNode(Base):
@@ -47,6 +60,7 @@ class InferenceNode(Base):
         # Ids namespace Redis keys for the concurrency gauge, so two
         # nodes sharing one would each appear half as loaded as they are.
         UniqueConstraint('node_id', name='uq_inference_nodes_node_id'),
+        CheckConstraint("available_to IN ('all', 'chosen')", name='ck_inference_nodes_available_to'),
     )
 
     id: Mapped[str] = Column(Text, primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -72,6 +86,8 @@ class InferenceNode(Base):
     #: ``CASCADE``, unlike ``org_id``: an owned connection serves nobody once
     #: its organisation is gone, and its credentials must not outlive it.
     owner_org_id: Mapped[str | None] = Column(Text, ForeignKey('organizations.id', ondelete='CASCADE'), nullable=True)
+    #: A shared connection's reach: every organisation, or the ones in ``inference_node_orgs``.
+    available_to: Mapped[str] = Column(Text, nullable=False, default=AvailableTo.ALL, server_default=text("'all'"))
 
     base_url: Mapped[str] = Column(Text, nullable=False)
     # Every id this node answers to: the base model, plus one entry per

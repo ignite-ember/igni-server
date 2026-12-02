@@ -334,6 +334,13 @@ ACTIVITIES: tuple[Activity, ...] = (
 #: comparing it with the schema, as a record that had missed them.
 NO_PERSONAL_DATA: tuple[tuple[str, str], ...] = (
     (
+        'inference_node_orgs',
+        'The organisations a super admin let use a shared model connection, while '
+        'it is available to chosen organisations only: a connection and an '
+        'organisation per row. Infrastructure and organisations, not people. '
+        'Removed with either.',
+    ),
+    (
         'extension_availability',
         'The organisations a super admin made an extension available to, while it '
         'is available to chosen organisations only: a service and an organisation '

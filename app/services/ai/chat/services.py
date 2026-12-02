@@ -91,6 +91,12 @@ class ChatServices:
             services = app.state.chat_services = cls(credentials=CloudCredentials.of_app(app))
         return services
 
+    @classmethod
+    def built_for(cls, app: Starlette) -> ChatServices | None:
+        """The app's instance if one was built; None builds nothing."""
+        services: ChatServices | None = getattr(app.state, 'chat_services', None)
+        return services
+
     @property
     def callers(self) -> ChatCallerResolver:
         return self._callers

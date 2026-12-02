@@ -7532,6 +7532,17 @@
       "NodeStatusView": {
         "description": "One node, as the portal shows it.\n\n``utilization`` is computed here rather than in the browser so every\nconsumer agrees on what it means, and because it is the number an\noperator actually reads — \"in flight over capacity\" is the same\ninformation but has to be divided in your head.",
         "properties": {
+          "available_org_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Available Org Ids",
+            "type": "array"
+          },
+          "available_to": {
+            "$ref": "#/components/schemas/AvailableTo",
+            "default": "all"
+          },
           "base_url": {
             "title": "Base Url",
             "type": "string"
@@ -9476,6 +9487,17 @@
             "title": "Auth Settings",
             "type": "object"
           },
+          "available_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AvailableTo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A shared connection's reach, set by a super admin: all (the default) or chosen (org_ids only)"
+          },
           "base_url": {
             "default": "",
             "description": "Where the API is served, e.g. http://gpu-3:8000/v1, or an Azure resource's .../openai/v1. Built from project and region for vertex_openai.",
@@ -9547,6 +9569,21 @@
             ],
             "description": "With scope organization: the owning organisation. A super admin may name any; absent is the caller's",
             "title": "Org Id"
+          },
+          "org_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With available_to chosen: the organisations",
+            "title": "Org Ids"
           },
           "project": {
             "anyOf": [
@@ -9628,6 +9665,16 @@
               }
             ],
             "title": "Auth Settings"
+          },
+          "available_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AvailableTo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "base_url": {
             "anyOf": [
@@ -9714,6 +9761,20 @@
             ],
             "title": "Multimodal"
           },
+          "org_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Org Ids"
+          },
           "project": {
             "anyOf": [
               {
@@ -9752,6 +9813,17 @@
             },
             "title": "Auth Settings",
             "type": "object"
+          },
+          "available_org_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Available Org Ids",
+            "type": "array"
+          },
+          "available_to": {
+            "$ref": "#/components/schemas/AvailableTo",
+            "default": "all"
           },
           "base_url": {
             "title": "Base Url",

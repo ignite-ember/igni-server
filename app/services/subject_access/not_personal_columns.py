@@ -78,6 +78,8 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         # The organisation that owns a model connection, or null for a shared
         # one: whose connection it is, never a person's.
         'inference_nodes.owner_org_id',
+        # Whether a shared connection serves every organisation or chosen ones.
+        'inference_nodes.available_to',
         'org_groups.org_id',
         'person_event_owner.org_id',
     }

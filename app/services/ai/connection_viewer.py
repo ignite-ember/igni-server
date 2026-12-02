@@ -23,7 +23,15 @@ class ConnectionViewer(BaseModel):
 
     def sees(self, backend: InferenceBackend) -> bool:
         """Whether *backend* is listed for this viewer."""
-        return self.sees_owner(backend.owner_org_id)
+        return self.sees_reach(backend.owner_org_id, backend.available_org_ids)
+
+    def sees_reach(self, owner_org_id: str | None, available_org_ids: frozenset[str] | None) -> bool:
+        """Whether a connection is visible: a super admin sees all, others what their organisation may use."""
+        if not self.sees_owner(owner_org_id):
+            return False
+        if self.every_org or owner_org_id is not None or available_org_ids is None:
+            return True
+        return self.org_id in available_org_ids
 
     def sees_owner(self, owner_org_id: str | None) -> bool:
         """Whether a connection owned by *owner_org_id* (None: shared) is visible."""

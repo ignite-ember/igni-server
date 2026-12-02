@@ -130,6 +130,14 @@ class ExtensionAvailabilityAudit(BaseModel):
     organisations: Change
 
 
+class ConnectionAvailabilityAudit(BaseModel):
+    """Who a shared model connection is available to, changed: `all` or `chosen`, and the chosen organisations' ids."""
+
+    connection: str
+    mode: Change
+    organisations: Change
+
+
 class GroupModeChangedAudit(BaseModel):
     """Where igni runs for a group's people, changed (`local`, `cloud`, `local_and_cloud`)."""
 

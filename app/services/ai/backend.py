@@ -111,6 +111,9 @@ class InferenceBackend(BaseModel):
     #: portal-added row sets it: the static list and registration are shared.
     owner_org_id: str | None = None
 
+    #: For a shared connection, the organisations that may use it; None is every organisation.
+    available_org_ids: frozenset[str] | None = None
+
     @classmethod
     def validated(cls, **fields: object) -> InferenceBackend:
         """A backend from *fields*, or `BackendInvalid` naming every rule it breaks."""
@@ -134,8 +137,10 @@ class InferenceBackend(BaseModel):
         return ConnectionScope.of(self.owner_org_id)
 
     def visible_to(self, org_id: str | None) -> bool:
-        """Whether *org_id*'s traffic may be routed here: shared, or its own."""
-        return self.owner_org_id is None or (org_id is not None and self.owner_org_id == org_id)
+        """Whether *org_id*'s traffic may be routed here: its own, or shared with every or with it."""
+        if self.owner_org_id is not None:
+            return org_id is not None and self.owner_org_id == org_id
+        return self.available_org_ids is None or (org_id is not None and org_id in self.available_org_ids)
 
     def serves(self, model: str | None) -> bool:
         """Whether this node can answer for ``model``.

@@ -12,6 +12,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.db.sql.schemas.available_to import AvailableTo
 from app.services.ai.backend import InferenceBackend
 from app.services.ai.connection_scope import ConnectionScope
 from app.services.ai.fleet_schemas import FleetSnapshot
@@ -186,6 +187,10 @@ class NodeStatusView(BaseModel):
     scope: ConnectionScope = ConnectionScope.SHARED
     #: The owning organisation; None for a shared connection.
     owner_org_id: str | None = None
+    #: A shared connection's reach: every organisation, or chosen ones.
+    available_to: AvailableTo = AvailableTo.ALL
+    #: The chosen organisations, told to a super admin only; empty otherwise.
+    available_org_ids: list[str] = Field(default_factory=list)
 
     @classmethod
     def of(cls, status: BackendStatus) -> 'NodeStatusView':

@@ -452,6 +452,26 @@ describe('Each organisation’s own connections, for a super admin', () => {
     expect(within(await card('shared-1')).queryByText('Acme')).not.toBeInTheDocument()
   })
 
+  test('a connection shared with chosen organisations is in its own group, by how many', async () => {
+    respondWith(
+      status({
+        nodes: [
+          node({ id: 'shared-1', scope: 'shared', owner_org_id: null, available_to: 'all', available_org_ids: [] }),
+          node({ id: 'narrow-1', scope: 'shared', owner_org_id: null, available_to: 'chosen', available_org_ids: ['org-a', 'org-b'] }),
+        ],
+      }),
+    )
+    renderWithProviders(<InferencePage />)
+
+    await waitFor(() =>
+      expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+        'Shared with every organisation',
+        'Shared with 2 organisations',
+      ]),
+    )
+    expect(within(screen.getByRole('region', { name: 'Shared with 2 organisations' })).getByRole('listitem', { name: 'narrow-1' })).toBeInTheDocument()
+  })
+
   test('with no organisation’s own, the list is one group as before', async () => {
     respondWith(status({ nodes: [node({ id: 'shared-1', scope: 'shared', owner_org_id: null })] }))
     renderWithProviders(<InferencePage />)

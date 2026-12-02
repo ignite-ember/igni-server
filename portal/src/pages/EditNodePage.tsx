@@ -27,6 +27,7 @@ import { INFERENCE_STATUS_KEY } from '../components/inference/fleet'
 import { isCloud, KINDS } from '../components/inference/kinds'
 import { draftOf, draftProblem, type NodeDraft, pinnedNodeUpdateOf } from '../components/inference/nodeDraft'
 import { RemoveConnectionDialog } from '../components/inference/RemoveConnectionDialog'
+import { ConnectionAvailabilitySection } from '../components/inference/ConnectionAvailabilitySection'
 import { managesConnection, scopeOf, SCOPE_WORD } from '../components/inference/scope'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useMe } from '../hooks/useMe'
@@ -110,8 +111,13 @@ export function EditNodePage() {
       {stored.data && canManage && (
         <NodeForm key={nodeId} node={stored.data} live={node} own={own} superAdmin={superAdmin} back={back.to} />
       )}
+      {stored.data && superAdmin && !own && <ConnectionAvailabilitySection key={`reach:${nodeId}`} node={stored.data} />}
       {stored.data && !canManage && (
-        <Callout>Shared with every organisation on this server, so only a super admin can change it.</Callout>
+        <Callout>
+          {stored.data.available_to === 'chosen'
+            ? 'Shared with your organisation and others the super admin chose, so only a super admin can change it.'
+            : 'Shared with every organisation on this server, so only a super admin can change it.'}
+        </Callout>
       )}
 
       {!stored.isPending && definedElsewhere && (

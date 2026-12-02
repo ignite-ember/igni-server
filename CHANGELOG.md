@@ -52,6 +52,18 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   always works; erasure and export still reach a service it once approved.
   The extension's page has an *Available to* section and its card says how
   many organisations it is available to (`docs/service-identity.md` §8.5).
+- **A shared model connection for chosen organisations.** The super admin can
+  make a shared connection added in the portal available to chosen
+  organisations only (`available_to` and `org_ids` on
+  `POST`/`PATCH /v1/portal/inference/nodes`; shared migration 0038,
+  `inference_nodes.available_to` and `inference_node_orgs`). Every connection
+  stays available to every organisation until then; static and registering
+  nodes always are. For an organisation that is not chosen it never routes,
+  lists or validates a pin, and its Models page does not show it; the super
+  admin still sees it. `GET /v1/portal/inference` and the connection carry
+  `available_to` and, for a super admin, `available_org_ids`. The change is
+  audited and clears the model list cache at once. The connection's page has
+  an *Available to* section and the server's connections are grouped by it.
 
 ### Changed
 

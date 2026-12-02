@@ -279,6 +279,45 @@ describe('The node edit page', () => {
     expect(crumb).toHaveAttribute('href', '/inference')
   })
 
+  test('a super admin chooses the organisations a shared connection serves', async () => {
+    serveStored({ scope: 'shared', owner_org_id: null, available_to: 'all', available_org_ids: [] })
+    server.use(
+      http.get('/v1/portal/deployment/organizations', () =>
+        HttpResponse.json([
+          { id: 'org-a', slug: 'a', display_name: 'Acme', domains: [], members: 1 },
+          { id: 'org-b', slug: 'b', display_name: 'Beta', domains: [], members: 1 },
+        ]),
+      ),
+    )
+    const sent = capturePatch({ ...STORED, available_to: 'chosen', available_org_ids: ['org-b'] })
+    const user = userEvent.setup()
+    renderPage()
+
+    const section = await screen.findByRole('region', { name: 'Available to' })
+    await user.click(within(section).getByRole('radio', { name: /Chosen organisations/ }))
+    await user.click(await within(section).findByRole('checkbox', { name: 'Beta' }))
+    await user.click(within(section).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(sent).toEqual([{ available_to: 'chosen', org_ids: ['org-b'] }]))
+  })
+
+  test("an organisation's own connection has no organisation choice", async () => {
+    serveStored({ scope: 'organization', owner_org_id: 'org-a' })
+    renderPage()
+
+    expect(await screen.findByRole('region', { name: 'Capacity' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Available to' })).toBeNull()
+  })
+
+  test('an org admin is told a narrowed shared connection is shared with chosen organisations', async () => {
+    signedInAs({ is_super_admin: false })
+    serveStored({ scope: 'shared', owner_org_id: null, available_to: 'chosen', available_org_ids: [] })
+    renderPage()
+
+    expect(await screen.findByText(/Shared with your organisation and others the super admin chose/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Available to' })).toBeNull()
+  })
+
   describe('a cloud backend', () => {
     test('shows its method and settings, and says the secret is stored without showing it', async () => {
       serveStored(AZURE)
