@@ -16,6 +16,7 @@ from app.services.ai.chat.schemas import ChatCaller
 from app.services.ai.fair_queue import FairQueue
 from app.services.ai.messages.calls import CallerHeaders
 from app.services.ai.messages.usage import MessagesUsage
+from app.services.ai.model_budgets import ModelBudgets
 from app.services.ai.pool_manager import PoolManager
 from app.services.ai.providers.kinds import Wire
 from app.services.ai.schemas import (
@@ -59,7 +60,9 @@ class MessagesContext:
         pools: PoolManager,
         usage_db: ChatUsageDB,
         queue: FairQueue,
+        budgets: ModelBudgets | None = None,
     ) -> None:
+        self._budgets = budgets
         self.caller = caller
         self.request = request
         self.asked = asked
@@ -109,6 +112,8 @@ class MessagesContext:
             )
         except Exception as exc:  # noqa: BLE001 — usage is not the response
             logger.warning('Failed to log Messages usage: %s', exc)
+        if self._budgets is not None:
+            await self._budgets.record(self.caller.org_id, self.model, tokens=usage.input_tokens + usage.output)
 
     async def release(self) -> None:
         """Hand the backend's slot back. Never masks the request's outcome."""

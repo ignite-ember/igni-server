@@ -12,6 +12,7 @@ from sqlalchemy import cast, Date, func, select
 
 from app.db.sql.models.chat_usage import ChatUsage
 from app.db.sql.schemas.chat_usage import DailyUsage, ModelUsage, PersonUsage, UsageTotals
+from app.db.sql.schemas.period_use import PeriodUse
 from app.db.sql.tenancy import TenantData
 
 logger = logging.getLogger(__name__)
@@ -66,6 +67,19 @@ class ChatUsageDB(TenantData):
                 reasoning_tokens=reasoning_tokens,
             )
             session.add(row)
+
+    async def period_total(self, *, org_id: str, model: str, since: datetime) -> PeriodUse:
+        """Tokens (input plus output) and requests of *model* in this organisation since *since*."""
+        async with self.session_scope(org_id) as session:
+            row = (
+                await session.execute(
+                    select(
+                        func.coalesce(func.sum(ChatUsage.input_tokens + ChatUsage.output_tokens), 0),
+                        func.count(),
+                    ).where(ChatUsage.model == model, ChatUsage.created_at >= since)
+                )
+            ).one()
+            return PeriodUse(tokens=int(row[0]), requests=int(row[1]))
 
     async def get_daily_usage(
         self,

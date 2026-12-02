@@ -26,6 +26,7 @@ from app.services.ai.messages.context import MessagesAdmission, MessagesContext
 from app.services.ai.messages.stream import MessagesStream
 from app.services.ai.messages.upstream import MessagesUpstream
 from app.services.ai.messages.usage import MessagesUsage
+from app.services.ai.model_budgets import ModelBudgets
 from app.services.ai.pool_manager import PoolManager
 from app.services.ai.token_estimate import TokenEstimator
 from app.services.ai.upstream import RetryPolicy, UpstreamFailure
@@ -72,7 +73,9 @@ class MessagesProxy:
         tails: TailRunner,
         retry: RetryPolicy,
         max_wait: float,
+        budgets: ModelBudgets | None = None,
     ) -> None:
+        self._budgets = budgets or ModelBudgets()
         self._max_wait = max_wait
         self._pools = pools
         self._queue = queue
@@ -85,7 +88,13 @@ class MessagesProxy:
     async def answer(
         self, *, caller: ChatCaller, body: MessagesRequest, asked: CallerHeaders, presence: CallerPresence
     ) -> MessagesAnswer:
-        """The answer to *body*; `MessagesCallerLeft` when the caller left while it was admitted or generated."""
+        """The answer to *body*; `MessagesCallerLeft` when the caller left while it was admitted or generated.
+
+        Raises `BudgetSpentRefusal` before anything is sent when the organisation spent its allowance of the model.
+        """
+        refusal = await self._budgets.refusal(caller.org_id, body.model)
+        if refusal is not None:
+            raise refusal
         admission = MessagesAdmission(pool=self._pools.get_pool(), queue=self._queue, max_wait=self._max_wait)
         lease = await presence.unless_it_closes(admission.admit(caller=caller, model=body.model))
         if lease is None:
@@ -98,6 +107,7 @@ class MessagesProxy:
             pools=self._pools,
             usage_db=self._usage_db,
             queue=self._queue,
+            budgets=self._budgets,
         )
         if body.stream:
             return StreamedMessage(

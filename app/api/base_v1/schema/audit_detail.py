@@ -138,6 +138,12 @@ class ConnectionAvailabilityAudit(BaseModel):
     organisations: Change
 
 
+class ModelBudgetAudit(BaseModel):
+    """An organisation's usage budgets, as set: each `model/period`, with its token and request limits."""
+
+    budgets: list[str]
+
+
 class GroupModeChangedAudit(BaseModel):
     """Where igni runs for a group's people, changed (`local`, `cloud`, `local_and_cloud`)."""
 

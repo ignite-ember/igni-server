@@ -444,6 +444,32 @@ export interface RegisteredClient {
   available_org_ids?: string[]
 }
 
+/** The calendar period a usage budget counts over, in UTC. */
+export type BudgetPeriod = 'day' | 'month'
+
+/** One usage budget as set: tokens (input plus output), requests, or both. */
+export interface ModelBudgetInput {
+  model: string
+  period: BudgetPeriod
+  max_tokens: number | null
+  max_requests: number | null
+}
+
+/** A budget with what was used of it in the period now running. */
+export interface ModelBudget extends ModelBudgetInput {
+  used_tokens: number
+  used_requests: number
+  resets_at: string
+}
+
+/** GET /portal/orgs/{org_id}/model-budgets. */
+export interface ModelBudgets {
+  org_id: string
+  budgets: ModelBudget[]
+  updated_by: string | null
+  updated_at: string | null
+}
+
 /** Who an extension or a shared connection is available to. */
 export type AvailableTo = 'all' | 'chosen'
 

@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
 import client from '../api/client'
+import { ModelBudgetMeters } from '../components/budgets/ModelBudgetMeters'
 import { useAuthMethods } from '../components/inference/auth'
 import { INFERENCE_STATUS_KEY } from '../components/inference/fleet'
 import { ModelStatusCard } from '../components/inference/ModelStatusCard'
@@ -52,6 +53,7 @@ export function ModelsPage() {
       }
     >
       <ModelStatusCard canManage={me.data?.is_super_admin === true} me={me.data} scoped={scoped} />
+      {admin && me.data?.org_id && <ModelBudgetMeters orgId={me.data.org_id} />}
       {adding && <NodeDialog forOrganisation onClose={() => setAdding(false)} />}
     </PageShell>
   )

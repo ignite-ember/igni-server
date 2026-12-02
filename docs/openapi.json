@@ -1464,6 +1464,15 @@
         "title": "Body_ack_v1_platform_orgs__org_id__vm_commands__command_id__ack_post",
         "type": "object"
       },
+      "BudgetPeriod": {
+        "description": "A calendar day or a calendar month.",
+        "enum": [
+          "day",
+          "month"
+        ],
+        "title": "BudgetPeriod",
+        "type": "string"
+      },
       "BulkSupport": {
         "properties": {
           "maxOperations": {
@@ -6875,6 +6884,169 @@
           }
         },
         "title": "Meta",
+        "type": "object"
+      },
+      "ModelBudgetBody": {
+        "description": "What one model may be used for in one calendar day or month (UTC); at least one limit.",
+        "properties": {
+          "max_requests": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Requests"
+          },
+          "max_tokens": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tokens"
+          },
+          "model": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/BudgetPeriod"
+          }
+        },
+        "required": [
+          "model",
+          "period"
+        ],
+        "title": "ModelBudgetBody",
+        "type": "object"
+      },
+      "ModelBudgetView": {
+        "description": "A budget, and what was used of it in the period now running.",
+        "properties": {
+          "max_requests": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Requests"
+          },
+          "max_tokens": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tokens"
+          },
+          "model": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/BudgetPeriod"
+          },
+          "resets_at": {
+            "format": "date-time",
+            "title": "Resets At",
+            "type": "string"
+          },
+          "used_requests": {
+            "title": "Used Requests",
+            "type": "integer"
+          },
+          "used_tokens": {
+            "title": "Used Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "period",
+          "used_tokens",
+          "used_requests",
+          "resets_at"
+        ],
+        "title": "ModelBudgetView",
+        "type": "object"
+      },
+      "ModelBudgetsBody": {
+        "description": "The organisation's whole set of budgets; each model and period once.",
+        "properties": {
+          "budgets": {
+            "items": {
+              "$ref": "#/components/schemas/ModelBudgetBody"
+            },
+            "maxItems": 200,
+            "title": "Budgets",
+            "type": "array"
+          }
+        },
+        "title": "ModelBudgetsBody",
+        "type": "object"
+      },
+      "ModelBudgetsResponse": {
+        "properties": {
+          "budgets": {
+            "items": {
+              "$ref": "#/components/schemas/ModelBudgetView"
+            },
+            "title": "Budgets",
+            "type": "array"
+          },
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "required": [
+          "org_id",
+          "budgets"
+        ],
+        "title": "ModelBudgetsResponse",
         "type": "object"
       },
       "ModelUsagePoint": {
@@ -24601,6 +24773,110 @@
         "summary": "Discard Member",
         "tags": [
           "Portal - Retention"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/model-budgets": {
+      "get": {
+        "description": "Each budget with what was used of it in the day or month now running (UTC).",
+        "operationId": "get_budgets_v1_portal_orgs__org_id__model_budgets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelBudgetsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Budgets",
+        "tags": [
+          "Portal - Model budgets"
+        ]
+      },
+      "put": {
+        "description": "The organisation's budgets become exactly these; a request past one is refused with 403 until it resets.",
+        "operationId": "set_budgets_v1_portal_orgs__org_id__model_budgets_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelBudgetsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelBudgetsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Budgets",
+        "tags": [
+          "Portal - Model budgets"
         ]
       }
     },

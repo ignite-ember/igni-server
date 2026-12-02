@@ -11,6 +11,7 @@ from app.services.ai.backend_pool import InferenceBackendPool
 from app.services.ai.chat.errors import NoOtherNode
 from app.services.ai.chat.schemas import BilledUsage, ChatCaller, UpstreamChatRequest
 from app.services.ai.fair_queue import FairQueue
+from app.services.ai.model_budgets import ModelBudgets
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +32,9 @@ class ChatRequestContext:
         pool: InferenceBackendPool,
         usage_db: ChatUsageDB,
         queue: FairQueue,
+        budgets: ModelBudgets | None = None,
     ) -> None:
+        self._budgets = budgets
         self._caller = caller
         self._request = request
         self._lease = lease
@@ -110,6 +113,8 @@ class ChatRequestContext:
             )
         except Exception as exc:  # noqa: BLE001 — usage is not the response
             logger.warning('Failed to log chat usage: %s', exc)
+        if self._budgets is not None:
+            await self._budgets.record(self.org_id, self.model, tokens=billed.input_tokens + billed.output_tokens)
 
     async def release(self) -> None:
         """Hand the node's slot back, however this ended. Never masks the request's outcome.

@@ -64,6 +64,18 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   `available_to` and, for a super admin, `available_org_ids`. The change is
   audited and clears the model list cache at once. The connection's page has
   an *Available to* section and the server's connections are grouped by it.
+- **Usage budgets per organisation and model.** The super admin can give an
+  organisation a budget on a model per calendar day or month (UTC), in tokens
+  (input plus output), requests or both
+  (`PUT /v1/portal/orgs/{org_id}/model-budgets`; shared migration 0039,
+  `org_model_budgets`). Its admins see their use against each budget
+  (`GET`, and a meter on the Models page). Once a budget is spent the next
+  request — a person's, an app's or a space's, on `/v1/chat/completions` or
+  `/v1/messages` — is refused with 403 and a sentence for the person, before
+  anything is sent upstream. Use is counted in Redis as calls end, for
+  budgeted models only, and rebuilt from `chat_usage` when Redis lost it;
+  calls already running when a budget runs out still finish, so it can be
+  overshot by what was in flight. The Organisations page sets them.
 
 ### Changed
 
