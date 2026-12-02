@@ -177,7 +177,7 @@ export function AppsPage() {
               chips={
                 app.group_name ? (
                   <Chip title={`Works in the ${app.group_name} group's setup`}>
-                    <Icon name="stack" size={12} />
+                    <Icon name="people" size={12} />
                     {app.group_name}
                   </Chip>
                 ) : undefined
