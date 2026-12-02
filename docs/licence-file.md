@@ -534,9 +534,19 @@ makes. The counts that decide a band are also **sampled daily on the shared
 plane**, so that a renewal shows the shape of the year rather than the shape
 of today.
 
-igni server neither counts nor enforces: it reads the daily sample to show
-the band against the actual count on the portal, and it generates the
-renewal report. The modules' own counts are the authoritative ones.
+igni server neither counts nor enforces. Each module **reports** its count
+to igni server over the link it already has: CodeIndex and Artifacts every
+ten minutes with their own service token, Fleet's gateway every ten minutes
+with its platform token (`PUT /v1/platform/licence/seats`, body
+`{"module", "people", "band", "over_band", "grace_ends", "term_start"}`; a
+module may report only for itself — Fleet only with a platform token, the
+others only with a service or app token). igni server keeps the last report
+of each module, with who sent it and when, and a super admin reads them
+(`GET /v1/portal/licence/seats`) to see "N of the band's people" beside each
+band. A module that has not reported is absent from that list and the
+portal says "not reported" — never a number it was not given. The report
+changes nothing the band enforces. The modules' own counts are the
+authoritative ones; the daily sample and the renewal report are still to come.
 
 ### The renewal report
 

@@ -23,6 +23,7 @@ EXTENSION = 'igni.codeindex'
 
 
 async def _on_for_a_group(org: CloudOrg) -> None:
+    await org.approve_all()
     await org.switch_group(await org.group('Legal'), EXTENSION)
 
 
@@ -32,6 +33,7 @@ async def test_each_routed_organisation_with_the_extension_on_is_served_in_tenan
     zeta = await CloudOrg(client, slug='zeta').create()
     await _on_for_a_group(zeta)
     acme = await CloudOrg(client, slug='acme').create()
+    await acme.approve_all()
     await acme.switch_app((await acme.app()).client_id, EXTENSION)
     initech = await CloudOrg(client, slug='initech').create()
     await _on_for_a_group(initech)
@@ -49,6 +51,7 @@ async def test_each_routed_organisation_with_the_extension_on_is_served_in_tenan
 async def test_switched_off_again_the_organisation_is_no_longer_served(client):
     service = await shipped(client, EXTENSION)
     acme = await CloudOrg(client).create()
+    await acme.approve_all()
     legal = await acme.group('Legal')
     await acme.switch_group(legal, EXTENSION)
     await acme.switch_group(legal, EXTENSION, enabled=False)
@@ -82,7 +85,8 @@ async def test_the_list_names_each_by_display_name_then_slug_and_skips_one_with_
 
     served = await Served().list(service.client_id)
 
-    assert await Served().org_ids(service.client_id) == [named.org_id, unnamed.org_id, gone.org_id]
+    # The organisation's row is gone, and its approval with it.
+    assert await Served().org_ids(service.client_id) == [named.org_id, unnamed.org_id]
     assert served == ServedOrganisations(
         organisations=[
             ServedOrganisation(org_id=named.org_id, name='Acme Corp'),

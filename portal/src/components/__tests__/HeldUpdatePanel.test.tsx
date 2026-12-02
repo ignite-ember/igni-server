@@ -66,6 +66,11 @@ describe('HeldUpdatePanel', () => {
     renderWithProviders(<HeldUpdatePanel held={HELD} />)
 
     await userEvent.click(within(region()).getByRole('button', { name: `${button} version 1.3.0 of CodeIndex` }))
+    // It asks first, and says what the decision reaches.
+    const dialog = await screen.findByRole('alertdialog', { name: `${button} version 1.3.0 of CodeIndex?` })
+    expect(dialog).toHaveTextContent(decision === 'approve' ? "Every person's machine it is on, in every organisation" : 'is discarded')
+    expect(called).toEqual([])
+    await userEvent.click(within(dialog).getByRole('button', { name: button }))
 
     await waitFor(() => expect(called).toEqual([`client-codeindex ${decision}`]))
   })
@@ -79,6 +84,7 @@ describe('HeldUpdatePanel', () => {
     renderWithProviders(<HeldUpdatePanel held={HELD} />)
 
     await userEvent.click(within(region()).getByRole('button', { name: 'Approve version 1.3.0 of CodeIndex' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Approve' }))
 
     expect(await screen.findByText('Not changed')).toBeInTheDocument()
     expect(screen.getByText(/already ships igni\.codeindex/)).toBeInTheDocument()

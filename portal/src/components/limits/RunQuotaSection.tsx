@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Stack, Text } from '@primer/react'
+import { DetailSection } from '../../ui/DetailSection'
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
 import type { OrgRunQuota, RunLimitsValues } from '../../types'
@@ -7,15 +7,7 @@ import { LastChanged, RunLimitsForm } from './RunLimitsForm'
 import { describeRunLimits } from './runLimitsText'
 
 /** An organisation's own limits on an agent's turn, under the platform's caps. */
-export function RunQuotaSection({
-  orgId,
-  name,
-  onSaved,
-}: {
-  orgId: string
-  name: string
-  onSaved: (message: string, ok: boolean) => void
-}) {
+export function RunQuotaSection({ orgId, name }: { orgId: string; name: string }) {
   const queryClient = useQueryClient()
   const quota = useQuery({
     queryKey: ['run-quota', orgId],
@@ -24,29 +16,32 @@ export function RunQuotaSection({
   })
   const save = useMutation({
     mutationFn: (values: RunLimitsValues) => client.put(`/portal/orgs/${orgId}/run-quota`, values),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['run-quota', orgId] })
-      onSaved(`Turn limits for ${name} saved. Its people's sessions pick them up with their next group pack.`, true)
-    },
-    onError: (error) => onSaved(refusalOf(error), false),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['run-quota', orgId] }),
   })
 
   if (!quota.data) return null
   return (
-    <Stack gap="condensed" role="listitem" aria-label={`${name}: turn limits`}>
-      <Text weight="semibold">{name}</Text>
-      <Text size="small">The platform allows at most: {describeRunLimits(quota.data.caps.effective)}.</Text>
-      <RunLimitsForm
-        key={quota.data.updated_at ?? 'unset'}
-        label={`${name}: turn limits`}
-        values={quota.data}
-        above={quota.data.caps.effective}
-        aboveName="the platform"
-        saving={save.isPending}
-        onSave={(values) => save.mutate(values)}
-      />
-      <Text size="small">Sessions run under: {describeRunLimits(quota.data.effective)}.</Text>
+    <>
+      <DetailSection title={`${name}: agent limits`} footer={<span className="help-line">The server allows at most: {describeRunLimits(quota.data.caps.effective)}.</span>}>
+        <RunLimitsForm
+          label={`${name}: agent limits`}
+          values={quota.data}
+          above={quota.data.caps.effective}
+          aboveName="the server"
+          onSave={async (values) => {
+            try {
+              await save.mutateAsync(values)
+            } catch (error) {
+              throw new Error(refusalOf(error), { cause: error })
+            }
+          }}
+        />
+      </DetailSection>
+      <p className="help-line">
+        In effect now: {describeRunLimits(quota.data.effective)}. When a limit is hit, the assistant stops and tells the
+        person which limit it reached.
+      </p>
       <LastChanged by={quota.data.updated_by} at={quota.data.updated_at} />
-    </Stack>
+    </>
   )
 }

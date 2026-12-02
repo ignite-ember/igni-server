@@ -356,8 +356,10 @@ class TestTheVertexRowsWrittenBefore:
         org, config = at_t0034
         await asyncio.to_thread(command.upgrade, config, 'head')
 
+        # Re-run t0035 alone: a later revision adds a column, which running twice would collide on.
         await asyncio.to_thread(command.stamp, config, 't0034')
-        await asyncio.to_thread(command.upgrade, config, 'head')
+        await asyncio.to_thread(command.upgrade, config, 't0035')
+        await asyncio.to_thread(command.stamp, config, 'head')
 
         assert await self._corrected(org_db, org) == self._CORRECTED
 

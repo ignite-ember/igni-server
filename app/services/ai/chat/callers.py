@@ -36,14 +36,13 @@ class ChatCallerResolver:
             )
         return await self._person(token=token, org_id=self._org_header(request))
 
-    async def assert_current_member(self, *, request: Request, token: str) -> None:
-        """Refuse anyone who is not a current member of the organisation they name.
+    async def current_member(self, *, request: Request, token: str) -> ChatCaller:
+        """The caller, once they are a current member of the organisation they name.
 
-        The model list is deployment-wide, not per-org filtered, so nothing
-        here is used: the call only asserts current membership, so that the
-        list needs a current member rather than anybody holding a token.
+        The model list is that organisation's — its own connections and the
+        shared ones — so the membership asserted here is also what scopes it.
         """
-        await self._person(token=token, org_id=self._org_header(request))
+        return await self._person(token=token, org_id=self._org_header(request))
 
     async def _person(self, *, token: str, org_id: str | None) -> ChatCaller:
         """A person, asserting current membership of *org_id*; raises `AuthRefused` otherwise."""

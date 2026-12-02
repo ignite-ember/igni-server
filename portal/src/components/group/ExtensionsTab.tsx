@@ -1,122 +1,104 @@
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Stack, Text, ToggleSwitch } from '@primer/react'
-import { Blankslate, DataTable, SkeletonText, Table } from '@primer/react/experimental'
+import { Link } from 'react-router-dom'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
-import type { GroupExtensionList } from '../../types'
-import type { ShowFeedback } from './feedback'
+import type { GroupExtension, GroupExtensionList } from '../../types'
+import { Banner } from '../../ui/Banner'
+import { Card } from '../../ui/Card'
+import { CardGrid } from '../../ui/CardGrid'
+import { Icon } from '../../ui/Icon'
+import { PageEmpty } from '../../ui/PageEmpty'
+import { PageLoading } from '../../ui/PageShell'
+import { Switch } from '../../ui/Switch'
+import { useSavedFlash } from '../../ui/useSavedFlash'
+
+/** One approved extension as a card, with the switch that gives it to this group. */
+function ExtensionCard({ groupId, extension }: { groupId: string; extension: GroupExtension }) {
+  const queryClient = useQueryClient()
+  const [saved, flash] = useSavedFlash()
+  const [error, setError] = useState<string | null>(null)
+  const setEnabled = useMutation({
+    mutationFn: (enabled: boolean) => client.put(`/portal/groups/${groupId}/extensions/${extension.extension_id}`, { enabled }),
+    onSuccess: () => {
+      setError(null)
+      queryClient.invalidateQueries({ queryKey: ['group-extensions', groupId] })
+      flash()
+    },
+    onError: (err: unknown) => setError(refusalOf(err, 'That did not change. Try again.')),
+  })
+  return (
+    <Card
+      name={extension.name}
+      tile={<Icon name="puzzle" />}
+      description={extension.description || undefined}
+      problem={error}
+      actions={
+        <Switch
+          label={extension.name}
+          checked={extension.enabled}
+          disabled={setEnabled.isPending}
+          saved={saved}
+          onChange={(next) => setEnabled.mutate(next)}
+        />
+      }
+      meta={[
+        extension.enabled ? 'On for this group' : 'Off for this group',
+        <a key="url" className="text-link" href={extension.service_url} target="_blank" rel="noopener noreferrer">
+          {extension.service_url}
+        </a>,
+      ]}
+    />
+  )
+}
 
 /**
- * Which approved extensions this group's people get.
- *
- * A super admin approving a service is trust; whether a group uses its
- * extension is the org admin's, and it is off until they switch it on.
- * The Default group can have extensions too: it is read-only as the copy
- * of what igni ships, but this is not part of that copy, and most people
- * are in it.
+ * Which approved extensions this group's people get. The server and the
+ * organisation approving a service is trust; whether a group uses its extension is the
+ * organisation admin's, and it is off until they switch it on. The Default
+ * group can have extensions too: they are not part of what igni ships.
  */
-export function ExtensionsTab({
-  groupId,
-  isAdmin,
-  active,
-  onFeedback,
-}: {
-  groupId: string
-  isAdmin: boolean
-  active: boolean
-  onFeedback: ShowFeedback
-}) {
-  const queryClient = useQueryClient()
-
+export function ExtensionsTab({ groupId, isAdmin }: { groupId: string; isAdmin: boolean }) {
   const extensionsQuery = useQuery({
     queryKey: ['group-extensions', groupId],
     queryFn: () => client.get<GroupExtensionList>(`/portal/groups/${groupId}/extensions`).then((r) => r.data),
-    enabled: active && isAdmin,
+    enabled: isAdmin,
   })
-
-  const setEnabled = useMutation({
-    mutationFn: ({ extensionId, enabled }: { extensionId: string; enabled: boolean }) =>
-      client.put(`/portal/groups/${groupId}/extensions/${extensionId}`, { enabled }),
-    onSuccess: (_data, { enabled }) => {
-      queryClient.invalidateQueries({ queryKey: ['group-extensions', groupId] })
-      onFeedback('success', enabled ? 'Extension switched on for this group' : 'Extension switched off for this group')
-    },
-    onError: (err: unknown) => onFeedback('critical', refusalOf(err, 'Failed to change the extension')),
-  })
-
-  if (!active) return null
 
   if (!isAdmin) {
-    return <Text size="medium">Only an organisation admin decides which extensions a group gets.</Text>
+    return <PageEmpty icon="puzzle" title="Admins choose a group’s extensions" hint="Only an organisation admin decides which extensions a group gets." />
   }
-
-  if (extensionsQuery.isLoading) {
-    return <SkeletonText size="bodyMedium" maxWidth={300} />
-  }
+  if (extensionsQuery.isError) return <Banner title="Could not load the extensions">Try refreshing the page.</Banner>
+  if (extensionsQuery.isPending) return <PageLoading />
 
   const extensions = extensionsQuery.data?.extensions ?? []
-
   if (extensions.length === 0) {
     return (
-      <Blankslate>
-        <Blankslate.Heading>No extensions to give</Blankslate.Heading>
-        <Blankslate.Description>
-          An extension appears here once a super admin approves the service that ships it.
-        </Blankslate.Description>
-      </Blankslate>
+      <PageEmpty
+        icon="puzzle"
+        title="No extensions to give"
+        hint="An extension appears here once your organisation approves it under Allowed extensions."
+        action={
+          <Link className="text-link" to="/extensions">
+            Open Allowed extensions
+          </Link>
+        }
+      />
     )
   }
 
   return (
-    <Stack gap="normal">
-      <Text size="medium">
-        An approved extension reaches nobody until you switch it on for a group. People in this group get the ones
+    <>
+      <CardGrid label="Extensions">
+        {extensions.map((extension) => (
+          <ExtensionCard key={extension.extension_id} groupId={groupId} extension={extension} />
+        ))}
+      </CardGrid>
+      <p className="help-line">
+        Only extensions your organisation approved are listed. An approved extension reaches nobody until you switch it on for a group. People in this group get the ones
         switched on here.
-      </Text>
-      <Table.Container>
-        <DataTable
-          aria-label="Extensions"
-          data={extensions.map((extension) => ({ id: extension.extension_id, ...extension }))}
-          columns={[
-            {
-              header: 'Extension',
-              field: 'name',
-              rowHeader: true,
-              renderCell: (row) => (
-                <Stack gap="none">
-                  <Text weight="semibold" id={`group-extension-${row.extension_id}`}>
-                    {row.name}
-                  </Text>
-                  {row.description && <Text size="small">{row.description}</Text>}
-                </Stack>
-              ),
-            },
-            {
-              header: 'Service',
-              field: 'service_url',
-              renderCell: (row) => (
-                <a href={row.service_url} target="_blank" rel="noopener noreferrer">
-                  {row.service_url}
-                </a>
-              ),
-            },
-            {
-              header: 'This group',
-              field: 'enabled',
-              renderCell: (row) => (
-                <ToggleSwitch
-                  size="small"
-                  aria-labelledby={`group-extension-${row.extension_id}`}
-                  checked={row.enabled}
-                  loading={setEnabled.isPending && setEnabled.variables?.extensionId === row.extension_id}
-                  onClick={() => setEnabled.mutate({ extensionId: row.extension_id, enabled: !row.enabled })}
-                />
-              ),
-            },
-          ]}
-        />
-      </Table.Container>
-    </Stack>
+      </p>
+    </>
   )
 }

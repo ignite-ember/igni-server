@@ -40,6 +40,16 @@ class ClientDecisionAudit(BaseModel):
     thumbprint: str
 
 
+class OrganisationExtensionDecisionAudit(BaseModel):
+    """An organisation approving or revoking an extension for itself."""
+
+    org_id: str
+    organisation: str
+    client: str
+    extension: str | None
+    decision: str
+
+
 class HeldUpdateDecisionAudit(BaseModel):
     client: str
     decision: str

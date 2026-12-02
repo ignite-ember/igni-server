@@ -16,8 +16,11 @@ import tarfile
 import uuid
 
 import jwt
+from sqlalchemy import select
 
+from app.db.sql.models.organization import Organization
 from app.db.sql.models.registered_client import APPROVED, RegisteredClient
+from app.db.sql.organisation_extension_approvals import OrganisationExtensionApprovalDB
 from app.db.sql.registered_clients import RegisteredClientDB
 from app.services.auth.jwt_service import JWTService
 from app.services.identity.assertions import ASSERTION_TYPE
@@ -43,6 +46,13 @@ class RegisteredService:
         self.public = self.pair.public_jwk(kid='service-key-1')
         self.client_id = ''
 
+    @classmethod
+    def of_client_id(cls, client_id: str) -> RegisteredService:
+        """A stand-in naming an existing registration, for calls that need only its id."""
+        service = cls()
+        service.client_id = client_id
+        return service
+
     def registration(self, **overrides: object) -> dict[str, object]:
         body: dict[str, object] = {
             'client_name': self.name,
@@ -54,8 +64,8 @@ class RegisteredService:
         body.update(overrides)
         return body
 
-    async def approve(self, *, state: str = APPROVED) -> str:
-        """Registered and decided, without the portal round trip.
+    async def approve(self, *, state: str = APPROVED, in_orgs: tuple[str, ...] = ()) -> str:
+        """Registered and decided, without the portal round trip; approved too by each organisation in `in_orgs`.
 
         Through the app's own store rather than the `db` fixture, so it
         can be called from a test body: the two run on different loops.
@@ -74,7 +84,19 @@ class RegisteredService:
                 state=state,
             )
         )
+        await self.approve_in(*in_orgs)
         return self.client_id
+
+    async def approve_everywhere(self) -> None:
+        """Approved by every organisation that exists now, as migration 0036 leaves an upgraded deployment."""
+        async with RegisteredClientDB().session_scope() as session:
+            org_ids = [str(org_id) for org_id in (await session.execute(select(Organization.id))).scalars().all()]
+        await self.approve_in(*org_ids)
+
+    async def approve_in(self, *org_ids: str) -> None:
+        """Each organisation's admin approves it, without the portal round trip."""
+        for org_id in org_ids:
+            await OrganisationExtensionApprovalDB().approve(org_id, self.client_id, by_user_id=None)
 
     def assertion(
         self,

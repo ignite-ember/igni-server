@@ -159,6 +159,8 @@ class TestNoLabelCarriesPersonalDataOrUnboundedValues:
         'purpose',
         'reason',
         'route',
+        # A connection's scope: `shared` or `organization`, two values ever.
+        'scope',
         'status',
         'version',
     }
@@ -202,6 +204,7 @@ class TestNoLabelCarriesPersonalDataOrUnboundedValues:
             'so it is probably labelling by raw path'
         )
         assert 'unmatched' in source, 'unmatched requests are not collapsed, so a scanner defines our series'
+
 
 class TestTheMetricsEndpointIsNotOpen:
     """The exposition lists every route template in the product and the

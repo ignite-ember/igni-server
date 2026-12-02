@@ -33,7 +33,7 @@ async def two_orgs(db):
     gus = await create_user(db, email='gus@globex.com', full_name='Gus Globex')
     globex = await create_org(db, owner_user_id=str(gus.user_id), slug='globex', display_name='Globex')
     service = RegisteredService()
-    await service.approve()
+    await service.approve(in_orgs=(str(acme.id), str(globex.id)))
     return {
         'acme': str(acme.id),
         'globex': str(globex.id),

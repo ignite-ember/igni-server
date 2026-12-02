@@ -22,5 +22,9 @@
   "GET /v1/portal/deployment/notices": {
     "status": 200,
     "body": "{\"notices\": []}"
+  },
+  "GET /v1/portal/orgs/demo-org-001/extensions": {
+    "status": 200,
+    "body": "{\"org_id\": \"demo-org-001\", \"awaiting\": 0, \"extensions\": []}"
   }
 }

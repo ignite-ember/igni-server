@@ -193,6 +193,11 @@
         },
         {
           "level": 2,
+          "id": "shared-connections-and-an-organisation-s-own",
+          "title": "Shared connections, and an organisation's own"
+        },
+        {
+          "level": 2,
           "id": "describing-a-node",
           "title": "Describing a node"
         },
@@ -264,6 +269,11 @@
         },
         {
           "level": 2,
+          "id": "your-organisation-s-own-models",
+          "title": "Your organisation's own models"
+        },
+        {
+          "level": 2,
           "id": "what-an-ordinary-member-can-see",
           "title": "What an ordinary member can see"
         },
@@ -301,6 +311,11 @@
           "level": 3,
           "id": "replacing-an-agent-that-igni-ships",
           "title": "Replacing an agent that igni ships"
+        },
+        {
+          "level": 3,
+          "id": "which-extensions-your-organisation-allows",
+          "title": "Which extensions your organisation allows"
         },
         {
           "level": 3,

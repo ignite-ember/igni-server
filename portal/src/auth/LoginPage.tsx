@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Banner, Heading, Link, Stack, Text } from '@primer/react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { IgniLogo } from '../components/IgniLogo'
+import { AuthShell } from '../ui/AuthShell'
+import { Banner } from '../ui/Banner'
+import { Button } from '../ui/Button'
 import { useAuth } from './useAuth'
 import { safeReturnTo } from './returnTo'
 import { choosePasswordPath } from './passwordChange'
@@ -15,7 +16,6 @@ import { useSignInCodeExchange } from './useSignInCodeExchange'
 import { PasswordSignInForm } from './PasswordSignInForm'
 import { SignInCodeRequestForm } from './SignInCodeRequestForm'
 import { SignInCodeVerifyForm } from './SignInCodeVerifyForm'
-import './LoginPage.css'
 
 /**
  * Which form the card shows. One value rather than a method and a step,
@@ -92,87 +92,56 @@ export function LoginPage() {
   }
 
   return (
-    <Stack as="main" align="center" justify="center" className="login-page">
-      <IgniLogo size={48} />
-
-      <Heading as="h1" className="login-heading">
-        {view === 'verify-code' ? 'Enter verification code' : 'Sign in to igni'}
-      </Heading>
-
-      <Stack className="login-card" gap="normal" padding="normal">
-        {error && <Banner variant="critical" title={error} onDismiss={clearErrors} />}
-
-        {view === 'verify-code' && (
-          <SignInCodeVerifyForm
-            email={email}
-            resending={sendCode.isPending}
-            onSignedIn={signedIn}
-            onRefused={setFormError}
-          />
-        )}
-
-        {view === 'password' && (
-          <Stack gap="normal">
-            <PasswordSignInForm
-              email={email}
-              onEmailChange={setEmail}
-              onSignedIn={signedIn}
-              onRefused={setFormError}
-            />
-            <SwitchMethod label="Sign in with email code instead" onClick={() => show('request-code')} />
-            <OtherWaysIn methods={methods} returnTo={returnTo} />
-          </Stack>
-        )}
-
-        {view === 'request-code' && (
-          <Stack gap="normal">
-            <SignInCodeRequestForm
-              email={email}
-              onEmailChange={setEmail}
-              onRequest={() => sendCode.mutate()}
-              sending={sendCode.isPending}
-            />
-            <SwitchMethod label="Sign in with password instead" onClick={() => show('password')} />
-            <OtherWaysIn methods={methods} returnTo={returnTo} />
-          </Stack>
-        )}
-      </Stack>
-
-      <Stack className="login-footer" align="center" padding="normal">
-        {view === 'verify-code' ? (
-          <Text as="p" size="medium">
+    <AuthShell
+      testId="login"
+      title={view === 'verify-code' ? 'Enter verification code' : 'Sign in to igni'}
+      subtitle={view === 'verify-code' ? `We sent a 6-digit code to ${email}.` : undefined}
+      footer={
+        view === 'verify-code' ? (
+          <>
             Didn&apos;t receive a code?{' '}
-            <Link as="button" onClick={() => sendCode.mutate()} muted={sendCode.isPending}>
+            <button type="button" className="link-button" onClick={() => sendCode.mutate()} disabled={sendCode.isPending}>
               Resend
-            </Link>
+            </button>
             {' · '}
-            <Link as="button" onClick={() => show('request-code')}>
+            <button type="button" className="link-button" onClick={() => show('request-code')}>
               Use a different email
-            </Link>
-          </Text>
+            </button>
+          </>
         ) : (
-          <Text as="p" size="medium">
-            New to igni?{' '}
-            <Link href="/signup" inline>
-              Create an account
-            </Link>
-            {' · '}
-            <Link href="/reset-password" inline>
-              Forgot password?
-            </Link>
-          </Text>
-        )}
-      </Stack>
-    </Stack>
-  )
-}
+          <>
+            New to igni? <Link to="/signup">Create an account</Link>
+          </>
+        )
+      }
+    >
+      {error && <Banner title={error} onDismiss={clearErrors} />}
 
-function SwitchMethod({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <Text as="p" size="small" className="login-hint" style={{ textAlign: 'center' }}>
-      <Link as="button" onClick={onClick}>
-        {label}
-      </Link>
-    </Text>
+      {view === 'verify-code' && (
+        <SignInCodeVerifyForm email={email} resending={sendCode.isPending} onSignedIn={signedIn} onRefused={setFormError} />
+      )}
+
+      {view === 'password' && (
+        <>
+          <PasswordSignInForm email={email} onEmailChange={setEmail} onSignedIn={signedIn} onRefused={setFormError} />
+          <div className="auth-divider">or</div>
+          <Button block onClick={() => show('request-code')}>
+            Email me a sign-in code
+          </Button>
+          <OtherWaysIn methods={methods} returnTo={returnTo} />
+        </>
+      )}
+
+      {view === 'request-code' && (
+        <>
+          <SignInCodeRequestForm email={email} onEmailChange={setEmail} onRequest={() => sendCode.mutate()} sending={sendCode.isPending} />
+          <div className="auth-divider">or</div>
+          <Button block onClick={() => show('password')}>
+            Sign in with password instead
+          </Button>
+          <OtherWaysIn methods={methods} returnTo={returnTo} />
+        </>
+      )}
+    </AuthShell>
   )
 }

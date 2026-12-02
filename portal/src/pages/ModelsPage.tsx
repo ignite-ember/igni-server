@@ -1,0 +1,58 @@
+/**
+ * Models: whether the team's AI works, and the connections it goes to — the
+ * organisation's own and the shared ones. An organisation admin adds, tests,
+ * edits and removes its own here; shared ones are read-only, and managed by a
+ * super admin under Server › Models & limits.
+ */
+
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+
+import client from '../api/client'
+import { useAuthMethods } from '../components/inference/auth'
+import { INFERENCE_STATUS_KEY } from '../components/inference/fleet'
+import { ModelStatusCard } from '../components/inference/ModelStatusCard'
+import { NodeDialog } from '../components/inference/NodeDialog'
+import { isOrgAdmin, serverHasOrgConnections } from '../components/inference/scope'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { useMe } from '../hooks/useMe'
+import type { InferenceStatus } from '../types'
+import { Button } from '../ui/Button'
+import { Icon } from '../ui/Icon'
+import { PageShell } from '../ui/PageShell'
+
+export function ModelsPage() {
+  useDocumentTitle('Models')
+  const me = useMe()
+  const admin = isOrgAdmin(me.data)
+  const table = useAuthMethods({ enabled: admin })
+  const status = useQuery({
+    queryKey: INFERENCE_STATUS_KEY,
+    queryFn: () => client.get<InferenceStatus>('/portal/inference').then((r) => r.data),
+    refetchInterval: 30_000,
+    enabled: admin,
+  })
+  const scoped = admin && serverHasOrgConnections(status.data, table.data)
+  const [adding, setAdding] = useState(false)
+
+  return (
+    <PageShell
+      title="Models"
+      subtitle={
+        scoped
+          ? 'Whether the AI your team uses is answering, and where its requests go: your organisation’s own connections first, then the shared ones.'
+          : 'Whether the AI your team uses is answering right now.'
+      }
+      actions={
+        scoped && (
+          <Button variant="primary" icon={<Icon name="plus" />} onClick={() => setAdding(true)}>
+            Add connection
+          </Button>
+        )
+      }
+    >
+      <ModelStatusCard canManage={me.data?.is_super_admin === true} me={me.data} scoped={scoped} />
+      {adding && <NodeDialog forOrganisation onClose={() => setAdding(false)} />}
+    </PageShell>
+  )
+}

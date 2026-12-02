@@ -1,82 +1,94 @@
-import { useNavigate } from 'react-router-dom'
-import { Button, Heading, Label, PageHeader, Stack, Text } from '@primer/react'
-import { CheckIcon, RocketIcon, TerminalIcon } from '@primer/octicons-react'
-import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import './WelcomePage.css'
+/**
+ * Welcome: what a new person does next. An admin gets the setup
+ * checklist; everybody gets the desktop app, and developers the CLI.
+ */
 
-function CommandBlock({ children }: { children: string }) {
-  return (
-    <pre className="welcome-cmd">
-      <span className="welcome-cmd-prompt">$</span>
-      <code>{children}</code>
-    </pre>
-  )
-}
+import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
+
+import client from '../api/client'
+import { useOrg } from '../auth/useOrg'
+import { SetupChecklist } from '../components/home/SetupChecklist'
+import { setupSteps } from '../components/home/setupSteps'
+import { DOWNLOAD_URL } from '../components/layout/sidebarResources'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { useGroups } from '../hooks/useGroups'
+import type { TeamMemberList, UserMe } from '../types'
+import { Button } from '../ui/Button'
+import { CodeBlock } from '../ui/CodeBlock'
+import { Card } from '../ui/Card'
+import { CardGrid } from '../ui/CardGrid'
+import { DetailSection } from '../ui/DetailSection'
+import { Icon } from '../ui/Icon'
+import { PageShell } from '../ui/PageShell'
 
 export function WelcomePage() {
   useDocumentTitle('Welcome')
   const navigate = useNavigate()
+  const { activeOrg } = useOrg()
+  const me = useQuery({ queryKey: ['me'], queryFn: () => client.get<UserMe>('/portal/me').then((r) => r.data) })
+  const isAdmin = activeOrg?.role === 'admin'
+  const team = useQuery({
+    queryKey: ['team-members'],
+    queryFn: () => client.get<TeamMemberList>('/portal/team').then((r) => r.data),
+    enabled: isAdmin,
+  })
+  const groups = useGroups(0)
+  const orgName = activeOrg?.display_name ?? me.data?.org_display_name ?? 'Your organisation'
 
   return (
-    <Stack gap="spacious" className="welcome-page">
-      <PageHeader>
-        <PageHeader.TitleArea>
-          <PageHeader.LeadingVisual>
-            <RocketIcon size={24} />
-          </PageHeader.LeadingVisual>
-          <PageHeader.Title as="h1">Welcome to igni</PageHeader.Title>
-        </PageHeader.TitleArea>
-        <PageHeader.Description>
-          <Text size="medium" className="welcome-subtitle">
-            Install the CLI and you're ready to go.
-          </Text>
-        </PageHeader.Description>
-      </PageHeader>
+    <PageShell title="Welcome to igni" subtitle={`${orgName} is ready. Here's how to get started.`} testId="welcome">
+      {isAdmin && (
+        <SetupChecklist
+          title={`Set up ${orgName}`}
+          items={setupSteps({
+              modelWorking: null,
+              customGroups: groups.data ? groups.data.groups.filter((g) => !g.is_default).length : null,
+              othersInTeam: team.data ? Math.max(0, team.data.members.length - 1) : null,
+            })}
+        />
+      )}
 
-      <Stack gap="normal" className="welcome-step">
-        <Heading as="h2" variant="medium">
-          <TerminalIcon /> Install the CLI
-        </Heading>
-        <Text className="welcome-step-desc">
-          The igni CLI runs locally and connects to your account. Pick whichever installer fits your machine — both produce the same <code>igni</code> command.
-        </Text>
-        <Stack gap="condensed">
-          <Label variant="secondary">macOS / Linux (Homebrew)</Label>
-          <CommandBlock>brew install ignite-ember/tap/ignite-ember</CommandBlock>
-          <Label variant="secondary">Cross-platform (Python ≥ 3.12)</Label>
-          <CommandBlock>pip install ignite-ember</CommandBlock>
-        </Stack>
-        <Stack gap="condensed">
-          {/* `/login` is a slash command *inside* the session, not a
-              shell argument. This block said `ignite-ember /login`,
-              which exits with "Got unexpected extra argument (/login)"
-              — the first instruction a new account is given, and it
-              fails. Two lines, because it is two steps. */}
-          <Label variant="secondary">Then start it and authenticate this machine</Label>
-          <CommandBlock>igni</CommandBlock>
-          <Text size="small" className="welcome-muted">
-            Then type <code>/login</code> at the prompt. A browser tab will open — confirm and
-            you&rsquo;re paired.
-          </Text>
-        </Stack>
-      </Stack>
+      <DetailSection title="Use igni">
+        <CardGrid label="Use igni">
+          <Card
+            name="Desktop app"
+            tile={<Icon name="monitor" />}
+            description="Where you chat with igni and its agents work. Sign in with this account."
+            meta={['macOS, Windows and Linux']}
+            actions={
+              <a className="button button--icon button--sm" href={DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" aria-label="Install the app" title="Install the app">
+                <Icon name="external" />
+              </a>
+            }
+          />
+        </CardGrid>
 
-      <Stack
-        direction="horizontal"
-        gap="condensed"
-        align="center"
-        className="welcome-footer"
-        wrap="wrap"
-      >
-        <Stack direction="horizontal" gap="condensed" align="center" className="welcome-muted">
-          <CheckIcon size={16} />
-          <Text size="small">Your account and a personal organisation are ready.</Text>
-        </Stack>
-        <Button onClick={() => navigate('/dashboard')} variant="primary">
+        <details className="disclosure">
+          <summary>For developers: the command line</summary>
+          <div className="form-stack" style={{ gap: 'var(--space-4)' }}>
+            <p className="small muted" style={{ margin: 0 }}>
+              The command-line package is called ignite-ember; it installs the <code>igni</code> command.
+            </p>
+            <span className="tiny faint">macOS / Linux (Homebrew)</span>
+            <CodeBlock code="brew install ignite-ember/tap/ignite-ember" />
+            <span className="tiny faint">Any platform (Python 3.12 or later)</span>
+            <CodeBlock code="pip install ignite-ember" />
+            {/* `/login` is a slash command inside the session, not a shell argument: two steps. */}
+            <span className="tiny faint">Then start it</span>
+            <CodeBlock code="igni" />
+            <p className="small muted" style={{ margin: 0 }}>
+              Then type <code>/login</code> at the prompt. A browser tab opens; confirm and this computer is paired.
+            </p>
+          </div>
+        </details>
+      </DetailSection>
+
+      <div className="form-actions" style={{ justifyContent: 'flex-start' }}>
+        <Button variant="primary" onClick={() => navigate('/dashboard')}>
           Continue to dashboard
         </Button>
-      </Stack>
-    </Stack>
+      </div>
+    </PageShell>
   )
 }
-

@@ -31,7 +31,7 @@ The one deployment-wide role is on the account itself: `users.is_super_admin`. S
 
 Super admins add domains to an organisation at any time; a domain somebody's address is on cannot be removed. Apps — a PR reviewer and the like — are a different kind of identity, not accounts.
 
-**Services are approved here too.** The documents service (Artifacts), CodeIndex and any later service are deployed with this server's URL and their own, and register themselves on first start. Each appears under **Services** in the portal as pending, with the thumbprint of its key — compare it with the one the service logged — and the extension it would put on people's machines: its pages, commands, settings, permissions, what it changes in igni's prompts, the agents of igni's it stands in for, and its plugin's own agents and skills. Two extensions that want the same thing — a prompt section, a command, an agent — collide, and the one higher in the priority order you keep on the **Services** page has it, on every machine; the page lists each collision with who has it and who loses it, and nothing is held back. To change who has something, reorder the priority. Approving it is the one decision a super admin makes for a service: from then on it can get tokens for each organisation, read people from the directory, and send notifications, and its extension is offered to every signed-in machine. Revoking it stops all of that at once.
+**Services are approved here too.** The documents service (Artifacts), CodeIndex and any later service are deployed with this server's URL and their own, and register themselves on first start. Each appears under **Services** in the portal as pending, with the thumbprint of its key — compare it with the one the service logged — and the extension it would put on people's machines: its pages, commands, settings, permissions, what it changes in igni's prompts, the agents of igni's it stands in for, and its plugin's own agents and skills. Two extensions that want the same thing — a prompt section, a command, an agent — collide, and the one higher in the priority order you keep on the **Services** page has it, on every machine; the page lists each collision with who has it and who loses it, and nothing is held back. To change who has something, reorder the priority. Approving it makes the service **available** on this server — the super admin's decision, with the thumbprint check, held updates and revocation for the whole server. Each organisation's admin then approves it for their organisation (see *Which extensions your organisation allows* below); only there can it get tokens, read people from the directory and send notifications, and only there is its extension offered. The **Services** page shows how many organisations approved each one. Revoking it on the server stops all of that everywhere at once.
 
 **An approved service's update that asks for more waits for you.** Approval covers the version you read. When an approved service uploads a version that asks for more — a host it may reach, a path or wider access to people's projects, a secret, a tool or a riskier one, a host capability, a hook, a prompt override or section, a command, a page, an agent or a skill — igni holds it, and machines keep receiving the version you approved. The service gets an **Update asks for more** badge on the **Services** page, and its own page shows the held version with everything it adds listed, and **Approve** and **Reject**. Approving makes it the version every machine receives; rejecting discards it, and the service stays on the approved version until it uploads another. A newer upload replaces a held one. A version that asks for the same or less goes live without asking. The same decisions are in the API, with a super admin's token, and each is recorded in the audit trail with what was added:
 
@@ -44,6 +44,16 @@ curl -X POST https://igni.example.com/v1/portal/clients/$CLIENT_ID/held-update/r
 **A service's own settings are on its own site, not here.** Each service serves its screens on its own hostname, and its name on the Services page links there; a super admin signs in to it through igni, choosing an organisation as for any other sign-in. Artifacts' document graph for each organisation is set there, under **Settings** — the Organisations page only links to it.
 
 The portal selects the active organisation with an `X-Org-Id` header (a CLI token's baked-in `org` claim wins over it). The caller must be an active member of whatever is requested, or the request is 403, and `require_admin` then tests the role **in that organisation**. Slugs are 3–32 characters, lowercase alphanumeric and hyphens, no hyphen at either end; omit one and it is derived from the display name, falling back to `org-<12 hex>` for a name that yields nothing valid.
+
+## Your organisation's own models
+
+**Models** in the portal lists the connections your organisation's requests can go to: the **shared** ones the super admin set up for every organisation, and your organisation's **own**. An organisation admin adds its own with **Add connection** — a GPU server or a cloud model service, with your organisation's own key or credential — and tests, edits and removes them there. Shared ones are shown read-only. Nobody outside your organisation sees your connections or uses them, and you never see another organisation's.
+
+When one of your own connections serves the model a request asks for, it is used first; the shared ones take over only when none of yours can — every one is busy, drained, or has just failed. A group's model can be any model your own connections or the shared ones serve, and igni's model list shows the same.
+
+Your own connections sign in with credentials you give. A method that would sign as the server itself (its managed identity, a role or service account it can assume) is offered only for shared connections, and an address on the server itself or its cloud metadata service is refused. The details are in [Inference backends](/docs/server/inference-backends).
+
+A super admin manages shared connections under **Server › Models & limits**, sees every organisation's there with its owner, and can change or remove any of them.
 
 ## What an ordinary member can see
 
@@ -168,9 +178,20 @@ One rule the loader enforces regardless of what your markdown says: an agent onl
 
 Listing groups is open to any org member; everything else — create, inspect, edit, entries, membership — is admin-only.
 
+### Which extensions your organisation allows
+
+A service the super admin approved is available to every organisation, and acts in none until its admin approves it. The organisation's **Extensions** page lists every available extension with **Approve** and **Revoke** for this organisation; a super admin can decide for any organisation. Approving lets the service get tokens for your organisation, read your member directory, notify your people and sign them in to its own pages, and lets your groups and apps switch its extension on. Revoking stops all of that at once — tokens it already holds for your organisation are refused on their next use — while what it already holds of your organisation's data still receives erasure requests. Each decision is in your audit trail.
+
+A new organisation starts with nothing approved, and the portal asks its admin to look. On an upgrade, every service already approved on the server stays approved for every organisation that existed then.
+
+```bash
+curl -X POST https://igni.example.com/v1/portal/orgs/$ORG_ID/extensions/$CLIENT_ID/approve \
+  -H "Authorization: Bearer $ADMIN_TOKEN"
+```
+
 ### Which extensions a group gets
 
-An extension — CodeIndex, Artifacts, anything a service ships — reaches a machine only from its service, after a super admin approves that service. Approval is trust; it gives the extension to nobody. **An org admin switches each approved extension on per group**, on the group's **Extensions** tab, and it is off until they do. People in the group get the ones switched on there, and only those: igni server neither lists nor serves another extension to them, and their igni installs and offers nothing else.
+An extension — CodeIndex, Artifacts, anything a service ships — reaches a machine only from its service, after a super admin approves that service and your organisation approves it. Approval is trust; it gives the extension to nobody. **An org admin switches each approved extension on per group**, on the group's **Extensions** tab, and it is off until they do. People in the group get the ones switched on there, and only those: igni server neither lists nor serves another extension to them, and their igni installs and offers nothing else.
 
 The Default group can have extensions too — it is read-only as the copy of what igni ships, but this is not part of that copy, and most people are in it. Switching an extension off removes it from the group's machines at their next sync.
 

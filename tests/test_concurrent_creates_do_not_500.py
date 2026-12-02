@@ -141,14 +141,14 @@ class TestInferenceNodeId:
 
         nodes = InferenceNodeDB()
         backend = InferenceBackend(id='dup-node', base_url='http://127.0.0.1:9', models=['m'])
-        await nodes.create(backend, org_id=str(org.id), created_by_user_id='node-owner')
+        await nodes.create(backend, org_id=str(org.id), owner_org_id=None, created_by_user_id='node-owner')
 
         # A domain error, not an HTTPException. The status code is the
         # router's to choose — see app/services/ai/pinned_nodes.py, which
         # turns it into a NodeIdTaken the portal router maps to 409 — and a caller
         # that is not an HTTP request can now catch this by name.
         with pytest.raises(NodeIdAlreadyRegistered) as caught:
-            await nodes.create(backend, org_id=str(org.id), created_by_user_id='node-owner')
+            await nodes.create(backend, org_id=str(org.id), owner_org_id=None, created_by_user_id='node-owner')
 
         assert caught.value.node_id == 'dup-node'
 
@@ -166,6 +166,7 @@ class TestInferenceNodeId:
             await InferenceNodeDB().create(
                 InferenceBackend(id='orphan-node', base_url='http://127.0.0.1:9', models=['m']),
                 org_id=None,
+                owner_org_id=None,
                 created_by_user_id='nobody-has-this-id',
             )
 
@@ -187,6 +188,10 @@ class TestNoCreateFlushesWithoutAHandler:
         # a freshly generated primary key.
         exempt = {
             'chat_usage.py',
+            # An interval is inserted only after a lookup of the same key,
+            # under a per-client advisory lock held by the same transaction,
+            # so two copies of one report cannot both insert it.
+            'awake_time.py',
             # A personal API key's row is keyed by `secrets.token_hex(16)`,
             # made a moment before, and has no other unique constraint: two
             # inserts cannot collide (docs/service-identity.md §22).

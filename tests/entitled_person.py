@@ -1,8 +1,9 @@
 """Somebody who gets extensions: in an organisation, in a group that has them on.
 
-A newly approved extension reaches nobody until an org admin switches it
-on for a group (`docs/service-identity.md` §8.3), so a test that wants a
-machine to receive one says which. Idempotent: a test may ask for the same
+A newly approved extension reaches nobody until the organisation approves
+it (§8.4) and an org admin switches it on for a group (§8.3), so a test
+that wants a machine to receive one says which; the organisation approves
+every service shipping it. Idempotent: a test may ask for the same
 person's headers more than once.
 """
 
@@ -17,7 +18,9 @@ from app.db.sql.groups import GroupsDB
 from app.db.sql.models.org_group import OrgGroup
 from app.db.sql.models.org_group_member import OrgGroupMember
 from app.db.sql.models.organization import Organization
+from app.db.sql.models.service_extension import ServiceExtension
 from app.db.sql.models.user import User
+from app.db.sql.organisation_extension_approvals import OrganisationExtensionApprovalDB
 from tests.conftest import add_member, auth_header, create_org, create_user, make_token, put_in_org
 
 ORG_SLUG = 'entitled'
@@ -63,4 +66,9 @@ class EntitledPerson:
             await put_in_org(org_id, OrgGroupMember(group_id=group_id, user_id=user_id))
         for extension_id in extension_ids:
             await GroupExtensionsDB().enable(org_id, group_id, extension_id, by_user_id=None)
+            shipping = await self._db.execute(
+                select(ServiceExtension.client_id).where(ServiceExtension.extension_id == extension_id)
+            )
+            for client_id in set(shipping.scalars().all()):
+                await OrganisationExtensionApprovalDB().approve(org_id, str(client_id), by_user_id=None)
         return auth_header(make_token(user_id, org_id=org_id))

@@ -1,7 +1,7 @@
 """A super admin's review of registered clients: what is waiting, and the decision on it.
 
-Approving lets a client obtain tokens for any organisation on the
-install. An approved service's newer version that asks for more is held
+Approving makes a client available to every organisation on the install;
+each organisation's admin then approves it for theirs. An approved service's newer version that asks for more is held
 (`app.services.identity.held_updates.HeldUpdates`) and decided here too.
 Each lookup and decision answers with what the portal shows about the
 client afterwards, or raises a typed refusal the router maps to HTTP.
@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from app.db.sql.models.registered_client import RegisteredClient
 from app.db.sql.models.service_extension import ServiceExtension
+from app.db.sql.organisation_extension_approvals import OrganisationExtensionApprovalDB
 from app.db.sql.registered_clients import RegisteredClientDB
 from app.db.sql.service_extensions import ServiceExtensionDB
 from app.services.identity.extension_review import ExtensionReview, ExtensionReviews
@@ -35,6 +36,8 @@ class ReviewedClient:
     client: RegisteredClient
     extension: ServiceExtension | None = None
     held: ServiceExtension | None = None
+    approved_organisations: int = 0
+    """How many organisations approve it for themselves."""
 
 
 @dataclass(frozen=True)
@@ -65,18 +68,26 @@ class ClientReview:
         store: ServiceExtensionDB | None = None,
         held_updates: HeldUpdates | None = None,
         reviews: ExtensionReviews | None = None,
+        approvals: OrganisationExtensionApprovalDB | None = None,
     ) -> None:
         self._clients = clients or RegisteredClientDB()
         self._registry = registry or ClientRegistry(store=self._clients)
         self._store = store or ServiceExtensionDB()
         self._held_updates = held_updates or HeldUpdates(store=self._store, clients=self._clients)
         self._reviews = reviews or ExtensionReviews(store=self._store)
+        self._approvals = approvals or OrganisationExtensionApprovalDB()
 
     async def all(self) -> list[ReviewedClient]:
         extensions = await self._store.all_described()
         held = await self._store.all_held()
+        counts = {count.client_id: count.organisations for count in await self._approvals.counts()}
         return [
-            ReviewedClient(client=client, extension=extensions.get(client.client_id), held=held.get(client.client_id))
+            ReviewedClient(
+                client=client,
+                extension=extensions.get(client.client_id),
+                held=held.get(client.client_id),
+                approved_organisations=counts.get(client.client_id, 0),
+            )
             for client in await self._registry.all()
         ]
 
@@ -136,6 +147,7 @@ class ClientReview:
             client=client,
             extension=await self._store.of(client.client_id),
             held=await self._store.held_of(client.client_id),
+            approved_organisations=len(await self._approvals.approving_org_ids(client.client_id)),
         )
 
 

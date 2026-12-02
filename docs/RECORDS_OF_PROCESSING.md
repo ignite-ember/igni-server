@@ -19,7 +19,7 @@
 
 igni runs in the customer's own infrastructure and no data reaches the vendor, so the customer is the controller and there is no processor relationship to describe. What a controller cannot write without the vendor is the inventory: what the software stores, why, and for how long. That is what follows.
 
-It covers **233 classified personal-data columns across 43 tables**, plus one table whose personal data lives in a JSON payload, grouped into 8 processing activities.
+It covers **234 classified personal-data columns across 47 tables**, plus one table whose personal data lives in a JSON payload, grouped into 8 processing activities.
 
 ## Documents are processed by a paired service
 
@@ -111,7 +111,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 ### Usage accounting
 
-**Purpose (30(1)(b)).** Attribute token and request counts to a person so an operator can see what the deployment is spending and on whose behalf. This is the data behind the dashboard and the per-member figures on the team page.
+**Purpose (30(1)(b)).** Attribute token and request counts to a person so an operator can see what the deployment is spending and on whose behalf. This is the data behind the dashboard and the per-member figures on the team page. Beside it, counts that name nobody: the paid modules' reported number of people against their licence band, and the time each organisation's cloud VMs spent awake per day.
 
 **Legal basis (30(1)(b)).** `__CONTROLLER_TO_COMPLETE__`
 
@@ -123,7 +123,10 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 | Table | Held | Returned on a subject-access request | Withheld | Not personal |
 |---|---|---|---|---|
-| `chat_usage` | 9 | `created_at`, `duration`, `input_tokens`, `model`, `org_id`, `output_tokens`, `stream`, `total_tokens`, `user_id` | — | 8 |
+| `chat_usage` | 9 | `created_at`, `duration`, `input_tokens`, `model`, `org_id`, `output_tokens`, `stream`, `total_tokens`, `user_id` | — | 9 |
+| `licence_seat_reports` | 0 | — | — | 8 |
+| `org_awake_days` | 0 | — | — | 4 |
+| `awake_report_intervals` | 0 | — | — | 4 |
 
 ### Security audit trail
 
@@ -155,7 +158,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 | Table | Held | Returned on a subject-access request | Withheld | Not personal |
 |---|---|---|---|---|
-| `inference_nodes` | 2 | `created_at`, `created_by_user_id` | — | 17 |
+| `inference_nodes` | 2 | `created_at`, `created_by_user_id` | — | 18 |
 
 ### The cloud's producers and their VMs
 
@@ -201,19 +204,20 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 ### Registered services and apps
 
-**Purpose (30(1)(b)).** Decide which services and apps may obtain tokens from this deployment, and record which super admin approved or revoked each one. A registration describes software — its name, where it is reached, its public key — and the one column naming a person is who made the decision. The extension a service ships is held beside its registration and holds no personal data; see *Tables that hold no personal data* below.
+**Purpose (30(1)(b)).** Decide which services and apps may obtain tokens from this deployment, and record which super admin approved or revoked each one, and which organisation admin approved or revoked a service for their organisation. A registration describes software — its name, where it is reached, its public key — and the one column naming a person is who made the decision. The extension a service ships is held beside its registration and holds no personal data; see *Tables that hold no personal data* below.
 
 **Legal basis (30(1)(b)).** `__CONTROLLER_TO_COMPLETE__`
 
-**Categories of data subject (30(1)(c)).** The super admin who approved or revoked a registration, or set the priority order of extensions that decides which of two colliding extensions has a contested part of igni.
+**Categories of data subject (30(1)(c)).** The super admin who approved or revoked a registration, the organisation admin who approved or revoked it for their organisation, or set the priority order of extensions that decides which of two colliding extensions has a contested part of igni.
 
-**Retention (30(1)(f)).** Until the registration is removed. Deleting the account that decided sets the column to NULL rather than removing the registration, and leaves the priority order standing, set by nobody in particular. The address shown with either is read from the account, never copied.
+**Retention (30(1)(f)).** Until the registration is removed, or its organisation deleted. Deleting the account that decided sets the column to NULL rather than removing the registration, and leaves the priority order standing, set by nobody in particular. The address shown with either is read from the account, never copied.
 
 **Categories of personal data (30(1)(c)).**
 
 | Table | Held | Returned on a subject-access request | Withheld | Not personal |
 |---|---|---|---|---|
 | `registered_clients` | 1 | — | `decided_by_user_id` | 11 |
+| `organisation_extension_approvals` | 1 | — | `decided_by_user_id` | 4 |
 | `extension_priority` | 1 | — | `set_by_user_id` | 4 |
 
 ## Tables that hold no personal data

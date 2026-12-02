@@ -110,11 +110,12 @@ export type AuthFields = Pick<PinnedNodeInput, 'auth' | 'auth_settings' | 'api_k
 export const AUTH_METHODS_KEY = ['inference-auth-methods']
 
 /** Every kind and its methods, from the server's own table. */
-export function useAuthMethods() {
+export function useAuthMethods({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<BackendKindInfo[]>({
     queryKey: AUTH_METHODS_KEY,
     queryFn: () => client.get<BackendKindInfo[]>('/portal/inference/auth-methods').then((r) => r.data),
     staleTime: Infinity,
+    enabled,
   })
 }
 

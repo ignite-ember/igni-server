@@ -242,6 +242,7 @@ class TestALeaseCarriesWhatSigningNeeds:
             'auth_settings': {'tenant_id': 't', 'client_id': 'c'},
             'credential': 'shh',
             'model_ids': {'m': 'deployment'},
+            'owner_org_id': None,
         }
         assert (
             lease.signer

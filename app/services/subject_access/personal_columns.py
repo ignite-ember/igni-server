@@ -141,6 +141,10 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
             'Which super admin approved or revoked a service registered with this '
             'deployment. The same decision is in your own audit activity above.'
         ),
+        'organisation_extension_approvals.decided_by_user_id': ColumnClassification.withheld(
+            'Which admin approved or revoked an extension for an organisation. The same '
+            'decision is in your own audit activity above.'
+        ),
         # Which super admin set the priority order of extensions. The same
         # change is in the deployment audit trail.
         'extension_priority.set_by_user_id': ColumnClassification.withheld(

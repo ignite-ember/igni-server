@@ -6,7 +6,24 @@ igni server routes chat over your nodes and nothing else. Every node in the list
 
 0.7.0 removed the two-pool model. A node then declared which pools it served — `chat` for interactive completions, `codeindex` for batch indexing — and pointing the two at different nodes was what stopped a batch indexing run from starving the developers waiting on a completion. Nothing in igni server ever took a `codeindex` lease, because CodeIndex runs its own nodes from its own configuration; a node carrying only `codeindex` was registered here and used by nothing this server does. A node no longer has `pools` at all: not in registration, not on the portal's node page, not in storage, where migration 0029 drops the column. A `pools` key left in a configuration file written for an earlier release is ignored rather than refused, so the file still loads.
 
-One list of nodes serves every organisation on the install, so a node one organisation's admin added would receive the others' prompts, and a node they drained would push the others' traffic elsewhere. Adding, changing, probing, draining or removing a node is therefore a super admin's decision, not one organisation's.
+## Shared connections, and an organisation's own
+
+A connection — a node or a cloud model service — is either **shared** or **one organisation's own**.
+
+- A **shared** connection is the super admin's and serves every organisation on the install. Every node in the static file, every node that registers itself, and every connection that was there before 0.10 is shared. Only a super admin adds, changes, drains or removes one.
+- An **organisation's own** connection is added from the portal by that organisation's admins, with that organisation's own keys. Only its admins (and a super admin) see it, and only its traffic is ever routed to it. Deleting the organisation deletes its connections and their credentials.
+
+An organisation uses its own connections and the shared ones. When both serve the model a request asks for, its own is tried first and a shared one only when none of its own can take the request: none of them serves the model, every one is at its limit or drained, or the one it was on just failed. Another organisation's connection is never a candidate — not for a model nobody else serves, not as a failover, not when everything else is full — and a refusal never names one.
+
+| Who | Sees | Adds | Changes, drains, removes |
+|---|---|---|---|
+| Super admin | every connection, with its owner | shared (the default), or one for any organisation (`"scope": "organization"`, `"org_id"`) | every connection |
+| Organisation admin | the shared ones and its own | its own organisation's only | its own; a shared one answers `403`, another organisation's `404` exactly as an id that does not exist |
+| Member | nothing | nothing | nothing |
+
+An organisation admin's connection brings its own credentials. It may not use an auth method that signs as the server itself — `ambient`, `managed_identity`, `impersonate` or `assume_role` — because that would spend the install's cloud access on one organisation's behalf; `GET /v1/portal/inference/auth-methods` marks those `server_identity: true`. Nor may its address be the server's own loopback, a link-local or cloud metadata address (`169.254.169.254`), or a name that resolves to one when it is saved; the same applies to **discover**. A super admin's connection has neither restriction.
+
+Connection ids are unique across the install, whoever owns them: they name the concurrency gauge in Redis.
 
 ## Describing a node
 
@@ -183,7 +200,7 @@ Unset the token and these routes answer 404 rather than advertising a disabled e
 
 ## How a request picks a node
 
-Per `acquire`, in order: drop the drained nodes, keep those serving the requested model (membership, so a LoRA adapter counts), then
+Per `acquire`, in order: keep the connections the caller's organisation may use (its own and the shared), drop the drained ones, keep those serving the requested model (membership, so a LoRA adapter counts), then — over the organisation's own first, and the shared ones only if none of its own is chosen —
 
 1. **Sticky.** The caller is pinned to their last node for **6 hours**, keyed by model and user. A vLLM node keeps a prefix/KV cache and the next turn shares almost all of its prefix; landing elsewhere re-decodes the whole context. If the pinned node is full, the pin is skipped rather than queued behind.
 2. **Least loaded by ratio.** `in_flight / max_concurrent`, so an 8-slot node with 4 in flight is treated as exactly as loaded as a 64-slot node with 32. A node at 1.0 is never chosen.
@@ -196,7 +213,7 @@ When the first node fails, the request is attempted at most **3 times** — the 
 | Condition | Answer |
 |---|---|
 | Requested model served by nobody | `404`, listing what is available |
-| Nothing configured at all | `503` — a deployment problem, retrying will not help |
+| Nothing configured at all, or nothing the organisation may use | `503` — a deployment problem, retrying will not help |
 | Every node at its concurrency limit | The request **waits its turn** in a queue, shared fairly between organisations and then between people and apps. After `CHAT_QUEUE_MAX_WAIT_SECONDS` (900) it gets `429` with `Retry-After: 30`; with `CHAT_QUEUE_MAX_LENGTH` (2000) already waiting in that replica, it gets the 429 at once |
 | Node answered 4xx | the node's own status, passed through — except `429`, which becomes `429` with `Retry-After: 30` |
 | Node answered 5xx, or a 200 with an unreadable body | `502` |
@@ -206,15 +223,17 @@ Non-streaming calls use `ai.upstream_timeout` (default **300.0** seconds). Strea
 
 ## Watching your nodes, and taking one out
 
-`GET /v1/portal/inference` (org admins only — base URLs describe a private network) answers one flat list of nodes with one set of totals: the in-flight count, the capacity and the utilisation over every node that can take work, plus each node's own load and health. A drained node keeps its row but is left out of the totals, so a machine that is out of rotation does not flatter the numbers. Health comes from `GET {base_url}/models` with a 3-second timeout, cached 15 seconds, deliberately not a completion. A node that answers is still **degraded** if it rejects the credentials, does not serve the models it is configured for, has stopped heartbeating for 180 seconds, or is at its limit.
+`GET /v1/portal/inference` (org admins only — base URLs describe a private network) answers one flat list of the connections the caller sees — each with its `scope` (`shared` or `organization`) and `owner_org_id` — with one set of totals over them: the in-flight count, the capacity and the utilisation over every node that can take work, plus each node's own load and health. A drained node keeps its row but is left out of the totals, so a machine that is out of rotation does not flatter the numbers. Health comes from `GET {base_url}/models` with a 3-second timeout, cached 15 seconds, deliberately not a completion. A node that answers is still **degraded** if it rejects the credentials, does not serve the models it is configured for, has stopped heartbeating for 180 seconds, or is at its limit.
 
 The server also scrapes the node's own `/metrics` — at the server root, with a trailing `/v1` stripped — for `vllm:num_requests_running`, `vllm:num_requests_waiting`, `vllm:kv_cache_usage_perc` (or the older `gpu_cache_usage_perc`), prefix-cache hits and preemptions. `waiting` is the one to watch: anything queued inside the node means `max_concurrent` is set too high for that hardware, and it downgrades the node to degraded.
 
-Changing the node set is a super admin's job. `POST /v1/portal/inference/nodes/{id}/drain` works for a node from any source, stops it being selected and being advertised, and leaves in-flight requests to finish on it. Watch its `in_flight` fall to zero, then work on it. A drain has no expiry and survives the node re-registering — only `DELETE .../drain` clears it. Draining an id nothing serves is refused with a `404` rather than quietly applying to nothing, and adding, editing and removing a node are refused with a `403` to anybody who is not a super admin.
+Changing a shared connection is a super admin's job, and an organisation's own is its admins' too. `POST /v1/portal/inference/nodes/{id}/drain` works for a node from any source, stops it being selected and being advertised, and leaves in-flight requests to finish on it. Watch its `in_flight` fall to zero, then work on it. A drain has no expiry and survives the node re-registering — only `DELETE .../drain` clears it. Draining an id nothing serves is refused with a `404` rather than quietly applying to nothing. An organisation admin who drains, edits or removes a shared connection gets a `403`; one of another organisation's gets the same `404` as an id that does not exist.
+
+Each usage row records the connection that served the turn (`backend_id`) and its scope (`backend_scope`: `shared` or `organization`), and `igni_chat_leases_total{scope}` counts requests by the scope that served them — an organisation's own capacity running dry shows as its traffic moving to `shared`.
 
 ## How the agent reaches a model
 
-The agent never talks to a GPU. On start it calls `GET /v1/chat/models`, which returns model ids and deliberately no upstream URL, and registers each one locally pointing at `{api_url}/v1` with the api key set to the sentinel `cloud_token`, swapped for the access token the agent already holds at call time. Entries you wrote yourself are never overwritten; if no default is set, the first entry in the local registry becomes it.
+The agent never talks to a GPU. On start it calls `GET /v1/chat/models`, which returns the model ids its organisation may use — its own connections' and the shared ones' — and deliberately no upstream URL, and registers each one locally pointing at `{api_url}/v1` with the api key set to the sentinel `cloud_token`, swapped for the access token the agent already holds at call time. Entries you wrote yourself are never overwritten; if no default is set, the first entry in the local registry becomes it.
 
 `api_url` defaults to empty, and discovery is skipped quietly until you set it in `~/.igni/config.yaml` — and again when no access token is stored, since the call is made with one. The fetch has a 3-second timeout and every failure is soft: the agent boots on whatever is already in local config.
 

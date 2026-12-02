@@ -12,6 +12,7 @@ import { Routes, Route } from 'react-router-dom'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { NewEntryPage } from '../NewEntryPage'
+import { chooseOption, offered } from '../../test/chooseOption'
 
 afterEach(() => {
   cleanup()
@@ -40,11 +41,10 @@ describe('NewEntryPage (plugin-source fields)', () => {
     })
 
     test('source fields appear when kind=plugins', async () => {
-      const user = userEvent.setup()
       renderNewEntry()
       // Wait for the form, then pick Plugins.
       const kindCombo = await screen.findByLabelText(/^kind$/i)
-      await user.selectOptions(kindCombo, 'plugins')
+      await chooseOption(kindCombo, 'plugins')
       expect(await screen.findByLabelText(/source url/i)).toBeInTheDocument()
       expect(screen.getByLabelText(/source ref/i)).toBeInTheDocument()
       expect(screen.getByLabelText(/source subdir/i)).toBeInTheDocument()
@@ -55,13 +55,13 @@ describe('NewEntryPage (plugin-source fields)', () => {
       renderNewEntry()
       const kindCombo = await screen.findByLabelText(/^kind$/i)
 
-      await user.selectOptions(kindCombo, 'plugins')
+      await chooseOption(kindCombo, 'plugins')
       const urlField = await screen.findByLabelText(/source url/i)
       await user.type(urlField, 'https://github.com/owner/repo')
 
       // Switch to mcps — source fields must disappear AND not be
       // re-shown when switching back (verifies the field cleanup).
-      await user.selectOptions(kindCombo, 'mcps')
+      await chooseOption(kindCombo, 'mcps')
       await waitFor(() => {
         expect(screen.queryByLabelText(/source url/i)).not.toBeInTheDocument()
       })
@@ -72,12 +72,12 @@ describe('NewEntryPage (plugin-source fields)', () => {
       renderNewEntry()
       const kindCombo = await screen.findByLabelText(/^kind$/i)
 
-      await user.selectOptions(kindCombo, 'plugins')
+      await chooseOption(kindCombo, 'plugins')
       const urlField = await screen.findByLabelText(/source url/i)
       await user.type(urlField, 'https://github.com/owner/repo')
 
-      await user.selectOptions(kindCombo, 'mcps')
-      await user.selectOptions(kindCombo, 'plugins')
+      await chooseOption(kindCombo, 'mcps')
+      await chooseOption(kindCombo, 'plugins')
 
       const reopenedUrl = (await screen.findAllByLabelText(/source url/i))[0]
       expect((reopenedUrl as HTMLInputElement).value).toBe('')
@@ -89,7 +89,7 @@ describe('NewEntryPage (plugin-source fields)', () => {
       const user = userEvent.setup()
       renderNewEntry()
       const kindCombo = await screen.findByLabelText(/^kind$/i)
-      await user.selectOptions(kindCombo, 'plugins')
+      await chooseOption(kindCombo, 'plugins')
       return { user, kindCombo }
     }
 
@@ -246,7 +246,7 @@ describe('NewEntryPage (plugin-source fields)', () => {
       const user = userEvent.setup()
       renderNewEntry()
       const kindCombo = await screen.findByLabelText(/^kind$/i)
-      await user.selectOptions(kindCombo, 'plugins')
+      await chooseOption(kindCombo, 'plugins')
       await user.type(
         await screen.findByLabelText(/^entry name$/i),
         'remote-plugin',
@@ -293,7 +293,7 @@ describe('NewEntryPage (plugin-source fields)', () => {
       const user = userEvent.setup()
       renderNewEntry()
       const kindCombo = await screen.findByLabelText(/^kind$/i)
-      await user.selectOptions(kindCombo, 'plugins')
+      await chooseOption(kindCombo, 'plugins')
       await user.type(
         await screen.findByLabelText(/^entry name$/i),
         'legacy-plugin',
@@ -324,7 +324,7 @@ describe('NewEntryPage (plugin-source fields)', () => {
       const user = userEvent.setup()
       renderNewEntry()
       const kindCombo = await screen.findByLabelText(/^kind$/i)
-      await user.selectOptions(kindCombo, 'plugins')
+      await chooseOption(kindCombo, 'plugins')
       await user.type(
         await screen.findByLabelText(/^entry name$/i),
         'agentic-eval',
@@ -371,7 +371,7 @@ describe('NewEntryPage (plugin-source fields)', () => {
       )
 
       const kindCombo = await screen.findByLabelText(/^kind$/i)
-      await user.selectOptions(kindCombo, 'plugins')
+      await chooseOption(kindCombo, 'plugins')
       await user.type(
         await screen.findByLabelText(/^entry name$/i),
         'ok-plugin',
@@ -437,10 +437,9 @@ describe('the model an agent runs against', () => {
 
   test('it is not offered for the other kinds, which have no model to run against', async () => {
     withModels()
-    const user = userEvent.setup()
     renderNewEntry()
 
-    await user.selectOptions(await screen.findByLabelText(/^kind$/i), 'mcps')
+    await chooseOption(await screen.findByLabelText(/^kind$/i), 'mcps')
     expect(screen.queryByText(/^model$/i)).not.toBeInTheDocument()
   })
 
@@ -448,7 +447,7 @@ describe('the model an agent runs against', () => {
     withModels()
     renderNewEntry()
 
-    expect(await screen.findByRole('button', { name: /Group default \(igni-1\.0-27b\)/i })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /^model$/i })).toHaveTextContent('Group default (igni-1.0-27b)'))
   })
 
   test('an agent that names none sends no model at all', async () => {
@@ -471,8 +470,8 @@ describe('the model an agent runs against', () => {
     renderNewEntry()
 
     await user.type(await screen.findByLabelText(/^entry name$/i), 'contracts')
-    await user.click(await screen.findByRole('button', { name: /Group default/i }))
-    await user.click(await screen.findByRole('menuitemradio', { name: /^legal-reviewer$/i }))
+    await offered('legal-reviewer')
+    await chooseOption(screen.getByRole('combobox', { name: /^model$/i }), 'legal-reviewer')
     await user.click(screen.getByRole('button', { name: /create entry/i }))
 
     await waitFor(() => expect(captured.body).not.toBeNull())
@@ -486,9 +485,9 @@ describe('the model an agent runs against', () => {
     renderNewEntry()
 
     await user.type(await screen.findByLabelText(/^entry name$/i), 'server')
-    await user.click(await screen.findByRole('button', { name: /Group default/i }))
-    await user.click(await screen.findByRole('menuitemradio', { name: /^legal-reviewer$/i }))
-    await user.selectOptions(await screen.findByLabelText(/^kind$/i), 'mcps')
+    await offered('legal-reviewer')
+    await chooseOption(screen.getByRole('combobox', { name: /^model$/i }), 'legal-reviewer')
+    await chooseOption(await screen.findByLabelText(/^kind$/i), 'mcps')
     await user.click(screen.getByRole('button', { name: /create entry/i }))
 
     await waitFor(() => expect(captured.body).not.toBeNull())

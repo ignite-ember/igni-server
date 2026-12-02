@@ -1,16 +1,17 @@
 /**
- * Sidebar gating — the Rename / Delete org actions live inside the
- * org-switcher ActionMenu and must only show up when the active org's role
- * is "admin". Create organization is a super admin's: an install holds one
- * or two organisations and people join them by invitation.
+ * The sidebar: who sees which rows, the org switcher's actions by role,
+ * and the account menu at its foot.
  */
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import { Route, Routes } from 'react-router-dom'
+
 import { renderWithProviders } from '../../../test/render'
 import { server } from '../../../test/server'
 import { Sidebar } from '../Sidebar'
+import { NAV_SECTIONS, visibleSections } from '../sidebarNav'
 
 function meResponse(role: 'admin' | 'member', isSuperAdmin = false) {
   return {
@@ -27,70 +28,190 @@ function meResponse(role: 'admin' | 'member', isSuperAdmin = false) {
     org_display_name: 'Demo Org',
     organizations: [
       { id: 'demo-org-001', slug: 'demo', display_name: 'Demo Org', role },
+      { id: 'org-b', slug: 'b', display_name: 'Org B', role: 'member' },
     ],
   }
 }
 
-describe('Sidebar', () => {
-  test('admin sees Rename action in org switcher', async () => {
-    server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('admin'))))
+async function navLabels(): Promise<string[]> {
+  const nav = await screen.findByRole('navigation', { name: 'Main navigation' })
+  await within(nav).findByRole('link', { name: 'Team' })
+  return within(nav)
+    .getAllByRole('link')
+    .map((a) => a.textContent ?? '')
+}
 
-    renderWithProviders(<Sidebar />)
-
-    const orgButton = await screen.findByRole('button', { name: /Switch organization/i })
-    // Wait for /me to resolve and OrgProvider to populate activeOrg.
-    await screen.findByText('Demo Org')
-    await userEvent.click(orgButton)
-
-    const menu = await screen.findByRole('menu')
-    expect(within(menu).getByText(/Rename/i)).toBeInTheDocument()
-    // Their only organisation can be deleted: being in none is a normal
-    // state now, not one every account must be kept out of.
-    expect(within(menu).getByText(/^Delete$/i)).toBeInTheDocument()
-    // An org admin is not a super admin, so cannot create organisations.
-    expect(within(menu).queryByText(/Create organization/i)).not.toBeInTheDocument()
-  })
-
-  test('member does NOT see Rename or Delete actions', async () => {
+describe('who sees which rows', () => {
+  test('a member sees the shared rows and none of the admin or server ones', async () => {
     server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('member'))))
-
     renderWithProviders(<Sidebar />)
-
-    const orgButton = await screen.findByRole('button', { name: /Switch organization/i })
     await screen.findByText('Demo Org')
-    await userEvent.click(orgButton)
-
-    const menu = await screen.findByRole('menu')
-    expect(within(menu).queryByText(/Rename/i)).not.toBeInTheDocument()
-    expect(within(menu).queryByText(/^Delete$/i)).not.toBeInTheDocument()
-    expect(within(menu).queryByText(/Create organization/i)).not.toBeInTheDocument()
+    await waitFor(async () =>
+      expect(await navLabels()).toEqual(['Home', 'Team', 'Groups', 'Models', 'Cloud workspaces']),
+    )
+    expect(screen.queryByText('Server')).not.toBeInTheDocument()
   })
 
-  test('a super admin can create organisations and sees Deployment', async () => {
-    server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('member', true))))
-
-    renderWithProviders(<Sidebar />)
-
-    const orgButton = await screen.findByRole('button', { name: /Switch organization/i })
-    await screen.findByText('Demo Org')
-    expect(screen.getByRole('link', { name: /Super admins/i })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Services/i })).toHaveAttribute('href', '/services')
-    expect(screen.getByRole('link', { name: /^Licence$/ })).toHaveAttribute('href', '/licence')
-    await userEvent.click(orgButton)
-
-    const menu = await screen.findByRole('menu')
-    expect(within(menu).getByText(/Create organization/i)).toBeInTheDocument()
-  })
-
-  test('nobody else sees Deployment', async () => {
+  test('an org admin also gets Apps and Activity & compliance, but no Server section', async () => {
     server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('admin'))))
-
     renderWithProviders(<Sidebar />)
-
     await screen.findByText('Demo Org')
-    expect(screen.queryByRole('link', { name: /Super admins/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Services/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /^Licence$/ })).not.toBeInTheDocument()
+    await waitFor(async () =>
+      expect(await navLabels()).toEqual([
+        'Home',
+        'Team',
+        'Groups',
+        'Models',
+        'Apps',
+        'Allowed extensions',
+        'Cloud workspaces',
+        'Activity & compliance',
+      ]),
+    )
+    expect(screen.queryByText('Server')).not.toBeInTheDocument()
+  })
+
+  test('a super admin gets the Server section, set apart with an "All organisations" scope chip', async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('member', true))))
+    renderWithProviders(<Sidebar />)
+    const heading = await screen.findByRole('heading', { name: /Server/ })
+    expect(heading).toHaveTextContent('All organisations')
+    expect(heading.closest('.sidebar-zone--server')).not.toBeNull()
+    expect(screen.getByRole('link', { name: 'Organisations' })).toHaveAttribute('href', '/organisations')
+    expect(screen.getByRole('link', { name: 'Super admins' })).toHaveAttribute('href', '/super-admins')
+    expect(screen.getByRole('link', { name: 'Extensions' })).toHaveAttribute('href', '/services')
+    expect(screen.getByRole('link', { name: 'Models & limits' })).toHaveAttribute('href', '/inference')
+    // Running across organisations lives here and nowhere in an organisation's own rows.
+    expect(screen.getByRole('link', { name: 'Run across organisations' })).toHaveAttribute('href', '/server-commands')
+    expect(screen.getByRole('link', { name: 'Run across organisations' }).closest('.sidebar-zone--server')).not.toBeNull()
+    // Licence folds into Extensions, Server limits into Models & limits.
+    expect(screen.queryByRole('link', { name: 'Licence' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Server limits' })).not.toBeInTheDocument()
+    // A super admin who is a member of the org still does not get its admin rows.
+    expect(screen.queryByRole('link', { name: 'Activity & compliance' })).not.toBeInTheDocument()
+  })
+
+  test('the rules hold as data too', () => {
+    const labels = (sections: ReturnType<typeof visibleSections>) => sections.flatMap((s) => s.items.map((i) => i.label))
+    expect(labels(visibleSections(false, false))).not.toContain('Apps')
+    expect(labels(visibleSections(true, false))).toContain('Apps')
+    // An org admin approves extensions for the organisation; a member does not see the row.
+    expect(visibleSections(true, false)[0].items.map((i) => i.path)).toContain('extensions')
+    expect(visibleSections(false, false)[0].items.map((i) => i.path)).not.toContain('extensions')
+    expect(visibleSections(true, false).map((s) => s.id)).not.toContain('server')
+    expect(visibleSections(false, true).map((s) => s.id)).toContain('server')
+    expect(labels(visibleSections(true, false))).not.toContain('Run across organisations')
+    expect(labels(visibleSections(false, false))).not.toContain('Run across organisations')
+    expect(labels(visibleSections(false, true))).toContain('Run across organisations')
+    expect(NAV_SECTIONS.find((s) => s.id === 'org')?.items.map((i) => i.path)).not.toContain('server-commands')
+  })
+
+  test('no two rows share a label or an icon', () => {
+    const items = NAV_SECTIONS.flatMap((s) => s.items)
+    expect(new Set(items.map((i) => i.label)).size).toBe(items.length)
+    expect(new Set(items.map((i) => i.icon)).size).toBe(items.length)
+    expect(new Set(items.map((i) => i.path)).size).toBe(items.length)
+  })
+})
+
+describe('the current row', () => {
+  test('the open page is marked, whatever its tab', async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('admin'))))
+    renderWithProviders(<Sidebar />, { route: '/cloud-workspaces?tab=access' })
+    expect(await screen.findByRole('link', { name: 'Cloud workspaces' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current')
+  })
+
+  test('a sub-page lights its section row', async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('admin'))))
+    renderWithProviders(<Sidebar />, { route: '/groups/g-1/edit' })
+    expect(await screen.findByRole('link', { name: 'Groups' })).toHaveAttribute('aria-current', 'page')
+  })
+})
+
+describe('the org switcher', () => {
+  test('an admin can rename and delete; only a super admin can create', async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('admin'))))
+    renderWithProviders(<Sidebar />)
+    await screen.findByText('Demo Org')
+    await userEvent.click(screen.getByRole('button', { name: /Switch organization/i }))
+    const menu = await screen.findByRole('menu', { name: 'Organisations' })
+    expect(within(menu).getByRole('menuitemradio', { name: /Demo Org/ })).toHaveAttribute('aria-checked', 'true')
+    expect(within(menu).getByRole('menuitemradio', { name: /Org B/ })).toHaveAttribute('aria-checked', 'false')
+    expect(within(menu).getByRole('menuitem', { name: 'Rename' })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument()
+    expect(within(menu).queryByText(/Create organisation/i)).not.toBeInTheDocument()
+  })
+
+  test('a member gets neither', async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('member'))))
+    renderWithProviders(<Sidebar />)
+    await screen.findByText('Demo Org')
+    await userEvent.click(screen.getByRole('button', { name: /Switch organization/i }))
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).queryByText('Rename')).not.toBeInTheDocument()
+    expect(within(menu).queryByText('Delete')).not.toBeInTheDocument()
+  })
+
+  test('a super admin can create organisations', async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('member', true))))
+    renderWithProviders(<Sidebar />)
+    await screen.findByText('Demo Org')
+    await userEvent.click(screen.getByRole('button', { name: /Switch organization/i }))
+    expect(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Create organisation' })).toBeInTheDocument()
+  })
+
+  test('choosing another organisation switches to it', async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('admin'))))
+    renderWithProviders(<Sidebar />)
+    await screen.findByText('Demo Org')
+    await userEvent.click(screen.getByRole('button', { name: /Switch organization/i }))
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: /Org B/ }))
+    expect(await screen.findByText('Org B', { selector: '.sidebar-row-title' })).toBeInTheDocument()
+  })
+})
+
+describe('the account menu', () => {
+  test('sits at the foot with Your account, help, the theme and Sign out', async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('member'))))
+    renderWithProviders(
+      <Routes>
+        <Route path="/" element={<Sidebar />} />
+        <Route path="/settings" element={<p>account page</p>} />
+      </Routes>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /Account menu/ }))
+    const menu = await screen.findByRole('menu', { name: 'Account' })
+    expect(within(menu).getByRole('menuitem', { name: /Documentation/ })).toHaveAttribute('target', '_blank')
+    expect(within(menu).getByText(/Signed in as/)).toHaveTextContent('Signed in as Alex Chen · Demo Org')
+    expect(within(menu).getByRole('menuitem', { name: 'Theme: system · click for light' })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: 'Delete account' })).toBeInTheDocument()
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Your account' }))
+    expect(await screen.findByText('account page')).toBeInTheDocument()
+  })
+
+  test('the Appearance toggle cycles system, light, dark, as in the app', async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('member'))))
+    renderWithProviders(<Sidebar />)
+    await userEvent.click(await screen.findByRole('button', { name: /Account menu/ }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Theme: system · click for light' }))
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light')
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Theme: light · click for dark' }))
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Theme: dark · click for system' }))
+    expect(document.documentElement).not.toHaveAttribute('data-theme')
+  })
+
+  test('Escape closes it and hands focus back to the chip', async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('member'))))
+    renderWithProviders(<Sidebar />)
+    const chip = await screen.findByRole('button', { name: /Account menu/ })
+    await userEvent.click(chip)
+    await screen.findByRole('menu', { name: 'Account' })
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('menu', { name: 'Account' })).not.toBeInTheDocument()
+    expect(chip).toHaveFocus()
   })
 
   test('names the licensee at its foot, for everybody', async () => {
@@ -100,9 +221,7 @@ describe('Sidebar', () => {
         HttpResponse.json({ warnings: [], customer: 'Example Bank N.V.', licence_id: 'IE-2026-0042' }),
       ),
     )
-
     renderWithProviders(<Sidebar />)
-
     expect(await screen.findByText(/Licensed to Example Bank N\.V\./)).toBeInTheDocument()
   })
 })

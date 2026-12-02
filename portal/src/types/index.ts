@@ -84,7 +84,12 @@ export interface AuthMethodInfo {
   /** Settings it takes but does not need, such as a role's external ID. */
   optional: AuthSetting[]
   secret: 'api_key' | 'credential' | null
+  /** Signs as the server itself: offered for shared connections only. Absent from a server before per-organisation connections. */
+  server_identity?: boolean
 }
+
+/** Whose a model connection is: every organisation's, or one organisation's own. */
+export type ConnectionScope = 'shared' | 'organization'
 
 /** A kind and its methods, from the server's own table — the first is its default. */
 export interface BackendKindInfo {
@@ -115,6 +120,10 @@ export interface NodeStatus {
    * back — so this is what tells the two states apart.
    */
   drain: NodeDrain | null
+  /** Absent from a server before per-organisation connections, where every connection is shared. */
+  scope?: ConnectionScope
+  /** The owning organisation; null for a shared connection. */
+  owner_org_id?: string | null
 }
 
 export interface NodeDrain {
@@ -141,6 +150,8 @@ export interface PinnedNode {
   auth_settings: Partial<Record<AuthSetting, string>>
   /** Whether a credential is stored — never what it is. */
   has_credential: boolean
+  scope?: ConnectionScope
+  owner_org_id?: string | null
 }
 
 /**
@@ -177,6 +188,8 @@ export interface PinnedNodeInput {
   auth?: AuthMethod
   auth_settings?: Partial<Record<AuthSetting, string>>
   credential?: string
+  /** Absent: shared for a super admin, the admin's own organisation otherwise. */
+  scope?: ConnectionScope
 }
 
 /** An address to ask what it serves, before adding it as a node. */
@@ -363,6 +376,27 @@ export interface LicenceOverview {
   modules: LicenceModuleStatus[]
 }
 
+/**
+ * One paid module's count against its band, as the module last reported it
+ * (`GET /portal/licence/seats`). A module that never reported is absent.
+ */
+export interface LicenceSeatReport {
+  module: LicensedModule
+  /** The people counted against the band in the licence's term. */
+  people: number
+  /** The band the module checks against; null: no band. */
+  band: number | null
+  over_band: boolean
+  grace_ends: string | null
+  term_start: string | null
+  client_id: string
+  reported_at: string
+}
+
+export interface LicenceSeatsResponse {
+  modules: LicenceSeatReport[]
+}
+
 // ─── Registered clients ─────────────────────────────────────────────
 
 /** `platform`: Fleet's gateway and node agents, approved by a super admin like a service. */
@@ -391,6 +425,8 @@ export interface RegisteredClient {
   extension: ServiceExtensionSummary | null
   /** A newer version that asks for more, waiting for a super admin. */
   held_version?: string | null
+  /** How many organisations approve it for themselves; absent from an older server. */
+  approved_organisations?: number
 }
 
 /** The extension a service ships, as the list of services shows it. */
@@ -799,6 +835,26 @@ export interface GroupExtensionList {
   extensions: GroupExtension[]
 }
 
+/** One extension approved for the server, with this organisation's own decision. */
+export interface OrganisationExtension {
+  client_id: string
+  /** The service's name. */
+  name: string
+  service_url: string
+  extension: ServiceExtensionSummary | null
+  /** What its service may send people's agents beyond events. */
+  service_grants: string[]
+  approved: boolean
+  decided_at: string | null
+}
+
+export interface OrganisationExtensionList {
+  org_id: string
+  extensions: OrganisationExtension[]
+  /** Available but not approved here. */
+  awaiting: number
+}
+
 export interface OrgGroupSummary {
   id: string
   org_id: string
@@ -1109,6 +1165,40 @@ export interface Erasure {
   discarded_at: string | null
 }
 
+/** A removed member's data on its way out (`GET /portal/orgs/{id}/exports`). */
+export interface ProducerExport {
+  export_id: string
+  org_id: string
+  producer: ProducerRef
+  incarnation: string
+  state: 'requested' | 'handed_out' | 'ready' | 'failed'
+  requested_by_user_id: string
+  requested_at: string
+  handed_out_at: string | null
+  finished_at: string | null
+  size: number | null
+  error: string | null
+  expires_at: string | null
+}
+
+/** The server's caps on app spaces (`GET /portal/space-caps`); null is none. */
+export interface PlatformSpaceCaps {
+  max_spaces_per_app: number | null
+  max_spaces_per_org: number | null
+  updated_at: string | null
+}
+
+/** The organisation's app spaces against its own limit and the server's (`GET /portal/orgs/{id}/space-quota`). */
+export interface OrgSpaceQuota {
+  org_id: string
+  max_spaces_per_app: number | null
+  max_spaces: number | null
+  caps: PlatformSpaceCaps
+  /** How many spaces the organisation has now. */
+  spaces: number
+  updated_at: string | null
+}
+
 export interface ErasureList {
   org_id: string
   erasures: Erasure[]
@@ -1190,4 +1280,38 @@ export interface ErasureResult {
   email: string
   events_redacted: number
   logins_included: number
+}
+
+// ─── Home insights ──────────────────────────────────────────────────
+
+/** Tokens and requests for one model over the window (`GET /portal/usage/models`). */
+export interface ModelUsage {
+  model: string
+  input_tokens: number
+  output_tokens: number
+  total_tokens: number
+  request_count: number
+}
+
+export interface ModelUsageResponse {
+  days: number
+  scope: 'personal' | 'team'
+  /** Busiest first. */
+  models: ModelUsage[]
+}
+
+/** An organisation's cloud time this month against its allowance (`GET /portal/orgs/{id}/awake-time`). */
+export interface OrgAwakeTime {
+  org_id: string
+  /** `YYYY-MM`, UTC. */
+  month: string
+  used_vm_seconds: number
+  /** Null: no allowance set, unlimited. */
+  allowance_vm_seconds: number | null
+  /** Always false: the allowance is reported against, never enforced. */
+  enforced: boolean
+  /** The current UTC day's part; 0 for a past month. Absent on servers before it. */
+  today_vm_seconds?: number
+  /** The last report that added to this month; null: nothing reported yet. */
+  reported_at: string | null
 }

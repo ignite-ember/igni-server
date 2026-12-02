@@ -178,6 +178,9 @@ class BackendStatus(BaseModel):
     # its subject disappear cannot be switched back.
     drain: NodeDrain | None = None
 
+    #: The organisation owning the connection; None is shared.
+    owner_org_id: str | None = None
+
     @property
     def utilization(self) -> float:
         return self.in_flight / self.max_concurrent if self.max_concurrent else 0.0

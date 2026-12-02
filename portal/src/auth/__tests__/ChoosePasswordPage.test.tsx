@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
@@ -50,8 +50,12 @@ describe('ChoosePasswordPage', () => {
     renderPage()
     await fill(TEMPORARY, 'weak')
 
-    expect(screen.getByText(/Missing: .*One uppercase letter/)).toBeInTheDocument()
-    expect(submit()).toBeDisabled()
+    const rules = screen.getByRole('list', { name: 'Password rules' })
+    expect(within(rules).getByText(/One uppercase letter/).closest('li')).toHaveAttribute('data-met', 'false')
+    // Never disabled: submitting says what is missing and sends nothing.
+    expect(submit()).toBeEnabled()
+    await userEvent.click(submit())
+    expect(await screen.findByText(/Still missing: .*one uppercase letter/)).toBeInTheDocument()
   })
 
   test('the two new passwords must match', async () => {
@@ -66,7 +70,7 @@ describe('ChoosePasswordPage', () => {
     await fill(TEMPORARY, CHOSEN, `${CHOSEN}x`)
     await userEvent.click(submit())
 
-    expect(await screen.findByText('The two new passwords do not match.')).toBeInTheDocument()
+    expect(await screen.findByText("The two new passwords don't match")).toBeInTheDocument()
     expect(calls).toBe(0)
   })
 
@@ -83,7 +87,7 @@ describe('ChoosePasswordPage', () => {
     await userEvent.click(submit())
 
     expect(
-      await screen.findByText('Choose a password different from the one you signed in with.'),
+      await screen.findByText('Choose a password different from the temporary one.'),
     ).toBeInTheDocument()
     expect(calls).toBe(0)
   })

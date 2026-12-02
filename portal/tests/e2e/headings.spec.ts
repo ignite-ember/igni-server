@@ -47,6 +47,8 @@ const ROUTES = [
   '/groups/new',
   '/compliance',
   '/inference',
+  '/cloud-workspaces',
+  '/server-commands',
   '/settings',
   '/welcome',
 ]

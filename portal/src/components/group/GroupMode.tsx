@@ -1,13 +1,16 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ActionList, ActionMenu, ConfirmationDialog, Stack, Text } from '@primer/react'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
 import type { GroupMode as Mode } from '../../types'
-import type { ShowFeedback } from './feedback'
+import { ConfirmDialog } from '../../ui/ConfirmDialog'
+import { RadioCards } from '../../ui/RadioCards'
+import { SavedTick } from '../../ui/SavedTick'
+import { useSavedFlash } from '../../ui/useSavedFlash'
+import { countOf } from '../../utils/plural'
 
-/** The three places igni can run, in the order the menu offers them. */
+/** The three places igni can run, in the order they are offered. */
 const MODES: readonly { mode: Mode; label: string; means: string }[] = [
   {
     mode: 'local_and_cloud',
@@ -31,59 +34,57 @@ function specOf(mode: Mode | undefined) {
   return MODES.find((spec) => spec.mode === mode) ?? MODES[0]
 }
 
-/** What the banner says once the change is saved — including what happens to people right now. */
+/** The inline confirmation once a change is saved, including what happens to people right now. */
 function savedMessage(from: Mode, to: Mode): string {
-  if (to === 'local') return "Group runs igni on people's computers only"
+  if (to === 'local') return "Saved: igni runs on people's computers only"
   if (to === 'cloud' && from === 'local_and_cloud') {
-    return 'Group runs igni in the cloud only. People using it on their computer move when their current run ends'
+    return 'Saved: people using igni on their computer move to the cloud when their current run ends'
   }
-  if (to === 'cloud') return 'Group runs igni in the cloud only'
-  return 'People in this group choose between their computer and the cloud'
+  if (to === 'cloud') return 'Saved: igni runs in the cloud only'
+  return 'Saved: people choose between their computer and the cloud'
 }
 
 /**
- * Where igni runs for this group's people (design §6.1).
+ * Where igni runs for this group's people: three explained choices that
+ * save as they are picked.
  *
  * The desktop app reads this from the signed group pack and from the
  * server, and the server enforces `local` itself: a local-only person's
- * cloud igni is switched off and cannot sign in. So this is a real
- * switch, not a preference the app may ignore.
+ * cloud igni is switched off and cannot sign in. Editable on the Default
+ * group too: it is where igni runs, not what igni ships.
  *
- * Editable on the Default group too, unlike the group's other settings.
- * Those are what igni ships; this is where it runs, the same kind of
- * deployment choice as the group's VM profile.
- *
- * Moving a group to `local` disconnects anybody using igni in the
- * cloud at once, so that one asks first. Moving to `cloud` waits for a
- * person's local run to finish, so it only says so.
+ * Moving a group to `local` disconnects anybody using igni in the cloud at
+ * once, so that one asks first and says who is affected.
  */
 export function GroupMode({
   groupId,
+  groupName = 'this group',
+  memberCount,
   current,
   isAdmin,
-  onFeedback,
 }: {
   groupId: string
+  groupName?: string
+  memberCount?: number
   current: Mode | undefined
   isAdmin: boolean
-  onFeedback: ShowFeedback
 }) {
   const queryClient = useQueryClient()
   const now = specOf(current)
-  // The choice waiting on the confirmation; null while none is open.
   const [confirming, setConfirming] = useState<Mode | null>(null)
+  const [message, setMessage] = useState('')
+  const [saved, flash] = useSavedFlash(6000)
 
   const setMode = useMutation({
     mutationFn: (mode: Mode) => client.patch(`/portal/groups/${groupId}`, { mode }).then((r) => r.data),
     onSuccess: (_data, mode) => {
       queryClient.invalidateQueries({ queryKey: ['group', groupId] })
-      onFeedback('success', savedMessage(now.mode, mode))
+      setMessage(savedMessage(now.mode, mode))
+      flash()
     },
-    onError: (err: unknown) => onFeedback('critical', refusalOf(err, 'Failed to change where igni runs')),
   })
 
   const choose = (mode: Mode) => {
-    // The current value is no change: nothing to save, nobody to warn.
     if (mode === now.mode) return
     if (mode === 'local') {
       setConfirming(mode)
@@ -94,57 +95,52 @@ export function GroupMode({
 
   if (!isAdmin) {
     return (
-      <Stack gap="none">
-        <Text size="medium">{now.label}</Text>
-        <Text size="small" className="settings-section-caption">
+      <div>
+        <p className="radio-card-title" style={{ margin: 0 }}>
+          {now.label}
+        </p>
+        <p className="small muted" style={{ margin: 0 }}>
           {now.means}
-        </Text>
-      </Stack>
+        </p>
+      </div>
     )
   }
 
+  const who =
+    memberCount === undefined
+      ? `Anyone in ${groupName}`
+      : `Anyone of the ${countOf(memberCount, 'person', 'people')} in ${groupName}`
+
   return (
-    <Stack gap="condensed" align="start">
-      <ActionMenu>
-        <ActionMenu.Button size="small" loading={setMode.isPending}>
-          {now.label}
-        </ActionMenu.Button>
-        <ActionMenu.Overlay width="large">
-          <ActionList selectionVariant="single">
-            {MODES.map((spec) => (
-              <ActionList.Item key={spec.mode} selected={spec.mode === now.mode} onSelect={() => choose(spec.mode)}>
-                {spec.label}
-                <ActionList.Description variant="block">{spec.means}</ActionList.Description>
-              </ActionList.Item>
-            ))}
-          </ActionList>
-        </ActionMenu.Overlay>
-      </ActionMenu>
-      {/* What the current choice means, without opening the menu to find out. */}
-      <Text size="small" className="settings-section-caption">
-        {now.means}
-      </Text>
+    <>
+      <RadioCards
+        legend="Where igni runs"
+        value={now.mode}
+        disabled={setMode.isPending}
+        onChange={choose}
+        options={MODES.map((spec) => ({ value: spec.mode, title: spec.label, label: spec.label, description: spec.means }))}
+      />
+      <SavedTick shown={saved} label={message} />
+      {setMode.isError && (
+        <p className="ui-error" role="alert">
+          {refusalOf(setMode.error, 'Failed to change where igni runs')}
+        </p>
+      )}
 
       {confirming && (
-        <ConfirmationDialog
+        <ConfirmDialog
           title="Run igni on people's computers only?"
-          confirmButtonContent="Switch off the cloud"
-          confirmButtonType="danger"
-          cancelButtonContent="Cancel"
-          width="large"
-          onClose={(gesture) => {
+          consequence={`${who} who is using igni in the cloud is disconnected at once, and the desktop app goes back to igni on their computer. Their cloud igni is switched off; what it holds is kept, and comes back if you change this again.`}
+          confirmLabel="Switch off the cloud"
+          danger
+          onCancel={() => setConfirming(null)}
+          onConfirm={() => {
             const mode = confirming
             setConfirming(null)
-            if (gesture === 'confirm') setMode.mutate(mode)
+            setMode.mutate(mode)
           }}
-        >
-          <Text size="medium">
-            Anyone in this group using igni in the cloud is disconnected at once, and the desktop app goes back to
-            igni on their computer. Their cloud igni is switched off; what it holds is kept, and comes back if you
-            change this again.
-          </Text>
-        </ConfirmationDialog>
+        />
       )}
-    </Stack>
+    </>
   )
 }

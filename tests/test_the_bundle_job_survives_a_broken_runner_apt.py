@@ -79,9 +79,9 @@ def test_the_apt_path_is_still_tried_first():
     """A working runner should not reach for a container image."""
     run = _skopeo_step_run()
     assert 'apt-get install' in run, 'the step no longer installs skopeo with apt'
-    assert re.search(r'if ! \(sudo apt-get update', run), (
-        'the apt path is not the one tried first; the fallback should run only when apt fails'
-    )
+    assert re.search(
+        r'if ! \(sudo apt-get update', run
+    ), 'the apt path is not the one tried first; the fallback should run only when apt fails'
 
 
 def test_the_fallback_image_is_pinned_by_digest():
@@ -89,24 +89,22 @@ def test_the_fallback_image_is_pinned_by_digest():
     day; the digest pins the bytes."""
     step = _skopeo_step()[1]
     image = (step.get('env') or {}).get('SKOPEO_IMAGE') or ''
-    assert image.startswith('quay.io/skopeo/stable@'), (
-        f'the fallback image is {image!r}; it should be quay.io/skopeo/stable@<digest>'
-    )
-    assert re.search(r'@sha256:[0-9a-f]{64}$', image), (
-        f'the fallback image is not pinned by digest: {image!r}'
-    )
+    assert image.startswith(
+        'quay.io/skopeo/stable@'
+    ), f'the fallback image is {image!r}; it should be quay.io/skopeo/stable@<digest>'
+    assert re.search(r'@sha256:[0-9a-f]{64}$', image), f'the fallback image is not pinned by digest: {image!r}'
 
 
 def test_the_binary_is_taken_out_of_the_image_and_installed_where_the_job_looks():
     """The copy path is the image's own layout, and the install path is
     on the runner's PATH."""
     run = _skopeo_step_run()
-    assert 'docker cp' in run and '/usr/bin/skopeo' in run, (
-        'the fallback does not copy the binary out of the image at the path the image puts it at'
-    )
-    assert re.search(r'install -m 0755\s+\S+\s+/usr/local/bin/skopeo', run), (
-        'the fallback does not install the binary where the rest of the job finds it'
-    )
+    assert (
+        'docker cp' in run and '/usr/bin/skopeo' in run
+    ), 'the fallback does not copy the binary out of the image at the path the image puts it at'
+    assert re.search(
+        r'install -m 0755\s+\S+\s+/usr/local/bin/skopeo', run
+    ), 'the fallback does not install the binary where the rest of the job finds it'
 
 
 def test_the_step_ends_by_running_skopeo():

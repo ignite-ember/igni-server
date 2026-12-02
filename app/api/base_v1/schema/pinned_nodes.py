@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.db.sql.models.inference_node import InferenceNode
 from app.db.sql.schemas.inference_node import NodeChanges
 from app.services.ai.backend import InferenceBackend
+from app.services.ai.connection_scope import ConnectionScope
 from app.services.ai.providers.auth import AuthMethod, METHODS, SecretSlot
 from app.services.ai.providers.kinds import BackendKind, Wire
 
@@ -73,6 +74,19 @@ class PinnedNodeCreate(BaseModel):
     )
     model_ids: dict[str, str] = Field(
         default_factory=dict, description="The provider's own name for a model, e.g. an Azure deployment"
+    )
+    scope: ConnectionScope | None = Field(
+        default=None,
+        description=(
+            "shared (every organisation's; a super admin's only) or organization (one organisation's own). "
+            "Absent: shared for a super admin, the admin's own organisation otherwise"
+        ),
+    )
+    org_id: str | None = Field(
+        default=None,
+        description=(
+            "With scope organization: the owning organisation. A super admin may name any; absent is the caller's"
+        ),
     )
 
     def backend(self) -> InferenceBackend:
@@ -163,6 +177,10 @@ class PinnedNodeView(BaseModel):
     auth_settings: dict[str, str]
     # As ``has_api_key``: whether one is stored, never what it is.
     has_credential: bool
+    #: Shared (every organisation's) or one organisation's own.
+    scope: ConnectionScope
+    #: The owning organisation; None for a shared connection.
+    owner_org_id: str | None
 
     @classmethod
     def of(cls, node: InferenceNode) -> PinnedNodeView:
@@ -182,6 +200,8 @@ class PinnedNodeView(BaseModel):
             auth=AuthMethod(node.auth),
             auth_settings=dict(node.auth_settings),
             has_credential=bool(node.credential),
+            scope=ConnectionScope.of(node.owner_org_id),
+            owner_org_id=node.owner_org_id,
         )
 
 
@@ -195,6 +215,8 @@ class AuthMethodView(BaseModel):
     optional: list[str]
     #: Where its secret goes, or none.
     secret: SecretSlot
+    #: Signs as the server itself: offered for shared connections only, never an organisation's own.
+    server_identity: bool
 
 
 class BackendKindView(BaseModel):
@@ -213,7 +235,11 @@ class BackendKindView(BaseModel):
                 wire=kind.wire,
                 methods=[
                     AuthMethodView(
-                        method=method, settings=list(spec.settings), optional=list(spec.optional), secret=spec.secret
+                        method=method,
+                        settings=list(spec.settings),
+                        optional=list(spec.optional),
+                        secret=spec.secret,
+                        server_identity=method.uses_server_identity,
                     )
                     for method, spec in methods.items()
                 ],

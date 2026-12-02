@@ -2,8 +2,8 @@
 
 GDPR requests arrive here, at the controller's own deployment, and the
 data they concern is spread across the services that registered with
-it. Each approved service with a `base_url` is asked, for the
-organisation whose administrator made the request:
+it. Each approved service with a `base_url` that the organisation ever
+approved is asked, for the organisation whose administrator made the request:
 
 * `DELETE {base_url}/v1/igni/subjects/{user_id}` — erase or redact.
   Must be idempotent: an erasure that half-failed is run again.
@@ -33,6 +33,7 @@ from app.db.sql.models.registered_client import RegisteredClient
 from app.db.sql.registered_clients import RegisteredClientDB
 from app.services.auth.jwt_service import JWTService, TokenUse
 from app.services.auth.token_claims import CustomClaims
+from app.services.identity.organisation_extension_gate import OrganisationExtensionGate
 
 logger = logging.getLogger(__name__)
 
@@ -76,7 +77,7 @@ class ServiceSubjects:
 
     async def erase(self, user_id: str, *, org_id: str) -> list[str]:
         """Every service told; their names. `ErasureIncomplete` if any did not confirm."""
-        services = await RegisteredClientDB().approved_services()
+        services = await self._services(org_id)
         outcomes = await asyncio.gather(*(self._erase_at(service, user_id, org_id) for service in services))
         failed = [service.name for service, ok in zip(services, outcomes) if not ok]
         if failed:
@@ -84,7 +85,7 @@ class ServiceSubjects:
         return [service.name for service in services]
 
     async def export(self, user_id: str, *, org_id: str) -> ExportAnswers:
-        services = await RegisteredClientDB().approved_services()
+        services = await self._services(org_id)
         found = await asyncio.gather(*(self._export_at(service, user_id, org_id) for service in services))
         answers = ExportAnswers()
         for service, export in zip(services, found):
@@ -93,6 +94,11 @@ class ServiceSubjects:
             else:
                 answers.sections[service.name] = {section.name: section.rows for section in export.sections}
         return answers
+
+    @staticmethod
+    async def _services(org_id: str) -> list[RegisteredClient]:
+        """Approved services this organisation let in at some time: a revoked one may still hold its data."""
+        return await OrganisationExtensionGate().ever_approved(org_id, await RegisteredClientDB().approved_services())
 
     def _headers(self, service: RegisteredClient, org_id: str) -> dict[str, str]:
         token = self._tokens.sign(

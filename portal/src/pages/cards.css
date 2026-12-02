@@ -7,9 +7,9 @@
  */
 
 .settings-card {
-  border: var(--borderWidth-thin, 1px) solid var(--borderColor-default);
-  border-radius: var(--borderRadius-medium, 6px);
-  background-color: var(--bgColor-muted);
+  border: var(--border-thin) solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-surface);
 }
 
 /* Matches Primer's ``Table.Title``, deliberately.
@@ -23,13 +23,13 @@
  * type scale, and it is required inside Table.Container for the
  * aria-labelledby wiring. */
 .settings-section-heading {
-  font-size: var(--text-body-size-medium, 14px);
+  font-size: var(--text-md);
   font-weight: var(--text-title-weight-medium, 600);
   line-height: var(--text-body-lineHeight-medium, 1.4285);
 }
 
 .settings-section-caption {
-  color: var(--fgColor-muted);
+  color: var(--fg-muted);
 }
 
 /* The live "that tool does not exist" note under the entry editor.
@@ -38,9 +38,9 @@
  */
 .entry-tool-warning {
   display: block;
-  padding: var(--base-size-8, 0.5rem) var(--base-size-12, 0.75rem);
-  border: var(--borderWidth-thin, 1px) solid var(--borderColor-attention-emphasis);
-  border-radius: var(--borderRadius-medium, 6px);
-  background-color: var(--bgColor-attention-muted);
-  color: var(--fgColor-attention);
+  padding: var(--space-4) var(--space-6);
+  border: var(--border-thin) solid var(--warning);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-raised);
+  color: var(--warning-text);
 }

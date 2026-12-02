@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from functools import partial
+
 from app.services.ai.backend import BackendLease
 from app.services.ai.backend_pool import InferenceBackendPool
 from app.services.ai.backend_provider import BackendConfigError
@@ -37,7 +39,7 @@ class ChatAdmission:
                 producer=caller.user_id,
                 user_id=caller.user_id,
                 model=model,
-                acquire=self._acquire,
+                acquire=partial(self._acquire, org_id=caller.org_id),
                 release=self._pool.release,
                 max_wait=self._max_wait,
             )
@@ -52,5 +54,6 @@ class ChatAdmission:
         except QueueTimeout as exc:
             raise QueueTimeoutRefusal() from exc
 
-    async def _acquire(self, user_id: str, model: str | None) -> BackendLease:
-        return await self._pool.acquire(user_id, model=model)
+    async def _acquire(self, user_id: str, model: str | None, *, org_id: str | None) -> BackendLease:
+        """A lease on a backend *org_id* may use: its own first, then a shared one."""
+        return await self._pool.acquire(user_id, org_id=org_id, model=model)

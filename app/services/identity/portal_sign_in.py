@@ -17,6 +17,7 @@ from app.api.base_v1.schema.portal.user import PortalAccount
 from app.db.redis.authorization_codes import AuthorizationCodeDB, PendingAuthorization
 from app.db.sql.models.registered_client import RegisteredClient
 from app.db.sql.organizations import OrganizationDB
+from app.services.identity.organisation_extension_gate import OrganisationExtensionGate
 from app.services.identity.registry import ClientRegistry
 
 #: The only PKCE method accepted; `plain` would hand the verifier to anyone who saw the request.
@@ -47,6 +48,11 @@ class NotAnOrganisationMember(SignInRefused):
         super().__init__('Not a member of this organisation')
 
 
+class NotApprovedByOrganisation(SignInRefused):
+    def __init__(self) -> None:
+        super().__init__('This organisation has not approved this application')
+
+
 class PortalSignIn:
     """Describes a sign-in request to the person, and issues its code once they choose."""
 
@@ -56,14 +62,21 @@ class PortalSignIn:
         registry: ClientRegistry | None = None,
         organisations: OrganizationDB | None = None,
         codes: AuthorizationCodeDB | None = None,
+        gate: OrganisationExtensionGate | None = None,
     ) -> None:
         self._registry = registry or ClientRegistry()
         self._organisations = organisations or OrganizationDB()
         self._codes = codes or AuthorizationCodeDB()
+        self._gate = gate or OrganisationExtensionGate()
 
     async def describe(self, account: PortalAccount, *, client_id: str, redirect_uri: str) -> AuthorizationAsk:
         client = await self._client(client_id, redirect_uri)
-        return AuthorizationAsk(client_name=client.name, organisations=await self._choices(account.user_id))
+        choices = [
+            choice
+            for choice in await self._choices(account.user_id)
+            if await self._gate.allows(choice.org_id, client.client_id)
+        ]
+        return AuthorizationAsk(client_name=client.name, organisations=choices)
 
     async def authorize(self, account: PortalAccount, request: Authorize) -> Redirect:
         client = await self._client(request.client_id, request.redirect_uri)
@@ -71,6 +84,8 @@ class PortalSignIn:
             raise ChallengeMethodRefused()
         if request.organisation not in {choice.org_id for choice in await self._choices(account.user_id)}:
             raise NotAnOrganisationMember()
+        if not await self._gate.allows(request.organisation, client.client_id):
+            raise NotApprovedByOrganisation()
         code = await self._codes.issue(
             PendingAuthorization(
                 client_id=client.client_id,

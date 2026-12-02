@@ -1,11 +1,7 @@
 /**
- * InferencePage — the states an operator actually lands in.
- *
- * The page exists to answer "do we need another GPU", so the tests that
- * matter are the ones where a wrong answer costs something: a stale node
- * that looks healthy, a fleet with no nodes, and an empty registered
- * list that could mean either "nobody registered" or "registration is
- * switched off".
+ * Model connections — one card per connection, its state as a chip and,
+ * when it fails, the reason on the card. Test, edit and remove are the
+ * card's icons, for a super admin only; the name opens its page.
  */
 import { beforeEach, describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
@@ -56,473 +52,253 @@ function respondWith(payload: object, init?: { status: number }, me: { is_super_
   )
 }
 
-describe('The node list', () => {
-  /**
-   * A row is a disclosure, not a table cell. It carries only what you
-   * scan for — up or down, how loaded, anything queued — because the
-   * table that held everything was seven columns wide and put its most
-   * interesting one off the right edge of the window.
-   */
 
-  async function expand(nodeId: string) {
-    // A native <summary>, reached through the node's name. Scoped to the
-    // list because the "Needs attention" card names unwell nodes too, so
-    // a bare text lookup can match twice.
-    const user = userEvent.setup()
-    const target = await waitFor(() => {
-      const rows = [...document.querySelectorAll('.inference-node-summary')]
-      const row = rows.find((el) => el.textContent?.includes(nodeId))
-      if (!row) throw new Error(`no row for ${nodeId}`)
-      return row
-    })
-    await user.click(target)
-    return user
-  }
+function card(name: string) {
+  return screen.findByRole('listitem', { name })
+}
 
-  test('a collapsed row shows the name and the load, and nothing else', async () => {
+describe('The connection cards', () => {
+  test('a working connection says Connected, its model, its load and where it came from', async () => {
+    respondWith(status({ nodes: [node({ in_flight: 3 })], total_in_flight: 3 }))
+    renderWithProviders(<InferencePage />)
+
+    const c = await card('gpu-01')
+    expect(within(c).getByText('Connected')).toBeInTheDocument()
+    expect(within(c).getByText('igni-1.0-27b')).toBeInTheDocument()
+    expect(within(c).getByText('3 of 64 busy')).toBeInTheDocument()
+    expect(within(c).getByText('12 ms')).toBeInTheDocument()
+    expect(within(c).getByText('From server config')).toBeInTheDocument()
+    expect(within(c).getByText('Own server')).toBeInTheDocument()
+    expect(within(c).queryByText(/did not answer/)).not.toBeInTheDocument()
+  })
+
+  test('a failing connection says Failed and why, on the card', async () => {
+    respondWith(status({ nodes: [node({ health: { state: 'unreachable', detail: 'No response within 3s', latency_ms: null } })] }))
+    renderWithProviders(<InferencePage />)
+
+    const c = await card('gpu-01')
+    expect(within(c).getByText('Failed')).toBeInTheDocument()
+    expect(within(c).getByText('No response within 3s')).toBeInTheDocument()
+    // No latency for a connection that did not answer.
+    expect(within(c).queryByText(/ ms$/)).not.toBeInTheDocument()
+  })
+
+  test('a failure with no reason from the server still says something plain', async () => {
+    respondWith(status({ nodes: [node({ id: 'a', health: { state: 'unreachable', detail: null, latency_ms: null } }), node({ id: 'b', health: { state: 'unknown', detail: null, latency_ms: null } })] }))
+    renderWithProviders(<InferencePage />)
+
+    expect(within(await card('a')).getByText('It did not answer.')).toBeInTheDocument()
+    expect(within(await card('b')).getByText('igni has not reached it yet.')).toBeInTheDocument()
+    expect(within(await card('b')).getByText('Not checked yet')).toBeInTheDocument()
+  })
+
+  test('the status is a chip with a coloured dot, never colour alone', async () => {
+    respondWith(status({ nodes: [node({ health: { state: 'degraded', detail: 'Slow', latency_ms: 900 } })] }))
+    renderWithProviders(<InferencePage />)
+
+    const chip = within(await card('gpu-01')).getByText('Having trouble')
+    expect(chip).toHaveAttribute('data-status', 'attention')
+    expect(chip.querySelector('.status-chip-dot--attention')).not.toBeNull()
+  })
+
+  test('a cloud connection names its provider; a drained one and a queue show as chips', async () => {
     respondWith(
       status({
-        nodes: [node({ in_flight: 12 })],
-            total_in_flight: 12,
-            total_capacity: 64,
-            utilization: 12 / 64,
+        nodes: [node({ kind: 'bedrock', drain: { by: 'u', by_email: 'a@x', at: '2026-11-30T10:00:00Z', reason: null }, metrics: { running: 1, waiting: 4, kv_cache_percent: null, prefix_cache_hit_percent: null, preemptions: null } })],
       }),
     )
-
     renderWithProviders(<InferencePage />)
 
-    expect(await screen.findByText('gpu-01')).toBeInTheDocument()
-    // A bar and its percentage; the exact counts are in the panel. Scoped
-    // to the row, since the capacity card shows a percentage too.
-    expect(screen.getByRole('progressbar', { name: '12 of 64 in flight' })).toBeInTheDocument()
-    const row = document.querySelector('.inference-node-summary')!
-    expect(within(row as HTMLElement).getByText('19%')).toBeInTheDocument()
-    // Detail is behind the disclosure.
-    expect(screen.queryByText('http://gpu-01.internal:8000/v1')).not.toBeInTheDocument()
+    const c = await card('gpu-01')
+    expect(within(c).getByText('AWS Bedrock (Claude)')).toBeInTheDocument()
+    expect(within(c).getByText('Not serving')).toBeInTheDocument()
+    expect(within(c).getByText('4 queued')).toBeInTheDocument()
   })
 
-  test('expanding reveals the address and the model list', async () => {
-    respondWith(status({ nodes: [node({ models: ['base-27b', 'sql-expert'] })], total_in_flight: 0, total_capacity: 64, utilization: 0 }))
-
-    renderWithProviders(<InferencePage />)
-    await expand('gpu-01')
-
-    expect(await screen.findByText('http://gpu-01.internal:8000/v1')).toBeInTheDocument()
-    // Each model is its own Token chip — the base model and then the
-    // adapters — rather than a comma-joined string.
-    expect(screen.getByText('base-27b')).toBeInTheDocument()
-    expect(screen.getByText('sql-expert')).toBeInTheDocument()
-  })
-
-  test('a queue stays visible while collapsed', async () => {
-    // The one number that means "go and look". Burying it behind a click
-    // would defeat the point of scraping it.
-    respondWith(
-      status({
-        nodes: [
-              node({
-                in_flight: 4,
-                metrics: { running: 64, waiting: 5, kv_cache_percent: 97.2, prefix_cache_hit_percent: 81.2, preemptions: 4 },
-                health: { state: 'degraded', detail: '5 request(s) queued on the node itself', latency_ms: 11 },
-              }),
-            ],
-            total_in_flight: 4,
-            total_capacity: 64,
-            utilization: 0.06,
-      }),
-    )
-
-    renderWithProviders(<InferencePage />)
-
-    expect(await screen.findByText('5 queued')).toBeInTheDocument()
-    // The rest of the gauges are not.
-    expect(screen.queryByText(/KV cache/i)).not.toBeInTheDocument()
-  })
-
-  test('the bars are actually filled, and coloured by a real token', async () => {
-    // The regression this exists for: ProgressBar splits `bg` on the dot
-    // and builds `var(--bgColor-<role>-<variant>)` itself. Handing it a
-    // finished `var(...)` yields nested nonsense that the browser drops,
-    // and every bar renders grey with no error anywhere.
-    respondWith(
-      status({
-        nodes: [node({ in_flight: 8, metrics: { running: 8, waiting: 0, kv_cache_percent: 95, prefix_cache_hit_percent: 90, preemptions: 0 } })],
-            total_in_flight: 8,
-            total_capacity: 64,
-            utilization: 0.125,
-      }),
-    )
-
-    renderWithProviders(<InferencePage />)
-    await expand('gpu-01')
-
-    // The label lands on the filled item itself, which is the element
-    // carrying the custom properties.
-    const routed = await screen.findByRole('progressbar', { name: 'Routed by igni: 8 / 64' })
-    expect(routed.style.getPropertyValue('--progress-width')).toBe('12.5%')
-    expect(routed.style.getPropertyValue('--progress-bg')).toBe('var(--bgColor-success-emphasis)')
-
-    // A nearly-full KV cache turns the bar red rather than leaving it
-    // the default green.
-    const cache = screen.getByRole('progressbar', { name: 'KV cache: 95%' })
-    expect(cache.style.getPropertyValue('--progress-bg')).toBe('var(--bgColor-danger-emphasis)')
-  })
-
-  test('expanding shows every gauge the node reported', async () => {
-    respondWith(
-      status({
-        nodes: [node({ in_flight: 4, metrics: { running: 64, waiting: 5, kv_cache_percent: 97.2, prefix_cache_hit_percent: 81.2, preemptions: 4 } })],
-            total_in_flight: 4,
-            total_capacity: 64,
-            utilization: 0.06,
-      }),
-    )
-
-    renderWithProviders(<InferencePage />)
-    await expand('gpu-01')
-
-    // Bars, not a wall of prose: each gauge is labelled and carries its
-    // own readout.
-    expect(await screen.findByLabelText('Routed by igni: 4 / 64')).toBeInTheDocument()
-    expect(screen.getByLabelText('Running on the node: 64 / 64')).toBeInTheDocument()
-    expect(screen.getByLabelText('KV cache: 97.2%')).toBeInTheDocument()
-    expect(screen.getByLabelText('Prefix cache hits: 81.2%')).toBeInTheDocument()
-    expect(screen.getByText('5 requests')).toBeInTheDocument()
-    expect(screen.getByText('4 since start')).toBeInTheDocument()
-  })
-
-  test('a disagreement with our own count is called out in the detail', async () => {
-    // Four leases issued, sixty-four sequences decoding: something else
-    // is using this GPU, and only the node knows.
-    respondWith(
-      status({
-        nodes: [node({ in_flight: 4, metrics: { running: 64, waiting: 0, kv_cache_percent: 80, prefix_cache_hit_percent: 40, preemptions: 0 } })],
-            total_in_flight: 4,
-            total_capacity: 64,
-            utilization: 0.06,
-      }),
-    )
-
-    renderWithProviders(<InferencePage />)
-    await expand('gpu-01')
-
-    expect(await screen.findByText(/something else is using this GPU/i)).toBeInTheDocument()
-  })
-
-  test('what a node serves can be changed after it is added', async () => {
-    // It could only be set once, at creation, inside a dialog — and even
-    // there it was hidden until a probe succeeded. "This node should
-    // also do indexing" is the change people actually make.
-    //
-    // It moved from a checkbox on this row to the node's own page: two
-    // checkboxes that saved on click made a half-applied edit both
-    // possible and invisible on a node with seven fields. The property
-    // asserted is unchanged — the change is reachable after creation —
-    // and `EditNodePage.test.tsx` covers the writing of it.
-    respondWith(
-      status({
-        nodes: [node({ id: 'gpu-hand', source: 'pinned' })],
-            total_in_flight: 0,
-            total_capacity: 64,
-            utilization: 0,
-      }),
-    )
-
-    renderWithProviders(<InferencePage />)
-    await expand('gpu-hand')
-
-    expect(await screen.findByRole('link', { name: /Edit/i })).toHaveAttribute(
-      'href',
-      '/inference/nodes/gpu-hand/edit',
-    )
-  })
-
-  test('a node defined elsewhere says where to change it', async () => {
-    // A configured node changes by redeploy and a registered one by
-    // whatever started the cluster, so offering a form would be a lie.
-    respondWith(status({ nodes: [node({ source: 'static' })] }))
-
-    renderWithProviders(<InferencePage />)
-    await expand('gpu-01')
-
-    expect(await screen.findByText(/change it there and redeploy/i)).toBeInTheDocument()
-  })
-
-  test('removing a node asks first', async () => {
-    // It takes the node out of rotation for everyone, and the same panel
-    // offers a checkbox that only changes what it serves — two very
-    // different outcomes a click apart.
-    let deleted = false
-    server.use(
-      http.delete('/v1/portal/inference/nodes/gpu-hand', () => {
-        deleted = true
-        return new HttpResponse(null, { status: 204 })
-      }),
-    )
-    respondWith(
-      status({
-        nodes: [node({ id: 'gpu-hand', source: 'pinned', in_flight: 3 })],
-            total_in_flight: 3,
-            total_capacity: 64,
-            utilization: 0.05,
-      }),
-    )
-
-    renderWithProviders(<InferencePage />)
-    const user = await expand('gpu-hand')
-    await user.click(await screen.findByRole('button', { name: /remove node/i }))
-
-    // Nothing has happened yet.
-    expect(deleted).toBe(false)
-    expect(await screen.findByText(/Remove gpu-hand\?/)).toBeInTheDocument()
-    // It says what is at stake, including work already in flight.
-    expect(screen.getByText(/3 requests already in flight will finish/)).toBeInTheDocument()
-
-    // Scoped to the dialog: the row's trigger carries the same label,
-    // which is right for the user and ambiguous for the query.
-    const dialog = screen.getByRole('alertdialog')
-    await user.click(within(dialog).getByRole('button', { name: /^Remove node$/ }))
-    await waitFor(() => expect(deleted).toBe(true))
-  })
-
-  test('a refused removal says why instead of failing silently', async () => {
-    server.use(
-      http.delete('/v1/portal/inference/nodes/gpu-hand', () =>
-        HttpResponse.json({ detail: 'That node is still being edited.' }, { status: 409 }),
-      ),
-    )
-    respondWith(status({ nodes: [node({ id: 'gpu-hand', source: 'pinned' })] }))
-
-    renderWithProviders(<InferencePage />)
-    const user = await expand('gpu-hand')
-    await user.click(await screen.findByRole('button', { name: /remove node/i }))
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /^Remove node$/ }))
-
-    expect(await screen.findByText('That node is still being edited.')).toBeInTheDocument()
-  })
-
-  test('cancelling leaves the node alone', async () => {
-    let deleted = false
-    server.use(
-      http.delete('/v1/portal/inference/nodes/gpu-hand', () => {
-        deleted = true
-        return new HttpResponse(null, { status: 204 })
-      }),
-    )
-    respondWith(
-      status({
-        nodes: [node({ id: 'gpu-hand', source: 'pinned' })],
-            total_in_flight: 0,
-            total_capacity: 64,
-            utilization: 0,
-      }),
-    )
-
-    renderWithProviders(<InferencePage />)
-    const user = await expand('gpu-hand')
-    await user.click(await screen.findByRole('button', { name: /remove node/i }))
-    const dialog = await screen.findByRole('alertdialog')
-    await user.click(within(dialog).getByRole('button', { name: /^Cancel$/ }))
-
-    expect(deleted).toBe(false)
-    expect(screen.getByText('gpu-hand')).toBeInTheDocument()
-  })
-
-  test('a node publishing no metrics says so rather than showing zeros', async () => {
+  test('the name opens the connection page', async () => {
     respondWith(status())
-
     renderWithProviders(<InferencePage />)
-    await expand('gpu-01')
 
-    expect(await screen.findByText('no metrics published')).toBeInTheDocument()
+    expect(within(await card('gpu-01')).getByRole('link', { name: 'gpu-01' })).toHaveAttribute('href', '/inference/nodes/gpu-01/edit')
   })
 
-  test('an unreachable node stays listed and explains itself', async () => {
-    // The property that made pinned nodes a table rather than a TTL key.
+  test('the summary counts connections, busy slots and the ones needing attention', async () => {
     respondWith(
       status({
-        nodes: [
-              node({
-                id: 'gpu-hand-01',
-                source: 'pinned',
-                health: { state: 'unreachable', detail: 'No response within 3s', latency_ms: null },
-              }),
-            ],
-            total_in_flight: 0,
-            total_capacity: 64,
-            utilization: 0,
+        nodes: [node(), node({ id: 'gpu-02', health: { state: 'unreachable', detail: 'down', latency_ms: null } })],
+        total_in_flight: 5,
+        total_capacity: 128,
       }),
     )
-
     renderWithProviders(<InferencePage />)
 
-    // Named twice on purpose: once in the row, once in the "Needs
-    // attention" card, which is the point of that card.
-    expect((await screen.findAllByText('gpu-hand-01')).length).toBeGreaterThan(0)
-    await expand('gpu-hand-01')
-    expect(await screen.findByText(/Unreachable — No response within 3s/)).toBeInTheDocument()
+    expect(await screen.findByTestId('connections-summary')).toHaveTextContent('2 connections · 5 of 128 request slots busy · 1 needs attention')
   })
 
-  test('the status dot carries the reason for screen readers', async () => {
-    // Colour is the only signal in the collapsed row, so it cannot be the
-    // only signal.
-    respondWith(
-      status({
-        nodes: [
-              node({ health: { state: 'unreachable', detail: 'No response within 3s', latency_ms: null } }),
-            ],
-            total_in_flight: 0,
-            total_capacity: 64,
-            utilization: 0,
-      }),
-    )
-
-    renderWithProviders(<InferencePage />)
-
-    expect(await screen.findByLabelText('Unreachable: No response within 3s')).toBeInTheDocument()
-  })
-
-  test('how a node was added is detail, not row', async () => {
-    respondWith(
-      status({
-        nodes: [node({ id: 'gpu-fixed' }), node({ id: 'gpu-hand', source: 'pinned' })],
-            total_in_flight: 0,
-            total_capacity: 128,
-            utilization: 0,
-      }),
-    )
-
-    renderWithProviders(<InferencePage />)
-    await waitFor(() => expect(document.querySelectorAll('.inference-node-summary')).toHaveLength(2))
-
-    // Provenance is not state: it matters when you want to change
-    // something, which is when you have opened the node.
-    expect(screen.queryByText(/added here/i)).not.toBeInTheDocument()
-
-    await expand('gpu-hand')
-    expect(await screen.findByText(/someone here, in the portal/i)).toBeInTheDocument()
-  })
-
-  test('a node from configuration says where to change it', async () => {
+  test('a healthy set says nothing about attention', async () => {
     respondWith(status())
-
-    renderWithProviders(<InferencePage />)
-    await expand('gpu-01')
-
-    expect(await screen.findByText(/change it there and redeploy/i)).toBeInTheDocument()
-  })
-
-  test('only a node added here offers removal, and only once expanded', async () => {
-    // A configured node changes by redeploy and a registered one by
-    // whatever started the cluster, so a delete button for either is a
-    // lie.
-    respondWith(
-      status({
-        nodes: [node({ id: 'gpu-fixed' }), node({ id: 'gpu-hand', source: 'pinned' })],
-            total_in_flight: 0,
-            total_capacity: 128,
-            utilization: 0,
-      }),
-    )
-
     renderWithProviders(<InferencePage />)
 
-    expect(screen.queryByRole('button', { name: /remove node/i })).not.toBeInTheDocument()
-
-    await expand('gpu-fixed')
-    expect(screen.queryByRole('button', { name: /remove node/i })).not.toBeInTheDocument()
-
-    await expand('gpu-hand')
-    expect(await screen.findByRole('button', { name: /remove node/i })).toBeInTheDocument()
+    expect(await screen.findByTestId('connections-summary')).toHaveTextContent('1 connection · 0 of 64 request slots busy')
+    expect(screen.getByTestId('connections-summary')).not.toHaveTextContent('attention')
   })
 
-  test('a heartbeat age appears only for registered nodes', async () => {
-    respondWith(
-      status({
-        nodes: [node({ source: 'registered', last_seen_seconds_ago: 900 })],
-            total_in_flight: 0,
-            total_capacity: 64,
-            utilization: 0,
-      }),
-    )
-
-    renderWithProviders(<InferencePage />)
-    await expand('gpu-01')
-
-    expect(await screen.findByText('15m ago')).toBeInTheDocument()
-  })
-
-  test('a configured node has no heartbeat row at all', async () => {
-    // Inventing an age would imply a liveness check that is not
-    // happening — the dot is where its liveness comes from.
-    respondWith(status())
-
-    renderWithProviders(<InferencePage />)
-    await expand('gpu-01')
-
-    expect(await screen.findByText('no metrics published')).toBeInTheDocument()
-    expect(screen.queryByText(/Last heartbeat/i)).not.toBeInTheDocument()
-  })
-
-  test('utilization is a headline number, not a footnote', async () => {
-    respondWith(
-      status({
-        nodes: [node({ in_flight: 48 })],
-            total_in_flight: 48,
-            total_capacity: 64,
-            utilization: 0.75,
-      }),
-    )
-
-    renderWithProviders(<InferencePage />)
-
-    // A stat card, in the idiom the rest of the portal uses for numbers.
-    // The row shows a percentage too, so this is scoped to the card.
-    const card = (await screen.findByText('Capacity in use')).closest('.stat-card')!
-    expect(within(card as HTMLElement).getByText('75%')).toBeInTheDocument()
-    expect(screen.getByText('48 of 64 concurrent')).toBeInTheDocument()
-  })
-
-  test('no nodes says so in the capacity card', async () => {
+  test('no connections says what breaks and what to do', async () => {
     respondWith(status({ nodes: [], total_capacity: 0 }))
-
     renderWithProviders(<InferencePage />)
 
-    expect(await screen.findByText('Capacity in use')).toBeInTheDocument()
-    expect(screen.getByText('no nodes')).toBeInTheDocument()
+    expect(await screen.findByText('No model connections')).toBeInTheDocument()
+    expect(screen.getByText(/chat and indexing both fail/)).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Model connections' })).not.toBeInTheDocument()
   })
 
-  test('the row names the model a node serves', async () => {
-    respondWith(status())
-
-    renderWithProviders(<InferencePage />)
-
-    await waitFor(() => expect(document.querySelectorAll('.inference-node-summary')).toHaveLength(1))
-    expect(document.querySelector('.inference-node-models')).toHaveTextContent('igni-1.0-27b')
-  })
-
-  test('says when registration is switched off', async () => {
+  test('says when self-connecting is switched off, and how to turn it on', async () => {
     respondWith(status({ registration_enabled: false }))
-
     renderWithProviders(<InferencePage />)
 
-    expect(await screen.findByText(/cannot register themselves/i)).toBeInTheDocument()
+    expect(await screen.findByText(/set node_registration_token/)).toBeInTheDocument()
   })
 
-  test('says when it is on, and how often nodes must check in', async () => {
-    respondWith(status({ registration_enabled: true, heartbeat_interval_seconds: 60 }))
-
+  test('says when it is on, and how often clusters must check in', async () => {
+    respondWith(status({ registration_enabled: true, heartbeat_interval_seconds: 45 }))
     renderWithProviders(<InferencePage />)
 
-    expect(await screen.findByText(/check in every 60s/i)).toBeInTheDocument()
+    expect(await screen.findByText(/must check in every 45 s/)).toBeInTheDocument()
   })
 
-  test('a non-admin is told why, not shown an error', async () => {
-    respondWith({ detail: 'Only org admins can view inference node statistics' }, { status: 403 })
-
+  test('someone who is not an admin is told why, not shown an error', async () => {
+    respondWith({ detail: 'nope' }, { status: 403 })
     renderWithProviders(<InferencePage />)
 
-    expect(await screen.findByText(/Admins only/i)).toBeInTheDocument()
+    expect(await screen.findByText('Admins only')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /add connection/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument()
+  })
+
+  test('a status that fails to load says so', async () => {
+    respondWith({ detail: 'database down' }, { status: 500 })
+    renderWithProviders(<InferencePage />)
+
+    expect(await screen.findByText('Could not load the connections')).toBeInTheDocument()
+  })
+
+  test('there is one h1, the nav label', async () => {
+    respondWith(status())
+    renderWithProviders(<InferencePage />)
+
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Model connections')
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+  })
+})
+
+describe('The card icons', () => {
+  test('only a connection added here offers edit and remove', async () => {
+    respondWith(status({ nodes: [node({ id: 'mine', source: 'pinned' }), node({ id: 'conf', source: 'static' }), node({ id: 'reg', source: 'registered' })] }))
+    renderWithProviders(<InferencePage />)
+
+    const mine = await card('mine')
+    expect(within(mine).getByRole('link', { name: 'Edit mine' })).toHaveAttribute('href', '/inference/nodes/mine/edit')
+    expect(within(mine).getByRole('button', { name: 'Remove mine' })).toBeInTheDocument()
+    for (const id of ['conf', 'reg']) {
+      const c = await card(id)
+      expect(within(c).queryByRole('link', { name: `Edit ${id}` })).not.toBeInTheDocument()
+      expect(within(c).queryByRole('button', { name: `Remove ${id}` })).not.toBeInTheDocument()
+      // Every connection can be tested, however it arrived.
+      expect(within(c).getByRole('button', { name: `Test ${id}` })).toBeInTheDocument()
+    }
+  })
+
+  test('Test reads the status afresh and says what it found', async () => {
+    let reads = 0
+    server.use(
+      http.get('/v1/portal/inference', () => {
+        reads += 1
+        return HttpResponse.json(status({ nodes: [node({ health: reads > 1 ? { state: 'unreachable', detail: 'Connection refused', latency_ms: null } : { state: 'healthy', detail: null, latency_ms: 12 } })] }))
+      }),
+      http.get('/v1/portal/me', () => HttpResponse.json({ user_id: 'u-1', organizations: [{ id: 'o-1' }], is_super_admin: true })),
+    )
+    renderWithProviders(<InferencePage />)
+    const user = userEvent.setup()
+
+    await user.click(within(await card('gpu-01')).getByRole('button', { name: 'Test gpu-01' }))
+
+    expect(await screen.findByText('gpu-01: failed')).toBeInTheDocument()
+    expect(screen.getAllByText('Connection refused').length).toBeGreaterThan(0)
+    expect(reads).toBe(2)
+  })
+
+  test('a connection that answers the test says how fast', async () => {
+    respondWith(status())
+    renderWithProviders(<InferencePage />)
+    const user = userEvent.setup()
+
+    await user.click(within(await card('gpu-01')).getByRole('button', { name: 'Test gpu-01' }))
+
+    expect(await screen.findByText('gpu-01 answered')).toBeInTheDocument()
+    expect(screen.getByText('In 12 ms.')).toBeInTheDocument()
+  })
+
+  test('removing asks first, names every organisation and what is running, then removes', async () => {
+    respondWith(status({ nodes: [node({ source: 'pinned', in_flight: 3 })] }))
+    let removed = ''
+    server.use(
+      http.delete('/v1/portal/inference/nodes/:id', ({ params }) => {
+        removed = String(params.id)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    renderWithProviders(<InferencePage />)
+    const user = userEvent.setup()
+
+    await user.click(within(await card('gpu-01')).getByRole('button', { name: 'Remove gpu-01' }))
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent('Every organisation on this server stops getting answers from it')
+    expect(dialog).toHaveTextContent('3 requests already running will finish')
+    expect(removed).toBe('')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Remove connection' }))
+    await waitFor(() => expect(removed).toBe('gpu-01'))
+    expect(await screen.findByText('gpu-01 removed')).toBeInTheDocument()
+  })
+
+  test('cancelling leaves the connection alone', async () => {
+    respondWith(status({ nodes: [node({ source: 'pinned' })] }))
+    let removed = false
+    server.use(http.delete('/v1/portal/inference/nodes/:id', () => { removed = true; return new HttpResponse(null, { status: 204 }) }))
+    renderWithProviders(<InferencePage />)
+    const user = userEvent.setup()
+
+    await user.click(within(await card('gpu-01')).getByRole('button', { name: 'Remove gpu-01' }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Nothing is running on it now.')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(removed).toBe(false)
+  })
+
+  test('a refused removal says why, inside the dialog', async () => {
+    respondWith(status({ nodes: [node({ source: 'pinned' })] }))
+    server.use(http.delete('/v1/portal/inference/nodes/:id', () => HttpResponse.json({ detail: 'The database is not answering.' }, { status: 503 })))
+    renderWithProviders(<InferencePage />)
+    const user = userEvent.setup()
+
+    await user.click(within(await card('gpu-01')).getByRole('button', { name: 'Remove gpu-01' }))
+    await user.click(screen.getByRole('button', { name: 'Remove connection' }))
+
+    expect(await within(screen.getByRole('alertdialog')).findByText('The database is not answering.')).toBeInTheDocument()
+  })
+})
+
+describe('An org admin who is not a super admin', () => {
+  test('sees the connections but no way to change or test them', async () => {
+    respondWith(status({ nodes: [node({ source: 'pinned' })] }), undefined, { is_super_admin: false })
+    renderWithProviders(<InferencePage />)
+
+    const c = await card('gpu-01')
+    expect(within(c).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(c).queryByRole('link', { name: /Edit/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /add connection/i })).not.toBeInTheDocument()
+    expect(await screen.findByText(/Only a super admin can add or change shared connections/)).toBeInTheDocument()
   })
 })
 
@@ -545,7 +321,7 @@ describe('Adding a node', () => {
 
   async function openAndCheck(url = 'http://gpu-rack-01.internal:8000/v1') {
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: /add node/i }))
+    await user.click(await screen.findByRole('button', { name: /add connection/i }))
     await user.type(screen.getByPlaceholderText(/gpu-rack-01.internal/i), url)
     await user.click(screen.getByRole('button', { name: /^check$/i }))
     return user
@@ -631,290 +407,56 @@ describe('Adding a node', () => {
 
     renderWithProviders(<InferencePage />)
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: /add node/i }))
+    await user.click(await screen.findByRole('button', { name: /add connection/i }))
 
-    const submit = screen.getAllByRole('button', { name: /add node/i }).at(-1)!
-    expect(submit).toBeDisabled()
+    // Add is never greyed out: pressing it says what is missing and sends nothing.
+    let posted = false
+    server.use(http.post('/v1/portal/inference/nodes', () => { posted = true; return HttpResponse.json({}) }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^add connection$/i }))
+    expect(await screen.findByText('Check the node first, to see which models it serves.')).toBeInTheDocument()
+    expect(posted).toBe(false)
   })
 })
 
-describe('Row alignment', () => {
-  /**
-   * Each row is its own <summary>, so its own grid container. With
-   * `auto` or `minmax()` tracks every row sized its columns to its own
-   * content — a node called gpu-lora-01 serving three models resolved
-   * differently from gpu-offline-04 serving one — and the
-   * columns visibly stepped in and out down the list.
-   *
-   * Fixed tracks resolve identically in every row. Asserted on the
-   * declaration rather than on layout, because jsdom does not lay out.
-   */
-  test('every row declares the same fixed column tracks', async () => {
+
+describe('Each organisation’s own connections, for a super admin', () => {
+  test('the shared ones come first, then each organisation’s under its name', async () => {
     respondWith(
       status({
         nodes: [
-              node({ id: 'gpu-lora-01' }),
-              node({ id: 'gpu-offline-04' }),
-            ],
-            total_in_flight: 0,
-            total_capacity: 128,
-            utilization: 0,
+          node({ id: 'shared-1', scope: 'shared', owner_org_id: null }),
+          node({ id: 'b-own', source: 'pinned', scope: 'organization', owner_org_id: 'org-b' }),
+          node({ id: 'a-own', source: 'pinned', scope: 'organization', owner_org_id: 'org-a' }),
+        ],
       }),
     )
-
-    renderWithProviders(<InferencePage />)
-
-    await waitFor(() => expect(document.querySelectorAll('.inference-node-summary')).toHaveLength(2))
-    // Same class, so the same tracks — the bug was the tracks being
-    // content-sized rather than the rows differing.
-    const rows = [...document.querySelectorAll('.inference-node-summary')]
-    expect(new Set(rows.map((r) => r.className)).size).toBe(1)
-  })
-})
-
-describe('Column alignment', () => {
-  /**
-   * The models text used to trail the node name inside a flex, so it
-   * started wherever that row's name happened to end — it landed at a
-   * different x on every row and never formed a readable column.
-   *
-   * jsdom does not lay out, so this asserts the structure that produces
-   * the alignment: name and models are siblings in the row's own grid,
-   * not nested one inside the other.
-   */
-  test('models is a sibling column of the name, not nested inside it', async () => {
-    respondWith(
-      status({
-        nodes: [
-              node({ id: 'gpu-busy-02' }),
-              node({ id: 'gpu-offline-04' }),
-            ],
-            total_in_flight: 0,
-            total_capacity: 72,
-            utilization: 0,
-      }),
-    )
-
-    renderWithProviders(<InferencePage />)
-    await waitFor(() => expect(document.querySelectorAll('.inference-node-summary')).toHaveLength(2))
-
-    for (const row of document.querySelectorAll('.inference-node-summary')) {
-      const name = row.querySelector('.inference-node-name')!
-      const models = row.querySelector('.inference-node-models')!
-      // Same parent — the grid — so both sit in their own fixed track.
-      expect(models.parentElement).toBe(name.parentElement)
-      expect(name.contains(models)).toBe(false)
-    }
-  })
-
-  test('the queue reserves its space so it cannot shift the bar', async () => {
-    // A row with a queue and a row without must still line their bars up.
-    respondWith(
-      status({
-        nodes: [
-              node({ id: 'quiet' }),
-              node({
-                id: 'queued',
-                metrics: { running: 4, waiting: 5, kv_cache_percent: 20, prefix_cache_hit_percent: 50, preemptions: 0 },
-              }),
-            ],
-            total_in_flight: 0,
-            total_capacity: 128,
-            utilization: 0,
-      }),
-    )
-
-    renderWithProviders(<InferencePage />)
-    await waitFor(() => expect(document.querySelectorAll('.inference-node-summary')).toHaveLength(2))
-
-    // Present in both rows, empty in one: a cell that disappeared would
-    // let the bar beside it slide.
-    expect(document.querySelectorAll('.inference-node-queue')).toHaveLength(2)
-  })
-})
-
-describe('Changing what a node serves', () => {
-  /**
-   * View only. The row used to carry two checkboxes that PATCHed on
-   * change with no Save — a shape that made a half-applied edit both
-   * possible and invisible, on a node with seven fields. Editing is a
-   * page of its own now, reached by Edit.
-   */
-
-  async function expand(nodeId: string) {
-    const user = userEvent.setup()
-    const target = await waitFor(() => {
-      const rows = [...document.querySelectorAll('.inference-node-summary')]
-      const row = rows.find((el) => el.textContent?.includes(nodeId))
-      if (!row) throw new Error(`no row for ${nodeId}`)
-      return row
-    })
-    await user.click(target)
-    return user
-  }
-
-  const pinned: Partial<NodeStatus> = { source: 'pinned' }
-
-  test('Edit links to the node page', async () => {
-    respondWith(status({ nodes: [node(pinned)], total_in_flight: 0, total_capacity: 64, utilization: 0 }))
-
-    renderWithProviders(<InferencePage />)
-    await expand('gpu-01')
-
-    const edit = await screen.findByRole('link', { name: /Edit/i })
-    expect(edit).toHaveAttribute('href', '/inference/nodes/gpu-01/edit')
-  })
-
-  test('a node defined elsewhere offers no Edit', async () => {
-    // Its definition lives in the cluster or the config file, so a form
-    // here could not save. Stop serving still applies to it.
-    respondWith(status({ nodes: [node({ source: 'registered' })], total_in_flight: 0, total_capacity: 64, utilization: 0 }))
-
-    renderWithProviders(<InferencePage />)
-    await expand('gpu-01')
-
-    expect(await screen.findByText(/change it in whatever starts the cluster/i)).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Edit/i })).toBeNull()
-  })
-})
-
-describe('Taking a node out of rotation', () => {
-  /**
-   * The switch a self-registered node never had. Its source read
-   * "change it in whatever starts the cluster", because a registration is
-   * idempotent and the cluster re-announces itself every 60 seconds — so
-   * anything written here would be overwritten inside three minutes. The
-   * drain is stored separately and outlives that, which is what makes a
-   * switch here honest.
-   */
-
-  async function expand(nodeId: string) {
-    const user = userEvent.setup()
-    const target = await waitFor(() => {
-      const rows = [...document.querySelectorAll('.inference-node-summary')]
-      const row = rows.find((el) => el.textContent?.includes(nodeId))
-      if (!row) throw new Error(`no row for ${nodeId}`)
-      return row
-    })
-    await user.click(target)
-    return user
-  }
-
-  const drained = {
-    by: 'u-1',
-    by_email: 'admin@example.com',
-    at: '2026-09-02T10:00:00Z',
-    reason: 'firmware update',
-  }
-
-  test('a registered node can be switched off, which it could not before', async () => {
-    respondWith(status({ nodes: [node({ source: 'registered' })], total_in_flight: 0, total_capacity: 64, utilization: 0 }))
-
-    let drainedWith: unknown = null
     server.use(
-      http.post('/v1/portal/inference/nodes/gpu-01/drain', async ({ request }) => {
-        drainedWith = await request.json()
-        return HttpResponse.json(drained)
-      }),
+      http.get('/v1/portal/deployment/organizations', () =>
+        HttpResponse.json([
+          { id: 'org-a', slug: 'a', display_name: 'Acme', domains: [], members: 1 },
+          { id: 'org-b', slug: 'b', display_name: 'Beta', domains: [], members: 1 },
+        ]),
+      ),
     )
-
     renderWithProviders(<InferencePage />)
-    const user = await expand('gpu-01')
 
-    await user.click(await screen.findByRole('button', { name: /Stop serving gpu-01/i }))
-
-    await waitFor(() => expect(drainedWith).not.toBeNull())
-  })
-
-  test('a failed stop says so instead of failing silently', async () => {
-    respondWith(status({ nodes: [node({ source: 'registered' })] }))
-    server.use(
-      http.post('/v1/portal/inference/nodes/gpu-01/drain', () => new HttpResponse(null, { status: 500 })),
+    await waitFor(() =>
+      expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+        'Shared with every organisation',
+        "Acme's own",
+        "Beta's own",
+      ]),
     )
-
-    renderWithProviders(<InferencePage />)
-    const user = await expand('gpu-01')
-    await user.click(await screen.findByRole('button', { name: /Stop serving gpu-01/i }))
-
-    expect(await screen.findByText('Could not stop the node serving.')).toBeInTheDocument()
+    expect(within(await card('a-own')).getByText('Acme')).toBeInTheDocument()
+    expect(within(await card('a-own')).getByRole('button', { name: 'Test a-own' })).toBeInTheDocument()
+    expect(within(await card('shared-1')).queryByText('Acme')).not.toBeInTheDocument()
   })
 
-  test('a drained node says who stopped it, and why', async () => {
-    respondWith(status({ nodes: [node({ drain: drained })], total_in_flight: 0, total_capacity: 0, utilization: 0 }))
-
-    renderWithProviders(<InferencePage />)
-    await expand('gpu-01')
-
-    // Offers the opposite action, so the state is unambiguous.
-    expect(await screen.findByRole('button', { name: /Resume gpu-01/i })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Stop serving/i })).not.toBeInTheDocument()
-    // The record answers "why is this off?" without an audit search.
-    expect(screen.getByText(/admin@example.com/)).toBeInTheDocument()
-    expect(screen.getByText(/firmware update/)).toBeInTheDocument()
-  })
-
-  test('a drained node is visible while collapsed', async () => {
-    // Otherwise you have to open every row to find the GPU somebody
-    // stopped last week.
-    respondWith(status({ nodes: [node({ drain: drained })], total_in_flight: 0, total_capacity: 0, utilization: 0 }))
-
+  test('with no organisation’s own, the list is one group as before', async () => {
+    respondWith(status({ nodes: [node({ id: 'shared-1', scope: 'shared', owner_org_id: null })] }))
     renderWithProviders(<InferencePage />)
 
-    expect(await screen.findByText('not serving')).toBeInTheDocument()
-  })
-
-  test('switching it back on clears the drain rather than writing a flag', async () => {
-    respondWith(status({ nodes: [node({ drain: drained })], total_in_flight: 0, total_capacity: 0, utilization: 0 }))
-
-    let resumed = false
-    server.use(
-      http.delete('/v1/portal/inference/nodes/gpu-01/drain', () => {
-        resumed = true
-        return new HttpResponse(null, { status: 204 })
-      }),
-    )
-
-    renderWithProviders(<InferencePage />)
-    const user = await expand('gpu-01')
-
-    await user.click(await screen.findByRole('button', { name: /Resume gpu-01/i }))
-
-    await waitFor(() => expect(resumed).toBe(true))
-  })
-
-  test('the node stays listed while drained', async () => {
-    // A switch whose subject disappears cannot be switched back.
-    respondWith(status({ nodes: [node({ drain: drained })], total_in_flight: 0, total_capacity: 0, utilization: 0 }))
-
-    renderWithProviders(<InferencePage />)
-
-    expect(await screen.findByText('gpu-01')).toBeInTheDocument()
-  })
-})
-
-describe('An org admin who is not a super admin', () => {
-  // The fleet serves every organisation, so an org admin sees it but
-  // cannot change it (SER-32).
-  test('sees the fleet but no controls to change it', async () => {
-    respondWith(
-      status({
-        nodes: [node({ id: 'gpu-hand', source: 'pinned' })],
-            total_in_flight: 0,
-            total_capacity: 64,
-            utilization: 0,
-      }),
-      undefined,
-      { is_super_admin: false },
-    )
-    const user = userEvent.setup()
-    renderWithProviders(<InferencePage />)
-
-    expect(await screen.findByText(/Only a super admin can add or change nodes/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Add node/ })).not.toBeInTheDocument()
-
-    await user.click(await screen.findByText('gpu-hand'))
-    expect(screen.queryByRole('button', { name: /Remove node/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Stop serving/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Edit/ })).not.toBeInTheDocument()
+    await card('shared-1')
+    expect(screen.queryByRole('heading', { level: 2, name: /Shared with every organisation/ })).not.toBeInTheDocument()
   })
 })

@@ -24,6 +24,11 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'registered_clients.state',
         'registered_clients.created_at',
         'registered_clients.decided_at',
+        # An organisation's own approval of an extension: software and a decision; who decided is personal.
+        'organisation_extension_approvals.org_id',
+        'organisation_extension_approvals.client_id',
+        'organisation_extension_approvals.state',
+        'organisation_extension_approvals.decided_at',
         # The priority order of extensions, which settles their collisions.
         # Software; who set it is in `personal_columns.py`.
         'extension_priority.extension_id',
@@ -69,6 +74,9 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         # `PERSONAL_DATA_COLUMNS`; an inference node's is not.
         'audit_events.org_id',
         'inference_nodes.org_id',
+        # The organisation that owns a model connection, or null for a shared
+        # one: whose connection it is, never a person's.
+        'inference_nodes.owner_org_id',
         'org_groups.org_id',
         'person_event_owner.org_id',
     }
@@ -120,6 +128,8 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         # its kind. The person is `chat_usage.user_id`, classified elsewhere.
         'chat_usage.backend_id',
         'chat_usage.kind',
+        # Whether that backend was shared or the organisation's own.
+        'chat_usage.backend_scope',
         # How much of the prompt the cache read and wrote: counts, of a turn.
         'chat_usage.cache_read_tokens',
         'chat_usage.cache_write_tokens',
@@ -258,6 +268,22 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'org_run_quotas.max_turn_tokens',
         'org_run_quotas.detect_loops',
         'org_run_quotas.updated_at',
+        'licence_seat_reports.module',
+        'licence_seat_reports.people',
+        'licence_seat_reports.band',
+        'licence_seat_reports.over_band',
+        'licence_seat_reports.grace_ends',
+        'licence_seat_reports.term_start',
+        'licence_seat_reports.client_id',
+        'licence_seat_reports.reported_at',
+        'org_awake_days.org_id',
+        'org_awake_days.day',
+        'org_awake_days.awake_vm_seconds',
+        'org_awake_days.reported_at',
+        'awake_report_intervals.client_id',
+        'awake_report_intervals.interval_start',
+        'awake_report_intervals.interval_end',
+        'awake_report_intervals.recorded_at',
         'app_spaces.id',
         'app_spaces.app_id',
         'app_spaces.created_at',

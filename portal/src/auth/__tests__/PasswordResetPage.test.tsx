@@ -8,20 +8,39 @@
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { PasswordResetPage } from '../PasswordResetPage'
 
 describe('PasswordResetPage', () => {
-  test('step 1 — Send reset code is disabled until email typed', async () => {
+  test('step 1: Send reset code is never disabled; an empty email is said on submit and sends nothing', async () => {
+    let sent = 0
+    server.use(http.post('/v1/send-reset-password-code', () => { sent += 1; return HttpResponse.json({ ok: true }) }))
     renderWithProviders(<PasswordResetPage />, { route: '/reset-password' })
 
     const btn = await screen.findByRole('button', { name: /Send reset code/i })
-    expect(btn).toBeDisabled()
-
-    await userEvent.type(screen.getByLabelText(/Email address/i), 'a@b.com')
     expect(btn).toBeEnabled()
+    await userEvent.click(btn)
+
+    expect(await screen.findByText('Enter your email')).toBeInTheDocument()
+    expect(sent).toBe(0)
+  })
+
+  test('the code goes on by itself at the sixth digit, and a short one is refused', async () => {
+    server.use(http.post('/v1/send-reset-password-code', () => HttpResponse.json({ ok: true })))
+    renderWithProviders(<PasswordResetPage />, { route: '/reset-password' })
+    await userEvent.type(screen.getByLabelText(/Email address/i), 'a@b.com')
+    await userEvent.click(screen.getByRole('button', { name: /Send reset code/i }))
+
+    const code = await screen.findByLabelText(/Reset code/i)
+    await userEvent.type(code, '12a3')
+    expect(code).toHaveValue('123')
+    await userEvent.click(screen.getByRole('button', { name: /Continue/i }))
+    expect(await screen.findByText('Enter the 6-digit code from the email')).toBeInTheDocument()
+
+    await userEvent.type(code, '456')
+    expect(await screen.findByLabelText(/New password/i)).toBeInTheDocument()
   })
 
   test('submitting email advances to code step', async () => {
@@ -46,10 +65,12 @@ describe('PasswordResetPage', () => {
     await userEvent.type(screen.getByLabelText(/Email address/i), 'a@b.com')
     await userEvent.click(screen.getByRole('button', { name: /Send reset code/i }))
     await userEvent.type(await screen.findByLabelText(/Reset code/i), '123456')
-    await userEvent.click(screen.getByRole('button', { name: /Continue/i }))
 
     await userEvent.type(await screen.findByLabelText(/New password/i), 'short')
-    expect(await screen.findByText(/Missing:/i)).toBeInTheDocument()
+    const rules = screen.getByRole('list', { name: 'Password rules' })
+    expect(within(rules).getByText(/At least 8 characters/).closest('li')).toHaveAttribute('data-met', 'false')
+    await userEvent.click(screen.getByRole('button', { name: /Reset password/i }))
+    expect(await screen.findByText(/Still missing: at least 8 characters/)).toBeInTheDocument()
   })
 
   test('happy path: completes reset and shows success banner', async () => {
@@ -64,7 +85,6 @@ describe('PasswordResetPage', () => {
     await userEvent.type(screen.getByLabelText(/Email address/i), 'a@b.com')
     await userEvent.click(screen.getByRole('button', { name: /Send reset code/i }))
     await userEvent.type(await screen.findByLabelText(/Reset code/i), '123456')
-    await userEvent.click(screen.getByRole('button', { name: /Continue/i }))
 
     await userEvent.type(await screen.findByLabelText(/New password/i), 'Str0ng!Pass')
     await userEvent.type(screen.getByLabelText(/Confirm password/i), 'Str0ng!Pass')

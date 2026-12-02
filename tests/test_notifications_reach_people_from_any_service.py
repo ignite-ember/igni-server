@@ -49,6 +49,7 @@ async def _uploaded(client, *, extension_id: str | None, pages: tuple[str, ...] 
     `extension_id` is None."""
     service = RegisteredService(name=extension_id or 'No extension', base_url=f'https://{uuid.uuid4().hex[:6]}.test')
     await service.approve()
+    await service.approve_everywhere()
     if extension_id is not None:
         bundle = ExtensionBundle.of(_manifest(extension_id, *pages))
         uploaded = await client.put(

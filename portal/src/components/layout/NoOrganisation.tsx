@@ -1,12 +1,16 @@
 import { useRef, useState } from 'react'
-import { Banner, Button, FormControl, Link, Stack, Text, TextInput } from '@primer/react'
-import { Blankslate } from '@primer/react/experimental'
-import { OrganizationIcon } from '@primer/octicons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link as RouterLink } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
 import type { DeploymentOrg } from '../../types'
+import { Banner } from '../../ui/Banner'
+import { Button } from '../../ui/Button'
+import { DetailSection } from '../../ui/DetailSection'
+import { Field } from '../../ui/Field'
+import { TextInput } from '../../ui/inputs'
+import { PageShell } from '../../ui/PageShell'
 import { CreateOrgDialog } from '../org/CreateOrgDialog'
 
 /**
@@ -27,47 +31,46 @@ function CompanyAddress() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['me'] }),
   })
 
+  const [missing, setMissing] = useState<'email' | 'code' | null>(null)
+
   return (
-    <Stack gap="condensed">
+    <DetailSection title="Move onto your company address">
       <form
+        className="inline-form"
         onSubmit={(e) => {
           e.preventDefault()
-          if (email.trim()) send.mutate(email.trim())
+          if (!email.trim()) return setMissing('email')
+          setMissing(null)
+          send.mutate(email.trim())
         }}
       >
-        <Stack direction="horizontal" align="end" gap="condensed">
-          <FormControl>
-            <FormControl.Label>Your company address</FormControl.Label>
-            <TextInput type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@acme.com" />
-          </FormControl>
-          <Button type="submit" disabled={!email.trim() || send.isPending}>
-            Send code
-          </Button>
-        </Stack>
+        <Field label="Your company address" error={missing === 'email' ? 'Enter your address at the company.' : undefined}>
+          <TextInput type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@acme.com" />
+        </Field>
+        <Button type="submit" busy={send.isPending}>
+          Send code
+        </Button>
       </form>
       {send.isSuccess && (
         <form
+          className="inline-form"
           onSubmit={(e) => {
             e.preventDefault()
-            if (code.trim()) confirm.mutate()
+            if (!code.trim()) return setMissing('code')
+            setMissing(null)
+            confirm.mutate()
           }}
         >
-          <Stack direction="horizontal" align="end" gap="condensed">
-            <FormControl>
-              <FormControl.Label>Code</FormControl.Label>
-              <FormControl.Caption>{send.data.message}</FormControl.Caption>
-              <TextInput value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" />
-            </FormControl>
-            <Button type="submit" variant="primary" disabled={!code.trim() || confirm.isPending}>
-              Use this address
-            </Button>
-          </Stack>
+          <Field label="Code" hint={send.data.message} error={missing === 'code' ? 'Enter the code from the email.' : undefined}>
+            <TextInput value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" />
+          </Field>
+          <Button type="submit" variant="primary" busy={confirm.isPending}>
+            Use this address
+          </Button>
         </form>
       )}
-      {(send.isError || confirm.isError) && (
-        <Banner variant="critical" title="Not changed" description={refusalOf(send.error ?? confirm.error)} />
-      )}
-    </Stack>
+      {(send.isError || confirm.isError) && <Banner title="Not changed">{refusalOf(send.error ?? confirm.error)}</Banner>}
+    </DetailSection>
   )
 }
 
@@ -91,40 +94,35 @@ export function NoOrganisation({ isSuperAdmin }: { isSuperAdmin: boolean }) {
   const anyOrganisation = (orgs.data ?? []).length > 0
 
   return (
-    <Stack gap="normal" padding="spacious">
-      <Blankslate border>
-        <Blankslate.Visual>
-          <OrganizationIcon size={24} />
-        </Blankslate.Visual>
-        <Blankslate.Heading>You're not in an organisation yet</Blankslate.Heading>
-        <Blankslate.Description>
-          {!isSuperAdmin && (
-            <Text>Ask an admin of your organisation to invite you, or a super admin to create one.</Text>
-          )}
-          {isSuperAdmin && !anyOrganisation && (
-            <Text>
-              Create your company's organisation and give it your email domains. Everybody who signs up with an
-              address on them joins it.
-            </Text>
-          )}
-          {isSuperAdmin && anyOrganisation && (
-            <Text>
-              This account was made before the organisation existed. Move it onto your address at the company, or{' '}
-              <Link as={RouterLink} to="/super-admins">
-                make a colleague a super admin
-              </Link>{' '}
-              and delete this account.
-            </Text>
-          )}
-        </Blankslate.Description>
-        {isSuperAdmin && !anyOrganisation && orgs.isSuccess && (
+    <PageShell
+      title="You're not in an organisation yet"
+      subtitle={
+        !isSuperAdmin ? (
+          'Ask an admin of your organisation to invite you, or a super admin to create one.'
+        ) : !anyOrganisation ? (
+          "Create your company's organisation and give it your email domains. Everybody who signs up with an address on them joins it."
+        ) : (
+          <>
+            This account was made before the organisation existed. Move it onto your address at the company, or{' '}
+            <Link className="text-link" to="/super-admins">
+              make a colleague a super admin
+            </Link>{' '}
+            and delete this account.
+          </>
+        )
+      }
+      actions={
+        isSuperAdmin &&
+        !anyOrganisation &&
+        orgs.isSuccess && (
           <Button ref={createRef} variant="primary" onClick={() => setCreating(true)}>
-            Create organization
+            Create organisation
           </Button>
-        )}
-      </Blankslate>
+        )
+      }
+    >
       {isSuperAdmin && anyOrganisation && <CompanyAddress />}
       {creating && <CreateOrgDialog onClose={() => setCreating(false)} returnFocusRef={createRef} />}
-    </Stack>
+    </PageShell>
   )
 }

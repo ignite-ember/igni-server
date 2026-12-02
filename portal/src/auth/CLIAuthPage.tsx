@@ -1,5 +1,5 @@
 /**
- * CLI authentication page — styled to match the landing page.
+ * The desktop app's and the CLI's sign-in hand-off, in the signed-out frame.
  *
  * Flow:
  * 1. CLI starts a local HTTP server and opens the browser to:
@@ -21,23 +21,19 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation } from '@tanstack/react-query'
-import {
-  Banner,
-  Spinner,
-  Text,
-} from '@primer/react'
-import { ChevronRightIcon, CheckCircleIcon, ShieldLockIcon, TerminalIcon } from '@primer/octicons-react'
 import client from '../api/client'
-import { IgniLogo } from '../components/IgniLogo'
 import type { CLITokenResponse, UserMe, OrgSummary } from '../types'
-import { Fireworks } from './Fireworks'
-import './CLIAuthPage.css'
+import { AuthShell } from '../ui/AuthShell'
+import { Banner } from '../ui/Banner'
+import { Icon } from '../ui/Icon'
 
 export function CLIAuthPage() {
   const [searchParams] = useSearchParams()
   const port = searchParams.get('port')
   const [done, setDone] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The organisation picked, so its row shows the spinner.
+  const [chosen, setChosen] = useState<string | null>(null)
 
   const meQuery = useQuery({
     queryKey: ['me'],
@@ -71,6 +67,7 @@ export function CLIAuthPage() {
 
   const handleSelect = (orgId: string) => {
     if (tokenMutation.isPending) return
+    setChosen(orgId)
     tokenMutation.mutate(orgId)
   }
 
@@ -95,99 +92,62 @@ export function CLIAuthPage() {
   // where it reads most naturally.
   if (!port) {
     return (
-      <div className="cli-auth-page">
-        <div className="cli-auth-container">
-          <div className="cli-auth-logo"><IgniLogo size={48} /></div>
-          <h1 className="cli-auth-title">Invalid Request</h1>
-          <p className="cli-auth-subtitle">Missing port parameter. Please restart the CLI login flow.</p>
-        </div>
-      </div>
+      <AuthShell title="This link is incomplete" subtitle="Start the sign-in again from igni (type /login)." />
     )
   }
 
   // ── Success ──
   if (done) {
     return (
-      <div className="cli-auth-page">
-        <Fireworks className="cli-auth-fireworks-canvas" />
-        <div className="cli-auth-container">
-          <div className="cli-auth-success-icon">
-            <CheckCircleIcon size={32} fill="#F97316" />
-          </div>
-          <h2 className="cli-auth-success-title">CLI Authenticated</h2>
-          <p className="cli-auth-success-hint">
-            You're all set. Return to your terminal to start using igni.
-          </p>
-          <div className="cli-auth-terminal-hint">
-            <TerminalIcon size={16} />
-            You can close this window
-          </div>
+      <AuthShell title="You're connected" subtitle="Go back to igni. You can close this tab." bare>
+        <div role="status" style={{ display: 'flex', justifyContent: 'center' }}>
+          <span className="entity-glyph" aria-hidden="true">
+            <Icon name="check" />
+          </span>
         </div>
-      </div>
+      </AuthShell>
     )
   }
 
   // ── Loading ──
   if (meQuery.isLoading || (orgs.length <= 1 && !error)) {
     return (
-      <div className="cli-auth-page">
-        <div className="cli-auth-container">
-          <div className="cli-auth-logo"><IgniLogo size={48} /></div>
-          <Spinner size="large" />
-          <p className="cli-auth-subtitle" style={{ marginTop: 16 }}>Authorizing...</p>
+      <AuthShell title="Connecting…" subtitle="Linking igni on this computer to your account." bare>
+        <div className="page-loading" role="status">
+          <span className="ui-spinner" aria-hidden="true" />
+          Connecting…
         </div>
-      </div>
+      </AuthShell>
     )
   }
 
-  // ── Org selection ──
+  // ── Organisation choice ──
   return (
-    <div className="cli-auth-page">
-      <div className="cli-auth-container">
-        <div className="cli-auth-logo"><IgniLogo size={48} /></div>
-
-        <h1 className="cli-auth-title">
-          Authorize <span className="cli-auth-gradient">igni</span>
-        </h1>
-
-        <p className="cli-auth-subtitle">
-          Select the organization to connect to the CLI.
-        </p>
-
-        {error && (
-          <div className="cli-auth-error">
-            <Banner variant="critical" title={error} onDismiss={() => setError(null)} />
-          </div>
-        )}
-
-        <div className="cli-auth-card">
-          {orgs.map((org: OrgSummary, i: number) => (
-            <button
-              key={org.id}
-              className={`cli-auth-row${i < orgs.length - 1 ? ' cli-auth-row-border' : ''}`}
-              onClick={() => handleSelect(org.id)}
-              disabled={tokenMutation.isPending}
-            >
-              <span className="cli-auth-row-icon">
+    <AuthShell
+      title="Connect igni to an organisation"
+      subtitle="Choose where the desktop app and command line will work."
+      footer="A one-time code is handed to igni on this computer."
+      bare
+    >
+      {error && <Banner title={error} onDismiss={() => setError(null)} />}
+      <div className="form-stack" role="list" aria-label="Organisations">
+        {orgs.map((org: OrgSummary) => (
+          <div role="listitem" key={org.id}>
+            <button type="button" className="entity-card" onClick={() => handleSelect(org.id)} disabled={tokenMutation.isPending}>
+              <span className="entity-glyph" aria-hidden="true">
                 {org.display_name.charAt(0).toUpperCase()}
               </span>
-              <span className="cli-auth-row-info">
-                <span className="cli-auth-row-name">{org.display_name}</span>
-                <span className="cli-auth-row-meta">{org.slug} &middot; {org.role}</span>
+              <span className="entity-body">
+                <span className="entity-name">{org.display_name}</span>
+                <span className="entity-meta">{org.role === 'admin' ? 'Admin' : 'Member'}</span>
               </span>
-              {tokenMutation.isPending ? (
-                <Spinner size="small" />
-              ) : (
-                <ChevronRightIcon size={16} className="cli-auth-chevron" />
-              )}
+              <span className="entity-side" aria-hidden="true">
+                {tokenMutation.isPending && chosen === org.id ? <span className="ui-spinner" /> : <Icon name="chevronRight" />}
+              </span>
             </button>
-          ))}
-        </div>
-
-        <Text as="p" className="cli-auth-security">
-          <ShieldLockIcon size={12} /> <strong>Secure connection</strong> — a one-time code is handed to the CLI on localhost.
-        </Text>
+          </div>
+        ))}
       </div>
-    </div>
+    </AuthShell>
   )
 }

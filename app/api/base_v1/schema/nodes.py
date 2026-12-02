@@ -13,6 +13,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field, model_validator
 
 from app.services.ai.backend import InferenceBackend
+from app.services.ai.connection_scope import ConnectionScope
 from app.services.ai.fleet_schemas import FleetSnapshot
 from app.services.ai.providers.kinds import BackendKind
 from app.services.ai.schemas import BackendStatus
@@ -181,9 +182,14 @@ class NodeStatusView(BaseModel):
     # switched back — so the browser needs to know which state it is in.
     drain: NodeDrainView | None = None
 
+    #: Shared (every organisation's) or one organisation's own.
+    scope: ConnectionScope = ConnectionScope.SHARED
+    #: The owning organisation; None for a shared connection.
+    owner_org_id: str | None = None
+
     @classmethod
     def of(cls, status: BackendStatus) -> 'NodeStatusView':
-        return cls(**status.model_dump(), utilization=status.utilization)
+        return cls(**status.model_dump(), utilization=status.utilization, scope=ConnectionScope.of(status.owner_org_id))
 
 
 class InferenceStatusView(BaseModel):

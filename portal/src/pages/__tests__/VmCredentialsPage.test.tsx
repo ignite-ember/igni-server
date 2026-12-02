@@ -4,7 +4,7 @@
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { VmCredentialsPage } from '../VmCredentialsPage'
@@ -62,14 +62,31 @@ describe('VmCredentialsPage', () => {
     expect(await screen.findByText('App: Review bot')).toBeInTheDocument()
     expect(screen.getByText('waiting for its VM')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Revoke the credential of You' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Revoke background access for You?' })
+    expect(dialog).toHaveTextContent('Scheduled tasks for You stop until they sign in again.')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(revoked).toBe('')
+    await userEvent.click(screen.getByRole('button', { name: 'Revoke the credential of You' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Revoke' }))
     await expect.poll(() => revoked).toBe('f1')
   })
 
-  test('says when there are none', async () => {
+  test("revoking an app's access says the app stops working in the cloud", async () => {
+    server.use(
+      http.get('/v1/portal/vm-credentials', () => HttpResponse.json({ credentials: [BOTS] })),
+      http.get('/v1/portal/apps', () => HttpResponse.json({ apps: [] })),
+    )
+    renderWithProviders(<VmCredentialsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: /Revoke the credential of App:/ }))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(/stops working in the cloud/)
+  })
+
+  test('says when there are none, and that it is normal', async () => {
     server.use(http.get('/v1/portal/vm-credentials', () => HttpResponse.json({ credentials: [] })))
 
     renderWithProviders(<VmCredentialsPage />)
 
-    expect(await screen.findByText('No VM credentials')).toBeInTheDocument()
+    expect(await screen.findByText('No background access yet')).toBeInTheDocument()
+    expect(screen.getByText(/This is normal until someone uses scheduled tasks/)).toBeInTheDocument()
   })
 })

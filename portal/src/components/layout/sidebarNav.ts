@@ -1,70 +1,69 @@
 /**
- * The sidebar's routed nav groups, as data.
+ * The sidebar's sections, as data, and who sees which.
  *
  * Kept out of `Sidebar.tsx` because a component module that exports a
  * constant breaks fast refresh (`react-refresh/only-export-components`).
  */
 
-import {
-  type Icon,
-  AppsIcon,
-  ContainerIcon,
-  CpuIcon,
-  GearIcon,
-  HomeIcon,
-  KeyAsteriskIcon,
-  KeyIcon,
-  LawIcon,
-  OrganizationIcon,
-  PeopleIcon,
-  ServerIcon,
-  ShieldCheckIcon,
-  ShieldLockIcon,
-  TerminalIcon,
-  TrashIcon,
-} from '@primer/octicons-react'
+import type { IconName } from '../../ui/Icon'
 
 export interface NavItem {
   label: string
   /** Route path, without the leading slash. */
   path: string
-  icon: Icon
+  icon: IconName
   /** Shown only to an admin of the active organisation. */
   adminOnly?: boolean
 }
 
-export const mainItems: NavItem[] = [{ label: 'Dashboard', path: 'dashboard', icon: HomeIcon }]
+export interface NavSection {
+  id: string
+  /** None for the top row (Home). */
+  title?: string
+  /** A faint note beside the title ("all organisations"). */
+  caption?: string
+  items: NavItem[]
+  /** The whole section is a super admin's. */
+  superAdminOnly?: boolean
+}
 
-export const orgItems: NavItem[] = [
-  { label: 'Team', path: 'team', icon: PeopleIcon },
-  { label: 'Groups', path: 'groups', icon: PeopleIcon },
-  { label: 'Inference', path: 'inference', icon: CpuIcon },
-  // The cloud: apps are the organisation's other producers, VM profiles
-  // what each producer's microVM gets. Both are org-admin only.
-  { label: 'Apps', path: 'apps', icon: AppsIcon, adminOnly: true },
-  { label: 'VM profiles', path: 'vm-profiles', icon: ContainerIcon, adminOnly: true },
-  // Anybody may run a command in their own VM and read their own log.
-  { label: 'Commands in VMs', path: 'vm-commands', icon: TerminalIcon },
-  // Your own VM's credential, or — for an admin — everyone's.
-  { label: 'VM credentials', path: 'vm-credentials', icon: KeyIcon },
-  // Your access, handed to a program; an admin sees everybody's.
-  { label: 'API keys', path: 'api-keys', icon: KeyAsteriskIcon },
-  // Former members' and discarded apps' VMs on their way to erasure.
-  { label: 'Erasures', path: 'erasures', icon: TrashIcon, adminOnly: true },
-  // Every endpoint behind this page is `require_admin`, so the entry is
-  // hidden for a member rather than shown and then refused — the flaw
-  // F103 found on the login page, where three provider buttons appeared
-  // whether or not the server would accept them.
-  { label: 'Compliance', path: 'compliance', icon: ShieldLockIcon, adminOnly: true },
-  { label: 'Settings', path: 'settings', icon: GearIcon },
+export const NAV_SECTIONS: NavSection[] = [
+  {
+    id: 'org',
+    items: [
+      { label: 'Home', path: 'dashboard', icon: 'home' },
+      { label: 'Team', path: 'team', icon: 'person' },
+      { label: 'Groups', path: 'groups', icon: 'stack' },
+      // Everyone sees whether the team's AI works; managing it is a server page.
+      { label: 'Models', path: 'models', icon: 'sparkle' },
+      { label: 'Apps', path: 'apps', icon: 'grid', adminOnly: true },
+      // What the server offers, and which of it this organisation lets act here.
+      { label: 'Allowed extensions', path: 'extensions', icon: 'shield', adminOnly: true },
+      // A member runs commands on, and sees the background access of, their own workspace.
+      { label: 'Cloud workspaces', path: 'cloud-workspaces', icon: 'box' },
+      // Every endpoint behind it is `require_admin`: hidden for a member rather than shown and refused.
+      { label: 'Activity & compliance', path: 'compliance', icon: 'scale', adminOnly: true },
+    ],
+  },
+  {
+    id: 'server',
+    title: 'Server',
+    caption: 'All organisations',
+    superAdminOnly: true,
+    items: [
+      { label: 'Organisations', path: 'organisations', icon: 'building' },
+      { label: 'Super admins', path: 'super-admins', icon: 'crown' },
+      { label: 'Extensions', path: 'services', icon: 'puzzle' },
+      { label: 'Models & limits', path: 'inference', icon: 'plug' },
+      // The only place a command reaches every organisation; an org's Commands tab stays within it.
+      { label: 'Run across organisations', path: 'server-commands', icon: 'terminal' },
+    ],
+  },
 ]
 
-/** The install's own pages: a super admin's only. */
-export const deploymentItems: NavItem[] = [
-  { label: 'Organisations', path: 'organisations', icon: OrganizationIcon },
-  { label: 'Super admins', path: 'super-admins', icon: ShieldCheckIcon },
-  { label: 'Services', path: 'services', icon: ServerIcon },
-  { label: 'Cloud limits', path: 'cloud-limits', icon: ContainerIcon },
-  // Whose licence this deployment runs on, and where to install another.
-  { label: 'Licence', path: 'licence', icon: LawIcon },
-]
+/** The sections this person sees, with the rows they may open. */
+export function visibleSections(isOrgAdmin: boolean, isSuperAdmin: boolean): NavSection[] {
+  return NAV_SECTIONS.filter((section) => !section.superAdminOnly || isSuperAdmin)
+    .map((section) => ({ ...section, items: section.items.filter((item) => !item.adminOnly || isOrgAdmin) }))
+    .filter((section) => section.items.length > 0)
+}

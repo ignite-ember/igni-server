@@ -57,7 +57,17 @@ class Org:
         org = await create_org(self.db, owner_user_id=str(owner.user_id), slug='acme', display_name='Acme')
         self.org_id = str(org.id)
         self.admin = auth_header(make_token(str(owner.user_id), org_id=self.org_id))
+        await self.approve_all()
         return self
+
+    async def approve_all(self) -> None:
+        """The admin approves for this organisation every extension the server offers."""
+        offered = await self.client.get(f'/portal/orgs/{self.org_id}/extensions', headers=self.admin)
+        for entry in offered.json()['extensions']:
+            response = await self.client.post(
+                f'/portal/orgs/{self.org_id}/extensions/{entry["client_id"]}/approve', headers=self.admin
+            )
+            assert response.status_code == 200, response.text
 
     async def group(self, name: str) -> str:
         response = await self.client.post('/portal/groups', json={'name': name}, headers=self.admin)

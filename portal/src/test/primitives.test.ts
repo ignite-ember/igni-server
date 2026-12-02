@@ -1,5 +1,5 @@
 /**
- * Every value in product CSS should be a Primer primitive.
+ * Every value in product CSS should be a design token.
  *
  * Not a rule that can be applied all at once. A sweep of the portal's
  * stylesheets found **1,172** hardcoded colours and sizes, and 823 of
@@ -29,7 +29,7 @@ import { describe, expect, test } from 'vitest'
 const SRC = join(process.cwd(), 'src')
 
 /**
- * Literals that are Primer's job to decide.
+ * Literals that are the tokens' job to decide.
  *
  * A value inside `var(--token, fallback)` is not counted: the fallback
  * is the token's own published value, written for the case where the
@@ -48,22 +48,33 @@ const PX = /(?<![\w-])(\d+(?:\.\d+)?)px/g
  * documentation pages, and their ceilings went with them.
  */
 const CEILINGS: Record<string, number> = {
-  'auth/CLIAuthPage.css': 42,
+  // The tokens ui-css lacks: the app's light theme, the rank and feed
+  // hues (both themes), and a few portal-only
+  // sizes. Everything else comes from @ignite-ember/ui-css.
+  'ui/theme.css': 74,
+  // The kit's fixed component sizes, taken from the app: switch track
+  // and knob, avatar, glyph and card tiles, the 250px shelf card, the
+  // feed badge and header search, dialog padding, menu and card
+  // widths, a few 1px hairlines and the scrim; the app's account chip,
+  // menu and theme-toggle hairlines, its 7px field padding, and its
+  // picker list's 184px width, 340px height and hairline, and the
+  // fields' 1px focus ring; the sidebar Server zone's hairline and
+  // scope-chip border.
+  'ui/kit.css': 98,
   'pages/GroupsPage.css': 17,
-  'components/layout/Sidebar.css': 16,
-  'pages/WelcomePage.css': 6,
-  // Component widths and fixed heights, kept deliberately: Primer
-  // publishes no token for "how wide a filter dropdown should be", and a
+  // Component widths and fixed heights, kept deliberately: there is no
+  // token for "how wide a filter dropdown should be", and a
   // spacing token used as a width is a token used for the wrong thing.
-  'pages/TeamPage.css': 4,
-  'pages/GroupDetailPage.css': 1,
-  'pages/SettingsPage.css': 1,
   'components/ContentEditor.css': 1,
-  'pages/DashboardPage.css': 1,
-  'pages/NewGroupPage.css': 1,
-  'pages/CompliancePage.css': 1,
-  'auth/LoginPage.css': 2,
+  // The status chip's 6px dot and its hollow ring, the meter's 4px track.
+  'ui/status.css': 5,
+  // The Check button lines up with the address field under its label.
+  'components/inference/inference.css': 1,
   'pages/cards.css': 0,
+  // The Live grid: the tile's 52px minimum and its 44px phone size, the
+  // white icon ink on accent tiles, the working tile's 18px glow, the hover
+  // card's 240px width (placeTip measures it) and the 560px phone breakpoint.
+  'components/cloud/live/live.css': 6,
 }
 
 function stylesheets(dir: string, found: string[] = []): string[] {
@@ -87,7 +98,7 @@ function literals(source: string): number {
   return count
 }
 
-describe('Primer primitives', () => {
+describe('design tokens', () => {
   test('no stylesheet has more literals than it is allowed', () => {
     const over: string[] = []
     for (const path of stylesheets(SRC)) {
@@ -100,10 +111,9 @@ describe('Primer primitives', () => {
     }
 
     expect(over, [
-      'These use hardcoded colours or sizes where a Primer primitive exists.',
-      'Spacing is --base-size-*, text is --text-*-size-*, colour is a functional',
-      'role like --fgColor-muted, borders are --borderWidth-* and --borderRadius-*.',
-      'See https://primer.style/product/primitives/.',
+      'These use hardcoded colours or sizes where a token exists.',
+      'Spacing is --space-*, text is --text-*, colour is a role like --fg-muted,',
+      'radii are --radius-*: the tokens of @ignite-ember/ui-css and ui/theme.css.',
       '',
       'If a value genuinely has no token — a component width, a fixed height —',
       'raise the ceiling in this file with the reason.',
@@ -135,8 +145,8 @@ describe('Primer primitives', () => {
     // Every assertion above is "this list is empty", so a scan that
     // found no files would pass in silence.
     const found = stylesheets(SRC)
-    expect(found.length).toBeGreaterThan(15)
+    expect(found.length).toBeGreaterThan(5)
     expect(literals('color: #ff0000; padding: 8px;')).toBe(2)
-    expect(literals('color: var(--fgColor-muted, #656d76);')).toBe(0)
+    expect(literals('color: var(--fg-muted);')).toBe(0)
   })
 })

@@ -15,6 +15,77 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **An organisation's own model connections.** A connection is now shared (the
+  super admin's, every organisation's) or owned by one organisation
+  (`inference_nodes.owner_org_id`, migration 0035). Organisation admins add,
+  edit, drain and remove their own from the portal with their own credentials;
+  shared ones are read-only to them, and another organisation's answer `404`
+  exactly as an id that does not exist. A super admin sees every connection
+  with its owner and manages all of them, and may add one for an organisation
+  (`"scope": "organization"`, `"org_id"`). Every connection there before is
+  shared, so nothing changes on upgrade.
+- **Routing prefers the organisation's own.** Only the caller's organisation's
+  connections and the shared ones are candidates; its own are tried first and
+  the shared ones when none of its own can take the request (none serves the
+  model, all full or drained, or the one in use failed). Another organisation's
+  connection never serves a request. `/v1/chat/models`,
+  `/v1/portal/inference/models`, a group's pinned model and the 60-second model
+  cache are per organisation.
+- **Usage says whose connection served it.** `chat_usage.backend_scope`
+  (`shared` or `organization`, tenant migration t0036) beside `backend_id`, and
+  `igni_chat_leases_total{scope}`.
+- **Most-used models.** `GET /v1/portal/usage/models?days&scope&limit`: tokens
+  and requests per model over the window, busiest first; `team` needs an org
+  admin, as on `/usage`.
+- **People against the band.** The paid modules report their count of people
+  against their licence band (`PUT /v1/platform/licence/seats`; Fleet with its
+  platform token, CodeIndex and Artifacts with their service token), and a super
+  admin reads the last report of each (`GET /v1/portal/licence/seats`). A module
+  that has not reported is absent. Nothing the band enforces changes.
+- **Cloud time used.** The Fleet gateway reports awake VM-seconds per
+  organisation per five-minute interval (`POST /v1/platform/awake-time`,
+  counted once per interval), and an organisation's admins see the month
+  against its quota (`GET /v1/portal/orgs/{org_id}/awake-time`). Reported only:
+  the quota is still never enforced.
+- **Live cloud view.** The gateway's snapshot of awake VMs every few seconds
+  (`PUT /v1/platform/cloud-live`, kept in Redis only) and
+  `GET /v1/portal/orgs/{org_id}/cloud-live`: every producer with a cloud
+  workspace, awake or asleep, with CPU and memory for the awake ones; the
+  nodes for a super admin.
+- Migration `0034` adds `licence_seat_reports`, `org_awake_days` and
+  `awake_report_intervals`.
+
+### Changed
+
+- **Each organisation approves an extension for itself.** A super admin's
+  approval of a service now makes it *available* on the server; an
+  organisation's admin then approves it for their organisation
+  (`GET /v1/portal/orgs/{org_id}/extensions`, `POST
+  .../extensions/{client_id}/approve` and `/revoke`; a super admin may decide
+  for any organisation). Without that approval the service gets no token for
+  the organisation (`400 invalid_target`), its service tokens for it are
+  refused on every route at once (`401`), people there get no token for its
+  URL and are not offered it at `/authorize`, and its extension is not listed,
+  served or offered to the organisation's groups and apps. Erasure, export
+  and an organisation's deletion still reach a service the organisation once
+  approved. Server revocation and held updates still win. Migration `0036`
+  keeps every service approved today approved in every existing
+  organisation; a new organisation starts with none.
+  `GET /v1/portal/clients` gives each service's `approved_organisations`.
+- **The audit trail names the person.** Inviting someone, moving a person into
+  or out of a group and making a super admin now record the person as the
+  target (and the group in the detail), so the activity feed says who.
+
+### Security
+
+- An organisation admin's connection may not use an auth method that signs as
+  the server itself (`ambient`, `managed_identity`, `impersonate`,
+  `assume_role`), nor point at the server's loopback or a link-local/metadata
+  address, on add, edit or discover. `GET /v1/portal/inference/auth-methods`
+  marks those methods `server_identity`.
+
 ## [0.9.0] - 2026-12-01
 
 A release that changes an interface: the licence payload's second format,

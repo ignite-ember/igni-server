@@ -1,7 +1,8 @@
 /**
- * Services: what registered itself with the install, the thumbprint a
- * super admin compares before approving, and the decisions — approve
- * at once, revoke and remove only after a confirmation.
+ * Extensions: a catalog with Installed / Available header tabs. Installed
+ * is what registered itself, with the thumbprint a super admin compares
+ * before approving; every decision confirms and says who it reaches.
+ * Available is what the licence knows about that has not connected.
  */
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
@@ -71,7 +72,50 @@ const ORDER = {
   set_at: null,
 }
 
+async function approve(name: string) {
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: `Approve ${name}` }))
+  const dialog = await screen.findByRole('alertdialog')
+  await user.click(within(dialog).getByRole('checkbox'))
+  await user.click(within(dialog).getByRole('button', { name: 'Approve' }))
+}
+
+const LICENSED = (module: string, extra: object = {}) => ({
+  module, state: 'valid', reason: null, licence_id: 'L-1', customer: 'Acme', kind: 'commercial', users: 50,
+  expires: '2027-12-01T00:00:00Z', read_only_from: null, days_left: 365, message: null, ...extra,
+})
+
 describe('ServicesPage', () => {
+  test('counts the organisations that approved an approved service', async () => {
+    serve([{ ...APPROVED, approved_organisations: 3 }, { ...PENDING, approved_organisations: 0 }])
+
+    renderWithProviders(<ServicesPage />)
+
+    const artifacts = await screen.findByRole('listitem', { name: 'Artifacts' })
+    expect(within(artifacts).getByText('Approved by 3 organisations')).toBeInTheDocument()
+    expect(within(screen.getByRole('listitem', { name: 'CodeIndex' })).queryByText(/Approved by/)).toBeNull()
+  })
+
+  test('an older server without the count shows none', async () => {
+    serve([APPROVED])
+
+    renderWithProviders(<ServicesPage />)
+
+    const artifacts = await screen.findByRole('listitem', { name: 'Artifacts' })
+    expect(within(artifacts).queryByText(/Approved by/)).toBeNull()
+  })
+
+  test('approving says each organisation approves it for itself', async () => {
+    serve([PENDING])
+    const user = userEvent.setup()
+
+    renderWithProviders(<ServicesPage />)
+
+    await user.click(await screen.findByRole('button', { name: 'Approve CodeIndex' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText(/only once that organisation's admin approves it there/)).toBeInTheDocument()
+  })
+
   test("badges Fleet's gateway as a platform client, not an app", async () => {
     serve([{ ...PENDING, client_id: 'client-gateway', kind: 'platform', name: 'igni-gateway' }])
 
@@ -98,9 +142,9 @@ describe('ServicesPage', () => {
     renderWithProviders(<ServicesPage />)
 
     const artifacts = await screen.findByRole('listitem', { name: 'Artifacts' })
-    expect(within(artifacts).getByText('Update asks for more: 0.2.0')).toBeInTheDocument()
-    expect(within(screen.getByRole('listitem', { name: 'CodeIndex' })).queryByText(/Update asks for more/)).toBeNull()
-    expect(screen.getByText("1 service's update asks for more than you approved")).toBeInTheDocument()
+    expect(within(artifacts).getByText(/Its update 0.2.0 asks for more than you approved/)).toBeInTheDocument()
+    expect(within(screen.getByRole('listitem', { name: 'CodeIndex' })).queryByText(/asks for more/)).toBeNull()
+    expect(screen.getByText("1 extension's update asks for more than you approved")).toBeInTheDocument()
   })
 
   test('lists what is waiting first, with the thumbprint to compare in full', async () => {
@@ -110,7 +154,8 @@ describe('ServicesPage', () => {
 
     renderWithProviders(<ServicesPage />)
 
-    const items = await screen.findAllByRole('listitem')
+    const list = await screen.findByRole('list', { name: 'Installed extensions' })
+    const items = within(list).getAllByRole('listitem')
     expect(items.map((item) => item.getAttribute('aria-label'))).toEqual(['CodeIndex', 'Artifacts'])
 
     const codeindex = items[0]
@@ -118,11 +163,12 @@ describe('ServicesPage', () => {
     // Exactly as the service printed it — not truncated, not reformatted.
     expect(within(codeindex).getByText(PENDING.thumbprint)).toBeInTheDocument()
     expect(within(codeindex).getByText(PENDING.thumbprint).tagName).toBe('CODE')
-    expect(within(codeindex).getByText(/printed in its own log/i)).toBeInTheDocument()
-    expect(within(codeindex).getByText('https://codeindex.acmecorp.io/auth/callback')).toBeInTheDocument()
+    expect(within(codeindex).getByText(/compare with its log/i)).toBeInTheDocument()
 
-    expect(within(items[1]).getByText(APPROVED.thumbprint)).toBeInTheDocument()
-    expect(screen.getByText('1 service is waiting for approval')).toBeInTheDocument()
+    // Kept on waiting cards only: an approved one has been compared already.
+    expect(within(items[1]).queryByText(APPROVED.thumbprint)).not.toBeInTheDocument()
+    expect(within(items[1]).getByText('Approved')).toBeInTheDocument()
+    expect(screen.getByText('1 extension is waiting for approval')).toBeInTheDocument()
   })
 
   test('links each service to its own website, in a new tab', async () => {
@@ -130,7 +176,7 @@ describe('ServicesPage', () => {
 
     renderWithProviders(<ServicesPage />)
 
-    const link = await screen.findByRole('link', { name: 'https://artifacts.acmecorp.io' })
+    const link = await screen.findByRole('link', { name: "Open Artifacts's website" })
     expect(link).toHaveAttribute('href', 'https://artifacts.acmecorp.io')
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
@@ -141,25 +187,17 @@ describe('ServicesPage', () => {
 
     renderWithProviders(<ServicesPage />)
 
-    const [codeindex, artifacts] = await screen.findAllByRole('listitem')
+    const codeindex = await screen.findByRole('listitem', { name: 'CodeIndex' })
+    const artifacts = screen.getByRole('listitem', { name: 'Artifacts' })
 
-    // Artifacts uploaded its extension: name, version, what it does, and
-    // the way to all of it.
-    expect(within(artifacts).getByText('Extension: Artifacts')).toBeInTheDocument()
-    expect(within(artifacts).getByText('0.1.0')).toBeInTheDocument()
+    // Artifacts uploaded its extension: what it does, its version, and its name opens all of it.
     expect(within(artifacts).getByText(ARTIFACTS_EXTENSION.description)).toBeInTheDocument()
-    expect(within(artifacts).getByRole('link', { name: 'See the whole extension: Artifacts' })).toHaveAttribute(
-      'href',
-      '/services/client-artifacts',
-    )
+    expect(within(artifacts).getByText('0.1.0')).toBeInTheDocument()
+    expect(within(artifacts).getByRole('link', { name: 'Artifacts' })).toHaveAttribute('href', '/services/client-artifacts')
 
     // CodeIndex has not: said plainly, with its own page still reachable.
     expect(within(codeindex).getByText('Has not uploaded its extension yet.')).toBeInTheDocument()
-    expect(within(codeindex).queryByText(/^Extension:/)).not.toBeInTheDocument()
-    expect(within(codeindex).getByRole('link', { name: 'Details: CodeIndex' })).toHaveAttribute(
-      'href',
-      '/services/client-codeindex',
-    )
+    expect(within(codeindex).getByRole('link', { name: 'CodeIndex' })).toHaveAttribute('href', '/services/client-codeindex')
   })
 
   test('approves a pending service', async () => {
@@ -172,8 +210,19 @@ describe('ServicesPage', () => {
       }),
     )
 
+    const user = userEvent.setup()
     renderWithProviders(<ServicesPage />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Approve CodeIndex' }))
+    await user.click(await screen.findByRole('button', { name: 'Approve CodeIndex' }))
+
+    // It asks first, shows the thumbprint large, says who it reaches, and
+    // will not approve until the thumbprint is said to match.
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText(PENDING.thumbprint)).toBeInTheDocument()
+    expect(dialog).toHaveTextContent('available to every organisation on this server')
+    expect(within(dialog).getByRole('button', { name: 'Approve' })).toBeDisabled()
+    expect(approved).toBeNull()
+    await user.click(within(dialog).getByRole('checkbox', { name: "This matches the thumbprint in CodeIndex's log" }))
+    await user.click(within(dialog).getByRole('button', { name: 'Approve' }))
 
     await waitFor(() => expect(approved).toBe('client-codeindex'))
   })
@@ -233,7 +282,7 @@ describe('ServicesPage', () => {
     )
 
     renderWithProviders(<ServicesPage />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Approve CodeIndex' }))
+    await approve('CodeIndex')
 
     expect(await screen.findByText('No such client')).toBeInTheDocument()
   })
@@ -246,7 +295,7 @@ describe('ServicesPage', () => {
     )
 
     renderWithProviders(<ServicesPage />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Approve CodeIndex' }))
+    await approve('CodeIndex')
 
     expect(await screen.findByText('Not changed')).toBeInTheDocument()
     expect(screen.getByText(reason)).toBeInTheDocument()
@@ -257,7 +306,8 @@ describe('ServicesPage', () => {
 
     renderWithProviders(<ServicesPage />)
 
-    expect(await screen.findByText('No services have registered')).toBeInTheDocument()
+    expect(await screen.findByText('No extensions yet')).toBeInTheDocument()
+    expect(screen.getByText(/nothing works until you approve it/)).toBeInTheDocument()
   })
 
   test('is not for anybody else', async () => {
@@ -286,11 +336,84 @@ describe('ServicesPage', () => {
     renderWithProviders(<ServicesPage />)
 
     const order = await screen.findByLabelText('Priority of extensions')
-    expect(within(order).getByText(/the order their services were approved in/)).toBeInTheDocument()
+    expect(screen.getByText(/the order they were approved in/)).toBeInTheDocument()
+    expect(within(order).getByRole('button', { name: 'Move Artifacts higher' })).toBeDisabled()
+    // A move saves at once, with "Saved" — there is no Save button.
     await userEvent.click(within(order).getByRole('button', { name: 'Move CodeIndex higher' }))
-    await userEvent.click(within(order).getByRole('button', { name: 'Save this order' }))
 
     await waitFor(() => expect(saved).toEqual({ order: ['igni.codeindex', 'igni.artifacts'] }))
-    expect(await within(order).findByText(/Set by boss@acmecorp.io/)).toBeInTheDocument()
+    expect(await screen.findByText(/Set by boss@acmecorp.io/)).toBeInTheDocument()
+    expect(screen.getByText('Saved')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Save/ })).not.toBeInTheDocument()
+  })
+
+  test('each installed card carries its licence state as a chip and the expiry as meta', async () => {
+    serve([APPROVED])
+    server.use(
+      http.get('/v1/portal/licence', () =>
+        HttpResponse.json({ path: 'x', installed: true, problem: null, licence_id: 'L-1', customer: 'Acme', kind: 'commercial', issued: null, modules: [LICENSED('artifacts'), LICENSED('fleet')] }),
+      ),
+    )
+    renderWithProviders(<ServicesPage />)
+
+    const card = await screen.findByRole('listitem', { name: 'Artifacts' })
+    expect(await within(card).findByText('Licensed')).toBeInTheDocument()
+    expect(within(card).getByText(/^Expires /)).toBeInTheDocument()
+    expect(within(card).getByText('Up to 50 people')).toBeInTheDocument()
+  })
+
+  test('Installed and Available are header tabs with counts, kept in ?tab=', async () => {
+    serve([APPROVED])
+    server.use(
+      http.get('/v1/portal/licence', () =>
+        HttpResponse.json({ path: 'x', installed: true, problem: null, licence_id: 'L-1', customer: 'Acme', kind: 'commercial', issued: null, modules: [LICENSED('artifacts'), LICENSED('fleet'), { ...LICENSED('codeindex'), state: 'unlicensed', users: null, expires: null }] }),
+      ),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ServicesPage />)
+
+    const installed = await screen.findByRole('button', { name: /Installed/ })
+    expect(installed).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(installed).toHaveTextContent('Installed1'))
+    const available = screen.getByRole('button', { name: /Available/ })
+    await waitFor(() => expect(available).toHaveTextContent('Available2'))
+
+    await user.click(available)
+    // Fleet and CodeIndex have not connected; Artifacts has, so it is not offered.
+    const list = await screen.findByRole('list', { name: 'Available extensions' })
+    expect(within(list).getAllByRole('listitem').map((i) => i.getAttribute('aria-label'))).toEqual(['Fleet', 'CodeIndex'])
+    expect(within(list).getByRole('listitem', { name: 'Fleet' })).toHaveTextContent('A cloud workspace for each person.')
+    expect(within(list).getByRole('listitem', { name: 'CodeIndex' })).toHaveTextContent('Not licensed')
+    expect(screen.queryByRole('list', { name: 'Installed extensions' })).not.toBeInTheDocument()
+  })
+
+  test('the Available tab opens from ?tab=available', async () => {
+    serve([])
+    renderWithProviders(<ServicesPage />, { route: '/services?tab=available' })
+
+    expect(await screen.findByRole('list', { name: 'Available extensions' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Available/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('search narrows the cards', async () => {
+    serve([APPROVED, PENDING])
+    const user = userEvent.setup()
+    renderWithProviders(<ServicesPage />)
+
+    await screen.findByRole('listitem', { name: 'Artifacts' })
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    await user.type(screen.getByRole('textbox', { name: 'Search' }), 'codei')
+
+    expect(screen.getByRole('listitem', { name: 'CodeIndex' })).toBeInTheDocument()
+    expect(screen.queryByRole('listitem', { name: 'Artifacts' })).not.toBeInTheDocument()
+  })
+
+  test('removing says the extension can register again', async () => {
+    serve([PENDING])
+    const user = userEvent.setup()
+    renderWithProviders(<ServicesPage />)
+
+    await user.click(await screen.findByRole('button', { name: 'Remove CodeIndex' }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('registers again the next time it starts')
   })
 })

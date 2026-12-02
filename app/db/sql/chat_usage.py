@@ -11,7 +11,7 @@ import logging
 from sqlalchemy import cast, Date, func, select
 
 from app.db.sql.models.chat_usage import ChatUsage
-from app.db.sql.schemas.chat_usage import DailyUsage, PersonUsage, UsageTotals
+from app.db.sql.schemas.chat_usage import DailyUsage, ModelUsage, PersonUsage, UsageTotals
 from app.db.sql.tenancy import TenantData
 
 logger = logging.getLogger(__name__)
@@ -39,6 +39,7 @@ class ChatUsageDB(TenantData):
         stream: bool,
         backend_id: str | None = None,
         kind: str | None = None,
+        backend_scope: str | None = None,
         cache_read_tokens: int | None = None,
         cache_write_tokens: int | None = None,
         reasoning_tokens: int | None = None,
@@ -59,6 +60,7 @@ class ChatUsageDB(TenantData):
                 stream=1 if stream else 0,
                 backend_id=backend_id,
                 kind=kind,
+                backend_scope=backend_scope,
                 cache_read_tokens=cache_read_tokens,
                 cache_write_tokens=cache_write_tokens,
                 reasoning_tokens=reasoning_tokens,
@@ -136,6 +138,41 @@ class ChatUsageDB(TenantData):
                 reasoning_tokens=_count_or_none(r.reasoning_tokens),
                 request_count=int(r.request_count),
             )
+
+    async def per_model(
+        self,
+        *,
+        org_id: str,
+        days: int = 30,
+        user_ids: list[str] | None = None,
+        limit: int = 10,
+    ) -> list[ModelUsage]:
+        """Each model's totals over the last N days, most tokens first, at most `limit` models."""
+        since = datetime.now(timezone.utc) - timedelta(days=days)
+        total = func.sum(ChatUsage.total_tokens)
+        requests = func.count()
+        async with self.session_scope(org_id) as session:
+            q = select(
+                ChatUsage.model,
+                func.sum(ChatUsage.input_tokens).label('input_tokens'),
+                func.sum(ChatUsage.output_tokens).label('output_tokens'),
+                total.label('total_tokens'),
+                requests.label('request_count'),
+            ).where(ChatUsage.org_id == org_id, ChatUsage.created_at >= since)
+            if user_ids:
+                q = q.where(ChatUsage.user_id.in_(user_ids))
+            q = q.group_by(ChatUsage.model).order_by(total.desc(), requests.desc(), ChatUsage.model).limit(limit)
+            rows = (await session.execute(q)).all()
+        return [
+            ModelUsage(
+                model=str(r.model),
+                input_tokens=int(r.input_tokens),
+                output_tokens=int(r.output_tokens),
+                total_tokens=int(r.total_tokens),
+                request_count=int(r.request_count),
+            )
+            for r in rows
+        ]
 
     async def per_person(self, *, org_id: str, user_ids: list[str], days: int = 30) -> dict[str, PersonUsage]:
         """Each person's requests and tokens over the last N days, and when they were last active.

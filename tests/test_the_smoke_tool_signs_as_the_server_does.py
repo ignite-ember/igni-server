@@ -160,9 +160,9 @@ async def test_bedrock_is_signed_with_the_servers_keys_and_never_prints_them(dep
 
     _code, printed = await _run(['bedrock-eu'], provider, capsys)
 
-    assert provider.sent[0].headers['authorization'].startswith('AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/'), (
-        'signed with SigV4, with the keys the server holds'
-    )
+    assert (
+        provider.sent[0].headers['authorization'].startswith('AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/')
+    ), 'signed with SigV4, with the keys the server holds'
     assert provider.sent[0].headers['x-amz-security-token'] == 'SESSION'
     assert not any('SECRET-MATERIAL' in line or 'SESSION' in line for line in printed)
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from app.api.base_v1.schema.portal.usage import UsageDataPoint, UsageResponse
+from app.api.base_v1.schema.portal.usage import ModelUsagePoint, ModelUsageResponse, UsageDataPoint, UsageResponse
 from app.api.base_v1.schema.portal.user import PortalUser
 from app.db.sql.chat_usage import ChatUsageDB
 
@@ -49,4 +49,21 @@ class UsageService:
             total_output_tokens=totals.output_tokens,
             total_reasoning_tokens=totals.reasoning_tokens,
             total_requests=totals.request_count,
+        )
+
+    async def get_models(
+        self,
+        current_user: PortalUser,
+        *,
+        days: int,
+        scope: Literal['personal', 'team'] = 'personal',
+        limit: int = 10,
+    ) -> ModelUsageResponse:
+        """The most-used models; as with `get_usage`, whether `team` is allowed is the endpoint's to decide."""
+        user_ids = [current_user.user_id] if scope == 'personal' else None
+        models = await self._usage.per_model(org_id=current_user.org_id, days=days, user_ids=user_ids, limit=limit)
+        return ModelUsageResponse(
+            days=days,
+            scope=scope,
+            models=[ModelUsagePoint(**model.model_dump()) for model in models],
         )

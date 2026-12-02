@@ -62,3 +62,13 @@ class PersonUsage(BaseModel):
     requests: int = 0
     total_tokens: int = 0
     last_active: datetime | None = None
+
+
+class ModelUsage(BaseModel):
+    """One model's totals over a window."""
+
+    model: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+    total_tokens: int = 0
+    request_count: int = 0

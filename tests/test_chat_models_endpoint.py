@@ -79,10 +79,34 @@ class TestListChatModels:
         org = await create_org(db, owner_user_id='u-empty', slug='empty-org', display_name='Empty')
         token = make_token('u-empty', org_id=str(org.id))
 
-        empty = SimpleNamespace(models_by_wire=lambda: _nothing())
+        empty = SimpleNamespace(models_by_wire=lambda *, org_id: _nothing())
 
         with patch('app.services.ai.pool_manager.PoolManager.get_pool', new=lambda _self: empty):
             resp = await client.get('/chat/models', headers=auth_header(token))
 
         assert resp.status_code == 200
         assert resp.json() == {'models': []}
+
+
+class TestTheListIsTheCallersOrganisations:
+    async def test_each_organisation_is_listed_what_it_may_use(self, client, db):
+        """Its own connections' models and the shared ones' — another organisation's never."""
+        await create_user(db, user_id='u-a', email='a@test.com')
+        await create_user(db, user_id='u-b', email='b@test.com')
+        org_a = await create_org(db, owner_user_id='u-a', slug='org-a', display_name='A')
+        org_b = await create_org(db, owner_user_id='u-b', slug='org-b', display_name='B')
+        served = {str(org_a.id): {'a-model': 'openai', 'shared': 'openai'}, str(org_b.id): {'shared': 'openai'}}
+        asked: list[str | None] = []
+
+        async def _models_by_wire(*, org_id):
+            asked.append(org_id)
+            return served[org_id]
+
+        spy = SimpleNamespace(models_by_wire=_models_by_wire)
+        with patch('app.services.ai.pool_manager.PoolManager.get_pool', new=lambda _self: spy):
+            a = await client.get('/chat/models', headers=auth_header(make_token('u-a', org_id=str(org_a.id))))
+            b = await client.get('/chat/models', headers=auth_header(make_token('u-b', org_id=str(org_b.id))))
+
+        assert [m['id'] for m in a.json()['models']] == ['a-model', 'shared']
+        assert [m['id'] for m in b.json()['models']] == ['shared']
+        assert asked == [str(org_a.id), str(org_b.id)]

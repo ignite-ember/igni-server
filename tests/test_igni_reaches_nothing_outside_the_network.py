@@ -191,7 +191,7 @@ class TestModules:
         self, running: EgressLog, client: httpx.AsyncClient, peers: Peers, member: dict[str, str]
     ):
         service = RegisteredService(name='CodeIndex', base_url=peers.module.url)
-        await service.approve()
+        await service.approve(in_orgs=(member['org_id'],))
 
         token = await client.post(
             '/oauth/token', data=service.authenticated('client_credentials', organisation=member['org_id'])
@@ -206,7 +206,7 @@ class TestModules:
         self, running: EgressLog, client: httpx.AsyncClient, peers: Peers, member: dict[str, str]
     ):
         service = RegisteredService(name='Artifacts', base_url=peers.module.url)
-        await service.approve()
+        await service.approve(in_orgs=(member['org_id'],))
 
         deleted = await client.delete(f'/portal/organizations/{member["org_id"]}', headers=_headers(member))
         assert deleted.status_code == 200, deleted.text

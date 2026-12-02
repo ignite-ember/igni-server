@@ -361,7 +361,7 @@ class TestTheCoverageRule:
         their columns must not lose or invent one."""
         reasons = ColumnRegistry().withheld_reasons()
 
-        assert len(reasons) == 20, sorted(reasons)
+        assert len(reasons) == 21, sorted(reasons)
         assert set(reasons) == ColumnRegistry().columns_with(ColumnVerdict.WITHHELD)
         assert reasons['users.hashed_password'].startswith('A password hash, excluded deliberately.')
 
@@ -1106,6 +1106,10 @@ _WITHHELD_AS_IT_ALWAYS_WENT_OUT = {
         'differs per route, so there is no single rule for what to remove, and returning it '
         "would disclose other people's data in the act of answering your request. Ask the "
         'controller if you need a specific record explained.'
+    ),
+    'organisation_extension_approvals.decided_by_user_id': (
+        'Which admin approved or revoked an extension for an organisation. The same '
+        'decision is in your own audit activity above.'
     ),
 }
 

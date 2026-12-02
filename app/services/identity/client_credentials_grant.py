@@ -16,6 +16,7 @@ from app.security.service_caller import REVOCATIONS_SCOPE
 from app.services.auth.jwt_service import JWTService, TokenUse
 from app.services.auth.token_claims import CustomClaims
 from app.services.identity.errors import OAuthError
+from app.services.identity.organisation_extension_gate import OrganisationExtensionGate
 from app.services.identity.token_clients import TokenClients
 from app.services.identity.token_requests import ACCESS_LIFETIME, CLIENT_CREDENTIALS, IssuedTokens, TokenRequest
 
@@ -31,10 +32,12 @@ class ClientCredentialsGrant:
         clients: TokenClients | None = None,
         tokens: JWTService | None = None,
         organizations: OrganizationDB | None = None,
+        gate: OrganisationExtensionGate | None = None,
     ) -> None:
         self._tokens = tokens or JWTService()
         self._clients = clients or TokenClients(tokens=self._tokens)
         self._organizations = organizations or OrganizationDB()
+        self._gate = gate or OrganisationExtensionGate()
 
     async def grant(self, request: TokenRequest) -> IssuedTokens:
         client = await self._clients.authenticate(request)
@@ -51,6 +54,8 @@ class ClientCredentialsGrant:
         organisation = await self._organizations.get_by_id(request.organisation)
         if organisation is None:
             raise OAuthError.invalid_target('no such organisation')
+        if not await self._gate.allows(str(organisation.id), client.client_id):
+            raise OAuthError.invalid_target('this organisation has not approved this service')
         logger.info('Issued a service token to %s for organisation %s', client.client_id, organisation.id)
         return self._issue(client, use=TokenUse.SERVICE, claims=CustomClaims(org=str(organisation.id)))
 

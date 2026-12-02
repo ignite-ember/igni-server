@@ -51,6 +51,37 @@ describe('a self-hosted install', () => {
   })
 })
 
+describe('old addresses keep working', () => {
+  beforeEach(() => {
+    localStorage.setItem('igni_token', 'tok-routes')
+  })
+
+  test.each([
+    ['/run-limits', '/groups', '?tab=limits'],
+    ['/agent-limits', '/groups', '?tab=limits'],
+    ['/erasures', '/compliance', '?tab=retention'],
+    ['/vm-profiles', '/cloud-workspaces', '?tab=profiles'],
+    ['/vm-profiles?org=o2', '/cloud-workspaces', '?org=o2&tab=profiles'],
+    ['/vm-commands', '/cloud-workspaces', '?tab=commands'],
+    ['/vm-credentials', '/cloud-workspaces', '?tab=access'],
+    ['/api-keys', '/settings', '?tab=keys'],
+    ['/licence', '/services', '?tab=licence'],
+    ['/cloud-limits', '/inference', '?tab=limits'],
+  ])('%s goes to %s%s', async (from, to, search) => {
+    window.history.pushState({}, '', from)
+    render(<App />)
+
+    await vi.waitFor(() => expect(window.location.pathname).toBe(to))
+    expect(window.location.search).toBe(search)
+  })
+
+  test('the new names and the kept ones are all routes', () => {
+    for (const path of ['"models"', '"agent-limits"', '"run-limits"', '"inference"', '"services"', '"cloud-workspaces"', '"vm-profiles"', '"vm-commands"', '"vm-credentials"', '"cloud-limits"', '"api-keys"', '"licence"', '"erasures"', '"settings"', '"compliance"']) {
+      expect(APP_SOURCE, path).toContain(`path=${path}`)
+    }
+  })
+})
+
 describe('the route table itself', () => {
   test('names none of the public site pages', () => {
     for (const page of ['LandingPage', 'ProductPage', 'DocsPage', 'DocArticlePage', 'DownloadPage']) {

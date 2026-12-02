@@ -170,10 +170,12 @@ ACTIVITIES: tuple[Activity, ...] = (
             'Attribute token and request counts to a person so an operator can '
             'see what the deployment is spending and on whose behalf. This is '
             'the data behind the dashboard and the per-member figures on the '
-            'team page.'
+            'team page. Beside it, counts that name nobody: the paid modules\' '
+            'reported number of people against their licence band, and the time '
+            'each organisation\'s cloud VMs spent awake per day.'
         ),
         subjects='Developers whose requests the deployment served.',
-        tables=('chat_usage',),
+        tables=('chat_usage', 'licence_seat_reports', 'org_awake_days', 'awake_report_intervals'),
         retention=('No automatic window. Rows persist for the life of the deployment unless the operator prunes them.'),
     ),
     Activity(
@@ -297,20 +299,22 @@ ACTIVITIES: tuple[Activity, ...] = (
         purpose=(
             'Decide which services and apps may obtain tokens from this '
             'deployment, and record which super admin approved or revoked '
-            'each one. A registration describes software — its name, where '
+            'each one, and which organisation admin approved or revoked a '
+            'service for their organisation. A registration describes software — its name, where '
             'it is reached, its public key — and the one column naming a '
             'person is who made the decision. The extension a service ships '
             'is held beside its registration and holds no personal data; '
             'see *Tables that hold no personal data* below.'
         ),
         subjects=(
-            'The super admin who approved or revoked a registration, or set '
-            'the priority order of extensions that decides which of two '
+            'The super admin who approved or revoked a registration, the '
+            'organisation admin who approved or revoked it for their '
+            'organisation, or set the priority order of extensions that decides which of two '
             'colliding extensions has a contested part of igni.'
         ),
-        tables=('registered_clients', 'extension_priority'),
+        tables=('registered_clients', 'organisation_extension_approvals', 'extension_priority'),
         retention=(
-            'Until the registration is removed. Deleting the account that '
+            'Until the registration is removed, or its organisation deleted. Deleting the account that '
             'decided sets the column to NULL rather than removing the '
             'registration, and leaves the priority order standing, set by '
             'nobody in particular. The address shown with either is read '
