@@ -120,6 +120,10 @@ dev = [
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+# anyio's plugin registers before pytest-asyncio's, whatever order the venv lists
+# them in; the other way round a `pytest.mark.anyio` test's fixtures and body run
+# in two loops (tests/test_a_test_and_its_fixtures_share_one_loop.py).
+addopts = ["-p", "anyio"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
