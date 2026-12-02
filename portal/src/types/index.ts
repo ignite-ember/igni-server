@@ -885,6 +885,9 @@ export interface OrgApp {
   thumbprint: string
   /** Null: the organisation's default VM profile. */
   vm_profile_id: string | null
+  /** The group whose setup the app gets in place of its own; null is none. Optional: older servers leave it out. */
+  group_id?: string | null
+  group_name?: string | null
   created_at: string
 }
 

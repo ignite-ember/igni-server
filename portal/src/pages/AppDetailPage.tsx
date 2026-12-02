@@ -1,6 +1,7 @@
 /**
- * One app, in the app's detail layout: its own extensions (off until
- * switched on here, and nothing to do with any group's), its cloud
+ * One app, in the app's detail layout: its group, if an admin put it in
+ * one, and its own extensions (off until switched on here, and nothing to
+ * do with any group's — or the group's, read-only, while it is in one), its cloud
  * workspace and background access, its key, a legal hold, and discarding
  * it — removed at once, its place under the licence freed, its workspace
  * erased in the background. Settings save as they change; successes are
@@ -14,6 +15,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import client from '../api/client'
 import { AppCloudCredential } from '../components/app/AppCloudCredential'
 import { AppExtensions } from '../components/app/AppExtensions'
+import { AppGroup } from '../components/app/AppGroup'
 import { AppLegalHold } from '../components/app/AppLegalHold'
 import { AppVmProfile } from '../components/app/AppVmProfile'
 import { DiscardApp } from '../components/app/DiscardApp'
@@ -74,7 +76,10 @@ export function AppDetailPage() {
           {error}
         </Banner>
       )}
-      <AppExtensions appId={appId} onFeedback={onFeedback} />
+      <DetailSection title="Group">
+        <AppGroup app={a} onFeedback={onFeedback} />
+      </DetailSection>
+      <AppExtensions appId={appId} group={a.group_id ? { id: a.group_id, name: a.group_name ?? a.group_id } : null} onFeedback={onFeedback} />
       <DetailSection title="Cloud">
         <AppVmProfile app={a} orgId={orgId} onFeedback={onFeedback} />
         <AppCloudCredential appId={appId} appName={a.name} onFeedback={onFeedback} />
