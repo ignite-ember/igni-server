@@ -24,7 +24,7 @@ export function OrganisationChoice({
       org_ids: value.org_ids.includes(orgId) ? value.org_ids.filter((id) => id !== orgId) : [...value.org_ids, orgId],
     })
   return (
-    <div className="form-stack">
+    <div className="org-choice">
       <RadioCards<AvailableTo>
         legend={legend}
         value={value.available_to}
@@ -36,7 +36,7 @@ export function OrganisationChoice({
         ]}
       />
       {value.available_to === 'chosen' && (
-        <fieldset className="form-stack" disabled={disabled} aria-label={`${legend}: organisations`}>
+        <fieldset className="org-choice-list" disabled={disabled} aria-label={`${legend}: organisations`}>
           {orgs.map((org) => (
             <label key={org.id} className="ui-check">
               <input type="checkbox" checked={value.org_ids.includes(org.id)} onChange={() => toggle(org.id)} />

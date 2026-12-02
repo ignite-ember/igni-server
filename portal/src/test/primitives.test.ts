@@ -59,8 +59,8 @@ const CEILINGS: Record<string, number> = {
   // menu and theme-toggle hairlines, its 7px field padding, and its
   // picker list's 184px width, 340px height and hairline, and the
   // fields' 1px focus ring; the sidebar Server zone's hairline and
-  // scope-chip border.
-  'ui/kit.css': 98,
+  // scope-chip border; the chosen-organisations list's hairline.
+  'ui/kit.css': 99,
   'pages/GroupsPage.css': 17,
   // Component widths and fixed heights, kept deliberately: there is no
   // token for "how wide a filter dropdown should be", and a
