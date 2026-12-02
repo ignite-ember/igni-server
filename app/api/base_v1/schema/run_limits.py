@@ -1,4 +1,4 @@
-"""Pydantic schemas for the limits on an agent's turn: the platform's caps, an organisation's own, what igni gets."""
+"""Pydantic schemas for the limits on an agent's turn: the server's defaults, an organisation's own, what igni gets."""
 
 from __future__ import annotations
 
@@ -32,34 +32,9 @@ class EffectiveRunLimits(BaseModel):
         """These limits with every value *own* sets in place of this one's."""
         return self.model_copy(update=own.model_dump(exclude_none=True))
 
-    def tightened(self, own: RunLimitsBody) -> EffectiveRunLimits:
-        """These limits with *own*'s where they are tighter: a ceiling an organisation cannot pass."""
-        tokens = own.max_turn_tokens
-        if tokens is None or (self.max_turn_tokens and (tokens == 0 or tokens > self.max_turn_tokens)):
-            tokens = self.max_turn_tokens
-        return EffectiveRunLimits(
-            max_tool_calls=min(self.max_tool_calls, own.max_tool_calls or self.max_tool_calls),
-            max_turn_seconds=min(self.max_turn_seconds, own.max_turn_seconds or self.max_turn_seconds),
-            max_turn_tokens=tokens,
-            detect_loops=self.detect_loops or bool(own.detect_loops),
-        )
-
-    def excess(self, own: RunLimitsBody) -> str | None:
-        """What in *own* goes past these limits, said for the admin; None when nothing does."""
-        if own.max_tool_calls is not None and own.max_tool_calls > self.max_tool_calls:
-            return f'The platform allows at most {self.max_tool_calls} tool calls in a turn'
-        if own.max_turn_seconds is not None and own.max_turn_seconds > self.max_turn_seconds:
-            return f'The platform allows a turn at most {self.max_turn_seconds} seconds'
-        if own.max_turn_tokens is not None and self.max_turn_tokens:
-            if own.max_turn_tokens == 0 or own.max_turn_tokens > self.max_turn_tokens:
-                return f'The platform allows a turn at most {self.max_turn_tokens} tokens'
-        if own.detect_loops is False and self.detect_loops:
-            return 'The platform stops a turn that repeats a call; an organisation cannot turn that off'
-        return None
-
 
 class RunCapsResponse(RunLimitsBody):
-    """The platform's caps as set, and what they come to with igni's defaults."""
+    """The server's defaults as set, and what they come to with igni's own."""
 
     effective: EffectiveRunLimits = Field(default_factory=EffectiveRunLimits)
     #: Who last changed them, by address; null when nobody has, or they are gone.
@@ -68,10 +43,10 @@ class RunCapsResponse(RunLimitsBody):
 
 
 class RunQuotaResponse(RunLimitsBody):
-    """An organisation's own limits as set, the platform's caps above them, and what its sessions get."""
+    """An organisation's own limits as set, the server's defaults under them, and what its sessions get."""
 
     org_id: str
-    caps: RunCapsResponse
+    defaults: RunCapsResponse
     effective: EffectiveRunLimits
     updated_by: str | None = None
     updated_at: datetime | None = None

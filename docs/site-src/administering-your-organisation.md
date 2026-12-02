@@ -226,6 +226,8 @@ A VM runs with its normal memory; while it needs more — a native build, say �
 
 **Limits.** A super admin sets the platform's caps on **Cloud limits** — the largest ceiling, the most vCPUs, the longest idle, the longest an app's VM may go unwoken before it is erased — and every profile must fit them; one saved before a cap was lowered is marked *Over the platform limits* and served clamped. The same page holds each organisation's quota of awake VM time, which is recorded but **not enforced yet**. A super admin can open any organisation's profiles from there and define or assign them.
 
+**Agent limits.** A super admin sets the server's default limits on one agent turn on **Server limits** — the most tool calls, the longest a turn may run, a token cap (0 is none) and whether a turn that repeats the same call is stopped. An org admin sets the organisation's own under **Groups › Agent limits**; each value set there replaces the server's, higher or lower, and the server's applies to whatever the organisation leaves empty. What applies reaches every member's sessions in their group's pack.
+
 ### Commands in VMs
 
 **Commands in VMs** in the sidebar. A command runs as root in one producer's VM, and who may ask is fixed:

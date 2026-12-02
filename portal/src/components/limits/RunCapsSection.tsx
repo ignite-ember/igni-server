@@ -13,7 +13,7 @@ const IGNI_DEFAULTS: EffectiveRunLimits = {
   detect_loops: true,
 }
 
-/** The super admin's caps on an agent's turn: every organisation's ceiling. */
+/** The super admin's default limits on an agent's turn, for every organisation that sets none. */
 export function RunCapsSection() {
   const queryClient = useQueryClient()
   const caps = useQuery({
@@ -31,8 +31,8 @@ export function RunCapsSection() {
   if (!caps.data) return null
   return (
     <DetailSection
-      title="Agent limits (server maximum)"
-      footer={<span className="help-line">Organisations can set stricter limits under Groups › Agent limits, never looser.</span>}
+      title="Agent limits (server default)"
+      footer={<span className="help-line">Each organisation can set its own; these apply where it hasn't.</span>}
     >
       <RunLimitsForm
         label="Server agent limits"

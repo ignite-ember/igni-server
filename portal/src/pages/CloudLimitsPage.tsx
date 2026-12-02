@@ -1,7 +1,8 @@
 /**
- * Server limits: the ceilings every organisation works within. Each
- * setting saves on its own with an inline "Saved"; profiles over a new
- * ceiling are served clamped to it.
+ * Server limits: the workspace and space ceilings every organisation works
+ * within, and the agent limits it gets until it sets its own. Each setting
+ * saves on its own with an inline "Saved"; profiles over a new ceiling are
+ * served clamped to it.
  */
 
 import { useState } from 'react'
@@ -128,7 +129,7 @@ export function CloudLimitsPage({ frame }: { frame?: PageFrame }) {
   })
 
   return (
-    <PageShell title={frame?.title ?? 'Server limits'} tabs={frame?.tabs} subtitle="The ceilings every organisation on this server works within." serverScope>
+    <PageShell title={frame?.title ?? 'Server limits'} tabs={frame?.tabs} subtitle="Workspace and space ceilings for every organisation on this server, and the agent limits each gets until it sets its own." serverScope>
       {me.data && !isSuperAdmin ? (
         <PageEmpty icon="lock" title="Super admins only" hint="These limits belong to the whole server." />
       ) : (

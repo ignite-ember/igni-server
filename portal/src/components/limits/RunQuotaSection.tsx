@@ -6,7 +6,7 @@ import type { OrgRunQuota, RunLimitsValues } from '../../types'
 import { LastChanged, RunLimitsForm } from './RunLimitsForm'
 import { describeRunLimits } from './runLimitsText'
 
-/** An organisation's own limits on an agent's turn, under the platform's caps. */
+/** An organisation's own limits on an agent's turn, in place of the server's defaults. */
 export function RunQuotaSection({ orgId, name }: { orgId: string; name: string }) {
   const queryClient = useQueryClient()
   const quota = useQuery({
@@ -22,11 +22,11 @@ export function RunQuotaSection({ orgId, name }: { orgId: string; name: string }
   if (!quota.data) return null
   return (
     <>
-      <DetailSection title={`${name}: agent limits`} footer={<span className="help-line">The server allows at most: {describeRunLimits(quota.data.caps.effective)}.</span>}>
+      <DetailSection title={`${name}: agent limits`} footer={<span className="help-line">The server default is {describeRunLimits(quota.data.defaults.effective)}.</span>}>
         <RunLimitsForm
           label={`${name}: agent limits`}
           values={quota.data}
-          above={quota.data.caps.effective}
+          above={quota.data.defaults.effective}
           aboveName="the server"
           onSave={async (values) => {
             try {

@@ -960,7 +960,7 @@ export interface OrgVmQuota {
   updated_at: string | null
 }
 
-/** The four limits on one agent turn; null leaves a value to the level above. */
+/** The four limits on one agent turn; null leaves a value to the level below. */
 export interface RunLimitsValues {
   max_tool_calls: number | null
   max_turn_seconds: number | null
@@ -987,7 +987,8 @@ export interface PlatformRunCaps extends RunLimitsValues {
 /** GET /portal/orgs/{org_id}/run-quota. */
 export interface OrgRunQuota extends RunLimitsValues {
   org_id: string
-  caps: PlatformRunCaps
+  /** The server's values, which apply where the organisation sets nothing. */
+  defaults: PlatformRunCaps
   effective: EffectiveRunLimits
   updated_by: string | null
   updated_at: string | null

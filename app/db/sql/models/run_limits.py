@@ -1,8 +1,7 @@
-"""The limits on an agent's turn: the super admin's caps, and an organisation's own.
+"""The limits on an agent's turn: the super admin's server defaults, and an organisation's own.
 
-`null` leaves the value to the level above: an organisation's to the
-platform's, the platform's to igni's defaults. An organisation's may only
-be tighter than the platform's.
+`null` leaves the value to the level below: an organisation's to the
+server's, the server's to igni's defaults. An organisation's replaces the server's.
 """
 
 from datetime import datetime, timezone

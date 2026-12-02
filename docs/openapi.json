@@ -11615,7 +11615,7 @@
         "type": "object"
       },
       "RunCapsResponse": {
-        "description": "The platform's caps as set, and what they come to with igni's defaults.",
+        "description": "The server's defaults as set, and what they come to with igni's own.",
         "properties": {
           "detect_loops": {
             "anyOf": [
@@ -11787,9 +11787,9 @@
         "type": "object"
       },
       "RunQuotaResponse": {
-        "description": "An organisation's own limits as set, the platform's caps above them, and what its sessions get.",
+        "description": "An organisation's own limits as set, the server's defaults under them, and what its sessions get.",
         "properties": {
-          "caps": {
+          "defaults": {
             "$ref": "#/components/schemas/RunCapsResponse"
           },
           "detect_loops": {
@@ -11872,7 +11872,7 @@
         },
         "required": [
           "org_id",
-          "caps",
+          "defaults",
           "effective"
         ],
         "title": "RunQuotaResponse",

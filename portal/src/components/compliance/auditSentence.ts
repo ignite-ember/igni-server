@@ -53,7 +53,7 @@ const PHRASES: Record<string, string> = {
   'PUT /orgs/{org_id}/groups/{group_id}/vm-profile': "changed a group's workspace profile",
   'PUT /orgs/{org_id}/apps/{app_id}/vm-profile': "changed an app's workspace profile",
   'PUT /orgs/{org_id}/run-quota': "changed the organisation's agent limits",
-  'PUT /run-caps': "changed the server's agent limits",
+  'PUT /run-caps': "changed the server's default agent limits",
   'PUT /vm-caps': "changed the server's workspace size limits",
   'PUT /retention-caps': "changed the server's retention limit",
   'DELETE /vm-credentials/{credential_id}': 'revoked background access',

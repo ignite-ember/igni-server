@@ -1,4 +1,4 @@
-"""The limits on an agent's turn: the platform's caps, and an organisation's own."""
+"""The limits on an agent's turn: the server's defaults, and an organisation's own."""
 
 from fastapi import APIRouter, Depends, Request
 

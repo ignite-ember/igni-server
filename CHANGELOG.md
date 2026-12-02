@@ -41,6 +41,18 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   model to the caller's organisation is multimodal; igni-core shows images to
   a model from `read_document` only when it is true.
 
+### Changed
+
+- **An organisation's agent limits replace the server's.** The super admin's
+  agent limits (`PUT /v1/portal/run-caps`) are now defaults: an organisation's
+  own value (`PUT /v1/portal/orgs/{org_id}/run-quota`) replaces the server's,
+  field by field, instead of having to fit under it, so an org admin may allow
+  more tool calls or time, lift a token cap or turn loop detection off. The
+  server's value applies where the organisation sets nothing, igni's own where
+  neither does. The field bounds stay (at least 1 tool call and 1 second; 0
+  tokens is no limit). **Interface change:** `RunQuotaResponse.caps` is now
+  `defaults`. Space and VM caps stay ceilings.
+
 ## [0.10.0] - 2026-12-02
 
 ### Added
