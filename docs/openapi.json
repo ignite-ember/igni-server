@@ -16918,7 +16918,7 @@
     },
     "/v1/chat/models": {
       "get": {
-        "description": "List the model identifiers the caller's organisation may use: its own connections and the shared ones.",
+        "description": "List the model identifiers the caller's organisation may use: its own connections and the shared ones. A person's session, an app's token or a space's; an app's group model, or its space's, is listed first.",
         "operationId": "list_chat_models_v1_chat_models_get",
         "responses": {
           "200": {

@@ -71,13 +71,28 @@ class TestResolvingTheCaller:
 
         orgs.resolve.assert_awaited_once_with('session', org_id=None)
 
-    async def test_the_model_list_asserts_membership_of_the_named_organisation(self):
+    async def test_a_person_names_the_organisation_they_are_asserted_a_member_of(self):
         resolver, orgs, _ = _resolver()
 
-        caller = await resolver.current_member(request=_request({'x-org-id': 'org-3'}), token='session')
+        caller = await resolver.resolve(request=_request({'x-org-id': 'org-3'}), token='session')
 
         orgs.resolve.assert_awaited_once_with('session', org_id='org-3')
         assert caller == ChatCaller(user_id='ada', org_id='org-9'), 'the organisation membership resolved to'
+
+
+class TestTheModelListedFirst:
+    async def test_an_app_in_a_group_lists_its_groups_model_first(self):
+        resolver, _, group_models = _resolver(app_model='legal-reviewer')
+        machine = ChatCaller(user_id='space:sp-1', org_id='org-1', app_id='app-1', is_machine=True)
+
+        assert await resolver.listed_first(caller=machine) == 'legal-reviewer'
+        group_models.model_for_app.assert_awaited_once_with('org-1', 'app-1')
+
+    async def test_a_persons_listing_keeps_its_order(self):
+        resolver, _, group_models = _resolver()
+
+        assert await resolver.listed_first(caller=ChatCaller(user_id='ada', org_id='org-1')) is None
+        group_models.model_for_user.assert_not_awaited()
 
 
 class TestThePreferredModel:

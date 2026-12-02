@@ -31,6 +31,11 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   group. The portal's app page has a *Group* setting and shows the extensions
   and VM profile as the group's while one is set
   (`docs/service-identity.md` §11.4).
+- **An app's igni finds its models.** `GET /v1/chat/models` takes an app's
+  and a space's token, as `/v1/chat/completions` already did, and lists the
+  app's organisation's own connections and the shared ones; an app in a group,
+  and its spaces, get the group's default model first, which igni takes as its
+  default. A person's answer is unchanged.
 
 ## [0.10.0] - 2026-12-02
 

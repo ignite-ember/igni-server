@@ -1,8 +1,8 @@
 """`ChatModelCatalog`: each model the pool serves and the API it is served on, read once per TTL.
 
 `/chat/models` is called by every client on start; the listing is
-cached so that does not reach the pool each time. A failed read is not
-cached, and `clear` forgets.
+cached so that does not reach the pool each time; a caller's first model
+leads its answer only. A failed read is not cached, and `clear` forgets.
 """
 
 from __future__ import annotations
@@ -136,3 +136,19 @@ async def test_no_organisation_is_cached_apart_from_every_organisation():
 
     assert [m.id for m in alone] == ['m-c']
     assert pool.orgs == ['org-1', None]
+
+
+async def test_the_model_named_first_leads_and_the_cache_keeps_the_pools_order():
+    pool = _Pool(_TWO)
+    catalog = _catalog(pool)
+
+    led = await catalog.models(org_id='org-1', first='m-b')
+    plain = await catalog.models(org_id='org-1')
+
+    assert [m.id for m in led] == ['m-b', 'm-a']
+    assert [m.id for m in plain] == ['m-a', 'm-b']
+    assert pool.reads == 1
+
+
+async def test_a_first_model_no_connection_serves_is_not_listed():
+    assert [m.id for m in await _catalog(_Pool(_TWO)).models(org_id='org-1', first='gone')] == ['m-a', 'm-b']

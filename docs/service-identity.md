@@ -1155,7 +1155,11 @@ settings — nothing is merged:
   profile is read; a change to the group's profile or mode reaches the
   app and its spaces at once;
 - **the group's default model**, for a chat request from its VM (or its
-  spaces') that names none.
+  spaces') that names none, and **first** in `GET /v1/chat/models` for the
+  app's and its spaces' tokens, so the igni in the VM takes it as its
+  default. That listing takes an app's and a space's token as
+  `/v1/chat/completions` does: the organisation's own connections and the
+  shared ones (§19); a person's listing is unchanged.
 
 The app's own profile and extension list are kept, and apply again once
 it is out of the group: `group_id: null`, or the group deleted — the
