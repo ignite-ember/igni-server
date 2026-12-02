@@ -174,7 +174,14 @@ export function AppsPage() {
               name={app.name}
               to={`/apps/${app.app_id}`}
               description={`Owner: ${app.owner_email ?? 'nobody'}`}
-              chips={app.group_name ? <Chip title="The app works in this group's setup">{app.group_name}</Chip> : undefined}
+              chips={
+                app.group_name ? (
+                  <Chip title={`Works in the ${app.group_name} group's setup`}>
+                    <Icon name="stack" size={12} />
+                    {app.group_name}
+                  </Chip>
+                ) : undefined
+              }
               meta={[
                 <span key="key" className="mono" title="Key thumbprint">
                   {app.thumbprint}

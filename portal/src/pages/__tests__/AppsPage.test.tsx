@@ -47,7 +47,11 @@ describe('AppsPage', () => {
     renderWithProviders(<AppsPage />)
 
     const tagged = await screen.findByRole('listitem', { name: 'Triage bot' })
-    expect(tagged.querySelector('.hero-chip')).toHaveTextContent('Support')
+    const tag = tagged.querySelector('.hero-chip')
+    expect(tag).toHaveTextContent('Support')
+    // The Groups icon says what the tag is.
+    expect(tag?.querySelector('svg')).not.toBeNull()
+    expect(tag).toHaveAttribute('title', "Works in the Support group's setup")
     expect(screen.getByRole('listitem', { name: 'Review bot' }).querySelector('.hero-chip')).toBeNull()
   })
 
