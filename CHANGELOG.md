@@ -15,33 +15,8 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
-## [0.11.0] - 2026-12-02
-
 ### Added
 
-- **An app in a group.** An org admin may put an app in one of the
-  organisation's groups (`PATCH /v1/portal/apps/{app_id}` `{"group_id"}`,
-  `org_apps.group_id`, tenant migration t0037). While it is in the group the
-  app gets exactly what a person in the group gets, in place of its own
-  settings: the group's signed pack (`GET /v1/portal/me/group/pack` now
-  answers an app's token, signed with `sub` = the app id, and a space's token
-  with its app's pack), its extensions, its VM profile and its default model.
-  The app's own profile and extension list are kept and apply again once it is
-  taken out, or once the group is deleted. A group that runs igni only locally
-  is refused; one that switches to local afterwards lists the app and its
-  spaces inactive with `group_local_only`. An app's token still names no
-  group. The portal's app page has a *Group* setting and shows the extensions
-  and VM profile as the group's while one is set
-  (`docs/service-identity.md` §11.4).
-- **An app's igni finds its models.** `GET /v1/chat/models` takes an app's
-  and a space's token, as `/v1/chat/completions` already did, and lists the
-  app's organisation's own connections and the shared ones; an app in a group,
-  and its spaces, get the group's default model first, which igni takes as its
-  default. A person's answer is unchanged.
-- **The model list says which models take images.** Each `GET /v1/chat/models`
-  entry carries `multimodal`, true only when every connection serving that
-  model to the caller's organisation is multimodal; igni-core shows images to
-  a model from `read_document` only when it is true.
 - **An extension for chosen organisations.** The super admin can make an
   extension available to chosen organisations only
   (`PUT /v1/portal/clients/{client_id}/availability`
@@ -106,6 +81,34 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   neither does. The field bounds stay (at least 1 tool call and 1 second; 0
   tokens is no limit). **Interface change:** `RunQuotaResponse.caps` is now
   `defaults`. Space and VM caps stay ceilings.
+
+## [0.11.0] - 2026-12-02
+
+### Added
+
+- **An app in a group.** An org admin may put an app in one of the
+  organisation's groups (`PATCH /v1/portal/apps/{app_id}` `{"group_id"}`,
+  `org_apps.group_id`, tenant migration t0037). While it is in the group the
+  app gets exactly what a person in the group gets, in place of its own
+  settings: the group's signed pack (`GET /v1/portal/me/group/pack` now
+  answers an app's token, signed with `sub` = the app id, and a space's token
+  with its app's pack), its extensions, its VM profile and its default model.
+  The app's own profile and extension list are kept and apply again once it is
+  taken out, or once the group is deleted. A group that runs igni only locally
+  is refused; one that switches to local afterwards lists the app and its
+  spaces inactive with `group_local_only`. An app's token still names no
+  group. The portal's app page has a *Group* setting and shows the extensions
+  and VM profile as the group's while one is set
+  (`docs/service-identity.md` §11.4).
+- **An app's igni finds its models.** `GET /v1/chat/models` takes an app's
+  and a space's token, as `/v1/chat/completions` already did, and lists the
+  app's organisation's own connections and the shared ones; an app in a group,
+  and its spaces, get the group's default model first, which igni takes as its
+  default. A person's answer is unchanged.
+- **The model list says which models take images.** Each `GET /v1/chat/models`
+  entry carries `multimodal`, true only when every connection serving that
+  model to the caller's organisation is multimodal; igni-core shows images to
+  a model from `read_document` only when it is true.
 
 ### Changed
 
