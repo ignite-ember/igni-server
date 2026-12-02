@@ -85,6 +85,16 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ### Changed
 
+- **A new model connection gets an id of its own.** Adding one
+  (`POST /v1/portal/inference/nodes`) keeps the `node_id` typed as the
+  connection's `name` and stores the name plus a random suffix as its id, so
+  a 409 no longer tells an org admin that another organisation, or a shared
+  connection they cannot see, uses that id. A name is refused only within the
+  caller's own scope: the owning organisation's connections, or the shared
+  ones. The portal shows the name everywhere (`name` on `PinnedNodeView` and
+  `NodeStatusView`); existing connections keep their ids and go by them
+  (migration 0040). **Interface change:** the id to read, edit or remove a new
+  connection by is the `node_id` the add returns.
 - **An organisation's agent limits replace the server's.** The super admin's
   agent limits (`PUT /v1/portal/run-caps`) are now defaults: an organisation's
   own value (`PUT /v1/portal/orgs/{org_id}/run-quota`) replaces the server's,

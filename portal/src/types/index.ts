@@ -100,6 +100,8 @@ export interface BackendKindInfo {
 
 export interface NodeStatus {
   id: string
+  /** What the admin called it; absent from an older server, where the id is the name. */
+  name?: string
   base_url: string
   kind: BackendKind
   /** Every id this node answers to: the base model, plus any LoRA adapters. */
@@ -139,7 +141,10 @@ export interface NodeDrain {
 
 /** A node an admin added by hand. The api_key is never returned. */
 export interface PinnedNode {
+  /** The id the server gave it: the name chosen plus a random suffix, or the id typed before names. */
   node_id: string
+  /** What the admin called it; absent from an older server, where the id is the name. */
+  name?: string
   base_url: string
   models: string[]
   max_concurrent: number
@@ -184,6 +189,7 @@ export interface PinnedNodeUpdate {
 }
 
 export interface PinnedNodeInput {
+  /** The name chosen; the server gives the connection its own id. */
   node_id: string
   base_url?: string
   models: string[]

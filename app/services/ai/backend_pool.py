@@ -311,6 +311,7 @@ class InferenceBackendPool:
             statuses.append(
                 BackendStatus(
                     id=backend.id,
+                    name=backend.display_name,
                     base_url=backend.base_url,
                     models=list(backend.models),
                     multimodal=backend.multimodal,

@@ -122,6 +122,28 @@ describe('The connection cards', () => {
     expect(within(await card('gpu-01')).getByRole('link', { name: 'gpu-01' })).toHaveAttribute('href', '/inference/nodes/gpu-01/edit')
   })
 
+  test('a connection added under a name shows the name, and is opened and removed by its id', async () => {
+    respondWith(status({ nodes: [node({ id: 'gpu-01-3f9a1c2e', name: 'gpu-01', source: 'pinned' })] }))
+    let removed = ''
+    server.use(
+      http.delete('/v1/portal/inference/nodes/:id', ({ params }) => {
+        removed = String(params.id)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    renderWithProviders(<InferencePage />)
+    const user = userEvent.setup()
+
+    const c = await card('gpu-01')
+    expect(within(c).getByRole('link', { name: 'gpu-01' })).toHaveAttribute('href', '/inference/nodes/gpu-01-3f9a1c2e/edit')
+    expect(c).not.toHaveTextContent('3f9a1c2e')
+    await user.click(within(c).getByRole('button', { name: 'Remove gpu-01' }))
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Remove gpu-01?')
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove connection' }))
+    await waitFor(() => expect(removed).toBe('gpu-01-3f9a1c2e'))
+    expect(await screen.findByText('gpu-01 removed')).toBeInTheDocument()
+  })
+
   test('the summary counts connections, busy slots and the ones needing attention', async () => {
     respondWith(
       status({

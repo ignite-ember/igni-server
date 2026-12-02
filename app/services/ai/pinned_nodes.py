@@ -2,11 +2,16 @@
 
 Only these have a definition this deployment owns. A registered node is
 defined by whatever started the cluster and a static one by the config
-file, so neither can be edited or removed here — but both still claim
-their ids, which is why adding checks all three sources.
+file, so neither can be edited or removed here.
+
+Ids are global — they key routing, the concurrency gauge and usage — so
+the server, not the admin, picks a new connection's id: the name typed,
+plus a random suffix. Whether a name is used outside the caller's own
+scope can then never be observed.
 """
 
 import logging
+import secrets
 
 from app.api.base_v1.schema.audit_detail import Change, ConnectionAvailabilityAudit
 from app.api.base_v1.schema.pinned_nodes import PinnedNodeCreate
@@ -15,17 +20,15 @@ from app.db.sql.inference_nodes import InferenceNodeDB
 from app.db.sql.models.inference_node import InferenceNode
 from app.db.sql.schemas.available_to import AvailableTo
 from app.db.sql.schemas.inference_node import NodeChanges, NodeIdAlreadyRegistered
-from app.services.ai.backend import BackendInvalid
+from app.services.ai.backend import BackendInvalid, InferenceBackend
 from app.services.ai.chat.catalog import ChatModelCatalog
 from app.services.ai.connection_ownership import ConnectionOwnership
 from app.services.ai.connection_reach import ConnectionReach
 from app.services.ai.connection_saved import ConnectionSaved
 from app.services.ai.connection_viewer import ConnectionViewer
 from app.services.ai.fleet_schemas import (
+    ConnectionNameTaken,
     NodeDefinitionInvalid,
-    NodeIdAlreadyAdded,
-    NodeIdInStaticConfig,
-    NodeIdRegisteredByCluster,
     NodeNotAdded,
     ScopeNotAllowed,
     SharedConnectionReadOnly,
@@ -38,6 +41,11 @@ from app.services.portal.availability_errors import AvailabilityNotChoosable
 from app.services.portal.chosen_organisations import ChosenOrganisationCheck
 
 logger = logging.getLogger(__name__)
+
+#: Fresh ids tried before giving up; one random suffix colliding is already a 1 in 4 billion event.
+_ID_ATTEMPTS = 5
+#: The longest name kept in an id, leaving room for the suffix within the 128 characters an id may have.
+_ID_NAME_PART = 119
 
 
 class PinnedNodes:
@@ -69,45 +77,40 @@ class PinnedNodes:
         self._rules = rules or OrgConnectionRules()
 
     async def add(self, node: PinnedNodeCreate, *, by: PortalUser) -> ConnectionSaved:
-        """Store a connection; it is routed to immediately and never expires.
+        """Store a connection under a new id of its own; it is routed to immediately and never expires.
 
-        Raises a `NodeIdTaken` subclass naming the source that already
-        holds the id, `NodeDefinitionInvalid` for a node the router
-        could not use — checked by the backend's own rules, so the portal
-        and the config file cannot disagree — `ScopeNotAllowed` or
-        `OwnerOrgUnknown` for an owner the user may not give it, and
-        `OrgConnectionRefused` for an organisation admin's connection that
-        would sign as the server or reach the server itself. A shared one's
-        organisations are a super admin's to choose (`AvailabilityNotChoosable`,
-        `UnknownOrganisations`).
+        *node.node_id* is the name the admin chose. Raises `ConnectionNameTaken`
+        when a connection in the same scope — the owning organisation's, or
+        the shared ones — already has it, `NodeDefinitionInvalid`
+        for a node the router could not use — checked by the backend's own
+        rules, so the portal and the config file cannot disagree —
+        `ScopeNotAllowed` or `OwnerOrgUnknown` for an owner the user may not
+        give it, and `OrgConnectionRefused` for an organisation admin's
+        connection that would sign as the server or reach the server itself.
+        A shared one's organisations are a super admin's to choose
+        (`AvailabilityNotChoosable`, `UnknownOrganisations`).
         """
+        name = node.node_id
         try:
             backend = node.backend()
         except BackendInvalid as exc:
-            raise NodeDefinitionInvalid(node.node_id, reason=str(exc), adding=True) from exc
+            raise NodeDefinitionInvalid(name, reason=str(exc), adding=True) from exc
         owner = await self._ownership.owner_for(node, by=by)
         reach = await self._reach(node.available_to, node.org_ids, owner=owner, by=by, current=None)
         if not by.is_super_admin:
             self._rules.refuse_server_identity(backend)
             await self._rules.refuse_internal_address(backend.base_url)
-        await self._refuse_if_taken(node.node_id)
-        try:
-            # ``None``, not ``''``, for the org: the column is a nullable
-            # foreign key to ``organizations.id`` (provenance, not
-            # ownership), and no organisation has an empty id.
-            created = await self._nodes.create(
-                backend, org_id=by.org_id or None, owner_org_id=owner, created_by_user_id=by.user_id
-            )
-        except NodeIdAlreadyRegistered as exc:
-            # Another request won the race between the check and the insert.
-            raise NodeIdAlreadyAdded(node.node_id) from exc
+        if await self._nodes.is_named(name, owner_org_id=owner):
+            raise ConnectionNameTaken(name, shared=owner is None)
+        created = await self._create(backend, name=name, owner=owner, by=by)
+        node_id = str(created.node_id)
         change = None
         if reach is not None and reach.available_to == AvailableTo.CHOSEN:
-            await self._nodes.put_availability(node.node_id, reach.available_to, reach.org_ids)
-            change = self._audit(node.node_id, AvailableTo.ALL, set(), reach)
-            created = await self._nodes.get_by_node_id(node.node_id) or created
+            await self._nodes.put_availability(node_id, reach.available_to, reach.org_ids)
+            change = self._audit(node_id, AvailableTo.ALL, set(), reach)
+            created = await self._nodes.get_by_node_id(node_id) or created
         self._fleet_changed()
-        logger.info('Admin %s added inference node %s (owner %s)', by.user_id, node.node_id, owner or 'shared')
+        logger.info('Admin %s added inference node %s (owner %s)', by.user_id, node_id, owner or 'shared')
         return ConnectionSaved(
             node=created, available_org_ids=sorted(reach.org_ids) if reach else [], availability_change=change
         )
@@ -143,7 +146,7 @@ class PinnedNodes:
         try:
             edited, changes = NodeEdit(current, changes).result()
         except BackendInvalid as exc:
-            raise NodeDefinitionInvalid(str(stored.node_id), reason=str(exc)) from exc
+            raise NodeDefinitionInvalid(str(stored.name or stored.node_id), reason=str(exc)) from exc
         if not by.is_super_admin:
             if edited.auth != current.auth:
                 self._rules.refuse_server_identity(edited)
@@ -238,10 +241,25 @@ class PinnedNodes:
         if self._catalog is not None:
             self._catalog.clear()
 
-    async def _refuse_if_taken(self, node_id: str) -> None:
-        if node_id in self._manager.provider.static_backend_ids():
-            raise NodeIdInStaticConfig(node_id)
-        if await self._nodes.get_by_node_id(node_id) is not None:
-            raise NodeIdAlreadyAdded(node_id)
-        if await self._registry.get(node_id) is not None:
-            raise NodeIdRegisteredByCluster(node_id)
+    async def _create(
+        self, backend: InferenceBackend, *, name: str, owner: str | None, by: PortalUser
+    ) -> InferenceNode:
+        """Store *backend* as *name* under a fresh id no other source holds."""
+        static = self._manager.provider.static_backend_ids()
+        for _ in range(_ID_ATTEMPTS):
+            node_id = f'{name[:_ID_NAME_PART]}-{secrets.token_hex(4)}'
+            if node_id in static or await self._registry.get(node_id) is not None:
+                continue
+            try:
+                # ``None``, not ``''``, for the org: the column is a nullable
+                # foreign key to ``organizations.id`` (provenance, not
+                # ownership), and no organisation has an empty id.
+                return await self._nodes.create(
+                    backend.model_copy(update={'id': node_id, 'name': name}),
+                    org_id=by.org_id or None,
+                    owner_org_id=owner,
+                    created_by_user_id=by.user_id,
+                )
+            except NodeIdAlreadyRegistered:
+                continue
+        raise RuntimeError(f'No free id for connection {name!r} after {_ID_ATTEMPTS} attempts')

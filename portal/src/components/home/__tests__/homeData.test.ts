@@ -346,9 +346,21 @@ describe('Cloud workspaces', () => {
 describe('Models', () => {
   test('chips in id order with the card words and the reason', () => {
     expect(connectionChips([node('b', 'unreachable'), node('a', 'healthy')])).toEqual([
-      { id: 'a', models: ['a-model'], status: 'ok', word: 'Connected', problem: null },
-      { id: 'b', models: ['b-model'], status: 'broken', word: 'Failed', problem: 'It did not answer.' },
+      { id: 'a', name: 'a', models: ['a-model'], status: 'ok', word: 'Connected', problem: null },
+      { id: 'b', name: 'b', models: ['b-model'], status: 'broken', word: 'Failed', problem: 'It did not answer.' },
     ])
+  })
+
+  test('a connection added under a name is shown and ordered by it, never by its generated id', () => {
+    const named = (id: string, name: string) => ({ ...node(id, 'unreachable'), name })
+    const chips = connectionChips([named('a-9f00aa11', 'zeta'), named('z-0b11cc22', 'alpha')])
+    expect(chips.map((c) => [c.name, c.id])).toEqual([
+      ['alpha', 'z-0b11cc22'],
+      ['zeta', 'a-9f00aa11'],
+    ])
+    const [need] = connectionNeeds(inference([named('gpu-3f9a1c2e', 'gpu')]), true)
+    expect(need.title).toBe('gpu failed')
+    expect(need.action).toEqual({ label: 'Open gpu', to: '/inference/nodes/gpu-3f9a1c2e/edit' })
   })
 
   test('a line for the server strip', () => {

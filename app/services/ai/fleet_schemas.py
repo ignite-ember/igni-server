@@ -38,40 +38,13 @@ class FleetSnapshot(BaseModel):
         return self.total_in_flight / self.total_capacity if self.total_capacity else 0.0
 
 
-class NodeIdTaken(Exception):
-    """A node id is already in use, and the subclass says where.
+class ConnectionNameTaken(Exception):
+    """A connection in the caller's own scope, the organisation's or the shared ones, already has this name."""
 
-    Ids namespace the Redis concurrency gauge, so two backends sharing one
-    would each appear half as loaded as they are — and the operator would
-    see a node they cannot edit sitting under a name they think they own.
-    """
-
-    def __init__(self, node_id: str, message: str) -> None:
-        super().__init__(message)
-        self.node_id = node_id
-
-
-class NodeIdInStaticConfig(NodeIdTaken):
-    def __init__(self, node_id: str) -> None:
-        super().__init__(
-            node_id,
-            f'Backend id {node_id!r} is in this deployment’s static configuration. '
-            'Choose a different id, or remove it from inference_backends.',
-        )
-
-
-class NodeIdAlreadyAdded(NodeIdTaken):
-    def __init__(self, node_id: str) -> None:
-        super().__init__(node_id, f'A node called {node_id!r} has already been added here.')
-
-
-class NodeIdRegisteredByCluster(NodeIdTaken):
-    def __init__(self, node_id: str) -> None:
-        super().__init__(
-            node_id,
-            f'A node called {node_id!r} is currently registered by your cluster automation. '
-            'Adding it here as well would give one machine two entries.',
-        )
+    def __init__(self, name: str, *, shared: bool) -> None:
+        where = 'There is already a shared connection' if shared else 'This organisation already has a connection'
+        super().__init__(f'{where} called {name!r}. Choose a different name.')
+        self.name = name
 
 
 class NodeNotAdded(LookupError):

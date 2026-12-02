@@ -165,6 +165,8 @@ class NodeStatusView(BaseModel):
     """
 
     id: str
+    #: What the portal shows: the name it was added under, or the id when it has none.
+    name: str
     base_url: str
     models: list[str]
     multimodal: bool
@@ -194,7 +196,12 @@ class NodeStatusView(BaseModel):
 
     @classmethod
     def of(cls, status: BackendStatus) -> 'NodeStatusView':
-        return cls(**status.model_dump(), utilization=status.utilization, scope=ConnectionScope.of(status.owner_org_id))
+        return cls(
+            **status.model_dump(exclude={'name'}),
+            name=status.name or status.id,
+            utilization=status.utilization,
+            scope=ConnectionScope.of(status.owner_org_id),
+        )
 
 
 class InferenceStatusView(BaseModel):

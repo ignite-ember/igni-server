@@ -39,7 +39,7 @@ class TestAuthMethods:
             'credential': 'CLIENT-SECRET-MATERIAL',
         }
         created = await client.post('/portal/inference/nodes', json=body, headers=headers)
-        read = await client.get('/portal/inference/nodes/azure-eu', headers=headers)
+        read = await client.get(f"/portal/inference/nodes/{created.json()['node_id']}", headers=headers)
 
         assert created.status_code == 201, created.text
         for resp in (created, read):
@@ -63,19 +63,21 @@ class TestAuthMethods:
 
     async def test_switching_method_drops_the_old_methods_secret_and_settings(self, client, fleet_admin):
         headers, _org = fleet_admin
-        await client.post(
-            '/portal/inference/nodes',
-            json={
-                **AZURE,
-                'auth': 'client_secret',
-                'auth_settings': {'tenant_id': 't', 'client_id': 'c'},
-                'credential': 'CLIENT-SECRET-MATERIAL',
-            },
-            headers=headers,
-        )
+        node_id = (
+            await client.post(
+                '/portal/inference/nodes',
+                json={
+                    **AZURE,
+                    'auth': 'client_secret',
+                    'auth_settings': {'tenant_id': 't', 'client_id': 'c'},
+                    'credential': 'CLIENT-SECRET-MATERIAL',
+                },
+                headers=headers,
+            )
+        ).json()['node_id']
 
         resp = await client.patch(
-            '/portal/inference/nodes/azure-eu',
+            f'/portal/inference/nodes/{node_id}',
             json={'auth': 'managed_identity', 'auth_settings': {'client_id': 'uami-1'}},
             headers=headers,
         )
@@ -91,18 +93,20 @@ class TestAuthMethods:
 
     async def test_switching_to_the_servers_identity_drops_the_app_registration_entirely(self, client, fleet_admin):
         headers, _org = fleet_admin
-        await client.post(
-            '/portal/inference/nodes',
-            json={
-                **AZURE,
-                'auth': 'client_secret',
-                'auth_settings': {'tenant_id': 't', 'client_id': 'c'},
-                'credential': 'CLIENT-SECRET-MATERIAL',
-            },
-            headers=headers,
-        )
+        node_id = (
+            await client.post(
+                '/portal/inference/nodes',
+                json={
+                    **AZURE,
+                    'auth': 'client_secret',
+                    'auth_settings': {'tenant_id': 't', 'client_id': 'c'},
+                    'credential': 'CLIENT-SECRET-MATERIAL',
+                },
+                headers=headers,
+            )
+        ).json()['node_id']
 
-        resp = await client.patch('/portal/inference/nodes/azure-eu', json={'auth': 'ambient'}, headers=headers)
+        resp = await client.patch(f'/portal/inference/nodes/{node_id}', json={'auth': 'ambient'}, headers=headers)
 
         assert resp.status_code == 200, resp.text
         backend = (await routed())['azure-eu']
@@ -110,9 +114,11 @@ class TestAuthMethods:
 
     async def test_switching_to_the_servers_identity_needs_nothing_else(self, client, fleet_admin):
         headers, _org = fleet_admin
-        await client.post('/portal/inference/nodes', json={**AZURE, 'api_key': 'RESOURCE-KEY'}, headers=headers)
+        node_id = (
+            await client.post('/portal/inference/nodes', json={**AZURE, 'api_key': 'RESOURCE-KEY'}, headers=headers)
+        ).json()['node_id']
 
-        resp = await client.patch('/portal/inference/nodes/azure-eu', json={'auth': 'ambient'}, headers=headers)
+        resp = await client.patch(f'/portal/inference/nodes/{node_id}', json={'auth': 'ambient'}, headers=headers)
 
         assert resp.status_code == 200, resp.text
         backend = (await routed())['azure-eu']
@@ -121,10 +127,12 @@ class TestAuthMethods:
 
     async def test_a_switch_missing_the_new_methods_settings_is_refused_and_writes_nothing(self, client, fleet_admin):
         headers, _org = fleet_admin
-        await client.post('/portal/inference/nodes', json={**AZURE, 'api_key': 'RESOURCE-KEY'}, headers=headers)
+        node_id = (
+            await client.post('/portal/inference/nodes', json={**AZURE, 'api_key': 'RESOURCE-KEY'}, headers=headers)
+        ).json()['node_id']
 
         resp = await client.patch(
-            '/portal/inference/nodes/azure-eu', json={'auth': 'managed_identity'}, headers=headers
+            f'/portal/inference/nodes/{node_id}', json={'auth': 'managed_identity'}, headers=headers
         )
 
         assert resp.status_code == 422
@@ -159,7 +167,7 @@ class TestARefusalNeverEchoesASecret:
     )
     async def test_editing(self, client, fleet_admin, edit):
         headers, _org = fleet_admin
-        await client.post('/portal/inference/nodes', json=AZURE, headers=headers)
-        resp = await client.patch('/portal/inference/nodes/azure-eu', json=edit, headers=headers)
+        node_id = (await client.post('/portal/inference/nodes', json=AZURE, headers=headers)).json()['node_id']
+        resp = await client.patch(f'/portal/inference/nodes/{node_id}', json=edit, headers=headers)
         assert resp.status_code == 422
         assert 'MATERIAL' not in resp.text

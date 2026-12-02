@@ -23,7 +23,7 @@ import { refusalOf } from '../api/refusal'
 import { methodsOf, SECRET_STORED, useAuthMethods } from '../components/inference/auth'
 import { CloudBackendFields } from '../components/inference/CloudBackendFields'
 import { CONNECTION_STATE, formatAge, occupancy, problemOf, SOURCE_DETAIL } from '../components/inference/display'
-import { INFERENCE_STATUS_KEY } from '../components/inference/fleet'
+import { connectionName, INFERENCE_STATUS_KEY } from '../components/inference/fleet'
 import { isCloud, KINDS } from '../components/inference/kinds'
 import { draftOf, draftProblem, type NodeDraft, pinnedNodeUpdateOf } from '../components/inference/nodeDraft'
 import { RemoveConnectionDialog } from '../components/inference/RemoveConnectionDialog'
@@ -58,7 +58,6 @@ function backOf(own: boolean, superAdmin: boolean): { to: string; label: string 
 
 export function EditNodePage() {
   const { nodeId = '' } = useParams<{ nodeId: string }>()
-  useDocumentTitle(nodeId)
   const navigate = useNavigate()
   const me = useMe()
   const superAdmin = me.data?.is_super_admin === true
@@ -83,11 +82,14 @@ export function EditNodePage() {
   const own = owner ? scopeOf(owner) === 'organization' : false
   const canManage = owner ? managesConnection(owner, me.data) : superAdmin
   const back = backOf(own, superAdmin)
+  // The name it was added under, never the id the server gave it — not even while it loads.
+  const name = owner ? connectionName(owner) : live.isPending || stored.isPending ? 'Connection' : nodeId
+  useDocumentTitle(name)
 
   return (
     <PageShell
-      title={nodeId}
-      crumbs={[{ label: back.label, to: back.to }, { label: nodeId }]}
+      title={name}
+      crumbs={[{ label: back.label, to: back.to }, { label: name }]}
       onEscape={() => navigate(back.to)}
       serverScope={!own}
       subtitle={kind ? KINDS[kind].label : undefined}
@@ -243,7 +245,7 @@ function ServingSection({ node, canManage, own }: { node: NodeStatus; canManage:
         control={
           canManage ? (
             <Switch
-              label={serving ? `Stop serving ${node.id}` : `Resume ${node.id}`}
+              label={serving ? `Stop serving ${connectionName(node)}` : `Resume ${connectionName(node)}`}
               checked={serving}
               disabled={setServing.isPending}
               onChange={(next) => (next ? setServing.mutate(true) : setAsking(true))}
@@ -255,7 +257,7 @@ function ServingSection({ node, canManage, own }: { node: NodeStatus; canManage:
       />
       {asking && (
         <ConfirmDialog
-          title={`Stop sending requests to ${node.id}?`}
+          title={`Stop sending requests to ${connectionName(node)}?`}
           confirmLabel="Stop serving"
           busy={setServing.isPending}
           error={setServing.isError ? refusalOf(setServing.error, 'Could not stop it serving.') : undefined}
@@ -337,7 +339,7 @@ function NodeForm({
     mutationFn: () => client.delete(`/portal/inference/nodes/${node.node_id}`),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: INFERENCE_STATUS_KEY })
-      toast({ title: `${node.node_id} removed`, body: 'No organisation sends requests to it any more.' })
+      toast({ title: `${connectionName(node)} removed`, body: 'No organisation sends requests to it any more.' })
       navigate(back)
     },
   })
@@ -424,7 +426,7 @@ function NodeForm({
       >
         <div>
           <Button ref={removeRef} variant="danger" onClick={() => setRemoving(true)}>
-            Remove {node.node_id}
+            Remove {connectionName(node)}
           </Button>
         </div>
       </DetailSection>
@@ -432,7 +434,7 @@ function NodeForm({
       {confirmOff && (
         <ConfirmDialog
           danger
-          title={`Turn ${node.node_id} off?`}
+          title={`Turn ${connectionName(node)} off?`}
           confirmLabel="Turn off"
           onConfirm={() => {
             setConfirmOff(false)
@@ -449,7 +451,7 @@ function NodeForm({
       )}
       {removing && (
         <RemoveConnectionDialog
-          id={node.node_id}
+          name={connectionName(node)}
           inFlight={live?.in_flight ?? 0}
           own={own}
           busy={remove.isPending}

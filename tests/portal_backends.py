@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+from httpx import AsyncClient
+
 from app.services.ai.backend import InferenceBackend
 from app.services.ai.pool_manager import PoolManager
 
@@ -50,5 +54,12 @@ AZURE = {
 
 
 async def routed() -> dict[str, InferenceBackend]:
-    """Every backend as the router loads it, by id."""
-    return {backend.id: backend for backend in await PoolManager().provider.load()}
+    """Every backend as the router loads it, by name: the id is the server's to choose."""
+    return {backend.display_name: backend for backend in await PoolManager().provider.load()}
+
+
+async def added(client: AsyncClient, body: dict[str, Any], headers: dict[str, str]) -> str:
+    """Add a connection from the portal and return the id the server gave it."""
+    resp = await client.post('/portal/inference/nodes', json=body, headers=headers)
+    assert resp.status_code == 201, resp.text
+    return str(resp.json()['node_id'])

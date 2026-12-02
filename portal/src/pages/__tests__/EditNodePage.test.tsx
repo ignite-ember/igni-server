@@ -274,9 +274,27 @@ describe('The node edit page', () => {
 
     renderPage()
 
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('gpu-01')
+    expect(await screen.findByRole('heading', { level: 1, name: 'gpu-01' })).toBeInTheDocument()
     const crumb = await screen.findByRole('link', { name: 'Model connections' })
     expect(crumb).toHaveAttribute('href', '/inference')
+  })
+
+  test('a connection added under a name is titled, labelled and removed by the name, never its generated id', async () => {
+    const id = 'gpu-01-3f9a1c2e'
+    server.use(http.get(`/v1/portal/inference/nodes/${id}`, () => HttpResponse.json({ ...STORED, node_id: id, name: 'gpu-01' })))
+    let removed = false
+    server.use(http.delete(`/v1/portal/inference/nodes/${id}`, () => { removed = true; return new HttpResponse(null, { status: 204 }) }))
+    renderPage(id)
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'gpu-01' })).toBeInTheDocument()
+    expect(screen.queryByText(/3f9a1c2e/)).toBeNull()
+    await waitFor(() => expect(document.title).toContain('gpu-01'))
+    expect(document.title).not.toContain('3f9a1c2e')
+    await user.click(await screen.findByRole('button', { name: 'Remove gpu-01' }))
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Remove gpu-01?')
+    await user.click(screen.getByRole('button', { name: 'Remove connection' }))
+    await waitFor(() => expect(removed).toBe(true))
   })
 
   test('a super admin chooses the organisations a shared connection serves', async () => {

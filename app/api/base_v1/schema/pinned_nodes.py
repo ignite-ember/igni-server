@@ -30,11 +30,14 @@ class PinnedNodeCreate(BaseModel):
     node_id: str = Field(
         min_length=1,
         max_length=128,
-        # Ids namespace Redis keys, so the characters are constrained
-        # rather than trusted — a colon would let one node reach outside
-        # its own gauge.
+        # The id is built from the name, and ids namespace Redis keys, so
+        # the characters are constrained rather than trusted — a colon
+        # would let one node reach outside its own gauge.
         pattern=r'^[A-Za-z0-9._-]+$',
-        description='Stable identifier, unique across every source',
+        description=(
+            "The connection's name, unique among the organisation's own connections or among the shared ones. "
+            'The server gives the connection its own id: this name plus a random suffix'
+        ),
     )
     kind: BackendKind = Field(
         default=BackendKind.OPENAI,
@@ -173,6 +176,8 @@ class PinnedNodeView(BaseModel):
     """
 
     node_id: str
+    #: What the admin called it: the name it was added under, or the id when it predates names.
+    name: str
     base_url: str
     models: list[str]
     max_concurrent: int
@@ -200,6 +205,7 @@ class PinnedNodeView(BaseModel):
         """Project a stored node for the portal."""
         return cls(
             node_id=str(node.node_id),
+            name=str(node.name or node.node_id),
             base_url=str(node.base_url),
             models=list(node.models or []),
             max_concurrent=int(node.max_concurrent),

@@ -144,9 +144,9 @@ class TestInferenceNodeId:
         await nodes.create(backend, org_id=str(org.id), owner_org_id=None, created_by_user_id='node-owner')
 
         # A domain error, not an HTTPException. The status code is the
-        # router's to choose — see app/services/ai/pinned_nodes.py, which
-        # turns it into a NodeIdTaken the portal router maps to 409 — and a caller
-        # that is not an HTTP request can now catch this by name.
+        # router's to choose — app/services/ai/pinned_nodes.py draws a
+        # fresh id when it hits one — and a caller that is not an HTTP
+        # request can catch this by name.
         with pytest.raises(NodeIdAlreadyRegistered) as caught:
             await nodes.create(backend, org_id=str(org.id), owner_org_id=None, created_by_user_id='node-owner')
 

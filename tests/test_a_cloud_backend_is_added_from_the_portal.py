@@ -61,7 +61,7 @@ class TestAdding:
         await client.post('/portal/inference/nodes', json=VERTEX, headers=headers)
 
         nodes = (await client.get('/portal/inference', headers=headers)).json()['nodes']
-        assert [(n['id'], n['kind']) for n in nodes] == [('vertex-eu', 'vertex_openai')]
+        assert [(n['name'], n['kind']) for n in nodes] == [('vertex-eu', 'vertex_openai')]
 
     async def test_the_fleet_view_asks_the_apps_credentials_and_builds_nothing_else(self, app, client, fleet_admin):
         # Building the chat services here would pin this test's pool to the app for every later one.
@@ -105,9 +105,13 @@ class TestAdding:
 class TestTheStoredCredential:
     async def test_it_is_encrypted_at_rest_and_reaches_the_router_decrypted(self, client, fleet_admin):
         headers, _org = fleet_admin
-        await client.post('/portal/inference/nodes', json={**VERTEX, 'credential': SERVICE_ACCOUNT}, headers=headers)
+        node_id = (
+            await client.post(
+                '/portal/inference/nodes', json={**VERTEX, 'credential': SERVICE_ACCOUNT}, headers=headers
+            )
+        ).json()['node_id']
 
-        stored = await InferenceNodeDB().get_by_node_id('vertex-eu')
+        stored = await InferenceNodeDB().get_by_node_id(node_id)
         assert stored is not None and str(stored.credential).startswith('gAAAAA')
         assert 'PRIVATE-KEY-MATERIAL' not in str(stored.credential)
         assert (await routed())['vertex-eu'].credential == SERVICE_ACCOUNT
@@ -117,7 +121,7 @@ class TestTheStoredCredential:
         created = await client.post(
             '/portal/inference/nodes', json={**VERTEX, 'credential': SERVICE_ACCOUNT}, headers=headers
         )
-        read = await client.get('/portal/inference/nodes/vertex-eu', headers=headers)
+        read = await client.get(f"/portal/inference/nodes/{created.json()['node_id']}", headers=headers)
         fleet = await client.get('/portal/inference', headers=headers)
 
         for resp in (created, read, fleet):
@@ -126,12 +130,16 @@ class TestTheStoredCredential:
 
     async def test_an_edit_that_omits_it_leaves_it_and_an_empty_one_clears_it(self, client, fleet_admin):
         headers, _org = fleet_admin
-        await client.post('/portal/inference/nodes', json={**VERTEX, 'credential': SERVICE_ACCOUNT}, headers=headers)
+        node_id = (
+            await client.post(
+                '/portal/inference/nodes', json={**VERTEX, 'credential': SERVICE_ACCOUNT}, headers=headers
+            )
+        ).json()['node_id']
 
-        await client.patch('/portal/inference/nodes/vertex-eu', json={'max_concurrent': 50}, headers=headers)
+        await client.patch(f'/portal/inference/nodes/{node_id}', json={'max_concurrent': 50}, headers=headers)
         assert (await routed())['vertex-eu'].credential == SERVICE_ACCOUNT
 
-        await client.patch('/portal/inference/nodes/vertex-eu', json={'credential': ''}, headers=headers)
+        await client.patch(f'/portal/inference/nodes/{node_id}', json={'credential': ''}, headers=headers)
         after = (await routed())['vertex-eu']
         assert (after.credential, after.auth.value) == (None, 'ambient')
 
@@ -139,9 +147,9 @@ class TestTheStoredCredential:
 class TestEditing:
     async def test_moving_a_vertex_backend_moves_its_address(self, client, fleet_admin):
         headers, _org = fleet_admin
-        await client.post('/portal/inference/nodes', json=VERTEX, headers=headers)
+        node_id = (await client.post('/portal/inference/nodes', json=VERTEX, headers=headers)).json()['node_id']
 
-        resp = await client.patch('/portal/inference/nodes/vertex-eu', json={'region': 'us-central1'}, headers=headers)
+        resp = await client.patch(f'/portal/inference/nodes/{node_id}', json={'region': 'us-central1'}, headers=headers)
 
         moved = (
             'https://us-central1-aiplatform.googleapis.com/v1/projects/acme-ai/locations/us-central1/endpoints/openapi'
@@ -168,20 +176,24 @@ class TestEditing:
         self, client, fleet_admin, added, move, moved
     ):
         headers, _org = fleet_admin
-        await client.post('/portal/inference/nodes', json=added, headers=headers)
+        node_id = (await client.post('/portal/inference/nodes', json=added, headers=headers)).json()['node_id']
 
-        resp = await client.patch(f'/portal/inference/nodes/{added["node_id"]}', json=move, headers=headers)
+        resp = await client.patch(f'/portal/inference/nodes/{node_id}', json=move, headers=headers)
 
         assert resp.status_code == 200, resp.text
         assert (await routed())[added['node_id']].base_url == moved
 
     async def test_a_blank_address_sends_an_anthropic_backend_back_to_anthropics_own_api(self, client, fleet_admin):
         headers, _org = fleet_admin
-        await client.post(
-            '/portal/inference/nodes', json={**ANTHROPIC, 'base_url': 'https://gateway.acme.internal'}, headers=headers
-        )
+        node_id = (
+            await client.post(
+                '/portal/inference/nodes',
+                json={**ANTHROPIC, 'base_url': 'https://gateway.acme.internal'},
+                headers=headers,
+            )
+        ).json()['node_id']
 
-        resp = await client.patch('/portal/inference/nodes/anthropic', json={'base_url': ''}, headers=headers)
+        resp = await client.patch(f'/portal/inference/nodes/{node_id}', json={'base_url': ''}, headers=headers)
 
         assert resp.status_code == 200, resp.text
         assert resp.json()['base_url'] == 'https://api.anthropic.com', 'stored as the address it means, not blank'
@@ -189,9 +201,9 @@ class TestEditing:
 
     async def test_a_blank_address_is_refused_for_a_kind_that_has_none_of_its_own(self, client, fleet_admin):
         headers, _org = fleet_admin
-        await client.post('/portal/inference/nodes', json=AZURE_BODY, headers=headers)
+        node_id = (await client.post('/portal/inference/nodes', json=AZURE_BODY, headers=headers)).json()['node_id']
 
-        resp = await client.patch('/portal/inference/nodes/azure-eu', json={'base_url': ''}, headers=headers)
+        resp = await client.patch(f'/portal/inference/nodes/{node_id}', json={'base_url': ''}, headers=headers)
 
         assert resp.status_code == 422
         assert resp.json()['detail'] == (
@@ -202,9 +214,9 @@ class TestEditing:
 
     async def test_an_edit_that_would_break_the_backend_is_refused_and_writes_nothing(self, client, fleet_admin):
         headers, _org = fleet_admin
-        await client.post('/portal/inference/nodes', json=VERTEX, headers=headers)
+        node_id = (await client.post('/portal/inference/nodes', json=VERTEX, headers=headers)).json()['node_id']
 
-        resp = await client.patch('/portal/inference/nodes/vertex-eu', json={'region': ''}, headers=headers)
+        resp = await client.patch(f'/portal/inference/nodes/{node_id}', json={'region': ''}, headers=headers)
 
         assert resp.status_code == 422
         assert resp.json()['detail'] == (
@@ -215,10 +227,10 @@ class TestEditing:
 
     async def test_a_model_map_naming_a_model_not_served_is_refused_and_writes_nothing(self, client, fleet_admin):
         headers, _org = fleet_admin
-        await client.post('/portal/inference/nodes', json=VERTEX, headers=headers)
+        node_id = (await client.post('/portal/inference/nodes', json=VERTEX, headers=headers)).json()['node_id']
 
         resp = await client.patch(
-            '/portal/inference/nodes/vertex-eu', json={'model_ids': {'unknown': 'x'}}, headers=headers
+            f'/portal/inference/nodes/{node_id}', json={'model_ids': {'unknown': 'x'}}, headers=headers
         )
 
         assert resp.status_code == 422

@@ -6,7 +6,7 @@ import json
 import logging
 import uuid
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.db.sql import SQLAlchemySessionManager
@@ -88,6 +88,17 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
                 (await session.execute(select(InferenceNode).where(InferenceNode.node_id == node_id))).scalars().first()
             )
 
+    async def is_named(self, name: str, *, owner_org_id: str | None) -> bool:
+        """Whether a connection with *owner_org_id*'s scope is called *name*; a row with no name goes by its id."""
+        async with self.session_scope() as session:
+            found = await session.execute(
+                select(InferenceNode.id)
+                .where(InferenceNode.owner_org_id.is_not_distinct_from(owner_org_id))
+                .where(func.coalesce(InferenceNode.name, InferenceNode.node_id) == name)
+                .limit(1)
+            )
+            return found.first() is not None
+
     async def create(
         self,
         backend: InferenceBackend,
@@ -104,6 +115,7 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
             node = InferenceNode(
                 id=str(uuid.uuid4()),
                 node_id=backend.id,
+                name=backend.name,
                 org_id=org_id,
                 owner_org_id=owner_org_id,
                 base_url=backend.base_url,
@@ -239,6 +251,7 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
         """
         return InferenceBackend(
             id=str(node.node_id),
+            name=node.name,
             base_url=str(node.base_url),
             models=self._models_of(node),
             api_key=decrypt_secret(str(node.api_key)) if node.api_key else None,

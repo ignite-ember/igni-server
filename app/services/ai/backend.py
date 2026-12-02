@@ -107,6 +107,9 @@ class InferenceBackend(BaseModel):
     # text-only node when the request carries images.
     multimodal: bool = False
 
+    #: What the portal calls it; None shows the id. Only a portal-added row has one.
+    name: str | None = None
+
     #: The organisation that owns this connection; None is shared. Only a
     #: portal-added row sets it: the static list and registration are shared.
     owner_org_id: str | None = None
@@ -135,6 +138,11 @@ class InferenceBackend(BaseModel):
     def scope(self) -> ConnectionScope:
         """Shared, or one organisation's own."""
         return ConnectionScope.of(self.owner_org_id)
+
+    @property
+    def display_name(self) -> str:
+        """Its name, or its id when it has none."""
+        return self.name or self.id
 
     def visible_to(self, org_id: str | None) -> bool:
         """Whether *org_id*'s traffic may be routed here: its own, or shared with every or with it."""
@@ -217,7 +225,7 @@ class InferenceBackend(BaseModel):
         believe the key was in use. Saying so at load time is cheaper than
         that afternoon.
         """
-        where = f'Backend {self.id!r} ({self.kind.value})'
+        where = f'Backend {self.display_name!r} ({self.kind.value})'
         if self.kind.is_vertex and not (self.project and self.region):
             raise ValueError(f'{where}: a Vertex backend needs its project and region')
         if self.kind is BackendKind.BEDROCK and not self.region:

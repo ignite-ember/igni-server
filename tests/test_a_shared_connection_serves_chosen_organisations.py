@@ -65,13 +65,14 @@ async def narrowed(client, orgs):
     )
     assert opened.status_code == 201, opened.text
     assert chosen.status_code == 201, chosen.text
-    return orgs
+    # Each connection's id, by the name it was added under: the server chooses ids.
+    return {**orgs, **{resp.json()['name']: resp.json()['node_id'] for resp in (opened, chosen)}}
 
 
 async def _listed(client, headers: dict[str, str]) -> list[str]:
     response = await client.get('/portal/inference', headers=headers)
     assert response.status_code == 200, response.text
-    return sorted(node['id'] for node in response.json()['nodes'])
+    return sorted(node['name'] for node in response.json()['nodes'])
 
 
 async def _chat_models(client, headers: dict[str, str]) -> list[str]:
@@ -88,27 +89,27 @@ class TestTheSuperAdminChooses:
         assert (await routed())['open-1'].available_org_ids is None
 
     async def test_choosing_on_add_is_returned_and_audited(self, client, narrowed):
-        detail = (await client.get('/portal/inference/nodes/narrow-1', headers=narrowed['super'])).json()
+        detail = (await client.get(f"/portal/inference/nodes/{narrowed['narrow-1']}", headers=narrowed['super'])).json()
 
         assert (detail['available_to'], detail['available_org_ids']) == ('chosen', [narrowed['a_id']])
         [row] = [r for r in audit_rows(route='/v1/portal/inference/nodes') if r['detail']]
         assert row['detail'] == {
-            'connection': 'narrow-1',
+            'connection': narrowed['narrow-1'],
             'mode': {'from': 'all', 'to': 'chosen'},
             'organisations': {'from': '', 'to': narrowed['a_id']},
         }
 
     async def test_an_edit_chooses_and_widens_again(self, client, narrowed):
         chosen = await client.patch(
-            '/portal/inference/nodes/open-1',
+            f"/portal/inference/nodes/{narrowed['open-1']}",
             json={'available_to': 'chosen', 'org_ids': [narrowed['b_id']]},
             headers=narrowed['super'],
         )
         renamed = await client.patch(
-            '/portal/inference/nodes/open-1', json={'max_concurrent': 8}, headers=narrowed['super']
+            f"/portal/inference/nodes/{narrowed['open-1']}", json={'max_concurrent': 8}, headers=narrowed['super']
         )
         widened = await client.patch(
-            '/portal/inference/nodes/narrow-1', json={'available_to': 'all'}, headers=narrowed['super']
+            f"/portal/inference/nodes/{narrowed['narrow-1']}", json={'available_to': 'all'}, headers=narrowed['super']
         )
 
         assert chosen.status_code == 200, chosen.text
@@ -150,7 +151,7 @@ class TestTheSuperAdminChooses:
 
 class TestAnOrganisationNotChosen:
     async def test_does_not_see_it_on_its_models_page(self, client, narrowed):
-        b_detail = await client.get('/portal/inference/nodes/narrow-1', headers=narrowed['b'])
+        b_detail = await client.get(f"/portal/inference/nodes/{narrowed['narrow-1']}", headers=narrowed['b'])
 
         assert await _listed(client, narrowed['b']) == ['open-1']
         assert await _listed(client, narrowed['a']) == ['narrow-1', 'open-1']
@@ -173,13 +174,13 @@ class TestAnOrganisationNotChosen:
         with pytest.raises((ModelNotAvailableError, BackendConfigError)):
             await pool.acquire('admin-b', org_id=narrowed['b_id'], model='narrow-model')
         async with pool.lease('admin-a', org_id=narrowed['a_id'], model='narrow-model') as lease:
-            assert lease.backend_id == 'narrow-1'
+            assert lease.backend_id == narrowed['narrow-1']
 
     async def test_gets_it_once_chosen_and_the_listing_is_current_at_once(self, client, narrowed):
         assert await _chat_models(client, narrowed['b']) == ['open-model']
 
         await client.patch(
-            '/portal/inference/nodes/narrow-1',
+            f"/portal/inference/nodes/{narrowed['narrow-1']}",
             json={'org_ids': [narrowed['a_id'], narrowed['b_id']]},
             headers=narrowed['super'],
         )
@@ -189,7 +190,9 @@ class TestAnOrganisationNotChosen:
 
 class TestTheSuperAdminStillSeesIt:
     async def test_with_every_chosen_organisation(self, client, narrowed):
-        nodes = {n['id']: n for n in (await client.get('/portal/inference', headers=narrowed['super'])).json()['nodes']}
+        nodes = {
+            n['name']: n for n in (await client.get('/portal/inference', headers=narrowed['super'])).json()['nodes']
+        }
 
         assert (nodes['narrow-1']['available_to'], nodes['narrow-1']['available_org_ids']) == (
             'chosen',
@@ -198,7 +201,7 @@ class TestTheSuperAdminStillSeesIt:
         assert nodes['open-1']['available_to'] == 'all'
 
     async def test_a_chosen_organisation_is_told_it_is_chosen_but_not_who_else_is(self, client, narrowed):
-        nodes = {n['id']: n for n in (await client.get('/portal/inference', headers=narrowed['a'])).json()['nodes']}
+        nodes = {n['name']: n for n in (await client.get('/portal/inference', headers=narrowed['a'])).json()['nodes']}
 
         assert (nodes['narrow-1']['available_to'], nodes['narrow-1']['available_org_ids']) == ('chosen', [])
 
@@ -224,19 +227,19 @@ async def _call(client, method: str, node_id: str, suffix: str, body: dict | Non
 class TestToAnOrganisationNotChosenItDoesNotExist:
     @pytest.mark.parametrize(('method', 'suffix', 'body'), ROUTES, ids=ROUTE_IDS)
     async def test_every_route_answers_as_a_made_up_id(self, client, narrowed, method, suffix, body):
-        narrow = await _call(client, method, 'narrow-1', suffix, body, narrowed['b'])
+        narrow = await _call(client, method, narrowed['narrow-1'], suffix, body, narrowed['b'])
         ghost = await _call(client, method, 'ghost-1', suffix, body, narrowed['b'])
 
         assert narrow.status_code == ghost.status_code == 404, narrow.text
-        assert narrow.json() == {'detail': ghost.json()['detail'].replace('ghost-1', 'narrow-1')}
+        assert narrow.json() == {'detail': ghost.json()['detail'].replace('ghost-1', narrowed['narrow-1'])}
 
     async def test_nothing_was_changed_by_trying(self, client, narrowed):
         for method, suffix, body in ROUTES:
-            await _call(client, method, 'narrow-1', suffix, body, narrowed['b'])
+            await _call(client, method, narrowed['narrow-1'], suffix, body, narrowed['b'])
 
         listed = (await client.get('/portal/inference', headers=narrowed['super'])).json()['nodes']
-        status = {n['id']: n for n in listed}
-        stored = (await client.get('/portal/inference/nodes/narrow-1', headers=narrowed['super'])).json()
+        status = {n['name']: n for n in listed}
+        stored = (await client.get(f"/portal/inference/nodes/{narrowed['narrow-1']}", headers=narrowed['super'])).json()
 
         assert stored['max_concurrent'] != 3
         assert status['narrow-1']['drain'] is None
@@ -244,13 +247,13 @@ class TestToAnOrganisationNotChosenItDoesNotExist:
 
 class TestAChosenOrganisationSeesItReadOnly:
     async def test_reads_it(self, client, narrowed):
-        response = await client.get('/portal/inference/nodes/narrow-1', headers=narrowed['a'])
+        response = await client.get(f"/portal/inference/nodes/{narrowed['narrow-1']}", headers=narrowed['a'])
 
         assert response.status_code == 200, response.text
 
     @pytest.mark.parametrize(('method', 'suffix', 'body'), ROUTES[1:], ids=ROUTE_IDS[1:])
     async def test_is_told_it_is_read_only(self, client, narrowed, method, suffix, body):
-        response = await _call(client, method, 'narrow-1', suffix, body, narrowed['a'])
+        response = await _call(client, method, narrowed['narrow-1'], suffix, body, narrowed['a'])
 
         assert response.status_code == 403, response.text
         assert 'only a super admin' in response.json()['detail']
@@ -259,9 +262,9 @@ class TestAChosenOrganisationSeesItReadOnly:
 class TestTheSuperAdminManagesIt:
     async def test_reads_edits_drains_resumes_and_removes_it(self, client, narrowed):
         statuses = [
-            (await _call(client, method, 'narrow-1', suffix, body, narrowed['super'])).status_code
+            (await _call(client, method, narrowed['narrow-1'], suffix, body, narrowed['super'])).status_code
             for method, suffix, body in [ROUTES[0], ROUTES[1], ROUTES[3], ROUTES[4], ROUTES[2]]
         ]
 
         assert statuses == [200, 200, 200, 204, 204]
-        assert await InferenceNodeDB().get_by_node_id('narrow-1') is None
+        assert await InferenceNodeDB().get_by_node_id(narrowed['narrow-1']) is None

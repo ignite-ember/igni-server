@@ -5,7 +5,7 @@ import { countOf } from '../../utils/plural'
 
 /** Removing takes a connection away from everyone it serves, so it asks first and says who. */
 export function RemoveConnectionDialog({
-  id,
+  name,
   inFlight,
   own = false,
   busy,
@@ -14,7 +14,8 @@ export function RemoveConnectionDialog({
   onCancel,
   returnFocusRef,
 }: {
-  id: string
+  /** What the connection is called, never its generated id. */
+  name: string
   inFlight: number
   /** One organisation's own connection: only that organisation loses it. */
   own?: boolean
@@ -27,7 +28,7 @@ export function RemoveConnectionDialog({
   return (
     <ConfirmDialog
       danger
-      title={`Remove ${id}?`}
+      title={`Remove ${name}?`}
       confirmLabel="Remove connection"
       busy={busy}
       error={error}

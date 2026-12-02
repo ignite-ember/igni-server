@@ -51,8 +51,8 @@ from app.security.portal_auth import get_current_portal_user, require_admin
 from app.services.ai.chat.services import ChatServices
 from app.services.ai.connection_viewer import ConnectionViewer
 from app.services.ai.fleet_schemas import (
+    ConnectionNameTaken,
     NodeDefinitionInvalid,
-    NodeIdTaken,
     NodeNotAdded,
     NodeNotServing,
     OrgConnectionRefused,
@@ -210,7 +210,9 @@ async def auth_methods(current_user: PortalUser = Depends(require_admin)) -> lis
     description=(
         'Add a model connection: a GPU node or a cloud model service. It is routed to immediately and never '
         "expires. A super admin's is shared unless scope is organization; an organisation admin's is its "
-        "organisation's own, and may not sign as the server or point at it."
+        "organisation's own, and may not sign as the server or point at it. node_id is the name chosen: the "
+        'connection gets an id of its own, that name plus a random suffix, returned as node_id. 409 only for a '
+        "name already used in the same scope: the organisation's own connections, or the shared ones."
     ),
 )
 async def add_node(
@@ -221,7 +223,7 @@ async def add_node(
 ) -> PinnedNodeView:
     try:
         saved = await nodes.add(body, by=current_user)
-    except NodeIdTaken as exc:
+    except ConnectionNameTaken as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except (NodeDefinitionInvalid, OrgConnectionRefused, AvailabilityNotChoosable, UnknownOrganisations) as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc

@@ -35,7 +35,7 @@ export function ModelsSection({ inference, loading, error, retry, canManage }: M
         {chips.map((c) => (
           <li key={c.id} className="home-row">
             <span className="home-row-main">
-              <span className="home-row-name">{c.id}</span>
+              <span className="home-row-name">{c.name}</span>
               <StatusChip status={c.status}>{c.word}</StatusChip>
             </span>
             <span className="home-row-meta">{c.models.join(', ') || 'No models listed'}</span>

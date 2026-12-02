@@ -69,6 +69,8 @@ class InferenceNode(Base):
     # as ``id``. Distinct from the surrogate primary key so an admin can
     # rename nothing and the key stays stable.
     node_id: Mapped[str] = Column(Text, nullable=False)
+    #: What the admin called the connection; None on a row added before names (0040), which shows its id.
+    name: Mapped[str | None] = Column(Text, nullable=True)
 
     # Provenance, not ownership: ``org_id`` records the organisation of
     # whoever added the node. Who may use it is ``owner_org_id``.

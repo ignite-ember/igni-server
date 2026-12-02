@@ -7,7 +7,7 @@ import { Chip } from '../../ui/Chip'
 import { Icon } from '../../ui/Icon'
 import { StatusChip } from '../../ui/StatusChip'
 import { CONNECTION_STATE, problemOf, SOURCE_WORD } from './display'
-import { connectionPath } from './fleet'
+import { connectionName, connectionPath } from './fleet'
 import { isCloud, KINDS } from './kinds'
 
 /**
@@ -33,9 +33,10 @@ export function ConnectionCard({
 }) {
   const state = CONNECTION_STATE[node.health.state]
   const editable = node.source === 'pinned'
+  const name = connectionName(node)
   return (
     <Card
-      name={node.id}
+      name={name}
       to={connectionPath(node.id)}
       tile={<Icon name="plug" />}
       description={node.models.length === 1 ? node.models[0] : node.models.join(', ')}
@@ -57,13 +58,13 @@ export function ConnectionCard({
       actions={
         canManage && (
           <>
-            <Button variant="icon" size="sm" label={`Test ${node.id}`} icon={<Icon name="play" />} busy={testing} onClick={onTest} />
+            <Button variant="icon" size="sm" label={`Test ${name}`} icon={<Icon name="play" />} busy={testing} onClick={onTest} />
             {editable && (
               <>
-                <Link className="button button--icon button--sm" to={connectionPath(node.id)} aria-label={`Edit ${node.id}`} title={`Edit ${node.id}`}>
+                <Link className="button button--icon button--sm" to={connectionPath(node.id)} aria-label={`Edit ${name}`} title={`Edit ${name}`}>
                   <Icon name="pencil" />
                 </Link>
-                <Button variant="icon" size="sm" label={`Remove ${node.id}`} icon={<Icon name="trash" />} onClick={onRemove} />
+                <Button variant="icon" size="sm" label={`Remove ${name}`} icon={<Icon name="trash" />} onClick={onRemove} />
               </>
             )}
           </>

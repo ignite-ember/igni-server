@@ -7780,6 +7780,10 @@
             "title": "Multimodal",
             "type": "boolean"
           },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
           "owner_org_id": {
             "anyOf": [
               {
@@ -7817,6 +7821,7 @@
         },
         "required": [
           "id",
+          "name",
           "base_url",
           "models",
           "multimodal",
@@ -9723,7 +9728,7 @@
             "type": "boolean"
           },
           "node_id": {
-            "description": "Stable identifier, unique across every source",
+            "description": "The connection's name, unique among the organisation's own connections or among the shared ones. The server gives the connection its own id: this name plus a random suffix",
             "maxLength": 128,
             "minLength": 1,
             "pattern": "^[A-Za-z0-9._-]+$",
@@ -10038,6 +10043,10 @@
             "title": "Multimodal",
             "type": "boolean"
           },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
           "node_id": {
             "title": "Node Id",
             "type": "string"
@@ -10081,6 +10090,7 @@
         },
         "required": [
           "node_id",
+          "name",
           "base_url",
           "models",
           "max_concurrent",
@@ -22641,7 +22651,7 @@
     },
     "/v1/portal/inference/nodes": {
       "post": {
-        "description": "Add a model connection: a GPU node or a cloud model service. It is routed to immediately and never expires. A super admin's is shared unless scope is organization; an organisation admin's is its organisation's own, and may not sign as the server or point at it.",
+        "description": "Add a model connection: a GPU node or a cloud model service. It is routed to immediately and never expires. A super admin's is shared unless scope is organization; an organisation admin's is its organisation's own, and may not sign as the server or point at it. node_id is the name chosen: the connection gets an id of its own, that name plus a random suffix, returned as node_id. 409 only for a name already used in the same scope: the organisation's own connections, or the shared ones.",
         "operationId": "add_node_v1_portal_inference_nodes_post",
         "requestBody": {
           "content": {

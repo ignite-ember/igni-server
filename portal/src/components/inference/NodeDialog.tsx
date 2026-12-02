@@ -133,7 +133,14 @@ export function NodeDialog({ onClose, forOrganisation = false }: { onClose: () =
       )}
 
       {/* Not behind the check: a server that is not up yet can still be set up. */}
-      <Field label="Name" hint="Unique on this server. Shown on its card and used to track its load.">
+      <Field
+        label="Name"
+        hint={
+          forOrganisation
+            ? 'Unique among your organisation’s connections. Shown on its card.'
+            : 'Unique among the shared connections. Shown on its card.'
+        }
+      >
         <TextInput value={draft.nodeId} onChange={(e) => edit({ nodeId: e.target.value })} />
       </Field>
 

@@ -164,6 +164,8 @@ class BackendStatus(BaseModel):
     """
 
     id: str
+    #: What the portal calls it; None shows the id.
+    name: str | None = None
     base_url: str
     models: list[str]
     multimodal: bool

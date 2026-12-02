@@ -6,7 +6,7 @@ import { refusalOf } from '../../api/refusal'
 import type { InferenceStatus, NodeStatus } from '../../types'
 import { useToast } from '../../ui/useToast'
 import { CONNECTION_STATE, problemOf } from './display'
-import { INFERENCE_STATUS_KEY } from './fleet'
+import { connectionName, INFERENCE_STATUS_KEY } from './fleet'
 import { RemoveConnectionDialog } from './RemoveConnectionDialog'
 import { scopeOf } from './scope'
 
@@ -20,13 +20,13 @@ export function useConnectionActions() {
   const [testing, setTesting] = useState<string | null>(null)
 
   const remove = useMutation({
-    mutationFn: (nodeId: string) => client.delete(`/portal/inference/nodes/${encodeURIComponent(nodeId)}`),
-    onSuccess: (_, nodeId) => {
-      const own = removing ? scopeOf(removing) === 'organization' : false
+    mutationFn: (node: NodeStatus) => client.delete(`/portal/inference/nodes/${encodeURIComponent(node.id)}`),
+    onSuccess: (_, node) => {
+      const own = scopeOf(node) === 'organization'
       setRemoving(null)
       void queryClient.invalidateQueries({ queryKey: INFERENCE_STATUS_KEY })
       toast({
-        title: `${nodeId} removed`,
+        title: `${connectionName(node)} removed`,
         body: own ? 'Your organisation stops sending requests to it.' : 'No organisation sends requests to it any more.',
       })
     },
@@ -35,15 +35,16 @@ export function useConnectionActions() {
   /** Reading the status probes every connection, so a fresh read is the test. */
   async function test(node: NodeStatus) {
     setTesting(node.id)
+    const name = connectionName(node)
     try {
       const fresh = await queryClient.fetchQuery({ queryKey: INFERENCE_STATUS_KEY, queryFn: fetchStatus, staleTime: 0 })
       const now = fresh.nodes.find((n) => n.id === node.id)
-      if (!now) toast({ title: `${node.id} is gone`, body: 'It is no longer one of this server’s connections.' })
+      if (!now) toast({ title: `${name} is gone`, body: 'It is no longer one of this server’s connections.' })
       else if (now.health.state === 'healthy')
-        toast({ title: `${node.id} answered`, body: now.health.latency_ms != null ? `In ${Math.round(now.health.latency_ms)} ms.` : undefined })
-      else toast({ title: `${node.id}: ${CONNECTION_STATE[now.health.state].word.toLowerCase()}`, body: problemOf(now) ?? undefined })
+        toast({ title: `${name} answered`, body: now.health.latency_ms != null ? `In ${Math.round(now.health.latency_ms)} ms.` : undefined })
+      else toast({ title: `${name}: ${CONNECTION_STATE[now.health.state].word.toLowerCase()}`, body: problemOf(now) ?? undefined })
     } catch (err) {
-      toast({ title: `Could not test ${node.id}`, body: refusalOf(err) })
+      toast({ title: `Could not test ${name}`, body: refusalOf(err) })
     } finally {
       setTesting(null)
     }
@@ -51,12 +52,12 @@ export function useConnectionActions() {
 
   const dialog = removing && (
     <RemoveConnectionDialog
-      id={removing.id}
+      name={connectionName(removing)}
       inFlight={removing.in_flight}
       own={scopeOf(removing) === 'organization'}
       busy={remove.isPending}
       error={remove.isError ? refusalOf(remove.error, 'Could not remove the connection.') : null}
-      onConfirm={() => remove.mutate(removing.id)}
+      onConfirm={() => remove.mutate(removing)}
       onCancel={() => setRemoving(null)}
     />
   )
