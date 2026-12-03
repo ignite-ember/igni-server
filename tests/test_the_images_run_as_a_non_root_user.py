@@ -31,18 +31,20 @@ import pytest
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 _BACKEND = _ROOT / 'containers/be/Dockerfile'
 _PORTAL = _ROOT / 'portal/Dockerfile'
+_DECISIONS = _ROOT / 'containers/decisions/Dockerfile'
 
 _UNPRIVILEGED_BASES = ('nginxinc/nginx-unprivileged',)
 
 
-@pytest.mark.parametrize('path', [_BACKEND, _PORTAL], ids=lambda p: str(p.relative_to(_ROOT)))
+@pytest.mark.parametrize('path', [_BACKEND, _PORTAL, _DECISIONS], ids=lambda p: str(p.relative_to(_ROOT)))
 def test_the_dockerfile_exists(path):
     """A regex against a missing file finds nothing and passes."""
     assert path.exists(), path
 
 
-def test_the_backend_runs_as_a_numeric_non_root_user():
-    text = _BACKEND.read_text()
+@pytest.mark.parametrize('path', [_BACKEND, _DECISIONS], ids=['backend', 'decisions'])
+def test_the_backend_runs_as_a_numeric_non_root_user(path):
+    text = path.read_text()
     users = re.findall(r'^USER\s+(\S+)', text, re.M)
 
     assert users, 'no USER directive — the image runs as root'
@@ -54,10 +56,11 @@ def test_the_backend_runs_as_a_numeric_non_root_user():
     assert int(final) != 0, 'USER 0 is root'
 
 
-def test_the_backend_creates_the_account_it_switches_to():
+@pytest.mark.parametrize('path', [_BACKEND, _DECISIONS], ids=['backend', 'decisions'])
+def test_the_backend_creates_the_account_it_switches_to(path):
     """A `USER 10001` with no matching account leaves the uid nameless, with
     no home and no shell — which some libraries assume exist."""
-    text = _BACKEND.read_text()
+    text = path.read_text()
     uid = re.findall(r'^USER\s+(\d+)', text, re.M)[-1]
 
     assert re.search(rf'useradd[^\n]*--uid\s+{uid}\b', text), f'uid {uid} is switched to but never created'
@@ -134,8 +137,8 @@ def test_the_portal_listens_above_1024():
 
 @pytest.mark.parametrize(
     'path,image',
-    [(_BACKEND, 'server'), (_PORTAL, 'portal')],
-    ids=['backend', 'portal'],
+    [(_BACKEND, 'server'), (_PORTAL, 'portal'), (_DECISIONS, 'decisions')],
+    ids=['backend', 'portal', 'decisions'],
 )
 def test_the_image_says_what_it_is(path, image):
     """An image has to carry its own provenance, and scanners and

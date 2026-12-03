@@ -358,6 +358,15 @@ class Settings(BaseSettings):
     # needs only this server's address. Empty: no Fleet here.
     fleet_gateway_url: str = Field(default='', description="Fleet gateway's public URL; empty when there is no Fleet")
 
+    # The decisions service (Laya, `python -m igni_core.decisions_server`)
+    # the operator runs beside this server; `/v1/decisions` relays cloud
+    # igni's calls to it with this secret. Empty: no service, a 503.
+    decisions_url: str = Field(default='', description="The decisions service's URL; empty when there is none")
+    decisions_secret: str = Field(default='', description='The secret the decisions service expects')
+    decisions_timeout_seconds: float = Field(
+        default=300.0, gt=0, description='How long a relayed decision may take; a first one loads the model'
+    )
+
     # ── Secrets at rest ──────────────────────────────────────────────
     # Fernet key encrypting the secrets this deployment stores in its own
     # database. Mint with ``Fernet.generate_key()``.

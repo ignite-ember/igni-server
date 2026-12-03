@@ -48,6 +48,12 @@ description = "The optional deployment behind shared documents: what it needs, h
 category = "operations"
 
 [[article]]
+slug = "running-the-decision-model"
+title = "Running the decision model beside the server"
+description = "Laya for cloud workspaces: the decisions service igni server relays to, its two settings, and pre-seeding the model offline."
+category = "operations"
+
+[[article]]
 slug = "offline-updates"
 title = "Offline updates: the signed release bundle"
 description = "Carrying a release into a network with no route out, verifying it, and importing it into your own registry with igni-import."

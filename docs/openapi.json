@@ -17953,6 +17953,81 @@
         ]
       }
     },
+    "/v1/decisions/decide": {
+      "post": {
+        "description": "An extension's decision on Laya's general checkpoints.",
+        "operationId": "decide_v1_decisions_decide_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Decide",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/v1/decisions/health": {
+      "get": {
+        "description": "Whether the decisions service answers, and whether its model is loaded.",
+        "operationId": "health_v1_decisions_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Health",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/v1/decisions/predict": {
+      "post": {
+        "description": "The Bypass guard's question set on one checkpoint.",
+        "operationId": "predict_v1_decisions_predict_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Predict",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
     "/v1/directory/members": {
       "get": {
         "operationId": "members_v1_directory_members_get",
