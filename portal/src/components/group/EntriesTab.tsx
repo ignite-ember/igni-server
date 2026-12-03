@@ -19,7 +19,7 @@ import { PageEmpty } from '../../ui/PageEmpty'
 import { PageLoading } from '../../ui/PageShell'
 import { Panel } from '../../ui/Panel'
 import { countOf } from '../../utils/plural'
-import { describedAs } from './entryDescription'
+import { describedAs, entryLabel, mainFirst } from './entryDescription'
 
 type Pending = { entry: OrgGroupEntry; action: 'delete' | 'off' }
 
@@ -48,6 +48,10 @@ export function EntriesTab({ group, isAdmin }: { group: OrgGroupDetail; isAdmin:
       setPending(null)
     },
   })
+  const resetMutation = useMutation({
+    mutationFn: (entryId: string) => client.post(`/portal/groups/${group.id}/entries/${entryId}/reset`),
+    onSuccess: refresh,
+  })
   const toggleMutation = useMutation({
     mutationFn: ({ entryId, enabled }: { entryId: string; enabled: boolean }) =>
       client.patch(`/portal/groups/${group.id}/entries/${entryId}`, { enabled }),
@@ -70,12 +74,18 @@ export function EntriesTab({ group, isAdmin }: { group: OrgGroupDetail; isAdmin:
       ? { label: 'Turn off', icon: 'slash', onSelect: () => setPending({ entry, action: 'off' }) }
       : { label: 'Turn on', icon: 'check', onSelect: () => toggleMutation.mutate({ entryId: entry.id, enabled: true }) },
     { kind: 'divider' },
-    { label: 'Delete', icon: 'trash', danger: true, onSelect: () => setPending({ entry, action: 'delete' }) },
+    // The main agent is never deleted: it goes back to what igni ships instead.
+    entry.is_main
+      ? { label: 'Reset to default', icon: 'refresh', onSelect: () => resetMutation.mutate(entry.id) }
+      : { label: 'Delete', icon: 'trash', danger: true, onSelect: () => setPending({ entry, action: 'delete' }) },
   ]
 
   return (
     <>
       {entriesQuery.isError && <Banner title="Could not load what this group gives" />}
+      {resetMutation.isError && (
+        <Banner title={refusalOf(resetMutation.error, 'It was not reset. Try again.')} onDismiss={() => resetMutation.reset()} />
+      )}
       {toggleMutation.isError && !pending && (
         <Banner title={refusalOf(toggleMutation.error, 'That did not change. Try again.')} onDismiss={() => toggleMutation.reset()} />
       )}
@@ -95,7 +105,7 @@ export function EntriesTab({ group, isAdmin }: { group: OrgGroupDetail; isAdmin:
         />
       ) : (
         KIND_ORDER.map((kind) => {
-          const rows = entries.filter((e) => e.kind === kind)
+          const rows = mainFirst(entries.filter((e) => e.kind === kind))
           if (rows.length === 0) return null
           const spec = KIND_BY_ID[kind]
           return (
@@ -103,7 +113,7 @@ export function EntriesTab({ group, isAdmin }: { group: OrgGroupDetail; isAdmin:
               {rows.map((entry) => (
                 <Card
                   key={entry.id}
-                  name={entry.entry_name}
+                  name={entryLabel(entry)}
                   to={`/groups/${group.id}/entries/${entry.id}/edit`}
                   tile={<Icon name={spec?.icon ?? 'box'} />}
                   description={describedAs(entry.content)}
@@ -118,10 +128,10 @@ export function EntriesTab({ group, isAdmin }: { group: OrgGroupDetail; isAdmin:
                   actions={
                     canEdit && (
                       <Menu
-                        label={`Actions for ${entry.entry_name}`}
+                        label={`Actions for ${entryLabel(entry)}`}
                         items={menuFor(entry)}
                         trigger={(props) => (
-                          <Button {...props} variant="icon" size="sm" label={`Actions for ${entry.entry_name}`} icon={<Icon name="more" />} />
+                          <Button {...props} variant="icon" size="sm" label={`Actions for ${entryLabel(entry)}`} icon={<Icon name="more" />} />
                         )}
                       />
                     )

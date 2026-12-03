@@ -24,6 +24,7 @@ from app.db.sql.groups import GroupsDB
 from app.db.sql.schemas.group import GroupPage
 from app.services.portal.default_group import DEFAULT_GROUP_DESCRIPTION, DEFAULT_GROUP_NAME, DefaultGroup
 from app.services.portal.default_group_seed import BUNDLED_SEED, SeedEntry
+from app.services.portal.main_agent_seed import MAIN_AGENT_NAME
 from app.services.portal.run_limits_entry import RunLimitsEntry
 from tests.conftest import add_member, auth_header, create_org, create_user, make_token
 
@@ -96,7 +97,7 @@ class TestJoiningIt:
         pack = (await client.get('/portal/me/group/pack', headers=headers)).json()
         got = {(o['kind'], o['entry_name']) for o in pack['entries']}
         shipped = {(entry.kind, entry.entry_name) for entry in BUNDLED_SEED.entries()}
-        assert got == shipped | {('settings', RunLimitsEntry.NAME)}
+        assert got == shipped | {('agents', MAIN_AGENT_NAME), ('settings', RunLimitsEntry.NAME)}
 
     async def test_it_is_created_once(self, client, member):
         """A second one beside the group an admin has been editing would
@@ -181,7 +182,7 @@ class TestThroughThePack:
 
         assert pack is not None
         assert pack['group_name'] == DEFAULT_GROUP_NAME
-        assert len(pack['entries']) == len(BUNDLED_SEED.entries()) + 1  # and the run limits, last
+        assert len(pack['entries']) == len(BUNDLED_SEED.entries()) + 2  # the main agent, and the run limits last
 
     async def test_an_admin_edits_a_copy_of_it(self, client, member):
         """The point of the whole thing: what a team's assistant can do
@@ -388,7 +389,7 @@ class TestWhereAnAdminLooksForIt:
         groups = (await client.get('/portal/groups', headers=headers)).json()['groups']
         default = next(g for g in groups if g['name'] == DEFAULT_GROUP_NAME)
 
-        assert default['entry_count'] == len(BUNDLED_SEED.entries())
+        assert default['entry_count'] == len(BUNDLED_SEED.entries()) + 1  # and the main agent
 
     async def test_an_org_that_already_has_groups_gets_it_too(self, client, member):
         """The case that was broken: nobody here is ungrouped, so the
@@ -452,6 +453,7 @@ class TestMakingIt:
         entries = await GroupEntriesDB().list_entries(org_id, str(group.id))
         assert [(e.kind, e.entry_name, e.created_by_user_id) for e in entries] == [
             ('agents', 'first', 'dev-1'),
+            ('agents', MAIN_AGENT_NAME, 'dev-1'),
             ('skills', 'last', 'dev-1'),
         ]
         assert (group.name, group.is_default, group.default_model, group.theme) == (

@@ -13,6 +13,8 @@ from app.db.sql.models.org_group_entry import OrgGroupEntry
 from app.db.sql.schemas.group import EntryNotFound
 from app.services.portal.entry_rules import EntryRules
 from app.services.portal.group_access import GroupAccess
+from app.services.portal.group_errors import MainAgentStays, NoShippedDefault, SpecialistsOnlyOnMain
+from app.services.portal.main_agent_seed import MainAgentSeed
 from app.services.portal.served_models import ServedModels
 
 
@@ -26,11 +28,13 @@ class GroupEntriesService:
         access: GroupAccess | None = None,
         served: ServedModels | None = None,
         rules: EntryRules | None = None,
+        main_seed: MainAgentSeed | None = None,
     ) -> None:
         self._entries = entries or GroupEntriesDB()
         self._access = access or GroupAccess()
         self._served = served or ServedModels()
         self._rules = rules or EntryRules()
+        self._main_seed = main_seed or MainAgentSeed()
 
     async def list_entries(self, *, org_id: str, group_id: str) -> OrgGroupEntryList:
         """Every entry of a group in *org_id*."""
@@ -66,18 +70,37 @@ class GroupEntriesService:
     async def update_entry(
         self, *, org_id: str, group_id: str, entry_id: str, body: UpdateEntryRequest
     ) -> OrgGroupEntryResponse:
-        """Change what *body* supplies. A model is held to the same rules as on create; the kind is the row's."""
+        """Change what *body* supplies. A model is held to the same rules as on create; the kind is the row's.
+
+        The agents to call are the main agent's alone.
+        """
         await self._access.writable(org_id=org_id, group_id=group_id)
-        if body.model:
-            existing = await self._entries.get_entry(org_id, group_id=group_id, entry_id=entry_id)
-            if existing:
+        if body.model or 'agents' in body.model_fields_set:
+            existing = await self.get_entry(org_id=org_id, group_id=group_id, entry_id=entry_id)
+            if body.model:
                 self._rules.refuse_model_on(str(existing.kind))
+            if 'agents' in body.model_fields_set and not existing.is_main:
+                raise SpecialistsOnlyOnMain()
+        if body.model:
             await self._served.refuse_unserved(body.model, org_id=org_id)
 
         entry = await self._entries.update_entry(org_id, group_id=group_id, entry_id=entry_id, patch=body.to_patch())
         return OrgGroupEntryResponse.of(entry)
 
-    async def delete_entry(self, *, org_id: str, group_id: str, entry_id: str) -> None:
-        """Delete an entry of a writable group."""
+    async def reset_entry(self, *, org_id: str, group_id: str, entry_id: str) -> OrgGroupEntryResponse:
+        """Put the main agent back to what igni ships; any other entry has no default to go back to."""
         await self._access.writable(org_id=org_id, group_id=group_id)
+        existing = await self.get_entry(org_id=org_id, group_id=group_id, entry_id=entry_id)
+        if not existing.is_main:
+            raise NoShippedDefault()
+        entry = await self._entries.update_entry(
+            org_id, group_id=group_id, entry_id=entry_id, patch=self._main_seed.reset_patch()
+        )
+        return OrgGroupEntryResponse.of(entry)
+
+    async def delete_entry(self, *, org_id: str, group_id: str, entry_id: str) -> None:
+        """Delete an entry of a writable group; never its main agent."""
+        await self._access.writable(org_id=org_id, group_id=group_id)
+        if (await self.get_entry(org_id=org_id, group_id=group_id, entry_id=entry_id)).is_main:
+            raise MainAgentStays()
         await self._entries.delete_entry(org_id, group_id=group_id, entry_id=entry_id)

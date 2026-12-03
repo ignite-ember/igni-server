@@ -365,7 +365,7 @@ class TestGroupEntrys:
             f'/portal/groups/{group_id}/entries',
             headers=auth_header(token),
         )
-        entry_id = list_resp.json()['entries'][0]['id']
+        entry_id = next(e['id'] for e in list_resp.json()['entries'] if e['entry_name'] == 'temp-agent')
 
         del_resp = await client.delete(
             f'/portal/groups/{group_id}/entries/{entry_id}',
@@ -757,7 +757,7 @@ class TestCLIPack:
         assert data is not None
         assert data['group_id'] == group_id
         assert data['group_name'] == 'Eng'
-        assert [e['entry_name'] for e in data['entries']] == ['reviewer', 'run-limits']
+        assert [e['entry_name'] for e in data['entries']] == ['igni', 'reviewer', 'run-limits']
 
     async def test_members_of_an_org_share_its_default_group(self, client, db):
         """Both arrive in the same group rather than one each — it is the

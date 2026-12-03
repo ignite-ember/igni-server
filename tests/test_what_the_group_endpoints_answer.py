@@ -218,8 +218,9 @@ class TestListing:
 
         groups = {g['name']: g for g in (await client.get('/portal/groups', headers=headers)).json()['groups']}
 
-        assert (groups['Legal']['member_count'], groups['Legal']['entry_count']) == (1, 0)
-        assert (groups['Sales']['member_count'], groups['Sales']['entry_count']) == (0, 2)
+        # Each also holds its main agent.
+        assert (groups['Legal']['member_count'], groups['Legal']['entry_count']) == (1, 1)
+        assert (groups['Sales']['member_count'], groups['Sales']['entry_count']) == (0, 3)
 
 
 class TestAModelOnTheGroup:
@@ -425,7 +426,7 @@ class TestWhatAnAdminIsWarnedAbout:
         )
 
         assert resp.status_code == 201, resp.text
-        assert [e['entry_name'] for e in resp.json()['entries']] == ['review']
+        assert [e['entry_name'] for e in resp.json()['entries']] == ['igni', 'review']
         assert resp.json()['warnings'] == [
             "This hook runs 'pre-pr-review', which the group does not ship. Add a script entry of that "
             'name, or the hook will do nothing on every machine in the group — a missing command '
@@ -464,7 +465,7 @@ class TestWhatAnAdminIsWarnedAbout:
             content='{"command": "true"}',
             content_type='json',
         )
-        entry_id = created.json()['entries'][0]['id']
+        entry_id = next(e['id'] for e in created.json()['entries'] if e['entry_name'] == 'review')
         assert created.json()['warnings'] == []
 
         resp = await client.patch(

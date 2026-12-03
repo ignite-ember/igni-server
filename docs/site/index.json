@@ -324,6 +324,11 @@
         },
         {
           "level": 3,
+          "id": "the-main-agent",
+          "title": "The main agent"
+        },
+        {
+          "level": 3,
           "id": "replacing-an-agent-that-igni-ships",
           "title": "Replacing an agent that igni ships"
         },

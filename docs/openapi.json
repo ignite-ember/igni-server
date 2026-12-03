@@ -8818,6 +8818,20 @@
       "OrgGroupEntryResponse": {
         "description": "A single entry for a group.",
         "properties": {
+          "agents": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agents"
+          },
           "content": {
             "title": "Content",
             "type": "string"
@@ -8851,6 +8865,11 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "is_main": {
+            "default": false,
+            "title": "Is Main",
+            "type": "boolean"
           },
           "kind": {
             "title": "Kind",
@@ -9086,6 +9105,20 @@
       "OrgGroupPackEntry": {
         "description": "One entry in the group pack.",
         "properties": {
+          "agents": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agents"
+          },
           "content": {
             "title": "Content",
             "type": "string"
@@ -9101,6 +9134,11 @@
           "entry_name": {
             "title": "Entry Name",
             "type": "string"
+          },
+          "is_main": {
+            "default": false,
+            "title": "Is Main",
+            "type": "boolean"
           },
           "kind": {
             "title": "Kind",
@@ -14425,8 +14463,26 @@
         "type": "object"
       },
       "UpdateEntryRequest": {
-        "description": "Request to update an entry.\n\n``model`` follows the usual partial-update rule — absent leaves it\nalone — with an empty string as the explicit clear, since ``None``\nalready means \"not supplied\".",
+        "description": "Request to update an entry.\n\n``model`` follows the usual partial-update rule — absent leaves it\nalone — with an empty string as the explicit clear, since ``None``\nalready means \"not supplied\". ``agents`` is the main agent's\nalone: absent leaves it, an explicit null is all of the group's agents.",
         "properties": {
+          "agents": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Main agent only: the agents it may call; null for all the group's",
+            "title": "Agents"
+          },
           "content": {
             "anyOf": [
               {
@@ -22827,6 +22883,63 @@
           }
         ],
         "summary": "Update Entry",
+        "tags": [
+          "Portal - Groups"
+        ]
+      }
+    },
+    "/v1/portal/groups/{group_id}/entries/{entry_id}/reset": {
+      "post": {
+        "description": "Put the group's main agent back to what igni ships: its prompt, no model, every agent. Admin-only.",
+        "operationId": "reset_entry_v1_portal_groups__group_id__entries__entry_id__reset_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgGroupEntryList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Reset Entry",
         "tags": [
           "Portal - Groups"
         ]

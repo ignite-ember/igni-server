@@ -136,17 +136,22 @@ portal-build:
 # `../igni-core` is where igni's core lives now: it left the monorepo for a
 # repository of its own, and the monorepo's copy is frozen and has stopped
 # following igni. Pass IGNI_CLI=<path> to read another checkout.
+# `igni.md` is the main agent: its own frontmatter, then core's main_agent.md
+# byte for byte. Every group holds it; t0040 is the migration that froze it.
 IGNI_CLI ?= ../igni-core
 refresh-default-seed:
 	@test -d "$(IGNI_CLI)/src/igni_core/bundled_agents" || \
 		(echo "No igni checkout at $(IGNI_CLI); pass IGNI_CLI=<path>" && exit 1)
+	@head -n 4 app/services/portal/default_group_agents/igni.md > .igni-main-frontmatter
 	rm -f app/services/portal/default_group_agents/*.md app/services/portal/default_group_skills/*.md
 	@mkdir -p app/services/portal/default_group_agents app/services/portal/default_group_skills
 	cp "$(IGNI_CLI)"/src/igni_core/bundled_agents/*.md app/services/portal/default_group_agents/
+	cat .igni-main-frontmatter "$(IGNI_CLI)"/src/igni_core/core/prompts/main_agent.md > app/services/portal/default_group_agents/igni.md
+	@rm -f .igni-main-frontmatter
 	@for d in "$(IGNI_CLI)"/src/igni_core/bundled_skills/*/; do \
 		cp "$$d/SKILL.md" "app/services/portal/default_group_skills/$$(basename $$d).md"; \
 	done
-	@echo "Seeded from $(IGNI_CLI): $$(ls app/services/portal/default_group_agents/*.md | wc -l | tr -d ' ') agents, $$(ls app/services/portal/default_group_skills/*.md | wc -l | tr -d ' ') skills"
+	@echo "Seeded from $(IGNI_CLI): $$(ls app/services/portal/default_group_agents/*.md | grep -vc '/igni.md$$') agents and the main agent, $$(ls app/services/portal/default_group_skills/*.md | wc -l | tr -d ' ') skills"
 
 # After refresh-default-seed: write the alembic_tenant migration that brings
 # every existing Default group to the new seed, frozen into the migration,

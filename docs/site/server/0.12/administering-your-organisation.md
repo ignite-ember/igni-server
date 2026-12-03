@@ -141,7 +141,7 @@ A group is how an organisation ships working material to its people. Each person
 
 The format is not a choice — igni's loaders honour exactly one per kind. **Four of these ship executable code**: a workflow is JavaScript run in Node, a tool is Python imported into the session's own process, a hook is a command run on tool use, and a script is a shell file a hook invokes. Whoever can edit a group can run code on every machine in it. (LSP servers, monitors and knowledge are deliberately not group kinds.)
 
-Every organisation gets one group flagged `is_default`, seeded lazily with what igni ships: 11 agents, 5 skills, 2 shell scripts and the 2 hooks (`pre-pr-review`, `post-commit-todo`) — 20 entries. It is **read-only**: editing it answers 409 telling you to copy it. Copying is the intended workflow — **Copy group** on any group's page (`POST /v1/portal/groups/{id}/copy` with a `name`) makes a new group holding its entries, its extensions and its settings, with nobody in it; `POST /v1/portal/groups` also takes `template_group_id`. So "the standard set, minus the coding agents" is two steps.
+Every organisation gets one group flagged `is_default`, seeded lazily with what igni ships: the main agent, 11 agents, 5 skills, 2 shell scripts and the 2 hooks (`pre-pr-review`, `post-commit-todo`) — 21 entries. It is **read-only**: editing it answers 409 telling you to copy it. Copying is the intended workflow — **Copy group** on any group's page (`POST /v1/portal/groups/{id}/copy` with a `name`) makes a new group holding its entries, its extensions and its settings, with nobody in it; `POST /v1/portal/groups` also takes `template_group_id`. So "the standard set, minus the coding agents" is two steps.
 
 ```bash
 curl -X POST https://igni.example.com/v1/portal/groups \
@@ -169,6 +169,10 @@ Two consequences worth planning around:
 
 - **It is a group-wide decision, not a per-person one.** A member cannot install locally what the group does not have: igni installs only the extensions their group has switched on. That is the point, but it means "one team wants documents, another doesn't" is two groups, not one group plus local overrides.
 - **Switching it back on is not retroactive.** Nothing was recorded while it was off. If people were working in the gap, what they learned is in their commit messages and PRs, not in the store.
+
+### The main agent
+
+Every group holds the main agent — igni itself, the agent every session talks to — as one of its agents: an `agents` entry named `igni` marked `is_main`, listed first on the group's agents as **igni (main)**. A new group starts with what igni ships (its prompt, with no model of its own and every agent of the group to call); groups that existed before 0.12.3 got the same on upgrade. Edit it like any other agent: its prompt, the model it runs against by default, and the **specialists** it may call (`agents` on `PATCH /v1/portal/groups/{id}/entries/{entry_id}`: a list of agent names, or `null` for all of the group's). **Reset to default** (`POST /v1/portal/groups/{id}/entries/{entry_id}/reset`) puts back what igni ships. It cannot be deleted (409); turning it off sends igni's own main agent instead. The pack carries it as an agent entry with `is_main: true` and its `agents`, and igni uses its body in place of the main prompt, filling the same placeholders (`{{AGENT_CATALOG}}` and the rest). Extensions' prompt changes still apply on top of it.
 
 ### Replacing an agent that igni ships
 

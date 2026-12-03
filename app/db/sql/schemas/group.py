@@ -155,16 +155,19 @@ class EntryCreate(BaseModel):
     source_ref: str | None = None
     source_subdir: str | None = None
     model: str | None = None
+    is_main: bool = False
+    specialists: list[str] | None = None
 
 
 class EntryPatch(BaseModel):
-    """A partial edit to an entry. Absent means unchanged; an explicit None `model` clears it."""
+    """A partial edit to an entry. Absent means unchanged; an explicit None `model` or `specialists` clears it."""
 
     model_config = ConfigDict(validate_assignment=True)
 
     content: str | None = None
     enabled: bool | None = None
     model: str | None = None
+    specialists: list[str] | None = None
 
     @model_validator(mode='after')
     def _content_and_enabled_are_never_cleared(self) -> Self:

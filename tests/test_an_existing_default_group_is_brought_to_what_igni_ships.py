@@ -123,9 +123,13 @@ def _entry(engine: Engine, group_id: str, kind: str, name: str, content: str) ->
 
 
 def _entries(engine: Engine, group_id: str) -> Entries:
+    """The group's entries but its main agent, which t0040 gives every group."""
     with engine.connect() as conn:
         rows = conn.execute(
-            text('SELECT kind, entry_name, content, content_type, enabled FROM org_group_entries WHERE group_id = :g'),
+            text(
+                'SELECT kind, entry_name, content, content_type, enabled FROM org_group_entries '
+                "WHERE group_id = :g AND (kind, entry_name) <> ('agents', 'igni')"
+            ),
             {'g': group_id},
         ).all()
     return {(row.kind, row.entry_name): (row.content, row.content_type, row.enabled) for row in rows}

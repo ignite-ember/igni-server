@@ -6,7 +6,9 @@ import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { AgentModelField } from '../components/AgentModelField'
 import { ContentEditor } from '../components/ContentEditor'
+import { MainAgentSpecialists } from '../components/entry/MainAgentSpecialists'
 import { ToolWarning } from '../components/entry/ToolWarning'
+import { agentNameOf, entryLabel } from '../components/group/entryDescription'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useKnownTools } from '../hooks/useKnownTools'
 import { unknownTools } from '../lib/agentTools'
@@ -41,6 +43,12 @@ export function EditEntryPage() {
     queryKey: ['group', groupId],
     queryFn: () => client.get<OrgGroupDetail>(`/portal/groups/${groupId}`).then((r) => r.data),
     enabled: !!groupId,
+  })
+  // The same cached list, whole: the main agent picks from the group's other agents.
+  const listQuery = useQuery({
+    queryKey: ['group-entries', groupId],
+    queryFn: () => client.get<OrgGroupEntryList>(`/portal/groups/${groupId}/entries`).then((r) => r.data),
+    enabled: !!groupId && !!entryQuery.data?.is_main,
   })
   useDocumentTitle(entryQuery.data?.entry_name ?? 'Entry')
 
@@ -78,6 +86,9 @@ export function EditEntryPage() {
       group={groupQuery.data}
       crumbs={crumbs}
       entry={entryQuery.data}
+      otherAgents={(listQuery.data?.entries ?? [])
+        .filter((other) => other.kind === 'agents' && !other.is_main)
+        .map(agentNameOf)}
       onDone={() => {
         queryClient.invalidateQueries({ queryKey: ['group-entries', groupId] })
         navigate(entriesPath)
@@ -91,17 +102,21 @@ interface EditEntryFormProps {
   group: OrgGroupDetail | undefined
   crumbs: Crumb[]
   entry: OrgGroupEntry
-  /** Saved without warnings, or deleted: back to the group's entries. */
+  /** The names of the group's other agents, which the main agent may call. */
+  otherAgents: string[]
+  /** Saved without warnings, deleted or reset: back to the group's entries. */
   onDone: () => void
 }
 
-function EditEntryForm({ groupId, group, crumbs, entry, onDone }: EditEntryFormProps) {
+function EditEntryForm({ groupId, group, crumbs, entry, otherAgents, onDone }: EditEntryFormProps) {
   const navigate = useNavigate()
   // The group holds what igni ships: reading an entry is the point, saving is not.
   const readOnly = !!group?.is_default
   const [content, setContent] = useState(entry.content)
   const [enabled, setEnabled] = useState(entry.enabled)
   const [model, setModel] = useState<string | null>(entry.model)
+  const [agents, setAgents] = useState<string[] | null>(entry.agents ?? null)
+  const isMain = !!entry.is_main
   const [contentError, setContentError] = useState<string | null>(null)
   const [warnings, setWarnings] = useState<string[]>([])
   const [deleting, setDeleting] = useState(false)
@@ -123,6 +138,7 @@ function EditEntryForm({ groupId, group, crumbs, entry, onDone }: EditEntryFormP
           enabled,
           // An empty string clears it: null already means "not supplied" on a partial update.
           ...(kind === 'agents' ? { model: model ?? '' } : {}),
+          ...(isMain ? { agents } : {}),
         })
         .then((r) => r.data),
     onSuccess: (data) => {
@@ -134,6 +150,12 @@ function EditEntryForm({ groupId, group, crumbs, entry, onDone }: EditEntryFormP
       onDone()
     },
     onError: (err) => setContentError(refusalOf(err, 'Failed to update entry')),
+  })
+
+  const resetMutation = useMutation({
+    mutationFn: () => client.post(`/portal/groups/${groupId}/entries/${entry.id}/reset`),
+    onSuccess: () => onDone(),
+    onError: (err) => setContentError(refusalOf(err, 'It was not reset. Try again.')),
   })
 
   const deleteMutation = useMutation({
@@ -152,9 +174,13 @@ function EditEntryForm({ groupId, group, crumbs, entry, onDone }: EditEntryFormP
 
   return (
     <PageShell
-      title={entry.entry_name}
-      subtitle={`${spec?.label ?? kind} · lands in ${spec?.path ?? 'the group'} as ${contentType}`}
-      crumbs={[...crumbs, { label: entry.entry_name }]}
+      title={entryLabel(entry)}
+      subtitle={
+        isMain
+          ? 'The main agent: every session in the group talks to it'
+          : `${spec?.label ?? kind} · lands in ${spec?.path ?? 'the group'} as ${contentType}`
+      }
+      crumbs={[...crumbs, { label: entryLabel(entry) }]}
       onEscape={() => navigate(entriesPath)}
     >
       {readOnly && <Callout>This is what igni ships: read-only. Copy the group to make a version you can edit.</Callout>}
@@ -186,6 +212,12 @@ function EditEntryForm({ groupId, group, crumbs, entry, onDone }: EditEntryFormP
           />
         </DetailSection>
 
+        {isMain && (
+          <DetailSection title="Agents it calls">
+            <MainAgentSpecialists available={otherAgents} value={agents} onChange={setAgents} disabled={readOnly} />
+          </DetailSection>
+        )}
+
         <DetailSection title="Content">
           {badTools.length > 0 && <ToolWarning names={badTools} known={knownTools} />}
           <ContentEditor
@@ -207,9 +239,21 @@ function EditEntryForm({ groupId, group, crumbs, entry, onDone }: EditEntryFormP
             </Link>
           ) : (
             <>
-              <Button variant="danger" disabled={updateMutation.isPending} onClick={() => setDeleting(true)} style={{ marginRight: 'auto' }}>
-                Delete
-              </Button>
+              {isMain ? (
+                <Button
+                  variant="secondary"
+                  busy={resetMutation.isPending}
+                  disabled={updateMutation.isPending}
+                  onClick={() => resetMutation.mutate()}
+                  style={{ marginRight: 'auto' }}
+                >
+                  Reset to default
+                </Button>
+              ) : (
+                <Button variant="danger" disabled={updateMutation.isPending} onClick={() => setDeleting(true)} style={{ marginRight: 'auto' }}>
+                  Delete
+                </Button>
+              )}
               <Link className="button button--secondary button--md" to={entriesPath}>
                 Cancel
               </Link>

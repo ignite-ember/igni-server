@@ -90,7 +90,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 | `organizations` | 5 | `created_at`, `display_name`, `id`, `owner_user_id`, `slug` | — | 1 |
 | `org_groups` | 3 | `created_at`, `created_by_user_id`, `name` | — | 9 |
 | `org_group_members` | 4 | `added_at`, `added_by_user_id`, `group_id`, `user_id` | — | 1 |
-| `org_group_entries` | 3 | `created_at`, `created_by_user_id`, `entry_name` | — | 11 |
+| `org_group_entries` | 3 | `created_at`, `created_by_user_id`, `entry_name` | — | 13 |
 | `org_group_extensions` | 4 | `enabled_at`, `enabled_by_user_id`, `extension_id`, `group_id` | — | 1 |
 
 ### Telling somebody that something concerns them

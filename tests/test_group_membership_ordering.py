@@ -78,7 +78,7 @@ class TestTheOrderNoLongerMatters:
 
         pack = await _pack(client, acme['newhire'])
         assert pack['group_name'] == 'acme-policy'
-        assert [entry['entry_name'] for entry in pack['entries']] == ['acme-agent', 'run-limits']
+        assert [entry['entry_name'] for entry in pack['entries']] == ['acme-agent', 'igni', 'run-limits']
 
     async def test_adding_them_twice_changes_nothing(self, client, acme):
         for _ in range(2):
@@ -119,7 +119,7 @@ class TestTheHappyOrder:
         pack = await _pack(client, acme['newhire'])
 
         assert pack['group_name'] == 'acme-policy'
-        assert [entry['entry_name'] for entry in pack['entries']] == ['acme-agent', 'run-limits']
+        assert [entry['entry_name'] for entry in pack['entries']] == ['acme-agent', 'igni', 'run-limits']
 
 
 class TestThePackItself:
