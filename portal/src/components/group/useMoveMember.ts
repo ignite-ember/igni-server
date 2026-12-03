@@ -19,7 +19,7 @@ export function useMoveMember() {
     mutationFn: ({ userId, toGroupId }: Move) => client.post(`/portal/groups/${toGroupId}/members`, { user_id: userId }),
     onSuccess: (_data, move) => {
       invalidateMembership(queryClient)
-      toast({ title: `${move.name} moved to ${move.toGroupName}`, body: 'They get its tools and agents on their next sync.' })
+      toast({ title: `${move.name} moved to ${move.toGroupName}`, body: 'They get its tools and agents right away.' })
     },
   })
 }

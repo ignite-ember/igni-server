@@ -16,9 +16,11 @@ import { EntriesTab } from '../components/group/EntriesTab'
 import { ExtensionsTab } from '../components/group/ExtensionsTab'
 import { GeneralTab } from '../components/group/GeneralTab'
 import { MembersTab } from '../components/group/MembersTab'
+import { modeShift } from '../components/group/modeShift'
+import { MoveConsequence } from '../components/group/MoveConsequence'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useMe } from '../hooks/useMe'
-import type { OrgGroupDetail } from '../types'
+import type { OrgGroupDetail, OrgGroupList } from '../types'
 import { Banner } from '../ui/Banner'
 import { Button } from '../ui/Button'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
@@ -65,6 +67,13 @@ export function GroupDetailPage() {
 
   const [copying, setCopying] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  // Where the people of a deleted group go: the Default group, whose mode the confirmation names.
+  const groupsQuery = useQuery({
+    queryKey: ['groups'],
+    queryFn: () => client.get<OrgGroupList>('/portal/groups').then((r) => r.data),
+    enabled: deleting,
+  })
+  const defaultMode = groupsQuery.data?.groups.find((g) => g.is_default)?.mode
   const menuRef = useRef<HTMLButtonElement>(null)
 
   const deleteMutation = useMutation({
@@ -103,7 +112,7 @@ export function GroupDetailPage() {
   // At most one primary, and it belongs to the tab: who to bring in, or what to add.
   const primary =
     activeTab === 'members' && isAdmin ? (
-      <AddMemberMenu groupId={group.id} groupName={group.name} />
+      <AddMemberMenu groupId={group.id} groupName={group.name} groupMode={group.mode} />
     ) : activeTab === 'entries' && canEdit ? (
       <Link className="button button--primary button--md" to={`/groups/${group.id}/entries/new`}>
         <Icon name="plus" />
@@ -180,7 +189,16 @@ export function GroupDetailPage() {
       {deleting && (
         <ConfirmDialog
           title={`Delete ${group.name}?`}
-          consequence={`Its tools and agents go with it, and its ${countOf(group.member_count, 'person', 'people')} move back to Default and get what igni ships. This can't be undone.`}
+          consequence={
+            <MoveConsequence
+              text={`Its tools and agents go with it, and its ${countOf(group.member_count, 'person', 'people')} move back to Default and get what igni ships, right away. This can't be undone.`}
+              shift={
+                group.member_count === 0 || !groupsQuery.data
+                  ? ''
+                  : modeShift(`Its ${countOf(group.member_count, 'person', 'people')}`, group.mode, defaultMode, group.member_count === 1 ? 'goes' : 'go')
+              }
+            />
+          }
           confirmLabel="Delete group"
           danger
           busy={deleteMutation.isPending}

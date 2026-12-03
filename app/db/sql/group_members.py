@@ -174,12 +174,16 @@ class GroupMembersDB(TenantData):
     # Inside a transaction the caller opened
     # ------------------------------------------------------------------
 
-    async def return_everyone_in(self, session: AsyncSession, *, org_id: str, from_group_id: str) -> None:
-        """Move everybody in this group to the Default one, in the caller's transaction."""
+    async def return_everyone_in(self, session: AsyncSession, *, org_id: str, from_group_id: str) -> list[str]:
+        """Move everybody in this group to the Default one, in the caller's transaction; who moved."""
         default = await self._default_group(session, org_id)
-        await session.execute(
-            update(OrgGroupMember).where(OrgGroupMember.group_id == from_group_id).values(group_id=default.id)
+        moved = await session.execute(
+            update(OrgGroupMember)
+            .where(OrgGroupMember.group_id == from_group_id)
+            .values(group_id=default.id)
+            .returning(OrgGroupMember.user_id)
         )
+        return sorted(str(user_id) for user_id in moved.scalars().all())
 
     async def forget(self, session: AsyncSession, *, user_id: str) -> None:
         """Their membership goes; where they placed somebody, the record stays and their name is cleared."""

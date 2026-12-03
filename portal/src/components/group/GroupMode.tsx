@@ -44,28 +44,77 @@ function savedMessage(from: Mode, to: Mode): string {
   return 'Saved: people choose between their computer and the cloud'
 }
 
+/** The confirmation one change of mode asks for: what it does to the group's people, with counts where known. */
+interface ModeConfirmation {
+  title: string
+  consequence: string
+  confirmLabel: string
+  danger: boolean
+}
+
+function confirmationFor(
+  to: Mode,
+  { groupName, memberCount, cloudCount }: { groupName: string; memberCount?: number; cloudCount?: number },
+): ModeConfirmation {
+  const known = memberCount !== undefined && cloudCount !== undefined
+  if (to === 'local') {
+    const who = !known
+      ? `Anyone in ${groupName} who is using igni in the cloud is moved back to igni on their computer now.`
+      : cloudCount === 0
+        ? `Nobody in ${groupName} is using igni in the cloud now.`
+        : `The ${countOf(cloudCount, 'person', 'people')} in ${groupName} using igni in the cloud ${cloudCount === 1 ? 'is' : 'are'} moved back to igni on their computer now.`
+    return {
+      title: "Run igni on people's computers only?",
+      consequence: `${who} Their cloud igni is switched off; what it holds is kept, and comes back if you change this again.`,
+      confirmLabel: 'Switch off the cloud',
+      danger: true,
+    }
+  }
+  if (to === 'cloud') {
+    const onComputers = known ? Math.max(memberCount - cloudCount, 0) : undefined
+    const who =
+      onComputers === undefined
+        ? `Anyone in ${groupName} using igni on their computer moves to the cloud when their current run ends; a run gets up to 10 minutes to finish.`
+        : onComputers === 0
+          ? `Everyone in ${groupName} already uses igni in the cloud.`
+          : `The ${countOf(onComputers, 'person', 'people')} in ${groupName} using igni on their computer ${onComputers === 1 ? 'moves' : 'move'} to the cloud when their current run ends; a run gets up to 10 minutes to finish.`
+    return {
+      title: 'Run igni in the cloud only?',
+      consequence: `${who} After that, nothing runs on their computers.`,
+      confirmLabel: 'Move to the cloud',
+      danger: false,
+    }
+  }
+  const who = memberCount === undefined ? `People in ${groupName}` : `The ${countOf(memberCount, 'person', 'people')} in ${groupName}`
+  return {
+    title: 'Let people choose where igni runs?',
+    consequence: `${who} can switch themselves between their computer and the cloud in the desktop app, right away. Nobody is moved now.`,
+    confirmLabel: 'Let them choose',
+    danger: false,
+  }
+}
+
 /**
- * Where igni runs for this group's people: three explained choices that
- * save as they are picked.
+ * Where igni runs for this group's people: three explained choices, each
+ * confirmed first with what it does to the group's people right away.
  *
  * The desktop app reads this from the signed group pack and from the
  * server, and the server enforces `local` itself: a local-only person's
  * cloud igni is switched off and cannot sign in. Editable on the Default
  * group too: it is where igni runs, not what igni ships.
- *
- * Moving a group to `local` disconnects anybody using igni in the cloud at
- * once, so that one asks first and says who is affected.
  */
 export function GroupMode({
   groupId,
   groupName = 'this group',
   memberCount,
+  cloudCount,
   current,
   isAdmin,
 }: {
   groupId: string
   groupName?: string
   memberCount?: number
+  cloudCount?: number
   current: Mode | undefined
   isAdmin: boolean
 }) {
@@ -85,12 +134,7 @@ export function GroupMode({
   })
 
   const choose = (mode: Mode) => {
-    if (mode === now.mode) return
-    if (mode === 'local') {
-      setConfirming(mode)
-      return
-    }
-    setMode.mutate(mode)
+    if (mode !== now.mode) setConfirming(mode)
   }
 
   if (!isAdmin) {
@@ -106,10 +150,7 @@ export function GroupMode({
     )
   }
 
-  const who =
-    memberCount === undefined
-      ? `Anyone in ${groupName}`
-      : `Anyone of the ${countOf(memberCount, 'person', 'people')} in ${groupName}`
+  const confirmation = confirming && confirmationFor(confirming, { groupName, memberCount, cloudCount })
 
   return (
     <>
@@ -127,12 +168,12 @@ export function GroupMode({
         </p>
       )}
 
-      {confirming && (
+      {confirming && confirmation && (
         <ConfirmDialog
-          title="Run igni on people's computers only?"
-          consequence={`${who} who is using igni in the cloud is disconnected at once, and the desktop app goes back to igni on their computer. Their cloud igni is switched off; what it holds is kept, and comes back if you change this again.`}
-          confirmLabel="Switch off the cloud"
-          danger
+          title={confirmation.title}
+          consequence={confirmation.consequence}
+          confirmLabel={confirmation.confirmLabel}
+          danger={confirmation.danger}
           onCancel={() => setConfirming(null)}
           onConfirm={() => {
             const mode = confirming

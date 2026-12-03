@@ -32,6 +32,7 @@ from app.services.identity.extension_assets import ASSET_UPLOAD_PATH, MAX_ASSET_
 from app.services.identity.extension_bundle import EXTENSION_UPLOAD_PATH, MAX_ARCHIVE_BYTES
 from app.services.identity.key_ring import ProcessSigningKeys
 from app.services.identity.organisation_deletions import OrganisationDeletions
+from app.services.notifications.policy_relay import PolicyRelay
 from app.services.retention import Retention
 
 logger = logging.getLogger(__name__)
@@ -80,6 +81,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # redeploy, which no trigger sees. Background: the feed catches up.
     feed_started = asyncio.create_task(ProducerFeed().started_in_background(), name='producer-feed-started')
 
+    # A changed group or group mode, on any process, wakes the people it
+    # concerns on this one: one LISTEN, fanned out to their streams.
+    policy_relay = PolicyRelay()
+    policy_relay.start()
+
     # The paid modules' licence: once a day while one is expiring, lapsed
     # or read-only, the deployment's audit trail says so. igni server
     # only reports the licence; each module enforces it itself.
@@ -124,6 +130,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         logger.exception('Could not close the AI key pools')
     await retention.stop()
     await organisation_deletions.stop()
+    await policy_relay.stop()
     await licence_daily_audit.stop()
     await licence_clock.stop()
     key_reload.cancel()

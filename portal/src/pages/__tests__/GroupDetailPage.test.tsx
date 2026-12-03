@@ -769,10 +769,72 @@ describe('moving people between groups', () => {
     // Moving changes what they get, so it asks first and says so.
     const dialog = await screen.findByRole('alertdialog', { name: 'Move Alice Smith to Legal?' })
     expect(dialog).toHaveTextContent('leaves Engineering')
+    expect(dialog).toHaveTextContent('right away')
+    expect(dialog).not.toHaveTextContent('next sync')
+    expect(dialog).not.toHaveTextContent(/goes from/)
     expect(posted).toBeNull()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Move' }))
 
     await waitFor(() => expect(posted).toEqual({ group: 'g-legal', body: { user_id: 'u-1' } }))
+  })
+
+  test('a move that changes where igni runs for them says so', async () => {
+    render()
+    server.use(
+      http.get('/v1/portal/groups', () =>
+        HttpResponse.json({
+          ...GROUPS,
+          groups: GROUPS.groups.map((g) => (g.id === 'g-legal' ? { ...g, mode: 'cloud' } : g)),
+        }),
+      ),
+    )
+
+    await screen.findByText('Alice Smith')
+    await userEvent.click(await screen.findByRole('button', { name: 'Move Alice Smith to another group' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Legal' }))
+
+    expect(await screen.findByRole('alertdialog', { name: 'Move Alice Smith to Legal?' })).toHaveTextContent(
+      'Alice Smith goes from local + cloud to cloud only.',
+    )
+  })
+
+  test('removing someone to a Default that runs elsewhere says where they go', async () => {
+    render()
+    server.use(
+      http.get('/v1/portal/groups', () =>
+        HttpResponse.json({
+          ...GROUPS,
+          groups: GROUPS.groups.map((g) => (g.is_default ? { ...g, mode: 'local' } : g)),
+        }),
+      ),
+    )
+
+    await screen.findByText('Alice Smith')
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Alice Smith from Engineering' }))
+
+    const dialog = await screen.findByRole('alertdialog', { name: 'Remove Alice Smith from Engineering?' })
+    expect(dialog).toHaveTextContent('right away')
+    expect(dialog).toHaveTextContent('Alice Smith goes from local + cloud to local only.')
+  })
+
+  test('moving someone in from a group that runs elsewhere says so', async () => {
+    render()
+    server.use(
+      http.get('/v1/portal/groups', () =>
+        HttpResponse.json({
+          ...GROUPS,
+          groups: GROUPS.groups.map((g) => (g.is_default ? { ...g, mode: 'cloud' } : g)),
+        }),
+      ),
+    )
+
+    await screen.findByText('Alice Smith')
+    await userEvent.click(await screen.findByRole('button', { name: /move someone here/i }))
+    await userEvent.click(await screen.findByRole('option', { name: /Carol White/ }))
+
+    const dialog = await screen.findByRole('alertdialog', { name: 'Move Carol White to Engineering?' })
+    expect(dialog).toHaveTextContent('leaves Default and gets Engineering’s tools and agents instead, right away.')
+    expect(dialog).toHaveTextContent('Carol White goes from cloud only to local + cloud.')
   })
 
   test('the picker says which group each person is in now', async () => {
@@ -879,6 +941,27 @@ describe('deleting a group', () => {
     expect(dialog).toHaveTextContent(/move back to Default/)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(deletes).toBe(0)
+  })
+
+  test('says where igni runs for its people once they are in Default, when that changes', async () => {
+    server.use(
+      http.get('/v1/portal/groups', () =>
+        HttpResponse.json({
+          groups: [
+            { ...GROUP_DATA, mode: 'cloud' },
+            { ...GROUP_DATA, id: 'g-default', name: 'Default', is_default: true, mode: 'local_and_cloud' },
+          ],
+          total: 2,
+        }),
+      ),
+    )
+    renderIt({ mode: 'cloud', member_count: 2 })
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Engineering' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete group' }))
+
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete Engineering?' })
+    expect(dialog).toHaveTextContent('right away')
+    expect(await within(dialog).findByText('Its 2 people go from cloud only to local + cloud.')).toBeInTheDocument()
   })
 
   test('confirming deletes it and returns to the list', async () => {

@@ -262,6 +262,7 @@ class TestTheServiceListsAPage:
             'updated_at': '2026-01-01T00:00:00Z',
             'member_count': 4,
             'entry_count': 12,
+            'cloud_member_count': None,
         }
 
 
@@ -313,7 +314,9 @@ class TestTheServiceReadsOne:
         assert steps.taken == ['place', 'count']
         assert placement.placed == [('org-1', 'admin-1')]
         assert groups.tally_calls == [['g-1']]
-        assert read == OrgGroupDetail.of(default, GroupTally(member_count=3, entry_count=5))
+        assert read == OrgGroupDetail.of(default, GroupTally(member_count=3, entry_count=5)).model_copy(
+            update={'cloud_member_count': 0}
+        )
 
     async def test_another_group_is_counted_and_nobody_is_placed(self):
         steps = _Steps()

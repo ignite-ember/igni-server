@@ -108,6 +108,7 @@ export function GeneralTab({
           groupId={group.id}
           groupName={group.name}
           memberCount={group.member_count}
+          cloudCount={group.cloud_member_count ?? undefined}
           current={group.mode}
           isAdmin={isAdmin}
         />

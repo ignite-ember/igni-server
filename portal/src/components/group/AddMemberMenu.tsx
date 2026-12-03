@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import type { GroupMode } from '../../types'
 import { Button } from '../../ui/Button'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { Dialog } from '../../ui/Dialog'
@@ -8,19 +9,23 @@ import { TextInput } from '../../ui/inputs'
 import { useGroupPeople } from './useGroupPeople'
 import { Monogram } from '../../ui/Monogram'
 import { useMoveMember, type Move } from './useMoveMember'
+import { modeShift } from './modeShift'
+import { MoveConsequence } from './MoveConsequence'
 
 /** The People tab's one action: pick someone from the organisation and move them into this group. */
-export function AddMemberMenu({ groupId, groupName }: { groupId: string; groupName: string }) {
-  const { members, team, memberships } = useGroupPeople(groupId, { active: true, isAdmin: true })
+export function AddMemberMenu({ groupId, groupName, groupMode }: { groupId: string; groupName: string; groupMode?: GroupMode }) {
+  const { members, team, memberships, groups } = useGroupPeople(groupId, { active: true, isAdmin: true })
   const move = useMoveMember()
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState('')
-  const [confirmMove, setConfirmMove] = useState<(Move & { fromGroup: string | undefined }) | null>(null)
+  const [confirmMove, setConfirmMove] = useState<(Move & { fromGroup: string | undefined; fromMode: GroupMode | undefined }) | null>(null)
 
   const here = new Set((members.data?.members ?? []).map((m) => m.user_id))
   const currentGroupOf = new Map(
     (memberships.data?.memberships ?? []).filter((x) => x.group_id !== groupId).map((x) => [x.user_id, x.group_name]),
   )
+  const modeOfGroup = new Map((groups.data?.groups ?? []).map((g) => [g.id, g.mode]))
+  const currentModeOf = new Map((memberships.data?.memberships ?? []).map((x) => [x.user_id, modeOfGroup.get(x.group_id)]))
   const f = filter.trim().toLowerCase()
   const people = (team.data?.members ?? [])
     .filter((m) => m.status === 'active')
@@ -60,7 +65,14 @@ export function AddMemberMenu({ groupId, groupName }: { groupId: string; groupNa
                     disabled={isHere}
                     onClick={() => {
                       close()
-                      setConfirmMove({ userId: m.user_id, name, toGroupId: groupId, toGroupName: groupName, fromGroup: where })
+                      setConfirmMove({
+                        userId: m.user_id,
+                        name,
+                        toGroupId: groupId,
+                        toGroupName: groupName,
+                        fromGroup: where,
+                        fromMode: currentModeOf.get(m.user_id),
+                      })
                     }}
                   >
                     <Monogram name={name} size={24} />
@@ -84,9 +96,14 @@ export function AddMemberMenu({ groupId, groupName }: { groupId: string; groupNa
         <ConfirmDialog
           title={`Move ${confirmMove.name} to ${groupName}?`}
           consequence={
-            confirmMove.fromGroup
-              ? `${confirmMove.name} leaves ${confirmMove.fromGroup} and gets ${groupName}’s tools and agents instead, on their next sync.`
-              : `${confirmMove.name} leaves the group they are in now and gets ${groupName}’s tools and agents instead, on their next sync.`
+            <MoveConsequence
+              text={
+                confirmMove.fromGroup
+                  ? `${confirmMove.name} leaves ${confirmMove.fromGroup} and gets ${groupName}’s tools and agents instead, right away.`
+                  : `${confirmMove.name} leaves the group they are in now and gets ${groupName}’s tools and agents instead, right away.`
+              }
+              shift={modeShift(confirmMove.name, confirmMove.fromMode, groupMode)}
+            />
           }
           confirmLabel="Move"
           onCancel={() => setConfirmMove(null)}

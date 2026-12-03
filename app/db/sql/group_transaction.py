@@ -94,9 +94,9 @@ class GroupTransaction:
             for group_id in group_ids
         }
 
-    async def return_everyone_in(self, *, group_id: str) -> None:
-        """Move everybody in this group to the Default one."""
-        await self._members.return_everyone_in(self._session, org_id=self._org_id, from_group_id=group_id)
+    async def return_everyone_in(self, *, group_id: str) -> list[str]:
+        """Move everybody in this group to the Default one; who moved."""
+        return await self._members.return_everyone_in(self._session, org_id=self._org_id, from_group_id=group_id)
 
     async def copy_contents(
         self, *, from_group_id: str, to_group_id: str, by_user_id: str | None, at: datetime

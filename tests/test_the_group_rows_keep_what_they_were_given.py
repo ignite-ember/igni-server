@@ -404,7 +404,7 @@ class TestTakingSomebodyOut:
 
 
 class _MovesThenFails(GroupMembersDB):
-    async def return_everyone_in(self, session: AsyncSession, *, org_id: str, from_group_id: str) -> None:
+    async def return_everyone_in(self, session: AsyncSession, *, org_id: str, from_group_id: str) -> list[str]:
         await super().return_everyone_in(session, org_id=org_id, from_group_id=from_group_id)
         raise RuntimeError('the delete went wrong after the move')
 
