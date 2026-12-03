@@ -32,6 +32,7 @@ from .endpoints.identity import (
 from .endpoints.platform import (
     awake_time as platform_awake_time,
     cloud_live as platform_cloud_live,
+    layer_builds as platform_layer_builds,
     licence_clock as platform_licence_clock,
     licence_seats as platform_licence_seats,
     producer_events as platform_producer_events,
@@ -168,6 +169,7 @@ platform_router.include_router(platform_licence_clock.router, tags=['Platform - 
 platform_router.include_router(platform_licence_seats.router, tags=['Platform - Licence'])
 platform_router.include_router(platform_awake_time.router, tags=['Platform - Cloud use'])
 platform_router.include_router(platform_cloud_live.router, tags=['Platform - Cloud use'])
+platform_router.include_router(platform_layer_builds.router, tags=['Platform - VM profiles'])
 router.include_router(platform_router)
 
 # Commands in producers' VMs, asked for by producers, org admins and the

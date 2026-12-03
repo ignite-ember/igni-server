@@ -1,5 +1,5 @@
 /** A VM profiles overview as the server answers it, for the cloud pages' tests. */
-import type { VmProfile, VmProfileRequest, VmProfilesOverview } from '../../types'
+import type { LastLayerBuild, VmProfile, VmProfileRequest, VmProfilesOverview } from '../../types'
 
 export const STANDARD: VmProfile = {
   id: 'p-default',
@@ -32,6 +32,28 @@ export const BROWSER: VmProfile = {
   packages: { apt: ['chromium'], pip: [], npm: [] },
   erase_after_idle_days: 30,
   within_caps: false,
+}
+
+/** A build refused for R5: ssl-cert's key and a shell file the setup script made, neither listed. */
+export const REFUSED_BUILD: LastLayerBuild = {
+  layer_id: 'pkg-pv1-0123456789ab',
+  packages_version: 'pv1',
+  state: 'failed',
+  at: '2026-12-02T21:14:03.123Z',
+  node: 'node-eu-1',
+  dropped: ['/etc/init.d/nginx'],
+  privileged_paths: [],
+  refused: 'R5',
+  needs_privileged: [
+    { path: '/etc/ssl/private/ssl-cert-snakeoil.key', package: 'ssl-cert' },
+    { path: '/etc/profile.d/corp.sh', package: null },
+  ],
+  reason: 'R5: the layer changes privileged paths the profile does not list: /etc/ssl/private/ssl-cert-snakeoil.key, /etc/profile.d/corp.sh',
+  received_at: '2026-12-02T21:14:04Z',
+  awaiting_approval: [
+    { path: '/etc/ssl/private/ssl-cert-snakeoil.key', package: 'ssl-cert' },
+    { path: '/etc/profile.d/corp.sh', package: null },
+  ],
 }
 
 export const OVERVIEW: VmProfilesOverview = {

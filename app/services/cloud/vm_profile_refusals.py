@@ -13,6 +13,7 @@ from fastapi import HTTPException, status
 
 from app.services.cloud.vm_profile_errors import (
     AppNotFound,
+    BuildPathsNotAwaiting,
     DefaultProfileKept,
     GroupNotFound,
     PrivilegedPathRefused,
@@ -45,5 +46,5 @@ class VmProfileRefusals:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
         if isinstance(exc, ProfileNotFound | GroupNotFound | AppNotFound | ProducerNotInOrg):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-        if isinstance(exc, ProfileNameTaken | DefaultProfileKept):
+        if isinstance(exc, ProfileNameTaken | DefaultProfileKept | BuildPathsNotAwaiting):
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc

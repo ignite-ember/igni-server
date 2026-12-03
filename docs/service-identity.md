@@ -1513,11 +1513,28 @@ other is refused (400). The list is stored sorted, each path once.
   Fleet's builder allows a dangerous path the layer adds only when it
   equals an entry or lies under one ending in `/`, and signs the layer's
   manifest with `privileged` and the exact `privileged_paths` it added.
-- **A refused build** (`refused: R5`, `needs_privileged: [paths]`) does
-  not reach igni server today: no gateway call reports layer builds. Fleet
-  logs it on the node; a super admin reads the paths in that build log and
-  adds them on the profile (portal: Cloud workspaces › Profiles, the
-  profile's "Privileged changes").
+- **Layer builds are reported.** When a profile's layer build finishes,
+  the gateway sends `PUT /v1/platform/layer-builds/{layer_id}` with its
+  platform token, as for `/platform/cloud-live`: `org_id`, `profile_id`,
+  `packages_version`, `state` (`ready` or `failed`), `at`, `node` (null when
+  the layer came from a node that had it), `dropped`, `refused` (`R5`,
+  `R3` or null), `needs_privileged` (`[{path, package}]`; `package` is the
+  owning Debian package, several comma-separated, or null when the setup
+  script made the path) and `reason` (the build log's words, null for a
+  ready build). The server keeps the latest per profile, in the
+  organisation's `vm_profile_builds`: a report made at the same moment or
+  earlier changes nothing (`recorded: false`), so a retry is harmless, and
+  one for an unknown organisation or profile is not kept. A layer shared by
+  several profiles is reported against the first one only.
+- **The profile API serves it** as `last_build`, with `awaiting_approval`:
+  the paths of a build refused for `R5` that `privileged_paths` does not
+  yet name (equal to an entry, or under one ending in `/`).
+- **A super admin approves them** with `POST /v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/approve-build-paths`
+  `{"paths": [...]}`: exactly `awaiting_approval`'s paths, or 409. They are
+  added to `privileged_paths` and audited like any other change; an org
+  admin gets 403. The portal shows the refusal on the profile's page
+  (Cloud workspaces › Profiles › the profile, "Privileged changes"), on its
+  card, and in Home's "Needs you" for a super admin.
 
 **The pause in memory.** A VM idle for `idle_before_pause_s` is paused in
 place and keeps its memory for `pause_max_s` seconds (`null`: 300), then

@@ -17,6 +17,23 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ### Added
 
+- **Layer builds are reported, and a refused one is approved in the portal.**
+  The gateway reports each finished profile layer build
+  (`PUT /v1/platform/layer-builds/{layer_id}`, platform token; tenant
+  migration t0039, `vm_profile_builds`). The latest per profile is kept and
+  served on the profile API as `last_build`, with `awaiting_approval` for a
+  build refused for privileged paths the profile does not list. A super admin
+  adds exactly those paths with
+  `POST /v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/approve-build-paths`,
+  audited as any privileged-path change (`docs/service-identity.md` §12.5).
+- **A profile has its own page.** The profile dialog is now
+  Cloud workspaces › Profiles › *the profile* (`/cloud-workspaces/profiles/:id`,
+  and `/new`): every setting, two columns on a wide window, the last build and
+  its log, and the refused build's paths, each with its plain-words area and
+  owning package, to approve (a super admin) or waiting for one (an org
+  admin). The profile's card says "Waiting for a super admin", and Home's
+  "Needs you" lists it for a super admin.
+
 - **An extension for chosen organisations.** The super admin can make an
   extension available to chosen organisations only
   (`PUT /v1/portal/clients/{client_id}/availability`
@@ -80,6 +97,9 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ### Changed
 
+- **Card grids flow.** Every card grid keeps each card at its own height, in
+  reading order (left, right, left…); a tall card no longer stretches the one
+  beside it.
 - **A paused workspace is asleep.** The live snapshot accepts Fleet 0.1.8's
   per-VM `state` of `running` or `paused`; a paused VM (and one an older
   gateway calls `suspending`) is shown asleep, dimmed, with `paused: true` on

@@ -235,6 +235,7 @@ The shared database holds these as well. None has a column that could name a per
 | `organisation_deletion_notices` | Which registered services have yet to confirm that an organisation was deleted: the deleted organisation's id, the service, how many calls went unconfirmed, when to call again and what the last call got back. No person is named. A row goes when its service confirms, or with the service's registration. |
 | `revoked_grants` | Sign-ins a registered service has ended (RFC 7009 revocation): a random sign-in id, the client it was at, and when it was revoked and stops mattering. No person is named — the id is only in the refresh tokens the service held. Pruned once no refresh token of the sign-in can still be valid, 30 days at most. |
 | `signing_keys` | The deployment's own token-signing keys: a key id, the public half, and the private half encrypted under `SECRET_ENCRYPTION_KEY`. Superseded keys are pruned once no token they signed can still be alive. |
+| `vm_profile_builds` | The last build of each VM profile's layer, as the cloud's gateway reported it: the layer, its packages version, ready or failed, when and on which node, the paths it dropped or needed and the build log's reason. Software configuration, not people. Replaced by the next build; removed with the profile. |
 | `tenants` | Which database holds each organisation's rows: an organisation id, a number, a database name and a state. The organisation itself is recorded under *Organisations and groups*. |
 
 ## A note on the columns marked withheld

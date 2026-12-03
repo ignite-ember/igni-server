@@ -10,6 +10,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
+import { BROWSER, REFUSED_BUILD } from '../../test/fixtures/vmProfiles'
 import { DashboardPage } from '../DashboardPage'
 
 const DAY = 86_400_000
@@ -552,6 +553,30 @@ describe('Roles', () => {
     expect(within(list).getByRole('link', { name: 'Open openai-main' })).toHaveAttribute('href', '/inference/nodes/openai-main/edit')
     const tiles = screen.getByRole('list', { name: 'At a glance' })
     expect(await within(tiles).findByRole('link', { name: /Licence\s*40 days left\s*Fleet · 1 extension licensed/ })).toHaveAttribute('href', '/dashboard?tab=licence')
+  })
+
+  test("a super admin is asked to review a profile whose build waits for approval; an org admin is not", async () => {
+    const waiting = {
+      org_id: 'org-1',
+      default_profile_id: 'p-default',
+      caps: { max_memory_mib: 8192, max_vcpus: 4, max_idle_before_pause_s: null },
+      quota: { org_id: 'org-1', awake_vm_seconds_per_month: null, enforced: false, updated_at: null },
+      profiles: [{ ...BROWSER, last_build: REFUSED_BUILD }],
+      groups: [],
+      apps: [],
+    }
+    useHome({ superAdmin: true })
+    server.use(http.get('/v1/portal/orgs/:orgId/vm-profiles', () => HttpResponse.json(waiting)))
+    const { unmount } = renderWithProviders(<DashboardPage />)
+    const list = await needsList()
+    expect(await within(list).findByRole('link', { name: 'Review Browser' })).toHaveAttribute('href', '/cloud-workspaces/profiles/p-browser')
+    expect(within(list).getByText('Browser is waiting for your approval')).toBeInTheDocument()
+    unmount()
+
+    useHome({ calm: true })
+    server.use(http.get('/v1/portal/orgs/:orgId/vm-profiles', () => HttpResponse.json(waiting)))
+    renderWithProviders(<DashboardPage />)
+    expect(await screen.findByTestId('nothing-needs-you')).toBeInTheDocument()
   })
 
   test('the server tab: organisations, model health, limits and warnings', async () => {

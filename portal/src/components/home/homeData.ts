@@ -28,6 +28,8 @@ import { MODULE_NAMES, LICENCE_STATE } from '../extensions/modules'
 import { CONNECTION_STATE, problemOf } from '../inference/display'
 import { connectionName, connectionPath } from '../inference/fleet'
 import { DOCS_URL } from '../layout/sidebarResources'
+import { profilePath } from '../profiles/paths'
+import { awaitingOf, packagesOf } from '../profiles/privilegedAreas'
 import { rankOf, type Rank } from '../people/ranks'
 import type { TeamTab } from '../team/teamKinds'
 import type { Status } from '../../ui/StatusDot'
@@ -79,6 +81,26 @@ export function profileRequestNeeds(requests: VmProfileRequest[]): NeedItem[] {
       action: { label: one ? `Review ${one.subject.name}'s request` : `Review ${pending.length} requests`, to: '/cloud-workspaces?tab=profiles' },
     },
   ]
+}
+
+/** Profiles whose last build was refused for privileged changes not yet approved: a super admin's to review. */
+export function profileApprovalNeeds(overview: VmProfilesOverview | undefined, org: string | null = null): NeedItem[] {
+  if (!overview) return []
+  return overview.profiles
+    .filter((p) => awaitingOf(p).length > 0)
+    .map((p) => {
+      const waiting = awaitingOf(p)
+      const owners = packagesOf(waiting)
+      const from = owners.length > 1 ? `${owners.slice(0, -1).join(', ')} and ${owners[owners.length - 1]}` : owners[0]
+      return {
+        id: `profile-approval-${p.id}`,
+        tone: 'live' as const,
+        category: 'Cloud workspaces',
+        title: `${p.name} is waiting for your approval`,
+        body: `Its last build was refused for ${countOf(waiting.length, 'privileged change')} from ${from}. The layer is not built until you decide.`,
+        action: { label: `Review ${p.name}`, to: profilePath(p.id, org) },
+      }
+    })
 }
 
 /** Extensions the server offers that this organisation has not approved: nothing reaches it until an admin does. */

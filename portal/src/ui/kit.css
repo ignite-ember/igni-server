@@ -1425,6 +1425,206 @@ a.hero-chip:hover {
   overflow-wrap: anywhere;
 }
 
+/* A detail page that uses a wide window (a profile's page): its header and column grow together. */
+.page--wide {
+  --measure: var(--measure-wide);
+}
+
+/* A profile's page: one column, or settings beside the layer on a wide window. */
+.profile-layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.profile-layout--wide {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: start;
+  gap: var(--space-8);
+}
+
+.profile-layout--wide > .profile-layout-full {
+  grid-column: 1 / -1;
+}
+
+.profile-layout .form-row {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+}
+
+.profile-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+/* Adding a privileged path: the button beside the field, the hint under both. */
+.privileged-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3) var(--space-4);
+}
+
+.privileged-add > .ui-field {
+  display: contents;
+}
+
+.privileged-add .field-label-row,
+.privileged-add .ui-hint,
+.privileged-add .ui-error {
+  grid-column: 1 / -1;
+}
+
+.privileged-add > .button {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+/* A refused build's privileged changes, waiting for a super admin. */
+.build-approval {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-7);
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+}
+
+.build-approval--collapsed {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-6);
+  font-size: var(--text-sm);
+}
+
+.build-approval-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.build-approval-lead {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+}
+
+.build-approval-paths {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.build-approval-paths li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-5);
+  font-size: var(--text-sm);
+}
+
+.build-approval-paths code {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.build-approval-area {
+  color: var(--warning-text);
+  text-align: right;
+}
+
+.build-approval-owner {
+  grid-column: 1 / -1;
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+.build-approval-when {
+  margin: 0;
+}
+
+.build-approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.build-approval-waiting {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--warning-text);
+}
+
+/* A profile's last build: its facts as label and value. */
+.build-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.build-facts dt {
+  color: var(--fg-faint);
+}
+
+.build-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.build-paths {
+  margin: 0;
+  padding-left: var(--space-6);
+  font-size: var(--text-sm);
+}
+
+.build-log {
+  margin: 0;
+  max-height: 320px;
+  overflow: auto;
+  padding: var(--space-5);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The profile card's notice while its refused build waits for a super admin. */
+.card-waiting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.card-waiting-title {
+  font-weight: 600;
+  color: var(--warning-text);
+}
+
+.card-waiting-action {
+  align-self: flex-start;
+}
+
+.card-waiting-paths {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+
 .disclosure > summary {
   cursor: pointer;
   font-size: var(--text-sm);
@@ -2098,16 +2298,31 @@ a.checklist-title:hover {
   padding-bottom: var(--space-1);
 }
 
+/* A list of cards in two columns (one on a phone), in reading order. Each
+   card keeps its own height: once measured, CardGrid gives each a span of
+   1px rows in its column, so a tall card grows only its own column. */
 .panel-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--grid-columns, 2), minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  align-items: start;
   gap: var(--space-5);
 }
 
-@media (max-width: 640px) {
-  .panel-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.panel-grid[data-flow="measured"] {
+  grid-auto-rows: 1px;
+  row-gap: 0;
+  /* Every span carries the gap below its card; the last one's is not the list's. */
+  margin-bottom: calc(-1 * var(--space-5));
+}
+
+.panel-grid-cell {
+  min-width: 0;
+}
+
+.panel-grid-cell > * {
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .card {

@@ -704,6 +704,27 @@
         "title": "AppLegalHoldRow",
         "type": "object"
       },
+      "ApproveBuildPaths": {
+        "description": "The paths approved, exactly as the last build named them.",
+        "properties": {
+          "paths": {
+            "items": {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Paths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "paths"
+        ],
+        "title": "ApproveBuildPaths",
+        "type": "object"
+      },
       "ApproveVmProfileRequest": {
         "properties": {
           "version": {
@@ -5824,6 +5845,251 @@
         "title": "JwkSet",
         "type": "object"
       },
+      "LastLayerBuild": {
+        "description": "The latest build the gateway reported for the profile, and the paths still waiting for a super admin.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "awaiting_approval": {
+            "items": {
+              "$ref": "#/components/schemas/NeededPrivilegedPath"
+            },
+            "title": "Awaiting Approval",
+            "type": "array"
+          },
+          "dropped": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Dropped",
+            "type": "array"
+          },
+          "layer_id": {
+            "title": "Layer Id",
+            "type": "string"
+          },
+          "needs_privileged": {
+            "items": {
+              "$ref": "#/components/schemas/NeededPrivilegedPath"
+            },
+            "title": "Needs Privileged",
+            "type": "array"
+          },
+          "node": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node"
+          },
+          "packages_version": {
+            "title": "Packages Version",
+            "type": "string"
+          },
+          "privileged_paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Privileged Paths",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          },
+          "refused": {
+            "anyOf": [
+              {
+                "enum": [
+                  "R3",
+                  "R5"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refused"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "layer_id",
+          "packages_version",
+          "state",
+          "at",
+          "received_at"
+        ],
+        "title": "LastLayerBuild",
+        "type": "object"
+      },
+      "LayerBuildAck": {
+        "description": "Whether the report became the profile's last build (false: an equal or newer one is held, or no such profile).",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "layer_id": {
+            "title": "Layer Id",
+            "type": "string"
+          },
+          "recorded": {
+            "title": "Recorded",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "layer_id",
+          "at",
+          "recorded"
+        ],
+        "title": "LayerBuildAck",
+        "type": "object"
+      },
+      "LayerBuildReport": {
+        "description": "One finished build of a profile's layer; the latest per profile is kept.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "dropped": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10000,
+            "title": "Dropped",
+            "type": "array"
+          },
+          "layer_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Layer Id",
+            "type": "string"
+          },
+          "needs_privileged": {
+            "items": {
+              "$ref": "#/components/schemas/NeededPrivilegedPath"
+            },
+            "maxItems": 1000,
+            "title": "Needs Privileged",
+            "type": "array"
+          },
+          "node": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node"
+          },
+          "org_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Org Id",
+            "type": "string"
+          },
+          "packages_version": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Packages Version",
+            "type": "string"
+          },
+          "privileged_paths": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "title": "Privileged Paths",
+            "type": "array"
+          },
+          "profile_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Profile Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "refused": {
+            "anyOf": [
+              {
+                "enum": [
+                  "R3",
+                  "R5"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refused"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "layer_id",
+          "org_id",
+          "profile_id",
+          "packages_version",
+          "state",
+          "at"
+        ],
+        "title": "LayerBuildReport",
+        "type": "object"
+      },
       "LegalHoldBody": {
         "properties": {
           "reason": {
@@ -7385,6 +7651,34 @@
           }
         },
         "title": "Name",
+        "type": "object"
+      },
+      "NeededPrivilegedPath": {
+        "description": "A path the build changed that the profile does not list, and its packages (comma-separated; null: the script).",
+        "properties": {
+          "package": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package"
+          },
+          "path": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "NeededPrivilegedPath",
         "type": "object"
       },
       "NewPriority": {
@@ -15436,6 +15730,16 @@
             "title": "Is Default",
             "type": "boolean"
           },
+          "last_build": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastLayerBuild"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "memory_mib": {
             "maximum": 1048576.0,
             "minimum": 128.0,
@@ -18974,6 +19278,64 @@
         "summary": "Pull",
         "tags": [
           "Platform - Retention"
+        ]
+      }
+    },
+    "/v1/platform/layer-builds/{layer_id}": {
+      "put": {
+        "description": "Keep the report unless one made at the same moment or later is held (`recorded: false`).",
+        "operationId": "report_layer_build_v1_platform_layer_builds__layer_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "layer_id",
+            "required": true,
+            "schema": {
+              "title": "Layer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LayerBuildReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayerBuildAck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Report Layer Build",
+        "tags": [
+          "Platform - VM profiles"
         ]
       }
     },
@@ -25904,6 +26266,73 @@
           }
         ],
         "summary": "Replace Profile",
+        "tags": [
+          "Portal - VM profiles"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/approve-build-paths": {
+      "post": {
+        "description": "Add exactly the privileged paths the profile's refused build is waiting for; 409 if they differ.",
+        "operationId": "approve_build_paths_v1_portal_orgs__org_id__vm_profiles__profile_id__approve_build_paths_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveBuildPaths"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VmProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Approve Build Paths",
         "tags": [
           "Portal - VM profiles"
         ]
