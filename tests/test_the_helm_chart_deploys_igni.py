@@ -125,6 +125,8 @@ _FULL = _MINIMAL + [
     'ingress.enabled=true',
     '--set',
     'ingress.host=igni.example.com',
+    '--set',
+    'fleetGatewayUrl=https://fleet.igni.example.com',
 ]
 
 
@@ -1351,3 +1353,21 @@ class TestAFileSettingCanBeMounted:
         assert {'name': 'backends', 'configMap': {'name': 'igni-inference-backends'}} in api['volumes']
         assert {'name': 'backends', 'mountPath': '/etc/igni/backends', 'readOnly': True} in container['volumeMounts']
         assert {'name': 'tmp', 'mountPath': '/tmp'} in container['volumeMounts'], 'the chart\'s own mounts are kept'
+
+
+class TestTheFleetGatewayIsSetThroughTheChart:
+    """Without `FLEET_GATEWAY_URL` the server offers no cloud workspaces and
+    the desktop's switch stays disabled, and the chart had no value for it."""
+
+    @staticmethod
+    def _config(*args: str) -> dict[str, str]:
+        rendered = _render(*_MINIMAL, *args)
+        return next(m for m in rendered if m['metadata']['name'] == 'igni-config')['data']
+
+    def test_the_value_reaches_the_configmap(self):
+        config = self._config('--set', 'fleetGatewayUrl=https://fleet.igni.example.com')
+
+        assert config['FLEET_GATEWAY_URL'] == 'https://fleet.igni.example.com'
+
+    def test_it_is_left_out_when_not_set(self):
+        assert 'FLEET_GATEWAY_URL' not in self._config()

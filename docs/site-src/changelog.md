@@ -6,9 +6,9 @@ igni server is the API, the portal and the migrations. It versions on its own ca
 
 | Package | What it is | Repository | Version now |
 |---|---|---|---|
-| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.12.1 |
+| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.12.2 |
 
-The **Helm chart** version (`0.3.0`) moves independently of the server app version. Keep the two separate.
+The **Helm chart** version (`0.3.1`) moves independently of the server app version. Keep the two separate.
 
 ## What is published
 
@@ -16,9 +16,9 @@ As of 2026-12-03:
 
 | | Published |
 |---|---|
-| igni server | the git tags **v0.12.1** (and **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
+| igni server | the git tags **v0.12.2** (and **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
-**This documentation describes 0.12.1** — the current release, which is the version the rest of the server pages are written against.
+**This documentation describes 0.12.2** — the current release, which is the version the rest of the server pages are written against.
 
 ## igni server 0.7.0: the pools are gone
 
@@ -119,6 +119,18 @@ The offline bundle carries Fleet 0.1.7, Artifacts 0.1.2 and CodeIndex 0.1.1. Fle
 
 The offline bundle carries Fleet 0.1.8, Artifacts 0.1.2 and CodeIndex 0.1.1. Upgrade Fleet's node agents to 0.1.8 first: a 0.1.7 node agent refuses the new profile fields.
 
+## igni server 0.12.1: the bundle takes Fleet 0.1.8
+
+0.12.0 was never released: its release run stopped at the offline bundle, which refused Fleet 0.1.8, because Fleet now ships its public key as `cosign.pub` beside its signature; its tag was withdrawn. 0.12.1 is 0.12.0 with the bundle accepting that file when it is exactly the release key, and leaving it out of the bundle. Install 0.12.1; everything 0.12.0 describes above applies to it.
+
+## igni server 0.12.2: group changes at once, cloud workspaces documented
+
+- **A change to a person's group reaches their desktop at once.** Moving a person to another group, taking them out of one, deleting their group, and changing a group's mode each send that group's people a `policy` event on their notification stream, so igni fetches the group pack straight away and the desktop app switches between the computer and the cloud within seconds. The event travels between server processes through Postgres `LISTEN`/`NOTIFY`, so it reaches a stream held by any worker.
+- **The portal confirms every change of where igni runs, and says what it does now.** Each mode asks first: to the computer only, the people using igni in the cloud are moved back now; to the cloud only, the people on their computer move when their current run ends; to both, people can switch themselves. The group's page counts how many of its people use igni in the cloud (`cloud_member_count` on `GET /v1/portal/groups/{id}`) to say so. Moving a person, taking them out of a group and deleting a group add a line when that changes where igni runs for them, and say their tools and agents change right away.
+- **What cloud workspaces need, documented.** [Cloud workspaces: what has to be set](/docs/server/cloud-workspaces) lists every requirement for the desktop's *This computer · Cloud* switch in the order the server checks it, with the sentence the app shows when one is missing. The chart sets `FLEET_GATEWAY_URL` from its new `fleetGatewayUrl` value.
+
+The offline bundle carries Fleet 0.1.9, Artifacts 0.1.2 and CodeIndex 0.1.1. Upgrade Fleet's node agents first, then the gateway, then igni server.
+
 ## Where the release notes live
 
 igni server keeps its release notes in `CHANGELOG.md` in the `ignite-ember/igni-server` repository, in Keep a Changelog format, newest first.
@@ -128,12 +140,3 @@ igni server keeps its release notes in `CHANGELOG.md` in the `ignite-ember/igni-
 - **[Self-hosting the igni server](/docs/server/self-hosting-the-server)** — deploying the API, portal and migrations.
 - **[Offline updates](/docs/server/offline-updates)** — carrying a release into a network with no route out.
 - **[Connecting your GPUs: inference backends](/docs/server/inference-backends)** — routing chat over the nodes and cloud providers you own.
-
-## igni server 0.12.1: the bundle takes Fleet 0.1.8
-
-0.12.0 was never released: its release run stopped at the offline bundle, which refused Fleet 0.1.8,, because Fleet now ships its public key as `cosign.pub` beside its signature; its tag was withdrawn. 0.12.1 is 0.12.0 with the bundle accepting that file when it is exactly the release key, and leaving it out of the bundle. Install 0.12.1; everything 0.12.0 describes above applies to it.
-
-## Unreleased
-
-- **A change to a person's group reaches their desktop at once.** Moving a person to another group, taking them out of one, deleting their group, and changing a group's mode each send that group's people a `policy` event on their notification stream, so igni fetches the group pack straight away and the desktop app switches between the computer and the cloud within seconds. The event travels between server processes through Postgres `LISTEN`/`NOTIFY`, so it reaches a stream held by any worker.
-- **The portal confirms every change of where igni runs, and says what it does now.** Each mode asks first: to the computer only, the people using igni in the cloud are moved back now; to the cloud only, the people on their computer move when their current run ends; to both, people can switch themselves. The group's page counts how many of its people use igni in the cloud (`cloud_member_count` on `GET /v1/portal/groups/{id}`) to say so. Moving a person, taking them out of a group and deleting a group add a line when that changes where igni runs for them, and say their tools and agents change right away.

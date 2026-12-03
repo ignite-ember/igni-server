@@ -42,6 +42,12 @@ description = "Admitting developers, publishing where your server is so they nev
 category = "operations"
 
 [[article]]
+slug = "cloud-workspaces"
+title = "Cloud workspaces: what has to be set"
+description = "Everything the desktop's This computer · Cloud switch needs, in the order the server checks it, and what the app says when one is missing."
+category = "operations"
+
+[[article]]
 slug = "running-the-documents-service"
 title = "Running the documents service"
 description = "The optional deployment behind shared documents: what it needs, how it pairs with the server, and what is not yet packaged."

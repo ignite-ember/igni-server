@@ -15,14 +15,38 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-03
+
+Upgrade Fleet to 0.1.9 first, node agents before the gateway, then igni server.
+
 ### Added
 
+- **A change to a person's group reaches their desktop at once.** Moving a person to another group, taking
+  them out of one, deleting their group and changing a group's mode each send that group's people a `policy`
+  event on their notification stream, so igni fetches the group pack straight away and the desktop app
+  switches between the computer and the cloud within seconds. The event travels between server processes
+  through Postgres `LISTEN`/`NOTIFY`, so it reaches a stream held by any worker.
+- **The portal confirms every change of where igni runs, and says what it does now.** Each group mode asks
+  first and says what happens to the group's people; the group's page counts how many of them use igni in the
+  cloud (`cloud_member_count` on `GET /v1/portal/groups/{id}`). Moving a person, taking them out of a group
+  and deleting a group add a line when that changes where igni runs for them.
+- **Cloud workspaces: what has to be set.** A new operator page lists everything the desktop's
+  *This computer · Cloud* switch needs, in the order the server checks it, with the sentence the desktop app
+  shows when each is missing: `FLEET_GATEWAY_URL`, a licence with Fleet, the gateway and node agent approved
+  under *Services*, an active member, a group mode other than `local`, and the desktop signed in with the
+  server and the portal address.
+- **The chart sets `FLEET_GATEWAY_URL`** from the new `fleetGatewayUrl` value, and `dist.env` lists it.
+  Without it the server offers no cloud workspaces and the desktop's switch stays disabled.
 - **Laya beside the server, for cloud workspaces.** `/v1/decisions/{predict,decide,health}` relays a
   producer's call (person, app or space credential) to a decisions service run beside igni server,
   set with `DECISIONS_URL` and `DECISIONS_SECRET`; with none it answers 503 with `Retry-After`. A VM
   needs no setting of its own. The new `igni-decisions` image (`containers/decisions/`), the chart's
   optional `decisions` Deployment with a model-cache volume, and `docker-compose.decisions.yml` run
   it. The model (~1.6 GB) downloads on first use or is pre-seeded; the offline bundle carries neither.
+
+### Changed
+
+- **The offline bundle carries Fleet 0.1.9** (was 0.1.8).
 
 ## [0.12.1] - 2026-12-03
 
@@ -975,7 +999,8 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.12.2...HEAD
+[0.12.2]: https://github.com/ignite-ember/igni-server/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/ignite-ember/igni-server/compare/v0.11.0...v0.12.1
 # 0.12.0 was never released and its tag was withdrawn: its entry names the commit that carried it.
 [0.12.0]: https://github.com/ignite-ember/igni-server/tree/e867a61
