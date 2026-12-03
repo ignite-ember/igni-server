@@ -389,7 +389,7 @@ class TestCIPointsTheSuiteAtTheServicesItStarts:
         different message.
         """
         text = _WORKFLOW.read_text()
-        services = text[text.index('  test:') : text.index('    steps:', text.index('  test:'))]
+        services = text[text.index('  test-shard:') : text.index('    steps:', text.index('  test-shard:'))]
 
         for setting, _variable in self._HOSTS:
             name = setting.removesuffix('_host')

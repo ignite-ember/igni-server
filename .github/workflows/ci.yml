@@ -216,9 +216,18 @@ jobs:
   # The services mirror what tests/conftest.py connects to: Postgres as
   # ``myuser`` on 5432 (it creates and migrates ``ember_test`` itself) and
   # Redis on 6379.
-  test:
-    name: Tests
+  #
+  # Split by test file into parallel shards, each with its own Postgres
+  # and Redis: one job took 26 minutes. tests/ci_shard.py assigns the
+  # files, balanced by tests/ci_shard_durations.json, and the `test` job
+  # below checks the shards ran every collected test exactly once.
+  test-shard:
+    name: Tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     services:
       postgres:
         image: postgres:17
@@ -346,11 +355,45 @@ jobs:
           REDIS_HOST: 127.0.0.1
         run: |
           export SECRET_ENCRYPTION_KEY="$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')"
-          uv run pytest tests/ -q
+          uv run pytest tests/ -q -p tests.ci_shard \
+            --shard "${{ matrix.shard }}" --shards "${{ strategy.job-total }}" \
+            --shard-report "shard-${{ matrix.shard }}.json"
 
-      # A second, blunter check on the same chart: lint it with the
-      # values a customer would actually pass. `helm lint` sees things
-      # `helm template` does not, such as a malformed Chart.yaml.
+      # What the shard collected, what it ran and how long each file took,
+      # for the `test` job's exactly-once check and the durations file.
+      - name: Upload the shard report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-shard-${{ matrix.shard }}
+          path: shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+          # A re-run of a failed shard replaces its report, and the
+          # passed shards' reports from the first attempt still count.
+          overwrite: true
+          retention-days: 7
+
+  # The checks that ran after the suite when it was one job. They need
+  # neither Postgres nor the suite, so they run beside the shards.
+  test-checks:
+    name: Generated documents and Helm lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+
+      - name: Install dependencies
+        run: uv sync --group dev
+
+      - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
+        with:
+          version: v3.16.2
+
       # The five generated compliance documents, refusing to write. The
       # suite already fails when one is stale, but this names the
       # problem in one line instead of five assertion diffs — and it is
@@ -358,6 +401,9 @@ jobs:
       - name: Generated documents are current
         run: make check-docs
 
+      # A second, blunter check on the same chart: lint it with the
+      # values a customer would actually pass. `helm lint` sees things
+      # `helm template` does not, such as a malformed Chart.yaml.
       - name: Helm lint
         run: |
           helm lint charts/igni \
@@ -367,6 +413,49 @@ jobs:
             --set redis.host=redis.internal \
             --set urls.publicBase=https://igni.example.com \
             --set secrets.secretEncryptionKey=DUuX49F9ROzfR-UMMTjm65pV86qN7IyUSzC0gkFQDh0=
+
+  # The `Tests` check branch protection requires, and cd.yml's run that
+  # release.yml asks for: green only when every shard and the checks
+  # passed and the shards ran every collected test exactly once. Runs
+  # when one fails too, so a red shard is a red `Tests` and not a skip.
+  test:
+    name: Tests
+    if: always()
+    needs: [test-shard, test-checks]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: tests/ci_shard.py
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: test-shard-*
+          path: shard-reports
+
+      - name: Every collected test ran on exactly one shard
+        run: python3 tests/ci_shard.py verify shard-reports ci_shard_durations.json
+
+      # Commit it as tests/ci_shard_durations.json when the shards drift
+      # out of balance.
+      - name: Upload the measured durations
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-durations
+          path: ci_shard_durations.json
+          overwrite: true
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Every shard and check passed
+        env:
+          SHARDS: ${{ needs.test-shard.result }}
+          CHECKS: ${{ needs.test-checks.result }}
+        run: |
+          echo "shards: ${SHARDS}, checks: ${CHECKS}"
+          test "${SHARDS}" = success && test "${CHECKS}" = success
 
   lint-portal:
     name: Lint Portal
