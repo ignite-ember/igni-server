@@ -189,7 +189,7 @@ async def test_a_refused_identity_is_a_failure_that_says_where_to_look(deployed,
 
     assert code == 1
     assert printed[2:] == [
-        'FAILED after Ns: 403 — The inference node refused the request (403).',
+        'FAILED after Ns: 403 — The inference node refused the request (403): not authorized',
         "The server log has the provider's own words; a 401 or 403 is the identity, a 404 the model name.",
     ]
     assert [request.headers['authorization'][:40] for request in provider.sent] == [

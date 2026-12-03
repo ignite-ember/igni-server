@@ -57,6 +57,14 @@ class AIConfig(BaseModel):
     """How the API talks to inference backends. Environment: `AI__UPSTREAM_TIMEOUT=300`."""
 
     upstream_timeout: float = Field(default=300.0, description='Timeout in seconds for upstream AI provider requests')
+    thinking_drop_mismatched_blocks: bool = Field(
+        default=True,
+        description='On /v1/messages, ask Claude to drop a thinking block bound to a different conversation',
+    )
+    thinking_drop_block_backends: str = Field(
+        default='anthropic,azure_anthropic',
+        description='The backend kinds, comma-separated, that are asked to drop a mismatched thinking block',
+    )
 
 
 class OtelConfig(BaseSettings):

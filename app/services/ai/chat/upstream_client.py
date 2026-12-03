@@ -76,7 +76,7 @@ class UpstreamChatClient:
 
         if resp.status_code != 200:
             logger.error('Upstream AI error %s: %s', resp.status_code, resp.text[:500])
-            raise UpstreamError(resp.status_code, resp.text[:500])
+            raise UpstreamError(resp.status_code, resp.text)
 
         try:
             return UpstreamCompletion.model_validate(resp.json())

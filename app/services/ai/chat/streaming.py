@@ -78,7 +78,13 @@ class CompletionStream:
                 failed_backend_id = self._ctx.lease.backend_id
                 if self._retry.gives_up(attempt=attempt, failure=failure):
                     logger.error('Upstream %s, giving up after attempt %d', failure.label, attempt)
-                    yield OpenAIErrorBody.sse_frame(message=failure.sentence, status_code=failure.answer_status)
+                    reason = failure.reason
+                    yield OpenAIErrorBody.sse_frame(
+                        message=failure.sentence,
+                        status_code=failure.answer_status,
+                        type_=reason.type if reason else None,
+                        code=reason.code if reason else None,
+                    )
                     return
                 logger.warning(
                     'Upstream %s on attempt %d/%d for %s (node=%s), retrying...',

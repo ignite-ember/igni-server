@@ -37,14 +37,21 @@ from fastapi.responses import JSONResponse
 
 from app.api.base_v1.endpoints.client.shaped_errors import message_of, ShapedErrorRoute
 from app.api.base_v1.schema.openai_error import error_envelope, OpenAIErrorBody
+from app.services.ai.chat.typed_refusal import TypedRefusal
 
 
 def openai_error(exc: HTTPException) -> JSONResponse:
-    """One refusal, in both shapes."""
+    """One refusal, in both shapes, with the provider's own error type and code when it is the provider's."""
+    typed = exc if isinstance(exc, TypedRefusal) else None
     return JSONResponse(
         status_code=exc.status_code,
         content=OpenAIErrorBody(
-            error=error_envelope(message=message_of(exc.detail), status_code=exc.status_code),
+            error=error_envelope(
+                message=message_of(exc.detail),
+                status_code=exc.status_code,
+                type_=typed.error_type if typed else None,
+                code=typed.error_code if typed else None,
+            ),
             detail=exc.detail,
         ).model_dump(),
         headers=exc.headers,

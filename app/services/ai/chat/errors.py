@@ -17,11 +17,22 @@ RETRY_AFTER_SECONDS = 30
 class ChatRefused(Exception):
     """A request this server will not serve, with the status and sentence to answer with."""
 
-    def __init__(self, *, status_code: int, detail: str, retry_after: int | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        status_code: int,
+        detail: str,
+        retry_after: int | None = None,
+        error_type: str | None = None,
+        error_code: str | None = None,
+    ) -> None:
         super().__init__(detail)
         self.status_code = status_code
         self.detail = detail
         self.retry_after = retry_after
+        #: The provider's own error type and code, when the refusal is the provider's.
+        self.error_type = error_type
+        self.error_code = error_code
 
 
 class QueueFullRefusal(ChatRefused):
@@ -79,10 +90,13 @@ class UpstreamRefusal(ChatRefused):
 
     def __init__(self, failure: UpstreamFailure) -> None:
         answer = failure.answer_status
+        reason = failure.reason
         super().__init__(
             status_code=answer,
             detail=failure.sentence,
             retry_after=RETRY_AFTER_SECONDS if answer == status.HTTP_429_TOO_MANY_REQUESTS else None,
+            error_type=reason.type if reason else None,
+            error_code=reason.code if reason else None,
         )
         self.failure = failure
 

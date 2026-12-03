@@ -92,7 +92,7 @@ class MessagesUpstream:
                 break
         if resp.status_code != 200:
             logger.error('Upstream Messages error %s from %s: %s', resp.status_code, lease.backend_id, resp.text[:500])
-            raise UpstreamError(resp.status_code, resp.text[:500])
+            raise UpstreamError(resp.status_code, resp.text)
         try:
             sent: dict[str, Any] = resp.json()
             return ProviderReply(message=ProviderMessage.model_validate(sent), sent=sent)
@@ -185,7 +185,7 @@ class BedrockLines:
         """One event-stream message as SSE lines; an exception event raises as the HTTP failure it is."""
         if headers.get(':message-type') in ('exception', 'error'):
             name = str(headers.get(':exception-type') or headers.get(':error-code') or 'internalServerException')
-            raise UpstreamError(BEDROCK_EXCEPTIONS.get(name, 502), payload[:500])
+            raise UpstreamError(BEDROCK_EXCEPTIONS.get(name, 502), payload)
         if headers.get(':event-type') != 'chunk':
             return []
         try:
