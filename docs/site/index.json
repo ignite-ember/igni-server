@@ -715,6 +715,11 @@
         },
         {
           "level": 2,
+          "id": "igni-server-0-12-3-replies-as-long-as-the-model-allows",
+          "title": "igni server 0.12.3: replies as long as the model allows"
+        },
+        {
+          "level": 2,
           "id": "where-the-release-notes-live",
           "title": "Where the release notes live"
         },

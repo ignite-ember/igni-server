@@ -11,7 +11,7 @@
 # first from PyTorch's CPU index, so the CUDA wheels never land here.
 FROM python:3.12-slim-trixie
 
-ARG IGNI_CORE_VERSION=1.0.14
+ARG IGNI_CORE_VERSION=1.0.15
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends --only-upgrade zlib1g \
