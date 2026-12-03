@@ -217,7 +217,7 @@ check_release_dir() {
     done < "$dir/SHA256SUMS"
     [ "${#listed[@]}" -gt 0 ] || die "$what: SHA256SUMS lists no files"
     while IFS= read -r present; do
-        case "$present" in SHA256SUMS | SHA256SUMS.sig) continue ;; esac
+        case "$present" in SHA256SUMS | SHA256SUMS.sig | cosign.pub) continue ;; esac
         printf '%s\n' "${listed[@]}" | grep -qxF -- "$present" \
             || die "$what: $present is not listed in SHA256SUMS"
     done < <(cd "$dir" && find . -type f | sed 's#^\./##')
@@ -253,8 +253,16 @@ add_artefact() {
         --signature "$from/SHA256SUMS.sig" "$from/SHA256SUMS" > /dev/null 2>&1 \
         || die "$name: SHA256SUMS.sig does not verify with the release key; refusing to bundle it"
 
+    # Fleet ships its public key beside the signature; only the release key itself is accepted, and it stays out of the bundle.
+    if [ -e "$from/cosign.pub" ]; then
+        cmp -s "$from/cosign.pub" "$cosign_key" || die "$name: its cosign.pub is not the release key; refusing to bundle it"
+    fi
+
     mkdir -p "$staging/artefacts/$name" "$staging/sboms"
-    cp "$from"/* "$staging/artefacts/$name/"
+    local file
+    for file in "$from"/*; do
+        [ "$(basename "$file")" = cosign.pub ] || cp "$file" "$staging/artefacts/$name/"
+    done
     # Re-checked after the copy: what is in the bundle is what was verified.
     [ "$(check_release_dir "$staging/artefacts/$name" "$name")" = "$digest" ] \
         || die "$name changed while it was being copied"

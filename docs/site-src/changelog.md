@@ -6,7 +6,7 @@ igni server is the API, the portal and the migrations. It versions on its own ca
 
 | Package | What it is | Repository | Version now |
 |---|---|---|---|
-| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.12.0 |
+| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.12.1 |
 
 The **Helm chart** version (`0.3.0`) moves independently of the server app version. Keep the two separate.
 
@@ -16,9 +16,9 @@ As of 2026-12-03:
 
 | | Published |
 |---|---|
-| igni server | the git tags **v0.12.0** (and **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
+| igni server | the git tags **v0.12.1** (and **v0.12.0**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
-**This documentation describes 0.12.0** — the current release, which is the version the rest of the server pages are written against.
+**This documentation describes 0.12.1** — the current release, which is the version the rest of the server pages are written against.
 
 ## igni server 0.7.0: the pools are gone
 
@@ -128,3 +128,7 @@ igni server keeps its release notes in `CHANGELOG.md` in the `ignite-ember/igni-
 - **[Self-hosting the igni server](/docs/server/self-hosting-the-server)** — deploying the API, portal and migrations.
 - **[Offline updates](/docs/server/offline-updates)** — carrying a release into a network with no route out.
 - **[Connecting your GPUs: inference backends](/docs/server/inference-backends)** — routing chat over the nodes and cloud providers you own.
+
+## igni server 0.12.1: the bundle takes Fleet 0.1.8
+
+0.12.0 was tagged but never released: its offline bundle step refused Fleet 0.1.8, which now ships its public key as `cosign.pub` beside its signature. 0.12.1 is 0.12.0 with the bundle accepting that file when it is exactly the release key, and leaving it out of the bundle. Install 0.12.1; everything 0.12.0 describes above applies to it.
