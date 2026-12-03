@@ -22,7 +22,9 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   drop_block` and the `thinking-binding-controls-2026-08-01` beta (the `anthropic-beta` header for
   Anthropic, Foundry and Vertex; `anthropic_beta` in the body for Bedrock), so Claude drops a block bound
   to a different conversation instead of refusing with a 400. A caller's own behaviour and betas are
-  kept. `AI__THINKING_DROP_MISMATCHED_BLOCKS=false` turns it off.
+  kept. On by default for `anthropic` and `azure_anthropic`; Bedrock and Vertex are untested and asked
+  only when `AI__THINKING_DROP_BLOCK_BACKENDS` lists them. `AI__THINKING_DROP_MISMATCHED_BLOCKS=false`
+  turns it off.
 - **A provider's refusal says why.** Both proxy routes pass on the provider's error type, code and
   message after igni server's sentence, streamed or not, in the error shape each route's SDK reads,
   instead of only "The inference node refused the request (400)". Only those fields are read; addresses,

@@ -158,7 +158,7 @@ The other three are wrong for every real install and only fail when somebody cli
 
 The `CLOUD_VM__` group sets the default VM profile and the platform's caps for [Fleet](/docs/fleet) — `CLOUD_VM__STANDARD_NORMAL_MEMORY_MIB=1024`, `CLOUD_VM__STANDARD_MEMORY_MIB=4096`, `CLOUD_VM__STANDARD_VCPUS=1`, `CLOUD_VM__STANDARD_IDLE_BEFORE_PAUSE_S=10`, and the `CLOUD_VM__CAP_MAX_*` caps; that page lists them all.
 
-The `AI__` group has two settings: `AI__UPSTREAM_TIMEOUT=300.0`, the seconds the API waits for a model to answer, and `AI__THINKING_DROP_MISMATCHED_BLOCKS=true`, which asks Claude to drop a thinking block bound to a different conversation rather than refuse the request (see [Inference backends](/docs/server/inference-backends#thinking-blocks-from-another-conversation)). (The code-analysis settings that used to sit beside them, such as `AI__MAX_DEGRADED_RATIO`, belong to [CodeIndex](/docs/codeindex), which reads its own.)
+The `AI__` group has three settings: `AI__UPSTREAM_TIMEOUT=300.0`, the seconds the API waits for a model to answer; `AI__THINKING_DROP_MISMATCHED_BLOCKS=true`, which asks Claude to drop a thinking block bound to a different conversation rather than refuse the request; and `AI__THINKING_DROP_BLOCK_BACKENDS=anthropic,azure_anthropic`, the backend kinds that are asked, Bedrock and Vertex being untested (see [Inference backends](/docs/server/inference-backends#thinking-blocks-from-another-conversation)). (The code-analysis settings that used to sit beside them, such as `AI__MAX_DEGRADED_RATIO`, belong to [CodeIndex](/docs/codeindex), which reads its own.)
 
 ## Tracing (OpenTelemetry)
 

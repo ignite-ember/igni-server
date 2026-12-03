@@ -61,6 +61,10 @@ class AIConfig(BaseModel):
         default=True,
         description='On /v1/messages, ask Claude to drop a thinking block bound to a different conversation',
     )
+    thinking_drop_block_backends: str = Field(
+        default='anthropic,azure_anthropic',
+        description='The backend kinds, comma-separated, that are asked to drop a mismatched thinking block',
+    )
 
 
 class OtelConfig(BaseSettings):

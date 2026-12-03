@@ -6,7 +6,9 @@ bound to a different conversation." Every Claude kind now sends
 ``thinking.block_binding.prefix_mismatch_behavior: drop_block`` with the
 ``thinking-binding-controls-2026-08-01`` beta, each the way it takes betas:
 the ``anthropic-beta`` header for Anthropic, Foundry and Vertex,
-``anthropic_beta`` in the body for Bedrock. A caller's own betas stay, once;
+``anthropic_beta`` in the body for Bedrock. By default only Anthropic and
+Foundry are asked; Bedrock and Vertex, untested against the beta, only when
+``AI__THINKING_DROP_BLOCK_BACKENDS`` lists them. A caller's own betas stay, once;
 a caller's own behaviour, a request without thinking, a model that is not
 Claude, and a server with the setting off are left as sent.
 """
@@ -72,7 +74,37 @@ def _betas(kind: BackendKind, call: MessagesCall) -> list[str]:
     return [beta for beta in header.split(',') if beta]
 
 
-class TestEveryClaudeKindAsksToDropTheBlock:
+@pytest.fixture
+def every_kind_listed(monkeypatch):
+    monkeypatch.setattr(
+        settings.ai, 'thinking_drop_block_backends', 'anthropic, azure_anthropic, vertex_anthropic, BEDROCK'
+    )
+
+
+class TestByDefault:
+    @pytest.mark.parametrize('kind', [BackendKind.ANTHROPIC, BackendKind.AZURE_ANTHROPIC])
+    async def test_anthropic_and_foundry_are_asked(self, kind):
+        call = await _call(kind, thinking=_THINKING)
+
+        assert json.loads(call.content)['thinking']['block_binding'] == {'prefix_mismatch_behavior': 'drop_block'}
+        assert _betas(kind, call) == [BINDING_BETA]
+
+    @pytest.mark.parametrize('kind', [BackendKind.VERTEX_ANTHROPIC, BackendKind.BEDROCK])
+    async def test_bedrock_and_vertex_are_left_as_sent(self, kind):
+        call = await _call(kind, thinking=_THINKING)
+
+        assert json.loads(call.content)['thinking'] == _THINKING
+        assert _betas(kind, call) == []
+
+    def test_the_settings_default_to_on_for_anthropic_and_foundry(self):
+        defaults = type(settings.ai)()
+
+        assert defaults.thinking_drop_mismatched_blocks is True
+        assert defaults.thinking_drop_block_backends == 'anthropic,azure_anthropic'
+
+
+@pytest.mark.usefixtures('every_kind_listed')
+class TestEveryListedKindAsksToDropTheBlock:
     @pytest.mark.parametrize('kind', list(_LEASES))
     async def test_the_body_says_drop_block_and_keeps_the_rest_of_thinking(self, kind):
         call = await _call(kind, thinking=_THINKING)
@@ -107,6 +139,7 @@ class TestEveryClaudeKindAsksToDropTheBlock:
         assert json.loads(call.content)['thinking']['block_binding'] == {'prefix_mismatch_behavior': 'drop_block'}
 
 
+@pytest.mark.usefixtures('every_kind_listed')
 class TestWhatIsLeftAsSent:
     @pytest.mark.parametrize('kind', list(_LEASES))
     async def test_a_behaviour_the_caller_chose_and_its_betas(self, kind):
@@ -144,5 +177,10 @@ class TestWhatIsLeftAsSent:
         assert json.loads(call.content)['thinking'] == _THINKING
         assert 'anthropic-beta' not in call.headers
 
-    def test_the_setting_is_on_by_default(self):
-        assert type(settings.ai)().thinking_drop_mismatched_blocks is True
+    async def test_a_kind_the_setting_does_not_list(self, monkeypatch):
+        monkeypatch.setattr(settings.ai, 'thinking_drop_block_backends', 'azure_anthropic,nonsense')
+
+        call = await _call(BackendKind.ANTHROPIC, thinking=_THINKING)
+
+        assert json.loads(call.content)['thinking'] == _THINKING
+        assert 'anthropic-beta' not in call.headers
