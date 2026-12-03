@@ -17,7 +17,7 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [0.12.3] - 2026-12-03
 
-Upgrade Fleet to 0.1.11 first, node agents before the gateway, then igni server.
+Upgrade Fleet to 0.1.10 first, node agents before the gateway, then igni server.
 
 ### Fixed
 
@@ -49,7 +49,7 @@ Upgrade Fleet to 0.1.11 first, node agents before the gateway, then igni server.
 
 ### Changed
 
-- **The offline bundle carries Fleet 0.1.11** (was 0.1.9), whose guest image runs igni-core 1.0.16 and ships Node and agent tools: a reply is no
+- **The offline bundle carries Fleet 0.1.10** (was 0.1.9), whose guest image runs igni-core 1.0.15: a reply is no
   longer cut off at 8,192 tokens. The `igni-decisions` image installs igni-core 1.0.16.
 
 ## [0.12.2] - 2026-12-03
