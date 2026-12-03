@@ -61,6 +61,8 @@ class GroupEntriesDB(TenantData):
                 source_ref=entry.source_ref,
                 source_subdir=entry.source_subdir,
                 model=entry.model,
+                is_main=entry.is_main,
+                specialists=entry.specialists,
                 created_by_user_id=by_user_id,
                 created_at=now,
                 updated_at=now,
@@ -86,6 +88,8 @@ class GroupEntriesDB(TenantData):
                 row.enabled = patch.enabled
             if 'model' in patch.model_fields_set:
                 row.model = patch.model
+            if 'specialists' in patch.model_fields_set:
+                row.specialists = patch.specialists
             row.updated_at = datetime.now(timezone.utc)
             await session.flush()
             return row
@@ -121,6 +125,8 @@ class GroupEntriesDB(TenantData):
                 source_ref=entry.source_ref,
                 source_subdir=entry.source_subdir,
                 model=entry.model,
+                is_main=entry.is_main,
+                specialists=entry.specialists,
                 created_by_user_id=by_user_id,
                 created_at=at,
                 updated_at=at,

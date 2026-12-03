@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -44,6 +45,9 @@ MAX_ENTRY_CONTENT_BYTES = 256 * 1024
 #: with a negative lookahead, because pydantic's regex engine has none.
 ENTRY_NAME_PATTERN = r'^[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*$'
 
+#: One agent the main agent may call, by the name it loads under.
+SpecialistName = Annotated[str, Field(min_length=1, max_length=120)]
+
 
 class OrgGroupEntryResponse(BaseModel):
     """A single entry for a group."""
@@ -68,6 +72,10 @@ class OrgGroupEntryResponse(BaseModel):
     # Agents only: which model this one runs against. Null falls back to
     # the group's default, then the deployment's.
     model: str | None = None
+    #: The group's main agent, igni itself: one per group, edited and reset but never deleted.
+    is_main: bool = False
+    #: Main agent only: the agents it may call, by name. Null is all of the group's.
+    agents: list[str] | None = None
     created_by_user_id: str
     created_at: datetime
     updated_at: datetime
@@ -84,6 +92,8 @@ class OrgGroupEntryResponse(BaseModel):
             content_type=entry.content_type,
             enabled=entry.enabled,
             model=entry.model,
+            is_main=bool(entry.is_main),
+            agents=entry.specialists,
             source_url=entry.source_url,
             source_ref=entry.source_ref,
             source_subdir=entry.source_subdir,
@@ -170,12 +180,16 @@ class UpdateEntryRequest(BaseModel):
 
     ``model`` follows the usual partial-update rule — absent leaves it
     alone — with an empty string as the explicit clear, since ``None``
-    already means "not supplied".
+    already means "not supplied". ``agents`` is the main agent's
+    alone: absent leaves it, an explicit null is all of the group's agents.
     """
 
     content: str | None = Field(None, max_length=MAX_ENTRY_CONTENT_BYTES)
     enabled: bool | None = None
     model: str | None = None
+    agents: list[SpecialistName] | None = Field(
+        None, max_length=200, description="Main agent only: the agents it may call; null for all the group's"
+    )
 
     def to_patch(self) -> EntryPatch:
         """The edit this request asks for: only the fields it supplies. An empty `model` is the explicit clear."""
@@ -186,6 +200,8 @@ class UpdateEntryRequest(BaseModel):
             patch.enabled = self.enabled
         if self.model is not None:
             patch.model = self.model or None
+        if 'agents' in self.model_fields_set:
+            patch.specialists = self.agents
         return patch
 
 
@@ -209,6 +225,10 @@ class OrgGroupPackEntry(BaseModel):
     source_url: str | None = None
     source_ref: str | None = None
     source_subdir: str | None = None
+    #: The group's main agent, igni itself: its body replaces igni's own main prompt.
+    is_main: bool = False
+    #: Main agent only: the agents it may call, by name. Null is all of the group's.
+    agents: list[str] | None = None
 
     @classmethod
     def of(cls, entry: OrgGroupEntry) -> OrgGroupPackEntry:
@@ -223,4 +243,6 @@ class OrgGroupPackEntry(BaseModel):
             source_url=entry.source_url,
             source_ref=entry.source_ref,
             source_subdir=entry.source_subdir,
+            is_main=bool(entry.is_main),
+            agents=entry.specialists,
         )

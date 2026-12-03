@@ -109,6 +109,8 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'org_group_entries.source_ref',
         'org_group_entries.source_subdir',
         'org_group_entries.model',
+        'org_group_entries.is_main',
+        'org_group_entries.specialists',
         'inference_nodes.name',
         'inference_nodes.base_url',
         'inference_nodes.models',

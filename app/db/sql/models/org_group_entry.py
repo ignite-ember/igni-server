@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import uuid
 
 from sqlalchemy import Boolean, Column, ForeignKey, func, Index, Text, text, TIMESTAMP, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped
 
 from app.db.sql.models import TenantBase
@@ -22,6 +23,8 @@ class OrgGroupEntry(TenantBase):
             'source_url',
             postgresql_where=text('source_url IS NOT NULL'),
         ),
+        # At most one main agent per group.
+        Index('uq_org_group_entries_main', 'group_id', unique=True, postgresql_where=text('is_main')),
     )
 
     id: Mapped[str] = Column(Text, primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -42,6 +45,10 @@ class OrgGroupEntry(TenantBase):
     # adapter and summarise cases on another. Null falls back to the
     # group's default, then to the deployment's.
     model: Mapped[str | None] = Column(Text, nullable=True)
+    # The group's main agent, igni itself: one per group, never deleted.
+    is_main: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('false'), default=False)
+    # Main agent only: the agents it may call. Null is all of the group's.
+    specialists: Mapped[list[str] | None] = Column(JSONB, nullable=True)
 
     # ``SET NULL`` and nullable: this records who made the row, and the
     # row has to outlive them. With ``NO ACTION`` and ``NOT NULL``,

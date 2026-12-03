@@ -61,6 +61,8 @@ async def test_an_edited_plugin_still_names_its_source(org_id):
         'source_ref': 'v1.2.0',
         'source_subdir': 'plugins/linter',
         'model': None,
+        'is_main': False,
+        'agents': None,
         'created_by_user_id': 'admin-1',
         'created_at': created.created_at,
     }

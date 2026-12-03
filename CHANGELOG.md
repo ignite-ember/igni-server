@@ -47,6 +47,16 @@ Upgrade Fleet to 0.1.10 first, node agents before the gateway, then igni server.
   for more is sent with the connection's number; one naming none goes as sent. Migration 0042 adds the
   nullable column.
 
+- **The main agent is one of a group's agents.** Every group holds igni's main agent as an agent entry
+  named `igni` marked `is_main`, listed first on the group's agents as **igni (main)**: an admin edits its
+  prompt, its default model and the specialists it may call (`agents`, `null` for all of the group's), and
+  **Reset to default** (`POST /v1/portal/groups/{id}/entries/{entry_id}/reset`) puts back what igni ships.
+  It cannot be deleted. The shipped prompt is igni-core's `main_agent.md`, vendored as
+  `default_group_agents/igni.md`; new groups start with it and tenant migration t0040 gives it to every
+  existing group. The signed pack carries it as an agent entry with `is_main: true` and `agents`; an
+  igni-core that reads them uses its body in place of the main prompt (ignite-ember/igni-core#134), and
+  an older one loads it as an agent called `igni`.
+
 ### Changed
 
 - **The offline bundle carries Fleet 0.1.10** (was 0.1.9), whose guest image runs igni-core 1.0.15: a reply is no

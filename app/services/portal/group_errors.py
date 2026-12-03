@@ -102,3 +102,24 @@ class UnsupportedPluginSource(EntryRefused):
 
     def __init__(self) -> None:
         super().__init__('source_url must be an http(s), git, or ssh URL (got a non-URL or unsupported scheme).')
+
+
+class MainAgentStays(GroupConflict):
+    """The group's main agent was asked to be deleted."""
+
+    def __init__(self) -> None:
+        super().__init__('The main agent cannot be deleted. Edit it, or reset it to what igni ships.')
+
+
+class NoShippedDefault(GroupConflict):
+    """Reset to default was asked of an entry that has none: only the main agent does."""
+
+    def __init__(self) -> None:
+        super().__init__('Only the main agent can be reset to what igni ships.')
+
+
+class SpecialistsOnlyOnMain(EntryRefused):
+    """The agents to call were named on an entry that is not the main agent."""
+
+    def __init__(self) -> None:
+        super().__init__('Only the main agent names the agents it may call.')

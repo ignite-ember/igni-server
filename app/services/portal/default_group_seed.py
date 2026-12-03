@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.db.sql.schemas.group import EntryCreate
 from app.services.portal.entry_kinds import ALLOWED_CONTENT_TYPE
+from app.services.portal.main_agent_seed import MAIN_AGENT_FILE
 
 logger = logging.getLogger(__name__)
 
@@ -78,13 +79,14 @@ class SeedDirectory:
     kind: str
     directory: Path
     pattern: str
+    exclude: frozenset[str] = frozenset()
 
     def entries(self) -> list[SeedEntry]:
         """Every matching file, sorted by path. A missing or empty directory is logged, not raised."""
         if not self.directory.is_dir():
             logger.warning('No seed %s at %s', self.kind, self.directory)
             return []
-        found = sorted(self.directory.glob(self.pattern))
+        found = sorted(path for path in self.directory.glob(self.pattern) if path.name not in self.exclude)
         if not found:
             logger.warning('Seed directory %s holds no %s', self.directory, self.pattern)
         return [SeedEntry(self.kind, path.stem, path.read_text(encoding='utf-8')) for path in found]
@@ -95,7 +97,8 @@ class DefaultGroupSeed:
     """Everything a new Default group is seeded with: vendored files, then hooks.
 
     The plain agents only; an extension's ``<agent>.<variant>.md``
-    versions ship with the extension.
+    versions ship with the extension. The main agent is not here: every
+    group holds it, not only Default (`main_agent_seed`).
     """
 
     directories: tuple[SeedDirectory, ...]
@@ -109,7 +112,7 @@ class DefaultGroupSeed:
 
 BUNDLED_SEED = DefaultGroupSeed(
     directories=(
-        SeedDirectory('agents', _HERE / 'default_group_agents', '*.md'),
+        SeedDirectory('agents', _HERE / 'default_group_agents', '*.md', exclude=frozenset({MAIN_AGENT_FILE.name})),
         SeedDirectory('skills', _HERE / 'default_group_skills', '*.md'),
         SeedDirectory('scripts', _HERE / 'default_group_scripts', '*.sh'),
     ),

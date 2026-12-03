@@ -103,3 +103,20 @@ async def delete_entry(
     """Delete an entry. Admin-only."""
     with GroupRefusals():
         await GroupEntriesService().delete_entry(org_id=current_user.org_id, group_id=group_id, entry_id=entry_id)
+
+
+@router.post(
+    '/groups/{group_id}/entries/{entry_id}/reset',
+    response_model=OrgGroupEntryList,
+    status_code=status.HTTP_200_OK,
+)
+async def reset_entry(
+    group_id: str,
+    entry_id: str,
+    current_user: PortalUser = Depends(require_admin),
+) -> OrgGroupEntryList:
+    """Put the group's main agent back to what igni ships: its prompt, no model, every agent. Admin-only."""
+    entries = GroupEntriesService()
+    with GroupRefusals():
+        await entries.reset_entry(org_id=current_user.org_id, group_id=group_id, entry_id=entry_id)
+        return await entries.list_entries(org_id=current_user.org_id, group_id=group_id)

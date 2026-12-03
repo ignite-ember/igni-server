@@ -15,6 +15,7 @@ import pytest
 from app.db.sql.group_extensions import GroupExtensionsDB
 from app.services.portal.default_group import DEFAULT_GROUP_DESCRIPTION, DEFAULT_GROUP_NAME, DefaultGroup
 from app.services.portal.default_group_seed import BUNDLED_SEED
+from app.services.portal.main_agent_seed import MAIN_AGENT_NAME
 from tests.conftest import add_member, auth_header, create_org, create_user, make_token
 
 
@@ -47,6 +48,10 @@ async def _entry_names(client, headers, group_id):
     return {o['entry_name'] for o in resp.json()['entries']}
 
 
+def _id_of(listing, entry_name):
+    return next(o['id'] for o in listing['entries'] if o['entry_name'] == entry_name)
+
+
 async def _another_org(client, db):
     """A second org with one group, for the cross-tenant checks."""
     await create_user(db, user_id='other-1', email='other@test.com')
@@ -57,11 +62,11 @@ async def _another_org(client, db):
 
 
 class TestStartingEmpty:
-    async def test_a_group_with_no_template_holds_nothing(self, client, admin):
+    async def test_a_group_with_no_template_holds_only_the_main_agent(self, client, admin):
         headers, _ = admin
         group = (await client.post('/portal/groups', json={'name': 'Legal'}, headers=headers)).json()
 
-        assert await _entry_names(client, headers, group['id']) == set()
+        assert await _entry_names(client, headers, group['id']) == {MAIN_AGENT_NAME}
 
 
 class TestCopyingAnother:
@@ -77,7 +82,7 @@ class TestCopyingAnother:
             )
         ).json()
 
-        assert await _entry_names(client, headers, copy['id']) == {'reviewer', 'debugger'}
+        assert await _entry_names(client, headers, copy['id']) == {'reviewer', 'debugger', MAIN_AGENT_NAME}
 
     async def test_what_each_entry_says_comes_across_too(self, client, admin):
         """A name-only copy would look right and behave like an empty
@@ -94,7 +99,8 @@ class TestCopyingAnother:
         ).json()
 
         entries = (await client.get(f'/portal/groups/{copy["id"]}/entries', headers=headers)).json()
-        assert 'Body.' in entries['entries'][0]['content']
+        reviewer = next(o for o in entries['entries'] if o['entry_name'] == 'reviewer')
+        assert 'Body.' in reviewer['content']
 
     async def test_editing_the_copy_leaves_the_original(self, client, admin):
         """A copy, not a link."""
@@ -110,11 +116,11 @@ class TestCopyingAnother:
 
         copied = (await client.get(f'/portal/groups/{copy["id"]}/entries', headers=headers)).json()
         await client.delete(
-            f'/portal/groups/{copy["id"]}/entries/{copied["entries"][0]["id"]}',
+            f'/portal/groups/{copy["id"]}/entries/{_id_of(copied, "reviewer")}',
             headers=headers,
         )
 
-        assert await _entry_names(client, headers, source['id']) == {'reviewer'}
+        assert await _entry_names(client, headers, source['id']) == {'reviewer', MAIN_AGENT_NAME}
 
     async def test_editing_the_original_leaves_the_copy(self, client, admin):
         headers, _ = admin
@@ -129,11 +135,11 @@ class TestCopyingAnother:
 
         originals = (await client.get(f'/portal/groups/{source["id"]}/entries', headers=headers)).json()
         await client.delete(
-            f'/portal/groups/{source["id"]}/entries/{originals["entries"][0]["id"]}',
+            f'/portal/groups/{source["id"]}/entries/{_id_of(originals, "reviewer")}',
             headers=headers,
         )
 
-        assert await _entry_names(client, headers, copy['id']) == {'reviewer'}
+        assert await _entry_names(client, headers, copy['id']) == {'reviewer', MAIN_AGENT_NAME}
 
     async def test_a_template_from_another_org_is_refused(self, client, admin, db):
         headers, _ = admin
@@ -178,7 +184,7 @@ class TestTheStandardSet:
 
         assert await _entry_names(client, headers, legal['id']) == {
             entry.entry_name for entry in BUNDLED_SEED.entries()
-        }
+        } | {MAIN_AGENT_NAME}
 
     async def test_and_then_it_can_be_cut_down(self, client, admin):
         headers, _ = admin
@@ -240,13 +246,13 @@ class TestEntriesStayInTheirOrg:
         entries = (await client.get(f'/portal/groups/{theirs["id"]}/entries', headers=their_headers)).json()
 
         resp = await client.delete(
-            f'/portal/groups/{theirs["id"]}/entries/{entries["entries"][0]["id"]}', headers=headers
+            f'/portal/groups/{theirs["id"]}/entries/{_id_of(entries, "secret-agent")}', headers=headers
         )
 
         assert resp.status_code == 404
         # And it is still there.
         after = (await client.get(f'/portal/groups/{theirs["id"]}/entries', headers=their_headers)).json()
-        assert after['total'] == 1
+        assert after['total'] == 2  # and its main agent
 
 
 class TestTheCopyAction:
@@ -270,7 +276,7 @@ class TestTheCopyAction:
         assert copy['description'] == 'The builders'
         assert copy['theme']['accent'] == '#112233'
         assert copy['is_default'] is False
-        assert await _entry_names(client, headers, copy['id']) == {'reviewer'}
+        assert await _entry_names(client, headers, copy['id']) == {'reviewer', MAIN_AGENT_NAME}
         assert await GroupExtensionsDB().enabled_in(org_id, copy['id']) == {'igni.codeindex'}
 
     async def test_nobody_comes_across(self, client, admin, db):
@@ -297,7 +303,7 @@ class TestTheCopyAction:
         assert copy['is_default'] is False
         copied = (await client.get(f'/portal/groups/{copy["id"]}/entries', headers=headers)).json()['entries']
         assert sorted((e['kind'], e['entry_name']) for e in copied) == sorted(
-            (entry.kind, entry.entry_name) for entry in BUNDLED_SEED.entries()
+            [(entry.kind, entry.entry_name) for entry in BUNDLED_SEED.entries()] + [('agents', MAIN_AGENT_NAME)]
         )
 
     async def test_a_copy_of_the_default_group_does_not_say_it_cannot_be_changed(self, client, admin):

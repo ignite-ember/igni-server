@@ -24,6 +24,7 @@ from app.services.cloud.events_owner import EventOwners
 from app.services.notifications.nudge import Nudger
 from app.services.portal.default_group import DefaultGroup
 from app.services.portal.group_access import GroupAccess
+from app.services.portal.main_agent_seed import MainAgentSeed
 from app.services.portal.served_models import ServedModels
 
 
@@ -41,13 +42,16 @@ class GroupsService:
         default_group: DefaultGroup | None = None,
         owners: EventOwners | None = None,
         nudger: Nudger | None = None,
+        main_seed: MainAgentSeed | None = None,
     ) -> None:
         self._groups = groups or GroupsDB()
         self._members = members or GroupMembersDB()
+        self._entries = entries or GroupEntriesDB()
+        self._main_seed = main_seed or MainAgentSeed()
         self._access = access or GroupAccess(groups=self._groups)
         self._served = served or ServedModels()
         self._default_group = default_group or DefaultGroup(
-            groups=self._groups, members=self._members, entries=entries or GroupEntriesDB()
+            groups=self._groups, members=self._members, entries=self._entries
         )
         self._owners = owners or EventOwners()
         self._nudger = nudger or Nudger()
@@ -141,11 +145,14 @@ class GroupsService:
     async def _make(
         self, *, org_id: str, settings: GroupSettings, from_group_id: str | None, by_user_id: str
     ) -> OrgGroupResponse:
-        """The one place a group is made: a copy of *from_group_id* when given, empty otherwise."""
+        """The one place a group is made: a copy of *from_group_id* when given, else empty but for the main agent."""
         if from_group_id:
             group = await self._groups.copy_group(
                 org_id, from_group_id=from_group_id, settings=settings, by_user_id=by_user_id
             )
         else:
             group = await self._groups.create_group(org_id, settings=settings, by_user_id=by_user_id)
+            await self._entries.create_entry(
+                org_id, group_id=str(group.id), entry=self._main_seed.entry_create(), by_user_id=by_user_id
+            )
         return OrgGroupResponse.of(group)

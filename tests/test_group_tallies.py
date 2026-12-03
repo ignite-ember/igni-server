@@ -183,7 +183,8 @@ class TestTheListingOverHttp:
         assert resp.status_code == 200, resp.text
         body = resp.json()
         assert (body['total'], body['offset'], body['limit']) == (3, 1, 1)
-        assert [(g['name'], g['member_count'], g['entry_count']) for g in body['groups']] == [('Legal', 1, 0)]
+        # Legal holds its main agent.
+        assert [(g['name'], g['member_count'], g['entry_count']) for g in body['groups']] == [('Legal', 1, 1)]
 
 
 def _stored(group_id: str, name: str, *, is_default: bool = False) -> OrgGroup:

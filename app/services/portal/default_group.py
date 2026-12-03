@@ -17,7 +17,8 @@ migration that freezes it; a refresh without one fails
 Other groups are the org's and no migration touches them.
 
 Seeding is lazy — the first time anything looks up somebody's group —
-so it covers existing orgs and new ones alike.
+so it covers existing orgs and new ones alike. Like every group, it also
+holds the main agent (`main_agent_seed`).
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from app.db.sql.schemas.group import GroupSettings, GroupSummary
 from app.db.sql.team import TeamDB
 from app.services.portal.default_group_seed import BUNDLED_SEED, DefaultGroupSeed
 from app.services.portal.group_refusals import GroupRefusals
+from app.services.portal.main_agent_seed import MainAgentSeed
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +63,7 @@ class DefaultGroup:
         orgs: OrganizationDB | None = None,
         team: TeamDB | None = None,
         seed: DefaultGroupSeed = BUNDLED_SEED,
+        main_seed: MainAgentSeed | None = None,
     ) -> None:
         self._groups = groups or GroupsDB()
         self._members = members or GroupMembersDB()
@@ -69,6 +72,7 @@ class DefaultGroup:
         self._orgs = orgs or OrganizationDB()
         self._team = team or TeamDB()
         self._seed = seed
+        self._main_seed = main_seed or MainAgentSeed()
 
     async def ensure_for_user(self, user_id: str, org_id: str | None = None) -> GroupSummary | None:
         """Return the user's group summary, joining the default if none.
@@ -148,14 +152,15 @@ class DefaultGroup:
             )
 
         seeded = 0
-        for entry in self._seed.entries():
+        creates = [self._main_seed.entry_create, *(entry.to_entry_create for entry in self._seed.entries())]
+        for create in creates:
             try:
                 await self._entries.create_entry(
-                    org_id, group_id=str(group.id), entry=entry.to_entry_create(), by_user_id=created_by_user_id
+                    org_id, group_id=str(group.id), entry=create(), by_user_id=created_by_user_id
                 )
                 seeded += 1
             except Exception as exc:  # noqa: BLE001 — one bad file is not worth the group
-                logger.warning('Could not seed %s %r into org %s: %s', entry.kind, entry.entry_name, org_id, exc)
+                logger.warning('Could not seed an entry into org %s: %s', org_id, exc)
 
         logger.info('Seeded the default group of org %s with %d entries', org_id, seeded)
         return group

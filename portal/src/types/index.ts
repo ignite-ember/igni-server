@@ -850,6 +850,10 @@ export interface OrgGroupEntry {
    * the group's default, then the deployment's.
    */
   model: string | null
+  /** The group's main agent, igni itself: edited and reset, never deleted. */
+  is_main?: boolean
+  /** Main agent only: the agents it may call, by name. Null is all of the group's. */
+  agents?: string[] | null
 }
 
 /**
