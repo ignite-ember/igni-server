@@ -1,0 +1,32 @@
+# Laya, igni's decision model, beside the single-instance server. An
+# overlay, for the reason docker-compose.tls.yml gives: its required
+# variables refuse only the person who asked for it.
+#
+#   docker compose -f docker-compose.prod.yml -f docker-compose.decisions.yml \
+#     --profile bundled up -d
+#
+# Cloud igni asks it through igni server's /v1/decisions. In the env file:
+#
+#   DECISIONS_URL=http://decisions:8730
+#   DECISIONS_SECRET=<any long random string>
+#
+# The model (~1.6 GB) downloads into `laya_models` on first use, or is
+# pre-seeded there with IGNI_AIR_GAPPED=1 (docs/decisions.md).
+
+services:
+  decisions:
+    container_name: ${IGNI_STACK:-igni}__decisions
+    image: ${IGNI_DECISIONS_IMAGE:?set IGNI_DECISIONS_IMAGE to the pushed decisions image and an explicit tag, e.g. ghcr.io/ignite-ember/igni-decisions:0.12.2}
+    env_file:
+      - ${IGNI_ENV_FILE:?set IGNI_ENV_FILE to the production env file, e.g. .env.prod}
+    # The service reads its secret as IGNI_DECISIONS_SECRET; the env file
+    # names it as igni server does.
+    entrypoint: ["sh", "-c", "IGNI_DECISIONS_SECRET=\"$$DECISIONS_SECRET\" exec python -m igni_core.decisions_server --host 0.0.0.0 --port 8730"]
+    volumes:
+      - laya_models:/models
+    restart: always
+    networks:
+      - igni_network
+
+volumes:
+  laya_models:

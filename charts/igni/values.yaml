@@ -171,6 +171,9 @@ secrets:
   # every route answers 503 rather than accepting unauthenticated
   # provisioning.
   scimToken: ""
+  # The secret igni server sends the decisions service. Required with
+  # decisions.enabled; any long random string.
+  decisionsSecret: ""
 
 # ── Application settings ─────────────────────────────────────────────
 
@@ -289,6 +292,47 @@ ai:
   # `api.terminationGracePeriodSeconds` below has to be at least as
   # large — a chart test enforces it.
   upstreamTimeout: 300
+
+# Laya, igni's decision model, beside the server. Cloud igni asks it
+# through `/v1/decisions` with the credential it already holds, so a VM
+# needs no setting of its own. Off: the endpoint answers 503 with
+# Retry-After and Bypass's last check is its rules alone. docs/decisions.md.
+decisions:
+  # Run the service in this release (a Deployment, a Service and a model
+  # cache volume). Needs secrets.decisionsSecret, or DECISIONS_SECRET in
+  # secrets.existingSecret.
+  enabled: false
+  # A decisions service run elsewhere, when `enabled` is false. Empty: none.
+  url: ""
+  # How long a relayed decision may take; a first one loads the model.
+  timeoutSeconds: 300
+  image:
+    # e.g. registry.example.com/igni/igni-decisions, or ghcr.io/ignite-ember/igni-decisions
+    repository: ""
+    # Defaults to .Chart.AppVersion; `latest` is refused.
+    tag: ""
+    pullPolicy: IfNotPresent
+  # One replica serves a deployment: it orders approvals ahead of
+  # extensions' calls, across every caller.
+  replicaCount: 1
+  # Where the model (~1.6 GB) lives (HF_HOME). It downloads from Hugging
+  # Face on first use; an air-gapped cluster pre-seeds this volume and
+  # sets `airGapped`, and the service then never reaches the internet.
+  modelCache:
+    existingClaim: ""
+    size: 5Gi
+    storageClass: ""
+  airGapped: false
+  resources:
+    requests:
+      cpu: "1"
+      memory: 3Gi
+    limits:
+      memory: 6Gi
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podAnnotations: {}
 
 # Retention windows, in days. 0 means keep forever — which is a lawful
 # choice only if you can defend it, since GDPR Art. 5(1)(e) asks for a

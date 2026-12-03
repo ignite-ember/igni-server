@@ -15,6 +15,15 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **Laya beside the server, for cloud workspaces.** `/v1/decisions/{predict,decide,health}` relays a
+  producer's call (person, app or space credential) to a decisions service run beside igni server,
+  set with `DECISIONS_URL` and `DECISIONS_SECRET`; with none it answers 503 with `Retry-After`. A VM
+  needs no setting of its own. The new `igni-decisions` image (`containers/decisions/`), the chart's
+  optional `decisions` Deployment with a model-cache volume, and `docker-compose.decisions.yml` run
+  it. The model (~1.6 GB) downloads on first use or is pre-seeded; the offline bundle carries neither.
+
 ## [0.12.1] - 2026-12-03
 
 0.12.0 was never released: its release run stopped at the offline bundle, which refused Fleet 0.1.8, and

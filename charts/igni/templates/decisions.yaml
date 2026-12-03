@@ -1,0 +1,156 @@
+{{- if .Values.decisions.enabled }}
+{{- include "igni.validate" . -}}
+{{/*
+Laya, igni's decision model, beside the API: cloud igni asks it through
+the API's `/v1/decisions`, which sends DECISIONS_SECRET. Only the API
+reaches it. The model downloads into the cache volume on first use, or is
+pre-seeded there (docs/decisions.md). Its probes are TCP: every HTTP route
+of the service asks for the secret.
+*/}}
+{{- $fullname := include "igni.fullname" . }}
+{{- if not .Values.decisions.modelCache.existingClaim }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $fullname }}-decisions-models
+  labels:
+    {{- include "igni.labels" . | nindent 4 }}
+    app.kubernetes.io/component: decisions
+  {{- with .Values.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- with .Values.decisions.modelCache.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.decisions.modelCache.size }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}-decisions
+  labels:
+    {{- include "igni.labels" . | nindent 4 }}
+    app.kubernetes.io/component: decisions
+  {{- with .Values.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  replicas: {{ .Values.decisions.replicaCount }}
+  {{- /* One writer of the model cache at a time. */}}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "igni.selectorLabels" (dict "root" . "component" "decisions") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "igni.labels" . | nindent 8 }}
+        app.kubernetes.io/component: decisions
+      annotations:
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- with .Values.decisions.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      enableServiceLinks: false
+      serviceAccountName: {{ include "igni.serviceAccountName" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      containers:
+        - name: decisions
+          image: {{ include "igni.decisionsImage" . }}
+          imagePullPolicy: {{ .Values.decisions.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8730
+              protocol: TCP
+          env:
+            - name: IGNI_DECISIONS_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "igni.secretName" . }}
+                  key: DECISIONS_SECRET
+            - name: HF_HOME
+              value: /models
+            {{- if .Values.decisions.airGapped }}
+            - name: IGNI_AIR_GAPPED
+              value: "1"
+            {{- end }}
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            {{- toYaml .Values.decisions.resources | nindent 12 }}
+          volumeMounts:
+            - name: models
+              mountPath: /models
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: {{ .Values.decisions.modelCache.existingClaim | default (printf "%s-decisions-models" $fullname) }}
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+      {{- with .Values.decisions.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.decisions.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.decisions.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-decisions
+  labels:
+    {{- include "igni.labels" . | nindent 4 }}
+    app.kubernetes.io/component: decisions
+  {{- with .Values.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8730
+      targetPort: http
+      protocol: TCP
+  selector:
+    {{- include "igni.selectorLabels" (dict "root" . "component" "decisions") | nindent 4 }}
+{{- end }}
