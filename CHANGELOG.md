@@ -15,6 +15,8 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-03
+
 ### Added
 
 - **Layer builds are reported, and a refused one is approved in the portal.**
@@ -124,6 +126,12 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   neither does. The field bounds stay (at least 1 tool call and 1 second; 0
   tokens is no limit). **Interface change:** `RunQuotaResponse.caps` is now
   `defaults`. Space and VM caps stay ceilings.
+
+- **The bundle carries Fleet 0.1.8.** `containers/release/artefacts.tsv`
+  pins `igni-fleet` 0.1.8 in place of 0.1.7. Fleet 0.1.8 takes the profile's
+  `privileged_paths` and `pause_max_s`, reports each layer build and a paused
+  VM's `state`; a 0.1.7 node agent refuses the new profile fields, so the
+  node agents are upgraded first.
 
 ## [0.11.0] - 2026-12-02
 
@@ -946,7 +954,8 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/ignite-ember/igni-server/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/ignite-ember/igni-server/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/ignite-ember/igni-server/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/ignite-ember/igni-server/compare/v0.8.1...v0.9.0
