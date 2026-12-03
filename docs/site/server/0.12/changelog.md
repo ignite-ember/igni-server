@@ -16,7 +16,7 @@ As of 2026-12-03:
 
 | | Published |
 |---|---|
-| igni server | the git tags **v0.12.1** (and **v0.12.0**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
+| igni server | the git tags **v0.12.1** (and **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
 **This documentation describes 0.12.1** — the current release, which is the version the rest of the server pages are written against.
 
@@ -131,4 +131,4 @@ igni server keeps its release notes in `CHANGELOG.md` in the `ignite-ember/igni-
 
 ## igni server 0.12.1: the bundle takes Fleet 0.1.8
 
-0.12.0 was tagged but never released: its offline bundle step refused Fleet 0.1.8, which now ships its public key as `cosign.pub` beside its signature. 0.12.1 is 0.12.0 with the bundle accepting that file when it is exactly the release key, and leaving it out of the bundle. Install 0.12.1; everything 0.12.0 describes above applies to it.
+0.12.0 was never released: its release run stopped at the offline bundle, which refused Fleet 0.1.8,, because Fleet now ships its public key as `cosign.pub` beside its signature; its tag was withdrawn. 0.12.1 is 0.12.0 with the bundle accepting that file when it is exactly the release key, and leaving it out of the bundle. Install 0.12.1; everything 0.12.0 describes above applies to it.

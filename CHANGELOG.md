@@ -17,8 +17,8 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [0.12.1] - 2026-12-03
 
-0.12.0 was tagged but never released: its offline bundle step refused Fleet 0.1.8. 0.12.1 is 0.12.0 with
-that fixed, and is the release to install.
+0.12.0 was never released: its release run stopped at the offline bundle, which refused Fleet 0.1.8, and
+its tag was withdrawn. 0.12.1 is 0.12.0 with that fixed, and is the release to install.
 
 ### Fixed
 
@@ -967,8 +967,9 @@ version that has ever shipped is 0.7.0.
   runs on the public repository.
 
 [Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.12.1...HEAD
-[0.12.1]: https://github.com/ignite-ember/igni-server/compare/v0.12.0...v0.12.1
-[0.12.0]: https://github.com/ignite-ember/igni-server/compare/v0.11.0...v0.12.0
+[0.12.1]: https://github.com/ignite-ember/igni-server/compare/v0.11.0...v0.12.1
+# 0.12.0 was never released and its tag was withdrawn: its entry names the commit that carried it.
+[0.12.0]: https://github.com/ignite-ember/igni-server/tree/e867a61
 [0.11.0]: https://github.com/ignite-ember/igni-server/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/ignite-ember/igni-server/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/ignite-ember/igni-server/compare/v0.8.1...v0.9.0
