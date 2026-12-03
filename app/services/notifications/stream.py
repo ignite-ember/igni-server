@@ -21,6 +21,7 @@ from __future__ import annotations
 import asyncio
 import time
 
+from app.db.sql.schemas.stream_wake import StreamWake
 from app.services.notifications import listeners
 from app.services.notifications.listeners import Listeners
 
@@ -33,6 +34,10 @@ KEEPALIVE_FRAME = ': keepalive\n\n'
 EVENT_WAITING = 'waiting'
 #: This connection has been open long enough. Come back.
 EVENT_RECONNECT = 'reconnect'
+#: Your group or its mode changed; fetch your group pack again.
+EVENT_POLICY = 'policy'
+#: A policy frame: no id, so the client's place in the list stays where it was.
+POLICY_FRAME = f'event: {EVENT_POLICY}\ndata: 1\n\n'
 
 
 class NotificationStream:
@@ -103,7 +108,7 @@ class NotificationChannel:
         self._cursor = cursor
         self._keepalive_seconds = keepalive_seconds
         self._max_seconds = max_seconds
-        self._queue: asyncio.Queue[str] | None = None
+        self._queue: asyncio.Queue[StreamWake] | None = None
         self._started = 0.0
 
     def __enter__(self) -> NotificationChannel:
@@ -143,10 +148,12 @@ class NotificationChannel:
         if self._queue is None:
             raise RuntimeError('listen to a channel before reading from it')
         try:
-            cursor = await asyncio.wait_for(self._queue.get(), timeout=self._keepalive_seconds)
+            wake = await asyncio.wait_for(self._queue.get(), timeout=self._keepalive_seconds)
         except asyncio.TimeoutError:
             return KEEPALIVE_FRAME
-        return self._frame(cursor, EVENT_WAITING)
+        if wake.event == EVENT_POLICY:
+            return POLICY_FRAME
+        return self._frame(wake.cursor, EVENT_WAITING)
 
     def _frame(self, cursor: str, event: str) -> str:
         return f'event: {event}\nid: {cursor}\ndata: 1\n\n'

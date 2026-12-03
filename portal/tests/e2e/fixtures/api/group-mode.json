@@ -5,7 +5,7 @@
   },
   "GET /v1/portal/groups/d3713926-fc5f-451e-ad0b-3d926bd16d96": {
     "status": 200,
-    "body": "{\n \"id\": \"d3713926-fc5f-451e-ad0b-3d926bd16d96\",\n \"org_id\": \"demo-org-001\",\n \"name\": \"contractors\",\n \"description\": \"Contractors and agency staff. Narrower tool access, smaller default model.\",\n \"default_model\": \"igni-1.0-27b\",\n \"theme\": null,\n \"is_default\": false,\n \"mode\": \"cloud\",\n \"created_by_user_id\": \"demo-user-001\",\n \"created_at\": \"2026-07-27T13:41:42.040373Z\",\n \"updated_at\": \"2026-08-30T10:13:04.312949Z\",\n \"member_count\": 1,\n \"entry_count\": 2\n}"
+    "body": "{\n \"id\": \"d3713926-fc5f-451e-ad0b-3d926bd16d96\",\n \"org_id\": \"demo-org-001\",\n \"name\": \"contractors\",\n \"description\": \"Contractors and agency staff. Narrower tool access, smaller default model.\",\n \"default_model\": \"igni-1.0-27b\",\n \"theme\": null,\n \"is_default\": false,\n \"mode\": \"cloud\",\n \"created_by_user_id\": \"demo-user-001\",\n \"created_at\": \"2026-07-27T13:41:42.040373Z\",\n \"updated_at\": \"2026-08-30T10:13:04.312949Z\",\n \"member_count\": 1,\n \"entry_count\": 2,\n \"cloud_member_count\": 1\n}"
   },
   "GET /v1/portal/groups/d3713926-fc5f-451e-ad0b-3d926bd16d96/entries": {
     "status": 200,

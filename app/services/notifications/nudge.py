@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 
+from app.db.sql.policy_signals import PolicySignals
 from app.services.notifications.listeners import Listeners
 
 logger = logging.getLogger(__name__)
@@ -18,11 +19,12 @@ logger = logging.getLogger(__name__)
 class Nudger:
     """Wakes whoever is listening, so the news arrives now."""
 
-    def __init__(self, *, notifier: Listeners | None = None) -> None:
+    def __init__(self, *, notifier: Listeners | None = None, signals: PolicySignals | None = None) -> None:
         # Resolved once, here, rather than read out of the module from
         # inside a loop. A test hands in a recording fake instead of
         # patching a global.
         self._notifier = notifier or Listeners()
+        self._signals = signals or PolicySignals()
 
     async def wake(self, user_ids: set[str], *, cursor: str = '') -> None:
         """Nudge each of these accounts. Lossy on purpose.
@@ -40,3 +42,12 @@ class Nudger:
                 self._notifier.notify(user_id, cursor)
             except Exception as exc:  # noqa: BLE001 — a nudge, not the news
                 logger.debug('could not wake %s: %s', user_id, exc)
+
+    async def policy_changed(self, user_ids: set[str]) -> None:
+        """Wake these accounts on every server process: their group or its mode changed. Lossy on purpose."""
+        if not user_ids:
+            return
+        try:
+            await self._signals.notify(user_ids)
+        except Exception:  # noqa: BLE001 — the change is stored; the next discovery or sync finds it
+            logger.warning('could not wake %d people about their group policy', len(user_ids), exc_info=True)

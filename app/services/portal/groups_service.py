@@ -18,7 +18,10 @@ from app.api.base_v1.schema.portal.groups import (
 from app.db.sql.group_entries import GroupEntriesDB
 from app.db.sql.group_members import GroupMembersDB
 from app.db.sql.groups import GroupsDB
+from app.db.sql.models.person_event_owner import CLOUD_OWNER
 from app.db.sql.schemas.group import GroupSettings
+from app.services.cloud.events_owner import EventOwners
+from app.services.notifications.nudge import Nudger
 from app.services.portal.default_group import DefaultGroup
 from app.services.portal.group_access import GroupAccess
 from app.services.portal.served_models import ServedModels
@@ -36,13 +39,18 @@ class GroupsService:
         access: GroupAccess | None = None,
         served: ServedModels | None = None,
         default_group: DefaultGroup | None = None,
+        owners: EventOwners | None = None,
+        nudger: Nudger | None = None,
     ) -> None:
         self._groups = groups or GroupsDB()
+        self._members = members or GroupMembersDB()
         self._access = access or GroupAccess(groups=self._groups)
         self._served = served or ServedModels()
         self._default_group = default_group or DefaultGroup(
-            groups=self._groups, members=members or GroupMembersDB(), entries=entries or GroupEntriesDB()
+            groups=self._groups, members=self._members, entries=entries or GroupEntriesDB()
         )
+        self._owners = owners or EventOwners()
+        self._nudger = nudger or Nudger()
 
     async def list_groups(
         self, *, org_id: str, by_user_id: str, offset: int = 0, limit: int | None = None
@@ -87,12 +95,15 @@ class GroupsService:
         )
 
     async def get_group(self, *, org_id: str, group_id: str, by_user_id: str) -> OrgGroupDetail:
-        """One group with its counts; the Default group's people are placed before they are counted."""
+        """One group with its counts and how many of its people use igni in the cloud; Default's are placed first."""
         group = await self._access.in_org(org_id=org_id, group_id=group_id)
         if group.is_default:
             await self._default_group.place_everyone(org_id, by_user_id=by_user_id)
         tallies = await self._groups.tallies(org_id, group_ids=[group.id])
-        return OrgGroupDetail.of(group, tallies[group.id])
+        people = [member.user_id for member in await self._members.list_members(org_id, group.id)]
+        owners = await self._owners.of_people(org_id, people)
+        on_cloud = sum(1 for owner in owners.values() if owner == CLOUD_OWNER)
+        return OrgGroupDetail.of(group, tallies[group.id]).model_copy(update={'cloud_member_count': on_cloud})
 
     async def update_group(self, *, org_id: str, group_id: str, body: UpdateGroupRequest) -> GroupUpdated:
         """Change what *body* supplies, and nothing else; say where igni ran for the group before.
@@ -100,7 +111,8 @@ class GroupsService:
         The Default group is read-only except for its mode: where igni
         runs is the organisation's call about its people, like the VM
         profile it can also give that group, and not part of what igni
-        ships. An edit carrying anything else is refused as before.
+        ships. An edit carrying anything else is refused as before. A
+        change of mode wakes the group's people.
         """
         patch = body.to_patch()
         if patch.only_mode:
@@ -113,13 +125,18 @@ class GroupsService:
         await self._served.refuse_unroutable_pin(body.default_model, org_id=org_id)
 
         group = await self._groups.update_group(org_id, group_id=group_id, patch=patch)
+        if group.mode != mode_was:
+            await self._nudger.policy_changed(
+                {member.user_id for member in await self._members.list_members(org_id, group_id)}
+            )
         return GroupUpdated(group=OrgGroupResponse.of(group), mode_was=mode_was)
 
     async def delete_group(self, *, org_id: str, group_id: str, by_user_id: str) -> None:
-        """Delete a group. Its people go back to the Default group, which must exist before the transaction."""
+        """Delete a group. Its people go back to the Default group, which must exist first, and are woken."""
         await self._access.writable(org_id=org_id, group_id=group_id)
         await self._default_group.ensure_for_org(org_id, created_by_user_id=by_user_id)
-        await self._groups.delete_group(org_id, group_id=group_id)
+        moved = await self._groups.delete_group(org_id, group_id=group_id)
+        await self._nudger.policy_changed(set(moved))
 
     async def _make(
         self, *, org_id: str, settings: GroupSettings, from_group_id: str | None, by_user_id: str

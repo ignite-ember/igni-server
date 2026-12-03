@@ -8666,6 +8666,18 @@
       "OrgGroupDetail": {
         "description": "Group with member and entry counts.",
         "properties": {
+          "cloud_member_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many of its people use igni in the cloud now; null where not counted",
+            "title": "Cloud Member Count"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",

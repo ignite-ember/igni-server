@@ -118,7 +118,7 @@ test.describe('groups', () => {
 })
 
 test.describe('where igni runs for a group', () => {
-  test('a changed mode survives a reload, and the warning guards the move to computers only', async ({ page }) => {
+  test('a changed mode survives a reload, and each change is confirmed first', async ({ page }) => {
     // A group of its own, so the seeded ones are left as they were.
     const created = await page.request.post('/v1/portal/groups', { data: { name: unique('mode') } })
     expect(created.ok(), await created.text()).toBe(true)
@@ -129,9 +129,10 @@ test.describe('where igni runs for a group', () => {
 
       // New groups keep today's behaviour.
       await expect(card.getByRole('radio', { name: 'This computer and the cloud' })).toBeChecked()
+      await card.getByRole('radio', { name: 'Cloud only' }).click()
       await clickAndAwait(
         page,
-        card.getByRole('radio', { name: 'Cloud only' }),
+        page.getByRole('alertdialog').getByRole('button', { name: 'Move to the cloud' }),
         'PATCH',
         /\/v1\/portal\/groups\/[^/]+$/,
       )

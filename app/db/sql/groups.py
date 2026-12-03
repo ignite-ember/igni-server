@@ -103,8 +103,8 @@ class GroupsDB(GroupAggregate):
             await tx.flush()
             return row
 
-    async def delete_group(self, org_id: str, *, group_id: str) -> None:
-        """Delete a group; its people go back to the Default group in the same transaction.
+    async def delete_group(self, org_id: str, *, group_id: str) -> list[str]:
+        """Delete a group; its people go back to the Default group in the same transaction, and are returned.
 
         The membership rows cascade with the group, so without the move
         everybody in it would be in no group at all until something
@@ -116,8 +116,9 @@ class GroupsDB(GroupAggregate):
             row = await tx.group(group_id=group_id)
             if row is None:
                 raise GroupNotFound()
-            await tx.return_everyone_in(group_id=group_id)
+            moved = await tx.return_everyone_in(group_id=group_id)
             await tx.remove(row)
+            return moved
 
     async def copy_group(
         self, org_id: str, *, from_group_id: str, settings: GroupSettings, by_user_id: str | None

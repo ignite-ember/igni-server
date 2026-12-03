@@ -19,6 +19,8 @@ import { rankOf, type Rank } from '../people/ranks'
 import { invalidateMembership } from './membership'
 import { useGroupPeople } from './useGroupPeople'
 import { useMoveMember, type Move } from './useMoveMember'
+import { modeShift } from './modeShift'
+import { MoveConsequence } from './MoveConsequence'
 
 function nameOf(member: Pick<OrgGroupMember, 'full_name' | 'email' | 'user_id'>): string {
   return member.full_name ?? member.email ?? member.user_id
@@ -39,7 +41,7 @@ export function MembersTab({ group, isAdmin }: { group: OrgGroupDetail; isAdmin:
     isAdmin,
   })
   const move = useMoveMember()
-  const [confirmMove, setConfirmMove] = useState<Move | null>(null)
+  const [confirmMove, setConfirmMove] = useState<(Move & { toMode: OrgGroupDetail['mode'] }) | null>(null)
   const [confirmRemove, setConfirmRemove] = useState<OrgGroupMember | null>(null)
 
   const removeMutation = useMutation({
@@ -52,6 +54,7 @@ export function MembersTab({ group, isAdmin }: { group: OrgGroupDetail; isAdmin:
 
   const members = membersQuery.data?.members ?? []
   const otherGroups = (groupsQuery.data?.groups ?? []).filter((g) => g.id !== group.id)
+  const defaultMode = (groupsQuery.data?.groups ?? []).find((g) => g.is_default)?.mode
   const teamById = new Map((teamQuery.data?.members ?? []).map((m) => [m.user_id, m]))
   const rankFor = (member: OrgGroupMember): Rank => {
     const person = teamById.get(member.user_id)
@@ -72,7 +75,7 @@ export function MembersTab({ group, isAdmin }: { group: OrgGroupDetail; isAdmin:
           hint={
             group.is_default
               ? 'Anyone not placed in another group is in Default.'
-              : 'Move people here from other groups. They get this group’s tools and agents on their next sync.'
+              : 'Move people here from other groups. They get this group’s tools and agents right away.'
           }
         />
       ) : (
@@ -96,7 +99,8 @@ export function MembersTab({ group, isAdmin }: { group: OrgGroupDetail; isAdmin:
                           label={`Move ${name} to another group`}
                           items={otherGroups.map((g) => ({
                             label: g.name,
-                            onSelect: () => setConfirmMove({ userId: member.user_id, name, toGroupId: g.id, toGroupName: g.name }),
+                            onSelect: () =>
+                              setConfirmMove({ userId: member.user_id, name, toGroupId: g.id, toGroupName: g.name, toMode: g.mode }),
                           }))}
                           trigger={(props) => (
                             <Button {...props} variant="icon" size="sm" label={`Move ${name} to another group`} icon={<Icon name="stack" />} />
@@ -122,14 +126,19 @@ export function MembersTab({ group, isAdmin }: { group: OrgGroupDetail; isAdmin:
       )}
 
       <p className="help-line">
-        Everyone here gets this group’s tools and agents on their next sync. Each person is in exactly one group, so
+        Everyone here gets this group’s tools and agents right away. Each person is in exactly one group, so
         moving someone here takes them out of theirs.
       </p>
 
       {confirmMove && (
         <ConfirmDialog
           title={`Move ${confirmMove.name} to ${confirmMove.toGroupName}?`}
-          consequence={`${confirmMove.name} leaves ${group.name} and gets ${confirmMove.toGroupName}’s tools and agents instead, on their next sync.`}
+          consequence={
+            <MoveConsequence
+              text={`${confirmMove.name} leaves ${group.name} and gets ${confirmMove.toGroupName}’s tools and agents instead, right away.`}
+              shift={modeShift(confirmMove.name, group.mode, confirmMove.toMode)}
+            />
+          }
           confirmLabel="Move"
           onCancel={() => setConfirmMove(null)}
           onConfirm={() => {
@@ -142,7 +151,12 @@ export function MembersTab({ group, isAdmin }: { group: OrgGroupDetail; isAdmin:
       {confirmRemove && (
         <ConfirmDialog
           title={`Remove ${nameOf(confirmRemove)} from ${group.name}?`}
-          consequence={`They go back to the Default group and get what igni ships instead of ${group.name}’s tools and agents, on their next sync.`}
+          consequence={
+            <MoveConsequence
+              text={`They go back to the Default group and get what igni ships instead of ${group.name}’s tools and agents, right away.`}
+              shift={defaultMode === undefined ? '' : modeShift(nameOf(confirmRemove), group.mode, defaultMode)}
+            />
+          }
           confirmLabel="Remove"
           danger
           busy={removeMutation.isPending}

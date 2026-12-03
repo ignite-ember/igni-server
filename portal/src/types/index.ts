@@ -797,6 +797,8 @@ export type GroupMode = 'local' | 'cloud' | 'local_and_cloud'
 export interface OrgGroupDetail extends OrgGroup {
   member_count: number
   entry_count: number
+  /** How many of its people use igni in the cloud now; only the single-group read counts it. */
+  cloud_member_count?: number | null
 }
 
 export interface OrgGroupList {

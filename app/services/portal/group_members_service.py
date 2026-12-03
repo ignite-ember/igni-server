@@ -13,6 +13,7 @@ from app.db.sql.group_members import GroupMembersDB
 from app.db.sql.group_summaries import GroupSummariesDB
 from app.db.sql.team import TeamDB
 from app.db.sql.user import UserDB
+from app.services.notifications.nudge import Nudger
 from app.services.portal.default_group import DefaultGroup
 from app.services.portal.group_access import GroupAccess
 from app.services.portal.group_errors import NotAnOrgMember
@@ -30,8 +31,10 @@ class GroupMembersService:
         summaries: GroupSummariesDB | None = None,
         access: GroupAccess | None = None,
         default_group: DefaultGroup | None = None,
+        nudger: Nudger | None = None,
     ) -> None:
         self._members = members or GroupMembersDB()
+        self._nudger = nudger or Nudger()
         self._team = team or TeamDB()
         self._users = users or UserDB()
         self._summaries = summaries or GroupSummariesDB()
@@ -68,14 +71,18 @@ class GroupMembersService:
         not a move, and nothing to conflict with: a new hire whose first
         sync already put them in Default is moved from there like
         anybody else. Placing somebody where they already are changes
-        nothing. Admin-only, enforced at the endpoint.
+        nothing. A person who moved is woken to fetch their pack again.
+        Admin-only, enforced at the endpoint.
         """
         await self._access.in_org(org_id=org_id, group_id=group_id)
         membership = await self._team.get_active_member(org_id, user_id)
         if not membership:
             raise NotAnOrgMember()
 
+        before = await self._members.group_of(org_id, user_id)
         member = await self._members.place(org_id, group_id=group_id, user_id=user_id, added_by_user_id=by_user_id)
+        if before is None or before.id != group_id:
+            await self._nudger.policy_changed({user_id})
         return OrgGroupMemberResponse.of(member, email=membership.invited_email or None, full_name=None)
 
     async def remove_member(self, *, org_id: str, group_id: str, user_id: str, by_user_id: str) -> None:
@@ -83,6 +90,7 @@ class GroupMembersService:
         await self._access.in_org(org_id=org_id, group_id=group_id)
         await self._default_group.ensure_for_org(org_id, created_by_user_id=by_user_id)
         await self._members.return_to_default(org_id, group_id=group_id, user_id=user_id, by_user_id=by_user_id)
+        await self._nudger.policy_changed({user_id})
 
     async def memberships(self, *, org_id: str, by_user_id: str) -> OrgGroupMembershipList:
         """Every active person of the organisation and the one group they are in.

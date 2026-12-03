@@ -1,7 +1,8 @@
 /**
  * Where igni runs for a group (design §6.1), end to end against a mocked API:
  *  - the section shows the group's mode as three radio cards;
- *  - a change that disconnects nobody is PATCHed as `{mode}` and read back;
+ *  - every change asks first, saying what it does to the group's people;
+ *    confirming PATCHes it as `{mode}` and it is read back;
  *  - moving to "This computer only" warns first; Cancel sends nothing,
  *    confirming sends the change;
  *  - the Default group's mode can be changed, though nothing else on it can.
@@ -33,6 +34,7 @@ function groupOf(mode: string, isDefault = false) {
     updated_at: '2026-01-01T00:00:00Z',
     member_count: 4,
     entry_count: 0,
+    cloud_member_count: 1,
   }
 }
 
@@ -72,20 +74,24 @@ function card(page: Page) {
   return page.getByRole('region', { name: 'Where igni runs' })
 }
 
-/** The choices are radio cards that save as they are picked; `current` is checked first. */
+/** The choices are radio cards that ask before they save; `current` is checked first. */
 async function choose(page: Page, current: string, choice: string) {
   await expect(card(page).getByRole('radio', { name: current })).toBeChecked()
   await card(page).getByRole('radio', { name: choice }).click()
 }
 
 test.describe('where igni runs for a group', () => {
-  test('a change that disconnects nobody is saved and read back', async ({ page }) => {
+  test('moving to the cloud asks first, then is saved and read back', async ({ page }) => {
     const state = await mockGroup(page, 'local_and_cloud')
     await page.goto('/groups/g-1')
 
     await choose(page, 'This computer and the cloud', 'Cloud only')
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog).toContainText('The 3 people in Engineering using igni on their computer move to the cloud')
+    expect(state.patches).toEqual([])
+    await dialog.getByRole('button', { name: 'Move to the cloud' }).click()
 
-    await expect(page.getByText(/when their current run ends/)).toBeVisible()
+    await expect(page.getByText(/^Saved: .*when their current run ends/)).toBeVisible()
     await expect(card(page).getByRole('radio', { name: 'Cloud only' })).toBeChecked()
     expect(state.patches).toEqual([{ mode: 'cloud' }])
   })
@@ -96,7 +102,7 @@ test.describe('where igni runs for a group', () => {
 
     await choose(page, 'Cloud only', 'This computer only')
     const dialog = page.getByRole('alertdialog')
-    await expect(dialog).toContainText(/disconnected at once/)
+    await expect(dialog).toContainText('The 1 person in Engineering using igni in the cloud is moved back to igni on their computer now.')
     await dialog.getByRole('button', { name: 'Cancel' }).click()
 
     await expect(dialog).toBeHidden()
@@ -121,6 +127,7 @@ test.describe('where igni runs for a group', () => {
 
     await expect(page.getByText(/This is what igni ships/)).toBeVisible()
     await choose(page, 'This computer and the cloud', 'Cloud only')
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Move to the cloud' }).click()
 
     await expect(card(page).getByRole('radio', { name: 'Cloud only' })).toBeChecked()
     expect(state.patches).toEqual([{ mode: 'cloud' }])

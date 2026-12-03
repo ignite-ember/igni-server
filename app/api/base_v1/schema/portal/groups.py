@@ -77,6 +77,9 @@ class OrgGroupDetail(OrgGroupResponse):
 
     member_count: int = 0
     entry_count: int = 0
+    cloud_member_count: int | None = Field(
+        None, description='How many of its people use igni in the cloud now; null where not counted'
+    )
 
     @classmethod
     def of(cls, group: OrgGroup, tally: GroupTally | None = None) -> Self:

@@ -132,3 +132,8 @@ igni server keeps its release notes in `CHANGELOG.md` in the `ignite-ember/igni-
 ## igni server 0.12.1: the bundle takes Fleet 0.1.8
 
 0.12.0 was never released: its release run stopped at the offline bundle, which refused Fleet 0.1.8,, because Fleet now ships its public key as `cosign.pub` beside its signature; its tag was withdrawn. 0.12.1 is 0.12.0 with the bundle accepting that file when it is exactly the release key, and leaving it out of the bundle. Install 0.12.1; everything 0.12.0 describes above applies to it.
+
+## Unreleased
+
+- **A change to a person's group reaches their desktop at once.** Moving a person to another group, taking them out of one, deleting their group, and changing a group's mode each send that group's people a `policy` event on their notification stream, so igni fetches the group pack straight away and the desktop app switches between the computer and the cloud within seconds. The event travels between server processes through Postgres `LISTEN`/`NOTIFY`, so it reaches a stream held by any worker.
+- **The portal confirms every change of where igni runs, and says what it does now.** Each mode asks first: to the computer only, the people using igni in the cloud are moved back now; to the cloud only, the people on their computer move when their current run ends; to both, people can switch themselves. The group's page counts how many of its people use igni in the cloud (`cloud_member_count` on `GET /v1/portal/groups/{id}`) to say so. Moving a person, taking them out of a group and deleting a group add a line when that changes where igni runs for them, and say their tools and agents change right away.

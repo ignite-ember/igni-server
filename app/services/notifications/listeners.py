@@ -26,6 +26,7 @@ import asyncio
 from collections import defaultdict
 import logging
 
+from app.db.sql.schemas.stream_wake import StreamWake
 from app.utils.singleton import SingletonMeta
 
 logger = logging.getLogger(__name__)
@@ -62,19 +63,19 @@ class Listeners(metaclass=SingletonMeta):
     """
 
     def __init__(self) -> None:
-        self._waiters: dict[str, set[asyncio.Queue[str]]] = defaultdict(set)
+        self._waiters: dict[str, set[asyncio.Queue[StreamWake]]] = defaultdict(set)
 
-    def subscribe(self, user_id: str) -> asyncio.Queue[str]:
+    def subscribe(self, user_id: str) -> asyncio.Queue[StreamWake]:
         # Bounded. A client that stops reading must not grow a queue
         # without limit — and because the payload is only a nudge,
         # dropping one when the buffer is full costs nothing: the next
         # one says the same thing, and the pull that follows sees
         # everything either way.
-        queue: asyncio.Queue[str] = asyncio.Queue(maxsize=8)
+        queue: asyncio.Queue[StreamWake] = asyncio.Queue(maxsize=8)
         self._waiters[user_id].add(queue)
         return queue
 
-    def unsubscribe(self, user_id: str, queue: asyncio.Queue[str]) -> None:
+    def unsubscribe(self, user_id: str, queue: asyncio.Queue[StreamWake]) -> None:
         waiters = self._waiters.get(user_id)
         if not waiters:
             return
@@ -90,9 +91,16 @@ class Listeners(metaclass=SingletonMeta):
         request that is doing something more important than this, and
         a failure to nudge must not fail the write that triggered it.
         """
+        self._put(user_id, StreamWake(event='waiting', cursor=cursor))
+
+    def notify_policy(self, user_id: str) -> None:
+        """Tell one account's listeners their group or its mode changed. Never raises, never blocks."""
+        self._put(user_id, StreamWake(event='policy'))
+
+    def _put(self, user_id: str, wake: StreamWake) -> None:
         for queue in list(self._waiters.get(user_id, ())):
             try:
-                queue.put_nowait(cursor)
+                queue.put_nowait(wake)
             except asyncio.QueueFull:
                 logger.debug('notify dropped for %s: listener is behind', user_id)
             except Exception:  # noqa: BLE001 — see the docstring
