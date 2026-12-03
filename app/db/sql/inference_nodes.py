@@ -123,6 +123,7 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
                 api_key=encrypt_secret(backend.api_key) if backend.api_key else None,
                 max_concurrent=backend.max_concurrent,
                 multimodal=backend.multimodal,
+                max_output_tokens=backend.max_output_tokens,
                 kind=backend.kind.value,
                 region=backend.region,
                 project=backend.project,
@@ -183,6 +184,8 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
                 node.max_concurrent = changes.max_concurrent
             if changes.multimodal is not None:
                 node.multimodal = changes.multimodal
+            if changes.sets_max_output_tokens():
+                node.max_output_tokens = changes.max_output_tokens
             if changes.enabled is not None:
                 node.enabled = changes.enabled
             if changes.api_key is not None:
@@ -257,6 +260,7 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
             api_key=decrypt_secret(str(node.api_key)) if node.api_key else None,
             max_concurrent=int(node.max_concurrent),
             multimodal=bool(node.multimodal),
+            max_output_tokens=node.max_output_tokens,
             kind=BackendKind(node.kind),
             region=node.region,
             project=node.project,

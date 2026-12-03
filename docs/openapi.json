@@ -1965,6 +1965,18 @@
             "title": "Id",
             "type": "string"
           },
+          "max_output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The longest reply to ask for, in tokens: the smallest maximum set on the connections serving it to the caller's organisation, else the model family's default; null when neither is known",
+            "title": "Max Output Tokens"
+          },
           "multimodal": {
             "default": false,
             "description": "Takes image input: true only when every connection serving it to the caller's organisation does",
@@ -10030,6 +10042,19 @@
             "title": "Max Concurrent",
             "type": "integer"
           },
+          "max_output_tokens": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The longest reply a request may ask of it, in tokens; a request asking for more is held to it. Null uses the model family's default (e.g. 128000 for current Claude models and GPT-5)",
+            "title": "Max Output Tokens"
+          },
           "model_ids": {
             "additionalProperties": {
               "type": "string"
@@ -10223,6 +10248,18 @@
             ],
             "title": "Max Concurrent"
           },
+          "max_output_tokens": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Output Tokens"
+          },
           "model_ids": {
             "anyOf": [
               {
@@ -10349,6 +10386,17 @@
           "max_concurrent": {
             "title": "Max Concurrent",
             "type": "integer"
+          },
+          "max_output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Output Tokens"
           },
           "model_ids": {
             "additionalProperties": {

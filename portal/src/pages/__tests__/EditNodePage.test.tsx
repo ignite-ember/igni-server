@@ -158,7 +158,7 @@ describe('The node edit page', () => {
     const user = userEvent.setup()
 
     await user.clear(await screen.findByDisplayValue('64'))
-    await user.type(screen.getByRole('spinbutton'), '8')
+    await user.type(screen.getByRole('spinbutton', { name: 'Requests at a time' }), '8')
 
     expect(patched).toBe(false)
     await user.tab()
@@ -181,8 +181,29 @@ describe('The node edit page', () => {
       models: ['igni-1.0-27b', 'legal-review'],
       max_concurrent: 64,
       multimodal: true,
+      max_output_tokens: null,
       enabled: true,
     })
+  })
+
+  test('a maximum output saves when left, and clearing it sends null for the family default', async () => {
+    serveStored({ max_output_tokens: 20000 })
+    const sent = capturePatch()
+    renderPage()
+    const user = userEvent.setup()
+
+    const field = await screen.findByRole('spinbutton', { name: 'Max output tokens' })
+    expect(field).toHaveValue(20000)
+    await user.clear(field)
+    await user.type(field, '8000')
+    await user.tab()
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].max_output_tokens).toBe(8000)
+
+    await user.clear(field)
+    await user.tab()
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[1].max_output_tokens).toBeNull()
   })
 
   test('a blank API key leaves the stored one alone', async () => {
@@ -416,6 +437,7 @@ describe('The node edit page', () => {
         model_ids: { 'gemini-pro': 'google/gemini-2.5-pro' },
         max_concurrent: 64,
         multimodal: false,
+        max_output_tokens: null,
         enabled: true,
         auth: 'ambient',
         auth_settings: {},
@@ -452,6 +474,7 @@ describe('The node edit page', () => {
       model_ids: {},
       max_concurrent: 64,
       multimodal: false,
+      max_output_tokens: null,
       enabled: true,
       auth: 'api_key',
       auth_settings: {},
@@ -477,6 +500,7 @@ describe('The node edit page', () => {
       model_ids: {},
       max_concurrent: 64,
       multimodal: false,
+      max_output_tokens: null,
       enabled: true,
       auth: 'assume_role',
       auth_settings: { role_arn: 'arn:aws:iam::1:role/r', external_id: 'ext-1' },

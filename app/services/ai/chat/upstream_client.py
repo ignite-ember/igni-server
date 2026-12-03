@@ -65,7 +65,7 @@ class UpstreamChatClient:
         200 that is not a completion, and a transport failure otherwise.
         """
         for attempt in (1, 2):
-            call = await self._calls.prepare(lease, body=request.wire())
+            call = await self._calls.prepare(lease, body=request.held_to(lease.max_output_tokens).wire())
             try:
                 async with self._client_factory(timeout=self.complete_timeout) as client:
                     resp = await client.post(call.url, headers=call.headers, json=call.body)
@@ -90,7 +90,7 @@ class UpstreamChatClient:
         Raises `UpstreamError` before the first line for a non-200, and
         `UpstreamStale` when the stream goes silent for too long.
         """
-        wire = request.wire()
+        wire = request.held_to(lease.max_output_tokens).wire()
         try:
             for attempt in (1, 2):
                 call = await self._calls.prepare(lease, body=wire)

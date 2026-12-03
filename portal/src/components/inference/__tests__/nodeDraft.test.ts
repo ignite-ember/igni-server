@@ -7,7 +7,16 @@
 import { describe, expect, test } from 'vitest'
 
 import type { AuthMethodInfo, NodeProbeResult } from '../../../types'
-import { addressOf, draftProblem, EMPTY_DRAFT, type NodeDraft, parseModelIds, pinnedNodeOf } from '../nodeDraft'
+import {
+  addressOf,
+  draftOf,
+  draftProblem,
+  EMPTY_DRAFT,
+  type NodeDraft,
+  parseModelIds,
+  pinnedNodeOf,
+  pinnedNodeUpdateOf,
+} from '../nodeDraft'
 
 const AMBIENT: AuthMethodInfo = { method: 'ambient', settings: [], optional: [], secret: null }
 const PROBED: NodeProbeResult = {
@@ -91,6 +100,38 @@ describe('pinnedNodeOf', () => {
     expect(pinnedNodeOf({ ...AZURE, modelIdsText: 'gpt-5 = acme-gpt5' }, AMBIENT).model_ids).toEqual({
       'gpt-5': 'acme-gpt5',
     })
+  })
+})
+
+describe('the maximum output', () => {
+  test('a number typed is sent when adding, and blank is left out for the family default', () => {
+    expect(pinnedNodeOf({ ...AZURE, maxOutputTokens: '32000' }, AMBIENT).max_output_tokens).toBe(32000)
+    expect('max_output_tokens' in pinnedNodeOf(AZURE, AMBIENT)).toBe(false)
+  })
+
+  test('an edit sends the number, or null when blank so the family default comes back', () => {
+    expect(pinnedNodeUpdateOf({ ...AZURE, maxOutputTokens: ' 16000 ' }, AMBIENT).max_output_tokens).toBe(16000)
+    expect(pinnedNodeUpdateOf(AZURE, AMBIENT).max_output_tokens).toBeNull()
+  })
+
+  test('anything but a whole number of at least 1 is refused before the round trip', () => {
+    for (const typed of ['0', '-5', '1.5', 'lots']) {
+      expect(draftProblem({ ...AZURE, maxOutputTokens: typed }, AMBIENT, { adding: false })).toBe(
+        'Max output tokens is a whole number of at least 1, or blank.',
+      )
+    }
+    expect(draftProblem({ ...AZURE, maxOutputTokens: '8192' }, AMBIENT, { adding: false })).toBeNull()
+  })
+
+  test('the edit form starts from the stored number, or blank when there is none', () => {
+    const stored = {
+      node_id: 'n', base_url: 'http://n/v1', models: ['m'], max_concurrent: 4, multimodal: false, enabled: true,
+      has_api_key: false, kind: 'openai' as const, region: null, project: null, model_ids: {}, auth: 'none' as const,
+      auth_settings: {}, has_credential: false,
+    }
+    expect(draftOf({ ...stored, max_output_tokens: 20000 }).maxOutputTokens).toBe('20000')
+    expect(draftOf({ ...stored, max_output_tokens: null }).maxOutputTokens).toBe('')
+    expect(draftOf(stored).maxOutputTokens).toBe('')
   })
 })
 

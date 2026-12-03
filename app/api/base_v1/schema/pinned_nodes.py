@@ -60,6 +60,14 @@ class PinnedNodeCreate(BaseModel):
     )
     max_concurrent: int = Field(default=64, gt=0, description="Roughly the vLLM instance's --max-num-seqs")
     multimodal: bool = False
+    max_output_tokens: int | None = Field(
+        default=None,
+        gt=0,
+        description=(
+            'The longest reply a request may ask of it, in tokens; a request asking for more is held to it. '
+            "Null uses the model family's default (e.g. 128000 for current Claude models and GPT-5)"
+        ),
+    )
     region: str | None = Field(
         default=None, description='Vertex AI or Bedrock: where the model runs, e.g. europe-west4, eu-central-1'
     )
@@ -108,6 +116,7 @@ class PinnedNodeCreate(BaseModel):
             api_key=self.api_key or None,
             max_concurrent=self.max_concurrent,
             multimodal=self.multimodal,
+            max_output_tokens=self.max_output_tokens,
             region=self.region,
             project=self.project,
             credential=self.credential or None,
@@ -133,6 +142,8 @@ class PinnedNodeUpdate(BaseModel):
     api_key: str | None = None
     max_concurrent: int | None = Field(default=None, gt=0)
     multimodal: bool | None = None
+    #: A number, or null for the family's default; absent leaves it unchanged.
+    max_output_tokens: int | None = Field(default=None, gt=0)
     enabled: bool | None = None
     region: str | None = None
     project: str | None = None
@@ -182,6 +193,8 @@ class PinnedNodeView(BaseModel):
     models: list[str]
     max_concurrent: int
     multimodal: bool
+    #: The longest reply a request may ask of it; null is the model family's default.
+    max_output_tokens: int | None = None
     enabled: bool
     has_api_key: bool
     kind: BackendKind
@@ -210,6 +223,7 @@ class PinnedNodeView(BaseModel):
             models=list(node.models or []),
             max_concurrent=int(node.max_concurrent),
             multimodal=bool(node.multimodal),
+            max_output_tokens=node.max_output_tokens,
             enabled=bool(node.enabled),
             has_api_key=bool(node.api_key),
             kind=BackendKind(node.kind),

@@ -147,12 +147,14 @@ class ProbedNode(BaseModel):
 
 
 class ServedModel(BaseModel):
-    """One model an organisation may use, the API it is served on, and whether it takes images."""
+    """One model an organisation may use, the API it is served on, whether it takes images, and its longest reply."""
 
     id: str
     wire: Wire
     #: True only when every backend serving it to the organisation is multimodal: the router may pick any.
     multimodal: bool
+    #: The smallest maximum the connections serving it set, else its family's default, else None.
+    max_output_tokens: int | None = None
 
 
 class BackendStatus(BaseModel):

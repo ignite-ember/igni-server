@@ -122,6 +122,8 @@ class InferenceNode(Base):
     model_ids: Mapped[Any] = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
     max_concurrent: Mapped[int] = Column(Integer, nullable=False, server_default=text('64'))
     multimodal: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('false'))
+    #: The longest reply a request may ask of it, in tokens; null is the model family's default.
+    max_output_tokens: Mapped[int | None] = Column(Integer, nullable=True)
 
     enabled: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('true'))
 

@@ -39,6 +39,10 @@ class StreamOptions(BaseModel):
     include_usage: bool | None = None
 
 
+#: The fields an OpenAI-compatible request names its longest reply in.
+_OUTPUT_LIMITS = ('max_tokens', 'max_completion_tokens')
+
+
 class UpstreamChatRequest(ChatCompletionRequest):
     """The body sent to a node: the caller's request, repaired, with the model chosen.
 
@@ -70,6 +74,17 @@ class UpstreamChatRequest(ChatCompletionRequest):
     def retarget(self, model: str) -> UpstreamChatRequest:
         """The same request for a different node's model."""
         return self.model_copy(update={'model': model})
+
+    def held_to(self, ceiling: int | None) -> UpstreamChatRequest:
+        """The request with `max_tokens` and `max_completion_tokens` held to *ceiling*; None leaves them as sent."""
+        if ceiling is None:
+            return self
+        held = {
+            name: ceiling
+            for name in _OUTPUT_LIMITS
+            if isinstance(asked := getattr(self, name, None), int) and asked > ceiling
+        }
+        return self.model_copy(update=held) if held else self
 
     def wire(self) -> dict[str, Any]:
         """The JSON body, at the one point it leaves as a dict for `httpx`."""

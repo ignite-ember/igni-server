@@ -243,6 +243,7 @@ class TestALeaseCarriesWhatSigningNeeds:
             'credential': 'shh',
             'model_ids': {'m': 'deployment'},
             'owner_org_id': None,
+            'max_output_tokens': None,
         }
         assert (
             lease.signer

@@ -133,6 +133,13 @@ class ChatModelEntry(BaseModel):
         default=False,
         description="Takes image input: true only when every connection serving it to the caller's organisation does",
     )
+    max_output_tokens: int | None = Field(
+        default=None,
+        description=(
+            "The longest reply to ask for, in tokens: the smallest maximum set on the connections serving it "
+            "to the caller's organisation, else the model family's default; null when neither is known"
+        ),
+    )
 
 
 class ChatModelsResponse(BaseModel):

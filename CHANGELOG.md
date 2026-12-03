@@ -15,6 +15,19 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **The model list says how long a reply may be.** Each `GET /v1/chat/models` entry carries
+  `max_output_tokens`: the smallest maximum set on the connections serving the model to the caller's
+  organisation, else the model family's default (128,000 for current Claude models and GPT-5; the table,
+  the same as igni-core's, is in Inference backends, Output length), else null. igni-core sets the
+  model's `max_tokens` from it, so a cloud workspace's replies are no longer cut off at Agno's 8,192.
+- **A connection caps its replies.** A model connection has an optional `max_output_tokens`, set on the
+  portal's connection form (**Max output tokens**), in `POST`/`PATCH /v1/portal/inference/nodes` (`null`
+  goes back to the family default) or on a node in `INFERENCE_BACKENDS`. A request asking either chat route
+  for more is sent with the connection's number; one naming none goes as sent. Migration 0042 adds the
+  nullable column.
+
 ## [0.12.2] - 2026-12-03
 
 Upgrade Fleet to 0.1.9 first, node agents before the gateway, then igni server.

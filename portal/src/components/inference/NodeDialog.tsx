@@ -17,7 +17,7 @@ import { CloudBackendFields } from './CloudBackendFields'
 import { INFERENCE_STATUS_KEY } from './fleet'
 import { GpuNodeFields } from './GpuNodeFields'
 import { isCloud, KINDS } from './kinds'
-import { draftProblem, EMPTY_DRAFT, type NodeDraft, pinnedNodeOf } from './nodeDraft'
+import { draftProblem, EMPTY_DRAFT, MAX_OUTPUT_HINT, type NodeDraft, pinnedNodeOf } from './nodeDraft'
 
 /**
  * Add a connection: the customer's own GPU server, or a cloud's model
@@ -153,6 +153,16 @@ export function NodeDialog({ onClose, forOrganisation = false }: { onClose: () =
           min={1}
           value={String(draft.maxConcurrent)}
           onChange={(e) => edit({ maxConcurrent: Number(e.target.value) || 1 })}
+          style={{ width: 120 }}
+        />
+      </Field>
+
+      <Field label="Max output tokens" hint={MAX_OUTPUT_HINT}>
+        <TextInput
+          type="number"
+          min={1}
+          value={draft.maxOutputTokens}
+          onChange={(e) => edit({ maxOutputTokens: e.target.value })}
           style={{ width: 120 }}
         />
       </Field>

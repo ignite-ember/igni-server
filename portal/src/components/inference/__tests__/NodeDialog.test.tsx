@@ -247,6 +247,22 @@ describe('Adding Claude', () => {
     } satisfies PinnedNodeInput)
   })
 
+  test('a maximum output typed is sent with the connection, and its hint names the family default', async () => {
+    const sent = captureAdd()
+    const user = await openAs(/^anthropic/i)
+
+    await user.type(screen.getByRole('textbox', { name: /^models/i }), 'claude-sonnet-5-5')
+    await user.type(screen.getByLabelText(/api key/i), 'sk-ant-KEY')
+    await user.type(screen.getByRole('textbox', { name: /^name/i }), 'anthropic')
+    const maxOutput = screen.getByRole('spinbutton', { name: /max output tokens/i })
+    expect(maxOutput).toHaveAccessibleDescription(/128,000 for current Claude models/)
+    await user.type(maxOutput, '32000')
+    await user.click(submit())
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].max_output_tokens).toBe(32000)
+  })
+
   test('Claude on Vertex is addressed by its project and region, as Gemini there is', async () => {
     const sent = captureAdd()
     const user = await openAs(/vertex ai \(claude\)/i)

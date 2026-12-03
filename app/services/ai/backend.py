@@ -107,6 +107,9 @@ class InferenceBackend(BaseModel):
     # text-only node when the request carries images.
     multimodal: bool = False
 
+    #: The longest reply a request may ask of it, in tokens; None is the model family's default.
+    max_output_tokens: int | None = Field(default=None, gt=0)
+
     #: What the portal calls it; None shows the id. Only a portal-added row has one.
     name: str | None = None
 
@@ -303,6 +306,8 @@ class BackendLease(BaseModel):
     model_ids: dict[str, str] = Field(default_factory=dict)
     #: The organisation owning the connection; None is shared.
     owner_org_id: str | None = None
+    #: The connection's own ceiling on a request's output tokens; None leaves the request alone.
+    max_output_tokens: int | None = None
 
     @classmethod
     def for_backend(cls, backend: InferenceBackend, *, lease_id: str, model: str) -> BackendLease:
@@ -321,6 +326,7 @@ class BackendLease(BaseModel):
             credential=backend.credential,
             model_ids=dict(backend.model_ids),
             owner_org_id=backend.owner_org_id,
+            max_output_tokens=backend.max_output_tokens,
         )
 
     @property

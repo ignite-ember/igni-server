@@ -173,8 +173,9 @@ class MessagesCalls:
     async def prepare(
         self, lease: BackendLease, *, request: MessagesRequest, stream: bool, asked: CallerHeaders
     ) -> MessagesCall:
-        """The call for *request* to the backend behind *lease*, as its kind makes it."""
-        return await self._calls[lease.kind].prepare(lease, request=request, stream=stream, asked=asked)
+        """The call for *request* to the backend behind *lease*, as its kind makes it, held to its maximum output."""
+        held = request.held_to(lease.max_output_tokens)
+        return await self._calls[lease.kind].prepare(lease, request=held, stream=stream, asked=asked)
 
     def forget(self, lease: BackendLease) -> None:
         """Drop the credential the provider just refused."""

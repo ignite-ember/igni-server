@@ -41,6 +41,7 @@ A node is a JSON object with these fields:
 | `api_key` | `null` | Only if the node is behind an auth proxy. Sent as `Authorization: Bearer`. |
 | `max_concurrent` | `64` | Requests in flight before the server routes elsewhere. Roughly the vLLM instance's `--max-num-seqs`. |
 | `multimodal` | `false` | Recorded and displayed. See the limits below. |
+| `max_output_tokens` | `null` | The longest reply, in tokens, a request may ask of this node. A request asking for more is sent with this number instead; one asking for less, or naming none, goes as sent. `null` uses the model family's default in `/v1/chat/models` and holds no request. See [Output length](#output-length). |
 
 ```json
 [
@@ -239,9 +240,27 @@ Each usage row records the connection that served the turn (`backend_id`) and it
 
 The agent never talks to a GPU. On start it calls `GET /v1/chat/models`, which returns the model ids its organisation may use — its own connections' and the shared ones' — and deliberately no upstream URL, and registers each one locally pointing at `{api_url}/v1` with the api key set to the sentinel `cloud_token`, swapped for the access token the agent already holds at call time. Entries you wrote yourself are never overwritten; if no default is set, the first entry in the local registry becomes it.
 
+Each entry also carries `max_output_tokens`, which the agent uses as the model's `max_tokens`; see [Output length](#output-length).
+
 `api_url` defaults to empty, and discovery is skipped quietly until you set it in `~/.igni/config.yaml` — and again when no access token is stored, since the call is made with one. The fetch has a 3-second timeout and every failure is soft: the agent boots on whatever is already in local config.
 
 On the CLI, `--model` chooses, `-m/--message` sends one message and `-p/--pipe` reads stdin. There is no terminal chat UI; interactive use is the desktop app. How a model is chosen when nobody names one is in [Models and the Factory](/docs/core/models-and-the-factory).
+
+## Output length
+
+Every model entry in `GET /v1/chat/models` has a `max_output_tokens`, the longest reply igni should ask for. It is the smallest `max_output_tokens` set on the connections that serve the model to the caller's organisation. When none of them sets one, it is the model family's default, matched on the model id's longest prefix (a routing prefix such as `us.anthropic.` or `openai/` is ignored). When the family is unknown too, it is `null`.
+
+| Model id starts with | Default |
+|---|---|
+| `claude-fable-`, `claude-mythos-`, `claude-opus-5`, `claude-opus-4-6`, `claude-opus-4-7`, `claude-opus-4-8`, `claude-sonnet-5`, `claude-sonnet-4-6` | 128,000 |
+| `claude-opus-4-0`, `claude-opus-4-1`, `claude-opus-4-2025` | 32,000 |
+| `claude-3-haiku` | 4,096 |
+| `claude-3` | 8,192 |
+| `claude-`, any other | 64,000 |
+| `gpt-5` | 128,000 |
+| anything else | none |
+
+A connection's own `max_output_tokens` is also a ceiling at the proxy, on `/v1/chat/completions` (`max_tokens` and `max_completion_tokens`) and on `/v1/messages` (`max_tokens`). A request asking for more is sent with the connection's number; the family default does not hold requests. Set it in the portal (**Max output tokens** on the connection), in `PATCH /v1/portal/inference/nodes/{node_id}` (`null` goes back to the family default), or on a node in `INFERENCE_BACKENDS`.
 
 ## Limits worth knowing
 
