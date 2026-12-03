@@ -31,6 +31,12 @@ class MessagesRequest(BaseModel):
     #: A string, or a list of text blocks; read here only to estimate a prompt no provider counted.
     system: str | list[dict[str, Any]] | None = None
 
+    def held_to(self, ceiling: int | None) -> MessagesRequest:
+        """The request with `max_tokens` held to *ceiling*; None leaves it as sent."""
+        if ceiling is None or self.max_tokens <= ceiling:
+            return self
+        return self.model_copy(update={'max_tokens': ceiling})
+
     def wire(self, *, without: frozenset[str] = frozenset()) -> dict[str, Any]:
         """The body as the caller sent it, less the fields in *without*, for the provider."""
         return self.model_dump(exclude_none=True, exclude=set(without))

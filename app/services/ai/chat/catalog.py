@@ -23,8 +23,9 @@ class ChatModelCatalog:
         """Each model *org_id* may use once, in the order the pool first names it; cached per organisation.
 
         A model served by several nodes is listed once; every call goes
-        through this proxy, so the caller needs only the ids — and whether
-        it takes images, true only when every node serving it does.
+        through this proxy, so the caller needs only the ids — whether it
+        takes images, true only when every node serving it does, and its
+        longest reply.
 
         No node at all — none configured, or the last registered one
         stopped or expired, as a cluster stopped overnight does — is an
@@ -42,7 +43,10 @@ class ChatModelCatalog:
             except BackendConfigError:
                 return []
             self._cache[key] = [
-                ChatModelEntry(id=model.id, api=model.wire, multimodal=model.multimodal) for model in served
+                ChatModelEntry(
+                    id=model.id, api=model.wire, multimodal=model.multimodal, max_output_tokens=model.max_output_tokens
+                )
+                for model in served
             ]
         listed = list(self._cache[key])
         lead = [entry for entry in listed if entry.id == first]

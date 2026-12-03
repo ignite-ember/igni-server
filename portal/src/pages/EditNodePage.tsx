@@ -25,7 +25,7 @@ import { CloudBackendFields } from '../components/inference/CloudBackendFields'
 import { CONNECTION_STATE, formatAge, occupancy, problemOf, SOURCE_DETAIL } from '../components/inference/display'
 import { connectionName, INFERENCE_STATUS_KEY } from '../components/inference/fleet'
 import { isCloud, KINDS } from '../components/inference/kinds'
-import { draftOf, draftProblem, type NodeDraft, pinnedNodeUpdateOf } from '../components/inference/nodeDraft'
+import { draftOf, draftProblem, MAX_OUTPUT_HINT, type NodeDraft, pinnedNodeUpdateOf } from '../components/inference/nodeDraft'
 import { RemoveConnectionDialog } from '../components/inference/RemoveConnectionDialog'
 import { ConnectionAvailabilitySection } from '../components/inference/ConnectionAvailabilitySection'
 import { managesConnection, scopeOf, SCOPE_WORD } from '../components/inference/scope'
@@ -400,6 +400,7 @@ function NodeForm({
 
       <DetailSection title="Capacity">
         <CountRow initial={draft.maxConcurrent} saved={saved && where === 'capacity'} onCommit={(maxConcurrent) => editAndSave({ maxConcurrent })} />
+        <MaxOutputRow initial={draft.maxOutputTokens} onCommit={(maxOutputTokens) => editAndSave({ maxOutputTokens })} />
         <SettingRow
           label="Accepts images"
           hint="Send it requests that include pictures."
@@ -486,6 +487,36 @@ function CountRow({ initial, saved, onCommit }: { initial: number; saved: boolea
           type="number"
           min={1}
           aria-label="Requests at a time"
+          value={value}
+          style={{ width: 120 }}
+          onChange={(e) => setValue(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commit()
+          }}
+        />
+      }
+    />
+  )
+}
+
+function MaxOutputRow({ initial, onCommit }: { initial: string; onCommit: (value: string) => void }) {
+  const [value, setValue] = useState(initial)
+  const text = value.trim()
+  const valid = !text || (Number.isInteger(Number(text)) && Number(text) > 0)
+  const commit = () => {
+    if (valid && text !== initial) onCommit(text)
+  }
+  return (
+    <SettingRow
+      label="Max output tokens"
+      hint={MAX_OUTPUT_HINT}
+      error={valid ? undefined : 'Enter a whole number of at least 1, or leave it blank.'}
+      control={
+        <TextInput
+          type="number"
+          min={1}
+          aria-label="Max output tokens"
           value={value}
           style={{ width: 120 }}
           onChange={(e) => setValue(e.target.value)}

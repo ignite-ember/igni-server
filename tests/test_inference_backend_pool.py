@@ -292,6 +292,7 @@ class TestACloudBackendsLease:
             'credential': credential,
             'model_ids': {'gemini-pro': 'google/gemini-2.5-pro'},
             'owner_org_id': None,
+            'max_output_tokens': None,
         }
         assert lease.upstream_model(lease.model) == 'google/gemini-2.5-pro'
 

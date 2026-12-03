@@ -238,6 +238,11 @@
         },
         {
           "level": 2,
+          "id": "output-length",
+          "title": "Output length"
+        },
+        {
+          "level": 2,
           "id": "limits-worth-knowing",
           "title": "Limits worth knowing"
         },

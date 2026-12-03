@@ -53,6 +53,8 @@ class NodeChanges(BaseModel):
     max_concurrent: int | None = None
     pools: list[str] | None = None
     multimodal: bool | None = None
+    #: Set to a number, or to None to go back to the family's default; absent leaves it.
+    max_output_tokens: int | None = None
     enabled: bool | None = None
     region: str | None = None
     project: str | None = None
@@ -67,3 +69,7 @@ class NodeChanges(BaseModel):
 
     def clears_credential(self) -> bool:
         return self.credential == ''
+
+    def sets_max_output_tokens(self) -> bool:
+        """Whether the edit names the maximum output at all: None then clears it."""
+        return 'max_output_tokens' in self.model_fields_set

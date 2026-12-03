@@ -149,6 +149,8 @@ export interface PinnedNode {
   models: string[]
   max_concurrent: number
   multimodal: boolean
+  /** The longest reply a request may ask of it; null (or absent, from an older server) is the family's default. */
+  max_output_tokens?: number | null
   enabled: boolean
   has_api_key: boolean
   kind: BackendKind
@@ -175,6 +177,8 @@ export interface PinnedNodeUpdate {
   models?: string[]
   max_concurrent?: number
   multimodal?: boolean
+  /** Null goes back to the model family's default. */
+  max_output_tokens?: number | null
   enabled?: boolean
   region?: string
   project?: string
@@ -196,6 +200,8 @@ export interface PinnedNodeInput {
   api_key?: string
   max_concurrent: number
   multimodal: boolean
+  /** Absent uses the model family's default. */
+  max_output_tokens?: number
   kind?: BackendKind
   region?: string
   project?: string

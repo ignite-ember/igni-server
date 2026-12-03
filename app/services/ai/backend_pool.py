@@ -45,6 +45,7 @@ from app.services.ai.backend import BackendLease, InferenceBackend
 from app.services.ai.backend_provider import BackendConfigError, InferenceBackendProvider
 from app.services.ai.connection_scope import ConnectionScope
 from app.services.ai.connection_viewer import ConnectionViewer
+from app.services.ai.family_output_limits import family_max_output_tokens
 from app.services.ai.health import combine
 from app.services.ai.node_drain import NodeDrainRegistry
 from app.services.ai.providers.kinds import Wire
@@ -237,7 +238,10 @@ class InferenceBackendPool:
         await redis_client.zrem(f'{self._inflight_prefix}{lease.backend_id}', lease.lease_id)
 
     async def served_models(self, *, org_id: str | None = None) -> list[ServedModel]:
-        """Each model a backend *org_id* may use serves, once, in the order first named."""
+        """Each model a backend *org_id* may use serves, once, in the order first named.
+
+        Its longest reply is the smallest maximum its connections set, else its family's default.
+        """
         backends = self._visible(await self._provider.load(), org_id)
         drained = await self._drains.drained_ids()
         served: dict[str, ServedModel] = {}
@@ -246,9 +250,16 @@ class InferenceBackendPool:
                 for name in backend.models:
                     known = served.get(name)
                     if known is None:
-                        served[name] = ServedModel(id=name, wire=backend.wire, multimodal=backend.multimodal)
+                        served[name] = known = ServedModel(id=name, wire=backend.wire, multimodal=backend.multimodal)
                     elif not backend.multimodal:
                         known.multimodal = False
+                    if backend.max_output_tokens is not None:
+                        known.max_output_tokens = min(
+                            known.max_output_tokens or backend.max_output_tokens, backend.max_output_tokens
+                        )
+        for model in served.values():
+            if model.max_output_tokens is None:
+                model.max_output_tokens = family_max_output_tokens(model.id)
         return list(served.values())
 
     async def models_on(self, wire: Wire, *, org_id: str | None = None) -> set[str]:

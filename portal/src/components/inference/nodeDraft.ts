@@ -25,6 +25,8 @@ export interface NodeDraft {
   modelIdsText: string
   maxConcurrent: number
   multimodal: boolean
+  /** The connection's longest reply, as typed; blank is the model family's default. */
+  maxOutputTokens: string
   enabled: boolean
   /** A GPU node's key, which is its only secret. */
   apiKey: string
@@ -42,6 +44,7 @@ export const EMPTY_DRAFT: NodeDraft = {
   modelIdsText: '',
   maxConcurrent: 64,
   multimodal: false,
+  maxOutputTokens: '',
   enabled: true,
   apiKey: '',
   auth: { method: 'none', settings: {}, secret: '' },
@@ -61,6 +64,7 @@ export function draftOf(node: PinnedNode): NodeDraft {
     modelIdsText: modelIdsText(node.model_ids),
     maxConcurrent: node.max_concurrent,
     multimodal: node.multimodal,
+    maxOutputTokens: node.max_output_tokens == null ? '' : String(node.max_output_tokens),
     enabled: node.enabled,
     auth: { method: node.auth, settings: node.auth_settings, secret: '' },
   }
@@ -98,6 +102,18 @@ export function modelIdsText(modelIds: Record<string, string>): string {
   return Object.entries(modelIds)
     .map(([name, id]) => `${name} = ${id}`)
     .join('\n')
+}
+
+/** The help text of the maximum output field, naming the family defaults the server uses. */
+export const MAX_OUTPUT_HINT =
+  'The longest reply, in tokens, a request may ask of it; a request asking for more is held to this. Blank uses the model family’s default, e.g. 128,000 for current Claude models and GPT-5.'
+
+/** The typed maximum output: a whole number, null when blank, undefined when it is not one. */
+export function maxOutputOf(draft: NodeDraft): number | null | undefined {
+  const text = draft.maxOutputTokens.trim()
+  if (!text) return null
+  const value = Number(text)
+  return Number.isInteger(value) && value > 0 ? value : undefined
 }
 
 /**
@@ -164,6 +180,7 @@ export function draftProblem(draft: NodeDraft, method: AuthMethodInfo | undefine
   const [rejected] = parseModelIds(draft.modelIdsText).rejected
   if (rejected !== undefined) return `Each provider name is a line "name = provider-name", and this is not: ${rejected}`
   if (!(draft.maxConcurrent > 0)) return 'Concurrency has to be at least 1.'
+  if (maxOutputOf(draft) === undefined) return 'Max output tokens is a whole number of at least 1, or blank.'
   if (isCloud(draft.kind) && !authComplete(method, draft.auth, check.secretStored ?? false)) {
     return 'The chosen authentication needs every field filled in.'
   }
@@ -185,6 +202,7 @@ export function pinnedNodeOf(draft: NodeDraft, method: AuthMethodInfo | undefine
       api_key: draft.apiKey || undefined,
       max_concurrent: draft.maxConcurrent,
       multimodal: draft.multimodal,
+      ...maxOutputField(draft),
     }
   }
   if (!method) throw new Error('A cloud backend cannot be sent before its auth methods have loaded')
@@ -195,9 +213,16 @@ export function pinnedNodeOf(draft: NodeDraft, method: AuthMethodInfo | undefine
     model_ids: parseModelIds(draft.modelIdsText).pairs,
     max_concurrent: draft.maxConcurrent,
     multimodal: draft.multimodal,
+    ...maxOutputField(draft),
     ...addressOf(draft, true),
     ...authFields(method, draft.auth),
   }
+}
+
+/** The add form's maximum output, left out when blank so the family's default applies. */
+function maxOutputField(draft: NodeDraft): Pick<PinnedNodeInput, 'max_output_tokens'> {
+  const value = maxOutputOf(draft)
+  return value ? { max_output_tokens: value } : {}
 }
 
 /**
@@ -209,6 +234,7 @@ export function pinnedNodeUpdateOf(draft: NodeDraft, method: AuthMethodInfo | un
     models: modelsIn(draft.modelsText),
     max_concurrent: draft.maxConcurrent,
     multimodal: draft.multimodal,
+    max_output_tokens: maxOutputOf(draft) ?? null,
     enabled: draft.enabled,
     ...addressOf(draft, false),
   }
