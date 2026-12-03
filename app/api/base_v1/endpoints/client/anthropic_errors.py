@@ -17,13 +17,17 @@ from fastapi.responses import JSONResponse
 
 from app.api.base_v1.endpoints.client.shaped_errors import message_of, ShapedErrorRoute
 from app.api.base_v1.schema.messages import AnthropicErrorBody
+from app.services.ai.chat.typed_refusal import TypedRefusal
 
 
 def anthropic_error(exc: HTTPException) -> JSONResponse:
-    """One refusal, Anthropic-shaped."""
+    """One refusal, Anthropic-shaped, with the provider's own error type when it is the provider's."""
+    type_ = exc.error_type if isinstance(exc, TypedRefusal) else None
     return JSONResponse(
         status_code=exc.status_code,
-        content=AnthropicErrorBody.of(message=message_of(exc.detail), status_code=exc.status_code).model_dump(),
+        content=AnthropicErrorBody.of(
+            message=message_of(exc.detail), status_code=exc.status_code, type_=type_
+        ).model_dump(),
         headers=exc.headers,
     )
 

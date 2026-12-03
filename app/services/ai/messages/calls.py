@@ -26,6 +26,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.api.base_v1.schema.messages import MessagesRequest
 from app.services.ai.backend import BackendLease
+from app.services.ai.messages.thinking_binding import BoundRequest
 from app.services.ai.providers.auth import AuthMethod
 from app.services.ai.providers.aws import AwsKeys
 from app.services.ai.providers.credentials import CloudCredentials
@@ -173,9 +174,10 @@ class MessagesCalls:
     async def prepare(
         self, lease: BackendLease, *, request: MessagesRequest, stream: bool, asked: CallerHeaders
     ) -> MessagesCall:
-        """The call for *request* to the backend behind *lease*, as its kind makes it, held to its maximum output."""
+        """The call for *request* to the backend behind *lease*, as its kind makes it, held and thinking-bound."""
         held = request.held_to(lease.max_output_tokens)
-        return await self._calls[lease.kind].prepare(lease, request=held, stream=stream, asked=asked)
+        bound = BoundRequest.of(lease, request=held, asked=asked)
+        return await self._calls[lease.kind].prepare(lease, request=bound.request, stream=stream, asked=bound.asked)
 
     def forget(self, lease: BackendLease) -> None:
         """Drop the credential the provider just refused."""

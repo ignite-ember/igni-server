@@ -51,13 +51,13 @@ class OpenAIErrorBody(BaseModel):
     detail: Any = None
 
     @classmethod
-    def sse_frame(cls, *, message: str, status_code: int) -> str:
+    def sse_frame(cls, *, message: str, status_code: int, type_: str | None = None, code: str | None = None) -> str:
         """The envelope as one SSE frame, for a stream that fails after its 200.
 
         `detail` is excluded by name rather than with `exclude_none`:
         `code` and `param` are null on purpose, and an SDK reads them.
         """
-        envelope = cls(error=error_envelope(message=message, status_code=status_code))
+        envelope = cls(error=error_envelope(message=message, status_code=status_code, type_=type_, code=code))
         return f'data: {json.dumps(envelope.model_dump(exclude={"detail"}))}\n\n'
 
 
@@ -67,6 +67,6 @@ def _type_for(*, status_code: int) -> str:
     return 'server_error' if status_code >= 500 else 'invalid_request_error'
 
 
-def error_envelope(*, message: str, status_code: int) -> OpenAIError:
-    """The ``error`` object for a status, shared by both transports."""
-    return OpenAIError(message=message, type=_type_for(status_code=status_code))
+def error_envelope(*, message: str, status_code: int, type_: str | None = None, code: str | None = None) -> OpenAIError:
+    """The ``error`` object for a status, shared by both transports; *type_* and *code* are the provider's own."""
+    return OpenAIError(message=message, type=type_ or _type_for(status_code=status_code), code=code)

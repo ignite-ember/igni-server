@@ -297,6 +297,9 @@ ai:
   # `api.terminationGracePeriodSeconds` below has to be at least as
   # large — a chart test enforces it.
   upstreamTimeout: 300
+  # On /v1/messages, ask Claude to drop a thinking block bound to a
+  # different conversation instead of refusing the whole request.
+  thinkingDropMismatchedBlocks: true
 
 # Laya, igni's decision model, beside the server. Cloud igni asks it
 # through `/v1/decisions` with the credential it already holds, so a VM

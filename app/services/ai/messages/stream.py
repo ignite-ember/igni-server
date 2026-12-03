@@ -79,7 +79,12 @@ class MessagesStream:
                 failed_backend_id = self._ctx.lease.backend_id
                 if started or self._retry.gives_up(attempt=attempt, failure=failure):
                     logger.error('Upstream %s on %s, ending the stream', failure.label, failed_backend_id)
-                    yield AnthropicErrorBody.sse_frame(message=failure.sentence, status_code=failure.answer_status)
+                    reason = failure.reason
+                    yield AnthropicErrorBody.sse_frame(
+                        message=failure.sentence,
+                        status_code=failure.answer_status,
+                        type_=reason.type if reason else None,
+                    )
                     return
                 logger.warning(
                     'Upstream %s on attempt %d for %s, failing over', failure.label, attempt, failed_backend_id

@@ -20,6 +20,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict
 
 from app.services.ai.providers.kinds import BackendKind
+from app.services.ai.upstream_reason import UpstreamReason
 
 #: Attempts per request, including the first.
 MAX_RETRIES = 3
@@ -50,6 +51,11 @@ class UpstreamFailure(Exception):
     def sentence(self) -> str:
         """What the caller is told. Each failure has its own, because each has its own fix."""
         return _NO_ANSWER
+
+    @property
+    def reason(self) -> UpstreamReason | None:
+        """The provider's own reason, scrubbed, when it gave one."""
+        return None
 
     @property
     def worth_another_node(self) -> bool:
@@ -89,11 +95,17 @@ class UpstreamError(UpstreamFailure):
 
     #: `body` is kept for logging only — the streaming path reads it as
     #: bytes, the non-streaming one as text. Never put on the wire: the
-    #: body of a failed completion can carry the prompt back.
+    #: body of a failed completion can carry the prompt back. Only its
+    #: error type, code and message go on, scrubbed, as `reason`.
     def __init__(self, status_code: int, body: bytes | str):
         self.status_code = status_code
         self.body = body
+        self._reason = UpstreamReason.of(body)
         super().__init__(f'Upstream returned {status_code}')
+
+    @property
+    def reason(self) -> UpstreamReason | None:
+        return self._reason
 
     @property
     def label(self) -> str:
@@ -108,11 +120,16 @@ class UpstreamError(UpstreamFailure):
 
     @property
     def sentence(self) -> str:
+        """Ours, then the provider's own reason when it gave one."""
         if self.status_code == 429:
-            return 'Every inference node is at capacity. Please retry shortly.'
-        if 400 <= self.status_code < 500:
-            return f'The inference node refused the request ({self.status_code}).'
-        return f'The inference node returned {self.status_code}.'
+            ours = 'Every inference node is at capacity. Please retry shortly.'
+        elif 400 <= self.status_code < 500:
+            ours = f'The inference node refused the request ({self.status_code}).'
+        else:
+            ours = f'The inference node returned {self.status_code}.'
+        if self._reason is None:
+            return ours
+        return f'{ours[:-1]}: {self._reason.message}' if self.status_code != 429 else f'{ours} {self._reason.message}'
 
     @property
     def worth_another_node(self) -> bool:

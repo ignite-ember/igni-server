@@ -10,13 +10,12 @@ from __future__ import annotations
 
 from types import TracebackType
 
-from fastapi import HTTPException
-
 from app.services.ai.chat.errors import ChatRefused
+from app.services.ai.chat.typed_refusal import TypedRefusal
 
 
 class ChatRefusals:
-    """`with ChatRefusals(): ...` turns a `ChatRefused` into its status, detail and `Retry-After`.
+    """`with ChatRefusals(): ...` turns a `ChatRefused` into its status, detail, `Retry-After` and provider error type.
 
     Anything else passes through untouched.
     """
@@ -32,4 +31,10 @@ class ChatRefusals:
     ) -> None:
         if isinstance(exc, ChatRefused):
             headers = {'Retry-After': str(exc.retry_after)} if exc.retry_after is not None else None
-            raise HTTPException(status_code=exc.status_code, detail=exc.detail, headers=headers) from exc
+            raise TypedRefusal(
+                status_code=exc.status_code,
+                detail=exc.detail,
+                headers=headers,
+                error_type=exc.error_type,
+                error_code=exc.error_code,
+            ) from exc

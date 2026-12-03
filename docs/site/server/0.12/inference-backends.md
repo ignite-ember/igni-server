@@ -262,6 +262,14 @@ Every model entry in `GET /v1/chat/models` has a `max_output_tokens`, the longes
 
 A connection's own `max_output_tokens` is also a ceiling at the proxy, on `/v1/chat/completions` (`max_tokens` and `max_completion_tokens`) and on `/v1/messages` (`max_tokens`). A request asking for more is sent with the connection's number; the family default does not hold requests. Set it in the portal (**Max output tokens** on the connection), in `PATCH /v1/portal/inference/nodes/{node_id}` (`null` goes back to the family default), or on a node in `INFERENCE_BACKENDS`.
 
+## Thinking blocks from another conversation
+
+Claude signs each thinking block for the conversation it came from. When a history changes under one — compacted, edited, or resumed somewhere else — Claude refuses the whole request: `Invalid signature in thinking block. The block is bound to a different conversation.` So on `/v1/messages`, a request to a Claude model that turns thinking on is sent with `thinking.block_binding.prefix_mismatch_behavior: drop_block` and the `thinking-binding-controls-2026-08-01` beta, and Claude drops the block instead of refusing. Each Claude kind takes the beta its own way: the `anthropic-beta` header for `anthropic`, `azure_anthropic` and `vertex_anthropic`, `anthropic_beta` in the body for `bedrock`. Betas the caller sent are kept, and not repeated. A request that sets its own `prefix_mismatch_behavior` is sent as it is, and so is one with thinking off or to a model whose id does not name Claude. `AI__THINKING_DROP_MISMATCHED_BLOCKS=false` turns this off for the whole server.
+
+## When a provider refuses
+
+A provider's refusal reaches the caller with the provider's own reason, in the error shape each route's SDK reads: `{"type": "error", "error": {"type", "message"}}` on `/v1/messages`, `{"error": {"message", "type", "code"}}` on `/v1/chat/completions`, as the response body or, once a stream has started, as its last event. The message is igni server's sentence and the provider's own message after it, such as `The inference node refused the request (400): messages.7.content.0: Invalid signature in thinking block…`; the type and code are the provider's. Only those fields of the provider's body are read, never the rest, which can carry the prompt back. Anything in the message shaped like an address, a key or a token is replaced with `[url]` or `[redacted]`, and the message is cut at 1,000 characters. A body that is not an error body leaves the sentence alone.
+
 ## Limits worth knowing
 
 - **`max_concurrent` is advisory.** Going over does not fail — work queues *inside* the node, where the server can neither see nor balance it. The node's `waiting` gauge is the only thing that reveals it.

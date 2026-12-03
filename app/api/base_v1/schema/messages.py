@@ -74,11 +74,12 @@ class AnthropicErrorBody(BaseModel):
     error: AnthropicError
 
     @classmethod
-    def of(cls, *, message: str, status_code: int) -> AnthropicErrorBody:
-        return cls(error=AnthropicError(type=error_type(status_code), message=message))
+    def of(cls, *, message: str, status_code: int, type_: str | None = None) -> AnthropicErrorBody:
+        """The body for *status_code*; *type_* is the provider's own error type, else the status's."""
+        return cls(error=AnthropicError(type=type_ or error_type(status_code), message=message))
 
     @classmethod
-    def sse_frame(cls, *, message: str, status_code: int) -> str:
+    def sse_frame(cls, *, message: str, status_code: int, type_: str | None = None) -> str:
         """The refusal as the `error` event of a stream that fails after its 200."""
-        body = cls.of(message=message, status_code=status_code)
+        body = cls.of(message=message, status_code=status_code, type_=type_)
         return f'event: error\ndata: {json.dumps(body.model_dump())}\n\n'
