@@ -70,6 +70,7 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     ('POST', '/portal/groups/{group}/entries'),
     ('PATCH', '/portal/groups/{group}/entries/{other}'),
     ('DELETE', '/portal/groups/{group}/entries/{other}'),
+    ('POST', '/portal/groups/{group}/entries/{other}/reset'),
     ('GET', '/portal/groups/{group}/extensions'),
     ('PUT', '/portal/groups/{group}/extensions/{other}'),
     ('GET', '/portal/groups/{group}/members'),

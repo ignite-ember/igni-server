@@ -127,7 +127,7 @@ class TestTheOrgKeepsItsWork:
             await _in_org(
                 org_db,
                 leaver_and_stayer['org'],
-                'SELECT count(*) FROM org_group_entries WHERE group_id = :g',
+                'SELECT count(*) FROM org_group_entries WHERE group_id = :g AND NOT is_main',
                 {'g': leaver_and_stayer['group']},
             )
         ).scalar()

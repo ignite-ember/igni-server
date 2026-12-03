@@ -133,7 +133,7 @@ class TestThroughTheApi:
         body = resp.json()
         assert any('WebSarch' in w for w in body['warnings'])
         # And the entry is there — a warning is not a refusal.
-        assert [e['entry_name'] for e in body['entries']] == ['reviewer']
+        assert [e['entry_name'] for e in body['entries']] == ['igni', 'reviewer']
 
     async def test_real_tools_warn_about_nothing(self, client, admin_headers, group):
         resp = await client.post(

@@ -188,4 +188,4 @@ class TestThroughTheApiItDoesNotCollideWithItself:
         warnings = resp.json()['warnings']
         assert any('already declares' in w for w in warnings), warnings
         # And it saved anyway — advisory, not a refusal.
-        assert len(resp.json()['entries']) == 2
+        assert len(resp.json()['entries']) == 3  # and the group's main agent
