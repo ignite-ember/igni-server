@@ -6,7 +6,7 @@ igni server is the API, the portal and the migrations. It versions on its own ca
 
 | Package | What it is | Repository | Version now |
 |---|---|---|---|
-| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.12.2 |
+| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.12.3 |
 
 The **Helm chart** version (`0.3.1`) moves independently of the server app version. Keep the two separate.
 
@@ -16,9 +16,9 @@ As of 2026-12-03:
 
 | | Published |
 |---|---|
-| igni server | the git tags **v0.12.2** (and **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
+| igni server | the git tags **v0.12.3** (and **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
-**This documentation describes 0.12.2** — the current release, which is the version the rest of the server pages are written against.
+**This documentation describes 0.12.3** — the current release, which is the version the rest of the server pages are written against.
 
 ## igni server 0.7.0: the pools are gone
 
@@ -130,6 +130,11 @@ The offline bundle carries Fleet 0.1.8, Artifacts 0.1.2 and CodeIndex 0.1.1. Upg
 - **What cloud workspaces need, documented.** [Cloud workspaces: what has to be set](/docs/server/cloud-workspaces) lists every requirement for the desktop's *This computer · Cloud* switch in the order the server checks it, with the sentence the app shows when one is missing. The chart sets `FLEET_GATEWAY_URL` from its new `fleetGatewayUrl` value.
 
 The offline bundle carries Fleet 0.1.9, Artifacts 0.1.2 and CodeIndex 0.1.1. Upgrade Fleet's node agents first, then the gateway, then igni server.
+
+
+## igni server 0.12.3: replies as long as the model allows
+
+A reply was cut off at 8,192 tokens, the model library's default, because igni asked for no limit. The model list now carries `max_output_tokens` for each model (a connection's own maximum, else the family default: 128,000 for current Claude models and GPT-5), and igni-core 1.0.15 asks for that much. A connection's set maximum is also a ceiling the chat proxy holds a request to. Upgrade Fleet to 0.1.10, then igni server, then the desktop app to 1.0.15.
 
 ## Where the release notes live
 

@@ -15,6 +15,10 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-03
+
+Upgrade Fleet to 0.1.10 first, node agents before the gateway, then igni server.
+
 ### Added
 
 - **The model list says how long a reply may be.** Each `GET /v1/chat/models` entry carries
@@ -27,6 +31,11 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   goes back to the family default) or on a node in `INFERENCE_BACKENDS`. A request asking either chat route
   for more is sent with the connection's number; one naming none goes as sent. Migration 0042 adds the
   nullable column.
+
+### Changed
+
+- **The offline bundle carries Fleet 0.1.10** (was 0.1.9), whose guest image runs igni-core 1.0.15: a reply is no
+  longer cut off at 8,192 tokens. The `igni-decisions` image installs igni-core 1.0.15.
 
 ## [0.12.2] - 2026-12-03
 
@@ -1012,7 +1021,8 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.12.2...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.12.3...HEAD
+[0.12.3]: https://github.com/ignite-ember/igni-server/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/ignite-ember/igni-server/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/ignite-ember/igni-server/compare/v0.11.0...v0.12.1
 # 0.12.0 was never released and its tag was withdrawn: its entry names the commit that carried it.
