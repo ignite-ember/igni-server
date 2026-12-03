@@ -282,6 +282,11 @@ state:
 # Model gateway. Empty falls back to the in-cluster default name below.
 mcpGatewayUrl: ""
 
+# Fleet gateway's public URL, the one the desktop app reaches (published as
+# `igni_gateway` in /.well-known/openid-configuration). Empty: no cloud
+# workspaces, and the desktop's This computer / Cloud switch stays disabled.
+fleetGatewayUrl: ""
+
 ai:
   # How long the API waits for a model to answer. Five minutes, because a
   # long completion legitimately takes that. Once per request: a

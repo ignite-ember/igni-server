@@ -65,6 +65,9 @@ data:
   */}}
   MCP_GATEWAY_URL: {{ .Values.mcpGatewayUrl | default (printf "http://%s-mcp-gateway:7778" (include "igni.fullname" .)) | quote }}
   AI__UPSTREAM_TIMEOUT: {{ .Values.ai.upstreamTimeout | quote }}
+  {{- with .Values.fleetGatewayUrl }}
+  FLEET_GATEWAY_URL: {{ . | quote }}
+  {{- end }}
 
   OIDC_ISSUER: {{ .Values.sso.issuer | quote }}
   OIDC_CLIENT_ID: {{ .Values.sso.clientId | quote }}
