@@ -1269,6 +1269,23 @@ def with_fleet(sealed: Sealed, tmp_path: pathlib.Path) -> Sealed:
     return sealed.model_copy(update={'tarball': pathlib.Path(result.stdout.strip())})
 
 
+class TestFleetsOwnKeyBesideItsSignature:
+    def test_the_release_key_is_accepted_and_left_out_of_the_bundle(self, sealed: Sealed, tmp_path: pathlib.Path):
+        release = _fleet_release(tmp_path, sign_with=sealed.key.secret)
+        shutil.copyfile(sealed.key.public, release / 'cosign.pub')
+
+        added = _add_artefact(sealed.staging, release, sealed.key.public, sealed.env)
+        assert added.returncode == 0, added.stderr
+        assert not (sealed.staging / 'artefacts' / 'igni-fleet' / 'cosign.pub').exists()
+
+        result = _seal(sealed.staging, sealed.key, tmp_path / 'with-fleet', sealed.env)
+        assert result.returncode == 0, result.stderr
+        bundle = sealed.model_copy(update={'tarball': pathlib.Path(result.stdout.strip())})
+        imported = _import(bundle, '--verify-only', '--cosign-key', str(sealed.key.public))
+        assert imported.returncode == 0, imported.stderr
+        assert 'igni-fleet 0.1.0 (9 files, SHA256SUMS matches, cosign-verified)' in imported.stdout
+
+
 class TestASignedArtefactIsCarried:
     def test_it_is_in_the_bundle_under_the_manifest(self, with_fleet: Sealed):
         staging = with_fleet.staging
@@ -1363,6 +1380,16 @@ class TestOnlyASignedArtefactIsCarried:
 
         assert result.returncode == 1
         assert 'extra is not listed in SHA256SUMS' in result.stderr
+
+    def test_a_cosign_pub_that_is_not_the_release_key(self, sealed: Sealed, tmp_path: pathlib.Path):
+        release = _fleet_release(tmp_path, sign_with=sealed.key.secret)
+        shutil.copyfile(sealed.other_key.public, release / 'cosign.pub')
+
+        result = _add_artefact(sealed.staging, release, sealed.key.public, sealed.env)
+
+        assert result.returncode == 1
+        assert 'igni-fleet: its cosign.pub is not the release key' in result.stderr
+        assert not (sealed.staging / 'artefacts.tsv').exists()
 
     def test_no_sbom(self, sealed: Sealed, tmp_path: pathlib.Path):
         release = _fleet_release(tmp_path, sign_with=None)

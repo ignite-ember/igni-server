@@ -605,6 +605,11 @@
           "level": 2,
           "id": "where-to-go-next",
           "title": "Where to go next"
+        },
+        {
+          "level": 2,
+          "id": "igni-server-0-12-1-the-bundle-takes-fleet-0-1-8",
+          "title": "igni server 0.12.1: the bundle takes Fleet 0.1.8"
         }
       ]
     }

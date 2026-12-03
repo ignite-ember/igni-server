@@ -15,6 +15,18 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-03
+
+0.12.0 was never released: its release run stopped at the offline bundle, which refused Fleet 0.1.8, and
+its tag was withdrawn. 0.12.1 is 0.12.0 with that fixed, and is the release to install.
+
+### Fixed
+
+- **The offline bundle takes Fleet 0.1.8.** Fleet now ships its public key as `cosign.pub` beside
+  `SHA256SUMS.sig`, unlisted in `SHA256SUMS`, and `igni-bundle add-artefact` refused it as an unlisted file.
+  It now accepts a `cosign.pub` only when it is byte for byte the release key it verifies with, and leaves it
+  out of the bundle; any other key is refused.
+
 ## [0.12.0] - 2026-12-03
 
 ### Added
@@ -954,8 +966,10 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.12.0...HEAD
-[0.12.0]: https://github.com/ignite-ember/igni-server/compare/v0.11.0...v0.12.0
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.12.1...HEAD
+[0.12.1]: https://github.com/ignite-ember/igni-server/compare/v0.11.0...v0.12.1
+# 0.12.0 was never released and its tag was withdrawn: its entry names the commit that carried it.
+[0.12.0]: https://github.com/ignite-ember/igni-server/tree/e867a61
 [0.11.0]: https://github.com/ignite-ember/igni-server/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/ignite-ember/igni-server/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/ignite-ember/igni-server/compare/v0.8.1...v0.9.0
