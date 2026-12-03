@@ -15,6 +15,10 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-03
+
+Upgrade Fleet to 0.1.11 first, node agents before the gateway, then igni server.
+
 ### Fixed
 
 - **A changed history no longer loses a Claude request to a thinking block.** On `/v1/messages`, a
@@ -29,10 +33,6 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   message after igni server's sentence, streamed or not, in the error shape each route's SDK reads,
   instead of only "The inference node refused the request (400)". Only those fields are read; addresses,
   keys and tokens are struck out and the message is cut at 1,000 characters.
-
-## [0.12.3] - 2026-12-03
-
-Upgrade Fleet to 0.1.10 first, node agents before the gateway, then igni server.
 
 ### Added
 
@@ -49,8 +49,8 @@ Upgrade Fleet to 0.1.10 first, node agents before the gateway, then igni server.
 
 ### Changed
 
-- **The offline bundle carries Fleet 0.1.10** (was 0.1.9), whose guest image runs igni-core 1.0.15: a reply is no
-  longer cut off at 8,192 tokens. The `igni-decisions` image installs igni-core 1.0.15.
+- **The offline bundle carries Fleet 0.1.11** (was 0.1.9), whose guest image runs igni-core 1.0.16 and ships Node and agent tools: a reply is no
+  longer cut off at 8,192 tokens. The `igni-decisions` image installs igni-core 1.0.16.
 
 ## [0.12.2] - 2026-12-03
 
