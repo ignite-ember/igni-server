@@ -6,19 +6,19 @@ igni server is the API, the portal and the migrations. It versions on its own ca
 
 | Package | What it is | Repository | Version now |
 |---|---|---|---|
-| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.11.0 |
+| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.12.0 |
 
 The **Helm chart** version (`0.3.0`) moves independently of the server app version. Keep the two separate.
 
 ## What is published
 
-As of 2026-12-02:
+As of 2026-12-03:
 
 | | Published |
 |---|---|
-| igni server | the git tags **v0.11.0** (and **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
+| igni server | the git tags **v0.12.0** (and **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
-**This documentation describes 0.11.0** — the current release, which is the version the rest of the server pages are written against.
+**This documentation describes 0.12.0** — the current release, which is the version the rest of the server pages are written against.
 
 ## igni server 0.7.0: the pools are gone
 
@@ -104,6 +104,20 @@ The offline bundle carries Fleet 0.1.6, Artifacts 0.1.2 and CodeIndex 0.1.1.
 - **The app card names its group**, with the group icon, and Groups has that icon in the sidebar.
 
 The offline bundle carries Fleet 0.1.7, Artifacts 0.1.2 and CodeIndex 0.1.1. Fleet 0.1.7 fixes the guest image's apt sources, which pointed at the machine that built it.
+
+## igni server 0.12.0: controls per organisation
+
+**0.12.0 changes interfaces**: an organisation's agent limits replace the server's instead of fitting under them (`RunQuotaResponse.caps` is now `defaults`), and a new model connection is read, edited and removed by the `node_id` its add returns. Nothing changes for an existing organisation on upgrade: every extension and shared connection stays available to every organisation, no model has a budget, and existing connections keep their ids.
+
+- **Extensions and shared connections for chosen organisations.** The super admin can make an extension, or a shared model connection, available to chosen organisations only. To any other organisation it is as if it were not there.
+- **Usage budgets per model.** The super admin gives an organisation a budget on a model per day or month, in tokens, requests or both. Once it is spent, the next request is refused before anything is sent upstream; its admins see their use against it on the Models page.
+- **An organisation sets its own agent limits.** Its own value replaces the server's, field by field; the server's applies where it sets none.
+- **A connection's name is not its id.** A new connection keeps the name typed and gets an id of its own, so the name is refused only within the organisation's own connections or the shared ones.
+- **Privileged layer paths, approved by the super admin.** A profile lists the dangerous guest paths its layer may change, and only a super admin adds one. A layer build refused for paths the profile does not list waits on the profile's own page for a super admin to approve exactly those paths.
+- **A profile has its own page**, with every setting, the last build and its log.
+- **A paused workspace is asleep.** A profile says how long a paused workspace stays in memory (`pause_max_s`, capped by the server's `max_pause_s`), and a paused workspace is shown asleep and not counted awake.
+
+The offline bundle carries Fleet 0.1.8, Artifacts 0.1.2 and CodeIndex 0.1.1. Upgrade Fleet's node agents to 0.1.8 first: a 0.1.7 node agent refuses the new profile fields.
 
 ## Where the release notes live
 
