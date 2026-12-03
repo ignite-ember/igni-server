@@ -73,6 +73,7 @@ This is the group that causes the most confusion, because a disabled feature is 
 | `NODE_REGISTRATION_TOKEN` | `''` | Node registration answers 404. |
 | `OIDC_ISSUER` | `''` | No SSO button; `/v1/auth/oidc` answers 404. |
 | `FLEET_GATEWAY_URL` | `''` | No cloud workspaces: the desktop's *This computer · Cloud* switch stays disabled. Set it to the Fleet gateway's public URL (Helm: `fleetGatewayUrl`); see [Cloud workspaces](/docs/server/cloud-workspaces). |
+| `DECISIONS_URL` | `''` | `/v1/decisions` answers 503 with `Retry-After`, and cloud workspaces' Bypass check is rules only. See [Running the decision model](/docs/server/running-the-decision-model), with `DECISIONS_SECRET` and `DECISIONS_TIMEOUT_SECONDS=300`. |
 
 `/ready` checks Postgres and Redis and nothing else. Only `unavailable` drains a replica from a load balancer; `busy` — a saturated connection pool — does not, because removing a working replica makes a capacity problem worse.
 
@@ -176,7 +177,7 @@ With the NetworkPolicy on, add the collector to `networkPolicy.egress`. The igni
 
 ## Secrets
 
-Secrets never belong in the ConfigMap. The chart creates a Secret from `secrets.*` by default, but the better arrangement is `secrets.existingSecret: "igni-secrets"`, which stops the chart rendering a Secret at all and keeps nothing sensitive in your values file, your Helm release object, or your CI logs. The keys it expects are `SECRET_ENCRYPTION_KEY` (required), `SECRET_ENCRYPTION_KEYS_PREVIOUS`, `POSTGRES_PASSWORD`, `SMTP_PASSWORD`, `SUPER_ADMIN_PASSWORD_HASH`, `METRICS_TOKEN`, `OIDC_CLIENT_SECRET`, `OAUTH_GOOGLE_CLIENT_SECRET`, `SCIM_TOKEN`.
+Secrets never belong in the ConfigMap. The chart creates a Secret from `secrets.*` by default, but the better arrangement is `secrets.existingSecret: "igni-secrets"`, which stops the chart rendering a Secret at all and keeps nothing sensitive in your values file, your Helm release object, or your CI logs. The keys it expects are `SECRET_ENCRYPTION_KEY` (required), `SECRET_ENCRYPTION_KEYS_PREVIOUS`, `POSTGRES_PASSWORD`, `SMTP_PASSWORD`, `SUPER_ADMIN_PASSWORD_HASH`, `METRICS_TOKEN`, `OIDC_CLIENT_SECRET`, `OAUTH_GOOGLE_CLIENT_SECRET`, `SCIM_TOKEN`, `DECISIONS_SECRET`.
 
 The chart omits empty optional secret values rather than writing `""`. It refuses to render without `secrets.secretEncryptionKey`, unless you supply the Secret yourself — in which case the server is what refuses.
 

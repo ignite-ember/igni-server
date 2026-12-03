@@ -466,6 +466,123 @@ jobs:
           retention-days: 90
 
   # ---------------------------------------------------------------------------
+  # Build & push the decisions image: Laya beside the server (docs/decisions.md)
+  # ---------------------------------------------------------------------------
+  # igni-core[decisions] at the version containers/decisions/Dockerfile
+  # pins; the model is not in the image. Not in the offline bundle: an
+  # air-gapped install mirrors this image and pre-seeds the model volume.
+  build-decisions:
+    name: Build Decisions
+    runs-on: ubuntu-latest
+    needs: [resolve]
+    # Only after `resolve`, which runs in igni__release only (S27).
+    environment: release
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ignite-ember/igni-server
+          ref: ${{ needs.resolve.outputs.sha }}
+
+      - id: meta
+        run: |
+          echo "tag=${{ needs.resolve.outputs.sha }}" >> "$GITHUB_OUTPUT"
+          # The chart's `decisions.image.tag` defaults to its `appVersion`, as the other two.
+          echo "version=${{ needs.resolve.outputs.version }}" >> "$GITHUB_OUTPUT"
+
+      # Nothing is pushed unsigned; see the backend's job.
+      - name: The signing key is in this environment
+        env:
+          COSIGN_KMS_KEY: ${{ vars.COSIGN_KMS_KEY }}
+          COSIGN_PUBLIC_KEY: ${{ vars.COSIGN_PUBLIC_KEY }}
+          GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          GCP_SIGNER_SERVICE_ACCOUNT: ${{ vars.GCP_SIGNER_SERVICE_ACCOUNT }}
+        run: |
+          missing=()
+          for name in COSIGN_KMS_KEY COSIGN_PUBLIC_KEY GCP_WORKLOAD_IDENTITY_PROVIDER GCP_SIGNER_SERVICE_ACCOUNT; do
+            [ -n "${!name}" ] || missing+=("${name}")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::No image is pushed unsigned. Missing variables in environment 'release': ${missing[*]}. See docs/OFFLINE_UPDATES.md."
+            exit 1
+          fi
+
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        run: |
+          set -euo pipefail
+          IMAGE="${{ env.REGISTRY }}/igni-decisions"
+          VERSION="${{ steps.meta.outputs.version }}"
+          if [ -z "${VERSION}" ]; then
+            echo "::error::The release version is empty; the image would be tagged with nothing. The meta step must write it."
+            exit 1
+          fi
+          TAGS=(-t "${IMAGE}:${{ steps.meta.outputs.tag }}" -t "${IMAGE}:latest"
+                -t "${IMAGE}:${VERSION}")
+          docker build "${TAGS[@]}" -f containers/decisions/Dockerfile containers/decisions
+          docker push "${IMAGE}" --all-tags
+
+      # Signed and attested as the backend is; see the comment there.
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SIGNER_SERVICE_ACCOUNT }}
+
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        with:
+          cosign-release: v2.4.1
+
+      - id: sign
+        name: Sign the decisions image
+        env:
+          COSIGN_KMS_KEY: ${{ vars.COSIGN_KMS_KEY }}
+        run: |
+          set -euo pipefail
+          REPOSITORY="${{ env.REGISTRY }}/igni-decisions"
+          REF="$(docker inspect --format '{{index .RepoDigests 0}}' "${REPOSITORY}:${{ steps.meta.outputs.tag }}")"
+          echo "ref=${REF}" >> "$GITHUB_OUTPUT"
+          cosign sign --yes --key "${COSIGN_KMS_KEY}" --tlog-upload=false "${REF}"
+
+      - name: SBOM — decisions image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ env.REGISTRY }}/igni-decisions:${{ steps.meta.outputs.tag }}
+          format: cyclonedx
+          output: sbom-decisions-image.cdx.json
+
+      - name: Attest the decisions SBOM
+        env:
+          COSIGN_KMS_KEY: ${{ vars.COSIGN_KMS_KEY }}
+          COSIGN_PUBLIC_KEY: ${{ vars.COSIGN_PUBLIC_KEY }}
+          REF: ${{ steps.sign.outputs.ref }}
+        run: |
+          set -euo pipefail
+          cosign attest --yes --key "${COSIGN_KMS_KEY}" --tlog-upload=false --type cyclonedx \
+            --predicate sbom-decisions-image.cdx.json "${REF}"
+          printf '%s\n' "${COSIGN_PUBLIC_KEY}" > "${RUNNER_TEMP}/cosign.pub"
+          cosign verify --key "${RUNNER_TEMP}/cosign.pub" --insecure-ignore-tlog=true "${REF}" > /dev/null
+          cosign verify-attestation --key "${RUNNER_TEMP}/cosign.pub" --insecure-ignore-tlog=true \
+            --type cyclonedx "${REF}" > /dev/null
+
+      - name: Upload decisions SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-decisions-${{ steps.meta.outputs.tag }}
+          path: sbom-decisions-image.cdx.json
+          retention-days: 90
+
+  # ---------------------------------------------------------------------------
   # Offline bundle — one signed tarball per release, for air-gapped customers
   # ---------------------------------------------------------------------------
   #

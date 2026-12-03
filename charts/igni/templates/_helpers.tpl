@@ -132,6 +132,27 @@ established who owned it.
 {{- printf "%s:%s" $repo (toString $tag) -}}
 {{- end -}}
 
+{{- define "igni.decisionsImage" -}}
+{{- $repo := .Values.decisions.image.repository | default "" -}}
+{{- if not $repo -}}
+{{- fail "decisions.image.repository is required with decisions.enabled. Point it at the registry your cluster pulls from, e.g. registry.example.com/igni/igni-decisions, or ghcr.io/ignite-ember/igni-decisions." -}}
+{{- end -}}
+{{- $tag := .Values.decisions.image.tag | default .Chart.AppVersion -}}
+{{- if eq (toString $tag) "latest" -}}
+{{- fail "decisions.image.tag must not be `latest`. Pin the tag you built." -}}
+{{- end -}}
+{{- printf "%s:%s" $repo (toString $tag) -}}
+{{- end -}}
+
+{{/* Where the API relays decisions: this release's service, one run elsewhere, or none. */}}
+{{- define "igni.decisionsUrl" -}}
+{{- if .Values.decisions.enabled -}}
+{{- printf "http://%s-decisions:8730" (include "igni.fullname" .) -}}
+{{- else -}}
+{{- .Values.decisions.url | default "" -}}
+{{- end -}}
+{{- end -}}
+
 {{/*
 Everything the chart refuses to guess.
 
@@ -159,6 +180,9 @@ somebody has to read logs to explain.
 {{- end -}}
 {{- if and (ne .Values.appEnv "prod") (ne .Values.appEnv "dev") -}}
 {{- fail "appEnv must be `prod` or `dev`." -}}
+{{- end -}}
+{{- if and .Values.decisions.enabled .Values.secrets.create (not .Values.secrets.existingSecret) (not .Values.secrets.decisionsSecret) -}}
+{{- fail "secrets.decisionsSecret is required with decisions.enabled: the secret igni server sends the decisions service, which refuses to start without one. Any long random string, e.g. python -c 'import secrets; print(secrets.token_urlsafe(32))' — or put DECISIONS_SECRET in secrets.existingSecret." -}}
 {{- end -}}
 {{- if and .Values.ingress.enabled (not .Values.ingress.host) -}}
 {{- fail "ingress.host is required when ingress.enabled is true." -}}

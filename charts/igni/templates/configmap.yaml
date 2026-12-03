@@ -68,6 +68,8 @@ data:
   {{- with .Values.fleetGatewayUrl }}
   FLEET_GATEWAY_URL: {{ . | quote }}
   {{- end }}
+  DECISIONS_URL: {{ include "igni.decisionsUrl" . | quote }}
+  DECISIONS_TIMEOUT_SECONDS: {{ .Values.decisions.timeoutSeconds | quote }}
 
   OIDC_ISSUER: {{ .Values.sso.issuer | quote }}
   OIDC_CLIENT_ID: {{ .Values.sso.clientId | quote }}

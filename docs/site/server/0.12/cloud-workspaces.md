@@ -71,6 +71,13 @@ api_url: "https://igni.example.com"
 """
 ```
 
+## Optional: Auto's last check in the cloud
+
+Auto mode's last check on commands is the decision model (Laya). VMs don't carry it: they ask igni server, which
+relays to a decisions service run beside it. Set `DECISIONS_URL` and `DECISIONS_SECRET` (Helm:
+`decisions.enabled`); see [Running the decision model](/docs/server/running-the-decision-model). Without it, Auto in
+a cloud workspace decides by its rules alone, and the VM's log says so once.
+
 ## Upgrading
 
 Upgrade Fleet's node agents first, then the gateway, then igni server.

@@ -37,6 +37,12 @@ Upgrade Fleet to 0.1.9 first, node agents before the gateway, then igni server.
   server and the portal address.
 - **The chart sets `FLEET_GATEWAY_URL`** from the new `fleetGatewayUrl` value, and `dist.env` lists it.
   Without it the server offers no cloud workspaces and the desktop's switch stays disabled.
+- **Laya beside the server, for cloud workspaces.** `/v1/decisions/{predict,decide,health}` relays a
+  producer's call (person, app or space credential) to a decisions service run beside igni server,
+  set with `DECISIONS_URL` and `DECISIONS_SECRET`; with none it answers 503 with `Retry-After`. A VM
+  needs no setting of its own. The new `igni-decisions` image (`containers/decisions/`), the chart's
+  optional `decisions` Deployment with a model-cache volume, and `docker-compose.decisions.yml` run
+  it. The model (~1.6 GB) downloads on first use or is pre-seeded; the offline bundle carries neither.
 
 ### Changed
 

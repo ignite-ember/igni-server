@@ -13,6 +13,7 @@ from .endpoints.client import (
 )
 from .endpoints.cloud import (
     app_vm_profile as cloud_app_vm_profile,
+    decisions as cloud_decisions,
     mcp_approvals as cloud_mcp_approvals,
     my_cloud as cloud_my_cloud,
     my_events as cloud_my_events,
@@ -177,6 +178,8 @@ router.include_router(platform_router)
 router.include_router(cloud_vm_commands.router, tags=['VM commands'])
 # A person's MCP approvals, read by igni in their cloud VM (§14).
 router.include_router(cloud_mcp_approvals.router, tags=['MCP approvals'])
+# Laya for cloud igni, relayed to the decisions service beside this server.
+router.include_router(cloud_decisions.router, tags=['Decisions'])
 # A person's own events, fetched by igni on their desktop (§15).
 router.include_router(cloud_my_events.router, tags=['Events'])
 # Whether a person has a cloud igni to use from the desktop, and who pulls
