@@ -23,24 +23,13 @@ import { refusalOf } from '../api/refusal'
 import { methodsOf, SECRET_STORED, useAuthMethods } from '../components/inference/auth'
 import { CloudBackendFields } from '../components/inference/CloudBackendFields'
 import { CONNECTION_STATE, formatAge, occupancy, problemOf, SOURCE_DETAIL } from '../components/inference/display'
-import { connectionName, INFERENCE_STATUS_KEY } from '../components/inference/fleet'
+import { connectionName, connectionsBack, INFERENCE_STATUS_KEY } from '../components/inference/fleet'
 import { isCloud, KINDS } from '../components/inference/kinds'
-import { ModelSettingsTable } from '../components/inference/ModelSettingsTable'
-import {
-  connectionDefaultsOf,
-  draftOf,
-  draftProblem,
-  MAX_OUTPUT_HINT,
-  MODELS_TABLE_HINT,
-  type ModelSettingsDraft,
-  type NodeDraft,
-  pinnedNodeUpdateOf,
-  servedModels,
-  withModelSetting,
-} from '../components/inference/nodeDraft'
+import { ModelCards } from '../components/inference/ModelCards'
+import { draftOf, draftProblem, MAX_OUTPUT_HINT, type NodeDraft, pinnedNodeUpdateOf } from '../components/inference/nodeDraft'
 import { RemoveConnectionDialog } from '../components/inference/RemoveConnectionDialog'
 import { ConnectionAvailabilitySection } from '../components/inference/ConnectionAvailabilitySection'
-import { managesConnection, scopeOf, SCOPE_WORD } from '../components/inference/scope'
+import { managesConnection, scopeOf, SCOPE_WORD, sharedReadOnlyNote } from '../components/inference/scope'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useMe } from '../hooks/useMe'
 import type { InferenceStatus, NodeStatus, PinnedNode } from '../types'
@@ -62,11 +51,6 @@ import { Switch } from '../ui/Switch'
 import { useSavedFlash } from '../ui/useSavedFlash'
 import { useToast } from '../ui/useToast'
 import { countOf } from '../utils/plural'
-
-/** Where a connection's page leads back to: the server's list, or the organisation's own Models page. */
-function backOf(own: boolean, superAdmin: boolean): { to: string; label: string } {
-  return own && !superAdmin ? { to: '/models', label: 'Models' } : { to: '/inference', label: 'Model connections' }
-}
 
 export function EditNodePage() {
   const { nodeId = '' } = useParams<{ nodeId: string }>()
@@ -93,7 +77,7 @@ export function EditNodePage() {
   const owner = stored.data ?? node
   const own = owner ? scopeOf(owner) === 'organization' : false
   const canManage = owner ? managesConnection(owner, me.data) : superAdmin
-  const back = backOf(own, superAdmin)
+  const back = connectionsBack(own, superAdmin)
   // The name it was added under, never the id the server gave it — not even while it loads.
   const name = owner ? connectionName(owner) : live.isPending || stored.isPending ? 'Connection' : nodeId
   useDocumentTitle(name)
@@ -126,14 +110,8 @@ export function EditNodePage() {
         <NodeForm key={nodeId} node={stored.data} live={node} own={own} superAdmin={superAdmin} back={back.to} />
       )}
       {stored.data && superAdmin && !own && <ConnectionAvailabilitySection key={`reach:${nodeId}`} node={stored.data} />}
-      {stored.data && !canManage && (
-        <Callout>
-          {stored.data.available_to === 'chosen'
-            ? 'Shared with your organisation and others the super admin chose, so only a super admin can change it.'
-            : 'Shared with every organisation on this server, so only a super admin can change it.'}
-        </Callout>
-      )}
-      {stored.data && !canManage && <ModelsSection draft={draftOf(stored.data)} />}
+      {stored.data && !canManage && <Callout>{sharedReadOnlyNote(stored.data)}</Callout>}
+      {stored.data && !canManage && <ModelCards node={stored.data} />}
 
       {!stored.isPending && definedElsewhere && (
         <Callout>
@@ -377,12 +355,6 @@ function NodeForm({
     setDraft(next)
     commit(next, at)
   }
-  const editModel = (model: string, change: Partial<ModelSettingsDraft>) => {
-    const modelSettings = withModelSetting(draft.modelSettings, model, change)
-    // A switch applies at once; a number when it is left.
-    if ('enabled' in change || 'multimodal' in change) editAndSave({ modelSettings }, 'models')
-    else edit({ modelSettings })
-  }
   const errorAt = (at: Section) =>
     error && where === at ? (
       <p className="ui-error" role="alert">
@@ -440,14 +412,7 @@ function NodeForm({
         {errorAt('capacity')}
       </DetailSection>
 
-      <ModelsSection
-        draft={draft}
-        saved={saved && where === 'models'}
-        disabled={save.isPending}
-        onChange={editModel}
-        onCommit={() => commit(draft, 'models')}
-        error={errorAt('models')}
-      />
+      <ModelCards node={node} />
 
       <DetailSection
         title="Remove connection"
@@ -495,40 +460,7 @@ function NodeForm({
 }
 
 /** Where on the page a save started, so its tick and its error show there. */
-type Section = 'connection' | 'capacity' | 'models'
-
-/** Each model the connection serves, with its own settings: editable, or read-only without *onChange*. */
-function ModelsSection({
-  draft,
-  saved = false,
-  disabled,
-  onChange,
-  onCommit,
-  error,
-}: {
-  draft: NodeDraft
-  saved?: boolean
-  disabled?: boolean
-  onChange?: (model: string, change: Partial<ModelSettingsDraft>) => void
-  onCommit?: () => void
-  error?: ReactNode
-}) {
-  const models = servedModels(draft, false)
-  if (models.length === 0) return null
-  return (
-    <DetailSection title="Models" actions={<SavedTick shown={saved} />} description={MODELS_TABLE_HINT}>
-      <ModelSettingsTable
-        models={models}
-        settings={draft.modelSettings}
-        defaults={connectionDefaultsOf(draft)}
-        onChange={onChange}
-        onCommit={onCommit}
-        disabled={disabled}
-      />
-      {error}
-    </DetailSection>
-  )
-}
+type Section = 'connection' | 'capacity'
 
 function withoutSecrets(d: NodeDraft): NodeDraft {
   return { ...d, apiKey: '', auth: { ...d.auth, secret: '' } }
@@ -543,7 +475,7 @@ function CountRow({ initial, saved, onCommit }: { initial: number; saved: boolea
   return (
     <SettingRow
       label="Requests at a time"
-      hint="How many requests igni has running here at once. It cannot see other users of the same server."
+      hint="How many requests igni has running here at once. It cannot see other users of the same server. The default for each of its models."
       saved={saved}
       error={valid ? undefined : 'Enter a whole number of at least 1.'}
       control={

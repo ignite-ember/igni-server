@@ -52,9 +52,11 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   maximum output are now the defaults for the models it serves, and each model may have its own:
   `model_settings: [{"model", "enabled", "multimodal", "max_output_tokens", "max_concurrent"}]` on
   `POST`/`PATCH /v1/portal/inference/nodes` (a `null` setting is the connection's; a `PATCH` replaces the
-  list, `[]` clears it), and the portal's **Models** table on the add dialog and the edit page, one row per
-  model with a blank cell taking the connection's value (read-only to an organisation admin viewing a
-  shared connection). A model switched off is neither routed to nor listed on that connection: with no
+  list, `[]` clears it). On the portal a connection's page shows a card per model with its values at a
+  glance, "(default)" where it takes the connection's; a card opens the model's own page
+  (`/inference/nodes/{id}/models/{model}`), where each field saves as it is edited and says what it takes
+  when empty, with a way back to the connection's value (read-only to an organisation admin viewing a
+  shared connection). The add dialog sets the connection's values, the defaults for its models. A model switched off is neither routed to nor listed on that connection: with no
   other connection serving it, it leaves `/v1/chat/models`, a request for it is refused as an unserved
   model's is, and a group cannot be pinned to it. A request carrying an image goes only to a connection
   where its model accepts images, while one does, and `/v1/chat/models` says `multimodal` per model. A

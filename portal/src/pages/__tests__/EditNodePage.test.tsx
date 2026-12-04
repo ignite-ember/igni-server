@@ -89,6 +89,11 @@ const AZURE: PinnedNode = {
   has_credential: true,
 }
 
+/** A card's chips, in order. */
+function chipsOf(card: HTMLElement): string[] {
+  return Array.from(card.querySelectorAll('.hero-chip')).map((chip) => chip.textContent ?? '')
+}
+
 function renderPage(nodeId = 'gpu-01') {
   return renderWithProviders(
     <Routes>
@@ -207,89 +212,67 @@ describe('The node edit page', () => {
     expect(sent[1].max_output_tokens).toBeNull()
   })
 
-  test('the Models table shows a row per model, its own values, and what each blank cell takes', async () => {
+  test('Models shows a card per served model, its values as chips, "(default)" where it takes the connection\'s', async () => {
     serveStored({
       max_output_tokens: 64000,
-      model_settings: [{ model: 'igni-1.0-27b', enabled: null, multimodal: null, max_output_tokens: 32000, max_concurrent: null }],
+      multimodal: true,
+      model_settings: [
+        { model: 'igni-1.0-27b', enabled: null, multimodal: false, max_output_tokens: 32000, max_concurrent: 4 },
+        { model: 'legal-review', enabled: false, multimodal: null, max_output_tokens: null, max_concurrent: null },
+      ],
     })
     renderPage()
 
-    const table = await screen.findByRole('table', { name: 'Models' })
-    expect(within(table).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[0].textContent)).toEqual([
-      'igni-1.0-27b',
-      'legal-review',
+    const cards = within(await screen.findByRole('list', { name: 'Models' })).getAllByRole('listitem')
+    expect(cards.map((card) => card.getAttribute('aria-label'))).toEqual(['igni-1.0-27b', 'legal-review'])
+    expect(chipsOf(cards[0])).toEqual(['Enabled', 'No images', 'Max output tokens: 32,000', 'Requests at a time: 4'])
+    expect(chipsOf(cards[1])).toEqual([
+      'Off',
+      'Accepts images',
+      'Max output tokens: 64,000 (default)',
+      'Requests at a time: 64 (default)',
     ])
-    expect(screen.getByRole('spinbutton', { name: 'Max output tokens for igni-1.0-27b' })).toHaveValue(32000)
-    const inherited = screen.getByRole('spinbutton', { name: 'Max output tokens for legal-review' })
-    expect(inherited).toHaveValue(null)
-    expect(inherited).toHaveAttribute('placeholder', '64000 (default)')
-    expect(screen.getByRole('spinbutton', { name: 'Requests at a time for legal-review' })).toHaveAttribute(
-      'placeholder',
-      'default (64)',
+  })
+
+  test('a model with nothing of its own, on a connection with no maximum, says the family default', async () => {
+    serveStored()
+    renderPage()
+
+    const card = await screen.findByRole('listitem', { name: 'legal-review' })
+    expect(chipsOf(card)).toEqual(['Enabled', 'No images', 'Max output tokens: family default', 'Requests at a time: 64 (default)'])
+  })
+
+  test("a card opens the model's page, its id kept whole even with ':' and '/'", async () => {
+    serveStored({ models: ['igni-1.0-27b', 'org/model:v2'] })
+    renderPage()
+
+    expect(await screen.findByRole('link', { name: 'org/model:v2' })).toHaveAttribute(
+      'href',
+      '/inference/nodes/gpu-01/models/org%2Fmodel%3Av2',
     )
+    expect(screen.getByRole('link', { name: 'igni-1.0-27b' })).toHaveAttribute('href', '/inference/nodes/gpu-01/models/igni-1.0-27b')
   })
 
-  test("a model's number saves when left, and clearing it goes back to the connection's", async () => {
-    serveStored({
-      model_settings: [{ model: 'igni-1.0-27b', enabled: null, multimodal: null, max_output_tokens: 32000, max_concurrent: null }],
-    })
+  test("the page no longer edits a model's settings in place", async () => {
+    serveStored()
+    renderPage()
+
+    await screen.findByRole('list', { name: 'Models' })
+    expect(screen.queryByRole('table', { name: 'Models' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: /legal-review/ })).not.toBeInTheDocument()
+  })
+
+  test("an edit of the connection keeps each model's stored settings", async () => {
+    const own = [{ model: 'legal-review', enabled: false, multimodal: null, max_output_tokens: 4096, max_concurrent: null }]
+    serveStored({ model_settings: own })
     const sent = capturePatch()
     renderPage()
     const user = userEvent.setup()
-    const nulls = { enabled: null, multimodal: null, max_output_tokens: null, max_concurrent: null }
 
-    await user.type(await screen.findByRole('spinbutton', { name: 'Requests at a time for legal-review' }), '4')
-    expect(sent).toHaveLength(0)
-    await user.tab()
+    await user.click(await screen.findByRole('switch', { name: 'Accepts images' }))
+
     await waitFor(() => expect(sent).toHaveLength(1))
-    expect(sent[0].model_settings).toEqual([
-      { ...nulls, model: 'igni-1.0-27b', max_output_tokens: 32000 },
-      { ...nulls, model: 'legal-review', max_concurrent: 4 },
-    ])
-
-    await user.clear(screen.getByRole('spinbutton', { name: 'Max output tokens for igni-1.0-27b' }))
-    await user.tab()
-    await waitFor(() => expect(sent).toHaveLength(2))
-    expect(sent[1].model_settings).toEqual([{ ...nulls, model: 'legal-review', max_concurrent: 4 }])
-  })
-
-  test("a model's switches save at once, and one set back to the connection's follows it again", async () => {
-    serveStored({ multimodal: true })
-    const sent = capturePatch()
-    renderPage()
-    const user = userEvent.setup()
-    const nulls = { enabled: null, multimodal: null, max_output_tokens: null, max_concurrent: null }
-
-    const enabled = await screen.findByRole('switch', { name: 'legal-review enabled' })
-    const images = screen.getByRole('switch', { name: 'legal-review accepts images' })
-    expect(images).toBeChecked()
-    await user.click(enabled)
-    await waitFor(() => expect(sent).toHaveLength(1))
-    expect(sent[0].model_settings).toEqual([{ ...nulls, model: 'legal-review', enabled: false }])
-
-    await user.click(images)
-    await waitFor(() => expect(sent).toHaveLength(2))
-    expect(sent[1].model_settings).toEqual([{ ...nulls, model: 'legal-review', enabled: false, multimodal: false }])
-
-    await user.click(enabled)
-    await user.click(images)
-    await waitFor(() => expect(sent).toHaveLength(4))
-    expect(sent[3].model_settings).toEqual([])
-  })
-
-  test("a model's number past the connection's is refused, naming the model, and not sent", async () => {
-    serveStored({ max_concurrent: 8 })
-    const sent = capturePatch()
-    renderPage()
-    const user = userEvent.setup()
-
-    await user.type(await screen.findByRole('spinbutton', { name: 'Requests at a time for legal-review' }), '9')
-    await user.tab()
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      "Requests at a time for legal-review is a whole number from 1 to 8 (the connection's), or blank.",
-    )
-    expect(sent).toHaveLength(0)
+    expect(sent[0].model_settings).toEqual(own)
   })
 
   test('a blank API key leaves the stored one alone', async () => {
@@ -792,7 +775,7 @@ describe('An organisation admin on a connection page', () => {
     expect(screen.queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument()
   })
 
-  test("a shared connection's models are shown read-only, with what each takes", async () => {
+  test("a shared connection's models are shown as cards, each opening its read-only page", async () => {
     serveStored({
       scope: 'shared',
       owner_org_id: null,
@@ -801,23 +784,9 @@ describe('An organisation admin on a connection page', () => {
     serveLiveOf('shared')
     renderPage()
 
-    const table = await screen.findByRole('table', { name: 'Models' })
-    const [, first, second] = within(table).getAllByRole('row')
-    expect(within(first).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
-      'igni-1.0-27b',
-      'On',
-      'No',
-      'family default',
-      'default (64)',
-    ])
-    expect(within(second).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
-      'legal-review',
-      'Off',
-      'No',
-      '4096',
-      'default (64)',
-    ])
-    expect(within(table).queryByRole('switch')).not.toBeInTheDocument()
-    expect(within(table).queryByRole('spinbutton')).not.toBeInTheDocument()
+    const card = await screen.findByRole('listitem', { name: 'legal-review' })
+    expect(chipsOf(card)).toEqual(['Off', 'No images', 'Max output tokens: 4,096', 'Requests at a time: 64 (default)'])
+    expect(within(card).getByRole('link', { name: 'legal-review' })).toHaveAttribute('href', '/inference/nodes/gpu-01/models/legal-review')
+    expect(within(card).queryByRole('switch')).not.toBeInTheDocument()
   })
 })

@@ -17,18 +17,7 @@ import { CloudBackendFields } from './CloudBackendFields'
 import { INFERENCE_STATUS_KEY } from './fleet'
 import { GpuNodeFields } from './GpuNodeFields'
 import { isCloud, KINDS } from './kinds'
-import { ModelSettingsTable } from './ModelSettingsTable'
-import {
-  connectionDefaultsOf,
-  draftProblem,
-  EMPTY_DRAFT,
-  MAX_OUTPUT_HINT,
-  MODELS_TABLE_HINT,
-  type NodeDraft,
-  pinnedNodeOf,
-  servedModels,
-  withModelSetting,
-} from './nodeDraft'
+import { draftProblem, EMPTY_DRAFT, MAX_OUTPUT_HINT, type NodeDraft, pinnedNodeOf } from './nodeDraft'
 
 /**
  * Add a connection: the customer's own GPU server, or a cloud's model
@@ -62,7 +51,6 @@ export function NodeDialog({ onClose, forOrganisation = false }: { onClose: () =
 
   const kinds: BackendKind[] = table.data?.map((row) => row.kind) ?? ['openai']
   const problem = draftProblem(draft, method, { adding: true, probe })
-  const served = servedModels(draft, true)
 
   function chooseKind(value: string) {
     const kind = kinds.find((k) => k === value)
@@ -184,18 +172,9 @@ export function NodeDialog({ onClose, forOrganisation = false }: { onClose: () =
         <span>Accepts images</span>
       </label>
 
-      {served.length > 0 && (
-        <div className="ui-field">
-          <span className="ui-label">Models</span>
-          <p className="ui-hint">{MODELS_TABLE_HINT}</p>
-          <ModelSettingsTable
-            models={served}
-            settings={draft.modelSettings}
-            defaults={connectionDefaultsOf(draft)}
-            onChange={(model, change) => edit({ modelSettings: withModelSetting(draft.modelSettings, model, change) })}
-          />
-        </div>
-      )}
+      <p className="help-line">
+        These are the defaults for each of its models. Once it is added, open its page to set any model&apos;s own.
+      </p>
 
       {!forOrganisation && (
         <div className="ui-field">

@@ -13,11 +13,10 @@ import {
   draftProblem,
   EMPTY_DRAFT,
   type NodeDraft,
-  connectionDefaultsOf,
-  inheritedConcurrency,
-  inheritedMaxOutput,
   INHERITED,
+  modelRowProblem,
   modelSettingsOf,
+  modelSettingsWith,
   parseModelIds,
   pinnedNodeOf,
   pinnedNodeUpdateOf,
@@ -224,10 +223,33 @@ describe("each model's own settings", () => {
     expect(draftOf(stored).modelSettings).toEqual({})
   })
 
-  test('a blank cell says what it takes: the connection\'s value, else the family default', () => {
-    expect(inheritedMaxOutput(connectionDefaultsOf({ ...MULTI, maxOutputTokens: '64000' }))).toBe('64000 (default)')
-    expect(inheritedMaxOutput(connectionDefaultsOf(MULTI))).toBe('family default')
-    expect(inheritedConcurrency(connectionDefaultsOf(MULTI))).toBe('default (8)')
+  test("saving one model sends every stored model's entry, only that model's replaced", () => {
+    const stored = {
+      node_id: 'n', base_url: 'http://n/v1', models: ['a', 'b', 'c'], max_concurrent: 4, multimodal: false, enabled: true,
+      has_api_key: false, kind: 'openai' as const, region: null, project: null, model_ids: {}, auth: 'none' as const,
+      auth_settings: {}, has_credential: false,
+      model_settings: [
+        { ...NULLS, model: 'a', max_output_tokens: 100 },
+        { ...NULLS, model: 'c', enabled: false },
+      ],
+    }
+
+    expect(modelSettingsWith(stored, 'b', { ...INHERITED, maxConcurrent: '2' })).toEqual([
+      { ...NULLS, model: 'a', max_output_tokens: 100 },
+      { ...NULLS, model: 'b', max_concurrent: 2 },
+      { ...NULLS, model: 'c', enabled: false },
+    ])
+    expect(modelSettingsWith(stored, 'a', INHERITED)).toEqual([{ ...NULLS, model: 'c', enabled: false }])
+  })
+
+  test("one model's problem names it, and its requests at a time stop at the connection's", () => {
+    expect(modelRowProblem('m', { ...INHERITED, maxConcurrent: '4' }, 4)).toBeNull()
+    expect(modelRowProblem('m', { ...INHERITED, maxConcurrent: '5' }, 4)).toBe(
+      "Requests at a time for m is a whole number from 1 to 4 (the connection's), or blank.",
+    )
+    expect(modelRowProblem('m', { ...INHERITED, maxOutputTokens: 'x' }, 4)).toBe(
+      'Max output tokens for m is a whole number from 1 to 1,000,000, or blank.',
+    )
   })
 
   test('changing one row leaves the others', () => {

@@ -124,14 +124,10 @@ export function maxOutputOf(draft: NodeDraft): number | null | undefined {
 /** The most a maximum output may be, as the server holds it. */
 export const MAX_OUTPUT_TOKENS_BOUND = 1_000_000
 
-/** The help text of the Models table. */
-export const MODELS_TABLE_HINT =
-  'Each model it serves. A blank cell takes the connection’s value above; a model switched off is neither routed to nor listed here.'
-
 /** The most requests at a time a model may be given, as the server holds it. */
 export const MAX_CONCURRENT_BOUND = 10_000
 
-/** One model's row of the Models table, as typed: null and blank take the connection's value. */
+/** One model's own settings, as typed: null and blank take the connection's value. */
 export interface ModelSettingsDraft {
   enabled: boolean | null
   multimodal: boolean | null
@@ -142,7 +138,7 @@ export interface ModelSettingsDraft {
 /** A row that sets nothing: every value the connection's. */
 export const INHERITED: ModelSettingsDraft = { enabled: null, multimodal: null, maxOutputTokens: '', maxConcurrent: '' }
 
-/** Stored settings, as the Models table starts from them. */
+/** Stored settings, by model, as typed. */
 export function modelSettingsDraftOf(settings: ModelSettings[]): Record<string, ModelSettingsDraft> {
   return Object.fromEntries(
     settings.map((s) => [
@@ -157,7 +153,7 @@ export function modelSettingsDraftOf(settings: ModelSettings[]): Record<string, 
   )
 }
 
-/** The models the connection serves, in its order: what the Models table has a row for. */
+/** The models the connection serves, in its order: each has its own settings. */
 export function servedModels(draft: NodeDraft, adding: boolean): string[] {
   return adding && !isCloud(draft.kind) ? draft.models : modelsIn(draft.modelsText)
 }
@@ -188,46 +184,34 @@ export function modelSettingsOf(draft: NodeDraft, adding: boolean): ModelSetting
   })
 }
 
-/** Why a model's row cannot be saved, naming the model, or null when every row can. */
-export function modelSettingsProblem(draft: NodeDraft, adding: boolean): string | null {
-  const most = Math.min(MAX_CONCURRENT_BOUND, draft.maxConcurrent)
-  for (const model of servedModels(draft, adding)) {
-    const row = draft.modelSettings[model] ?? INHERITED
-    if (wholeUpTo(row.maxOutputTokens, MAX_OUTPUT_TOKENS_BOUND) === undefined) {
-      return `Max output tokens for ${model} is a whole number from 1 to 1,000,000, or blank.`
-    }
-    if (wholeUpTo(row.maxConcurrent, most) === undefined) {
-      return `Requests at a time for ${model} is a whole number from 1 to ${most.toLocaleString('en')} (the connection's), or blank.`
-    }
+/** Why one model's settings cannot be saved, naming the model, or null when they can. */
+export function modelRowProblem(model: string, row: ModelSettingsDraft, connectionMaxConcurrent: number): string | null {
+  const most = Math.min(MAX_CONCURRENT_BOUND, connectionMaxConcurrent)
+  if (wholeUpTo(row.maxOutputTokens, MAX_OUTPUT_TOKENS_BOUND) === undefined) {
+    return `Max output tokens for ${model} is a whole number from 1 to 1,000,000, or blank.`
+  }
+  if (wholeUpTo(row.maxConcurrent, most) === undefined) {
+    return `Requests at a time for ${model} is a whole number from 1 to ${most.toLocaleString('en')} (the connection's), or blank.`
   }
   return null
 }
 
-/** The connection's own values, which a model's blank cell takes. */
-export interface ConnectionDefaults {
-  multimodal: boolean
-  /** As typed; blank is the model family's default. */
-  maxOutputTokens: string
-  maxConcurrent: number
+/** Why a model's settings cannot be saved, naming the model, or null when every model's can. */
+export function modelSettingsProblem(draft: NodeDraft, adding: boolean): string | null {
+  for (const model of servedModels(draft, adding)) {
+    const problem = modelRowProblem(model, draft.modelSettings[model] ?? INHERITED, draft.maxConcurrent)
+    if (problem) return problem
+  }
+  return null
 }
 
-/** The connection's values in *draft*, as its Models table inherits them. */
-export function connectionDefaultsOf(draft: NodeDraft): ConnectionDefaults {
-  return { multimodal: draft.multimodal, maxOutputTokens: draft.maxOutputTokens, maxConcurrent: draft.maxConcurrent }
+/** Every stored model's settings with *model*'s replaced by *row*: what saving one model sends, the others untouched. */
+export function modelSettingsWith(node: PinnedNode, model: string, row: ModelSettingsDraft): ModelSettings[] {
+  const draft = draftOf(node)
+  return modelSettingsOf({ ...draft, modelSettings: withModelSetting(draft.modelSettings, model, row) }, false)
 }
 
-/** What a blank max output cell takes, as its placeholder says it. */
-export function inheritedMaxOutput(defaults: ConnectionDefaults): string {
-  const own = defaults.maxOutputTokens.trim()
-  return own ? `${own} (default)` : 'family default'
-}
-
-/** What a blank requests-at-a-time cell takes. */
-export function inheritedConcurrency(defaults: ConnectionDefaults): string {
-  return `default (${defaults.maxConcurrent})`
-}
-
-/** *settings* with *model*'s row changed. */
+/** *settings* with *model*'s own changed. */
 export function withModelSetting(
   settings: Record<string, ModelSettingsDraft>,
   model: string,

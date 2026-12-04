@@ -7,7 +7,7 @@
  * of another method, no secret that was not typed.
  */
 import { http, HttpResponse } from 'msw'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
 
@@ -247,64 +247,22 @@ describe('Adding Claude', () => {
     } satisfies PinnedNodeInput)
   })
 
-  test('the Models table has a row per model typed, each blank cell saying what it takes', async () => {
+  test("the dialog sets only the connection's defaults: each model's own are set from its page once added", async () => {
+    const sent = captureAdd()
     const user = await openAs(/^anthropic/i)
 
     await user.type(screen.getByRole('textbox', { name: /^models/i }), 'claude-sonnet-5-5, claude-haiku-5')
-    await user.type(screen.getByRole('spinbutton', { name: 'Max output tokens' }), '64000')
-
-    const table = screen.getByRole('table', { name: 'Models' })
-    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
-      'Model',
-      'Enabled',
-      'Accepts images',
-      'Max output tokens',
-      'Requests at a time',
-    ])
-    expect(within(table).getAllByRole('row')).toHaveLength(3)
-    const haiku = screen.getByRole('spinbutton', { name: 'Max output tokens for claude-haiku-5' })
-    expect(haiku).toHaveAttribute('placeholder', '64000 (default)')
-    expect(screen.getByRole('spinbutton', { name: 'Requests at a time for claude-haiku-5' })).toHaveAttribute(
-      'placeholder',
-      'default (64)',
-    )
-    expect(screen.getByRole('switch', { name: 'claude-haiku-5 enabled' })).toBeChecked()
-    expect(screen.getByRole('switch', { name: 'claude-haiku-5 accepts images' })).not.toBeChecked()
-  })
-
-  test("each model's own settings are sent with the connection, and untouched rows are not", async () => {
-    const sent = captureAdd()
-    const user = await openAs(/^anthropic/i)
-
-    await user.type(screen.getByRole('textbox', { name: /^models/i }), 'claude-sonnet-5-5, claude-haiku-5, claude-opus-5-5')
     await user.type(screen.getByLabelText(/api key/i), 'sk-ant-KEY')
     await user.type(screen.getByRole('textbox', { name: /^name/i }), 'anthropic')
-    await user.type(screen.getByRole('spinbutton', { name: 'Max output tokens for claude-sonnet-5-5' }), '32000')
-    await user.type(screen.getByRole('spinbutton', { name: 'Requests at a time for claude-sonnet-5-5' }), '4')
-    await user.click(screen.getByRole('switch', { name: 'claude-haiku-5 enabled' }))
-    await user.click(screen.getByRole('switch', { name: 'claude-haiku-5 accepts images' }))
+
+    expect(screen.queryByRole('table', { name: 'Models' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: /claude-haiku-5/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('spinbutton', { name: /for claude-haiku-5/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/These are the defaults for each of its models\. Once it is added, open its page/)).toBeInTheDocument()
     await user.click(submit())
 
     await waitFor(() => expect(sent).toHaveLength(1))
-    const nulls = { enabled: null, multimodal: null, max_output_tokens: null, max_concurrent: null }
-    expect(sent[0].model_settings).toEqual([
-      { ...nulls, model: 'claude-sonnet-5-5', max_output_tokens: 32000, max_concurrent: 4 },
-      { ...nulls, model: 'claude-haiku-5', enabled: false, multimodal: true },
-    ])
-  })
-
-  test("a model's requests at a time above the connection's are refused before anything is sent", async () => {
-    const sent = captureAdd()
-    const user = await openAs(/^anthropic/i)
-
-    await user.type(screen.getByRole('textbox', { name: /^models/i }), 'claude-haiku-5')
-    await user.type(screen.getByLabelText(/api key/i), 'sk-ant-KEY')
-    await user.type(screen.getByRole('textbox', { name: /^name/i }), 'anthropic')
-    await user.type(screen.getByRole('spinbutton', { name: 'Requests at a time for claude-haiku-5' }), '65')
-    await user.click(submit())
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Requests at a time for claude-haiku-5 is a whole number from 1 to 64')
-    expect(sent).toHaveLength(0)
+    expect(sent[0]).not.toHaveProperty('model_settings')
   })
 
   test('a maximum output typed is sent with the connection, and its hint names the family default', async () => {

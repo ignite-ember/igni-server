@@ -35,6 +35,7 @@ import { ModelsPage } from "./pages/ModelsPage";
 import { CloudWorkspacesPage } from "./pages/CloudWorkspacesPage";
 import { VmProfilePage } from "./pages/VmProfilePage";
 import { ModelsAndLimitsPage } from "./pages/ModelsAndLimitsPage";
+import { ModelSettingsPage } from "./pages/ModelSettingsPage";
 import { ServerCommandsPage } from "./pages/ServerCommandsPage";
 import { MovedTo } from "./components/layout/MovedTo";
 import { OrgExtensionsPage } from "./pages/OrgExtensionsPage";
@@ -120,6 +121,10 @@ export default function App() {
                       <Route
                         path="inference/nodes/:nodeId/edit"
                         element={<EditNodePage />}
+                      />
+                      <Route
+                        path="inference/nodes/:nodeId/models/:model"
+                        element={<ModelSettingsPage />}
                       />
                       <Route path="settings" element={<SettingsPage />} />
                       <Route path="super-admins" element={<SuperAdminsPage />} />
