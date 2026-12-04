@@ -17,6 +17,26 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ### Added
 
+- **Adding a model connection is a page, in steps, and no model is typed as a list.** "Add connection" on Models &
+  limits (and a super admin's on All models & limits, for one organisation with `?org=`) opens
+  `/inference/nodes/new` rather than a dialog. The provider is chosen from tiles (your own server, OpenAI, Anthropic,
+  AWS Bedrock, Vertex AI, Azure OpenAI, Microsoft Foundry; kept in `?kind=`, so Back returns to them); then its address
+  and sign-in, and **Test connection**, which asks the provider (`POST /v1/portal/inference/nodes/draft/test`). What
+  went wrong shows under the field it is about: a refused key under the key, an address nothing answers at under the
+  address, an organisation admin's address on the server itself under the address. A key the provider refused is
+  never saved; your own server that is not up yet may be added anyway. Changing the address or the credentials clears
+  the answer. Its models follow: a provider that lists (your own server, OpenAI, Anthropic, Bedrock) offers a
+  searchable checklist with Select all and Select none and the limits each model reported, everything ticked on your
+  own server and nothing on a cloud, Bedrock's inference profiles first; one that does not (Vertex AI, Azure) takes
+  each model on a row of its own (an Azure deployment by its name), named in igni from its ID, with a **Test** button
+  (`POST /v1/portal/inference/nodes/draft/models/test`) that says it answers and how fast, or what refused it in the
+  provider's own words, and a row that did not pass is added only with **Add anyway**. Then its name, suggested from
+  where it is, and **Add connection**, which opens the new connection's Models tab. A saved connection's Models tab
+  has the same **Add model** row, tested with its stored credentials (`POST /v1/portal/inference/nodes/{id}/models/test`),
+  and **Refresh models** for an Anthropic or Bedrock connection too. The comma-separated models field and the
+  `name = provider-name` box are gone from the connection page, which no longer sends a connection's models when its
+  address or sign-in is saved.
+
 - **A connection is tested before it is added, and each model on it.** `POST /v1/portal/inference/nodes/draft/test`
   takes the draft (`kind`, `base_url`, `region`, `project`, `auth`, `auth_settings`, `api_key`, `credential`), calls
   its provider with exactly those credentials through a credentials cache dropped with the request, and answers

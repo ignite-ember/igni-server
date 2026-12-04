@@ -287,14 +287,14 @@ describe('The Models tab', () => {
     const user = userEvent.setup()
 
     await user.click(await screen.findByRole('button', { name: 'Refresh models' }))
-    expect(await screen.findByText('Found 4 models on the server.')).toBeInTheDocument()
+    expect(await screen.findByText('Found 4 models.')).toBeInTheDocument()
     expect(asked).toBe(1)
     expect(await screen.findByRole('button', { name: 'Disabled (3)' })).toBeInTheDocument()
   })
 
   test.each([
-    [{ reachable: false, models: [], detail: 'No response within 3s', latency_ms: null, needs_credentials: false }, 'The server did not answer'],
-    [{ reachable: true, models: [], detail: null, latency_ms: 4, needs_credentials: true }, 'The server wants a token'],
+    [{ reachable: false, models: [], detail: 'No response within 3s', latency_ms: null, needs_credentials: false }, 'Nothing answered'],
+    [{ reachable: true, models: [], detail: null, latency_ms: 4, needs_credentials: true }, 'The credentials were refused'],
   ])('a refresh that gets no list says why and keeps what was found', async (probe, said) => {
     serveStored()
     server.use(http.post('/v1/portal/inference/nodes/gpu-01/discover', () => HttpResponse.json(probe)))
@@ -317,16 +317,32 @@ describe('The Models tab', () => {
     )
     renderPage()
 
-    expect(await screen.findByText('Found 1 model on the server.')).toBeInTheDocument()
+    expect(await screen.findByText('Found 1 model.')).toBeInTheDocument()
     expect(asked).toBe(1)
   })
 
-  test("a cloud's models are typed, so there is nothing to refresh", async () => {
-    serveStored({ kind: 'anthropic', discovered_models: null })
+  test.each(['anthropic', 'bedrock'] as const)('a %s connection lists its models, so it is asked again too', async (kind) => {
+    serveStored({ kind, discovered_models: null })
+    let asked = 0
+    server.use(
+      http.post('/v1/portal/inference/nodes/gpu-01/discover', () => {
+        asked += 1
+        return HttpResponse.json({ reachable: true, models: ['x'], detail: null, latency_ms: 5, needs_credentials: false })
+      }),
+    )
+    renderPage()
+
+    expect(await screen.findByRole('button', { name: 'Refresh models' })).toBeInTheDocument()
+    await waitFor(() => expect(asked).toBe(1))
+  })
+
+  test.each(['vertex_openai', 'azure_openai'] as const)('a %s connection does not list, so there is nothing to refresh, only Add model', async (kind) => {
+    serveStored({ kind, discovered_models: null })
     renderPage()
 
     await screen.findByRole('listitem', { name: 'igni-1.0-27b' })
     expect(screen.queryByRole('button', { name: 'Refresh models' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add model' })).toBeInTheDocument()
   })
 
   test('a member who is not an admin sees the cards without switches or refresh', async () => {
@@ -337,6 +353,7 @@ describe('The Models tab', () => {
     await screen.findByRole('listitem', { name: 'igni-1.0-27b' })
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Refresh models' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add model' })).not.toBeInTheDocument()
   })
 
   test("a member is not asked for the organisation's budgets", async () => {

@@ -141,7 +141,16 @@ describe('The node edit page', () => {
     renderPage()
 
     expect(await screen.findByDisplayValue('http://gpu-01.internal:8000/v1')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('igni-1.0-27b, legal-review')).toBeInTheDocument()
+  })
+
+  test('the Connection tab has no models field: its models are on the Models tab', async () => {
+    serveStored()
+
+    renderPage()
+
+    await screen.findByDisplayValue('http://gpu-01.internal:8000/v1')
+    expect(screen.queryByRole('textbox', { name: /^models/i })).toBeNull()
+    expect(screen.queryByDisplayValue('igni-1.0-27b, legal-review')).toBeNull()
   })
 
   test('nothing is written while typing; leaving the field saves it', async () => {
@@ -157,7 +166,7 @@ describe('The node edit page', () => {
     renderPage()
     const user = userEvent.setup()
 
-    await user.type(await screen.findByDisplayValue('igni-1.0-27b, legal-review'), ', third')
+    await user.type(await screen.findByDisplayValue('http://gpu-01.internal:8000/v1'), '/x')
 
     expect(patched).toBe(false)
     await user.tab()
@@ -175,11 +184,12 @@ describe('The node edit page', () => {
     renderPage()
     const user = userEvent.setup()
 
-    await user.type(await screen.findByRole('textbox', { name: /^models/i }), ', third')
+    await user.type(await screen.findByDisplayValue('http://gpu-01.internal:8000/v1'), '/x')
     await leave(user)
 
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0]).not.toHaveProperty('api_key')
+    expect(sent[0]).not.toHaveProperty('models')
   })
 
   test('a key that was typed is sent', async () => {
@@ -226,7 +236,7 @@ describe('The node edit page', () => {
     renderPage()
     const user = userEvent.setup()
 
-    await user.type(await screen.findByRole('textbox', { name: /^models/i }), ', third')
+    await user.type(await screen.findByDisplayValue('http://gpu-01.internal:8000/v1'), '/x')
     await leave(user)
 
     expect(await screen.findByText(/already taken by a configured node/i)).toBeInTheDocument()
@@ -320,7 +330,7 @@ describe('The node edit page', () => {
       expect(screen.getByDisplayValue('client-1')).toBeInTheDocument()
       expect(screen.getByRole('combobox', { name: /authentication/i })).toHaveTextContent('App registration (client secret)')
       expect(screen.getByPlaceholderText(/stored — leave blank to keep it/i)).toHaveValue('')
-      expect(screen.getByDisplayValue('gpt-5 = acme-gpt5')).toBeInTheDocument()
+      expect(screen.queryByDisplayValue('gpt-5 = acme-gpt5')).toBeNull()
     })
 
     test('saving without a new secret keeps the stored one', async () => {
@@ -329,16 +339,17 @@ describe('The node edit page', () => {
       renderPage()
       const user = userEvent.setup()
 
-      await user.type(await screen.findByRole('textbox', { name: /^models/i }), ', gpt-5-mini')
+      await user.type(await screen.findByRole('textbox', { name: /tenant id/i }), '-2')
       await leave(user)
 
       await waitFor(() => expect(sent).toHaveLength(1))
       expect(sent[0]).toMatchObject({
         auth: 'client_secret',
-        auth_settings: { tenant_id: 'tenant-1', client_id: 'client-1' },
-        model_ids: { 'gpt-5': 'acme-gpt5' },
+        auth_settings: { tenant_id: 'tenant-1-2', client_id: 'client-1' },
       })
       expect(sent[0]).not.toHaveProperty('credential')
+      // Its models and their provider names are the Models tab's, never sent from here.
+      expect(sent[0]).not.toHaveProperty('model_ids')
     })
 
     test('switching to a managed identity sends it with only its own setting', async () => {
@@ -387,9 +398,6 @@ describe('The node edit page', () => {
       expect(sent[0]).toEqual({
         project: 'acme-ai',
         region: 'us-central1',
-        models: ['gemini-pro'],
-        model_settings: [],
-        model_ids: { 'gemini-pro': 'google/gemini-2.5-pro' },
         enabled: true,
         auth: 'ambient',
         auth_settings: {},
@@ -422,9 +430,6 @@ describe('The node edit page', () => {
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0]).toEqual({
       base_url: '',
-      models: ['claude-opus-5-5'],
-      model_settings: [],
-      model_ids: {},
       enabled: true,
       auth: 'api_key',
       auth_settings: {},
@@ -447,9 +452,6 @@ describe('The node edit page', () => {
     await waitFor(() => expect(sent).toHaveLength(2))
     expect(sent[1]).toEqual({
       region: 'us-east-1',
-      models: ['claude-opus-5-5'],
-      model_settings: [],
-      model_ids: {},
       enabled: true,
       auth: 'assume_role',
       auth_settings: { role_arn: 'arn:aws:iam::1:role/r', external_id: 'ext-1' },
@@ -571,7 +573,7 @@ describe('The node edit page', () => {
     renderPage()
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('textbox', { name: /^models/i }))
+    await user.click(await screen.findByDisplayValue('http://gpu-01.internal:8000/v1'))
     await leave(user)
     expect(sent).toHaveLength(0)
   })

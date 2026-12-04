@@ -17,6 +17,9 @@ export function connectionPath(id: string): string {
   return `/inference/nodes/${encodeURIComponent(id)}/edit`
 }
 
+/** Where a connection is added. */
+export const NEW_CONNECTION_PATH = '/inference/nodes/new'
+
 /** One served model's page under its connection; a model id may hold ':' and '/', so it is one encoded segment. */
 export function modelPath(id: string, model: string): string {
   return `/inference/nodes/${encodeURIComponent(id)}/models/${encodeURIComponent(model)}`

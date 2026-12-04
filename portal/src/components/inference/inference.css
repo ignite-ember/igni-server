@@ -1,16 +1,210 @@
-/* Model connections: an address with its Check button beside it. */
+/* Adding a model connection: the provider tiles, a test's answer beside its button,
+   and the models to tick in a listing or add one by one by their ID. */
 
-.field-with-action {
+.provider-tiles {
+  display: grid;
+  /* Two to a row in the page's column, one on a phone. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--measure) / 3)), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.provider-tile {
   display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  height: 100%;
+  padding: var(--space-5) var(--space-7);
+  border: var(--border-thin) solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--bg-inset);
+  text-decoration: none;
+  transition: border-color var(--ease-quick), background var(--ease-quick);
+}
+
+a.provider-tile {
+  color: var(--fg);
+}
+
+.provider-tile:hover,
+.provider-tile:focus-visible {
+  border-color: var(--fg-faint);
+  background: var(--bg-raised);
+}
+
+.provider-tile-title {
+  display: block;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.provider-tile-desc {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+}
+
+.chosen-provider {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+
+.connection-test,
+.connection-test-outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.connection-test {
+  gap: var(--space-6);
+}
+
+/* The listing: a toolbar, then one row per model in a box that scrolls when the list is long. */
+
+.listed-models {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.listed-models-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.listed-models-search {
+  flex: 1;
+  max-width: none;
+}
+
+.listed-models-count {
+  margin-right: auto;
+}
+
+.listed-models-list {
+  max-height: 50vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: var(--border-thin) solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--bg-inset);
+}
+
+.listed-models-list > li + li {
+  border-top: var(--border-thin) solid var(--border-soft);
+}
+
+.listed-model {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-6);
+  cursor: pointer;
+}
+
+.listed-model:hover {
+  background: var(--bg-raised);
+}
+
+.listed-model input {
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.listed-model-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.listed-model-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-md);
+}
+
+.listed-model-limits {
+  flex: none;
+  text-align: right;
+}
+
+.listed-models-empty {
+  padding: var(--space-5) var(--space-6);
+}
+
+/* A model added by its ID: the ID, igni's name, Test; then what the test said. */
+
+.add-model-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.add-model-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.add-model-fields {
+  display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-4);
 }
 
-.field-with-action > .ui-field {
-  flex: 1;
+.add-model-id {
+  flex: 3 1 calc(var(--measure) / 3);
   min-width: 0;
 }
 
-.field-with-action > .button {
-  margin-top: 22px;
+.add-model-name {
+  flex: 2 1 calc(var(--measure) / 5);
+  min-width: 0;
+}
+
+.add-model-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.add-model-buttons {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.add-model-outcome {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.add-model-outcome p {
+  margin: 0;
+}
+
+.add-model-rows > .add-model-row + .add-model-row {
+  padding-top: var(--space-6);
+  border-top: var(--border-thin) solid var(--border-soft);
+}
+
+.add-model-anyway {
+  margin: 0;
 }

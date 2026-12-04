@@ -74,8 +74,7 @@ const CEILINGS: Record<string, number> = {
   'components/ContentEditor.css': 1,
   // The status chip's 6px dot and its hollow ring, the meter's 4px track.
   'ui/status.css': 5,
-  // The Check button lines up with the address field under its label.
-  'components/inference/inference.css': 1,
+  'components/inference/inference.css': 0,
   'pages/cards.css': 0,
   // The Live grid: the tile's 52px minimum and its 44px phone size, the
   // white icon ink on accent tiles, the working tile's 18px glow, the hover

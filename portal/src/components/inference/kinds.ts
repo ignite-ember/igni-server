@@ -16,10 +16,13 @@ export interface KindForm {
   endpointPlaceholder: string
   endpointCaption: string
   regionPlaceholder: string
-  modelPlaceholder: string
-  /** A `name = provider-name` line, and what the provider's name is. */
-  providerNameExample: string
-  providerNameHint: string
+  /** Its provider says which models it offers, so they are picked from a list rather than typed. */
+  lists: boolean
+  /** What one model is called where it is typed: a model ID, or an Azure deployment's name. */
+  modelIdLabel: string
+  modelIdPlaceholder: string
+  /** Where to find that ID. */
+  modelIdHint: string
 }
 
 /** One row per kind: the single place the portal's knowledge of a kind lives. */
@@ -31,9 +34,10 @@ export const KINDS: Record<BackendKind, KindForm> = {
     endpointPlaceholder: 'http://gpu-rack-01.internal:8000/v1',
     endpointCaption: 'The OpenAI-compatible endpoint. We ask it which models it serves.',
     regionPlaceholder: '',
-    modelPlaceholder: 'igni-1.0-27b',
-    providerNameExample: '',
-    providerNameHint: 'the model id',
+    lists: true,
+    modelIdLabel: 'Model ID',
+    modelIdPlaceholder: 'igni-1.0-27b',
+    modelIdHint: 'Exactly as the server knows it, as its /models would list it.',
   },
   azure_openai: {
     label: 'Azure OpenAI',
@@ -42,9 +46,10 @@ export const KINDS: Record<BackendKind, KindForm> = {
     endpointPlaceholder: 'https://my-resource.openai.azure.com/openai/v1',
     endpointCaption: "The resource's v1 endpoint, ending in /openai/v1.",
     regionPlaceholder: '',
-    modelPlaceholder: 'gpt-5',
-    providerNameExample: 'gpt-5 = my-gpt5-deployment',
-    providerNameHint: 'the Azure deployment',
+    lists: false,
+    modelIdLabel: 'Deployment name',
+    modelIdPlaceholder: 'my-gpt5-deployment',
+    modelIdHint: 'The name you gave the deployment in Azure AI Foundry, not the model\'s name.',
   },
   vertex_openai: {
     label: 'Google Vertex AI',
@@ -53,9 +58,10 @@ export const KINDS: Record<BackendKind, KindForm> = {
     endpointPlaceholder: '',
     endpointCaption: '',
     regionPlaceholder: 'europe-west4',
-    modelPlaceholder: 'gemini-pro',
-    providerNameExample: 'gemini-pro = google/gemini-2.5-pro',
-    providerNameHint: 'the publisher/model id',
+    lists: false,
+    modelIdLabel: 'Model ID',
+    modelIdPlaceholder: 'google/gemini-2.5-pro',
+    modelIdHint: 'The publisher and model, as Vertex AI\'s Model Garden shows it.',
   },
   anthropic: {
     label: 'Anthropic (Claude)',
@@ -64,9 +70,10 @@ export const KINDS: Record<BackendKind, KindForm> = {
     endpointPlaceholder: 'https://api.anthropic.com',
     endpointCaption: "Leave blank for Anthropic's own API, or give your gateway's address.",
     regionPlaceholder: '',
-    modelPlaceholder: 'claude-opus-5-5',
-    providerNameExample: 'claude-opus = claude-opus-5-5',
-    providerNameHint: 'the model id, if your gateway names it differently',
+    lists: true,
+    modelIdLabel: 'Model ID',
+    modelIdPlaceholder: 'claude-opus-5-5',
+    modelIdHint: 'As Anthropic or your gateway names it.',
   },
   bedrock: {
     label: 'AWS Bedrock (Claude)',
@@ -75,9 +82,10 @@ export const KINDS: Record<BackendKind, KindForm> = {
     endpointPlaceholder: '',
     endpointCaption: '',
     regionPlaceholder: 'eu-central-1',
-    modelPlaceholder: 'claude-opus-5-5',
-    providerNameExample: 'claude-opus-5-5 = eu.anthropic.claude-opus-5-5-v1:0',
-    providerNameHint: 'the model ID or inference profile, which Bedrock needs for most Claude models',
+    lists: true,
+    modelIdLabel: 'Model ID or inference profile',
+    modelIdPlaceholder: 'eu.anthropic.claude-opus-5-5-v1:0',
+    modelIdHint: 'Most Claude models on Bedrock are called through an inference profile, such as eu.anthropic…',
   },
   vertex_anthropic: {
     label: 'Google Vertex AI (Claude)',
@@ -86,9 +94,10 @@ export const KINDS: Record<BackendKind, KindForm> = {
     endpointPlaceholder: '',
     endpointCaption: '',
     regionPlaceholder: 'us-east5',
-    modelPlaceholder: 'claude-opus-5-5',
-    providerNameExample: 'claude-opus-5-5 = claude-opus-5-5@20261101',
-    providerNameHint: 'the model version, such as claude-opus-5-5@20261101',
+    lists: false,
+    modelIdLabel: 'Model ID',
+    modelIdPlaceholder: 'claude-opus-5-5@20261101',
+    modelIdHint: 'The model and its version, as Vertex AI\'s Model Garden shows it.',
   },
   azure_anthropic: {
     label: 'Microsoft Foundry (Claude)',
@@ -97,9 +106,10 @@ export const KINDS: Record<BackendKind, KindForm> = {
     endpointPlaceholder: 'https://my-resource.services.ai.azure.com/anthropic',
     endpointCaption: "The Foundry resource's Anthropic endpoint.",
     regionPlaceholder: '',
-    modelPlaceholder: 'claude-opus-5-5',
-    providerNameExample: 'claude-opus-5-5 = my-claude-deployment',
-    providerNameHint: 'the Foundry deployment',
+    lists: false,
+    modelIdLabel: 'Deployment name',
+    modelIdPlaceholder: 'my-claude-deployment',
+    modelIdHint: 'The name you gave the deployment in Microsoft Foundry.',
   },
 }
 

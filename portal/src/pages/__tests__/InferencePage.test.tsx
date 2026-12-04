@@ -6,8 +6,6 @@
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import { screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { chooseOption } from '../../test/chooseOption'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import type { InferenceOverview, NodeStatus } from '../../types'
@@ -122,27 +120,12 @@ describe('The connection cards', () => {
     )
   })
 
-  test('a super admin adds a connection to one organisation, named in what is sent', async () => {
+  test("a super admin's Add connection opens the add page for that organisation", async () => {
     respondWith(overview({ organisations: [{ org_id: 'org-b', name: 'Beta', connections: [] }] }))
-    const sent: Record<string, unknown>[] = []
-    server.use(
-      http.post('/v1/portal/inference/nodes', async ({ request }) => {
-        sent.push((await request.json()) as Record<string, unknown>)
-        return HttpResponse.json({}, { status: 201 })
-      }),
-    )
     renderWithProviders(<InferencePage />)
-    const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: 'Add connection to Beta' }))
-    await chooseOption(screen.getByRole('combobox', { name: /provider$/i }), /^anthropic/i)
-    await user.type(screen.getByRole('textbox', { name: /^models/i }), 'claude-opus-5-5')
-    await user.type(screen.getByLabelText(/api key/i), 'sk-ant')
-    await user.type(screen.getByRole('textbox', { name: /^name/i }), 'beta-claude')
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^add connection$/i }))
-
-    await waitFor(() => expect(sent).toHaveLength(1))
-    expect(sent[0]).toMatchObject({ node_id: 'beta-claude', org_id: 'org-b' })
+    expect(await screen.findByRole('link', { name: 'Add connection to Beta' })).toHaveAttribute('href', '/inference/nodes/new?org=org-b')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   test('no card here tests, edits or removes', async () => {
@@ -150,7 +133,7 @@ describe('The connection cards', () => {
     renderWithProviders(<InferencePage />)
 
     for (const id of ['gpu-01', 'acme-gpu']) expect(within(await card(id)).queryByRole('button')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Add connection' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Add connection' })).not.toBeInTheDocument()
   })
 
   test('the summary counts every connection, busy slots and the ones needing attention', async () => {
