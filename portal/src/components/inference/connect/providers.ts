@@ -113,9 +113,15 @@ function nameOf(text: string): string {
 }
 
 /** The first label of a URL's host, "gpu-01" for http://gpu-01.internal:8000/v1; none for one that does not parse. */
+/** Host labels that say nothing about which server it is. */
+const GENERIC_LABELS = new Set(['host', 'www', 'api', 'internal', 'local', 'lan', 'svc', 'cluster'])
+
 export function hostLabel(url: string): string | null {
   try {
-    return new URL(url.trim()).hostname.split('.')[0] || null
+    const { hostname, port } = new URL(url.trim())
+    const label = hostname.split('.').find((part) => part && !GENERIC_LABELS.has(part.toLowerCase())) ?? hostname.split('.')[0]
+    if (!label) return null
+    return label.toLowerCase() === 'localhost' && port ? `${label}-${port}` : label
   } catch {
     return null
   }

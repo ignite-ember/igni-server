@@ -98,7 +98,9 @@ export function NewConnectionForm({ provider, methods, back }: { provider: Provi
       setGeneral(found.general)
       const ordered = answer.listing === 'listed' ? orderedListing(draft.kind, answer.models) : []
       setSelected((previous) => selectionAfter(previous, provider.id, ordered))
-      if (answer.listing !== 'listed') setRows((current) => (current.length > 0 ? current : [newRow()]))
+      // A listing replaces the empty row an earlier, unlisted answer left; rows with an ID stay.
+      if (answer.listing === 'listed') setRows((current) => current.filter((r) => r.providerId.trim()))
+      else setRows((current) => (current.length > 0 ? current : [newRow()]))
       if (!nameEdited) setName(suggestedName(provider, draft))
     },
     onError: (err, { at }) => {

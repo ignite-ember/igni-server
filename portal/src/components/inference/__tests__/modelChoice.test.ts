@@ -123,6 +123,9 @@ describe('the name suggested for a connection', () => {
   test.each([
     ['own', { baseUrl: 'http://GPU-01.internal:8000/v1' }, 'gpu-01'],
     ['own', { baseUrl: 'not a url' }, 'my-server'],
+    ['own', { baseUrl: 'http://host.docker.internal:8111/v1' }, 'docker'],
+    ['own', { baseUrl: 'http://localhost:8000/v1' }, 'localhost-8000'],
+    ['own', { baseUrl: 'https://api.minimax.io/v1' }, 'minimax'],
     ['openai', {}, 'openai'],
     ['anthropic', {}, 'anthropic'],
     ['anthropic', { baseUrl: 'https://llm-gw.acme.io' }, 'llm-gw'],

@@ -272,6 +272,22 @@ describe('Your own server', () => {
     expect(await screen.findByText('Added · 1 model on')).toBeInTheDocument()
   })
 
+  test('a server that answers after an address that did not leaves no empty model row behind', async () => {
+    serve({ check: (draft) => (draft.base_url?.includes(':9/') ? UNREACHABLE : OWN_CHECK) })
+    renderPage('?kind=own')
+    const user = userEvent.setup()
+
+    await testOwnServer(user, 'http://gpu-01.internal:9/v1')
+    await screen.findByRole('button', { name: 'Add it anyway' })
+    const address = screen.getByRole('textbox', { name: 'Address' })
+    await user.clear(address)
+    await testOwnServer(user)
+
+    await screen.findByRole('heading', { name: 'Models' })
+    expect(screen.queryByRole('textbox', { name: 'Model ID' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Add a model by ID/ })).toBeInTheDocument()
+  })
+
   test('changing the address after a test clears its answer, so what is added is what was tested', async () => {
     serve()
     renderPage('?kind=own')
