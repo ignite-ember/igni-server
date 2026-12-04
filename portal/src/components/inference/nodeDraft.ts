@@ -28,7 +28,7 @@ export interface NodeDraft {
   multimodal: boolean
   /** The connection's longest reply, as typed; blank is the model family's default. */
   maxOutputTokens: string
-  /** Each served model's own settings, by model; a model absent here takes the connection's. */
+  /** Each served model's own settings, as stored: sent back, pruned to the models served, so a model taken off loses them. */
   modelSettings: Record<string, ModelSettingsDraft>
   enabled: boolean
   /** A GPU node's key, which is its only secret. */
@@ -127,7 +127,7 @@ export const MAX_OUTPUT_TOKENS_BOUND = 1_000_000
 /** The most requests at a time a model may be given, as the server holds it. */
 export const MAX_CONCURRENT_BOUND = 10_000
 
-/** One model's own settings, as typed: null and blank take the connection's value. */
+/** One model's own settings, as typed: null and blank take the connection's default. */
 export interface ModelSettingsDraft {
   enabled: boolean | null
   multimodal: boolean | null
@@ -135,7 +135,7 @@ export interface ModelSettingsDraft {
   maxConcurrent: string
 }
 
-/** A row that sets nothing: every value the connection's. */
+/** A model that sets nothing: every value the connection's default. */
 export const INHERITED: ModelSettingsDraft = { enabled: null, multimodal: null, maxOutputTokens: '', maxConcurrent: '' }
 
 /** Stored settings, by model, as typed. */
@@ -153,35 +153,12 @@ export function modelSettingsDraftOf(settings: ModelSettings[]): Record<string, 
   )
 }
 
-/** The models the connection serves, in its order: each has its own settings. */
-export function servedModels(draft: NodeDraft, adding: boolean): string[] {
-  return adding && !isCloud(draft.kind) ? draft.models : modelsIn(draft.modelsText)
-}
-
 /** A typed whole number from 1 to *bound*; null when blank, undefined when it is not one. */
-function wholeUpTo(text: string, bound: number): number | null | undefined {
+export function wholeUpTo(text: string, bound: number): number | null | undefined {
   const typed = text.trim()
   if (!typed) return null
   const value = Number(typed)
   return Number.isInteger(value) && value > 0 && value <= bound ? value : undefined
-}
-
-/** Each served model's settings to send: only those that set something, in the order it serves them. */
-export function modelSettingsOf(draft: NodeDraft, adding: boolean): ModelSettings[] {
-  return servedModels(draft, adding).flatMap((model) => {
-    const row = draft.modelSettings[model] ?? INHERITED
-    const setting: ModelSettings = {
-      model,
-      enabled: row.enabled,
-      multimodal: row.multimodal,
-      max_output_tokens: wholeUpTo(row.maxOutputTokens, MAX_OUTPUT_TOKENS_BOUND) ?? null,
-      max_concurrent: wholeUpTo(row.maxConcurrent, MAX_CONCURRENT_BOUND) ?? null,
-    }
-    const setsSomething = [setting.enabled, setting.multimodal, setting.max_output_tokens, setting.max_concurrent].some(
-      (value) => value !== null,
-    )
-    return setsSomething ? [setting] : []
-  })
 }
 
 /** Why one model's settings cannot be saved, naming the model, or null when they can. */
@@ -196,19 +173,27 @@ export function modelRowProblem(model: string, row: ModelSettingsDraft, connecti
   return null
 }
 
-/** Why a model's settings cannot be saved, naming the model, or null when every model's can. */
-export function modelSettingsProblem(draft: NodeDraft, adding: boolean): string | null {
-  for (const model of servedModels(draft, adding)) {
-    const problem = modelRowProblem(model, draft.modelSettings[model] ?? INHERITED, draft.maxConcurrent)
-    if (problem) return problem
+/** One model's settings to send, or null when it sets nothing. */
+export function modelSettingOf(model: string, row: ModelSettingsDraft): ModelSettings | null {
+  const setting: ModelSettings = {
+    model,
+    enabled: row.enabled,
+    multimodal: row.multimodal,
+    max_output_tokens: wholeUpTo(row.maxOutputTokens, MAX_OUTPUT_TOKENS_BOUND) ?? null,
+    max_concurrent: wholeUpTo(row.maxConcurrent, MAX_CONCURRENT_BOUND) ?? null,
   }
-  return null
+  const setsSomething = [setting.enabled, setting.multimodal, setting.max_output_tokens, setting.max_concurrent].some(
+    (value) => value !== null,
+  )
+  return setsSomething ? setting : null
 }
 
-/** Every stored model's settings with *model*'s replaced by *row*: what saving one model sends, the others untouched. */
-export function modelSettingsWith(node: PinnedNode, model: string, row: ModelSettingsDraft): ModelSettings[] {
-  const draft = draftOf(node)
-  return modelSettingsOf({ ...draft, modelSettings: withModelSetting(draft.modelSettings, model, row) }, false)
+/** The settings of each of *models*, in its order: only those that set something. */
+export function modelSettingsFor(models: string[], rows: Record<string, ModelSettingsDraft>): ModelSettings[] {
+  return models.flatMap((model) => {
+    const setting = modelSettingOf(model, rows[model] ?? INHERITED)
+    return setting ? [setting] : []
+  })
 }
 
 /** *settings* with *model*'s own changed. */
@@ -285,8 +270,6 @@ export function draftProblem(draft: NodeDraft, method: AuthMethodInfo | undefine
   if (rejected !== undefined) return `Each provider name is a line "name = provider-name", and this is not: ${rejected}`
   if (!(draft.maxConcurrent > 0)) return 'Concurrency has to be at least 1.'
   if (maxOutputOf(draft) === undefined) return 'Max output tokens is a whole number of at least 1, or blank.'
-  const modelProblem = modelSettingsProblem(draft, check.adding)
-  if (modelProblem) return modelProblem
   if (isCloud(draft.kind) && !authComplete(method, draft.auth, check.secretStored ?? false)) {
     return 'The chosen authentication needs every field filled in.'
   }
@@ -298,17 +281,21 @@ export function probeRequestOf(draft: NodeDraft): NodeProbeRequest {
   return { base_url: draft.baseUrl, api_key: draft.apiKey || undefined }
 }
 
+/** What the add form knows beyond the draft: what an own server listed. */
+export interface AddContext {
+  discovered?: string[]
+}
+
 /** The add form's request. A cloud backend's needs *method*, the chosen method's row from the server. */
-export function pinnedNodeOf(draft: NodeDraft, method: AuthMethodInfo | undefined): PinnedNodeInput {
+export function pinnedNodeOf(draft: NodeDraft, method: AuthMethodInfo | undefined, context: AddContext): PinnedNodeInput {
   if (!isCloud(draft.kind)) {
     return {
       node_id: draft.nodeId,
       base_url: draft.baseUrl,
       models: draft.models,
       api_key: draft.apiKey || undefined,
-      max_concurrent: draft.maxConcurrent,
-      multimodal: draft.multimodal,
-      ...maxOutputField(draft),
+      ...(context.discovered ? { discovered_models: context.discovered } : {}),
+      ...defaultsField(draft),
     }
   }
   if (!method) throw new Error('A cloud backend cannot be sent before its auth methods have loaded')
@@ -317,32 +304,28 @@ export function pinnedNodeOf(draft: NodeDraft, method: AuthMethodInfo | undefine
     kind: draft.kind,
     models: modelsIn(draft.modelsText),
     model_ids: parseModelIds(draft.modelIdsText).pairs,
-    max_concurrent: draft.maxConcurrent,
-    multimodal: draft.multimodal,
-    ...maxOutputField(draft),
+    ...defaultsField(draft),
     ...addressOf(draft, true),
     ...authFields(method, draft.auth),
   }
 }
 
-/** The add form's maximum output and each model's settings, each left out when blank so the defaults apply. */
-function maxOutputField(draft: NodeDraft): Pick<PinnedNodeInput, 'max_output_tokens' | 'model_settings'> {
+/** The connection's defaults for its models, a blank maximum left out so the family's applies. */
+function defaultsField(draft: NodeDraft): Pick<PinnedNodeInput, 'max_concurrent' | 'multimodal' | 'max_output_tokens'> {
   const value = maxOutputOf(draft)
-  const settings = modelSettingsOf(draft, true)
-  return { ...(value ? { max_output_tokens: value } : {}), ...(settings.length ? { model_settings: settings } : {}) }
+  return { max_concurrent: draft.maxConcurrent, multimodal: draft.multimodal, ...(value ? { max_output_tokens: value } : {}) }
 }
 
 /**
- * The edit page's request: every field the page shows, so nothing is half-applied.
- * A secret goes only when one was typed — absent keeps the stored one.
+ * The connection's own fields, saved whole so nothing is half-applied: where it is, what it
+ * serves, how it signs in. Its defaults are saved on their own, and each model's settings go
+ * back as stored, pruned to the models served. A secret goes only when one was typed — absent
+ * keeps the stored one.
  */
 export function pinnedNodeUpdateOf(draft: NodeDraft, method: AuthMethodInfo | undefined): PinnedNodeUpdate {
   const update: PinnedNodeUpdate = {
     models: modelsIn(draft.modelsText),
-    max_concurrent: draft.maxConcurrent,
-    multimodal: draft.multimodal,
-    max_output_tokens: maxOutputOf(draft) ?? null,
-    model_settings: modelSettingsOf(draft, false),
+    model_settings: modelSettingsFor(modelsIn(draft.modelsText), draft.modelSettings),
     enabled: draft.enabled,
     ...addressOf(draft, false),
   }

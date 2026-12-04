@@ -1,8 +1,9 @@
 /**
- * Models: whether the team's AI works, and the connections it goes to — the
- * organisation's own and the shared ones. An organisation admin adds, tests,
- * edits and removes its own here; shared ones are read-only, and managed by a
- * super admin under Server › Models & limits.
+ * Models & limits: whether the team's AI works, and the connections it may
+ * use — the organisation's own and those the server granted it. An
+ * organisation admin adds, tests, edits and removes its own here, and sets
+ * its models and limits on every one it may use; a server-owned connection's
+ * address and sign-in are a super admin's, under Server › Models & limits.
  */
 
 import { useState } from 'react'
@@ -23,7 +24,7 @@ import { Icon } from '../ui/Icon'
 import { PageShell } from '../ui/PageShell'
 
 export function ModelsPage() {
-  useDocumentTitle('Models')
+  useDocumentTitle('Models & limits')
   const me = useMe()
   const admin = isOrgAdmin(me.data)
   const table = useAuthMethods({ enabled: admin })
@@ -35,14 +36,15 @@ export function ModelsPage() {
   })
   const scoped = admin && serverHasOrgConnections(status.data, table.data)
   const [adding, setAdding] = useState(false)
+  const orgName = me.data?.org_display_name ?? 'Your organisation'
 
   return (
     <PageShell
-      title="Models"
+      title="Models & limits"
       subtitle={
         scoped
-          ? 'Whether the AI your team uses is answering, and where its requests go: your organisation’s own connections first, then the shared ones.'
-          : 'Whether the AI your team uses is answering right now.'
+          ? `${orgName}: whether the AI your team uses is answering, and the connections it may use — its own first, then those the server granted it. Open one to choose its models and their limits.`
+          : `${orgName}: whether the AI your team uses is answering right now.`
       }
       actions={
         scoped && (

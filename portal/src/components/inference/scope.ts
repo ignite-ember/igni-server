@@ -1,4 +1,4 @@
-import type { BackendKindInfo, ConnectionScope, InferenceStatus, NodeStatus, PinnedNode, UserMe } from '../../types'
+import type { BackendKindInfo, ConnectionScope, InferenceStatus, NodeStatus, UserMe } from '../../types'
 
 /** A connection's scope; a server before per-organisation connections reports none, and all of its are shared. */
 export function scopeOf(node: Pick<NodeStatus, 'scope'>): ConnectionScope {
@@ -31,11 +31,4 @@ export function managesConnection(node: Pick<NodeStatus, 'scope' | 'owner_org_id
 /** Whether *me* is an admin of the organisation they are acting in. */
 export function isOrgAdmin(me: UserMe | undefined): boolean {
   return me?.role === 'admin'
-}
-
-/** Why an organisation admin sees a shared connection without changing it. */
-export function sharedReadOnlyNote(node: Pick<PinnedNode, 'available_to'>): string {
-  return node.available_to === 'chosen'
-    ? 'Shared with your organisation and others the super admin chose, so only a super admin can change it.'
-    : 'Shared with every organisation on this server, so only a super admin can change it.'
 }

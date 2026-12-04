@@ -126,10 +126,13 @@ export interface NodeStatus {
   scope?: ConnectionScope
   /** The owning organisation; null for a shared connection. */
   owner_org_id?: string | null
-  /** A shared connection's reach; absent from an older server, where it is every organisation. */
-  available_to?: AvailableTo
-  /** The chosen organisations, told to a super admin only. */
-  available_org_ids?: string[]
+}
+
+/** A super admin's read-only view of every organisation's connections, and the deployment's own backends. */
+export interface InferenceOverview {
+  organisations: { org_id: string; name: string; connections: NodeStatus[] }[]
+  /** Static config and self-registered GPU nodes: they serve every organisation. */
+  deployment: NodeStatus[]
 }
 
 export interface NodeDrain {
@@ -139,14 +142,14 @@ export interface NodeDrain {
   reason: string | null
 }
 
-/** One served model's own settings on a connection; null takes the connection's value. */
+/** One model's own settings on a connection; null takes the connection's default. */
 export interface ModelSettings {
   model: string
-  /** False: neither routed to nor listed on this connection. Null: on. */
+  /** False: switched off, its settings kept. Null: on. */
   enabled: boolean | null
   multimodal: boolean | null
   max_output_tokens: number | null
-  /** Its requests at a time here, within the connection's. Null: only the connection's limit. */
+  /** Its requests at a time, within the connection's. Null: only the connection's limit. */
   max_concurrent: number | null
 }
 
@@ -157,12 +160,16 @@ export interface PinnedNode {
   /** What the admin called it; absent from an older server, where the id is the name. */
   name?: string
   base_url: string
+  /** The models it serves; a model with `enabled: false` in `model_settings` is listed but switched off. */
   models: string[]
+  /** What an own server listed when last asked, served or not; null when never asked (always, for a cloud). */
+  discovered_models?: string[] | null
+  /** Requests at a time: the default for each of its models. */
   max_concurrent: number
   multimodal: boolean
   /** The longest reply a request may ask of it; null (or absent, from an older server) is the family's default. */
   max_output_tokens?: number | null
-  /** Each served model's own settings; a model left out has none. Absent from an older server. */
+  /** Each served model's own settings; a model left out has none. */
   model_settings?: ModelSettings[]
   enabled: boolean
   has_api_key: boolean
@@ -176,8 +183,6 @@ export interface PinnedNode {
   has_credential: boolean
   scope?: ConnectionScope
   owner_org_id?: string | null
-  available_to?: AvailableTo
-  available_org_ids?: string[]
 }
 
 /**
@@ -202,23 +207,23 @@ export interface PinnedNodeUpdate {
   auth_settings?: Partial<Record<AuthSetting, string>>
   api_key?: string
   credential?: string
-  /** A shared connection's reach, a super admin's to set. */
-  available_to?: AvailableTo
-  org_ids?: string[]
 }
 
 export interface PinnedNodeInput {
   /** The name chosen; the server gives the connection its own id. */
   node_id: string
+  /** The organisation it is added to: a super admin may name any; absent is the caller's own. */
+  org_id?: string
   base_url?: string
   models: string[]
   api_key?: string
-  max_concurrent: number
-  multimodal: boolean
+  /** An own server: everything its /models listed, served or not. */
+  discovered_models?: string[]
+  /** The defaults for each of its models. */
+  max_concurrent?: number
+  multimodal?: boolean
   /** Absent uses the model family's default. */
   max_output_tokens?: number
-  /** Absent: no model has settings of its own. */
-  model_settings?: ModelSettings[]
   kind?: BackendKind
   region?: string
   project?: string
@@ -226,11 +231,6 @@ export interface PinnedNodeInput {
   auth?: AuthMethod
   auth_settings?: Partial<Record<AuthSetting, string>>
   credential?: string
-  /** Absent: shared for a super admin, the admin's own organisation otherwise. */
-  scope?: ConnectionScope
-  /** A shared connection's reach, a super admin's to set; absent is every organisation. */
-  available_to?: AvailableTo
-  org_ids?: string[]
 }
 
 /** An address to ask what it serves, before adding it as a node. */

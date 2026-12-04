@@ -17,13 +17,18 @@ export function CloudBackendFields({
   methods,
   onChange,
   secretStored = false,
+  part = 'all',
 }: {
   draft: NodeDraft
   methods: AuthMethodInfo[]
   onChange: (change: Partial<NodeDraft>) => void
   secretStored?: boolean
+  /** The connection page splits where it is and what it serves (`server`) from how it signs in (`access`). */
+  part?: 'all' | 'server' | 'access'
 }) {
   const kind = KINDS[draft.kind]
+  const auth = <AuthFields methods={methods} value={draft.auth} onChange={(next) => onChange({ auth: next })} secretStored={secretStored} />
+  if (part === 'access') return auth
   return (
     <>
       <AddressFields draft={draft} onChange={onChange} />
@@ -48,7 +53,7 @@ export function CloudBackendFields({
         />
       </Field>
 
-      <AuthFields methods={methods} value={draft.auth} onChange={(auth) => onChange({ auth })} secretStored={secretStored} />
+      {part === 'all' && auth}
     </>
   )
 }

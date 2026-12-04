@@ -68,6 +68,39 @@ describe('An organisation’s own connections on Models', () => {
     expect(screen.getByRole('button', { name: 'Add connection' })).toBeInTheDocument()
   })
 
+  test('Test reads the status afresh and says what it found', async () => {
+    serve()
+    let reads = 0
+    server.use(
+      http.get('/v1/portal/inference', () => {
+        reads += 1
+        const health = reads > 1 ? { state: 'unreachable', detail: 'Connection refused', latency_ms: null } : { state: 'healthy', detail: null, latency_ms: 12 }
+        return HttpResponse.json({
+          nodes: [node('z-own', { scope: 'organization', owner_org_id: 'org-a', health: health as NodeStatus['health'] })],
+          total_in_flight: 0, total_capacity: 8, utilization: 0, registration_enabled: false, heartbeat_interval_seconds: 30,
+        })
+      }),
+    )
+    renderWithProviders(<ModelsPage />)
+    const user = userEvent.setup()
+
+    await user.click(within(await screen.findByRole('listitem', { name: 'z-own' })).getByRole('button', { name: 'Test z-own' }))
+
+    expect(await screen.findByText('z-own: failed')).toBeInTheDocument()
+    expect(screen.getAllByText('Connection refused').length).toBeGreaterThan(0)
+  })
+
+  test('a connection that answers the test says how fast', async () => {
+    serve()
+    renderWithProviders(<ModelsPage />)
+    const user = userEvent.setup()
+
+    await user.click(within(await screen.findByRole('listitem', { name: 'z-own' })).getByRole('button', { name: 'Test z-own' }))
+
+    expect(await screen.findByText('z-own answered')).toBeInTheDocument()
+    expect(screen.getByText('In 10 ms.')).toBeInTheDocument()
+  })
+
   test('removing its own says only this organisation loses it, then removes it', async () => {
     serve()
     let removed = ''

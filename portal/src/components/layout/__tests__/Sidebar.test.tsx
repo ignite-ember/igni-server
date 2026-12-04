@@ -47,7 +47,7 @@ describe('who sees which rows', () => {
     renderWithProviders(<Sidebar />)
     await screen.findByText('Demo Org')
     await waitFor(async () =>
-      expect(await navLabels()).toEqual(['Home', 'Team', 'Groups', 'Models', 'Cloud workspaces']),
+      expect(await navLabels()).toEqual(['Home', 'Team', 'Groups', 'Models & limits', 'Cloud workspaces']),
     )
     expect(screen.queryByText('Server')).not.toBeInTheDocument()
   })
@@ -61,7 +61,7 @@ describe('who sees which rows', () => {
         'Home',
         'Team',
         'Groups',
-        'Models',
+        'Models & limits',
         'Apps',
         'Allowed extensions',
         'Cloud workspaces',
@@ -80,7 +80,8 @@ describe('who sees which rows', () => {
     expect(screen.getByRole('link', { name: 'Organisations' })).toHaveAttribute('href', '/organisations')
     expect(screen.getByRole('link', { name: 'Super admins' })).toHaveAttribute('href', '/super-admins')
     expect(screen.getByRole('link', { name: 'Extensions' })).toHaveAttribute('href', '/services')
-    expect(screen.getByRole('link', { name: 'Models & limits' })).toHaveAttribute('href', '/inference')
+    expect(screen.getByRole('link', { name: 'All models & limits' })).toHaveAttribute('href', '/inference')
+    expect(screen.getByRole('link', { name: 'Models & limits' })).toHaveAttribute('href', '/models')
     // Running across organisations lives here and nowhere in an organisation's own rows.
     expect(screen.getByRole('link', { name: 'Run across organisations' })).toHaveAttribute('href', '/server-commands')
     expect(screen.getByRole('link', { name: 'Run across organisations' }).closest('.sidebar-zone--server')).not.toBeNull()

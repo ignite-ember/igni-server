@@ -247,40 +247,6 @@ describe('Adding Claude', () => {
     } satisfies PinnedNodeInput)
   })
 
-  test("the dialog sets only the connection's defaults: each model's own are set from its page once added", async () => {
-    const sent = captureAdd()
-    const user = await openAs(/^anthropic/i)
-
-    await user.type(screen.getByRole('textbox', { name: /^models/i }), 'claude-sonnet-5-5, claude-haiku-5')
-    await user.type(screen.getByLabelText(/api key/i), 'sk-ant-KEY')
-    await user.type(screen.getByRole('textbox', { name: /^name/i }), 'anthropic')
-
-    expect(screen.queryByRole('table', { name: 'Models' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('switch', { name: /claude-haiku-5/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('spinbutton', { name: /for claude-haiku-5/ })).not.toBeInTheDocument()
-    expect(screen.getByText(/These are the defaults for each of its models\. Once it is added, open its page/)).toBeInTheDocument()
-    await user.click(submit())
-
-    await waitFor(() => expect(sent).toHaveLength(1))
-    expect(sent[0]).not.toHaveProperty('model_settings')
-  })
-
-  test('a maximum output typed is sent with the connection, and its hint names the family default', async () => {
-    const sent = captureAdd()
-    const user = await openAs(/^anthropic/i)
-
-    await user.type(screen.getByRole('textbox', { name: /^models/i }), 'claude-sonnet-5-5')
-    await user.type(screen.getByLabelText(/api key/i), 'sk-ant-KEY')
-    await user.type(screen.getByRole('textbox', { name: /^name/i }), 'anthropic')
-    const maxOutput = screen.getByRole('spinbutton', { name: 'Max output tokens' })
-    expect(maxOutput).toHaveAccessibleDescription(/128,000 for current Claude models/)
-    await user.type(maxOutput, '32000')
-    await user.click(submit())
-
-    await waitFor(() => expect(sent).toHaveLength(1))
-    expect(sent[0].max_output_tokens).toBe(32000)
-  })
-
   test('Claude on Vertex is addressed by its project and region, as Gemini there is', async () => {
     const sent = captureAdd()
     const user = await openAs(/vertex ai \(claude\)/i)
@@ -297,30 +263,30 @@ describe('Adding Claude', () => {
   })
 })
 
-describe('Choosing who a shared connection serves', () => {
-  test('a shared connection is sent with the chosen organisations', async () => {
-    const sent = captureAdd()
-    server.use(
-      http.get('/v1/portal/deployment/organizations', () =>
-        HttpResponse.json([{ id: 'org-a', slug: 'a', display_name: 'Acme', domains: [], members: 1 }]),
-      ),
-    )
-    const user = await openAs(/^anthropic/i)
-    await user.type(screen.getByRole('textbox', { name: /^models/i }), 'claude-opus-5-5')
-    await user.type(screen.getByLabelText(/api key/i), 'sk-ant')
+describe("A connection's defaults", () => {
+  async function fillAnthropic(user: ReturnType<typeof userEvent.setup>) {
+    await chooseOption(screen.getByRole('combobox', { name: /provider$/i }), /^anthropic/i)
+    await user.type(screen.getByRole('textbox', { name: /^models/i }), 'claude-sonnet-5-5')
+    await user.type(screen.getByLabelText(/api key/i), 'sk-ant-KEY')
     await user.type(screen.getByRole('textbox', { name: /^name/i }), 'anthropic')
-    await user.click(screen.getByRole('radio', { name: /Chosen organisations/ }))
-    await user.click(await screen.findByRole('checkbox', { name: 'Acme' }))
+  }
+
+  test('the defaults for its models are set when it is added; each model\'s own on its page later', async () => {
+    const sent = captureAdd()
+    const user = userEvent.setup()
+    renderWithProviders(<NodeDialog onClose={vi.fn()} forOrganisation />)
+    await fillAnthropic(user)
+
+    expect(screen.queryByRole('radio', { name: /Chosen organisations/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/These are the defaults for each of its models\. Once it is added, open its page/)).toBeInTheDocument()
+    const maxOutput = screen.getByRole('spinbutton', { name: 'Max output tokens' })
+    expect(maxOutput).toHaveAccessibleDescription(/128,000 for current Claude models/)
+    await user.type(maxOutput, '32000')
+    await user.click(screen.getByRole('checkbox', { name: 'Accepts images' }))
     await user.click(submit())
 
     await waitFor(() => expect(sent).toHaveLength(1))
-    expect(sent[0]).toMatchObject({ node_id: 'anthropic', available_to: 'chosen', org_ids: ['org-a'] })
-  })
-
-  test("an organisation's own connection offers no choice", async () => {
-    renderWithProviders(<NodeDialog onClose={vi.fn()} forOrganisation />)
-
-    expect(await screen.findByRole('combobox', { name: /provider$/i })).toBeInTheDocument()
-    expect(screen.queryByRole('radio', { name: /Chosen organisations/ })).toBeNull()
+    expect(sent[0]).toMatchObject({ max_concurrent: 64, multimodal: true, max_output_tokens: 32000 })
+    expect(sent[0]).not.toHaveProperty('model_settings')
   })
 })

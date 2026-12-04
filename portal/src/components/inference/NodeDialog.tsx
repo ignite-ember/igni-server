@@ -1,20 +1,19 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
-import type { BackendKind, DeploymentOrg, NodeProbeResult } from '../../types'
+import type { BackendKind, NodeProbeResult } from '../../types'
 import { Banner } from '../../ui/Banner'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
 import { Field } from '../../ui/Field'
 import { Select, TextInput } from '../../ui/inputs'
 import { useToast } from '../../ui/useToast'
-import type { OrganisationChoiceValue } from '../availability/availableTo'
-import { OrganisationChoice } from '../availability/OrganisationChoice'
 import { defaultAuth, methodsOf, useAuthMethods } from './auth'
 import { CloudBackendFields } from './CloudBackendFields'
 import { INFERENCE_STATUS_KEY } from './fleet'
+import { OVERVIEW_KEY } from './useOverviewOrgs'
 import { GpuNodeFields } from './GpuNodeFields'
 import { isCloud, KINDS } from './kinds'
 import { draftProblem, EMPTY_DRAFT, MAX_OUTPUT_HINT, type NodeDraft, pinnedNodeOf } from './nodeDraft'
@@ -30,7 +29,16 @@ import { draftProblem, EMPTY_DRAFT, MAX_OUTPUT_HINT, type NodeDraft, pinnedNodeO
  * For an organisation's own connection the methods that sign as the server
  * itself are not offered: the organisation brings its own key or credential.
  */
-export function NodeDialog({ onClose, forOrganisation = false }: { onClose: () => void; forOrganisation?: boolean }) {
+export function NodeDialog({
+  onClose,
+  forOrganisation = false,
+  orgId,
+}: {
+  onClose: () => void
+  forOrganisation?: boolean
+  /** A super admin adding it to another organisation. */
+  orgId?: string
+}) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const table = useAuthMethods()
@@ -38,12 +46,6 @@ export function NodeDialog({ onClose, forOrganisation = false }: { onClose: () =
   const [probe, setProbe] = useState<NodeProbeResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tried, setTried] = useState(false)
-  const [reach, setReach] = useState<OrganisationChoiceValue>({ available_to: 'all', org_ids: [] })
-  const orgs = useQuery({
-    queryKey: ['deployment-organizations'],
-    queryFn: () => client.get<DeploymentOrg[]>('/portal/deployment/organizations').then((r) => r.data),
-    enabled: !forOrganisation,
-  })
   const edit = (change: Partial<NodeDraft>) => setDraft((current) => ({ ...current, ...change }))
   const offered = (kind: BackendKind) => methodsOf(table.data, kind).filter((m) => !(forOrganisation && m.server_identity))
   const methods = offered(draft.kind)
@@ -63,14 +65,18 @@ export function NodeDialog({ onClose, forOrganisation = false }: { onClose: () =
   const add = useMutation({
     mutationFn: () =>
       client
-        .post('/portal/inference/nodes', {
-          ...pinnedNodeOf(draft, method),
-          ...(!forOrganisation && reach.available_to === 'chosen' ? { available_to: 'chosen', org_ids: reach.org_ids } : {}),
-        })
+        .post(
+          '/portal/inference/nodes',
+          {
+            ...pinnedNodeOf(draft, method, { discovered: probe?.reachable ? probe.models : undefined }),
+            ...(orgId ? { org_id: orgId } : {}),
+          },
+        )
         .then((r) => r.data),
     onMutate: () => setError(null),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: INFERENCE_STATUS_KEY })
+      void queryClient.invalidateQueries({ queryKey: OVERVIEW_KEY })
       toast({
         title: `${draft.nodeId} added`,
         body: forOrganisation
@@ -175,14 +181,6 @@ export function NodeDialog({ onClose, forOrganisation = false }: { onClose: () =
       <p className="help-line">
         These are the defaults for each of its models. Once it is added, open its page to set any model&apos;s own.
       </p>
-
-      {!forOrganisation && (
-        <div className="ui-field">
-          <span className="ui-label">Available to</span>
-          <OrganisationChoice legend="Available to" value={reach} orgs={orgs.data ?? []} onChange={setReach} />
-          <p className="ui-hint">A shared connection serves every organisation unless you choose some.</p>
-        </div>
-      )}
 
       {tried && problem && (
         <p className="ui-error" role="alert">

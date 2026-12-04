@@ -35,7 +35,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: 'Team', path: 'team', icon: 'person' },
       { label: 'Groups', path: 'groups', icon: 'people' },
       // Everyone sees whether the team's AI works; managing it is a server page.
-      { label: 'Models', path: 'models', icon: 'sparkle' },
+      { label: 'Models & limits', path: 'models', icon: 'sparkle' },
       { label: 'Apps', path: 'apps', icon: 'grid', adminOnly: true },
       // What the server offers, and which of it this organisation lets act here.
       { label: 'Allowed extensions', path: 'extensions', icon: 'shield', adminOnly: true },
@@ -54,7 +54,8 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: 'Organisations', path: 'organisations', icon: 'building' },
       { label: 'Super admins', path: 'super-admins', icon: 'crown' },
       { label: 'Extensions', path: 'services', icon: 'puzzle' },
-      { label: 'Models & limits', path: 'inference', icon: 'plug' },
+      // Every organisation's connections, read-only; the org row of the same name is where one is managed.
+      { label: 'All models & limits', path: 'inference', icon: 'plug' },
       // The only place a command reaches every organisation; an org's Commands tab stays within it.
       { label: 'Run across organisations', path: 'server-commands', icon: 'terminal' },
     ],

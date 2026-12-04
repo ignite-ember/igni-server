@@ -89,17 +89,13 @@ const AZURE: PinnedNode = {
   has_credential: true,
 }
 
-/** A card's chips, in order. */
-function chipsOf(card: HTMLElement): string[] {
-  return Array.from(card.querySelectorAll('.hero-chip')).map((chip) => chip.textContent ?? '')
-}
-
-function renderPage(nodeId = 'gpu-01') {
+/** The page on its Connection tab, where the connection's own settings are. */
+function renderPage(nodeId = 'gpu-01', query = '?tab=connection') {
   return renderWithProviders(
     <Routes>
       <Route path="/inference/nodes/:nodeId/edit" element={<EditNodePage />} />
     </Routes>,
-    { route: `/inference/nodes/${nodeId}/edit` },
+    { route: `/inference/nodes/${nodeId}/edit${query}` },
   )
 }
 
@@ -128,7 +124,7 @@ function capturePatch(answer: PinnedNode = STORED): PinnedNodeUpdate[] {
 function signedInAs(me: Record<string, unknown>) {
   server.use(
     http.get('/v1/portal/me', () =>
-      HttpResponse.json({ user_id: 'u', role: 'admin', org_id: 'org-a', organizations: [{ id: 'org-a' }], ...me }),
+      HttpResponse.json({ user_id: 'u', role: 'admin', org_id: 'org-a', org_display_name: 'Acme', organizations: [{ id: 'org-a' }], ...me }),
     ),
   )
 }
@@ -146,7 +142,6 @@ describe('The node edit page', () => {
 
     expect(await screen.findByDisplayValue('http://gpu-01.internal:8000/v1')).toBeInTheDocument()
     expect(screen.getByDisplayValue('igni-1.0-27b, legal-review')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('64')).toBeInTheDocument()
   })
 
   test('nothing is written while typing; leaving the field saves it', async () => {
@@ -162,117 +157,12 @@ describe('The node edit page', () => {
     renderPage()
     const user = userEvent.setup()
 
-    await user.clear(await screen.findByDisplayValue('64'))
-    await user.type(screen.getByRole('spinbutton', { name: 'Requests at a time' }), '8')
+    await user.type(await screen.findByDisplayValue('igni-1.0-27b, legal-review'), ', third')
 
     expect(patched).toBe(false)
     await user.tab()
     await waitFor(() => expect(patched).toBe(true))
     expect(await screen.findByText('Saved')).toBeInTheDocument()
-  })
-
-  test('a switch saves at once, and every field goes with it', async () => {
-    serveStored()
-    const sent = capturePatch()
-
-    renderPage()
-    const user = userEvent.setup()
-
-    await user.click(await screen.findByRole('switch', { name: 'Accepts images' }))
-
-    await waitFor(() => expect(sent).toHaveLength(1))
-    expect(sent[0]).toEqual({
-      base_url: 'http://gpu-01.internal:8000/v1',
-      models: ['igni-1.0-27b', 'legal-review'],
-      max_concurrent: 64,
-      multimodal: true,
-      max_output_tokens: null,
-      model_settings: [],
-      enabled: true,
-    })
-  })
-
-  test('a maximum output saves when left, and clearing it sends null for the family default', async () => {
-    serveStored({ max_output_tokens: 20000 })
-    const sent = capturePatch()
-    renderPage()
-    const user = userEvent.setup()
-
-    const field = await screen.findByRole('spinbutton', { name: 'Max output tokens' })
-    expect(field).toHaveValue(20000)
-    await user.clear(field)
-    await user.type(field, '8000')
-    await user.tab()
-    await waitFor(() => expect(sent).toHaveLength(1))
-    expect(sent[0].max_output_tokens).toBe(8000)
-
-    await user.clear(field)
-    await user.tab()
-    await waitFor(() => expect(sent).toHaveLength(2))
-    expect(sent[1].max_output_tokens).toBeNull()
-  })
-
-  test('Models shows a card per served model, its values as chips, "(default)" where it takes the connection\'s', async () => {
-    serveStored({
-      max_output_tokens: 64000,
-      multimodal: true,
-      model_settings: [
-        { model: 'igni-1.0-27b', enabled: null, multimodal: false, max_output_tokens: 32000, max_concurrent: 4 },
-        { model: 'legal-review', enabled: false, multimodal: null, max_output_tokens: null, max_concurrent: null },
-      ],
-    })
-    renderPage()
-
-    const cards = within(await screen.findByRole('list', { name: 'Models' })).getAllByRole('listitem')
-    expect(cards.map((card) => card.getAttribute('aria-label'))).toEqual(['igni-1.0-27b', 'legal-review'])
-    expect(chipsOf(cards[0])).toEqual(['Enabled', 'No images', 'Max output tokens: 32,000', 'Requests at a time: 4'])
-    expect(chipsOf(cards[1])).toEqual([
-      'Off',
-      'Accepts images',
-      'Max output tokens: 64,000 (default)',
-      'Requests at a time: 64 (default)',
-    ])
-  })
-
-  test('a model with nothing of its own, on a connection with no maximum, says the family default', async () => {
-    serveStored()
-    renderPage()
-
-    const card = await screen.findByRole('listitem', { name: 'legal-review' })
-    expect(chipsOf(card)).toEqual(['Enabled', 'No images', 'Max output tokens: family default', 'Requests at a time: 64 (default)'])
-  })
-
-  test("a card opens the model's page, its id kept whole even with ':' and '/'", async () => {
-    serveStored({ models: ['igni-1.0-27b', 'org/model:v2'] })
-    renderPage()
-
-    expect(await screen.findByRole('link', { name: 'org/model:v2' })).toHaveAttribute(
-      'href',
-      '/inference/nodes/gpu-01/models/org%2Fmodel%3Av2',
-    )
-    expect(screen.getByRole('link', { name: 'igni-1.0-27b' })).toHaveAttribute('href', '/inference/nodes/gpu-01/models/igni-1.0-27b')
-  })
-
-  test("the page no longer edits a model's settings in place", async () => {
-    serveStored()
-    renderPage()
-
-    await screen.findByRole('list', { name: 'Models' })
-    expect(screen.queryByRole('table', { name: 'Models' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('switch', { name: /legal-review/ })).not.toBeInTheDocument()
-  })
-
-  test("an edit of the connection keeps each model's stored settings", async () => {
-    const own = [{ model: 'legal-review', enabled: false, multimodal: null, max_output_tokens: 4096, max_concurrent: null }]
-    serveStored({ model_settings: own })
-    const sent = capturePatch()
-    renderPage()
-    const user = userEvent.setup()
-
-    await user.click(await screen.findByRole('switch', { name: 'Accepts images' }))
-
-    await waitFor(() => expect(sent).toHaveLength(1))
-    expect(sent[0].model_settings).toEqual(own)
   })
 
   test('a blank API key leaves the stored one alone', async () => {
@@ -365,8 +255,8 @@ describe('The node edit page', () => {
     renderPage()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'gpu-01' })).toBeInTheDocument()
-    const crumb = await screen.findByRole('link', { name: 'Model connections' })
-    expect(crumb).toHaveAttribute('href', '/inference')
+    const crumb = await screen.findByRole('link', { name: 'Models & limits' })
+    expect(crumb).toHaveAttribute('href', '/models')
   })
 
   test('a connection added under a name is titled, labelled and removed by the name, never its generated id', async () => {
@@ -385,45 +275,6 @@ describe('The node edit page', () => {
     expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Remove gpu-01?')
     await user.click(screen.getByRole('button', { name: 'Remove connection' }))
     await waitFor(() => expect(removed).toBe(true))
-  })
-
-  test('a super admin chooses the organisations a shared connection serves', async () => {
-    serveStored({ scope: 'shared', owner_org_id: null, available_to: 'all', available_org_ids: [] })
-    server.use(
-      http.get('/v1/portal/deployment/organizations', () =>
-        HttpResponse.json([
-          { id: 'org-a', slug: 'a', display_name: 'Acme', domains: [], members: 1 },
-          { id: 'org-b', slug: 'b', display_name: 'Beta', domains: [], members: 1 },
-        ]),
-      ),
-    )
-    const sent = capturePatch({ ...STORED, available_to: 'chosen', available_org_ids: ['org-b'] })
-    const user = userEvent.setup()
-    renderPage()
-
-    const section = await screen.findByRole('region', { name: 'Available to' })
-    await user.click(within(section).getByRole('radio', { name: /Chosen organisations/ }))
-    await user.click(await within(section).findByRole('checkbox', { name: 'Beta' }))
-    await user.click(within(section).getByRole('button', { name: 'Save' }))
-
-    await waitFor(() => expect(sent).toEqual([{ available_to: 'chosen', org_ids: ['org-b'] }]))
-  })
-
-  test("an organisation's own connection has no organisation choice", async () => {
-    serveStored({ scope: 'organization', owner_org_id: 'org-a' })
-    renderPage()
-
-    expect(await screen.findByRole('region', { name: 'Capacity' })).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Available to' })).toBeNull()
-  })
-
-  test('an org admin is told a narrowed shared connection is shared with chosen organisations', async () => {
-    signedInAs({ is_super_admin: false })
-    serveStored({ scope: 'shared', owner_org_id: null, available_to: 'chosen', available_org_ids: [] })
-    renderPage()
-
-    expect(await screen.findByText(/Shared with your organisation and others the super admin chose/)).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Available to' })).toBeNull()
   })
 
   describe('a cloud backend', () => {
@@ -503,11 +354,8 @@ describe('The node edit page', () => {
         project: 'acme-ai',
         region: 'us-central1',
         models: ['gemini-pro'],
-        model_ids: { 'gemini-pro': 'google/gemini-2.5-pro' },
-        max_concurrent: 64,
-        multimodal: false,
-        max_output_tokens: null,
         model_settings: [],
+        model_ids: { 'gemini-pro': 'google/gemini-2.5-pro' },
         enabled: true,
         auth: 'ambient',
         auth_settings: {},
@@ -541,11 +389,8 @@ describe('The node edit page', () => {
     expect(sent[0]).toEqual({
       base_url: '',
       models: ['claude-opus-5-5'],
-      model_ids: {},
-      max_concurrent: 64,
-      multimodal: false,
-      max_output_tokens: null,
       model_settings: [],
+      model_ids: {},
       enabled: true,
       auth: 'api_key',
       auth_settings: {},
@@ -564,15 +409,13 @@ describe('The node edit page', () => {
     await user.type(screen.getByRole('textbox', { name: /external id/i }), 'ext-1')
     await leave(user)
 
-    await waitFor(() => expect(sent).toHaveLength(1))
-    expect(sent[0]).toEqual({
+    // The region is in Server and the external ID in Access: each section saves as it is left.
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[1]).toEqual({
       region: 'us-east-1',
       models: ['claude-opus-5-5'],
-      model_ids: {},
-      max_concurrent: 64,
-      multimodal: false,
-      max_output_tokens: null,
       model_settings: [],
+      model_ids: {},
       enabled: true,
       auth: 'assume_role',
       auth_settings: { role_arn: 'arn:aws:iam::1:role/r', external_id: 'ext-1' },
@@ -600,8 +443,7 @@ describe('The node edit page', () => {
           HttpResponse.json({
             nodes: [
               {
-                id: 'gpu-01', base_url: 'http://gpu-01.internal:8000/v1', kind: 'openai', models: ['igni-1.0-27b'],
-                multimodal: false, source: 'pinned', in_flight: 3, max_concurrent: 4, utilization: 0.75,
+                id: 'gpu-01', base_url: 'http://gpu-01.internal:8000/v1', kind: 'openai', models: ['igni-1.0-27b'], source: 'pinned', in_flight: 3, max_concurrent: 4, utilization: 0.75,
                 health: { state: 'unreachable', detail: 'No response within 3s', latency_ms: null },
                 metrics: { running: 5, waiting: 2, kv_cache_percent: 40, prefix_cache_hit_percent: 60, preemptions: 1 },
                 last_seen_seconds_ago: null, registered_at: null, drain: null, ...overrides,
@@ -689,20 +531,6 @@ describe('The node edit page', () => {
     expect(sent[0].enabled).toBe(false)
   })
 
-  test('a count that is not a whole number says so and is not sent', async () => {
-    serveStored()
-    const sent = capturePatch()
-    renderPage()
-    const user = userEvent.setup()
-
-    await user.clear(await screen.findByRole('spinbutton', { name: 'Requests at a time' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Requests at a time' }), '0')
-    await user.tab()
-
-    expect(screen.getByText('Enter a whole number of at least 1.')).toBeInTheDocument()
-    expect(sent).toHaveLength(0)
-  })
-
   test('leaving without a change sends nothing', async () => {
     serveStored()
     const sent = capturePatch()
@@ -737,8 +565,7 @@ describe('An organisation admin on a connection page', () => {
         HttpResponse.json({
           nodes: [
             {
-              id: 'gpu-01', base_url: 'http://gpu-01.internal:8000/v1', kind: 'openai', models: ['igni-1.0-27b'],
-              multimodal: false, source: 'pinned', in_flight: 0, max_concurrent: 4, utilization: 0,
+              id: 'gpu-01', base_url: 'http://gpu-01.internal:8000/v1', kind: 'openai', models: ['igni-1.0-27b'], source: 'pinned', in_flight: 0, max_concurrent: 4, utilization: 0,
               health: { state: 'healthy', detail: null, latency_ms: 5 }, metrics: null, last_seen_seconds_ago: null,
               registered_at: null, drain: null, scope, owner_org_id: scope === 'organization' ? 'org-a' : null,
             },
@@ -751,42 +578,29 @@ describe('An organisation admin on a connection page', () => {
 
   beforeEach(() => signedInAs({ is_super_admin: false }))
 
-  test('its own connection can be changed and stopped, and leads back to Models', async () => {
+  test('its own connection can be changed and stopped, and leads back to Models & limits', async () => {
     serveStored({ scope: 'organization', owner_org_id: 'org-a' })
     serveLiveOf('organization')
     renderPage()
     const user = userEvent.setup()
 
     expect(await screen.findByDisplayValue('http://gpu-01.internal:8000/v1')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Models' })).toHaveAttribute('href', '/models')
-    expect(screen.getByText('This organisation')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Models & limits' })).toHaveAttribute('href', '/models')
+    expect(screen.getByText(/ · In Acme$/)).toBeInTheDocument()
     await user.click(await screen.findByRole('switch', { name: 'Stop serving gpu-01' }))
     expect(screen.getByRole('alertdialog')).toHaveTextContent('Your organisation’s requests go to its other connections')
   })
 
-  test('a shared connection is shown, not offered for change', async () => {
-    serveStored({ scope: 'shared', owner_org_id: null })
-    serveLiveOf('shared')
+  test('a member who is not an admin is shown it, not offered a change', async () => {
+    signedInAs({ is_super_admin: false, role: 'member' })
+    serveStored({ scope: 'organization', owner_org_id: 'org-a' })
+    serveLiveOf('organization')
     renderPage()
 
-    expect(await screen.findByText(/only a super admin can change it/)).toBeInTheDocument()
+    expect(await screen.findByText("Only your organisation's admins can change this connection.")).toBeInTheDocument()
     expect(screen.queryByDisplayValue('http://gpu-01.internal:8000/v1')).not.toBeInTheDocument()
     expect(screen.queryByRole('switch', { name: /Stop serving/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument()
   })
 
-  test("a shared connection's models are shown as cards, each opening its read-only page", async () => {
-    serveStored({
-      scope: 'shared',
-      owner_org_id: null,
-      model_settings: [{ model: 'legal-review', enabled: false, multimodal: null, max_output_tokens: 4096, max_concurrent: null }],
-    })
-    serveLiveOf('shared')
-    renderPage()
-
-    const card = await screen.findByRole('listitem', { name: 'legal-review' })
-    expect(chipsOf(card)).toEqual(['Off', 'No images', 'Max output tokens: 4,096', 'Requests at a time: 64 (default)'])
-    expect(within(card).getByRole('link', { name: 'legal-review' })).toHaveAttribute('href', '/inference/nodes/gpu-01/models/legal-review')
-    expect(within(card).queryByRole('switch')).not.toBeInTheDocument()
-  })
 })
