@@ -112,3 +112,10 @@
   font-weight: 600;
   color: var(--fg);
 }
+
+.services-enabled-in {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+}

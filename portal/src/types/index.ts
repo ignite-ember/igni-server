@@ -468,9 +468,6 @@ export interface RegisteredClient {
   held_version?: string | null
   /** How many organisations approve it for themselves; absent from an older server. */
   approved_organisations?: number
-  /** Every organisation, or only `available_org_ids`; absent from an older server. */
-  available_to?: AvailableTo
-  available_org_ids?: string[]
 }
 
 /** The calendar period a usage budget counts over, in UTC. */
@@ -499,7 +496,7 @@ export interface ModelBudgets {
   updated_at: string | null
 }
 
-/** Who an extension or a shared connection is available to. */
+/** Who a shared connection is available to. */
 export type AvailableTo = 'all' | 'chosen'
 
 /** The extension a service ships, as the list of services shows it. */
@@ -648,6 +645,15 @@ export interface RegisteredClientDetail extends RegisteredClient {
   extension_detail: ServiceExtensionDetail | null
   /** The held version and what it adds, if one is waiting. */
   held_update?: HeldExtensionUpdate | null
+  /** The organisations that enabled it for themselves; absent from an older server. */
+  enabled_in?: EnabledOrganisation[]
+}
+
+/** An organisation that enabled an extension for itself. */
+export interface EnabledOrganisation {
+  org_id: string
+  slug: string
+  display_name: string
 }
 
 /** One thing a held version asks for that the approved version did not. */
@@ -938,13 +944,17 @@ export interface OrganisationExtension {
   service_grants: string[]
   approved: boolean
   decided_at: string | null
+  /** Offered and never decided on here; absent from an older server. */
+  new?: boolean
 }
 
 export interface OrganisationExtensionList {
   org_id: string
   extensions: OrganisationExtension[]
-  /** Available but not approved here. */
+  /** Offered but not approved here. */
   awaiting: number
+  /** Offered and never decided on here; absent from an older server. */
+  new?: number
 }
 
 export interface OrgGroupSummary {

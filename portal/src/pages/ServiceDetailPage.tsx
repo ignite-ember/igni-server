@@ -13,7 +13,7 @@ import { PageLoading, PageShell } from '../ui/PageShell'
 import { StatusChip } from '../ui/StatusChip'
 import client from '../api/client'
 import { HeldUpdatePanel } from '../components/HeldUpdatePanel'
-import { ServiceAvailabilitySection } from '../components/extensions/ServiceAvailabilitySection'
+import { ServiceEnabledInSection } from '../components/extensions/ServiceEnabledInSection'
 import { refusalOf } from '../api/refusal'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useServiceDecision } from '../hooks/useServiceDecision'
@@ -791,7 +791,7 @@ export function ServiceDetailPage() {
 
       {registration.held_update && <HeldUpdatePanel held={registration.held_update} />}
 
-      {registration.kind === 'service' && <ServiceAvailabilitySection key={registration.client_id} registration={registration} />}
+      {registration.kind === 'service' && <ServiceEnabledInSection registration={registration} />}
 
       {extension ? (
         <TheExtension extension={extension} />

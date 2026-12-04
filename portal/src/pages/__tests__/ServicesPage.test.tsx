@@ -92,21 +92,18 @@ describe('ServicesPage', () => {
     renderWithProviders(<ServicesPage />)
 
     const artifacts = await screen.findByRole('listitem', { name: 'Artifacts' })
-    expect(within(artifacts).getByText('Approved by 3 organisations')).toBeInTheDocument()
-    expect(within(screen.getByRole('listitem', { name: 'CodeIndex' })).queryByText(/Approved by/)).toBeNull()
+    expect(within(artifacts).getByText('Enabled in 3 organisations')).toBeInTheDocument()
+    expect(within(screen.getByRole('listitem', { name: 'CodeIndex' })).queryByText(/Enabled in/)).toBeNull()
   })
 
-  test('says how many organisations an extension is available to when it is not every one', async () => {
-    serve([
-      { ...APPROVED, available_to: 'chosen', available_org_ids: ['o1', 'o2', 'o3'] },
-      { ...PENDING, available_to: 'all', available_org_ids: [] },
-    ])
+  test('says nothing about who an extension is available to: every organisation is offered it', async () => {
+    serve([{ ...APPROVED, approved_organisations: 1 }])
 
     renderWithProviders(<ServicesPage />)
 
     const artifacts = await screen.findByRole('listitem', { name: 'Artifacts' })
-    expect(within(artifacts).getByText('Available to 3 organisations')).toBeInTheDocument()
-    expect(within(screen.getByRole('listitem', { name: 'CodeIndex' })).queryByText(/Available to/)).toBeNull()
+    expect(within(artifacts).getByText('Enabled in 1 organisation')).toBeInTheDocument()
+    expect(within(artifacts).queryByText(/Available to/)).toBeNull()
   })
 
   test('an older server without the count shows none', async () => {
@@ -115,7 +112,7 @@ describe('ServicesPage', () => {
     renderWithProviders(<ServicesPage />)
 
     const artifacts = await screen.findByRole('listitem', { name: 'Artifacts' })
-    expect(within(artifacts).queryByText(/Approved by/)).toBeNull()
+    expect(within(artifacts).queryByText(/Enabled in/)).toBeNull()
   })
 
   test('approving says each organisation approves it for itself', async () => {
