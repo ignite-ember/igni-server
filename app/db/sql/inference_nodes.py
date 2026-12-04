@@ -12,6 +12,7 @@ from app.db.sql.models.inference_node import InferenceNode
 from app.db.sql.schemas.inference_node import NodeChanges, NodeIdAlreadyRegistered
 from app.db.sql.tenancy import TenantData
 from app.services.ai.backend import InferenceBackend
+from app.services.ai.detected_limits import DetectedLimits
 from app.services.ai.model_settings import ModelSettings
 from app.services.ai.providers.auth import AuthMethod, default_method
 from app.services.ai.providers.kinds import BackendKind
@@ -57,6 +58,7 @@ class InferenceNodeDB(TenantData):
         *,
         created_by_user_id: str,
         discovered_models: list[str] | None = None,
+        detected_limits: list[DetectedLimits] | None = None,
     ) -> InferenceNode:
         """Store *backend*, already validated, with its secrets encrypted, in the organisation's database."""
         async with self.session_scope(org_id) as session:
@@ -72,6 +74,7 @@ class InferenceNodeDB(TenantData):
                 max_output_tokens=backend.max_output_tokens,
                 model_settings=[setting.model_dump() for setting in backend.model_settings],
                 discovered_models=discovered_models,
+                detected_limits=[found.model_dump() for found in detected_limits or []],
                 kind=backend.kind.value,
                 region=backend.region,
                 project=backend.project,
@@ -162,8 +165,10 @@ class InferenceNodeDB(TenantData):
             await session.refresh(node)
             return node
 
-    async def put_discovered(self, org_id: str, node_id: str, models: list[str]) -> InferenceNode | None:
-        """Remember what the server listed when asked just now. None if the node is gone."""
+    async def put_discovered(
+        self, org_id: str, node_id: str, *, models: list[str], detected: list[DetectedLimits]
+    ) -> InferenceNode | None:
+        """Remember what the server listed when asked just now, and the limits it reported. None if the node is gone."""
         async with self.session_scope(org_id) as session:
             node = (
                 (await session.execute(select(InferenceNode).where(InferenceNode.node_id == node_id))).scalars().first()
@@ -171,6 +176,7 @@ class InferenceNodeDB(TenantData):
             if node is None:
                 return None
             node.discovered_models = list(models)
+            node.detected_limits = [found.model_dump() for found in detected]
             node.updated_at = datetime.now(timezone.utc)
             await session.flush()
             await session.refresh(node)
@@ -231,6 +237,7 @@ class InferenceNodeDB(TenantData):
             multimodal=bool(node.multimodal),
             max_output_tokens=node.max_output_tokens,
             model_settings=[ModelSettings.model_validate(setting) for setting in node.model_settings],
+            detected_limits=[DetectedLimits.model_validate(found) for found in node.detected_limits],
             kind=BackendKind(node.kind),
             region=node.region,
             project=node.project,

@@ -7,6 +7,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, field_validator, ValidationError, ValidatorFunctionWrapHandler
 
 from app.services.ai.image_parts import holds_an_image
+from app.services.ai.output_limit_source import OutputLimitSource
 from app.services.ai.providers.kinds import Wire
 
 
@@ -142,8 +143,23 @@ class ChatModelEntry(BaseModel):
     max_output_tokens: int | None = Field(
         default=None,
         description=(
-            'The longest reply to ask for, in tokens: the smallest maximum set on the connections serving it '
-            "to the caller's organisation, else the model family's default; null when neither is known"
+            'The longest reply to ask for, in tokens: the smallest of the connections serving it to the '
+            "caller's organisation, each the model's own maximum, else the connection's, else what its server's "
+            "model listing reported; null when none is known, and the provider's own maximum applies"
+        ),
+    )
+    max_output_tokens_source: OutputLimitSource | None = Field(
+        default=None,
+        description=(
+            "Where max_output_tokens came from: set (on the model), connection (the connection's default) or "
+            "detected (the server's model listing); null with it"
+        ),
+    )
+    context_length: int | None = Field(
+        default=None,
+        description=(
+            "The prompt and reply together, in tokens: the smallest its servers' model listings reported; "
+            'null when none did'
         ),
     )
 

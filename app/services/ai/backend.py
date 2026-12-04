@@ -14,7 +14,10 @@ import json
 from pydantic import BaseModel, ConfigDict, Field, model_validator, ValidationError
 
 from app.services.ai.connection_scope import ConnectionScope
+from app.services.ai.detected_limits import DetectedLimits
 from app.services.ai.model_settings import ModelSettings
+from app.services.ai.output_limit import OutputLimit
+from app.services.ai.output_limit_source import OutputLimitSource
 from app.services.ai.providers.auth import AuthMethod, default_method, METHODS
 from app.services.ai.providers.credentials import Signer
 from app.services.ai.providers.kinds import BackendKind, Wire
@@ -108,11 +111,14 @@ class InferenceBackend(BaseModel):
     # text-only node when the request carries images.
     multimodal: bool = False
 
-    #: The longest reply a request may ask of it, in tokens; None is the model family's default.
+    #: The longest reply a request may ask of it, in tokens; None leaves each model to what its server reported.
     max_output_tokens: int | None = Field(default=None, gt=0)
 
     #: A served model's own settings, each winning over the connection's for that model; one entry per model.
     model_settings: list[ModelSettings] = Field(default_factory=list)
+
+    #: What an own server's model listing reported of each model's limits when last asked.
+    detected_limits: list[DetectedLimits] = Field(default_factory=list)
 
     #: What the portal calls it; None shows the id. Only a portal-added row has one.
     name: str | None = None
@@ -148,10 +154,27 @@ class InferenceBackend(BaseModel):
         """*model*'s own settings here; every one null when none were set."""
         return next((setting for setting in self.model_settings if setting.model == model), ModelSettings(model=model))
 
-    def max_output_tokens_for(self, model: str) -> int | None:
-        """*model*'s longest reply here: its own maximum, else the connection's, else None for the family's."""
+    def detected_for(self, model: str) -> DetectedLimits:
+        """What the server's listing reported of *model*, by the name the server knows it by; empty when nothing."""
+        listed = self.model_ids.get(model, model)
+        return next((found for found in self.detected_limits if found.model == listed), DetectedLimits(model=listed))
+
+    def output_limit_for(self, model: str) -> OutputLimit | None:
+        """*model*'s longest reply here: its own maximum, else the connection's, else the detected one, else None."""
         own = self.settings_for(model).max_output_tokens
-        return own if own is not None else self.max_output_tokens
+        if own is not None:
+            return OutputLimit(tokens=own, source=OutputLimitSource.SET)
+        if self.max_output_tokens is not None:
+            return OutputLimit(tokens=self.max_output_tokens, source=OutputLimitSource.CONNECTION)
+        detected = self.detected_for(model).max_output_tokens
+        if detected is not None:
+            return OutputLimit(tokens=detected, source=OutputLimitSource.DETECTED)
+        return None
+
+    def max_output_tokens_for(self, model: str) -> int | None:
+        """*model*'s longest reply here in tokens (`output_limit_for`); None when nothing sets or reports one."""
+        limit = self.output_limit_for(model)
+        return None if limit is None else limit.tokens
 
     def accepts_images_for(self, model: str) -> bool:
         """Whether *model* accepts images here: its own setting, else the connection's."""

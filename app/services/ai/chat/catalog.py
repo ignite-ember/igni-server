@@ -44,7 +44,12 @@ class ChatModelCatalog:
                 return []
             self._cache[key] = [
                 ChatModelEntry(
-                    id=model.id, api=model.wire, multimodal=model.multimodal, max_output_tokens=model.max_output_tokens
+                    id=model.id,
+                    api=model.wire,
+                    multimodal=model.multimodal,
+                    max_output_tokens=model.max_output_tokens,
+                    max_output_tokens_source=model.max_output_tokens_source,
+                    context_length=model.context_length,
                 )
                 for model in served
             ]

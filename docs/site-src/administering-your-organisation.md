@@ -53,7 +53,7 @@ When one of your own connections serves the model a request asks for, it is used
 
 Your own connections sign in with credentials you give. A method that would sign as the server itself (its managed identity, a role or service account it can assume) is offered only for shared connections, and an address on the server itself or its cloud metadata service is refused. The details are in [Inference backends](/docs/server/inference-backends).
 
-A connection's **Max output tokens** is the longest reply a request may ask of it; left blank, igni uses the model family's default (128,000 for current Claude models and GPT-5), and a request asking for more than a number you set is held to it ([Output length](/docs/server/inference-backends#output-length)).
+A connection's **Max output tokens** is the longest reply a request may ask of it; left blank, each model takes what its server's model listing reported, else the provider's own maximum (each model's page says which), and a request asking for more than a number you set is held to it ([Output length](/docs/server/inference-backends#output-length)).
 
 A super admin manages shared connections under **Server › Models & limits**, sees every organisation's there with its owner, and can change or remove any of them. A shared connection added there can be made available to chosen organisations only (**Available to** on the connection's page); an organisation that is not chosen does not see it on its Models page and its requests never go to it.
 

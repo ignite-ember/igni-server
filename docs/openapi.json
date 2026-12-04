@@ -1932,6 +1932,18 @@
             "$ref": "#/components/schemas/Wire",
             "default": "openai"
           },
+          "context_length": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The prompt and reply together, in tokens: the smallest its servers' model listings reported; null when none did",
+            "title": "Context Length"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -1945,8 +1957,19 @@
                 "type": "null"
               }
             ],
-            "description": "The longest reply to ask for, in tokens: the smallest maximum set on the connections serving it to the caller's organisation, else the model family's default; null when neither is known",
+            "description": "The longest reply to ask for, in tokens: the smallest of the connections serving it to the caller's organisation, each the model's own maximum, else the connection's, else what its server's model listing reported; null when none is known, and the provider's own maximum applies",
             "title": "Max Output Tokens"
+          },
+          "max_output_tokens_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutputLimitSource"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where max_output_tokens came from: set (on the model), connection (the connection's default) or detected (the server's model listing); null with it"
           },
           "multimodal": {
             "default": false,
@@ -3607,6 +3630,48 @@
           "updated_at"
         ],
         "title": "DeploymentRoleRow",
+        "type": "object"
+      },
+      "DetectedLimits": {
+        "description": "One listed model's longest reply and context, as its server reported them; None where it said nothing.",
+        "properties": {
+          "context_length": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The prompt and reply together the server says it holds, in tokens",
+            "title": "Context Length"
+          },
+          "max_output_tokens": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The longest reply the server says it may write, in tokens",
+            "title": "Max Output Tokens"
+          },
+          "model": {
+            "description": "The model as the server listed it",
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "DetectedLimits",
         "type": "object"
       },
       "DiscardAppRequest": {
@@ -7420,7 +7485,7 @@
         "type": "object"
       },
       "ModelOutputLimit": {
-        "description": "One served model's maximum output tokens on one connection; it wins over the connection's and the family's.",
+        "description": "One served model's maximum output tokens on one connection; it wins over the connection's and detected.",
         "properties": {
           "max_output_tokens": {
             "description": "The longest reply a request for it may ask, in tokens",
@@ -7484,7 +7549,7 @@
                 "type": "null"
               }
             ],
-            "description": "The longest reply a request for it may ask, in tokens. Null: the connection's, else the family's",
+            "description": "The longest reply a request for it may ask, in tokens. Null: the connection's, else what its server reported",
             "title": "Max Output Tokens"
           },
           "model": {
@@ -8121,6 +8186,14 @@
               }
             ],
             "title": "Detail"
+          },
+          "detected": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DetectedLimits"
+            },
+            "title": "Detected",
+            "type": "array"
           },
           "latency_ms": {
             "anyOf": [
@@ -9984,6 +10057,16 @@
         "title": "OrganisationOwnedRow",
         "type": "object"
       },
+      "OutputLimitSource": {
+        "description": "Who decided a model's maximum output: an admin on the model, the connection, or the server's own listing.",
+        "enum": [
+          "set",
+          "connection",
+          "detected"
+        ],
+        "title": "OutputLimitSource",
+        "type": "string"
+      },
       "OwnSecretRow": {
         "additionalProperties": false,
         "description": "`named_secrets`: one secret given to their own cloud VM, by name; never its value.",
@@ -10381,6 +10464,14 @@
             "description": "The method's secret when it has one: an Azure client secret, a Google service-account key (JSON)",
             "title": "Credential"
           },
+          "detected_limits": {
+            "description": "An own server: the limits POST /inference/nodes/discover reported for each model (its detected), used where neither the model nor the connection sets a maximum; ignored for a cloud",
+            "items": {
+              "$ref": "#/components/schemas/DetectedLimits"
+            },
+            "title": "Detected Limits",
+            "type": "array"
+          },
           "discovered_models": {
             "anyOf": [
               {
@@ -10418,7 +10509,7 @@
                 "type": "null"
               }
             ],
-            "description": "The longest reply a request may ask of it, in tokens; a request asking for more is held to it. Null uses the model family's default (e.g. 128000 for current Claude models and GPT-5)",
+            "description": "The longest reply a request may ask of it, in tokens; a request asking for more is held to it. Null leaves each model to what its server's model listing reported, else the provider's own maximum",
             "title": "Max Output Tokens"
           },
           "model_ids": {
@@ -10726,6 +10817,13 @@
           "base_url": {
             "title": "Base Url",
             "type": "string"
+          },
+          "detected_limits": {
+            "items": {
+              "$ref": "#/components/schemas/DetectedLimits"
+            },
+            "title": "Detected Limits",
+            "type": "array"
           },
           "discovered_models": {
             "anyOf": [
@@ -24724,7 +24822,7 @@
     },
     "/v1/portal/inference/nodes/{node_id}/discover": {
       "post": {
-        "description": "Ask an own server added here which models it serves now, with its stored address and key, and keep the list as the connection's discovered_models when it answers. A cloud's connection is 422: its models are typed. Who may call it is as for PATCH.",
+        "description": "Ask an own server added here which models it serves now, with its stored address and key, and keep the list as the connection's discovered_models, and the limits it reports as its detected_limits, when it answers. A cloud's connection is 422: its models are typed. Who may call it is as for PATCH.",
         "operationId": "rediscover_node_v1_portal_inference_nodes__node_id__discover_post",
         "parameters": [
           {

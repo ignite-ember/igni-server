@@ -21,7 +21,9 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app.services.ai.backend import InferenceBackend
+from app.services.ai.detected_limits import DetectedLimits
 from app.services.ai.node_drain import NodeDrain
+from app.services.ai.output_limit_source import OutputLimitSource
 from app.services.ai.providers.kinds import BackendKind, Wire
 
 # How long a lease may be held before the pool assumes its holder died.
@@ -136,6 +138,8 @@ class ProbedNode(BaseModel):
 
     health: NodeHealth
     models: list[str] = []
+    #: The limits the listing reported, for each model that reported any.
+    detected: list[DetectedLimits] = []
 
     # The node answered 401/403. A separate flag rather than something
     # read out of ``detail``, because it is the single most likely
@@ -152,8 +156,12 @@ class ServedModel(BaseModel):
     wire: Wire
     #: True only when every backend serving it to the organisation is multimodal: the router may pick any.
     multimodal: bool
-    #: The smallest maximum the connections serving it set, else its family's default, else None.
+    #: The smallest of its connections' maximums (`InferenceBackend.output_limit_for`); None when none has one.
     max_output_tokens: int | None = None
+    #: Where that smallest maximum came from; None with it.
+    max_output_tokens_source: OutputLimitSource | None = None
+    #: The smallest context length its servers' listings reported; None when none did.
+    context_length: int | None = None
 
 
 class BackendStatus(BaseModel):

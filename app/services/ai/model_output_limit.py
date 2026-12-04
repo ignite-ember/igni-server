@@ -9,7 +9,7 @@ MAX_OUTPUT_TOKENS_BOUND = 1_000_000
 
 
 class ModelOutputLimit(BaseModel):
-    """One served model's maximum output tokens on one connection; it wins over the connection's and the family's."""
+    """One served model's maximum output tokens on one connection; it wins over the connection's and detected."""
 
     model_config = ConfigDict(frozen=True)
 

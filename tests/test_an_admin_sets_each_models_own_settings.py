@@ -273,15 +273,13 @@ class TestEachValueIsTheModelsOwnElseTheConnections:
 
         assert [lease.max_output_tokens for lease in leases] == [16_384, 64_000]
 
-    async def test_the_model_list_takes_the_models_own_then_the_connections_then_the_familys(
-        self, client, admin, services
-    ):
+    async def test_the_model_list_takes_the_models_own_then_the_connections(self, client, admin, services):
         node_id = await added(client, {**NODE, 'model_settings': [CHAT_LATEST]}, admin)
 
         listed = await _listed(client, admin, services)
         assert {name: entry['max_output_tokens'] for name, entry in listed.items()} == {
             'gpt-5-chat-latest': 16_384,
-            'gpt-5': 128_000,
+            'gpt-5': None,
             'local-llm': None,
         }
 

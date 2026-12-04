@@ -16,6 +16,7 @@ from app.db.sql.models.inference_node import InferenceNode
 from app.db.sql.schemas.inference_node import NodeChanges
 from app.services.ai.backend import InferenceBackend
 from app.services.ai.connection_scope import ConnectionScope
+from app.services.ai.detected_limits import DetectedLimits
 from app.services.ai.model_output_limit import ModelOutputLimit
 from app.services.ai.model_settings import ModelSettings
 from app.services.ai.providers.auth import AuthMethod, METHODS, SecretSlot
@@ -66,7 +67,7 @@ class PinnedNodeCreate(BaseModel):
         gt=0,
         description=(
             'The longest reply a request may ask of it, in tokens; a request asking for more is held to it. '
-            "Null uses the model family's default (e.g. 128000 for current Claude models and GPT-5)"
+            "Null leaves each model to what its server's model listing reported, else the provider's own maximum"
         ),
     )
     model_settings: list[ModelSettings] = Field(
@@ -86,6 +87,13 @@ class PinnedNodeCreate(BaseModel):
         description=(
             'An own server: every model POST /inference/nodes/discover found, served or not, kept so the portal '
             'can offer the rest later; POST /inference/nodes/{node_id}/discover refreshes it'
+        ),
+    )
+    detected_limits: list[DetectedLimits] = Field(
+        default_factory=list,
+        description=(
+            'An own server: the limits POST /inference/nodes/discover reported for each model (its detected), '
+            'used where neither the model nor the connection sets a maximum; ignored for a cloud'
         ),
     )
     region: str | None = Field(
@@ -158,7 +166,7 @@ class PinnedNodeUpdate(BaseModel):
     api_key: str | None = None
     max_concurrent: int | None = Field(default=None, gt=0)
     multimodal: bool | None = None
-    #: A number, or null for the family's default; absent leaves it unchanged.
+    #: A number, or null to leave each model to what its server reported; absent leaves it unchanged.
     max_output_tokens: int | None = Field(default=None, gt=0)
     #: Every served model's own settings, replacing those set before; `[]` clears them, absent leaves them.
     model_settings: list[ModelSettings] | None = None
@@ -218,12 +226,14 @@ class PinnedNodeView(BaseModel):
     models: list[str]
     max_concurrent: int
     multimodal: bool
-    #: The longest reply a request may ask of it; null is the model family's default.
+    #: The longest reply a request may ask of it; null leaves each model to what its server reported.
     max_output_tokens: int | None = None
     #: Each served model's own settings, winning over the connection's for that model; a model left out has none.
     model_settings: list[ModelSettings] = Field(default_factory=list)
     #: What an own server listed when last asked, served or not; null when never asked (always, for a cloud).
     discovered_models: list[str] | None = None
+    #: What that listing reported of each model's maximum output and context length; empty when nothing.
+    detected_limits: list[DetectedLimits] = Field(default_factory=list)
     enabled: bool
     has_api_key: bool
     kind: BackendKind
@@ -252,6 +262,7 @@ class PinnedNodeView(BaseModel):
             max_output_tokens=node.max_output_tokens,
             model_settings=[ModelSettings.model_validate(setting) for setting in node.model_settings],
             discovered_models=None if node.discovered_models is None else [str(m) for m in node.discovered_models],
+            detected_limits=[DetectedLimits.model_validate(found) for found in node.detected_limits],
             enabled=bool(node.enabled),
             has_api_key=bool(node.api_key),
             kind=BackendKind(node.kind),

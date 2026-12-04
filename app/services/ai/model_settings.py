@@ -26,7 +26,10 @@ class ModelSettings(BaseModel):
         default=None,
         gt=0,
         le=MAX_OUTPUT_TOKENS_BOUND,
-        description="The longest reply a request for it may ask, in tokens. Null: the connection's, else the family's",
+        description=(
+            "The longest reply a request for it may ask, in tokens. Null: the connection's, else what its "
+            'server reported'
+        ),
     )
     max_concurrent: int | None = Field(
         default=None,

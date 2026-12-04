@@ -40,7 +40,7 @@ A node is a JSON object with these fields:
 | `api_key` | `null` | Only if the node is behind an auth proxy. Sent as `Authorization: Bearer`. |
 | `max_concurrent` | `64` | Requests in flight before the server routes elsewhere. Roughly the vLLM instance's `--max-num-seqs`. |
 | `multimodal` | `false` | Whether its models accept images. A request carrying an image goes only to a connection where its model does, while one does. See [Each model's own settings](#each-models-own-settings). |
-| `max_output_tokens` | `null` | The longest reply, in tokens, a request may ask of this node. A request asking for more is sent with this number instead; one asking for less, or naming none, goes as sent. `null` uses the model family's default in `/v1/chat/models` and holds no request. See [Output length](#output-length). |
+| `max_output_tokens` | `null` | The longest reply, in tokens, a request may ask of this node. A request asking for more is sent with this number instead; one asking for less, or naming none, goes as sent. `null` leaves each model to what its server's listing reported, else to the provider. See [Output length](#output-length). |
 | `model_settings` | `[]` | Each served model's own settings, `[{"model", "enabled", "multimodal", "max_output_tokens", "max_concurrent"}]`, at most one entry per model; a `null` setting takes the connection's. See [Each model's own settings](#each-models-own-settings). |
 
 ```json
@@ -240,7 +240,7 @@ Each usage row records the connection that served the turn (`backend_id`) and it
 
 The agent never talks to a GPU. On start it calls `GET /v1/chat/models`, which returns the model ids its organisation may use — its own connections' and the operator's backends' — and deliberately no upstream URL, and registers each one locally pointing at `{api_url}/v1` with the api key set to the sentinel `cloud_token`, swapped for the access token the agent already holds at call time. Entries you wrote yourself are never overwritten; if no default is set, the first entry in the local registry becomes it.
 
-Each entry also carries `max_output_tokens`, which the agent uses as the model's `max_tokens`; see [Output length](#output-length).
+Each entry also carries `max_output_tokens` and its `max_output_tokens_source`, which the agent uses as the model's `max_tokens`, and `context_length` when a server reported one; see [Output length](#output-length).
 
 `api_url` defaults to empty, and discovery is skipped quietly until you set it in `~/.igni/config.yaml` — and again when no access token is stored, since the call is made with one. The fetch has a 3-second timeout and every failure is soft: the agent boots on whatever is already in local config.
 
@@ -254,7 +254,7 @@ A connection's `max_concurrent`, `multimodal` and `max_output_tokens` are the de
 |---|---|---|
 | `enabled` | on | `false`: this connection neither routes the model nor lists it. When no other connection serves it, it leaves `/v1/chat/models`, a request naming it is refused as an unserved model is, and a group or agent cannot be set to it. A request naming no model gets the first model switched on. |
 | `multimodal` | the connection's `multimodal` | Whether the model accepts images here. `/v1/chat/models` says `multimodal: true` for a model only when it accepts them on every connection serving it. |
-| `max_output_tokens` | the connection's, else the family's default | 1 to 1,000,000. See [Output length](#output-length). |
+| `max_output_tokens` | the connection's, else what its server reported | 1 to 1,000,000. See [Output length](#output-length). |
 | `max_concurrent` | the connection's limit only | 1 to 10,000, and not above the connection's own `max_concurrent`. The model's requests in flight on this connection are counted apart: at its limit the next request for it goes to another connection serving it, or waits in the queue, as it does when a whole connection is full. |
 
 Set them in the portal (the connection's **Models** tab: a card per model found on the server, Enabled or Disabled, opening the model's own page, where an empty field takes the connection's value and says which), in `model_settings` on `POST` or `PATCH /v1/portal/inference/nodes` (a `PATCH` replaces the whole list; `[]` clears it), or on a node in `INFERENCE_BACKENDS`. A model the connection does not serve, a model named twice, or a number out of bounds is refused; so is dropping a model that still has settings. Setting them is audited with each model's name and values.
@@ -265,21 +265,30 @@ A request carrying an image (an `image_url` part on `/v1/chat/completions`, an `
 
 ## Output length
 
-Every model entry in `GET /v1/chat/models` has a `max_output_tokens`, the longest reply igni should ask for. Each connection that serves the model to the caller's organisation gives its number for it: the model's own maximum when an admin set one on the connection (`model_settings`), else the connection's `max_output_tokens`. The entry is the smallest of them. When none of them gives one, it is the model family's default, matched on the model id's longest prefix (a routing prefix such as `us.anthropic.` or `openai/` is ignored). When the family is unknown too, it is `null`.
+Every model entry in `GET /v1/chat/models` has a `max_output_tokens`, the longest reply igni should ask for, and `max_output_tokens_source`, where it came from. Each connection that serves the model to the caller's organisation gives its number for it, first of:
 
-| Model id starts with | Default |
-|---|---|
-| `claude-fable-`, `claude-mythos-`, `claude-opus-5`, `claude-opus-4-6`, `claude-opus-4-7`, `claude-opus-4-8`, `claude-sonnet-5`, `claude-sonnet-4-6` | 128,000 |
-| `claude-opus-4-0`, `claude-opus-4-1`, `claude-opus-4-2025` | 32,000 |
-| `claude-3-haiku` | 4,096 |
-| `claude-3` | 8,192 |
-| `claude-`, any other | 64,000 |
-| `gpt-5` | 128,000 |
-| anything else | none |
+| Source | `max_output_tokens_source` | Where it is set |
+|---|---|---|
+| The model's own maximum on the connection | `set` | `model_settings`, or the model's page in the portal |
+| The connection's `max_output_tokens` | `connection` | the connection's **Max output tokens** |
+| What the server's own model listing reported for the model | `detected` | found when the connection is added, and on **Refresh models** |
 
-A connection's own `max_output_tokens` is also a ceiling at the proxy, on `/v1/chat/completions` (`max_tokens` and `max_completion_tokens`) and on `/v1/messages` (`max_tokens`). A request asking for more is sent with the connection's number; the family default does not hold requests. Set it in the portal (**Max output tokens** on the connection), in `PATCH /v1/portal/inference/nodes/{node_id}` (`null` goes back to the family default), or on a node in `INFERENCE_BACKENDS`.
+The entry is the smallest of the connections' numbers, with that one's source. When no connection gives one, both are `null` and the provider's own maximum applies: igni sends no limit on an OpenAI-compatible request, and on Anthropic's Messages API, which requires one, igni-core sends 8,192 and logs that the connection should set one. No model name decides a limit. The entry's `context_length` is the smallest context length the servers' listings reported, or `null`.
 
-The table knows families, not every model in them: `gpt-5-chat-latest` writes far less than `gpt-5`'s 128,000. Give such a model its own `max_output_tokens` on the connection that serves it ([Each model's own settings](#each-models-own-settings)) rather than waiting for a release. A model's own number is reported for it and holds a request for it at the proxy, the same way as the connection's.
+A server's listing (`GET {base_url}/models`, for an own server; a cloud's models are typed and never listed) is read for the fields each server documents, and nothing is guessed for one that reports none:
+
+| Server | Field | Kept as |
+|---|---|---|
+| vLLM, SGLang | `max_model_len` | context length (prompt and reply together, never a maximum output) |
+| OpenRouter | `top_provider.max_completion_tokens`, `context_length` | maximum output, context length |
+| Groq | `max_completion_tokens`, `context_window` | maximum output, context length |
+| Mistral | `max_context_length` | context length |
+| LM Studio | `max_context_length` in its own `/api/v0/models`, asked when `/v1/models` reported nothing and the address ends in `/v1` | context length |
+| Ollama, OpenAI, LiteLLM and others whose listing carries ids alone | — | nothing |
+
+The connection keeps what was reported as `detected_limits` (`[{"model", "max_output_tokens", "context_length"}]`), shown on its page and each model's; `POST /v1/portal/inference/nodes/{node_id}/discover` replaces it with what the server says now.
+
+The number for a model is also a ceiling at the proxy, on `/v1/chat/completions` (`max_tokens` and `max_completion_tokens`) and on `/v1/messages` (`max_tokens`). A request asking for more is sent with that number. Set the connection's in the portal (**Max output tokens** on the connection), in `PATCH /v1/portal/inference/nodes/{node_id}` (`null` leaves each model to what its server reported), or on a node in `INFERENCE_BACKENDS`. A model that writes less than the connection's default, such as `gpt-5-chat-latest`, gets its own `max_output_tokens` on the connection that serves it ([Each model's own settings](#each-models-own-settings)).
 
 ## Thinking blocks from another conversation
 

@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.services.ai.backend import InferenceBackend
 from app.services.ai.connection_scope import ConnectionScope
+from app.services.ai.detected_limits import DetectedLimits
 from app.services.ai.fleet_schemas import FleetSnapshot
 from app.services.ai.providers.kinds import BackendKind
 from app.services.ai.schemas import BackendStatus
@@ -266,6 +267,8 @@ class NodeProbeResult(BaseModel):
 
     reachable: bool
     models: list[str] = []
+    #: The limits the listing reported, for each model that reported any.
+    detected: list[DetectedLimits] = []
     detail: str | None = None
     latency_ms: float | None = None
 

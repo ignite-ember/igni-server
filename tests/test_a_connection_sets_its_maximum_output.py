@@ -1,7 +1,7 @@
 """A portal connection's maximum output: set when adding, changed or cleared when editing, and served.
 
-Absent from an edit leaves it; null goes back to the model family's
-default. What is stored is what `/chat/models` reports and what the proxy
+Absent from an edit leaves it; null leaves each model to what its server
+reported, else none. What is stored is what `/chat/models` reports and what the proxy
 holds a request to.
 """
 
@@ -111,4 +111,4 @@ async def test_the_stored_maximum_is_what_the_model_list_and_the_router_see(clie
     services.catalog.clear()
     listed = (await client.get('/chat/models', headers=admin)).json()['models']
 
-    assert [(entry['id'], entry['max_output_tokens']) for entry in listed] == [('claude-sonnet-5-5', 128_000)]
+    assert [(entry['id'], entry['max_output_tokens']) for entry in listed] == [('claude-sonnet-5-5', None)]

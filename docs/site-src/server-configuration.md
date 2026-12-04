@@ -92,7 +92,7 @@ Your own vLLM nodes, described as a JSON array, from `INFERENCE_BACKENDS_PATH` (
 ]
 ```
 
-`id`, `base_url` and at least one model are required; a single-model node may write `model` instead of `models`. `max_concurrent` defaults to 64, `multimodal` to false, `max_output_tokens` (the longest reply a request may ask of the node; [Output length](/docs/server/inference-backends#output-length)) to null, which uses the model family's default, and `api_key` is optional because a node on a private network usually has no auth. A `base_url` without an `http://` or `https://` scheme fails the whole list at load rather than silently dropping one node.
+`id`, `base_url` and at least one model are required; a single-model node may write `model` instead of `models`. `max_concurrent` defaults to 64, `multimodal` to false, `max_output_tokens` (the longest reply a request may ask of the node; [Output length](/docs/server/inference-backends#output-length)) to null, which leaves each model to what its server's listing reported, and `api_key` is optional because a node on a private network usually has no auth. A `base_url` without an `http://` or `https://` scheme fails the whole list at load rather than silently dropping one node.
 
 A node carries no `pools` field. 0.7.0 removed the two-pool model — `chat` and `codeindex` — and a node is now just a node; migration 0029 drops the column. A `pools` key left in a list written for an earlier release is ignored rather than refused, so the file still loads. CodeIndex runs its own nodes from its own configuration, and there is no setting here for them.
 

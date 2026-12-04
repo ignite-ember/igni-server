@@ -17,6 +17,19 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ### Added
 
+- **A connection keeps the limits its own server reported.** Adding an own server, and **Refresh models**
+  (`POST /v1/portal/inference/nodes/{node_id}/discover`), keep what its `/models` listing says of each model as
+  `detected_limits` (`[{"model", "max_output_tokens", "context_length"}]`; tenant migration
+  `t0045_detected_limits`): vLLM's and SGLang's `max_model_len` and Mistral's `max_context_length` as a context
+  length, OpenRouter's `top_provider.max_completion_tokens` and `context_length`, Groq's `max_completion_tokens`
+  and `context_window`, and LM Studio's own `/api/v0/models` `max_context_length`; a listing of ids alone keeps
+  nothing. The probe answers with them as `detected`. `GET /v1/chat/models` reports each model's
+  `max_output_tokens_source` (`set`, `connection`, `detected` or null) and the reported `context_length`. The
+  portal's model page says each value and where it came from ("128,000 — reported by the server", "Not reported —
+  the provider's own maximum applies"), shows a reported context length, and on Anthropic's Messages API with no
+  value from any source says one must be set; a model's card says the source in its chip
+  ("max output 128k · detected").
+
 - **Laya scales across replicas.** `DECISIONS_URL` may list several decisions replicas (comma separated),
   or one name behind Compose's DNS or a Kubernetes Service: each relayed call starts at the next replica,
   opens a connection per attempt, and moves on from a replica that is unreachable or answers `503` (one
@@ -96,6 +109,13 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   (tenant migration `t0041`) and its `person` scope (`t0042`).
 
 ### Changed
+
+- **No model name decides a model's maximum output.** The family table (Claude and `gpt-5` prefixes,
+  `family_output_limits.py`) is gone. A model's maximum output is its own on the connection, else the
+  connection's, else what its server reported, else none, and the provider's own maximum applies; a Claude or
+  GPT-5 model on a connection that sets none and reports none is listed with `max_output_tokens: null` where it
+  was listed with 128,000. Set one on the connection (or the model) for a cloud's models, whose listings are not
+  read: igni-core sends 8,192 on Anthropic's Messages API until you do.
 
 - **Every organisation is offered every extension, and keeps its decision in its own database.** The super admin
   no longer chooses organisations: an extension approved for the server is offered to every organisation, *new*

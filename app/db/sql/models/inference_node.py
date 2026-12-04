@@ -77,12 +77,14 @@ class InferenceNode(TenantBase):
     model_ids: Mapped[Any] = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
     max_concurrent: Mapped[int] = Column(Integer, nullable=False, server_default=text('64'))
     multimodal: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('false'))
-    #: The longest reply a request may ask of it, in tokens; null is the model family's default.
+    #: The longest reply a request may ask of it, in tokens; null leaves each model to what its server reported.
     max_output_tokens: Mapped[int | None] = Column(Integer, nullable=True)
     #: Each served model's own settings, `[{"model", "enabled", "multimodal", "max_output_tokens", "max_concurrent"}]`.
     model_settings: Mapped[Any] = Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
     #: The ids an own server's `/models` listed when last asked, served or not; null when never asked.
     discovered_models: Mapped[Any] = Column(JSONB, nullable=True)
+    #: What that listing reported of each model's limits, `[{"model", "max_output_tokens", "context_length"}]`.
+    detected_limits: Mapped[Any] = Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
 
     enabled: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('true'))
 

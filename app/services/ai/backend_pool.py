@@ -44,7 +44,6 @@ from app.services.ai.backend import BackendLease, InferenceBackend
 from app.services.ai.backend_provider import BackendConfigError, InferenceBackendProvider
 from app.services.ai.connection_scope import ConnectionScope
 from app.services.ai.connection_viewer import ConnectionViewer
-from app.services.ai.family_output_limits import family_max_output_tokens
 from app.services.ai.health import combine
 from app.services.ai.node_drain import NodeDrainRegistry
 from app.services.ai.providers.kinds import Wire
@@ -257,9 +256,9 @@ class InferenceBackendPool:
     async def served_models(self, *, org_id: str | None = None) -> list[ServedModel]:
         """Each model a backend *org_id* may use serves, once, in the order first named.
 
-        Its longest reply is the smallest maximum its connections set for it (a model's own, else the
-        connection's), else its family's default. It takes images when it does on every connection serving
-        it. A model switched off on a connection is not served there.
+        Its longest reply is the smallest of its connections' (`InferenceBackend.output_limit_for`), with
+        where that one came from; its context length the smallest its servers reported. It takes images
+        when it does on every connection serving it. A model switched off on a connection is not served there.
         """
         backends = self._visible(await self._provider.for_org(org_id), org_id)
         drained = await self._drains.drained_ids()
@@ -273,13 +272,19 @@ class InferenceBackendPool:
                         served[name] = known = ServedModel(id=name, wire=backend.wire, multimodal=sees)
                     elif not sees:
                         known.multimodal = False
-                    ceiling = backend.max_output_tokens_for(name)
-                    if ceiling is not None:
-                        known.max_output_tokens = min(known.max_output_tokens or ceiling, ceiling)
-        for model in served.values():
-            if model.max_output_tokens is None:
-                model.max_output_tokens = family_max_output_tokens(model.id)
+                    self._hold_to(known, backend, name)
         return list(served.values())
+
+    @staticmethod
+    def _hold_to(known: ServedModel, backend: InferenceBackend, name: str) -> None:
+        """Fold *backend*'s limits for *name* into *known*: the smallest of each wins."""
+        limit = backend.output_limit_for(name)
+        if limit is not None and (known.max_output_tokens is None or limit.tokens < known.max_output_tokens):
+            known.max_output_tokens = limit.tokens
+            known.max_output_tokens_source = limit.source
+        context = backend.detected_for(name).context_length
+        if context is not None and (known.context_length is None or context < known.context_length):
+            known.context_length = context
 
     async def models_on(self, wire: Wire, *, org_id: str | None = None) -> set[str]:
         """Every model a backend *org_id* may use serves on `wire` — a model may be served on both."""

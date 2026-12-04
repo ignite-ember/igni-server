@@ -21,6 +21,7 @@ from app.db.sql.schemas.inference_node import NodeChanges, NodeIdAlreadyRegister
 from app.services.ai.backend import BackendInvalid, InferenceBackend
 from app.services.ai.chat.catalog import ChatModelCatalog
 from app.services.ai.connection_ownership import ConnectionOwnership
+from app.services.ai.detected_limits import DetectedLimits
 from app.services.ai.fleet_schemas import (
     ConnectionNameTaken,
     ModelsNotListed,
@@ -94,8 +95,15 @@ class PinnedNodes:
             await self._rules.refuse_internal_address(backend.base_url)
         if await self._nodes.is_named(owner, name):
             raise ConnectionNameTaken(name)
-        found = None if backend.kind.is_cloud else node.discovered_models
-        created = await self._create(backend, name=name, owner=owner, by=by, discovered_models=found)
+        own = not backend.kind.is_cloud
+        created = await self._create(
+            backend,
+            name=name,
+            owner=owner,
+            by=by,
+            discovered_models=node.discovered_models if own else None,
+            detected_limits=node.detected_limits if own else [],
+        )
         self._fleet_changed(owner)
         logger.info('Admin %s added inference node %s (owner %s)', by.user_id, created.node_id, owner)
         return OrgConnection(org_id=owner, node=created)
@@ -135,7 +143,8 @@ class PinnedNodes:
         """Ask an own server what it serves now, with its stored address and key, and remember the answer.
 
         Kept only when it answered with a list: an unreachable server or a
-        refused key leaves what was found before. Raises `ModelsNotListed`
+        refused key leaves what was found before. The limits it reported
+        replace those reported before, so the router reads them at once. Raises `ModelsNotListed`
         for a cloud's connection, and `NodeNotAdded` as `edit` does.
         """
         org_id, stored = self._split(await self._visible(node_id, by=by))
@@ -144,7 +153,8 @@ class PinnedNodes:
             raise ModelsNotListed(node_id)
         served = await probe.list_models(base_url=backend.base_url, api_key=backend.api_key)
         if served.health.state is not HealthState.UNREACHABLE and not served.needs_credentials:
-            await self._nodes.put_discovered(org_id, node_id, served.models)
+            await self._nodes.put_discovered(org_id, node_id, models=served.models, detected=served.detected)
+            self._fleet_changed(org_id)
         return served
 
     async def remove(self, node_id: str, *, by: PortalUser) -> None:
@@ -199,6 +209,7 @@ class PinnedNodes:
         owner: str,
         by: PortalUser,
         discovered_models: list[str] | None,
+        detected_limits: list[DetectedLimits],
     ) -> InferenceNode:
         """Store *backend* as *name* under a fresh id no other source holds."""
         static = self._manager.provider.static_backend_ids()
@@ -212,6 +223,7 @@ class PinnedNodes:
                     backend.model_copy(update={'id': node_id, 'name': name}),
                     created_by_user_id=by.user_id,
                     discovered_models=discovered_models,
+                    detected_limits=detected_limits,
                 )
             except NodeIdAlreadyRegistered:
                 continue

@@ -178,9 +178,30 @@ async def test_a_persons_answer_is_unchanged_by_the_groups_their_org_pins(client
     assert response.status_code == 200
     assert response.json() == {
         'models': [
-            {'id': 'igni-1.0-27b', 'api': 'openai', 'multimodal': False, 'max_output_tokens': None},
-            {'id': 'legal-reviewer', 'api': 'openai', 'multimodal': False, 'max_output_tokens': None},
-            {'id': 'acme-model', 'api': 'openai', 'multimodal': False, 'max_output_tokens': None},
+            {
+                'id': 'igni-1.0-27b',
+                'api': 'openai',
+                'multimodal': False,
+                'max_output_tokens': None,
+                'max_output_tokens_source': None,
+                'context_length': None,
+            },
+            {
+                'id': 'legal-reviewer',
+                'api': 'openai',
+                'multimodal': False,
+                'max_output_tokens': None,
+                'max_output_tokens_source': None,
+                'context_length': None,
+            },
+            {
+                'id': 'acme-model',
+                'api': 'openai',
+                'multimodal': False,
+                'max_output_tokens': None,
+                'max_output_tokens_source': None,
+                'context_length': None,
+            },
         ]
     }
 

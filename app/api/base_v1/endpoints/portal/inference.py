@@ -95,7 +95,7 @@ def require_connection_manager(current_user: PortalUser = Depends(get_current_po
 _ORG_QUERY = Query(
     default=None,
     description=(
-        "A super admin only: the organisation whose connections to read or change; absent is the one acting in. "
+        'A super admin only: the organisation whose connections to read or change; absent is the one acting in. '
         'Anyone else naming another organisation gets a 404.'
     ),
 )
@@ -258,6 +258,7 @@ async def discover_node(
     return NodeProbeResult(
         reachable=served.health.state is not HealthState.UNREACHABLE,
         models=served.models,
+        detected=served.detected,
         detail=served.health.detail,
         latency_ms=served.health.latency_ms,
         needs_credentials=served.needs_credentials,
@@ -270,7 +271,8 @@ async def discover_node(
     status_code=status.HTTP_200_OK,
     description=(
         'Ask an own server added here which models it serves now, with its stored address and key, and keep the '
-        "list as the connection's discovered_models when it answers. A cloud's connection is 422: its models are "
+        "list as the connection's discovered_models, and the limits it reports as its detected_limits, when it "
+        "answers. A cloud's connection is 422: its models are "
         'typed. Who may call it is as for PATCH.'
     ),
 )
@@ -289,6 +291,7 @@ async def rediscover_node(
     return NodeProbeResult(
         reachable=served.health.state is not HealthState.UNREACHABLE,
         models=served.models,
+        detected=served.detected,
         detail=served.health.detail,
         latency_ms=served.health.latency_ms,
         needs_credentials=served.needs_credentials,

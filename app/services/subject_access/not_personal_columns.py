@@ -110,6 +110,7 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'inference_nodes.base_url',
         'inference_nodes.models',
         'inference_nodes.discovered_models',
+        'inference_nodes.detected_limits',
         'inference_nodes.max_concurrent',
         'inference_nodes.multimodal',
         'inference_nodes.max_output_tokens',
