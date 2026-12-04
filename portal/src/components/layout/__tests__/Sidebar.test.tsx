@@ -81,6 +81,12 @@ describe('who sees which rows', () => {
     expect(screen.getByRole('link', { name: 'Organisations' })).toHaveAttribute('href', '/organisations')
     expect(screen.getByRole('link', { name: 'Super admins' })).toHaveAttribute('href', '/super-admins')
     expect(screen.getByRole('link', { name: 'Extensions' })).toHaveAttribute('href', '/services')
+    // The cloud's own components are not extensions: their own row, right after Extensions, in the Server section.
+    const platform = screen.getByRole('link', { name: 'Platform' })
+    expect(platform).toHaveAttribute('href', '/platform')
+    expect(platform.closest('.sidebar-zone--server')).not.toBeNull()
+    const serverRows = NAV_SECTIONS.find((s) => s.id === 'server')?.items.map((i) => i.path) ?? []
+    expect(serverRows.indexOf('platform')).toBe(serverRows.indexOf('services') + 1)
     expect(screen.getByRole('link', { name: 'All models & limits' })).toHaveAttribute('href', '/inference')
     expect(screen.getByRole('link', { name: 'Models & limits' })).toHaveAttribute('href', '/models')
     // Running across organisations lives here and nowhere in an organisation's own rows.
@@ -105,6 +111,8 @@ describe('who sees which rows', () => {
     expect(labels(visibleSections(true, false))).not.toContain('Run across organisations')
     expect(labels(visibleSections(false, false))).not.toContain('Run across organisations')
     expect(labels(visibleSections(false, true))).toContain('Run across organisations')
+    expect(labels(visibleSections(true, false))).not.toContain('Platform')
+    expect(labels(visibleSections(false, true))).toContain('Platform')
     expect(NAV_SECTIONS.find((s) => s.id === 'org')?.items.map((i) => i.path)).not.toContain('server-commands')
   })
 

@@ -28,6 +28,7 @@ import { SuperAdminsPage } from "./pages/SuperAdminsPage";
 import { OrganisationsPage } from "./pages/OrganisationsPage";
 import { ServicesPage } from "./pages/ServicesPage";
 import { ServiceDetailPage } from "./pages/ServiceDetailPage";
+import { PlatformPage } from "./pages/PlatformPage";
 import { WelcomePage } from "./pages/WelcomePage";
 import { AppsPage } from "./pages/AppsPage";
 import { AppDetailPage } from "./pages/AppDetailPage";
@@ -131,7 +132,10 @@ export default function App() {
                       <Route path="organisations" element={<OrganisationsPage />} />
                       <Route path="services" element={<ServicesPage />} />
                       <Route path="server-commands" element={<ServerCommandsPage />} />
+                      {/* A platform client opened under services/ is sent on to platform/ by the page itself, once it knows the kind. */}
                       <Route path="services/:clientId" element={<ServiceDetailPage />} />
+                      <Route path="platform" element={<PlatformPage />} />
+                      <Route path="platform/:clientId" element={<ServiceDetailPage area="platform" />} />
                       <Route path="welcome" element={<WelcomePage />} />
                     </Route>
                   </Route>

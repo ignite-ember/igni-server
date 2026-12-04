@@ -541,6 +541,22 @@ describe('Roles', () => {
     expect(await screen.findByTestId('nothing-needs-you')).toBeInTheDocument()
   })
 
+  test("a waiting platform component's Review opens it on the Platform page", async () => {
+    useHome({ superAdmin: true })
+    server.use(
+      http.get('/v1/portal/clients', () =>
+        HttpResponse.json([
+          { client_id: 'c9', name: 'CodeIndex', state: 'pending', kind: 'service' },
+          { client_id: 'gw 1', name: 'Fleet gateway', state: 'pending', kind: 'platform' },
+        ]),
+      ),
+    )
+    renderWithProviders(<DashboardPage />)
+    const list = await needsList()
+    expect(await within(list).findByRole('link', { name: 'Review Fleet gateway' })).toHaveAttribute('href', '/platform/gw%201')
+    expect(within(list).getByRole('link', { name: 'Review CodeIndex' })).toHaveAttribute('href', '/services/c9')
+  })
+
   test('a super admin gets the licence and server tabs, and extensions and server warnings to act on', async () => {
     useHome({ superAdmin: true })
     renderWithProviders(<DashboardPage />)

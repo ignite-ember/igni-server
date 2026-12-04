@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Banner } from '../ui/Banner'
 import { Button } from '../ui/Button'
 import { Callout } from '../ui/Callout'
@@ -24,7 +24,7 @@ import {
   type ManifestPackaging,
   type ManifestPromptEdit,
 } from '../lib/extensionManifest'
-import { KIND_LABEL } from '../lib/registeredClients'
+import { clientPath, KIND_LABEL, listPath } from '../lib/registeredClients'
 import type { ExtensionReview, RegisteredClientDetail, ServiceExtensionDetail, UserMe } from '../types'
 import './ServicesPage.css'
 import './ServiceDetailPage.css'
@@ -652,11 +652,20 @@ function TheExtension({ extension }: { extension: ServiceExtensionDetail }) {
  * touch, what it ships, what of igni it takes over, where it collides —
  * next to the thumbprint that says the registration is the service's at
  * all.
+ *
+ * Mounted twice: under Extensions for services and under Platform for
+ * the cloud's own components. A registration opened under the other one
+ * — an old link, or a bookmark from before Platform had its own page — is
+ * sent on to its own.
  */
-export function ServiceDetailPage() {
+export function ServiceDetailPage({ area = 'extensions' }: { area?: 'extensions' | 'platform' }) {
   const { clientId = '' } = useParams<{ clientId: string }>()
   const navigate = useNavigate()
-  const { decide, request, dialog } = useServiceDecision({ onRemoved: () => navigate('/services') })
+  const platform = area === 'platform'
+  const list = platform ? { label: 'Platform', to: '/platform' } : { label: 'Extensions', to: '/services' }
+  const noun = platform ? 'component' : 'extension'
+  const Noun = platform ? 'Component' : 'Extension'
+  const { decide, request, dialog } = useServiceDecision({ onRemoved: () => navigate(list.to) })
 
   const me = useQuery({
     queryKey: ['me'],
@@ -672,13 +681,13 @@ export function ServiceDetailPage() {
     },
     enabled: me.data?.is_super_admin === true && clientId !== '',
   })
-  useDocumentTitle(detail.data ? detail.data.name : 'Service')
+  useDocumentTitle(detail.data ? detail.data.name : Noun)
 
-  const crumbs = [{ label: 'Extensions', to: '/services' }, { label: detail.data?.name ?? 'Extension' }]
+  const crumbs = [list, { label: detail.data?.name ?? Noun }]
 
   if (me.data && me.data.is_super_admin !== true) {
     return (
-      <PageShell title="Extension" crumbs={crumbs} serverScope>
+      <PageShell title={Noun} crumbs={crumbs} serverScope>
         <PageEmpty icon="lock" title="Super admins only" hint="This page is for the people who run this igni server." />
       </PageShell>
     )
@@ -687,23 +696,24 @@ export function ServiceDetailPage() {
   if (detail.isError) {
     const missing = (detail.error as { response?: { status?: number } }).response?.status === 404
     return (
-      <PageShell title={missing ? 'No such extension' : 'Extension'} crumbs={crumbs} serverScope onEscape={() => navigate('/services')}>
+      <PageShell title={missing ? `No such ${noun}` : Noun} crumbs={crumbs} serverScope onEscape={() => navigate(list.to)}>
         {missing ? (
           <PageEmpty
-            icon="puzzle"
-            title="No such extension"
-            hint="It may have been removed. An extension that is still running registers again when it next starts."
+            icon={platform ? 'stack' : 'puzzle'}
+            title={`No such ${noun}`}
+            hint={`It may have been removed. ${platform ? 'A component' : 'An extension'} that is still running registers again when it next starts.`}
           />
         ) : (
-          <Banner title="Could not load this extension">{refusalOf(detail.error)}</Banner>
+          <Banner title={`Could not load this ${noun}`}>{refusalOf(detail.error)}</Banner>
         )}
       </PageShell>
     )
   }
 
-  if (!detail.data) return <PageLoading label="Loading the extension…" />
+  if (!detail.data) return <PageLoading label={`Loading the ${noun}…`} />
 
   const registration = detail.data
+  if (listPath(registration.kind) !== list.to) return <Navigate to={clientPath(registration)} replace />
   const state = CLIENT_STATE[registration.state]
   const pending = registration.state === 'pending'
   const extension = registration.extension_detail
@@ -713,7 +723,7 @@ export function ServiceDetailPage() {
       title={registration.name}
       crumbs={crumbs}
       serverScope
-      onEscape={() => navigate('/services')}
+      onEscape={() => navigate(list.to)}
       below={
         <div className="chip-row">
           <StatusChip status={state.status}>{state.word}</StatusChip>
@@ -761,7 +771,7 @@ export function ServiceDetailPage() {
         <p className="help-line">
           Approve only if this matches, character for character, the thumbprint {registration.name} printed in its own log
           when it started. Anybody who can reach igni can register under any name; only the thumbprint says this
-          registration, and the extension below, came from the one you started.
+          registration{platform ? '' : ', and the extension below,'} came from the one you started.
         </p>
         <dl className="facts">
           <dt>Website</dt>

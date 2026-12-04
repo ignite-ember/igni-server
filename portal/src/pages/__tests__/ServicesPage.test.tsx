@@ -126,24 +126,33 @@ describe('ServicesPage', () => {
     expect(within(dialog).getByText(/only once that organisation's admin approves it there/)).toBeInTheDocument()
   })
 
-  test("badges Fleet's gateway as a platform client, not an app", async () => {
-    serve([{ ...PENDING, client_id: 'client-gateway', kind: 'platform', name: 'igni-gateway' }])
+  test('lists only extensions: platform clients and apps are not, and the count says the same', async () => {
+    serve([
+      APPROVED,
+      PENDING,
+      { ...PENDING, client_id: 'client-gateway', kind: 'platform', name: 'Fleet gateway' },
+      { ...APPROVED, client_id: 'client-node', kind: 'platform', name: 'Fleet node', extension: null },
+      { ...APPROVED, client_id: 'client-app', kind: 'app', name: 'Acme dashboard', extension: null },
+    ])
 
     renderWithProviders(<ServicesPage />)
 
-    const card = await screen.findByRole('listitem', { name: 'igni-gateway' })
-    expect(within(card).getByText('Platform')).toBeInTheDocument()
-    expect(within(card).queryByText('App')).not.toBeInTheDocument()
+    const list = await screen.findByRole('list', { name: 'Installed extensions' })
+    expect(within(list).getAllByRole('listitem').map((i) => i.getAttribute('aria-label'))).toEqual(['CodeIndex', 'Artifacts'])
+    await waitFor(() => expect(screen.getByRole('button', { name: /Installed/ })).toHaveTextContent('Installed2'))
+    // A waiting platform client is announced on the Platform page, not here.
+    expect(screen.getByText('1 extension is waiting for approval')).toBeInTheDocument()
+    expect(screen.queryByText(/Fleet/)).not.toBeInTheDocument()
   })
 
-  test('does not wait for an extension from a platform client, which ships none', async () => {
-    serve([{ ...PENDING, client_id: 'client-gateway', kind: 'platform', name: 'igni-gateway', extension: null }])
+  test('with only platform clients registered, it has no extensions yet', async () => {
+    serve([{ ...PENDING, client_id: 'client-gateway', kind: 'platform', name: 'Fleet gateway' }])
 
     renderWithProviders(<ServicesPage />)
 
-    const card = await screen.findByRole('listitem', { name: 'igni-gateway' })
-    expect(within(card).getByText('A platform client ships no extension.')).toBeInTheDocument()
-    expect(within(card).queryByText(/Has not uploaded its extension/)).not.toBeInTheDocument()
+    expect(await screen.findByText('No extensions yet')).toBeInTheDocument()
+    expect(screen.queryByRole('listitem', { name: 'Fleet gateway' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/waiting for approval/)).not.toBeInTheDocument()
   })
 
   test('marks a service whose update asks for more than was approved', async () => {
@@ -386,13 +395,12 @@ describe('ServicesPage', () => {
     expect(installed).toHaveAttribute('aria-pressed', 'true')
     await waitFor(() => expect(installed).toHaveTextContent('Installed1'))
     const available = screen.getByRole('button', { name: /Available/ })
-    await waitFor(() => expect(available).toHaveTextContent('Available2'))
+    await waitFor(() => expect(available).toHaveTextContent('Available1'))
 
     await user.click(available)
-    // Fleet and CodeIndex have not connected; Artifacts has, so it is not offered.
+    // CodeIndex has not connected; Artifacts has, so it is not offered; Fleet is the platform, not an extension.
     const list = await screen.findByRole('list', { name: 'Available extensions' })
-    expect(within(list).getAllByRole('listitem').map((i) => i.getAttribute('aria-label'))).toEqual(['Fleet', 'CodeIndex'])
-    expect(within(list).getByRole('listitem', { name: 'Fleet' })).toHaveTextContent('A cloud workspace for each person.')
+    expect(within(list).getAllByRole('listitem').map((i) => i.getAttribute('aria-label'))).toEqual(['CodeIndex'])
     expect(within(list).getByRole('listitem', { name: 'CodeIndex' })).toHaveTextContent('Not licensed')
     expect(screen.queryByRole('list', { name: 'Installed extensions' })).not.toBeInTheDocument()
   })

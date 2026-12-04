@@ -59,6 +59,8 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: 'Organisations', path: 'organisations', icon: 'building' },
       { label: 'Super admins', path: 'super-admins', icon: 'crown' },
       { label: 'Extensions', path: 'services', icon: 'puzzle' },
+      // The cloud's own components (Fleet's gateway, node agents): they serve every organisation, offered to none.
+      { label: 'Platform', path: 'platform', icon: 'stack' },
       // Every organisation's connections, read-only; the org row of the same name is where one is managed.
       { label: 'All models & limits', path: 'inference', icon: 'plug', exact: true },
       // The only place a command reaches every organisation; an org's Commands tab stays within it.

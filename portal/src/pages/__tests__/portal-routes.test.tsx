@@ -76,7 +76,7 @@ describe('old addresses keep working', () => {
   })
 
   test('the new names and the kept ones are all routes', () => {
-    for (const path of ['"models"', '"agent-limits"', '"run-limits"', '"inference"', '"services"', '"cloud-workspaces"', '"vm-profiles"', '"vm-commands"', '"vm-credentials"', '"cloud-limits"', '"api-keys"', '"licence"', '"erasures"', '"settings"', '"compliance"']) {
+    for (const path of ['"models"', '"agent-limits"', '"run-limits"', '"inference"', '"services"', '"platform"', '"platform/:clientId"', '"cloud-workspaces"', '"vm-profiles"', '"vm-commands"', '"vm-credentials"', '"cloud-limits"', '"api-keys"', '"licence"', '"erasures"', '"settings"', '"compliance"']) {
       expect(APP_SOURCE, path).toContain(`path=${path}`)
     }
   })

@@ -133,6 +133,18 @@ describe('Needs you', () => {
     expect(items[0].action).toEqual({ label: 'Review CodeIndex', to: '/services/c%201' })
   })
 
+  test('a waiting platform component goes to its page under Platform, an extension or app under Extensions', () => {
+    const clients = [
+      { client_id: 'gw 1', name: 'Fleet gateway', state: 'pending', kind: 'platform' },
+      { client_id: 'c2', name: 'CodeIndex', state: 'pending', kind: 'service' },
+    ] as RegisteredClient[]
+    const [gateway, codeindex] = pendingClientNeeds(clients)
+    expect(gateway).toMatchObject({ category: 'Platform', action: { label: 'Review Fleet gateway', to: '/platform/gw%201' } })
+    expect(gateway.body).toBe("Check its thumbprint against the component's own log before you approve it.")
+    expect(codeindex).toMatchObject({ category: 'Extensions', action: { to: '/services/c2' } })
+    expect(codeindex.body).toBe("Check its thumbprint against the extension's own log before you approve it.")
+  })
+
   test('a held update names its version and what people keep meanwhile', () => {
     const base = { client_id: 'c1', name: 'Fleet', version: '2.0', service: 's', extension_id: 'e', sha256: 'x', uploaded_at: ago(1), comparison: { wider: true, added: [] } }
     const [kept] = heldUpdateNeeds([{ ...base, approved_version: '1.0' }])

@@ -28,6 +28,7 @@ import { MODULE_NAMES, LICENCE_STATE } from '../extensions/modules'
 import { CONNECTION_STATE, problemOf } from '../inference/display'
 import { connectionName, connectionPath } from '../inference/fleet'
 import { DOCS_URL } from '../layout/sidebarResources'
+import { clientPath } from '../../lib/registeredClients'
 import { profilePath } from '../profiles/paths'
 import { awaitingOf, packagesOf } from '../profiles/privilegedAreas'
 import { rankOf, type Rank } from '../people/ranks'
@@ -121,18 +122,23 @@ export function orgExtensionNeeds(list: OrganisationExtensionList | 'unavailable
   ]
 }
 
-/** Extensions that registered and wait for a super admin. */
+/** Extensions and platform components that registered and wait for a super admin, each pointing to the page it is listed on. */
 export function pendingClientNeeds(clients: RegisteredClient[]): NeedItem[] {
   return clients
     .filter((c) => c.state === 'pending')
-    .map((c) => ({
-      id: `client-${c.client_id}`,
-      tone: 'live' as const,
-      category: 'Extensions',
-      title: `${c.name} is waiting for approval`,
-      body: "Check its thumbprint against the extension's own log before you approve it.",
-      action: { label: `Review ${c.name}`, to: `/services/${encodeURIComponent(c.client_id)}` },
-    }))
+    .map((c) => {
+      const platform = c.kind === 'platform'
+      return {
+        id: `client-${c.client_id}`,
+        tone: 'live' as const,
+        category: platform ? 'Platform' : 'Extensions',
+        title: `${c.name} is waiting for approval`,
+        body: platform
+          ? "Check its thumbprint against the component's own log before you approve it."
+          : "Check its thumbprint against the extension's own log before you approve it.",
+        action: { label: `Review ${c.name}`, to: clientPath(c) },
+      }
+    })
 }
 
 /** New extension versions that ask for more than the approved one, held until a super admin decides. */

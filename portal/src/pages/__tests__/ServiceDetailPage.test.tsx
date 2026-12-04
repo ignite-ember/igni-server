@@ -9,7 +9,7 @@ import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
 import { screen, waitFor, within } from '@testing-library/react'
-import { Route, Routes } from 'react-router-dom'
+import { Route, Routes, useLocation } from 'react-router-dom'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { ARTIFACTS_EXTENSION, CODEINDEX_EXTENSION } from '../../test/fixtures/serviceExtensions'
@@ -69,14 +69,35 @@ function serve(detail: RegisteredClientDetail) {
   )
 }
 
-function renderAt(clientId: string) {
+/** Where the router is, so a redirect can be seen. */
+function Where() {
+  return <output aria-label="Location">{useLocation().pathname}</output>
+}
+
+/** The page as App mounts it, under both lists; opened under Extensions unless `under` says Platform. */
+function renderAt(clientId: string, under: 'services' | 'platform' = 'services') {
   return renderWithProviders(
-    <Routes>
-      <Route path="/services" element={<p>The list of services</p>} />
-      <Route path="/services/:clientId" element={<ServiceDetailPage />} />
-    </Routes>,
-    { route: `/services/${clientId}` },
+    <>
+      <Where />
+      <Routes>
+        <Route path="/services" element={<p>The list of services</p>} />
+        <Route path="/services/:clientId" element={<ServiceDetailPage />} />
+        <Route path="/platform" element={<p>The platform&apos;s components</p>} />
+        <Route path="/platform/:clientId" element={<ServiceDetailPage area="platform" />} />
+      </Routes>
+    </>,
+    { route: `/${under}/${clientId}` },
   )
+}
+
+const GATEWAY: RegisteredClientDetail = {
+  ...CODEINDEX,
+  client_id: 'client-gateway',
+  kind: 'platform',
+  name: 'Fleet gateway',
+  redirect_uris: [],
+  extension: null,
+  extension_detail: null,
 }
 
 function section(name: string): HTMLElement {
@@ -123,17 +144,9 @@ describe('ServiceDetailPage', () => {
   })
 
   test('says a platform client ships no extension, rather than that it has not uploaded one', async () => {
-    serve({
-      ...CODEINDEX,
-      client_id: 'client-gateway',
-      kind: 'platform',
-      name: 'igni-gateway',
-      redirect_uris: [],
-      extension: null,
-      extension_detail: null,
-    })
+    serve(GATEWAY)
 
-    renderAt('client-gateway')
+    renderAt('client-gateway', 'platform')
 
     expect(await screen.findByText('Ships no extension')).toBeInTheDocument()
     expect(screen.queryByText(/Has not uploaded its extension/)).not.toBeInTheDocument()
@@ -554,10 +567,73 @@ describe('ServiceDetailPage', () => {
   test('a platform client has no list of organisations', async () => {
     serve({ ...ARTIFACTS, kind: 'platform', extension: null, extension_detail: null })
 
-    renderAt('client-artifacts')
+    renderAt('client-artifacts', 'platform')
 
     expect(await screen.findByText('Ships no extension')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Enabled in' })).toBeNull()
+  })
+
+  test('a platform client sits under Platform, in its breadcrumbs', async () => {
+    serve(GATEWAY)
+
+    renderAt('client-gateway', 'platform')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Fleet gateway' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Platform' })).toHaveAttribute('href', '/platform')
+    expect(screen.queryByRole('link', { name: 'Extensions' })).not.toBeInTheDocument()
+  })
+
+  test('an old Extensions link to a platform client goes on to its Platform page', async () => {
+    serve(GATEWAY)
+
+    renderAt('client-gateway')
+
+    expect(await screen.findByRole('link', { name: 'Platform' })).toHaveAttribute('href', '/platform')
+    expect(screen.getByRole('heading', { level: 1, name: 'Fleet gateway' })).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Location' })).toHaveTextContent('/platform/client-gateway')
+  })
+
+  test('an extension opened under Platform goes on to its Extensions page', async () => {
+    serve(ARTIFACTS)
+
+    renderAt('client-artifacts', 'platform')
+
+    expect(await screen.findByRole('link', { name: 'Extensions' })).toHaveAttribute('href', '/services')
+    expect(screen.queryByRole('link', { name: 'Platform' })).not.toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Location' })).toHaveTextContent('/services/client-artifacts')
+  })
+
+  test("approving a platform client says it is offered to no organisation", async () => {
+    serve(GATEWAY)
+    const user = userEvent.setup()
+
+    renderAt('client-gateway', 'platform')
+    await user.click(await screen.findByRole('button', { name: 'Approve Fleet gateway' }))
+
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('No organisation is offered it')
+    expect(dialog).not.toHaveTextContent('available to every organisation')
+  })
+
+  test('a removed platform client goes back to Platform', async () => {
+    serve(GATEWAY)
+    server.use(http.delete('/v1/portal/clients/:clientId', () => new HttpResponse(null, { status: 204 })))
+    const user = userEvent.setup()
+
+    renderAt('client-gateway', 'platform')
+    await user.click(await screen.findByRole('button', { name: 'Remove Fleet gateway' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
+
+    expect(await screen.findByText("The platform's components")).toBeInTheDocument()
+  })
+
+  test('says so when there is no such platform component', async () => {
+    serve(GATEWAY)
+
+    renderAt('client-gone', 'platform')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'No such component' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Platform' })).toHaveAttribute('href', '/platform')
   })
 
   test('is not for anybody else', async () => {

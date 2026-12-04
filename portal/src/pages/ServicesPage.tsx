@@ -9,6 +9,10 @@
  * ask. Available holds the paid extensions this server's licence knows
  * about that have not connected yet. Each card carries its licence state
  * as a chip and its expiry as meta.
+ *
+ * Only services are extensions. Fleet's gateway and node agents register
+ * the same way but are offered to no organisation, so they and Fleet's
+ * licence entry are on the Platform page instead.
  */
 
 import { useState } from 'react'
@@ -18,17 +22,17 @@ import { Link } from 'react-router-dom'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { LicenceChip } from '../components/extensions/LicenceChip'
-import { CLIENT_STATE, licenceMeta, MODULE_DESCRIPTIONS, MODULE_NAMES, moduleOf } from '../components/extensions/modules'
+import { licenceMeta, MODULE_DESCRIPTIONS, MODULE_NAMES, moduleOf, PLATFORM_MODULES } from '../components/extensions/modules'
+import { RegistrationCard } from '../components/extensions/RegistrationCard'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useServiceDecision } from '../hooks/useServiceDecision'
-import { KIND_LABEL, STATE_ORDER } from '../lib/registeredClients'
+import { inDecisionOrder } from '../lib/registeredClients'
 import type { ExtensionPriority, LicenceModuleStatus, LicenceOverview, RegisteredClient, UserMe } from '../types'
 import { Banner } from '../ui/Banner'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { CardGrid } from '../ui/CardGrid'
-import { Chip } from '../ui/Chip'
-import { formatExact, formatRelative } from '../ui/dates'
+import { formatRelative } from '../ui/dates'
 import { DetailSection } from '../ui/DetailSection'
 import { HeaderTabs } from '../ui/HeaderTabs'
 import { Icon } from '../ui/Icon'
@@ -36,7 +40,6 @@ import { PageEmpty } from '../ui/PageEmpty'
 import { PageShell } from '../ui/PageShell'
 import { SavedTick } from '../ui/SavedTick'
 import { SearchTool } from '../ui/SearchTool'
-import { StatusChip } from '../ui/StatusChip'
 import { useSavedFlash } from '../ui/useSavedFlash'
 import { useTabParam } from '../ui/useTabParam'
 import '../components/extensions/extensions.css'
@@ -44,102 +47,9 @@ import { LicenceTab } from './LicencePage'
 
 const TABS = ['installed', 'available', 'licence'] as const
 
-/** Waiting first; newest first within each state. */
-function inOrder(clients: RegisteredClient[]): RegisteredClient[] {
-  return [...clients].sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || b.created_at.localeCompare(a.created_at))
-}
-
 function matches(words: (string | null | undefined)[], query: string): boolean {
   const q = query.trim().toLowerCase()
   return q === '' || words.some((w) => w?.toLowerCase().includes(q))
-}
-
-function InstalledCard({
-  registration,
-  licence,
-  busy,
-  onApprove,
-  onRevoke,
-  onRemove,
-}: {
-  registration: RegisteredClient
-  licence: LicenceModuleStatus | undefined
-  busy: boolean
-  onApprove: () => void
-  onRevoke: () => void
-  onRemove: () => void
-}) {
-  const state = CLIENT_STATE[registration.state]
-  const pending = registration.state === 'pending'
-  const extension = registration.extension
-  const name = registration.name
-  return (
-    <Card
-      name={name}
-      to={`/services/${encodeURIComponent(registration.client_id)}`}
-      tile={<Icon name="puzzle" />}
-      description={
-        <>
-          {extension
-            ? extension.description || `Ships ${extension.name}.`
-            : registration.kind === 'platform'
-              ? 'A platform client ships no extension.'
-              : 'Has not uploaded its extension yet.'}
-          {pending && (
-            <span className="extension-thumbprint">
-              <span className="faint small">Key thumbprint: compare with its log</span>
-              <code className="mono" aria-label={`Thumbprint of ${name}`}>
-                {registration.thumbprint}
-              </code>
-            </span>
-          )}
-        </>
-      }
-      problem={registration.held_version ? `Its update ${registration.held_version} asks for more than you approved. Open it to decide.` : undefined}
-      chips={
-        <>
-          <StatusChip status={state.status}>{state.word}</StatusChip>
-          {licence && <LicenceChip status={licence} />}
-          <Chip>{KIND_LABEL[registration.kind]}</Chip>
-        </>
-      }
-      meta={[
-        extension?.version,
-        <span key="when" title={formatExact(registration.created_at)}>
-          Registered {formatRelative(registration.created_at)}
-        </span>,
-        registration.state === 'approved' && registration.kind === 'service' && registration.approved_organisations !== undefined
-          ? registration.approved_organisations === 1
-            ? 'Enabled in 1 organisation'
-            : `Enabled in ${registration.approved_organisations} organisations`
-          : undefined,
-        ...(licence ? licenceMeta(licence) : []),
-      ]}
-      actions={
-        <>
-          {registration.state !== 'approved' && (
-            <Button variant="icon" size="sm" label={`Approve ${name}`} icon={<Icon name="check" />} disabled={busy} onClick={onApprove} />
-          )}
-          {registration.state === 'approved' && (
-            <Button variant="icon" size="sm" label={`Revoke ${name}`} icon={<Icon name="slash" />} disabled={busy} onClick={onRevoke} />
-          )}
-          {registration.state !== 'approved' && (
-            <Button variant="icon" size="sm" label={`Remove ${name}`} icon={<Icon name="trash" />} disabled={busy} onClick={onRemove} />
-          )}
-          <a
-            className="button button--icon button--sm"
-            href={registration.base_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Open ${name}'s website`}
-            title={registration.base_url}
-          >
-            <Icon name="external" />
-          </a>
-        </>
-      }
-    />
-  )
 }
 
 function AvailableCard({ status }: { status: LicenceModuleStatus }) {
@@ -261,10 +171,11 @@ export function ServicesPage() {
     )
   }
 
-  const registrations = inOrder(clients.data ?? [])
+  // Only extensions: platform clients are on the Platform page, and an org's own apps on its Apps page.
+  const registrations = inDecisionOrder((clients.data ?? []).filter((c) => c.kind === 'service'))
   const statuses = new Map((licence.data?.modules ?? []).map((m) => [m.module, m]))
   const installedModules = new Set(registrations.map(moduleOf).filter((m) => m !== null))
-  const available = (licence.data?.modules ?? []).filter((m) => !installedModules.has(m.module))
+  const available = (licence.data?.modules ?? []).filter((m) => !installedModules.has(m.module) && !PLATFORM_MODULES.has(m.module))
   const waiting = registrations.filter((r) => r.state === 'pending').length
   const held = registrations.filter((r) => r.held_version).length
   const shownInstalled = registrations.filter((r) => matches([r.name, r.extension?.name, r.extension?.description], query))
@@ -277,7 +188,7 @@ export function ServicesPage() {
       subtitle={
         tab === 'licence'
           ? 'Your licence turns on paid extensions. igni is made by Ignite Ember; they send you the licence file.'
-          : 'Extensions such as Fleet and CodeIndex connect to this server when they start. Approve only the ones you started yourself.'
+          : 'Extensions such as CodeIndex and Artifacts connect to this server when they start. Approve only the ones you started yourself.'
       }
       tabs={
         <HeaderTabs
@@ -315,7 +226,7 @@ export function ServicesPage() {
             <PageEmpty
               icon="puzzle"
               title="No extensions yet"
-              hint="Start an igni extension, for example Fleet, with this server's address and it waits here for your approval. Anyone who can reach this server can ask to connect; nothing works until you approve it."
+              hint="Start an igni extension, for example CodeIndex, with this server's address and it waits here for your approval. Anyone who can reach this server can ask to connect; nothing works until you approve it."
               action={
                 available.length > 0 ? (
                   <Button onClick={() => setTab('available')}>See what your licence includes</Button>
@@ -328,7 +239,7 @@ export function ServicesPage() {
                 {shownInstalled.map((registration) => {
                   const mod = moduleOf(registration)
                   return (
-                    <InstalledCard
+                    <RegistrationCard
                       key={registration.client_id}
                       registration={registration}
                       licence={mod ? statuses.get(mod) : undefined}

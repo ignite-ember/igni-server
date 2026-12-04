@@ -9,6 +9,13 @@ export const MODULE_NAMES: Record<LicensedModule, string> = {
   autopilot: 'Autopilot',
 }
 
+/**
+ * Modules that are the cloud's own components rather than extensions:
+ * Fleet's gateway and node agents serve every organisation and are never
+ * offered to one, so they are on the Platform page, not under Extensions.
+ */
+export const PLATFORM_MODULES: ReadonlySet<LicensedModule> = new Set<LicensedModule>(['fleet'])
+
 /** One line each, from the modules' READMEs; Autopilot has none yet, so it says nothing. */
 export const MODULE_DESCRIPTIONS: Record<LicensedModule, string | null> = {
   codeindex: 'Search and index your git repositories.',
