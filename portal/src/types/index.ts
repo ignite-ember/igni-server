@@ -139,10 +139,15 @@ export interface NodeDrain {
   reason: string | null
 }
 
-/** One served model's own longest reply on a connection; it wins over the connection's. */
-export interface ModelOutputLimit {
+/** One served model's own settings on a connection; null takes the connection's value. */
+export interface ModelSettings {
   model: string
-  max_output_tokens: number
+  /** False: neither routed to nor listed on this connection. Null: on. */
+  enabled: boolean | null
+  multimodal: boolean | null
+  max_output_tokens: number | null
+  /** Its requests at a time here, within the connection's. Null: only the connection's limit. */
+  max_concurrent: number | null
 }
 
 /** A node an admin added by hand. The api_key is never returned. */
@@ -157,8 +162,8 @@ export interface PinnedNode {
   multimodal: boolean
   /** The longest reply a request may ask of it; null (or absent, from an older server) is the family's default. */
   max_output_tokens?: number | null
-  /** Each served model's own longest reply; absent from an older server. */
-  model_max_output_tokens?: ModelOutputLimit[]
+  /** Each served model's own settings; a model left out has none. Absent from an older server. */
+  model_settings?: ModelSettings[]
   enabled: boolean
   has_api_key: boolean
   kind: BackendKind
@@ -187,8 +192,8 @@ export interface PinnedNodeUpdate {
   multimodal?: boolean
   /** Null goes back to the model family's default. */
   max_output_tokens?: number | null
-  /** Replaces every model's own maximum; an empty list clears them. */
-  model_max_output_tokens?: ModelOutputLimit[]
+  /** Replaces every model's own settings; an empty list clears them. */
+  model_settings?: ModelSettings[]
   enabled?: boolean
   region?: string
   project?: string
@@ -212,8 +217,8 @@ export interface PinnedNodeInput {
   multimodal: boolean
   /** Absent uses the model family's default. */
   max_output_tokens?: number
-  /** Absent: no model has a maximum of its own. */
-  model_max_output_tokens?: ModelOutputLimit[]
+  /** Absent: no model has settings of its own. */
+  model_settings?: ModelSettings[]
   kind?: BackendKind
   region?: string
   project?: string

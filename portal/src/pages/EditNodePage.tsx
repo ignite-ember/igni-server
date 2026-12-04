@@ -25,13 +25,18 @@ import { CloudBackendFields } from '../components/inference/CloudBackendFields'
 import { CONNECTION_STATE, formatAge, occupancy, problemOf, SOURCE_DETAIL } from '../components/inference/display'
 import { connectionName, INFERENCE_STATUS_KEY } from '../components/inference/fleet'
 import { isCloud, KINDS } from '../components/inference/kinds'
+import { ModelSettingsTable } from '../components/inference/ModelSettingsTable'
 import {
+  connectionDefaultsOf,
   draftOf,
   draftProblem,
   MAX_OUTPUT_HINT,
-  MODEL_MAX_OUTPUT_HINT,
+  MODELS_TABLE_HINT,
+  type ModelSettingsDraft,
   type NodeDraft,
   pinnedNodeUpdateOf,
+  servedModels,
+  withModelSetting,
 } from '../components/inference/nodeDraft'
 import { RemoveConnectionDialog } from '../components/inference/RemoveConnectionDialog'
 import { ConnectionAvailabilitySection } from '../components/inference/ConnectionAvailabilitySection'
@@ -47,7 +52,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { formatExact, formatRelative } from '../ui/dates'
 import { DetailSection } from '../ui/DetailSection'
 import { Field } from '../ui/Field'
-import { PasswordInput, Textarea, TextInput } from '../ui/inputs'
+import { PasswordInput, TextInput } from '../ui/inputs'
 import { Meter } from '../ui/Meter'
 import { PageLoading, PageShell } from '../ui/PageShell'
 import { SavedTick } from '../ui/SavedTick'
@@ -128,6 +133,7 @@ export function EditNodePage() {
             : 'Shared with every organisation on this server, so only a super admin can change it.'}
         </Callout>
       )}
+      {stored.data && !canManage && <ModelsSection draft={draftOf(stored.data)} />}
 
       {!stored.isPending && definedElsewhere && (
         <Callout>
@@ -309,7 +315,7 @@ function NodeForm({
   const table = useAuthMethods()
   const [draft, setDraft] = useState<NodeDraft>(() => draftOf(node))
   const [error, setError] = useState<string | null>(null)
-  const [where, setWhere] = useState<'connection' | 'capacity' | null>(null)
+  const [where, setWhere] = useState<Section | null>(null)
   const [saved, flash] = useSavedFlash()
   const [confirmOff, setConfirmOff] = useState(false)
   const [removing, setRemoving] = useState(false)
@@ -352,7 +358,7 @@ function NodeForm({
   })
 
   /** Saves the whole connection when it differs from what is stored and would be accepted. */
-  function commit(next: NodeDraft, at: 'connection' | 'capacity') {
+  function commit(next: NodeDraft, at: Section) {
     if (cloud && !method) return
     const found = draftProblem(next, method, { adding: false, secretStored })
     setWhere(at)
@@ -366,12 +372,18 @@ function NodeForm({
   }
 
   const edit = (change: Partial<NodeDraft>) => setDraft((d) => ({ ...d, ...change }))
-  const editAndSave = (change: Partial<NodeDraft>) => {
+  const editAndSave = (change: Partial<NodeDraft>, at: Section = 'capacity') => {
     const next = { ...draft, ...change }
     setDraft(next)
-    commit(next, 'capacity')
+    commit(next, at)
   }
-  const errorAt = (at: 'connection' | 'capacity') =>
+  const editModel = (model: string, change: Partial<ModelSettingsDraft>) => {
+    const modelSettings = withModelSetting(draft.modelSettings, model, change)
+    // A switch applies at once; a number when it is left.
+    if ('enabled' in change || 'multimodal' in change) editAndSave({ modelSettings }, 'models')
+    else edit({ modelSettings })
+  }
+  const errorAt = (at: Section) =>
     error && where === at ? (
       <p className="ui-error" role="alert">
         {error}
@@ -408,18 +420,9 @@ function NodeForm({
       <DetailSection title="Capacity">
         <CountRow initial={draft.maxConcurrent} saved={saved && where === 'capacity'} onCommit={(maxConcurrent) => editAndSave({ maxConcurrent })} />
         <MaxOutputRow initial={draft.maxOutputTokens} onCommit={(maxOutputTokens) => editAndSave({ maxOutputTokens })} />
-        <Field label="Max output tokens per model" hint={MODEL_MAX_OUTPUT_HINT}>
-          <Textarea
-            value={draft.modelMaxOutputText}
-            placeholder="gpt-5-chat-latest = 16384"
-            onChange={(e) => edit({ modelMaxOutputText: e.target.value })}
-            onBlur={() => commit(draft, 'capacity')}
-            rows={2}
-          />
-        </Field>
         <SettingRow
           label="Accepts images"
-          hint="Send it requests that include pictures."
+          hint="Send it requests that include pictures. The default for each of its models."
           control={<Switch label="Accepts images" checked={draft.multimodal} disabled={save.isPending} onChange={(multimodal) => editAndSave({ multimodal })} />}
         />
         <SettingRow
@@ -436,6 +439,15 @@ function NodeForm({
         />
         {errorAt('capacity')}
       </DetailSection>
+
+      <ModelsSection
+        draft={draft}
+        saved={saved && where === 'models'}
+        disabled={save.isPending}
+        onChange={editModel}
+        onCommit={() => commit(draft, 'models')}
+        error={errorAt('models')}
+      />
 
       <DetailSection
         title="Remove connection"
@@ -479,6 +491,42 @@ function NodeForm({
         />
       )}
     </>
+  )
+}
+
+/** Where on the page a save started, so its tick and its error show there. */
+type Section = 'connection' | 'capacity' | 'models'
+
+/** Each model the connection serves, with its own settings: editable, or read-only without *onChange*. */
+function ModelsSection({
+  draft,
+  saved = false,
+  disabled,
+  onChange,
+  onCommit,
+  error,
+}: {
+  draft: NodeDraft
+  saved?: boolean
+  disabled?: boolean
+  onChange?: (model: string, change: Partial<ModelSettingsDraft>) => void
+  onCommit?: () => void
+  error?: ReactNode
+}) {
+  const models = servedModels(draft, false)
+  if (models.length === 0) return null
+  return (
+    <DetailSection title="Models" actions={<SavedTick shown={saved} />} description={MODELS_TABLE_HINT}>
+      <ModelSettingsTable
+        models={models}
+        settings={draft.modelSettings}
+        defaults={connectionDefaultsOf(draft)}
+        onChange={onChange}
+        onCommit={onCommit}
+        disabled={disabled}
+      />
+      {error}
+    </DetailSection>
   )
 }
 

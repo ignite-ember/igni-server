@@ -13,10 +13,16 @@ import {
   draftProblem,
   EMPTY_DRAFT,
   type NodeDraft,
+  connectionDefaultsOf,
+  inheritedConcurrency,
+  inheritedMaxOutput,
+  INHERITED,
+  modelSettingsOf,
   parseModelIds,
-  parseModelMaxOutput,
   pinnedNodeOf,
   pinnedNodeUpdateOf,
+  servedModels,
+  withModelSetting,
 } from '../nodeDraft'
 
 const AMBIENT: AuthMethodInfo = { method: 'ambient', settings: [], optional: [], secret: null }
@@ -136,56 +142,101 @@ describe('the maximum output', () => {
   })
 })
 
-describe('each model\'s own maximum output', () => {
-  const LINES = 'gpt-5-chat-latest = 16384\n\n  gpt-5=128000  '
+describe("each model's own settings", () => {
+  const MULTI: NodeDraft = { ...AZURE, modelsText: 'gpt-5, gpt-5-chat-latest, mini', maxConcurrent: 8 }
+  const NULLS = { enabled: null, multimodal: null, max_output_tokens: null, max_concurrent: null }
 
-  test('reads each model = tokens line, and keeps every other non-blank line as rejected', () => {
-    expect(parseModelMaxOutput(`${LINES}\ngpt-4: 8192\n= 5\nm = 0\nm = 1.5\nm = 1000001\nm = lots`)).toEqual({
-      limits: [
-        { model: 'gpt-5-chat-latest', max_output_tokens: 16384 },
-        { model: 'gpt-5', max_output_tokens: 128000 },
-      ],
-      rejected: ['gpt-4: 8192', '= 5', 'm = 0', 'm = 1.5', 'm = 1000001', 'm = lots'],
-    })
-    expect(parseModelMaxOutput('m = 1000000').limits).toEqual([{ model: 'm', max_output_tokens: 1_000_000 }])
-  })
+  test('only a row that sets something is sent, in the order the models are served, numbers as numbers', () => {
+    const draft: NodeDraft = {
+      ...MULTI,
+      modelSettings: {
+        mini: { ...INHERITED, enabled: false },
+        'gpt-5-chat-latest': { ...INHERITED, maxOutputTokens: ' 16384 ', maxConcurrent: '2' },
+        'gpt-5': INHERITED,
+      },
+    }
 
-  test('adding sends the lines typed, and leaves the field out when there are none', () => {
-    expect(pinnedNodeOf({ ...AZURE, modelMaxOutputText: LINES }, AMBIENT).model_max_output_tokens).toEqual([
-      { model: 'gpt-5-chat-latest', max_output_tokens: 16384 },
-      { model: 'gpt-5', max_output_tokens: 128000 },
+    expect(modelSettingsOf(draft, false)).toEqual([
+      { ...NULLS, model: 'gpt-5-chat-latest', max_output_tokens: 16384, max_concurrent: 2 },
+      { ...NULLS, model: 'mini', enabled: false },
     ])
-    expect('model_max_output_tokens' in pinnedNodeOf(AZURE, AMBIENT)).toBe(false)
-    const gpu = { ...EMPTY_DRAFT, nodeId: 'gpu', baseUrl: 'http://gpu/v1', models: ['m'], modelMaxOutputText: 'm = 4096' }
-    expect(pinnedNodeOf(gpu, undefined).model_max_output_tokens).toEqual([{ model: 'm', max_output_tokens: 4096 }])
   })
 
-  test('an edit always sends the whole list, empty when the field is blank so they are cleared', () => {
-    expect(pinnedNodeUpdateOf({ ...AZURE, modelMaxOutputText: 'gpt-5 = 64000' }, AMBIENT).model_max_output_tokens).toEqual([
-      { model: 'gpt-5', max_output_tokens: 64000 },
-    ])
-    expect(pinnedNodeUpdateOf(AZURE, AMBIENT).model_max_output_tokens).toEqual([])
+  test('a row for a model no longer served is not sent', () => {
+    const draft: NodeDraft = { ...MULTI, modelsText: 'gpt-5', modelSettings: { mini: { ...INHERITED, enabled: false } } }
+
+    expect(modelSettingsOf(draft, false)).toEqual([])
   })
 
-  test('a line that is not one is refused before the round trip, naming it', () => {
-    expect(draftProblem({ ...AZURE, modelMaxOutputText: 'gpt-5 = 64000\ngpt-5 64000' }, AMBIENT, { adding: false })).toBe(
-      'Each model\'s maximum is a line "model = tokens", a whole number from 1 to 1,000,000, and this is not: gpt-5 64000',
-    )
-    expect(draftProblem({ ...AZURE, modelMaxOutputText: LINES }, AMBIENT, { adding: false })).toBeNull()
+  test('adding a GPU node takes the models picked from its probe', () => {
+    const gpu: NodeDraft = {
+      ...EMPTY_DRAFT,
+      nodeId: 'gpu',
+      baseUrl: 'http://gpu/v1',
+      models: ['qwen'],
+      modelSettings: { qwen: { ...INHERITED, multimodal: true } },
+    }
+
+    expect(servedModels(gpu, true)).toEqual(['qwen'])
+    expect(pinnedNodeOf(gpu, undefined).model_settings).toEqual([{ ...NULLS, model: 'qwen', multimodal: true }])
   })
 
-  test('the edit form starts from the stored maximums, one line each, or blank', () => {
+  test('adding leaves the field out when no row sets anything; an edit always sends the whole list', () => {
+    expect('model_settings' in pinnedNodeOf(AZURE, AMBIENT)).toBe(false)
+    expect(pinnedNodeUpdateOf(AZURE, AMBIENT).model_settings).toEqual([])
+    const switched = { ...AZURE, modelSettings: { 'gpt-5': { ...INHERITED, enabled: false } } }
+    expect(pinnedNodeOf(switched, AMBIENT).model_settings).toEqual([{ ...NULLS, model: 'gpt-5', enabled: false }])
+    expect(pinnedNodeUpdateOf(switched, AMBIENT).model_settings).toEqual([{ ...NULLS, model: 'gpt-5', enabled: false }])
+  })
+
+  test.each([
+    ['maxOutputTokens', '0', 'Max output tokens for mini is a whole number from 1 to 1,000,000, or blank.'],
+    ['maxOutputTokens', '1000001', 'Max output tokens for mini is a whole number from 1 to 1,000,000, or blank.'],
+    ['maxOutputTokens', '1.5', 'Max output tokens for mini is a whole number from 1 to 1,000,000, or blank.'],
+    ['maxConcurrent', '0', "Requests at a time for mini is a whole number from 1 to 8 (the connection's), or blank."],
+    ['maxConcurrent', '9', "Requests at a time for mini is a whole number from 1 to 8 (the connection's), or blank."],
+  ] as const)('%s typed as %s is refused before the round trip, naming the model', (field, typed, said) => {
+    const draft: NodeDraft = { ...MULTI, modelSettings: { mini: { ...INHERITED, [field]: typed } } }
+
+    expect(draftProblem(draft, AMBIENT, { adding: false })).toBe(said)
+  })
+
+  test('the bounds themselves, and blanks, are taken', () => {
+    const draft: NodeDraft = {
+      ...MULTI,
+      modelSettings: { mini: { ...INHERITED, maxOutputTokens: '1000000', maxConcurrent: '8' }, 'gpt-5': INHERITED },
+    }
+
+    expect(draftProblem(draft, AMBIENT, { adding: false })).toBeNull()
+  })
+
+  test('the edit form starts from the stored settings, by model, or none', () => {
     const stored = {
       node_id: 'n', base_url: 'http://n/v1', models: ['a', 'b'], max_concurrent: 4, multimodal: false, enabled: true,
       has_api_key: false, kind: 'openai' as const, region: null, project: null, model_ids: {}, auth: 'none' as const,
       auth_settings: {}, has_credential: false,
     }
-    const limits = [
-      { model: 'a', max_output_tokens: 100 },
-      { model: 'b', max_output_tokens: 200 },
-    ]
-    expect(draftOf({ ...stored, model_max_output_tokens: limits }).modelMaxOutputText).toBe('a = 100\nb = 200')
-    expect(draftOf(stored).modelMaxOutputText).toBe('')
+    const own = [{ ...NULLS, model: 'a', enabled: false, max_output_tokens: 100, max_concurrent: 2 }]
+
+    expect(draftOf({ ...stored, model_settings: own }).modelSettings).toEqual({
+      a: { enabled: false, multimodal: null, maxOutputTokens: '100', maxConcurrent: '2' },
+    })
+    expect(draftOf(stored).modelSettings).toEqual({})
+  })
+
+  test('a blank cell says what it takes: the connection\'s value, else the family default', () => {
+    expect(inheritedMaxOutput(connectionDefaultsOf({ ...MULTI, maxOutputTokens: '64000' }))).toBe('64000 (default)')
+    expect(inheritedMaxOutput(connectionDefaultsOf(MULTI))).toBe('family default')
+    expect(inheritedConcurrency(connectionDefaultsOf(MULTI))).toBe('default (8)')
+  })
+
+  test('changing one row leaves the others', () => {
+    const before = { a: { ...INHERITED, enabled: false } }
+
+    expect(withModelSetting(before, 'b', { maxConcurrent: '3' })).toEqual({
+      a: { ...INHERITED, enabled: false },
+      b: { ...INHERITED, maxConcurrent: '3' },
+    })
   })
 })
 

@@ -356,7 +356,7 @@ describe('Adding a node', () => {
     renderWithProviders(<InferencePage />)
     await openAndCheck()
 
-    expect(await screen.findByText('base-27b')).toBeInTheDocument()
+    expect(await screen.findByRole('checkbox', { name: 'base-27b' })).toBeInTheDocument()
   })
 
   test('LoRA adapters are offered alongside the base model', async () => {
@@ -374,8 +374,8 @@ describe('Adding a node', () => {
     renderWithProviders(<InferencePage />)
     await openAndCheck()
 
-    expect(await screen.findByText('sql-expert')).toBeInTheDocument()
-    expect(screen.getByText('docs-writer')).toBeInTheDocument()
+    expect(await screen.findByRole('checkbox', { name: 'sql-expert' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'docs-writer' })).toBeInTheDocument()
     expect(screen.getByText(/3 models/i)).toBeInTheDocument()
   })
 
@@ -386,7 +386,7 @@ describe('Adding a node', () => {
     renderWithProviders(<InferencePage />)
     await openAndCheck()
 
-    await screen.findByText('base-27b')
+    await screen.findByRole('checkbox', { name: 'base-27b' })
     expect(screen.getByDisplayValue('gpu-rack-01')).toBeInTheDocument()
   })
 

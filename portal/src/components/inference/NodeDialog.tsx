@@ -8,7 +8,7 @@ import { Banner } from '../../ui/Banner'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
 import { Field } from '../../ui/Field'
-import { Select, Textarea, TextInput } from '../../ui/inputs'
+import { Select, TextInput } from '../../ui/inputs'
 import { useToast } from '../../ui/useToast'
 import type { OrganisationChoiceValue } from '../availability/availableTo'
 import { OrganisationChoice } from '../availability/OrganisationChoice'
@@ -17,7 +17,18 @@ import { CloudBackendFields } from './CloudBackendFields'
 import { INFERENCE_STATUS_KEY } from './fleet'
 import { GpuNodeFields } from './GpuNodeFields'
 import { isCloud, KINDS } from './kinds'
-import { draftProblem, EMPTY_DRAFT, MAX_OUTPUT_HINT, MODEL_MAX_OUTPUT_HINT, type NodeDraft, pinnedNodeOf } from './nodeDraft'
+import { ModelSettingsTable } from './ModelSettingsTable'
+import {
+  connectionDefaultsOf,
+  draftProblem,
+  EMPTY_DRAFT,
+  MAX_OUTPUT_HINT,
+  MODELS_TABLE_HINT,
+  type NodeDraft,
+  pinnedNodeOf,
+  servedModels,
+  withModelSetting,
+} from './nodeDraft'
 
 /**
  * Add a connection: the customer's own GPU server, or a cloud's model
@@ -51,6 +62,7 @@ export function NodeDialog({ onClose, forOrganisation = false }: { onClose: () =
 
   const kinds: BackendKind[] = table.data?.map((row) => row.kind) ?? ['openai']
   const problem = draftProblem(draft, method, { adding: true, probe })
+  const served = servedModels(draft, true)
 
   function chooseKind(value: string) {
     const kind = kinds.find((k) => k === value)
@@ -146,7 +158,7 @@ export function NodeDialog({ onClose, forOrganisation = false }: { onClose: () =
 
       <Field
         label="Requests at a time"
-        hint="For your own server, roughly vLLM's --max-num-seqs; for a cloud, the most this server should send it at once."
+        hint="For your own server, roughly vLLM's --max-num-seqs; for a cloud, the most this server should send it at once. The default for each of its models."
       >
         <TextInput
           type="number"
@@ -167,19 +179,23 @@ export function NodeDialog({ onClose, forOrganisation = false }: { onClose: () =
         />
       </Field>
 
-      <Field label="Max output tokens per model" hint={MODEL_MAX_OUTPUT_HINT}>
-        <Textarea
-          value={draft.modelMaxOutputText}
-          placeholder="gpt-5-chat-latest = 16384"
-          onChange={(e) => edit({ modelMaxOutputText: e.target.value })}
-          rows={2}
-        />
-      </Field>
-
       <label className="ui-check">
         <input type="checkbox" checked={draft.multimodal} onChange={(e) => edit({ multimodal: e.target.checked })} />
         <span>Accepts images</span>
       </label>
+
+      {served.length > 0 && (
+        <div className="ui-field">
+          <span className="ui-label">Models</span>
+          <p className="ui-hint">{MODELS_TABLE_HINT}</p>
+          <ModelSettingsTable
+            models={served}
+            settings={draft.modelSettings}
+            defaults={connectionDefaultsOf(draft)}
+            onChange={(model, change) => edit({ modelSettings: withModelSetting(draft.modelSettings, model, change) })}
+          />
+        </div>
+      )}
 
       {!forOrganisation && (
         <div className="ui-field">

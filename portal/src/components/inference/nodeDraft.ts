@@ -1,7 +1,7 @@
 import type {
   AuthMethodInfo,
   BackendKind,
-  ModelOutputLimit,
+  ModelSettings,
   NodeProbeRequest,
   NodeProbeResult,
   PinnedNode,
@@ -28,8 +28,8 @@ export interface NodeDraft {
   multimodal: boolean
   /** The connection's longest reply, as typed; blank is the model family's default. */
   maxOutputTokens: string
-  /** Each model's own longest reply, one `model = tokens` line each. */
-  modelMaxOutputText: string
+  /** Each served model's own settings, by model; a model absent here takes the connection's. */
+  modelSettings: Record<string, ModelSettingsDraft>
   enabled: boolean
   /** A GPU node's key, which is its only secret. */
   apiKey: string
@@ -48,7 +48,7 @@ export const EMPTY_DRAFT: NodeDraft = {
   maxConcurrent: 64,
   multimodal: false,
   maxOutputTokens: '',
-  modelMaxOutputText: '',
+  modelSettings: {},
   enabled: true,
   apiKey: '',
   auth: { method: 'none', settings: {}, secret: '' },
@@ -69,7 +69,7 @@ export function draftOf(node: PinnedNode): NodeDraft {
     maxConcurrent: node.max_concurrent,
     multimodal: node.multimodal,
     maxOutputTokens: node.max_output_tokens == null ? '' : String(node.max_output_tokens),
-    modelMaxOutputText: modelMaxOutputText(node.model_max_output_tokens ?? []),
+    modelSettings: modelSettingsDraftOf(node.model_settings ?? []),
     enabled: node.enabled,
     auth: { method: node.auth, settings: node.auth_settings, secret: '' },
   }
@@ -111,7 +111,7 @@ export function modelIdsText(modelIds: Record<string, string>): string {
 
 /** The help text of the maximum output field, naming the family defaults the server uses. */
 export const MAX_OUTPUT_HINT =
-  'The longest reply, in tokens, a request may ask of it; a request asking for more is held to this. Blank uses the model family’s default, e.g. 128,000 for current Claude models and GPT-5.'
+  'The longest reply, in tokens, a request may ask of it; a request asking for more is held to this. Blank uses the model family’s default, e.g. 128,000 for current Claude models and GPT-5. The default for each of its models.'
 
 /** The typed maximum output: a whole number, null when blank, undefined when it is not one. */
 export function maxOutputOf(draft: NodeDraft): number | null | undefined {
@@ -124,35 +124,116 @@ export function maxOutputOf(draft: NodeDraft): number | null | undefined {
 /** The most a maximum output may be, as the server holds it. */
 export const MAX_OUTPUT_TOKENS_BOUND = 1_000_000
 
-/** The help text of the per-model maximum output field. */
-export const MODEL_MAX_OUTPUT_HINT =
-  'One model = tokens per line, for a model whose longest reply is not its family’s, e.g. gpt-5-chat-latest = 16384. It wins over Max output tokens for that model.'
+/** The help text of the Models table. */
+export const MODELS_TABLE_HINT =
+  'Each model it serves. A blank cell takes the connection’s value above; a model switched off is neither routed to nor listed here.'
 
-/** The per-model maximums typed, and every non-blank line that is not `model = tokens`. */
-export interface ModelMaxOutput {
-  limits: ModelOutputLimit[]
-  rejected: string[]
+/** The most requests at a time a model may be given, as the server holds it. */
+export const MAX_CONCURRENT_BOUND = 10_000
+
+/** One model's row of the Models table, as typed: null and blank take the connection's value. */
+export interface ModelSettingsDraft {
+  enabled: boolean | null
+  multimodal: boolean | null
+  maxOutputTokens: string
+  maxConcurrent: string
 }
 
-/** `model = tokens` lines, a whole number from 1 to a million each. A line that is not one is kept as rejected. */
-export function parseModelMaxOutput(text: string): ModelMaxOutput {
-  const limits: ModelOutputLimit[] = []
-  const rejected: string[] = []
-  for (const raw of text.split('\n')) {
-    const line = raw.trim()
-    if (!line) continue
-    const parts = line.split('=')
-    const model = parts[0]?.trim() ?? ''
-    const tokens = Number(parts[1]?.trim() || 'x')
-    if (parts.length === 2 && model && Number.isInteger(tokens) && tokens > 0 && tokens <= MAX_OUTPUT_TOKENS_BOUND) {
-      limits.push({ model, max_output_tokens: tokens })
-    } else rejected.push(line)
+/** A row that sets nothing: every value the connection's. */
+export const INHERITED: ModelSettingsDraft = { enabled: null, multimodal: null, maxOutputTokens: '', maxConcurrent: '' }
+
+/** Stored settings, as the Models table starts from them. */
+export function modelSettingsDraftOf(settings: ModelSettings[]): Record<string, ModelSettingsDraft> {
+  return Object.fromEntries(
+    settings.map((s) => [
+      s.model,
+      {
+        enabled: s.enabled,
+        multimodal: s.multimodal,
+        maxOutputTokens: s.max_output_tokens == null ? '' : String(s.max_output_tokens),
+        maxConcurrent: s.max_concurrent == null ? '' : String(s.max_concurrent),
+      },
+    ]),
+  )
+}
+
+/** The models the connection serves, in its order: what the Models table has a row for. */
+export function servedModels(draft: NodeDraft, adding: boolean): string[] {
+  return adding && !isCloud(draft.kind) ? draft.models : modelsIn(draft.modelsText)
+}
+
+/** A typed whole number from 1 to *bound*; null when blank, undefined when it is not one. */
+function wholeUpTo(text: string, bound: number): number | null | undefined {
+  const typed = text.trim()
+  if (!typed) return null
+  const value = Number(typed)
+  return Number.isInteger(value) && value > 0 && value <= bound ? value : undefined
+}
+
+/** Each served model's settings to send: only those that set something, in the order it serves them. */
+export function modelSettingsOf(draft: NodeDraft, adding: boolean): ModelSettings[] {
+  return servedModels(draft, adding).flatMap((model) => {
+    const row = draft.modelSettings[model] ?? INHERITED
+    const setting: ModelSettings = {
+      model,
+      enabled: row.enabled,
+      multimodal: row.multimodal,
+      max_output_tokens: wholeUpTo(row.maxOutputTokens, MAX_OUTPUT_TOKENS_BOUND) ?? null,
+      max_concurrent: wholeUpTo(row.maxConcurrent, MAX_CONCURRENT_BOUND) ?? null,
+    }
+    const setsSomething = [setting.enabled, setting.multimodal, setting.max_output_tokens, setting.max_concurrent].some(
+      (value) => value !== null,
+    )
+    return setsSomething ? [setting] : []
+  })
+}
+
+/** Why a model's row cannot be saved, naming the model, or null when every row can. */
+export function modelSettingsProblem(draft: NodeDraft, adding: boolean): string | null {
+  const most = Math.min(MAX_CONCURRENT_BOUND, draft.maxConcurrent)
+  for (const model of servedModels(draft, adding)) {
+    const row = draft.modelSettings[model] ?? INHERITED
+    if (wholeUpTo(row.maxOutputTokens, MAX_OUTPUT_TOKENS_BOUND) === undefined) {
+      return `Max output tokens for ${model} is a whole number from 1 to 1,000,000, or blank.`
+    }
+    if (wholeUpTo(row.maxConcurrent, most) === undefined) {
+      return `Requests at a time for ${model} is a whole number from 1 to ${most.toLocaleString('en')} (the connection's), or blank.`
+    }
   }
-  return { limits, rejected }
+  return null
 }
 
-export function modelMaxOutputText(limits: ModelOutputLimit[]): string {
-  return limits.map(({ model, max_output_tokens }) => `${model} = ${max_output_tokens}`).join('\n')
+/** The connection's own values, which a model's blank cell takes. */
+export interface ConnectionDefaults {
+  multimodal: boolean
+  /** As typed; blank is the model family's default. */
+  maxOutputTokens: string
+  maxConcurrent: number
+}
+
+/** The connection's values in *draft*, as its Models table inherits them. */
+export function connectionDefaultsOf(draft: NodeDraft): ConnectionDefaults {
+  return { multimodal: draft.multimodal, maxOutputTokens: draft.maxOutputTokens, maxConcurrent: draft.maxConcurrent }
+}
+
+/** What a blank max output cell takes, as its placeholder says it. */
+export function inheritedMaxOutput(defaults: ConnectionDefaults): string {
+  const own = defaults.maxOutputTokens.trim()
+  return own ? `${own} (default)` : 'family default'
+}
+
+/** What a blank requests-at-a-time cell takes. */
+export function inheritedConcurrency(defaults: ConnectionDefaults): string {
+  return `default (${defaults.maxConcurrent})`
+}
+
+/** *settings* with *model*'s row changed. */
+export function withModelSetting(
+  settings: Record<string, ModelSettingsDraft>,
+  model: string,
+  change: Partial<ModelSettingsDraft>,
+): Record<string, ModelSettingsDraft> {
+  return { ...settings, [model]: { ...(settings[model] ?? INHERITED), ...change } }
 }
 
 /**
@@ -220,10 +301,8 @@ export function draftProblem(draft: NodeDraft, method: AuthMethodInfo | undefine
   if (rejected !== undefined) return `Each provider name is a line "name = provider-name", and this is not: ${rejected}`
   if (!(draft.maxConcurrent > 0)) return 'Concurrency has to be at least 1.'
   if (maxOutputOf(draft) === undefined) return 'Max output tokens is a whole number of at least 1, or blank.'
-  const [notALimit] = parseModelMaxOutput(draft.modelMaxOutputText).rejected
-  if (notALimit !== undefined) {
-    return `Each model's maximum is a line "model = tokens", a whole number from 1 to 1,000,000, and this is not: ${notALimit}`
-  }
+  const modelProblem = modelSettingsProblem(draft, check.adding)
+  if (modelProblem) return modelProblem
   if (isCloud(draft.kind) && !authComplete(method, draft.auth, check.secretStored ?? false)) {
     return 'The chosen authentication needs every field filled in.'
   }
@@ -262,11 +341,11 @@ export function pinnedNodeOf(draft: NodeDraft, method: AuthMethodInfo | undefine
   }
 }
 
-/** The add form's maximum outputs, each left out when blank so the defaults apply. */
-function maxOutputField(draft: NodeDraft): Pick<PinnedNodeInput, 'max_output_tokens' | 'model_max_output_tokens'> {
+/** The add form's maximum output and each model's settings, each left out when blank so the defaults apply. */
+function maxOutputField(draft: NodeDraft): Pick<PinnedNodeInput, 'max_output_tokens' | 'model_settings'> {
   const value = maxOutputOf(draft)
-  const { limits } = parseModelMaxOutput(draft.modelMaxOutputText)
-  return { ...(value ? { max_output_tokens: value } : {}), ...(limits.length ? { model_max_output_tokens: limits } : {}) }
+  const settings = modelSettingsOf(draft, true)
+  return { ...(value ? { max_output_tokens: value } : {}), ...(settings.length ? { model_settings: settings } : {}) }
 }
 
 /**
@@ -279,7 +358,7 @@ export function pinnedNodeUpdateOf(draft: NodeDraft, method: AuthMethodInfo | un
     max_concurrent: draft.maxConcurrent,
     multimodal: draft.multimodal,
     max_output_tokens: maxOutputOf(draft) ?? null,
-    model_max_output_tokens: parseModelMaxOutput(draft.modelMaxOutputText).limits,
+    model_settings: modelSettingsOf(draft, false),
     enabled: draft.enabled,
     ...addressOf(draft, false),
   }

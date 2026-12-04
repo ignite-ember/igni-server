@@ -182,7 +182,7 @@ describe('The node edit page', () => {
       max_concurrent: 64,
       multimodal: true,
       max_output_tokens: null,
-      model_max_output_tokens: [],
+      model_settings: [],
       enabled: true,
     })
   })
@@ -207,26 +207,89 @@ describe('The node edit page', () => {
     expect(sent[1].max_output_tokens).toBeNull()
   })
 
-  test("each model's own maximum is shown, saves when left, and a line that is not one is refused", async () => {
-    serveStored({ model_max_output_tokens: [{ model: 'igni-1.0-27b', max_output_tokens: 32000 }] })
+  test('the Models table shows a row per model, its own values, and what each blank cell takes', async () => {
+    serveStored({
+      max_output_tokens: 64000,
+      model_settings: [{ model: 'igni-1.0-27b', enabled: null, multimodal: null, max_output_tokens: 32000, max_concurrent: null }],
+    })
+    renderPage()
+
+    const table = await screen.findByRole('table', { name: 'Models' })
+    expect(within(table).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[0].textContent)).toEqual([
+      'igni-1.0-27b',
+      'legal-review',
+    ])
+    expect(screen.getByRole('spinbutton', { name: 'Max output tokens for igni-1.0-27b' })).toHaveValue(32000)
+    const inherited = screen.getByRole('spinbutton', { name: 'Max output tokens for legal-review' })
+    expect(inherited).toHaveValue(null)
+    expect(inherited).toHaveAttribute('placeholder', '64000 (default)')
+    expect(screen.getByRole('spinbutton', { name: 'Requests at a time for legal-review' })).toHaveAttribute(
+      'placeholder',
+      'default (64)',
+    )
+  })
+
+  test("a model's number saves when left, and clearing it goes back to the connection's", async () => {
+    serveStored({
+      model_settings: [{ model: 'igni-1.0-27b', enabled: null, multimodal: null, max_output_tokens: 32000, max_concurrent: null }],
+    })
+    const sent = capturePatch()
+    renderPage()
+    const user = userEvent.setup()
+    const nulls = { enabled: null, multimodal: null, max_output_tokens: null, max_concurrent: null }
+
+    await user.type(await screen.findByRole('spinbutton', { name: 'Requests at a time for legal-review' }), '4')
+    expect(sent).toHaveLength(0)
+    await user.tab()
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].model_settings).toEqual([
+      { ...nulls, model: 'igni-1.0-27b', max_output_tokens: 32000 },
+      { ...nulls, model: 'legal-review', max_concurrent: 4 },
+    ])
+
+    await user.clear(screen.getByRole('spinbutton', { name: 'Max output tokens for igni-1.0-27b' }))
+    await user.tab()
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[1].model_settings).toEqual([{ ...nulls, model: 'legal-review', max_concurrent: 4 }])
+  })
+
+  test("a model's switches save at once, and one set back to the connection's follows it again", async () => {
+    serveStored({ multimodal: true })
+    const sent = capturePatch()
+    renderPage()
+    const user = userEvent.setup()
+    const nulls = { enabled: null, multimodal: null, max_output_tokens: null, max_concurrent: null }
+
+    const enabled = await screen.findByRole('switch', { name: 'legal-review enabled' })
+    const images = screen.getByRole('switch', { name: 'legal-review accepts images' })
+    expect(images).toBeChecked()
+    await user.click(enabled)
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].model_settings).toEqual([{ ...nulls, model: 'legal-review', enabled: false }])
+
+    await user.click(images)
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[1].model_settings).toEqual([{ ...nulls, model: 'legal-review', enabled: false, multimodal: false }])
+
+    await user.click(enabled)
+    await user.click(images)
+    await waitFor(() => expect(sent).toHaveLength(4))
+    expect(sent[3].model_settings).toEqual([])
+  })
+
+  test("a model's number past the connection's is refused, naming the model, and not sent", async () => {
+    serveStored({ max_concurrent: 8 })
     const sent = capturePatch()
     renderPage()
     const user = userEvent.setup()
 
-    const field = await screen.findByRole('textbox', { name: 'Max output tokens per model' })
-    expect(field).toHaveValue('igni-1.0-27b = 32000')
-    await user.type(field, '\nlegal-review = 4096')
+    await user.type(await screen.findByRole('spinbutton', { name: 'Requests at a time for legal-review' }), '9')
     await user.tab()
-    await waitFor(() => expect(sent).toHaveLength(1))
-    expect(sent[0].model_max_output_tokens).toEqual([
-      { model: 'igni-1.0-27b', max_output_tokens: 32000 },
-      { model: 'legal-review', max_output_tokens: 4096 },
-    ])
 
-    await user.type(field, '\nlegal-review 1')
-    await user.tab()
-    expect(await screen.findByRole('alert')).toHaveTextContent('and this is not: legal-review 1')
-    expect(sent).toHaveLength(1)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Requests at a time for legal-review is a whole number from 1 to 8 (the connection's), or blank.",
+    )
+    expect(sent).toHaveLength(0)
   })
 
   test('a blank API key leaves the stored one alone', async () => {
@@ -461,7 +524,7 @@ describe('The node edit page', () => {
         max_concurrent: 64,
         multimodal: false,
         max_output_tokens: null,
-        model_max_output_tokens: [],
+        model_settings: [],
         enabled: true,
         auth: 'ambient',
         auth_settings: {},
@@ -499,7 +562,7 @@ describe('The node edit page', () => {
       max_concurrent: 64,
       multimodal: false,
       max_output_tokens: null,
-      model_max_output_tokens: [],
+      model_settings: [],
       enabled: true,
       auth: 'api_key',
       auth_settings: {},
@@ -526,7 +589,7 @@ describe('The node edit page', () => {
       max_concurrent: 64,
       multimodal: false,
       max_output_tokens: null,
-      model_max_output_tokens: [],
+      model_settings: [],
       enabled: true,
       auth: 'assume_role',
       auth_settings: { role_arn: 'arn:aws:iam::1:role/r', external_id: 'ext-1' },
@@ -727,5 +790,34 @@ describe('An organisation admin on a connection page', () => {
     expect(screen.queryByDisplayValue('http://gpu-01.internal:8000/v1')).not.toBeInTheDocument()
     expect(screen.queryByRole('switch', { name: /Stop serving/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument()
+  })
+
+  test("a shared connection's models are shown read-only, with what each takes", async () => {
+    serveStored({
+      scope: 'shared',
+      owner_org_id: null,
+      model_settings: [{ model: 'legal-review', enabled: false, multimodal: null, max_output_tokens: 4096, max_concurrent: null }],
+    })
+    serveLiveOf('shared')
+    renderPage()
+
+    const table = await screen.findByRole('table', { name: 'Models' })
+    const [, first, second] = within(table).getAllByRole('row')
+    expect(within(first).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
+      'igni-1.0-27b',
+      'On',
+      'No',
+      'family default',
+      'default (64)',
+    ])
+    expect(within(second).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
+      'legal-review',
+      'Off',
+      'No',
+      '4096',
+      'default (64)',
+    ])
+    expect(within(table).queryByRole('switch')).not.toBeInTheDocument()
+    expect(within(table).queryByRole('spinbutton')).not.toBeInTheDocument()
   })
 })
