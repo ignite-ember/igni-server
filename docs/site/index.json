@@ -544,6 +544,26 @@
           "level": 2,
           "id": "air-gapped",
           "title": "Air-gapped"
+        },
+        {
+          "level": 2,
+          "id": "scaling-decisions-laya",
+          "title": "Scaling decisions (Laya)"
+        },
+        {
+          "level": 3,
+          "id": "approvals-apart-from-extensions",
+          "title": "Approvals apart from extensions"
+        },
+        {
+          "level": 3,
+          "id": "sizing-for-agents-in-auto",
+          "title": "Sizing for agents in Auto"
+        },
+        {
+          "level": 3,
+          "id": "which-igni-core-the-image-runs",
+          "title": "Which igni-core the image runs"
         }
       ]
     },

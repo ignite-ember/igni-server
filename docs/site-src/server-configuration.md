@@ -73,7 +73,7 @@ This is the group that causes the most confusion, because a disabled feature is 
 | `NODE_REGISTRATION_TOKEN` | `''` | Node registration answers 404. |
 | `OIDC_ISSUER` | `''` | No SSO button; `/v1/auth/oidc` answers 404. |
 | `FLEET_GATEWAY_URL` | `''` | No cloud workspaces: the desktop's *This computer · Cloud* switch stays disabled. Set it to the Fleet gateway's public URL (Helm: `fleetGatewayUrl`); see [Cloud workspaces](/docs/server/cloud-workspaces). |
-| `DECISIONS_URL` | `''` | `/v1/decisions` answers 503 with `Retry-After`, and cloud workspaces' Bypass check is rules only. See [Running the decision model](/docs/server/running-the-decision-model), with `DECISIONS_SECRET` and `DECISIONS_TIMEOUT_SECONDS=300`. |
+| `DECISIONS_URL` | `''` | `/v1/decisions` answers 503 with `Retry-After`, and cloud workspaces' Bypass check is rules only. See [Running the decision model](/docs/server/running-the-decision-model), with `DECISIONS_SECRET`, `DECISIONS_TIMEOUT_SECONDS=300`, `DECISIONS_GUARD_URL` and `DECISIONS_EXTENSIONS_URL` (the Bypass guard's and extensions' own pools, each defaulting to `DECISIONS_URL`; any of the three may list replicas, comma separated) and `DECISIONS_AUDIT=true`. |
 
 `/ready` checks Postgres and Redis and nothing else. Only `unavailable` drains a replica from a load balancer; `busy` — a saturated connection pool — does not, because removing a working replica makes a capacity problem worse.
 

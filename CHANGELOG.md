@@ -17,6 +17,21 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ### Added
 
+- **Laya scales across replicas.** `DECISIONS_URL` may list several decisions replicas (comma separated),
+  or one name behind Compose's DNS or a Kubernetes Service: each relayed call starts at the next replica,
+  opens a connection per attempt, and moves on from a replica that is unreachable or answers `503` (one
+  already asked is asked again after its `Retry-After`, capped at 2 seconds; 3 attempts, or every listed
+  replica). `DECISIONS_GUARD_URL` and `DECISIONS_EXTENSIONS_URL` send the Bypass guard's checks and
+  extensions' `host.decide` to separate pools, both defaulting to `DECISIONS_URL`. Each relayed decision
+  leaves an audit row (producer, checkpoints, questions, contexts, latency, status, attempts; never the
+  texts), off with `DECISIONS_AUDIT=false`. The Compose overlay drops its fixed container name and takes
+  `IGNI_DECISIONS_REPLICAS`; the chart takes `decisions.workers`, `decisions.approvalsOnly`,
+  `decisions.guardUrl`/`extensionsUrl`, a per-pod `emptyDir` or ReadWriteMany model cache with an
+  optional prefetch init container, and an optional PodDisruptionBudget and CPU autoscaler. The
+  `igni-decisions` image is built for linux/amd64 and linux/arm64, and its igni-core pin
+  (`IGNI_CORE_VERSION`) can be overridden per release run (`decisions_igni_core_version`).
+  "Scaling decisions (Laya)" in the decision model page sizes it. Workers and approvals-only need an
+  igni-core release that has them (after 1.0.16); with the current pin they are ignored.
 - **The cloud's usage over time.** The first live snapshot of each minute the gateway sends
   (`PUT /v1/platform/cloud-live`) is kept: each VM's CPU and memory, under its organisation, and each
   node's VMs and memory against its capacity, summed into minute points and, at once, fifteen-minute
