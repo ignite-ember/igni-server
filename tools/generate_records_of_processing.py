@@ -231,7 +231,8 @@ ACTIVITIES: tuple[Activity, ...] = (
         ),
         subjects=(
             'Members of an organisation who own or registered an app, defined '
-            'a VM profile or decided a request for one, asked for or were the target of a command, were '
+            'a VM profile or decided a request for one, set a secret for the agents of a group, app or VM '
+            'profile, asked for or were the target of a command, were '
             'sent an event, or approved an MCP server; the super admin who set '
             "the platform's caps or an organisation's quota; and an app's own "
             'users, named only by the id the app gives each of their spaces.'
@@ -265,6 +266,7 @@ ACTIVITIES: tuple[Activity, ...] = (
             'platform_run_caps',
             'org_run_quotas',
             'org_model_budgets',
+            'named_secrets',
         ),
         retention=(
             'For the life of the organisation. Commands are the audit log of '

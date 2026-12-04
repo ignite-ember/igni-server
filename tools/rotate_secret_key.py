@@ -91,7 +91,10 @@ SHARED_COLUMNS: tuple[tuple[str, str, str], ...] = (
 )
 
 #: Ciphertext columns in every organisation's own database.
-TENANT_COLUMNS: tuple[tuple[str, str, str], ...] = (('vm_credentials', 'id', 'pending_pickup'),)
+TENANT_COLUMNS: tuple[tuple[str, str, str], ...] = (
+    ('vm_credentials', 'id', 'pending_pickup'),
+    ('named_secrets', 'id', 'value'),
+)
 
 #: Every column holding a Fernet ciphertext, wherever it lives.
 #:

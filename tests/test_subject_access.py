@@ -361,7 +361,7 @@ class TestTheCoverageRule:
         their columns must not lose or invent one."""
         reasons = ColumnRegistry().withheld_reasons()
 
-        assert len(reasons) == 22, sorted(reasons)
+        assert len(reasons) == 23, sorted(reasons)
         assert set(reasons) == ColumnRegistry().columns_with(ColumnVerdict.WITHHELD)
         assert reasons['users.hashed_password'].startswith('A password hash, excluded deliberately.')
 
@@ -1114,6 +1114,10 @@ _WITHHELD_AS_IT_ALWAYS_WENT_OUT = {
     'org_model_budgets.updated_by_user_id': (
         "Which super admin set an organisation's usage budget on a model. The same "
         'change is in your own audit activity above.'
+    ),
+    'named_secrets.updated_by': (
+        "Which admin last set a secret given to a group's, an app's or a VM "
+        "profile's agents. The same change is in your own audit activity above."
     ),
 }
 

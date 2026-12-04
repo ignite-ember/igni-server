@@ -163,6 +163,11 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
             "Which super admin set an organisation's quota of awake VM time. The "
             'same change is in your own audit activity above.'
         ),
+        # Who last set a secret's value for a group, app or VM profile.
+        'named_secrets.updated_by': ColumnClassification.withheld(
+            "Which admin last set a secret given to a group's, an app's or a VM "
+            "profile's agents. The same change is in your own audit activity above."
+        ),
         'platform_space_caps.updated_by_user_id': ColumnClassification.withheld(
             "Which super admin set the platform's caps on apps' spaces. The same "
             'change is in your own audit activity above.'
