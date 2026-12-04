@@ -4,12 +4,16 @@ The gateway sends only the VMs that are not asleep; every other active
 producer of the organisation is shown asleep. A VM it says is paused (or,
 before Fleet 0.1.8, suspending) is asleep too: awake means running.
 Positions never depend on state: producers are sorted by kind, then name,
-then id.
+then id. The first snapshot of each minute also goes into the usage
+history (`app/services/cloud/cloud_usage.py`).
 """
 
 from __future__ import annotations
 
 from datetime import date, datetime
+import logging
+
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.base_v1.schema.cloud_live import (
     AwakeState,
@@ -23,6 +27,9 @@ from app.api.base_v1.schema.cloud_live import (
 from app.db.redis.cloud_live import CloudLiveStore
 from app.db.sql.awake_time import AwakeTimeDB
 from app.db.sql.cloud_roster import CloudRosterDB, RosterProducer
+from app.services.cloud.cloud_usage import CloudUsage
+
+logger = logging.getLogger(__name__)
 
 #: A snapshot older than this many of its intervals is shown as "last seen".
 STALE_AFTER_INTERVALS = 3
@@ -45,13 +52,23 @@ class CloudLive:
         store: CloudLiveStore | None = None,
         roster: CloudRosterDB | None = None,
         awake_time: AwakeTimeDB | None = None,
+        usage: CloudUsage | None = None,
     ) -> None:
         self._store = store or CloudLiveStore()
         self._roster = roster or CloudRosterDB()
         self._awake_time = awake_time or AwakeTimeDB()
+        self._usage = usage or CloudUsage(roster=self._roster)
 
     async def report(self, snapshot: CloudLiveReport) -> CloudLiveAck:
-        return CloudLiveAck(taken_at=snapshot.taken_at, recorded=await self._store.replace(snapshot))
+        """Keep the snapshot; the first of its minute also goes into the usage history."""
+        replaced = await self._store.replace(snapshot)
+        if replaced.new_minute:
+            try:
+                await self._usage.record(snapshot)
+            except SQLAlchemyError:
+                # The live view must not fail for want of history: the minute is lost, and said so.
+                logger.exception('The usage history could not record the snapshot taken at %s', snapshot.taken_at)
+        return CloudLiveAck(taken_at=snapshot.taken_at, recorded=replaced.recorded)
 
     async def for_org(self, org_id: str, *, with_nodes: bool, now: datetime) -> OrgCloudLive:
         snapshot = await self._store.latest()

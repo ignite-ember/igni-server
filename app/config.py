@@ -566,6 +566,24 @@ class Settings(BaseSettings):
             'the retention round deletes it.'
         ),
     )
+    cloud_usage_fine_hours: int = Field(
+        default=48,
+        ge=1,
+        le=168,
+        description=(
+            "Hours the cloud's usage history keeps one point a minute for each VM and node; then the "
+            'retention round deletes them, and the fifteen-minute points remain.'
+        ),
+    )
+    cloud_usage_retention_days: int = Field(
+        default=30,
+        ge=1,
+        le=400,
+        description=(
+            "Days the cloud's usage history keeps its fifteen-minute points for each VM and node; then "
+            'the retention round deletes them.'
+        ),
+    )
     producer_export_max_bytes: int = Field(
         default=2 * 1024**3,
         ge=1,

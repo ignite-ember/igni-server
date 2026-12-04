@@ -19,7 +19,7 @@
 
 igni runs in the customer's own infrastructure and no data reaches the vendor, so the customer is the controller and there is no processor relationship to describe. What a controller cannot write without the vendor is the inventory: what the software stores, why, and for how long. That is what follows.
 
-It covers **240 classified personal-data columns across 49 tables**, plus one table whose personal data lives in a JSON payload, grouped into 8 processing activities.
+It covers **252 classified personal-data columns across 50 tables**, plus one table whose personal data lives in a JSON payload, grouped into 9 processing activities.
 
 ## Documents are processed by a paired service
 
@@ -222,12 +222,30 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 | `organisation_extension_approvals` | 1 | — | `decided_by_user_id` | 4 |
 | `extension_priority` | 1 | — | `set_by_user_id` | 4 |
 
+### Cloud usage history
+
+**Purpose (30(1)(b)).** Show an organisation's admins, and a super admin, what each cloud VM used over time — its CPU and memory, a minute or fifteen minutes at a time — so they can see how the VMs fill the machines they share and size them. A person's VM is named by their user id; an app's or a space's by its own.
+
+**Legal basis (30(1)(b)).** `__CONTROLLER_TO_COMPLETE__`
+
+**Categories of data subject (30(1)(c)).** Members of an organisation with a cloud workspace.
+
+**Retention (30(1)(f)).** Minute points `CLOUD_USAGE_FINE_HOURS` (48), fifteen-minute points `CLOUD_USAGE_RETENTION_DAYS` (30), deleted by `app/services/retention.py`; removed with the organisation.
+
+**Categories of personal data (30(1)(c)).**
+
+| Table | Held | Returned on a subject-access request | Withheld | Not personal |
+|---|---|---|---|---|
+| `cloud_vm_usage` | 12 | `bucket_start`, `cpu_pct_max`, `cpu_pct_sum`, `memory_limit_mib`, `memory_used_mib_max`, `memory_used_mib_sum`, `node_id`, `org_id`, `producer_id`, `producer_kind`, `resolution_s`, `samples` | — | 0 |
+
 ## Tables that hold no personal data
 
 The shared database holds these as well. None has a column that could name a person, so none is classified and no activity above claims it; they are listed so that this record accounts for every table rather than only the ones that hold personal data. All of them are in the shared plane's backup.
 
 | Table | What it holds |
 |---|---|
+| `cloud_node_usage` | Each cloud node's VMs and memory in use against its capacity, a minute or fifteen minutes at a time: machines, not people. Kept as long as the usage history of the VMs. |
+| `cloud_usage_buckets` | How many of the gateway's live snapshots the usage history sampled in each minute or fifteen minutes. Counts of snapshots, naming nobody. |
 | `inference_node_orgs` | The organisations a super admin let use a shared model connection, while it is available to chosen organisations only: a connection and an organisation per row. Infrastructure and organisations, not people. Removed with either. |
 | `extension_availability` | The organisations a super admin made an extension available to, while it is available to chosen organisations only: a service and an organisation per row. Software and organisations, not people. Removed with either. |
 | `service_extensions` | The extension each registered service ships to people's machines: the bundle archive itself (up to 400 MiB of wheels), its manifest, a summary of its plugin, its digest and the service's signature over it. Software, uploaded by a service and distributed to every signed-in machine once a super admin approves the service. Removed with the registration it belongs to. |

@@ -325,6 +325,23 @@ ACTIVITIES: tuple[Activity, ...] = (
             'from the account, never copied.'
         ),
     ),
+    Activity(
+        key='cloud_usage',
+        name='Cloud usage history',
+        purpose=(
+            "Show an organisation's admins, and a super admin, what each cloud VM used over time — "
+            'its CPU and memory, a minute or fifteen minutes at a time — so they can see how the VMs '
+            "fill the machines they share and size them. A person's VM is named by their user id; "
+            "an app's or a space's by its own."
+        ),
+        subjects='Members of an organisation with a cloud workspace.',
+        tables=('cloud_vm_usage',),
+        retention=(
+            'Minute points `CLOUD_USAGE_FINE_HOURS` (48), fifteen-minute points '
+            '`CLOUD_USAGE_RETENTION_DAYS` (30), deleted by `app/services/retention.py`; '
+            'removed with the organisation.'
+        ),
+    ),
 )
 
 
@@ -337,6 +354,16 @@ ACTIVITIES: tuple[Activity, ...] = (
 #: a record that left them out without saying so would read, to somebody
 #: comparing it with the schema, as a record that had missed them.
 NO_PERSONAL_DATA: tuple[tuple[str, str], ...] = (
+    (
+        'cloud_node_usage',
+        "Each cloud node's VMs and memory in use against its capacity, a minute or fifteen minutes "
+        'at a time: machines, not people. Kept as long as the usage history of the VMs.',
+    ),
+    (
+        'cloud_usage_buckets',
+        "How many of the gateway's live snapshots the usage history sampled in each minute or "
+        'fifteen minutes. Counts of snapshots, naming nobody.',
+    ),
     (
         'inference_node_orgs',
         'The organisations a super admin let use a shared model connection, while '

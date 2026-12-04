@@ -17,6 +17,18 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ### Added
 
+- **The cloud's usage over time.** The first live snapshot of each minute the gateway sends
+  (`PUT /v1/platform/cloud-live`) is kept: each VM's CPU and memory, under its organisation, and each
+  node's VMs and memory against its capacity, summed into minute points and, at once, fifteen-minute
+  points. `GET /v1/portal/orgs/{org_id}/cloud-usage?from&to&step` answers per step: each VM's average
+  (asleep minutes count as nothing) and peak, and every node for a super admin only, as in the live
+  view. A range is at most `CLOUD_USAGE_RETENTION_DAYS` long and at most 1,440 points; steps under
+  fifteen minutes reach back `CLOUD_USAGE_FINE_HOURS`. The retention round deletes minute points after
+  `CLOUD_USAGE_FINE_HOURS` (48) and the rest after `CLOUD_USAGE_RETENTION_DAYS` (30). The portal's
+  Cloud workspaces page has a **Usage over time** tab: stacked CPU and memory per VM on one time axis,
+  the nodes' capacity over memory for a super admin, a range picker, a node filter and the top
+  consumers. A person's VM history is in their subject access export. `tools/seed_usage_history.py`
+  fills a day of it on a demo stack.
 - **Named secrets.** An org admin gives a group, an app or a VM profile named secrets on the portal
   (`GET`/`PUT`/`DELETE /v1/portal/groups/{group_id}/secrets[/{name}]`, the same under
   `/v1/portal/apps/{app_id}` and `/v1/portal/orgs/{org_id}/vm-profiles/{profile_id}`), and an app gives

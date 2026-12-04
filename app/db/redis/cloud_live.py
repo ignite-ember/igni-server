@@ -1,14 +1,15 @@
 """The gateway's latest live snapshot of the cloud's VMs: one key for the deployment, kept briefly.
 
-Ephemeral by design: what a VM is doing this second is never written to
-Postgres, and the key expires on its own when the gateway stops sending.
+The snapshot itself is ephemeral: the key expires on its own when the
+gateway stops sending. What the usage history keeps is one snapshot a
+minute, and replacing the snapshot says when one opens a new minute.
 """
 
 from __future__ import annotations
 
 import redis.asyncio as aioredis
 
-from app.api.base_v1.schema.cloud_live import CloudLiveReport
+from app.api.base_v1.schema.cloud_live import CloudLiveReport, SnapshotReplaced
 from app.config import settings
 from app.db.redis.keys import key
 
@@ -17,13 +18,15 @@ SNAPSHOT_TTL_SECONDS = 900
 
 _KEY = key('cloud', 'live')
 
-#: Replace the snapshot only when the new one was taken later; answer whether it did.
+#: Replace the snapshot only when the new one was taken later: 0 when not, 2 when it opens a new UTC minute
+#: (or none was held), 1 otherwise.
 _REPLACE_IF_NEWER = """
 local held = redis.call('HGET', KEYS[1], 'taken_at')
 if held and tonumber(held) >= tonumber(ARGV[1]) then return 0 end
 redis.call('HSET', KEYS[1], 'taken_at', ARGV[1], 'snapshot', ARGV[2])
 redis.call('EXPIRE', KEYS[1], ARGV[3])
-return 1
+if held and math.floor(tonumber(held) / 60) == math.floor(tonumber(ARGV[1]) / 60) then return 1 end
+return 2
 """
 
 
@@ -36,7 +39,7 @@ class CloudLiveStore:
         )
         return client
 
-    async def replace(self, snapshot: CloudLiveReport) -> bool:
+    async def replace(self, snapshot: CloudLiveReport) -> SnapshotReplaced:
         """Keep `snapshot` unless the one held was taken at the same moment or later."""
         client = await self._redis()
         try:
@@ -50,7 +53,7 @@ class CloudLiveStore:
             )
         finally:
             await client.aclose()
-        return bool(replaced)
+        return SnapshotReplaced(recorded=bool(replaced), new_minute=replaced == 2)
 
     async def latest(self) -> CloudLiveReport | None:
         """The snapshot held, or None when there is none."""

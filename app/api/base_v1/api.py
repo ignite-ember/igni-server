@@ -54,6 +54,7 @@ from .endpoints.portal import (
     authorize as portal_authorize,
     clients as portal_clients,
     cloud_insights as portal_cloud_insights,
+    cloud_usage as portal_cloud_usage,
     deployment as portal_deployment,
     erasure,
     extension_priority,
@@ -130,6 +131,7 @@ portal_router.include_router(portal_apps.router, tags=['Portal - Apps'])
 portal_router.include_router(portal_vm_profiles.router, tags=['Portal - VM profiles'])
 portal_router.include_router(portal_secrets.router, tags=['Portal - Secrets'])
 portal_router.include_router(portal_cloud_insights.router, tags=['Portal - Cloud use'])
+portal_router.include_router(portal_cloud_usage.router, tags=['Portal - Cloud use'])
 portal_router.include_router(portal_vm_credentials.router, tags=['Portal - VM credentials'])
 portal_router.include_router(portal_api_keys.router, tags=['Portal - API keys'])
 portal_router.include_router(space_limits.router, tags=['Portal - Spaces'])

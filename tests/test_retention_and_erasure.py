@@ -180,6 +180,7 @@ class TestTheRetentionRunner:
             'producer_feed': 0,
             'producer_exports': 0,
             'revocations': 0,
+            'cloud_usage': 0,
         }
         assert (await Retention().run_once()).model_dump() == nothing
         assert len(_execute('SELECT 1 AS x FROM audit_events')) == 1
@@ -257,6 +258,7 @@ class TestTheRetentionRunner:
                 'producer_feed': 0,
                 'producer_exports': 0,
                 'revocations': 0,
+                'cloud_usage': 0,
             }
             # And the row is still there, which is the point: the other
             # instance will prune it.

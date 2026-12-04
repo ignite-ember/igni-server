@@ -56,6 +56,14 @@ class CloudLiveAck(BaseModel):
     recorded: bool
 
 
+class SnapshotReplaced(BaseModel):
+    """What keeping a snapshot came to: whether it replaced the held one, and whether it opened a new minute."""
+
+    recorded: bool
+    #: The first snapshot of its UTC minute: the one the usage history samples.
+    new_minute: bool = False
+
+
 class LiveProducer(BaseModel):
     """One producer of the organisation with a cloud workspace, awake or asleep."""
 
