@@ -24,6 +24,7 @@ export const VISUAL_ROUTES: readonly VisualRoute[] = [
   { path: '/groups', name: '07-groups', signedIn: true },
   { path: '/groups/new', name: '08-group-new', signedIn: true },
   { path: '/inference', name: '10-inference', signedIn: true },
+  { path: '/inference/nodes/new', name: '11-connection-new', signedIn: true },
   { path: '/compliance', name: '13-compliance', signedIn: true },
   { path: '/settings', name: '14-settings', signedIn: true },
   { path: '/welcome', name: '15-welcome', signedIn: true },
