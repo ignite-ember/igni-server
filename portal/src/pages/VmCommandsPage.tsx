@@ -76,6 +76,21 @@ function ShowAll({ command, full, onToggle }: { command: string; full: boolean; 
   )
 }
 
+/** How often the history is asked again while a command is on its way. */
+const COMMAND_POLL_MS = 3000
+/** How often the jobs are asked again while one has VMs still to answer. */
+const JOB_POLL_MS = 10_000
+
+/** A command not yet finished or cancelled. */
+function inFlight(record: VmCommandRecord): boolean {
+  return record.state === 'queued' || record.state === 'handed_out' || record.state === 'running'
+}
+
+/** An open job some VM has taken and not finished, or that no VM has taken yet. */
+function jobInFlight(job: VmJobRecord): boolean {
+  return job.cancelled_at === null && (job.handed_out === 0 || job.finished < job.handed_out)
+}
+
 /** A command's outcome as a chip: a dot and a word. */
 function Outcome({ record }: { record: VmCommandRecord }) {
   if (record.state === 'finished') {
@@ -142,11 +157,14 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
     queryKey: ['vm-commands'],
     queryFn: () => client.get<{ commands: VmCommandRecord[] }>('/vm/commands').then((r) => r.data.commands),
     enabled: !!me.data,
+    // Asked again while a command is on its way, so queued turns into running and then its outcome.
+    refetchInterval: (q) => ((q.state.data ?? []).some(inFlight) ? COMMAND_POLL_MS : false),
   })
   const jobs = useQuery({
     queryKey: ['vm-jobs'],
     queryFn: () => client.get<{ jobs: VmJobRecord[] }>('/vm/jobs').then((r) => r.data.jobs),
     enabled: isAdmin,
+    refetchInterval: (q) => ((q.state.data ?? []).some(jobInFlight) ? JOB_POLL_MS : false),
   })
 
   const settled = (title: string, body?: string) => {

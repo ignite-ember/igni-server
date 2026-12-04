@@ -71,6 +71,36 @@ describe('VmCommandsPage', () => {
     expect(screen.getByLabelText('Output of apt-get install -y jq')).toHaveTextContent('jq is already the newest version')
   })
 
+  test('a queued command turns into its outcome without the page being opened again', async () => {
+    serve()
+    member()
+    const answers: VmCommandRecord[] = [
+      { ...FINISHED, state: 'queued', handed_to: null, handed_out_at: null, started_at: null, finished_at: null, exit_code: null },
+      { ...FINISHED, state: 'running', finished_at: null, exit_code: null },
+      FINISHED,
+    ]
+    let asked = 0
+    server.use(http.get('/v1/vm/commands', () => HttpResponse.json({ commands: [answers[Math.min(asked++, answers.length - 1)]] })))
+    renderWithProviders(<VmCommandsPage />)
+
+    const feed = await screen.findByLabelText('Commands')
+    expect(await within(feed).findByText('queued')).toBeInTheDocument()
+    expect(await within(feed).findByText('running', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(await within(feed).findByText('exit 0', {}, { timeout: 5000 })).toHaveAttribute('data-status', 'ok')
+  }, 15_000)
+
+  test('a history with nothing on its way is not asked again', async () => {
+    serve()
+    member()
+    let asked = 0
+    server.use(http.get('/v1/vm/commands', () => (asked++, HttpResponse.json({ commands: [FINISHED] }))))
+    renderWithProviders(<VmCommandsPage />)
+
+    expect(await screen.findByText('exit 0')).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 3500))
+    expect(asked).toBe(1)
+  }, 10_000)
+
   test('a failed command is a red chip', async () => {
     serve()
     server.use(http.get('/v1/vm/commands', () => HttpResponse.json({ commands: [{ ...FINISHED, exit_code: 2 }] })))
