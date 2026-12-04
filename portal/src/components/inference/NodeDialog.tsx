@@ -68,7 +68,10 @@ export function NodeDialog({
         .post(
           '/portal/inference/nodes',
           {
-            ...pinnedNodeOf(draft, method, { discovered: probe?.reachable ? probe.models : undefined }),
+            ...pinnedNodeOf(draft, method, {
+              discovered: probe?.reachable ? probe.models : undefined,
+              detected: probe?.reachable ? probe.detected : undefined,
+            }),
             ...(orgId ? { org_id: orgId } : {}),
           },
         )

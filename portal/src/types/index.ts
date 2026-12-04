@@ -153,6 +153,15 @@ export interface ModelSettings {
   max_concurrent: number | null
 }
 
+/** What an own server's model listing reported of one model; null where it said nothing. */
+export interface DetectedLimits {
+  model: string
+  /** The longest reply the server says the model may write. */
+  max_output_tokens: number | null
+  /** The prompt and reply together the server says it holds. */
+  context_length: number | null
+}
+
 /** A node an admin added by hand. The api_key is never returned. */
 export interface PinnedNode {
   /** The id the server gave it: the name chosen plus a random suffix, or the id typed before names. */
@@ -164,10 +173,12 @@ export interface PinnedNode {
   models: string[]
   /** What an own server listed when last asked, served or not; null when never asked (always, for a cloud). */
   discovered_models?: string[] | null
+  /** What that listing reported of each model's limits; absent from an older server. */
+  detected_limits?: DetectedLimits[]
   /** Requests at a time: the default for each of its models. */
   max_concurrent: number
   multimodal: boolean
-  /** The longest reply a request may ask of it; null (or absent, from an older server) is the family's default. */
+  /** The longest reply a request may ask of it; null (or absent) leaves each model to what its server reported. */
   max_output_tokens?: number | null
   /** Each served model's own settings; a model left out has none. */
   model_settings?: ModelSettings[]
@@ -195,7 +206,7 @@ export interface PinnedNodeUpdate {
   models?: string[]
   max_concurrent?: number
   multimodal?: boolean
-  /** Null goes back to the model family's default. */
+  /** Null leaves each model to what its server reported. */
   max_output_tokens?: number | null
   /** Replaces every model's own settings; an empty list clears them. */
   model_settings?: ModelSettings[]
@@ -219,10 +230,12 @@ export interface PinnedNodeInput {
   api_key?: string
   /** An own server: everything its /models listed, served or not. */
   discovered_models?: string[]
+  /** An own server: the limits its listing reported. */
+  detected_limits?: DetectedLimits[]
   /** The defaults for each of its models. */
   max_concurrent?: number
   multimodal?: boolean
-  /** Absent uses the model family's default. */
+  /** Absent leaves each model to what its server reported. */
   max_output_tokens?: number
   kind?: BackendKind
   region?: string
@@ -248,6 +261,8 @@ export interface NodeProbeRequest {
 export interface NodeProbeResult {
   reachable: boolean
   models: string[]
+  /** The limits the listing reported, for each model that reported any; absent from an older server. */
+  detected?: DetectedLimits[]
   detail: string | null
   latency_ms: number | null
   /**

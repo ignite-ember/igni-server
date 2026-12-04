@@ -1,6 +1,7 @@
 import type {
   AuthMethodInfo,
   BackendKind,
+  DetectedLimits,
   ModelSettings,
   NodeProbeRequest,
   NodeProbeResult,
@@ -26,7 +27,7 @@ export interface NodeDraft {
   modelIdsText: string
   maxConcurrent: number
   multimodal: boolean
-  /** The connection's longest reply, as typed; blank is the model family's default. */
+  /** The connection's longest reply, as typed; blank leaves each model to what its server reported. */
   maxOutputTokens: string
   /** Each served model's own settings, as stored: sent back, pruned to the models served, so a model taken off loses them. */
   modelSettings: Record<string, ModelSettingsDraft>
@@ -109,9 +110,9 @@ export function modelIdsText(modelIds: Record<string, string>): string {
     .join('\n')
 }
 
-/** The help text of the maximum output field, naming the family defaults the server uses. */
+/** The help text of the maximum output field. */
 export const MAX_OUTPUT_HINT =
-  'The longest reply, in tokens, a request may ask of it; a request asking for more is held to this. Blank uses the model family’s default, e.g. 128,000 for current Claude models and GPT-5. The default for each of its models.'
+  'The longest reply, in tokens, a request may ask of it; a request asking for more is held to this. Blank leaves each model to what its server reports, else the provider’s own maximum. The default for each of its models.'
 
 /** The typed maximum output: a whole number, null when blank, undefined when it is not one. */
 export function maxOutputOf(draft: NodeDraft): number | null | undefined {
@@ -284,6 +285,8 @@ export function probeRequestOf(draft: NodeDraft): NodeProbeRequest {
 /** What the add form knows beyond the draft: what an own server listed. */
 export interface AddContext {
   discovered?: string[]
+  /** The limits that listing reported. */
+  detected?: DetectedLimits[]
 }
 
 /** The add form's request. A cloud backend's needs *method*, the chosen method's row from the server. */
@@ -295,6 +298,7 @@ export function pinnedNodeOf(draft: NodeDraft, method: AuthMethodInfo | undefine
       models: draft.models,
       api_key: draft.apiKey || undefined,
       ...(context.discovered ? { discovered_models: context.discovered } : {}),
+      ...(context.detected?.length ? { detected_limits: context.detected } : {}),
       ...defaultsField(draft),
     }
   }
@@ -310,7 +314,7 @@ export function pinnedNodeOf(draft: NodeDraft, method: AuthMethodInfo | undefine
   }
 }
 
-/** The connection's defaults for its models, a blank maximum left out so the family's applies. */
+/** The connection's defaults for its models, a blank maximum left out so each model's reported one applies. */
 function defaultsField(draft: NodeDraft): Pick<PinnedNodeInput, 'max_concurrent' | 'multimodal' | 'max_output_tokens'> {
   const value = maxOutputOf(draft)
   return { max_concurrent: draft.maxConcurrent, multimodal: draft.multimodal, ...(value ? { max_output_tokens: value } : {}) }

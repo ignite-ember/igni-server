@@ -5,11 +5,11 @@ import { Chip } from '../../ui/Chip'
 import { Icon } from '../../ui/Icon'
 import { Switch } from '../../ui/Switch'
 import { modelPath } from './fleet'
-import { acceptsImages, concurrencyWords, maxOutputWords, ownSettingsOf } from './modelSettings'
+import { acceptsImages, concurrencyWords, maxOutputChip, maxOutputOf, ownSettingsOf } from './modelSettings'
 
 /**
  * One card per model, its values at a glance as chips, "(default)" where it
- * takes the connection's. The name opens the model's page; the switch, when
+ * takes the connection's and its max output with where it came from. The name opens the model's page; the switch, when
  * the viewer may change the connection, turns the model on or off.
  */
 export function ModelCards({
@@ -47,7 +47,7 @@ export function ModelCards({
               <>
                 {on ? <Chip>Enabled</Chip> : <Chip tone="faint">Off</Chip>}
                 {acceptsImages(node, own) ? <Chip>Accepts images</Chip> : <Chip tone="faint">No images</Chip>}
-                <Chip>Max output tokens: {maxOutputWords(node, own)}</Chip>
+                <Chip>{maxOutputChip(maxOutputOf(node, own, model))}</Chip>
                 <Chip>Requests at a time: {concurrencyWords(node, own)}</Chip>
               </>
             }

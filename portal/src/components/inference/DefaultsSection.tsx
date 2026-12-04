@@ -51,7 +51,7 @@ export function DefaultsSection({ node, canEdit }: { node: PinnedNode; canEdit: 
     const value = wholeUpTo(output, MAX_OUTPUT_TOKENS_BOUND)
     if (value === undefined) {
       setWhere('max_output_tokens')
-      setProblem('Max output tokens is a whole number from 1 to 1,000,000, or blank for the family default.')
+      setProblem('Max output tokens is a whole number from 1 to 1,000,000, or blank to use what the server reports.')
       return
     }
     if (value !== stored) send('max_output_tokens', { max_output_tokens: value })
@@ -94,7 +94,7 @@ export function DefaultsSection({ node, canEdit }: { node: PinnedNode; canEdit: 
       />
       <SettingRow
         label="Max output tokens"
-        hint="The longest reply, in tokens, a request may ask for; a request asking for more is held to this. Blank uses the model family’s default, e.g. 128,000 for current Claude models and GPT-5."
+        hint="The longest reply, in tokens, a request may ask for; a request asking for more is held to this. Blank leaves each model to what its server reports, else the provider’s own maximum."
         saved={saved && where === 'max_output_tokens'}
         error={errorAt('max_output_tokens')}
         control={
@@ -103,7 +103,7 @@ export function DefaultsSection({ node, canEdit }: { node: PinnedNode; canEdit: 
               type="number"
               min={1}
               aria-label="Max output tokens"
-              placeholder="family default"
+              placeholder="not set"
               value={output}
               style={{ width: 120 }}
               onChange={(e) => setOutput(e.target.value)}
@@ -112,7 +112,7 @@ export function DefaultsSection({ node, canEdit }: { node: PinnedNode; canEdit: 
             />
           ) : (
             <span className="small muted">
-              {node.max_output_tokens == null ? 'family default' : node.max_output_tokens.toLocaleString('en')}
+              {node.max_output_tokens == null ? 'Not set' : node.max_output_tokens.toLocaleString('en')}
             </span>
           )
         }

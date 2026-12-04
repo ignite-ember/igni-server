@@ -280,7 +280,7 @@ describe("A connection's defaults", () => {
     expect(screen.queryByRole('radio', { name: /Chosen organisations/ })).not.toBeInTheDocument()
     expect(screen.getByText(/These are the defaults for each of its models\. Once it is added, open its page/)).toBeInTheDocument()
     const maxOutput = screen.getByRole('spinbutton', { name: 'Max output tokens' })
-    expect(maxOutput).toHaveAccessibleDescription(/128,000 for current Claude models/)
+    expect(maxOutput).toHaveAccessibleDescription(/Blank leaves each model to what its server reports/)
     await user.type(maxOutput, '32000')
     await user.click(screen.getByRole('checkbox', { name: 'Accepts images' }))
     await user.click(submit())

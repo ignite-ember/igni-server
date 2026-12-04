@@ -21,12 +21,16 @@ import { connectionName, connectionPath, CONNECTIONS_BACK, SERVER_BACK } from '.
 import {
   acceptsImages,
   concurrencyWords,
+  contextLengthWords,
   foundModels,
   inheritedConcurrencyWords,
-  inheritedMaxOutputWords,
+  inheritedMaxOutputOf,
+  MAX_OUTPUT_REQUIRED,
+  maxOutputOf,
   maxOutputPlaceholder,
   maxOutputWords,
   modelUpdate,
+  needsMaxOutput,
   nodeKey,
   ownSettingsOf,
 } from '../components/inference/modelSettings'
@@ -227,8 +231,11 @@ function ModelForm({ node, model, canEdit }: { node: PinnedNode; model: string; 
 
   const images = acceptsImages(node, own)
   const defaultImages = node.multimodal ? 'Yes' : 'No'
+  const maxOutput = maxOutputOf(node, own, model)
+  const context = contextLengthWords(node, model)
   return (
     <DetailSection title="Settings" description={canEdit ? 'Each saves as you change it.' : undefined}>
+      {needsMaxOutput(node, maxOutput) && <Callout tone="attention">{MAX_OUTPUT_REQUIRED}</Callout>}
       <SettingRow
         label="Enabled"
         saved={saved && where === 'enabled'}
@@ -282,18 +289,25 @@ function ModelForm({ node, model, canEdit }: { node: PinnedNode; model: string; 
         error={rowError('maxOutputTokens')}
         hint={hint(
           own.maxOutputTokens
-            ? `Set for this model; empty uses ${inheritedMaxOutputWords(node)}.`
-            : `Uses ${inheritedMaxOutputWords(node)}.`,
+            ? `${maxOutputWords(maxOutput)}. Empty: ${maxOutputWords(inheritedMaxOutputOf(node, model))}.`
+            : `${maxOutputWords(maxOutput)}.`,
           resetButton('maxOutputTokens', 'Max output tokens', own.maxOutputTokens !== ''),
         )}
         control={numberControl(
           'maxOutputTokens',
           'Max output tokens',
-          maxOutputPlaceholder(node),
+          maxOutputPlaceholder(node, model),
           MAX_OUTPUT_TOKENS_BOUND,
-          maxOutputWords(node, own),
+          maxOutputWords(maxOutput),
         )}
       />
+      {context && (
+        <SettingRow
+          label="Context length"
+          hint="The prompt and reply together, as the server's model listing reported it."
+          control={<span className="small muted">{context}</span>}
+        />
+      )}
       <SettingRow
         label="Requests at a time"
         saved={saved && where === 'maxConcurrent'}

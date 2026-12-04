@@ -4,7 +4,7 @@
  * defaults. A model is on when it is served and not switched off.
  */
 
-import type { PinnedNode, PinnedNodeUpdate } from '../../types'
+import type { BackendKind, DetectedLimits, PinnedNode, PinnedNodeUpdate } from '../../types'
 import { INHERITED, type ModelSettingsDraft, modelSettingsDraftOf, modelSettingsFor, withModelSetting } from './nodeDraft'
 
 /** The connection's query key; a super admin's view of another organisation's carries that organisation. */
@@ -53,25 +53,93 @@ export function acceptsImages(node: PinnedNode, own: ModelSettingsDraft): boolea
   return own.multimodal ?? node.multimodal
 }
 
-/** The model's longest reply as a card says it, "(default)" when it is the connection's. */
-export function maxOutputWords(node: PinnedNode, own: ModelSettingsDraft): string {
-  if (own.maxOutputTokens) return figure(own.maxOutputTokens)
-  return node.max_output_tokens == null ? 'family default' : `${figure(node.max_output_tokens)} (default)`
+/** Who decided a model's longest reply: set on the model, the connection's default, or what its server reported. */
+export type MaxOutputSource = 'set' | 'connection' | 'detected'
+
+/** A model's longest reply on a connection and where it came from; both null when nothing sets or reports one. */
+export interface MaxOutput {
+  tokens: number | null
+  source: MaxOutputSource | null
+}
+
+/** The kinds on Anthropic's Messages API, which requires a max output on every request. */
+const MESSAGES_API_KINDS: ReadonlySet<BackendKind> = new Set<BackendKind>(['anthropic', 'bedrock', 'vertex_anthropic', 'azure_anthropic'])
+
+/** What igni sends on the Messages API when nothing sets or reports a max output (igni-core's fallback). */
+export const MESSAGES_API_FALLBACK_TOKENS = 8192
+
+/** The note a Messages API model with no max output from any source shows. */
+export const MAX_OUTPUT_REQUIRED = `Set a max output: this API requires one (igni uses ${figure(MESSAGES_API_FALLBACK_TOKENS)} until you do)`
+
+const SOURCE_WORDS: Record<MaxOutputSource, string> = {
+  set: 'set here',
+  connection: "the connection's default",
+  detected: 'reported by the server',
+}
+
+const CHIP_WORDS: Record<MaxOutputSource, string> = {
+  set: 'set here',
+  connection: 'connection default',
+  detected: 'detected',
+}
+
+/** What the connection's server listing reported of *model*, by the name the server knows it by. */
+export function detectedOf(node: PinnedNode, model: string): DetectedLimits | undefined {
+  const listed = node.model_ids?.[model] ?? model
+  return (node.detected_limits ?? []).find((found) => found.model === listed)
+}
+
+/** The model's longest reply: its own, else the connection's default, else what its server reported, else none. */
+export function maxOutputOf(node: PinnedNode, own: ModelSettingsDraft, model: string): MaxOutput {
+  if (own.maxOutputTokens) return { tokens: Number(own.maxOutputTokens), source: 'set' }
+  if (node.max_output_tokens != null) return { tokens: node.max_output_tokens, source: 'connection' }
+  const detected = detectedOf(node, model)?.max_output_tokens
+  return detected != null ? { tokens: detected, source: 'detected' } : { tokens: null, source: null }
+}
+
+/** What the model's max output is with nothing set on it: what an empty field takes. */
+export function inheritedMaxOutputOf(node: PinnedNode, model: string): MaxOutput {
+  return maxOutputOf(node, INHERITED, model)
+}
+
+/** A max output and its source, as the model's page says it. */
+export function maxOutputWords(limit: MaxOutput): string {
+  if (limit.source === null || limit.tokens === null) return "Not reported — the provider's own maximum applies"
+  return `${figure(limit.tokens)} — ${SOURCE_WORDS[limit.source]}`
+}
+
+/** A max output and its source, as a model's card chip says it: "max output 128k · detected". */
+export function maxOutputChip(limit: MaxOutput): string {
+  if (limit.source === null || limit.tokens === null) return "max output · provider's maximum"
+  return `max output ${compact(limit.tokens)} · ${CHIP_WORDS[limit.source]}`
+}
+
+/** Whether the model must be given a max output: on the Messages API, with none from any source. */
+export function needsMaxOutput(node: PinnedNode, limit: MaxOutput): boolean {
+  return MESSAGES_API_KINDS.has(node.kind) && limit.source === null
+}
+
+/** What an empty max output field shows. */
+export function maxOutputPlaceholder(node: PinnedNode, model: string): string {
+  const inherited = inheritedMaxOutputOf(node, model)
+  return inherited.tokens === null ? "provider's maximum" : String(inherited.tokens)
+}
+
+/** The context length the server reported for *model*, as the page says it; null when it reported none. */
+export function contextLengthWords(node: PinnedNode, model: string): string | null {
+  const context = detectedOf(node, model)?.context_length
+  return context == null ? null : `${figure(context)} — reported by the server`
+}
+
+/** A token count in thousands, "128k" or "32.8k"; below a thousand as it is. */
+function compact(tokens: number): string {
+  if (tokens < 1000) return String(tokens)
+  return `${Number((tokens / 1000).toFixed(1))}k`
 }
 
 /** The model's requests at a time as a card says it, "(default)" when it is the connection's. */
 export function concurrencyWords(node: PinnedNode, own: ModelSettingsDraft): string {
   return own.maxConcurrent ? figure(own.maxConcurrent) : `${figure(node.max_concurrent)} (default)`
-}
-
-/** What an empty max output field takes, as its hint says it. */
-export function inheritedMaxOutputWords(node: PinnedNode): string {
-  return node.max_output_tokens == null ? 'the family default (the connection sets none)' : `the connection's ${figure(node.max_output_tokens)}`
-}
-
-/** What an empty max output field shows. */
-export function maxOutputPlaceholder(node: PinnedNode): string {
-  return node.max_output_tokens == null ? 'family default' : String(node.max_output_tokens)
 }
 
 /** What an empty requests-at-a-time field takes, as its hint says it. */

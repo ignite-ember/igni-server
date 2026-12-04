@@ -113,6 +113,24 @@ describe('The Models tab', () => {
     expect(off.map((c) => c.getAttribute('aria-label'))).toEqual(['legal-review', 'found-later'])
   })
 
+  test("each card's max output says where it came from", async () => {
+    serveStored({
+      max_output_tokens: null,
+      detected_limits: [{ model: 'org/model:v2', max_output_tokens: 131072, context_length: 200000 }],
+    })
+    renderPage()
+
+    expect(chipsOf(await screen.findByRole('listitem', { name: 'igni-1.0-27b' }))).toContain('max output 32k · set here')
+    expect(chipsOf(screen.getByRole('listitem', { name: 'org/model:v2' }))).toContain('max output 131.1k · detected')
+  })
+
+  test("a card with nothing set or reported says the provider's maximum applies", async () => {
+    serveStored({ max_output_tokens: null, detected_limits: [{ model: 'org/model:v2', max_output_tokens: null, context_length: 8192 }] })
+    renderPage()
+
+    expect(chipsOf(await screen.findByRole('listitem', { name: 'org/model:v2' }))).toContain("max output · provider's maximum")
+  })
+
   test('each card says its values, "(default)" where it takes the connection\'s', async () => {
     serveStored()
     renderPage()
@@ -120,13 +138,13 @@ describe('The Models tab', () => {
     expect(chipsOf(await screen.findByRole('listitem', { name: 'igni-1.0-27b' }))).toEqual([
       'Enabled',
       'No images',
-      'Max output tokens: 32,000',
+      'max output 32k · set here',
       'Requests at a time: 4',
     ])
     expect(chipsOf(screen.getByRole('listitem', { name: 'org/model:v2' }))).toEqual([
       'Enabled',
       'Accepts images',
-      'Max output tokens: 64,000 (default)',
+      'max output 64k · connection default',
       'Requests at a time: 64 (default)',
     ])
   })
