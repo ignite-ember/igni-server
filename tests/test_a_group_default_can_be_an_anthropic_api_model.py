@@ -134,7 +134,7 @@ async def test_an_agent_may_name_the_anthropic_only_model_too(client, admin):
         json={
             'kind': 'agents',
             'entry_name': 'reviewer',
-            'content': '# Reviewer\n',
+            'content': '---\nname: reviewer\ndescription: An agent\n---\n# Reviewer\n',
             'content_type': 'markdown',
             'model': ANTHROPIC_MODEL,
         },

@@ -82,7 +82,7 @@ class GroupEntriesService:
             if 'agents' in body.model_fields_set and not existing.is_main:
                 raise SpecialistsOnlyOnMain()
             if body.content is not None:
-                self._rules.refuse_unreadable(str(existing.kind), body.content)
+                self._rules.refuse_unreadable(str(existing.kind), body.content, is_main=existing.is_main)
         if body.model:
             await self._served.refuse_unserved(body.model, org_id=org_id)
 

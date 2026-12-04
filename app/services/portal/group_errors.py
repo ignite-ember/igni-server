@@ -107,7 +107,7 @@ class SpecialistsOnlyOnMain(EntryRefused):
 
 
 class AgentPromptUnreadable(EntryRefused):
-    """An agent file whose section markers igni-core would refuse, stopping every session in the group."""
+    """An agent file igni-core would refuse to load, by its front matter or its section markers."""
 
     def __init__(self, problem: str) -> None:
         super().__init__(f'igni cannot read this agent file: {problem}.')

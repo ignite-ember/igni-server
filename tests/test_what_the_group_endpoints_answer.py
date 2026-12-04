@@ -305,7 +305,13 @@ class TestDeleting:
 
 
 async def _post_entry(client, headers, group_id, **fields):
-    body = {'kind': 'agents', 'entry_name': 'reviewer', 'content': '# reviewer', 'content_type': 'markdown', **fields}
+    body = {
+        'kind': 'agents',
+        'entry_name': 'reviewer',
+        'content': '---\nname: reviewer\ndescription: An agent\n---\n# reviewer',
+        'content_type': 'markdown',
+        **fields,
+    }
     return await client.post(f'/portal/groups/{group_id}/entries', json=body, headers=headers)
 
 
@@ -482,7 +488,10 @@ class TestWhatAnAdminIsWarnedAbout:
         legal = await _group(client, headers, 'Legal')
 
         resp = await _post_entry(
-            client, headers, legal, content='---\nname: <entry-name>\ntools: WebSarch\n---\n\nBody.\n'
+            client,
+            headers,
+            legal,
+            content='---\nname: <entry-name>\ndescription: An agent\ntools: WebSarch\n---\n\nBody.\n',
         )
 
         assert resp.status_code == 201, resp.text
@@ -493,7 +502,9 @@ class TestWhatAnAdminIsWarnedAbout:
     async def test_an_edit_that_leaves_the_content_alone_warns_of_nothing(self, client, admin):
         headers, _ = admin
         legal = await _group(client, headers, 'Legal')
-        created = await _post_entry(client, headers, legal, content='---\nname: <entry-name>\n---\n\nBody.\n')
+        created = await _post_entry(
+            client, headers, legal, content='---\nname: <entry-name>\ndescription: An agent\n---\n\nBody.\n'
+        )
         assert created.json()['warnings'] != []
 
         resp = await client.patch(

@@ -369,7 +369,7 @@ class TestPerAgentModel:
             json={
                 'kind': 'agents',
                 'entry_name': name,
-                'content': f'# {name}',
+                'content': f'---\nname: {name}\ndescription: An agent\n---\n# {name}',
                 'content_type': 'markdown',
                 **extra,
             },
@@ -582,9 +582,7 @@ class TestAMessagesOnlyModelCanBePinned:
         from app.services.ai.chat.proxy import ChatProxy
         from app.services.ai.pool_manager import PoolManager
 
-        proxy = ChatProxy(
-            callers=None, pools=PoolManager(), queue=None, usage_db=None, streamer=None, completions=None
-        )  # type: ignore[arg-type]
+        proxy = ChatProxy(callers=None, pools=PoolManager(), queue=None, usage_db=None, streamer=None, completions=None)  # type: ignore[arg-type]
 
         assert await proxy._routable_pin('MiniMax-M3.1-Flash', org_id='org-1') is None  # noqa: SLF001
         assert await proxy._routable_pin('legal-reviewer', org_id='org-1') == 'legal-reviewer'  # noqa: SLF001

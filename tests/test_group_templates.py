@@ -35,7 +35,7 @@ async def _group_with(client, headers, name, entries):
             json={
                 'kind': 'agents',
                 'entry_name': entry_name,
-                'content': f'---\nname: {entry_name}\n---\nBody.',
+                'content': f'---\nname: {entry_name}\ndescription: An agent\n---\nBody.',
                 'content_type': 'markdown',
             },
             headers=headers,
@@ -232,7 +232,7 @@ class TestEntriesStayInTheirOrg:
             json={
                 'kind': 'agents',
                 'entry_name': 'mine',
-                'content': '---\nname: mine\n---\nBody.',
+                'content': '---\nname: mine\ndescription: An agent\n---\nBody.',
                 'content_type': 'markdown',
             },
             headers=headers,

@@ -272,7 +272,7 @@ class TestGroupEntrys:
             json={
                 'kind': 'agents',
                 'entry_name': 'code-reviewer',
-                'content': '# Code Reviewer\nA thorough code reviewer.',
+                'content': '---\nname: code-reviewer\ndescription: Reviews\n---\n# Code Reviewer\nA thorough reviewer.',
                 'content_type': 'markdown',
             },
             headers=auth_header(token),
@@ -294,7 +294,7 @@ class TestGroupEntrys:
             json={
                 'kind': 'agents',
                 'entry_name': 'swe-agent',
-                'content': '# SWE Agent',
+                'content': '---\nname: swe-agent\ndescription: An agent\n---\n# SWE Agent',
                 'content_type': 'markdown',
             },
             headers=auth_header(token),
@@ -304,7 +304,7 @@ class TestGroupEntrys:
             json={
                 'kind': 'agents',
                 'entry_name': 'swe-agent',
-                'content': '# Different Agent',
+                'content': '---\nname: swe-agent\ndescription: An agent\n---\n# Different Agent',
                 'content_type': 'markdown',
             },
             headers=auth_header(token),
@@ -356,7 +356,7 @@ class TestGroupEntrys:
             json={
                 'kind': 'agents',
                 'entry_name': 'temp-agent',
-                'content': '# Temp',
+                'content': '---\nname: temp-agent\ndescription: An agent\n---\n# Temp',
                 'content_type': 'markdown',
             },
             headers=auth_header(token),
@@ -600,7 +600,7 @@ class TestPluginSourceEntry:
             json={
                 'kind': 'agents',
                 'entry_name': 'plain-agent',
-                'content': '# agent',
+                'content': '---\nname: plain-agent\ndescription: An agent\n---\n# agent',
                 'content_type': 'markdown',
             },
             headers=auth_header(token),
@@ -745,7 +745,7 @@ class TestCLIPack:
             json={
                 'kind': 'agents',
                 'entry_name': 'reviewer',
-                'content': '# Reviewer Agent',
+                'content': '---\nname: reviewer\ndescription: An agent\n---\n# Reviewer Agent',
                 'content_type': 'markdown',
             },
             headers=auth_header(token),

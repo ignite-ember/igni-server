@@ -109,7 +109,7 @@ class TestWhatGoesIn:
             ('settings', 'alpha', 'json'),
             ('agents', 'reviewer', 'markdown'),
         ):
-            content = '{}' if content_type == 'json' else f'---\nname: {name}\n---\nBody.'
+            content = '{}' if content_type == 'json' else f'---\nname: {name}\ndescription: An agent\n---\nBody.'
             await _add(
                 client, headers, group_id, kind=kind, entry_name=name, content=content, content_type=content_type
             )

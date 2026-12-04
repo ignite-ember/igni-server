@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.api.base_v1.schema.portal.group_entries import CreateEntryRequest
 from app.db.sql.schemas.group import EntryCreate
+from app.services.portal.agent_front_matter import AgentFrontMatter
 from app.services.portal.entry_kinds import (
     ALLOWED_CONTENT_TYPE,
     KINDS_WITH_MODEL,
@@ -82,11 +83,11 @@ class EntryRules:
         if kind not in KINDS_WITH_MODEL:
             raise KindTakesNoModel(kind)
 
-    def refuse_unreadable(self, kind: str, content: str) -> None:
-        """Refuse an agent file whose section markers igni-core would refuse."""
+    def refuse_unreadable(self, kind: str, content: str, *, is_main: bool = False) -> None:
+        """Refuse an agent file igni-core would refuse: its front matter (not the main agent's) or its markers."""
         if kind != 'agents':
             return
-        problem = PromptMarkers.problem(content)
+        problem = (None if is_main else AgentFrontMatter.problem(content)) or PromptMarkers.problem(content)
         if problem is not None:
             raise AgentPromptUnreadable(problem)
 
