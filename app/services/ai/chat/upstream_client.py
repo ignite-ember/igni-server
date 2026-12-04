@@ -76,7 +76,7 @@ class UpstreamChatClient:
 
         if resp.status_code != 200:
             logger.error('Upstream AI error %s: %s', resp.status_code, resp.text[:500])
-            raise UpstreamError(resp.status_code, resp.text)
+            raise UpstreamError(resp.status_code, resp.text, resp.headers)
 
         try:
             return UpstreamCompletion.model_validate(resp.json())
@@ -104,7 +104,7 @@ class UpstreamChatClient:
                             if resp.status_code == 400:
                                 # The shape, never the prompt: it answers what a 400 is about.
                                 logger.error('Upstream 400 — request %s', describe_chat_request(wire))
-                            raise UpstreamError(resp.status_code, error_body)
+                            raise UpstreamError(resp.status_code, error_body, resp.headers)
 
                         async for line in lines_with_keepalive(resp):
                             upstream_line = UpstreamLine.from_sse(line)

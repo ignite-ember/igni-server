@@ -135,7 +135,7 @@ class MessagesProxy:
                     if self._retry.gives_up_on_completion(attempt=attempt, failure=failure):
                         raise UpstreamRefusal(failure) from failure
                     try:
-                        await ctx.fail_over(failed_backend_id=ctx.lease.backend_id)
+                        await ctx.fail_over(failed_backend_id=ctx.lease.backend_id, failure=failure)
                     except NoOtherNode as exc:
                         raise UpstreamRefusal(failure) from exc
                     await self._retry.pause(attempt)

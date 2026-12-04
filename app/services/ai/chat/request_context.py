@@ -8,10 +8,11 @@ from app.api.base_v1.schema.chat import CompletionUsage
 from app.db.sql.chat_usage import ChatUsageDB
 from app.services.ai.backend import BackendLease
 from app.services.ai.backend_pool import InferenceBackendPool
-from app.services.ai.chat.errors import NoOtherNode
+from app.services.ai.chat.errors import NodeRateLimited, NoOtherNode
 from app.services.ai.chat.schemas import BilledUsage, ChatCaller, UpstreamChatRequest
 from app.services.ai.fair_queue import FairQueue
 from app.services.ai.model_budgets import ModelBudgets
+from app.services.ai.upstream import UpstreamFailure
 
 logger = logging.getLogger(__name__)
 
@@ -76,12 +77,13 @@ class ChatRequestContext:
         self._lease = lease
         self._request = self._request.retarget(lease.model)
 
-    async def fail_over(self, *, failed_backend_id: str) -> None:
+    async def fail_over(self, *, failed_backend_id: str, failure: UpstreamFailure | None = None) -> None:
         """Hand the failed node's slot back, then take another node's.
 
         Released first, or a retry loop inflates the failed node's gauge.
         Any failure to take another node is `NoOtherNode`: the caller
-        reports the original failure, which says what went wrong.
+        reports the original failure, which says what went wrong. Handed
+        back the node that just answered 429, it is `NodeRateLimited`.
         """
         try:
             await self._pool.release(self._lease)
@@ -91,6 +93,8 @@ class ChatRequestContext:
         except Exception as exc:  # noqa: BLE001 — named boundary: nothing left to try
             raise NoOtherNode(str(exc)) from exc
         self.switch_to(lease)
+        if lease.backend_id == failed_backend_id and failure is not None and failure.answer_status == 429:
+            raise NodeRateLimited(f'{failed_backend_id} is the only node and is rate limited')
 
     async def log_usage(self, usage: CompletionUsage, *, duration: float, stream: bool) -> None:
         """Persist usage as the provider bills it. Never releases: reached only when there is usage to write."""
