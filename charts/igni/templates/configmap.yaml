@@ -72,6 +72,8 @@ data:
   {{- end }}
   DECISIONS_URL: {{ include "igni.decisionsUrl" . | quote }}
   DECISIONS_TIMEOUT_SECONDS: {{ .Values.decisions.timeoutSeconds | quote }}
+  DECISIONS_GUARD_URL: {{ .Values.decisions.guardUrl | default "" | quote }}
+  DECISIONS_EXTENSIONS_URL: {{ .Values.decisions.extensionsUrl | default "" | quote }}
 
   OIDC_ISSUER: {{ .Values.sso.issuer | quote }}
   OIDC_CLIENT_ID: {{ .Values.sso.clientId | quote }}

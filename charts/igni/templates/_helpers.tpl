@@ -153,6 +153,26 @@ established who owned it.
 {{- end -}}
 {{- end -}}
 
+{{/* Whether the decisions service's model cache is one ReadWriteOnce claim this chart makes. */}}
+{{- define "igni.decisionsCacheIsOneWriter" -}}
+{{- $cache := .Values.decisions.modelCache -}}
+{{- if and (eq $cache.type "pvc") (not $cache.existingClaim) (ne $cache.accessMode "ReadWriteMany") -}}true{{- end -}}
+{{- end -}}
+
+{{/* A decisions setup that could not run as asked. */}}
+{{- define "igni.validateDecisions" -}}
+{{- $d := .Values.decisions -}}
+{{- if and (include "igni.decisionsCacheIsOneWriter" .) (or (gt (int $d.replicaCount) 1) $d.autoscaling.enabled) -}}
+{{- fail "decisions: more than one replica needs a model cache every pod can mount, and a ReadWriteOnce claim attaches to one node. Set decisions.modelCache.type=emptyDir (a cache per pod; with modelCache.prefetch), or decisions.modelCache.accessMode=ReadWriteMany on a storage class that offers it, or an existingClaim that is ReadWriteMany." -}}
+{{- end -}}
+{{- if and (eq $d.modelCache.type "emptyDir") $d.airGapped -}}
+{{- fail "decisions: an air-gapped service loads the model from a volume you pre-seeded, and an emptyDir starts empty. Use decisions.modelCache.type=pvc with an existingClaim you filled." -}}
+{{- end -}}
+{{- if and $d.autoscaling.enabled (lt (int $d.autoscaling.maxReplicas) (int $d.autoscaling.minReplicas)) -}}
+{{- fail "decisions.autoscaling.maxReplicas must be at least minReplicas." -}}
+{{- end -}}
+{{- end -}}
+
 {{/*
 Everything the chart refuses to guess.
 
@@ -183,6 +203,9 @@ somebody has to read logs to explain.
 {{- end -}}
 {{- if and .Values.decisions.enabled .Values.secrets.create (not .Values.secrets.existingSecret) (not .Values.secrets.decisionsSecret) -}}
 {{- fail "secrets.decisionsSecret is required with decisions.enabled: the secret igni server sends the decisions service, which refuses to start without one. Any long random string, e.g. python -c 'import secrets; print(secrets.token_urlsafe(32))' — or put DECISIONS_SECRET in secrets.existingSecret." -}}
+{{- end -}}
+{{- if .Values.decisions.enabled -}}
+{{- include "igni.validateDecisions" . -}}
 {{- end -}}
 {{- if and .Values.ingress.enabled (not .Values.ingress.host) -}}
 {{- fail "ingress.host is required when ingress.enabled is true." -}}

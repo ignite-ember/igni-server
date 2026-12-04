@@ -323,16 +323,56 @@ decisions:
     # Defaults to .Chart.AppVersion; `latest` is refused.
     tag: ""
     pullPolicy: IfNotPresent
-  # One replica serves a deployment: it orders approvals ahead of
-  # extensions' calls, across every caller.
+  # Replicas of the service. One orders approvals ahead of extensions'
+  # calls across every caller and answers ~1-2 calls a second on 2 vCPU;
+  # more share the load (the API moves on from a busy one). More than one
+  # needs a model cache each pod can mount: `modelCache.type: emptyDir`, or
+  # a ReadWriteMany claim (`modelCache.accessMode`, or `existingClaim`).
+  # Ignored while `autoscaling.enabled`.
   replicaCount: 1
+  # Laya copies in each pod (IGNI_DECISIONS_WORKERS), each with its own
+  # queue, approvals first. Each costs ~1.7 GB per loaded checkpoint:
+  # raise `resources` with it.
+  workers: 1
+  # Load only the approval guard's checkpoint (typed-decisions), never
+  # english or multilingual: about half the memory, and extensions'
+  # host.decide is answered 503. For a pool that serves approvals only,
+  # with `extensionsUrl` naming another pool for extensions.
+  approvalsOnly: false
+  # Where the API sends each kind of call, when not this release's
+  # service (or `url`): the Bypass guard's checks, and extensions'
+  # decisions. Several replicas may be listed, comma separated.
+  guardUrl: ""
+  extensionsUrl: ""
   # Where the model (~1.6 GB) lives (HF_HOME). It downloads from Hugging
   # Face on first use; an air-gapped cluster pre-seeds this volume and
   # sets `airGapped`, and the service then never reaches the internet.
   modelCache:
+    # `pvc`: a PersistentVolumeClaim (`accessMode`, `size`,
+    # `storageClass`), or `existingClaim`. `emptyDir`: a cache per pod,
+    # fetched by each pod (set `prefetch` so it is ready before the pod
+    # is); not with `airGapped`.
+    type: pvc
     existingClaim: ""
+    # ReadWriteOnce holds the deployment to one replica; ReadWriteMany
+    # (a storage class that offers it) lets every replica share the cache.
+    accessMode: ReadWriteOnce
     size: 5Gi
     storageClass: ""
+    # An init container fetches the model before the service starts, so a
+    # pod is ready only with its model here (python -m igni_core.prefetch_models).
+    prefetch: false
+  # Keep at least this many replicas through a voluntary disruption.
+  podDisruptionBudget:
+    enabled: false
+    minAvailable: 1
+  # Scale replicas on CPU. Off by default; needs a model cache every pod
+  # can mount, as `replicaCount` above.
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 4
+    targetCPUUtilizationPercentage: 70
   airGapped: false
   resources:
     requests:
