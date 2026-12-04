@@ -695,21 +695,24 @@ One group, not a list: `org_group_members` holds one row per person
 The super admin's approval makes a service **available**: it is the
 server's trust in its key and its extension, and the super admin keeps
 the thumbprint check, held updates (§8), the priority order and revocation
-for the whole server. Each organisation then **approves** it for itself,
-and only an organisation that has approved it is one it acts in. A new
-organisation starts with none approved; the portal invites its admin to
-look.
+for the whole server. Every organisation is then **offered** it — the super
+admin does not choose organisations — and each **approves** (enables) it for
+itself or leaves it off; only an organisation that has approved it is one it
+acts in. A new organisation starts with none approved; each offered service
+is `new` there until its admins approve or revoke it, and the portal's home
+page tells them.
 
 | Call (an admin of the organisation, or a super admin for any) | Does |
 |---|---|
-| `GET /v1/portal/orgs/{org_id}/extensions` | `{org_id, awaiting, extensions: [{client_id, name, service_url, extension, service_grants, approved, decided_at}]}` — every service approved for the server; `awaiting` counts those not approved here |
+| `GET /v1/portal/orgs/{org_id}/extensions` | `{org_id, awaiting, new, extensions: [{client_id, name, service_url, extension, service_grants, approved, decided_at, new}]}` — every service approved for the server; `awaiting` counts those not approved here, `new` those never decided on |
 | `POST /v1/portal/orgs/{org_id}/extensions/{client_id}/approve` | the entry, `approved: true`. 404 for a service not approved for the server |
-| `POST /v1/portal/orgs/{org_id}/extensions/{client_id}/revoke` | the entry, `approved: false`; revoking what was never approved writes nothing |
+| `POST /v1/portal/orgs/{org_id}/extensions/{client_id}/revoke` | the entry, `approved: false`; revoking what was never approved writes nothing. Works for a service the server withdrew too |
 
 Each decision is audited in the organisation's own trail, with the
 service, its extension and the organisation. An admin of another
 organisation gets 403. `GET /v1/portal/clients` shows each service's
-`approved_organisations`.
+`approved_organisations`, and `GET /v1/portal/clients/{client_id}` names them
+in `enabled_in` (`[{org_id, slug, display_name}]`).
 
 **What an organisation's approval governs**, each checked on every request,
 so a revocation is felt at once:
@@ -735,29 +738,28 @@ server at that moment in every organisation that exists at that moment, so
 nothing an organisation uses stops. Pending and revoked services, and
 organisations created afterwards, start with nothing approved.
 
-### 8.5 Available to every organisation, or to chosen ones
+### 8.5 Where the decisions live
 
-A service the super admin approved is available to **every organisation**
-until the super admin chooses some. Chosen, it is available only to them:
-everywhere the table above says "without the organisation's approval", an
-organisation that is not chosen is treated as one that has not approved it,
-and its own list (`GET /v1/portal/orgs/{org_id}/extensions`) no longer shows
-it; approving it there is a 404.
+An organisation's decisions are its own data, so they live in its own
+database (`organisation_extension_approvals` in `alembic_tenant/`, one row per
+service it decided on). The registry — each service's identity, URL, keys and
+the server's approval — stays in the shared plane. The gate
+(`OrganisationExtensionGate`) asks both on every request: the shared plane for
+the server's approval, the organisation's database for its own, so a
+revocation is felt at once on every worker.
 
-| Call (a super admin, or the break-glass key) | Does |
-|---|---|
-| `PUT /v1/portal/clients/{client_id}/availability` `{available_to: "all" \| "chosen", org_ids}` | the client's detail. 400 for a platform client or an app, 404 for no such client, 422 naming an organisation that does not exist. `org_ids` is ignored for `all` and forgotten |
+A question across organisations — who serves a service
+(`GET /v1/organisations/served`), how many organisations approve it — reads
+every active organisation's database in one sweep, held for 30 seconds in the
+worker; a decision made on that worker clears it at once, and other workers
+see it within the 30 seconds. Tokens are never issued from the sweep.
 
-`GET /v1/portal/clients` and `GET /v1/portal/clients/{client_id}` carry
-`available_to` and `available_org_ids`; `approved_organisations` counts only
-organisations it is available to. The change is audited
-(`registered_client`, with `mode` and `organisations` as `{from, to}`).
-
-Narrowing keeps decisions. An organisation that is no longer chosen keeps
-its approval, which counts again the moment it is chosen again or the
-service is made available to every organisation. Revoking always works,
-chosen or not. Erasure, export and an organisation's deletion still reach a
-service the organisation approved at some time.
+**Upgrading.** Shared migration `0046_extensions_offered` copies each active
+organisation's approvals into its database (creating the table that tenant
+revision `t0043_ext_approvals` describes), then drops the shared table and the
+super admin's former choice of organisations (`registered_clients.available_to`
+and `extension_availability`): a service narrowed to chosen organisations is
+offered to every one again, still approved only where it was.
 
 ## 9. An extension's token for its service
 

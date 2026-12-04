@@ -170,14 +170,6 @@ class ProfilePrivilegedPathsAudit(BaseModel):
     privileged_paths: PathsChange
 
 
-class ExtensionAvailabilityAudit(BaseModel):
-    """Who an extension is available to, changed: `all` or `chosen`, and the chosen organisations' ids."""
-
-    client: str
-    mode: Change
-    organisations: Change
-
-
 class ConnectionAvailabilityAudit(BaseModel):
     """Who a shared model connection is available to, changed: `all` or `chosen`, and the chosen organisations' ids."""
 

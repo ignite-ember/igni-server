@@ -109,5 +109,6 @@ def test_existing_organisations_keep_only_the_services_approved_for_the_server(s
 
     command.downgrade(scratch_db, '0035')
     assert not _run("SELECT 1 FROM pg_tables WHERE tablename = 'organisation_extension_approvals'")
-    command.upgrade(scratch_db, 'head')
+    # 0046 moves the approvals into each organisation's own database, past what this reads.
+    command.upgrade(scratch_db, '0045')
     assert {row[0] for row in _approvals()} == {'acme', 'globex', 'initech'}

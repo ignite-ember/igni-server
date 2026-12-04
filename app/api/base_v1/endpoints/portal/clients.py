@@ -2,8 +2,10 @@
 
 Deployment-wide, so `require_deployment_admin`: a super admin, or the
 break-glass key when nobody can sign in. Approving makes the client
-available to the server; each organisation's admin then approves it for
-theirs (`app.api.base_v1.endpoints.portal.organisation_extensions`).
+available to the server, and a service is then offered to every
+organisation; each organisation's admin approves it for theirs or leaves
+it off (`app.api.base_v1.endpoints.portal.organisation_extensions`).
+Revoking withdraws it from every organisation at once.
 
 An approved service's new version that asks for more than the approved
 one is held (`app.services.identity.extensions`); the super admin
@@ -20,13 +22,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
-from app.api.base_v1.schema.audit_detail import (
-    Change,
-    ClientDecisionAudit,
-    ExtensionAvailabilityAudit,
-    HeldUpdateDecisionAudit,
-)
-from app.api.base_v1.schema.portal.availability import AvailabilityBody
+from app.api.base_v1.schema.audit_detail import ClientDecisionAudit, HeldUpdateDecisionAudit
 from app.api.base_v1.schema.portal.clients import ClientDetail, ClientSummary
 from app.api.base_v1.schema.portal.user import PortalAccount
 from app.middlewares.request_audit import RequestAudit
@@ -39,11 +35,9 @@ from app.services.identity.client_review import (
     NoHeldUpdate,
     ReviewedClient,
 )
-from app.services.identity.extension_availability import ExtensionAvailabilityChange
 from app.services.identity.extension_errors import ExtensionConflict
 from app.services.identity.held_updates import HeldUpdate
 from app.services.identity.registry import ExtensionIdTaken
-from app.services.portal.availability_errors import AvailabilityNotChoosable, UnknownOrganisations
 
 router = APIRouter()
 
@@ -131,36 +125,6 @@ async def remove(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_NO_SUCH_CLIENT) from exc
     RequestAudit.of(request).set_target(target_type='registered_client', target_id=client_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-
-@router.put('/clients/{client_id}/availability', response_model=ClientDetail)
-async def set_availability(
-    request: Request,
-    client_id: str,
-    body: AvailabilityBody,
-    _admin: PortalAccount | None = Depends(require_deployment_admin),
-    review: ClientReview = Depends(client_review),
-) -> ClientDetail:
-    """Every organisation, or chosen ones; an organisation's approval is kept while it is not among them."""
-    try:
-        decision = await ExtensionAvailabilityChange(review=review).put(client_id, body.available_to, body.org_ids)
-    except ClientNotFound as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_NO_SUCH_CLIENT) from exc
-    except AvailabilityNotChoosable as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    except UnknownOrganisations as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
-    reviewed = decision.dossier.reviewed
-    client = reviewed.client
-    RequestAudit.of(request).set_target(target_type='registered_client', target_id=client.client_id)
-    RequestAudit.of(request).add_detail(
-        ExtensionAvailabilityAudit(
-            client=client.name,
-            mode=Change(was=decision.was_available_to, now=client.available_to),
-            organisations=Change(was=', '.join(decision.was_org_ids), now=', '.join(reviewed.available_org_ids)),
-        )
-    )
-    return ClientDetail.of_dossier(decision.dossier)
 
 
 @router.post('/clients/{client_id}/held-update/approve', response_model=ClientSummary)

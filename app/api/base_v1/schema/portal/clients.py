@@ -10,7 +10,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from app.db.sql.models.service_extension import ServiceExtension
-from app.db.sql.schemas.available_to import AvailableTo
+from app.db.sql.schemas.enabled_organisation import EnabledOrganisation
 from app.services.identity.client_review import ClientDossier, ReviewedClient
 from app.services.identity.extension_manifest import Manifest, PluginSummary
 from app.services.identity.extension_review import ExtensionReview
@@ -80,10 +80,6 @@ class ClientSummary(BaseModel):
     held_version: str | None = None
     approved_organisations: int = 0
     """How many organisations approve it for themselves."""
-    available_to: AvailableTo = AvailableTo.ALL
-    """Every organisation, or only `available_org_ids`."""
-    available_org_ids: list[str] = Field(default_factory=list)
-    """The organisations it is available to while `available_to` is `chosen`."""
 
     @classmethod
     def of(cls, reviewed: ReviewedClient) -> ClientSummary:
@@ -101,8 +97,6 @@ class ClientSummary(BaseModel):
             extension=ExtensionSummary.of(reviewed.extension) if reviewed.extension is not None else None,
             held_version=reviewed.held.version if reviewed.held is not None else None,
             approved_organisations=reviewed.approved_organisations,
-            available_to=AvailableTo(client.available_to),
-            available_org_ids=list(reviewed.available_org_ids),
         )
 
 
@@ -110,6 +104,8 @@ class ClientDetail(ClientSummary):
     extension_detail: ExtensionDetail | None = None
     #: The held version and what it adds, if one is waiting.
     held_update: HeldUpdate | None = None
+    enabled_in: list[EnabledOrganisation] = Field(default_factory=list)
+    """The organisations that approve it for themselves; every organisation is offered it."""
 
     @classmethod
     def of_dossier(cls, dossier: ClientDossier) -> ClientDetail:
@@ -118,4 +114,5 @@ class ClientDetail(ClientSummary):
             **ClientSummary.of(dossier.reviewed).model_dump(),
             extension_detail=ExtensionDetail.of_reviewed(extension, dossier.review) if extension is not None else None,
             held_update=dossier.held_update,
+            enabled_in=list(dossier.enabled_in),
         )

@@ -87,6 +87,22 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   `tools/rotate_secret_key.py` re-encrypts them with the rest. The organisations' databases gain a table
   (tenant migration `t0041`) and its `person` scope (`t0042`).
 
+### Changed
+
+- **Every organisation is offered every extension, and keeps its decision in its own database.** The super admin
+  no longer chooses organisations: an extension approved for the server is offered to every organisation, *new*
+  until its admins approve or revoke it, and acts in one only once it is approved there; withdrawing it from the
+  server still stops it everywhere at once, and erasure still reaches a service an organisation once approved.
+  `PUT /v1/portal/clients/{client_id}/availability` is gone, and so are `available_to` and `available_org_ids` on
+  the clients; `GET /v1/portal/clients/{client_id}` names the organisations that approved it in `enabled_in`, and
+  an organisation's extension list carries `new` per entry and in total. Each organisation's approvals move from the
+  shared plane into its own database: shared migration `0046_extensions_offered` copies them there and drops
+  `organisation_extension_approvals`, `extension_availability` and `registered_clients.available_to`; tenant
+  migration `t0043_ext_approvals` describes the table. Which organisations a service serves is read from every
+  organisation's database in one sweep held for 30 seconds per worker. The portal's Allowed extensions page names
+  the organisation picked in the switcher and filters Enabled / Not enabled; an extension's page on Server ›
+  Extensions lists where it is enabled instead of *Available to*.
+
 ### Fixed
 
 - **An agent file igni would not load is refused when saved.** Missing or unparseable front matter, a missing name or description, and an `mcp_servers` that is neither a list nor `none` now get a 422 with the reason, alongside the section-marker rules. The main agent is held to the marker rules only, as igni-core reads it.

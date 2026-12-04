@@ -1,4 +1,4 @@
-"""An organisation's view of the extensions the server made available, and its own decision on each."""
+"""An organisation's view of the extensions the server offers every organisation, and its own decision on each."""
 
 from __future__ import annotations
 
@@ -24,10 +24,14 @@ class OrganisationExtension(BaseModel):
     """Whether this organisation lets it act here."""
     decided_at: datetime | None = None
     """When this organisation last approved or revoked it; null when it never decided."""
+    new: bool = False
+    """Offered here and never decided on: neither approved nor revoked yet."""
 
 
 class OrganisationExtensionList(BaseModel):
     org_id: str
     extensions: list[OrganisationExtension] = Field(default_factory=list)
     awaiting: int = 0
-    """How many are available but not approved here."""
+    """How many are offered but not approved here."""
+    new: int = 0
+    """How many are offered and this organisation never decided on: what its admins are told about."""

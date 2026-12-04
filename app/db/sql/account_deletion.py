@@ -11,6 +11,7 @@ from app.db.sql.models.org_membership import OrgMembership
 from app.db.sql.models.organization import Organization
 from app.db.sql.models.user import User
 from app.db.sql.organisation_deletion_notices import OrganisationDeletionNoticeDB
+from app.db.sql.organisation_extension_approvals import OrganisationExtensionApprovalDB
 from app.db.sql.super_admin_roster import SuperAdminRoster
 from app.utils.singleton import SingletonMeta
 
@@ -42,14 +43,15 @@ class AccountDeletionDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
         rolls the whole transaction back, and the row that proves the
         request has not completed is the last thing to go.
         """
+        ever_approved = await OrganisationExtensionApprovalDB().ever_approved_by(delete_org_ids)
         async with self.session_scope() as session:
             roster = SuperAdminRoster(session)
             await roster.hold()
             leaving = (await session.execute(select(User).where(User.user_id == user_id))).scalars().first()
             await roster.refuse_losing_last(leaving)
             if delete_org_ids:
-                # Owed before the approvals go, in this transaction: see `OrganizationDB.delete`.
-                await OrganisationDeletionNoticeDB.owe(session, delete_org_ids, now=datetime.now(timezone.utc))
+                # Owed in this transaction, from each organisation's own database: see `OrganizationDB.delete`.
+                await OrganisationDeletionNoticeDB.owe(session, ever_approved, now=datetime.now(timezone.utc))
                 # Memberships first: `organizations` has no cascade to
                 # them, which is why `OrganizationDB.delete` deletes
                 # both in that order too.

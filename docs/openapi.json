@@ -1312,26 +1312,6 @@
         "title": "Authorize",
         "type": "object"
       },
-      "AvailabilityBody": {
-        "description": "Every organisation, or the chosen ones; `org_ids` is ignored for `all`.",
-        "properties": {
-          "available_to": {
-            "$ref": "#/components/schemas/AvailableTo"
-          },
-          "org_ids": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Org Ids",
-            "type": "array"
-          }
-        },
-        "required": [
-          "available_to"
-        ],
-        "title": "AvailabilityBody",
-        "type": "object"
-      },
       "AvailableModels": {
         "description": "Model ids this deployment serves, deduplicated and sorted.\n\nIncludes LoRA adapters, since a node answers to each of them by name\nand any of them is a legitimate choice for a group.",
         "properties": {
@@ -2013,17 +1993,6 @@
             "title": "Approved Organisations",
             "type": "integer"
           },
-          "available_org_ids": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Available Org Ids",
-            "type": "array"
-          },
-          "available_to": {
-            "$ref": "#/components/schemas/AvailableTo",
-            "default": "all"
-          },
           "base_url": {
             "title": "Base Url",
             "type": "string"
@@ -2048,6 +2017,13 @@
               }
             ],
             "title": "Decided At"
+          },
+          "enabled_in": {
+            "items": {
+              "$ref": "#/components/schemas/EnabledOrganisation"
+            },
+            "title": "Enabled In",
+            "type": "array"
           },
           "extension": {
             "anyOf": [
@@ -2182,17 +2158,6 @@
             "default": 0,
             "title": "Approved Organisations",
             "type": "integer"
-          },
-          "available_org_ids": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Available Org Ids",
-            "type": "array"
-          },
-          "available_to": {
-            "$ref": "#/components/schemas/AvailableTo",
-            "default": "all"
           },
           "base_url": {
             "title": "Base Url",
@@ -4046,6 +4011,30 @@
           }
         },
         "title": "Email",
+        "type": "object"
+      },
+      "EnabledOrganisation": {
+        "description": "One organisation whose admins approved the extension for it.",
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "slug",
+          "display_name"
+        ],
+        "title": "EnabledOrganisation",
         "type": "object"
       },
       "ErasureDoneBody": {
@@ -9815,6 +9804,11 @@
             "title": "Name",
             "type": "string"
           },
+          "new": {
+            "default": false,
+            "title": "New",
+            "type": "boolean"
+          },
           "service_grants": {
             "items": {
               "type": "string"
@@ -9849,6 +9843,11 @@
             },
             "title": "Extensions",
             "type": "array"
+          },
+          "new": {
+            "default": 0,
+            "title": "New",
+            "type": "integer"
           },
           "org_id": {
             "title": "Org Id",
@@ -22810,82 +22809,6 @@
           }
         ],
         "summary": "Approve",
-        "tags": [
-          "Portal - Registered clients"
-        ]
-      }
-    },
-    "/v1/portal/clients/{client_id}/availability": {
-      "put": {
-        "description": "Every organisation, or chosen ones; an organisation's approval is kept while it is not among them.",
-        "operationId": "set_availability_v1_portal_clients__client_id__availability_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "client_id",
-            "required": true,
-            "schema": {
-              "title": "Client Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Break-glass key; not needed when signed in as a super admin",
-            "in": "header",
-            "name": "x-super-admin-key",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Break-glass key; not needed when signed in as a super admin",
-              "title": "X-Super-Admin-Key"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AvailabilityBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ClientDetail"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Set Availability",
         "tags": [
           "Portal - Registered clients"
         ]

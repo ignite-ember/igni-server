@@ -170,9 +170,9 @@ ACTIVITIES: tuple[Activity, ...] = (
             'Attribute token and request counts to a person so an operator can '
             'see what the deployment is spending and on whose behalf. This is '
             'the data behind the dashboard and the per-member figures on the '
-            'team page. Beside it, counts that name nobody: the paid modules\' '
+            "team page. Beside it, counts that name nobody: the paid modules' "
             'reported number of people against their licence band, and the time '
-            'each organisation\'s cloud VMs spent awake per day.'
+            "each organisation's cloud VMs spent awake per day."
         ),
         subjects='Developers whose requests the deployment served.',
         tables=('chat_usage', 'licence_seat_reports', 'org_awake_days', 'awake_report_intervals'),
@@ -370,12 +370,6 @@ NO_PERSONAL_DATA: tuple[tuple[str, str], ...] = (
         'it is available to chosen organisations only: a connection and an '
         'organisation per row. Infrastructure and organisations, not people. '
         'Removed with either.',
-    ),
-    (
-        'extension_availability',
-        'The organisations a super admin made an extension available to, while it '
-        'is available to chosen organisations only: a service and an organisation '
-        'per row. Software and organisations, not people. Removed with either.',
     ),
     (
         'service_extensions',
