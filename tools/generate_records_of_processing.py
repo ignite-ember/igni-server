@@ -231,8 +231,8 @@ ACTIVITIES: tuple[Activity, ...] = (
         ),
         subjects=(
             'Members of an organisation who own or registered an app, defined '
-            'a VM profile or decided a request for one, set a secret for the agents of a group, app or VM '
-            'profile, asked for or were the target of a command, were '
+            'a VM profile or decided a request for one, set a secret for the agents of a group, app, VM '
+            'profile or member or kept secrets for their own cloud VM, asked for or were the target of a command, were '
             'sent an event, or approved an MCP server; the super admin who set '
             "the platform's caps or an organisation's quota; and an app's own "
             'users, named only by the id the app gives each of their spaces.'
@@ -293,7 +293,8 @@ ACTIVITIES: tuple[Activity, ...] = (
             'A revocation telling the gateway and services to stop accepting '
             "a person's tokens is kept 31 days, past the longest a token lives. "
             'A mark naming a changed producer is '
-            "deleted at the gateway's next poll."
+            "deleted at the gateway's next poll. A person's own secrets are "
+            'deleted when they leave the organisation or delete their account.'
         ),
     ),
     Activity(

@@ -21,6 +21,7 @@ from app.db.sql.schemas.subject_access import (
     ModelUsageRow,
     OrganisationMembershipRow,
     OrganisationOwnedRow,
+    OwnSecretRow,
 )
 from app.db.sql.schemas.subject_access_created import ThingsTheyCreated
 from app.services.identity.service_subjects import ServiceSections
@@ -117,6 +118,7 @@ class Section(StrEnum):
     GROUP_MEMBERSHIPS = 'group_memberships'
     MODEL_USAGE = 'model_usage'
     OWN_ACTIVITY = 'own_activity'
+    OWN_SECRETS = 'own_secrets'
     AUTHENTICATION_ATTEMPTS = 'authentication_attempts'
 
 
@@ -150,6 +152,8 @@ class SubjectAccessSections(BaseModel):
     own_activity: list[AuditEventRow] | None = Field(default=None, exclude_if=_absent)
     #: Grouped by kind of thing, as `SubjectAccessDB.things_they_created` returns it.
     things_they_created: ThingsTheyCreated | None = Field(default=None, exclude_if=_absent)
+    #: The secrets given to their own cloud VM, by name.
+    own_secrets: list[OwnSecretRow] | None = Field(default=None, exclude_if=_absent)
     #: Each registered service's own sections, under the service's name.
     services: ServiceSections | None = Field(default=None, exclude_if=_absent)
     authentication_attempts: list[AuditEventRow] | None = Field(default=None, exclude_if=_absent)

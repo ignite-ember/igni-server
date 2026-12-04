@@ -8,7 +8,7 @@ from app.db.sql.models.named_secret import SecretScopeKind
 
 
 class SecretScope(BaseModel):
-    """A group, app, VM profile or space, by its id."""
+    """A group, app, VM profile, space or person, by its id."""
 
     model_config = ConfigDict(frozen=True)
 

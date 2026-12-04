@@ -83,6 +83,13 @@ class GroupMembershipRow(SubjectRow):
     added_at: datetime
 
 
+class OwnSecretRow(SubjectRow):
+    """`named_secrets`: one secret given to their own cloud VM, by name; never its value."""
+
+    name: str
+    updated_at: datetime
+
+
 class ModelUsageRow(SubjectRow):
     """`chat_usage`: one call they made to a model."""
 

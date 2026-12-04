@@ -77,6 +77,7 @@ class SubjectAccessService:
         report.section(Section.MODEL_USAGE, rows=await db.model_usage(org_id, user_id=user_id), cap=ACTIVITY_LIMIT)
         report.section(Section.OWN_ACTIVITY, rows=await db.own_activity(org_id, user_id=user_id), cap=ACTIVITY_LIMIT)
         report.things_they_created(await db.things_they_created(org_id=org_id, user_id=user_id))
+        report.section(Section.OWN_SECRETS, rows=await db.own_secrets(org_id, user_id=user_id))
         # The registered services' own records about this person in
         # this organisation, each under the service's name.
         report.services_answered(await self._services.export(user_id, org_id=org_id))

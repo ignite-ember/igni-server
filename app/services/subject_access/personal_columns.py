@@ -163,10 +163,21 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
             "Which super admin set an organisation's quota of awake VM time. The "
             'same change is in your own audit activity above.'
         ),
-        # Who last set a secret's value for a group, app or VM profile.
+        # A secret given to agents. A person's own (scope `person`) is found
+        # by their user id in `scope_id` and returned by name and date; a
+        # group's, app's, profile's or space's names no person.
+        'named_secrets.scope_id': INCLUDED,
+        'named_secrets.name': INCLUDED,
+        'named_secrets.updated_at': INCLUDED,
+        'named_secrets.value': ColumnClassification.withheld(
+            "The value of a secret given to your own cloud VM's agents. A "
+            'credential, excluded deliberately: it is never shown again to anyone '
+            'once saved, and its name is in the export.'
+        ),
+        # Who last set a secret's value for a group, app, VM profile or person.
         'named_secrets.updated_by': ColumnClassification.withheld(
-            "Which admin last set a secret given to a group's, an app's or a VM "
-            "profile's agents. The same change is in your own audit activity above."
+            "Which admin last set a secret given to a group's, an app's, a VM "
+            "profile's or a member's agents. The same change is in your own audit activity above."
         ),
         'platform_space_caps.updated_by_user_id': ColumnClassification.withheld(
             "Which super admin set the platform's caps on apps' spaces. The same "

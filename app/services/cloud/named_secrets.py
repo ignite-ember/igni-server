@@ -1,11 +1,12 @@
-"""Named secrets: name → value pairs given to the agents of a group, an app, a VM profile or a space.
+"""Named secrets: name → value pairs given to the agents of a group, an app, a VM profile, a space or a person.
 
-An org admin sets a group's, an app's and a VM profile's on the portal; an
-app sets its own spaces'. Values are encrypted at rest and never shown
-back: every answer but one carries names only. The one is `for_vm`, which
-igni in a cloud VM calls at session start for the merged set it puts in
-its agents' shell environment — a later scope's value replacing an
-earlier one's of the same name: VM profile, group, app, space.
+An org admin sets a group's, an app's, a VM profile's and a member's on
+the portal; a person sets their own there too, and an app its own
+spaces'. Values are encrypted at rest and never shown back: every answer
+but one carries names only. The one is `for_vm`, which igni in a cloud
+VM calls at session start for the merged set it puts in its agents'
+shell environment — a later scope's value replacing an earlier one's of
+the same name: VM profile, group, then app and space, or the person.
 
 Refusals are the typed errors of `secret_errors`; `SecretRefusals` turns
 them into HTTP answers.
@@ -16,10 +17,18 @@ from __future__ import annotations
 from app.api.base_v1.schema.named_secrets import NamedSecretList, NamedSecretRecord, VmSecret, VmSecretSet
 from app.db.sql.apps import AppsDB
 from app.db.sql.models.app_space import SPACE
-from app.db.sql.models.named_secret import APP_SCOPE, GROUP_SCOPE, NamedSecret, PROFILE_SCOPE, SPACE_SCOPE
+from app.db.sql.models.named_secret import (
+    APP_SCOPE,
+    GROUP_SCOPE,
+    NamedSecret,
+    PERSON_SCOPE,
+    PROFILE_SCOPE,
+    SPACE_SCOPE,
+)
 from app.db.sql.named_secrets import NamedSecretsDB
 from app.db.sql.schemas.group import GroupNotFound
 from app.db.sql.schemas.secret_scope import SecretScope
+from app.db.sql.team import TeamDB
 from app.db.sql.user import UserDB
 from app.db.sql.vm_profiles import VmProfilesDB
 from app.security.producer import ProducerCaller
@@ -44,12 +53,14 @@ class NamedSecrets:
         profiles: VmProfilesDB | None = None,
         users: UserDB | None = None,
         groups: GroupExtensions | None = None,
+        team: TeamDB | None = None,
     ) -> None:
         self._db = db or NamedSecretsDB()
         self._apps = apps or AppsDB()
         self._profiles = profiles or VmProfilesDB()
         self._users = users or UserDB()
         self._groups = groups or GroupExtensions()
+        self._team = team or TeamDB()
 
     async def group(self, org_id: str, group_id: str) -> SecretScope:
         """The group's scope; `SecretScopeNotFound` for a group not in the organisation."""
@@ -68,6 +79,17 @@ class NamedSecrets:
         if await self._profiles.get(org_id, profile_id) is None:
             raise SecretScopeNotFound('VM profile not found')
         return SecretScope(scope=PROFILE_SCOPE, scope_id=profile_id)
+
+    async def member(self, org_id: str, user_id: str) -> SecretScope:
+        """A member's scope; `SecretScopeNotFound` for a person not in the organisation."""
+        if await self._team.get_member(org_id, user_id) is None:
+            raise SecretScopeNotFound('Member not found')
+        return self.own(user_id)
+
+    @staticmethod
+    def own(user_id: str) -> SecretScope:
+        """The signed-in person's own scope; their membership is what signed them in."""
+        return SecretScope(scope=PERSON_SCOPE, scope_id=user_id)
 
     @staticmethod
     async def space(caller: ProducerCaller, app_id: str, external_id: str) -> tuple[str, SecretScope]:
@@ -95,6 +117,10 @@ class NamedSecrets:
         if not await self._db.remove(org_id, scope, name):
             raise SecretNotFound()
 
+    async def forget_person(self, org_id: str, user_id: str) -> None:
+        """A person left the organisation: their secrets go with them."""
+        await self._db.forget(org_id, self.own(user_id))
+
     async def for_vm(self, caller: ProducerCaller, *, in_a_vm: bool) -> VmSecretSet:
         """The merged set for the caller's VM; empty for a person's session outside a cloud VM."""
         org_id = caller.org_id or ''
@@ -109,14 +135,14 @@ class NamedSecrets:
         return VmSecretSet(secrets=[VmSecret(name=name, value=decrypt_secret(merged[name])) for name in sorted(merged)])
 
     async def _scopes(self, org_id: str, caller: ProducerCaller, *, in_a_vm: bool) -> list[SecretScope]:
-        """The caller's scopes, in the order their values apply: profile, group, app, space."""
+        """The caller's scopes, in the order their values apply: profile, group, then app and space or the person."""
         if caller.kind == PERSON and not in_a_vm:
             return []
         profiles = VmProfiles()
         profile_id = await profiles.assigned(org_id, caller.ref) or (await profiles.default(org_id)).id
         scopes = [SecretScope(scope=PROFILE_SCOPE, scope_id=profile_id)]
         if caller.kind == PERSON:
-            return scopes + self._in_group(await self._groups.group_of(caller.id, org_id))
+            return [*scopes, *self._in_group(await self._groups.group_of(caller.id, org_id)), self.own(caller.id)]
         app_id = (caller.app_id if caller.kind == SPACE else caller.id) or ''
         scopes += self._in_group(await self._apps.group_of(org_id, app_id))
         scopes.append(SecretScope(scope=APP_SCOPE, scope_id=app_id))

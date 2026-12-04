@@ -1,8 +1,11 @@
-"""Named secrets on the portal: a group's, an app's and a VM profile's.
+"""Named secrets on the portal: a group's, an app's, a VM profile's and a person's.
 
-Org admin only. Names go out, values only come in: a value is never shown
-again after saving. igni in the scope's cloud VMs gets them as
-environment variables of its agents' shell commands (`GET /v1/me/secrets`).
+Org admin only, but for a person's own (`/me/secrets`), which any member
+sets for themselves; an admin sets a member's under `/members/{user_id}`.
+Names go out, values only come in: a value is never shown again after
+saving. igni in the scope's cloud VMs gets them as environment variables
+of its agents' shell commands (`GET /v1/me/secrets`); a person's, only in
+that person's own cloud VM.
 """
 
 from fastapi import APIRouter, Depends, Request, Response, status
@@ -11,7 +14,7 @@ from app.api.base_v1.schema.named_secrets import NamedSecretList, NamedSecretRec
 from app.api.base_v1.schema.portal.user import PortalUser
 from app.db.sql.schemas.secret_scope import SecretScope
 from app.security.org_authority import OrgAuthority, require_org_authority
-from app.security.portal_auth import require_admin
+from app.security.portal_auth import get_current_portal_user, require_admin
 from app.services.cloud.named_secrets import NamedSecrets
 from app.services.cloud.secret_audit import SecretAudit
 from app.services.cloud.secret_refusals import SecretRefusals
@@ -131,3 +134,61 @@ async def remove_profile_secret(
     with SecretRefusals():
         scope = await NamedSecrets().profile(authority.org_id, profile_id)
     return await _remove(request, authority.org_id, scope, name)
+
+
+@router.get('/me/secrets', response_model=NamedSecretList)
+async def my_secrets(current_user: PortalUser = Depends(get_current_portal_user)) -> NamedSecretList:
+    """The caller's own secrets by name, with who set each when. Never a value."""
+    return await NamedSecrets().names(current_user.org_id, NamedSecrets.own(current_user.user_id))
+
+
+@router.put('/me/secrets/{name}', response_model=NamedSecretRecord)
+async def put_my_secret(
+    request: Request,
+    response: Response,
+    name: str,
+    body: SecretValue,
+    current_user: PortalUser = Depends(get_current_portal_user),
+) -> NamedSecretRecord:
+    """201 with a new secret; 200 when it replaced the value of one already there."""
+    scope = NamedSecrets.own(current_user.user_id)
+    return await _put(request, response, current_user.org_id, scope, name, body.value, current_user.user_id)
+
+
+@router.delete('/me/secrets/{name}', status_code=status.HTTP_204_NO_CONTENT)
+async def remove_my_secret(
+    request: Request, name: str, current_user: PortalUser = Depends(get_current_portal_user)
+) -> Response:
+    return await _remove(request, current_user.org_id, NamedSecrets.own(current_user.user_id), name)
+
+
+@router.get('/members/{user_id}/secrets', response_model=NamedSecretList)
+async def member_secrets(user_id: str, current_user: PortalUser = Depends(require_admin)) -> NamedSecretList:
+    """A member's own secrets by name, with who set each when. Never a value."""
+    with SecretRefusals():
+        scope = await NamedSecrets().member(current_user.org_id, user_id)
+    return await NamedSecrets().names(current_user.org_id, scope)
+
+
+@router.put('/members/{user_id}/secrets/{name}', response_model=NamedSecretRecord)
+async def put_member_secret(
+    request: Request,
+    response: Response,
+    user_id: str,
+    name: str,
+    body: SecretValue,
+    current_user: PortalUser = Depends(require_admin),
+) -> NamedSecretRecord:
+    """201 with a new secret; 200 when it replaced the value of one already there."""
+    with SecretRefusals():
+        scope = await NamedSecrets().member(current_user.org_id, user_id)
+    return await _put(request, response, current_user.org_id, scope, name, body.value, current_user.user_id)
+
+
+@router.delete('/members/{user_id}/secrets/{name}', status_code=status.HTTP_204_NO_CONTENT)
+async def remove_member_secret(
+    request: Request, user_id: str, name: str, current_user: PortalUser = Depends(require_admin)
+) -> Response:
+    with SecretRefusals():
+        scope = await NamedSecrets().member(current_user.org_id, user_id)
+    return await _remove(request, current_user.org_id, scope, name)

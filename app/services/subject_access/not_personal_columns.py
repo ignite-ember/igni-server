@@ -217,15 +217,11 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'producer_volumes.incarnation',
         'vm_profiles.volume_gib',
         'vm_profiles.volume_max_gib',
-        # A secret given to a scope's agents: the organisation's credential
-        # for a system of its own, never a person's. Who last set it is
-        # classified in `personal_columns.py`.
+        # A secret's row id, and which kind of scope it belongs to. The
+        # person a person's secret belongs to, its name, value and who set
+        # it are classified in `personal_columns.py`.
         'named_secrets.id',
         'named_secrets.scope',
-        'named_secrets.scope_id',
-        'named_secrets.name',
-        'named_secrets.value',
-        'named_secrets.updated_at',
         # What an app or an extension asked for, and when: configuration,
         # asked for by a client, never a person.
         'vm_profile_requests.settings',

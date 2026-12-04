@@ -361,7 +361,7 @@ class TestTheCoverageRule:
         their columns must not lose or invent one."""
         reasons = ColumnRegistry().withheld_reasons()
 
-        assert len(reasons) == 23, sorted(reasons)
+        assert len(reasons) == 24, sorted(reasons)
         assert set(reasons) == ColumnRegistry().columns_with(ColumnVerdict.WITHHELD)
         assert reasons['users.hashed_password'].startswith('A password hash, excluded deliberately.')
 
@@ -616,6 +616,7 @@ class TestTheExport:
             'model_usage',
             'own_activity',
             'things_they_created',
+            'own_secrets',
             'authentication_attempts',
         ]
         assert wire['sections']['account'][0]['email'] == person['email']
@@ -855,6 +856,9 @@ class _FakeDB:
         return []
 
     async def group_memberships(self, org_id: str, *, user_id: str) -> list:
+        return []
+
+    async def own_secrets(self, org_id: str, *, user_id: str) -> list:
         return []
 
     async def things_they_created(self, *, org_id: str, user_id: str) -> ThingsTheyCreated:
@@ -1116,8 +1120,13 @@ _WITHHELD_AS_IT_ALWAYS_WENT_OUT = {
         'change is in your own audit activity above.'
     ),
     'named_secrets.updated_by': (
-        "Which admin last set a secret given to a group's, an app's or a VM "
-        "profile's agents. The same change is in your own audit activity above."
+        "Which admin last set a secret given to a group's, an app's, a VM "
+        "profile's or a member's agents. The same change is in your own audit activity above."
+    ),
+    'named_secrets.value': (
+        "The value of a secret given to your own cloud VM's agents. A "
+        'credential, excluded deliberately: it is never shown again to anyone '
+        'once saved, and its name is in the export.'
     ),
 }
 
@@ -1366,7 +1375,7 @@ class TestWhichSectionsAnExportReads:
             db=_FakeDB(), services=_RecordingServices(sections={'CodeIndex': {}})
         ).export(email='someone@example.com', org_id='org-1')
 
-        assert report.sections.present_count() == 10
+        assert report.sections.present_count() == 11
         assert report.sections.note is None
         assert report.sections.things_they_created == ThingsTheyCreated.model_validate(
             {name: [] for name in ThingsTheyCreated.model_fields}

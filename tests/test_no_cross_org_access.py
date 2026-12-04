@@ -162,6 +162,12 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     ('GET', '/portal/orgs/{org_b}/vm-profiles/{other}/secrets'),
     ('PUT', '/portal/orgs/{org_b}/vm-profiles/{other}/secrets/{other}'),
     ('DELETE', '/portal/orgs/{org_b}/vm-profiles/{other}/secrets/{other}'),
+    # Another organisation's member is not found; a person's own are only ever the caller's.
+    ('GET', '/portal/members/{victim}/secrets'),
+    ('PUT', '/portal/members/{victim}/secrets/{other}'),
+    ('DELETE', '/portal/members/{victim}/secrets/{other}'),
+    ('PUT', '/portal/me/secrets/{other}'),
+    ('DELETE', '/portal/me/secrets/{other}'),
 ]
 
 # Endpoints that answer 2xx to a foreign identifier *by design*, each with

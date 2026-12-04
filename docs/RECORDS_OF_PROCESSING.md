@@ -19,7 +19,7 @@
 
 igni runs in the customer's own infrastructure and no data reaches the vendor, so the customer is the controller and there is no processor relationship to describe. What a controller cannot write without the vendor is the inventory: what the software stores, why, and for how long. That is what follows.
 
-It covers **236 classified personal-data columns across 49 tables**, plus one table whose personal data lives in a JSON payload, grouped into 8 processing activities.
+It covers **240 classified personal-data columns across 49 tables**, plus one table whose personal data lives in a JSON payload, grouped into 8 processing activities.
 
 ## Documents are processed by a paired service
 
@@ -166,9 +166,9 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 **Legal basis (30(1)(b)).** `__CONTROLLER_TO_COMPLETE__`
 
-**Categories of data subject (30(1)(c)).** Members of an organisation who own or registered an app, defined a VM profile or decided a request for one, set a secret for the agents of a group, app or VM profile, asked for or were the target of a command, were sent an event, or approved an MCP server; the super admin who set the platform's caps or an organisation's quota; and an app's own users, named only by the id the app gives each of their spaces.
+**Categories of data subject (30(1)(c)).** Members of an organisation who own or registered an app, defined a VM profile or decided a request for one, set a secret for the agents of a group, app, VM profile or member or kept secrets for their own cloud VM, asked for or were the target of a command, were sent an event, or approved an MCP server; the super admin who set the platform's caps or an organisation's quota; and an app's own users, named only by the id the app gives each of their spaces.
 
-**Retention (30(1)(f)).** For the life of the organisation. Commands are the audit log of what ran in whose VM and are kept with it. An event waits at most `SERVICE_EVENT_MAX_WAIT_SECONDS` (14 days) to be delivered and is deleted `SERVICE_EVENT_RETENTION_DAYS` (30) after it was delivered, expired or dropped, by `app/services/retention.py`. A file a service sends with an item is deleted a day after upload if no item names it, and otherwise when its item expires. A VM credential is kept, revoked, for the life of the organisation as the record of who could reach a VM; it stops working after 90 days unused. The gateway's feed keeps one row per producer — whether they are one still, and when that changed. A member removed from an organisation has their VM's state, volume and keys erased after the organisation's `removed_member_retention_days` (default 30, at most the platform's maximum; 0 is at once), or at once on an erasure request; a legal hold an admin places stops that clock until it is released, and an erasure request is refused while it stands. Every erasure scheduled, moved or stopped is audited. An export of a removed member's data an admin asks for during retention is kept `PRODUCER_EXPORT_RETENTION_DAYS` (7) for the organisation to download. A feed row is kept `PRODUCER_FEED_RETENTION_DAYS` (30) after the erasure, by `app/services/retention.py`. A member who was only deactivated keeps their row while their suspended VM exists. A revocation telling the gateway and services to stop accepting a person's tokens is kept 31 days, past the longest a token lives. A mark naming a changed producer is deleted at the gateway's next poll.
+**Retention (30(1)(f)).** For the life of the organisation. Commands are the audit log of what ran in whose VM and are kept with it. An event waits at most `SERVICE_EVENT_MAX_WAIT_SECONDS` (14 days) to be delivered and is deleted `SERVICE_EVENT_RETENTION_DAYS` (30) after it was delivered, expired or dropped, by `app/services/retention.py`. A file a service sends with an item is deleted a day after upload if no item names it, and otherwise when its item expires. A VM credential is kept, revoked, for the life of the organisation as the record of who could reach a VM; it stops working after 90 days unused. The gateway's feed keeps one row per producer — whether they are one still, and when that changed. A member removed from an organisation has their VM's state, volume and keys erased after the organisation's `removed_member_retention_days` (default 30, at most the platform's maximum; 0 is at once), or at once on an erasure request; a legal hold an admin places stops that clock until it is released, and an erasure request is refused while it stands. Every erasure scheduled, moved or stopped is audited. An export of a removed member's data an admin asks for during retention is kept `PRODUCER_EXPORT_RETENTION_DAYS` (7) for the organisation to download. A feed row is kept `PRODUCER_FEED_RETENTION_DAYS` (30) after the erasure, by `app/services/retention.py`. A member who was only deactivated keeps their row while their suspended VM exists. A revocation telling the gateway and services to stop accepting a person's tokens is kept 31 days, past the longest a token lives. A mark naming a changed producer is deleted at the gateway's next poll. A person's own secrets are deleted when they leave the organisation or delete their account.
 
 **Categories of personal data (30(1)(c)).**
 
@@ -202,7 +202,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 | `platform_run_caps` | 1 | — | `updated_by_user_id` | 6 |
 | `org_run_quotas` | 1 | — | `updated_by_user_id` | 6 |
 | `org_model_budgets` | 1 | — | `updated_by_user_id` | 6 |
-| `named_secrets` | 1 | — | `updated_by` | 6 |
+| `named_secrets` | 5 | `name`, `scope_id`, `updated_at` | `updated_by`, `value` | 2 |
 
 ### Registered services and apps
 

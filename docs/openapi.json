@@ -9728,6 +9728,27 @@
         "title": "OrganisationOwnedRow",
         "type": "object"
       },
+      "OwnSecretRow": {
+        "additionalProperties": false,
+        "description": "`named_secrets`: one secret given to their own cloud VM, by name; never its value.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "updated_at"
+        ],
+        "title": "OwnSecretRow",
+        "type": "object"
+      },
       "PasswordResetResponse": {
         "description": "A member's new temporary password, shown only in this response, and when their sessions ended.",
         "properties": {
@@ -13951,6 +13972,20 @@
               }
             ],
             "title": "Own Activity"
+          },
+          "own_secrets": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OwnSecretRow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Secrets"
           },
           "services": {
             "anyOf": [
@@ -24789,6 +24824,291 @@
         "summary": "Revoke My Sessions",
         "tags": [
           "Portal - User"
+        ]
+      }
+    },
+    "/v1/portal/me/secrets": {
+      "get": {
+        "description": "The caller's own secrets by name, with who set each when. Never a value.",
+        "operationId": "my_secrets_v1_portal_me_secrets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "My Secrets",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
+    "/v1/portal/me/secrets/{name}": {
+      "delete": {
+        "operationId": "remove_my_secret_v1_portal_me_secrets__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Remove My Secret",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      },
+      "put": {
+        "description": "201 with a new secret; 200 when it replaced the value of one already there.",
+        "operationId": "put_my_secret_v1_portal_me_secrets__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretValue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put My Secret",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
+    "/v1/portal/members/{user_id}/secrets": {
+      "get": {
+        "description": "A member's own secrets by name, with who set each when. Never a value.",
+        "operationId": "member_secrets_v1_portal_members__user_id__secrets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Member Secrets",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
+    "/v1/portal/members/{user_id}/secrets/{name}": {
+      "delete": {
+        "operationId": "remove_member_secret_v1_portal_members__user_id__secrets__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Remove Member Secret",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      },
+      "put": {
+        "description": "201 with a new secret; 200 when it replaced the value of one already there.",
+        "operationId": "put_member_secret_v1_portal_members__user_id__secrets__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretValue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put Member Secret",
+        "tags": [
+          "Portal - Secrets"
         ]
       }
     },

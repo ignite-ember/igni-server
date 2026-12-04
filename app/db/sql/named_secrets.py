@@ -73,6 +73,11 @@ class NamedSecretsDB(TenantData):
             row = (await session.execute(statement)).scalar_one()
             return row, row.id == new_id
 
+    async def forget(self, org_id: str, scope: SecretScope) -> None:
+        """Delete every secret of the scope."""
+        async with self.session_scope(org_id) as session:
+            await session.execute(self.forgetting(scope.scope, [scope.scope_id]))
+
     async def remove(self, org_id: str, scope: SecretScope, name: str) -> bool:
         """Delete it; False when there was none."""
         async with self.session_scope(org_id) as session:

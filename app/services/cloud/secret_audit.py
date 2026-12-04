@@ -9,7 +9,7 @@ from app.db.sql.schemas.secret_scope import SecretScope
 from app.middlewares.request_audit import RequestAudit
 
 #: What the audit row names as the target, per scope.
-_TARGET_TYPES = {'group': 'group', 'app': 'app', 'profile': 'vm_profile', 'space': 'space'}
+_TARGET_TYPES = {'group': 'group', 'app': 'app', 'profile': 'vm_profile', 'space': 'space', 'person': 'user'}
 
 
 class SecretAudit:

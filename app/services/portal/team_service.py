@@ -21,6 +21,7 @@ from app.db.sql.schemas.chat_usage import PersonUsage
 from app.db.sql.team import TeamDB
 from app.db.sql.user import UserDB
 from app.security.account_domains import email_domain
+from app.services.cloud.named_secrets import NamedSecrets
 from app.services.cloud.producer_feed import ProducerFeed
 from app.services.cloud.vm_credentials import VmCredentials
 from app.services.identity.api_keys import ApiKeys
@@ -303,3 +304,4 @@ class TeamService:
                 await self._db.delete(current_user.org_id, user_id)
         await VmCredentials().revoke_person(user_id, org_ids=[current_user.org_id])
         await ApiKeys().revoke_person(user_id, org_ids=[current_user.org_id])
+        await NamedSecrets().forget_person(current_user.org_id, user_id)

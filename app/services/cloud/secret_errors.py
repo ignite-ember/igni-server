@@ -29,4 +29,4 @@ class SecretNotFound(SecretRefused):
 
 
 class SecretScopeNotFound(SecretRefused):
-    """The group, app, VM profile or space is not in the organisation; the message says which."""
+    """The group, app, VM profile, space or member is not in the organisation; the message says which."""

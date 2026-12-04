@@ -28,8 +28,15 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   `GET /v1/me/secrets` — VM profile, then group, then app, then space, a later one's value replacing an
   earlier one's of the same name — and puts it in its agents' shell environment; a person's session on
   their own computer gets none. Deleting a group, app, space or profile deletes its secrets.
+  A person keeps secrets of their own too (`GET`/`PUT`/`DELETE /v1/portal/me/secrets[/{name}]`, any
+  member), and an org admin sets a member's (`/v1/portal/members/{user_id}/secrets[/{name}]`, 404 for
+  someone not in the organisation); only that person's own cloud VM gets them, after its profile's
+  and group's, so a person's secret replaces a group's of the same name. They are deleted when the
+  person leaves the organisation or deletes their account, and their names (never their values) are in
+  the person's data export. The portal shows them under "My secrets" on Your account and from a
+  member's menu on Team.
   `tools/rotate_secret_key.py` re-encrypts them with the rest. The organisations' databases gain a table
-  (tenant migration `t0041`).
+  (tenant migration `t0041`) and its `person` scope (`t0042`).
 
 ## [0.12.3] - 2026-12-03
 

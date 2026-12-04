@@ -3,9 +3,9 @@
 The only route that returns a secret's value. A space gets its app's VM
 profile's, its app's group's, its app's and its own; an app its profile's,
 its group's and its own; a person, only from their cloud VM's session,
-their profile's and their group's. A later scope's value replaces an
-earlier one's of the same name. A person's session on their own computer
-gets none.
+their profile's, their group's and their own. A later scope's value
+replaces an earlier one's of the same name. A person's session on their
+own computer gets none.
 """
 
 from fastapi import APIRouter, Depends, Response

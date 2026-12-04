@@ -31,6 +31,7 @@ from app.db.sql.schemas.subject_access import (
     ModelUsageRow,
     OrganisationMembershipRow,
     OrganisationOwnedRow,
+    OwnSecretRow,
 )
 from app.db.sql.schemas.subject_access_created import ThingsTheyCreated
 from app.db.sql.subject_access_created import CreatedThingsDB
@@ -106,6 +107,15 @@ class SubjectAccessDB(SubjectReads, metaclass=SingletonMeta):
             org_id,
             GroupMembershipRow,
             'SELECT group_id, added_by_user_id, added_at FROM org_group_members WHERE user_id = :u',
+            SubjectBinds(user_id=user_id),
+        )
+
+    async def own_secrets(self, org_id: str, *, user_id: str) -> list[OwnSecretRow]:
+        """The secrets given to their own cloud VM, by name: a value is never read."""
+        return await self._org_rows(
+            org_id,
+            OwnSecretRow,
+            "SELECT name, updated_at FROM named_secrets WHERE scope = 'person' AND scope_id = :u ORDER BY name",
             SubjectBinds(user_id=user_id),
         )
 
