@@ -7665,6 +7665,53 @@
         "title": "Name",
         "type": "object"
       },
+      "NamedSecretList": {
+        "properties": {
+          "secrets": {
+            "items": {
+              "$ref": "#/components/schemas/NamedSecretRecord"
+            },
+            "title": "Secrets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "secrets"
+        ],
+        "title": "NamedSecretList",
+        "type": "object"
+      },
+      "NamedSecretRecord": {
+        "description": "One secret as an admin or app sees it: its name and who set it when, never its value.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "required": [
+          "name",
+          "updated_at"
+        ],
+        "title": "NamedSecretRecord",
+        "type": "object"
+      },
       "NeededPrivilegedPath": {
         "description": "A path the build changed that the profile does not list, and its packages (comma-separated; null: the script).",
         "properties": {
@@ -12729,6 +12776,21 @@
         "title": "SealedReport",
         "type": "object"
       },
+      "SecretValue": {
+        "description": "The value to store. Checked by the service, so a refusal never echoes it back.",
+        "properties": {
+          "value": {
+            "description": "Never shown again after saving",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "SecretValue",
+        "type": "object"
+      },
       "SendResetPasswordCodeRequest": {
         "properties": {
           "email": {
@@ -16257,6 +16319,42 @@
         "title": "VmResetResponse",
         "type": "object"
       },
+      "VmSecret": {
+        "description": "One secret as a cloud VM gets it, to put in its agents' shell environment.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "VmSecret",
+        "type": "object"
+      },
+      "VmSecretSet": {
+        "description": "The merged set for the calling VM: a later scope's value replaces an earlier one of the same name.",
+        "properties": {
+          "secrets": {
+            "items": {
+              "$ref": "#/components/schemas/VmSecret"
+            },
+            "title": "Secrets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "secrets"
+        ],
+        "title": "VmSecretSet",
+        "type": "object"
+      },
       "WakeReason": {
         "properties": {
           "org_id": {
@@ -17098,6 +17196,204 @@
         "summary": "Declare",
         "tags": [
           "Spaces"
+        ]
+      }
+    },
+    "/v1/apps/{app_id}/spaces/{external_id}/secrets": {
+      "get": {
+        "description": "The space's secrets by name. Never a value.",
+        "operationId": "space_secrets_v1_apps__app_id__spaces__external_id__secrets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The app's own name for its user",
+            "in": "path",
+            "name": "external_id",
+            "required": true,
+            "schema": {
+              "description": "The app's own name for its user",
+              "pattern": "^[^/]{1,200}$",
+              "title": "External Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Space Secrets",
+        "tags": [
+          "Secrets"
+        ]
+      }
+    },
+    "/v1/apps/{app_id}/spaces/{external_id}/secrets/{name}": {
+      "delete": {
+        "operationId": "remove_space_secret_v1_apps__app_id__spaces__external_id__secrets__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The app's own name for its user",
+            "in": "path",
+            "name": "external_id",
+            "required": true,
+            "schema": {
+              "description": "The app's own name for its user",
+              "pattern": "^[^/]{1,200}$",
+              "title": "External Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Remove Space Secret",
+        "tags": [
+          "Secrets"
+        ]
+      },
+      "put": {
+        "description": "201 with a new secret; 200 when it replaced the value of one already there.",
+        "operationId": "put_space_secret_v1_apps__app_id__spaces__external_id__secrets__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The app's own name for its user",
+            "in": "path",
+            "name": "external_id",
+            "required": true,
+            "schema": {
+              "description": "The app's own name for its user",
+              "pattern": "^[^/]{1,200}$",
+              "title": "External Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretValue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put Space Secret",
+        "tags": [
+          "Secrets"
         ]
       }
     },
@@ -18790,6 +19086,32 @@
         "summary": "Approve",
         "tags": [
           "MCP approvals"
+        ]
+      }
+    },
+    "/v1/me/secrets": {
+      "get": {
+        "operationId": "my_secrets_v1_me_secrets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VmSecretSet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "My Secrets",
+        "tags": [
+          "Secrets"
         ]
       }
     },
@@ -21337,6 +21659,168 @@
         ]
       }
     },
+    "/v1/portal/apps/{app_id}/secrets": {
+      "get": {
+        "description": "The app's secrets by name, with who set each when. Never a value.",
+        "operationId": "app_secrets_v1_portal_apps__app_id__secrets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "App Secrets",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
+    "/v1/portal/apps/{app_id}/secrets/{name}": {
+      "delete": {
+        "operationId": "remove_app_secret_v1_portal_apps__app_id__secrets__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Remove App Secret",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      },
+      "put": {
+        "description": "201 with a new secret; 200 when it replaced the value of one already there.",
+        "operationId": "put_app_secret_v1_portal_apps__app_id__secrets__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretValue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put App Secret",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
     "/v1/portal/apps/{app_id}/vm-credential": {
       "post": {
         "description": "Enable the cloud for an app, or re-issue its VM credential: the old family stops at once.\n\nThe new one waits, encrypted, for the node agent to pick up once when\nit creates the app's VM; the portal never shows it.",
@@ -23204,6 +23688,168 @@
         "summary": "Remove Group Member",
         "tags": [
           "Portal - Groups"
+        ]
+      }
+    },
+    "/v1/portal/groups/{group_id}/secrets": {
+      "get": {
+        "description": "The group's secrets by name, with who set each when. Never a value.",
+        "operationId": "group_secrets_v1_portal_groups__group_id__secrets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Group Secrets",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
+    "/v1/portal/groups/{group_id}/secrets/{name}": {
+      "delete": {
+        "operationId": "remove_group_secret_v1_portal_groups__group_id__secrets__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Remove Group Secret",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      },
+      "put": {
+        "description": "201 with a new secret; 200 when it replaced the value of one already there.",
+        "operationId": "put_group_secret_v1_portal_groups__group_id__secrets__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretValue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put Group Secret",
+        "tags": [
+          "Portal - Secrets"
         ]
       }
     },
@@ -26583,6 +27229,195 @@
         "summary": "Approve Build Paths",
         "tags": [
           "Portal - VM profiles"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/secrets": {
+      "get": {
+        "description": "The VM profile's secrets by name, with who set each when. Never a value.",
+        "operationId": "profile_secrets_v1_portal_orgs__org_id__vm_profiles__profile_id__secrets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Profile Secrets",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/secrets/{name}": {
+      "delete": {
+        "operationId": "remove_profile_secret_v1_portal_orgs__org_id__vm_profiles__profile_id__secrets__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Remove Profile Secret",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      },
+      "put": {
+        "description": "201 with a new secret; 200 when it replaced the value of one already there.",
+        "operationId": "put_profile_secret_v1_portal_orgs__org_id__vm_profiles__profile_id__secrets__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretValue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put Profile Secret",
+        "tags": [
+          "Portal - Secrets"
         ]
       }
     },

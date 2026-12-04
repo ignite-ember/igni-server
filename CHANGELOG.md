@@ -15,6 +15,22 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **Named secrets.** An org admin gives a group, an app or a VM profile named secrets on the portal
+  (`GET`/`PUT`/`DELETE /v1/portal/groups/{group_id}/secrets[/{name}]`, the same under
+  `/v1/portal/apps/{app_id}` and `/v1/portal/orgs/{org_id}/vm-profiles/{profile_id}`), and an app gives
+  its spaces theirs (`/v1/apps/{app_id}/spaces/{external_id}/secrets[/{name}]`). A name is an
+  environment variable's (`^[A-Z_][A-Z0-9_]{0,127}$`, not `PATH`, `HOME`, `USER`, `SHELL`, `PWD`, `TERM`,
+  `LANG` or `IGNI_*`, `LD_*`, `DYLD_*`); a value is at most 32 KiB, encrypted under
+  `SECRET_ENCRYPTION_KEY` and never shown back: every answer carries names, when and by whom. Each set
+  and removal is audited by name. igni in a cloud VM reads the merged set at session start from
+  `GET /v1/me/secrets` — VM profile, then group, then app, then space, a later one's value replacing an
+  earlier one's of the same name — and puts it in its agents' shell environment; a person's session on
+  their own computer gets none. Deleting a group, app, space or profile deletes its secrets.
+  `tools/rotate_secret_key.py` re-encrypts them with the rest. The organisations' databases gain a table
+  (tenant migration `t0041`).
+
 ## [0.12.3] - 2026-12-03
 
 Upgrade Fleet to 0.1.10 first, node agents before the gateway, then igni server.
