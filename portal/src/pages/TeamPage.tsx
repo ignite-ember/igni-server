@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
 
 import client from '../api/client'
 import { AddMemberForm } from '../components/team/AddMemberForm'
 import type { MemberActionHandlers } from '../components/team/MemberActions'
 import { MemberCards } from '../components/team/MemberCards'
-import { MemberSecretsDialog } from '../components/team/MemberSecretsDialog'
 import { TEAM_TABS, teamTabs } from '../components/team/teamKinds'
 import { RemoveMemberDialog } from '../components/team/RemoveMemberDialog'
 import { ResetPasswordDialog } from '../components/team/ResetPasswordDialog'
@@ -31,11 +31,12 @@ import './TeamPage.css'
 
 /** The one confirmation dialog that can be open, and whom it is about. */
 interface PendingConfirmation {
-  action: 'remove' | 'revoke' | 'reset' | 'cancel-invite' | 'secrets'
+  action: 'remove' | 'revoke' | 'reset' | 'cancel-invite'
   member: TeamMember
 }
 
 export function TeamPage() {
+  const navigate = useNavigate()
   useDocumentTitle('Team')
   const toast = useToast()
   const addRef = useRef<HTMLButtonElement>(null)
@@ -84,7 +85,7 @@ export function TeamPage() {
     onToggleStatus: mutations.toggleStatus,
     onRevokeSessions: (member) => setPending({ action: 'revoke', member }),
     onResetPassword: (member) => setPending({ action: 'reset', member }),
-    onSecrets: (member) => setPending({ action: 'secrets', member }),
+    onSecrets: (member) => navigate(`/team/${encodeURIComponent(member.user_id)}/secrets`),
     onRemove: (member) => setPending({ action: 'remove', member }),
   }
 
@@ -205,7 +206,6 @@ export function TeamPage() {
         />
       )}
 
-      {pending?.action === 'secrets' && <MemberSecretsDialog member={pending.member} onClose={closeDialog} />}
 
       {pending?.action === 'remove' && (
         <RemoveMemberDialog
