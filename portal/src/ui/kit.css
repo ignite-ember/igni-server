@@ -526,11 +526,6 @@
   gap: var(--space-8);
 }
 
-/* A form page keeps the page's column and left edge; only its fields stop at a reading width. */
-.page-measure--narrow > * {
-  max-width: 596px;
-}
-
 .page-crumbs {
   display: flex;
   flex-wrap: nowrap;

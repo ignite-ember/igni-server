@@ -64,7 +64,7 @@ const CEILINGS: Record<string, number> = {
   // grid's 1px row track (each card spans its own height in them), the
   // refused build box's hairline, the build log's 320px height and the
   // profile page's 110px narrowest field (three to a row in its column).
-  'ui/kit.css': 103,
+  'ui/kit.css': 102,
   'pages/GroupsPage.css': 17,
   // Component widths and fixed heights, kept deliberately: there is no
   // token for "how wide a filter dropdown should be", and a

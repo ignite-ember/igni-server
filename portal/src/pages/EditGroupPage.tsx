@@ -180,7 +180,7 @@ export function EditGroupPage() {
   // The group holding what igni ships takes no edits: the server refuses them.
   if (group.is_default) {
     return (
-      <PageShell title={`Edit ${group.name}`} crumbs={crumbs} narrow>
+      <PageShell title={`Edit ${group.name}`} crumbs={crumbs}>
         <PageEmpty
           icon="lock"
           title="This is what igni ships"
@@ -216,7 +216,6 @@ export function EditGroupPage() {
       subtitle="Changes save as you make them."
       crumbs={crumbs}
       onEscape={() => navigate(`/groups/${groupId}`)}
-      narrow
     >
       {error && <Banner title={error} onDismiss={() => setError(null)} />}
 
