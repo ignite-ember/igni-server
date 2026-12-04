@@ -26,12 +26,13 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   `max_input_tokens` kept as maximum output and context length; Bedrock `ListInferenceProfiles` and
   `ListFoundationModels` on `bedrock.{region}.amazonaws.com`, kept to the active profiles that route only to Claude
   and the Claude text models called on demand by id. Vertex AI and Azure answer `not_listable` (their token is
-  fetched): their models are added by id. `POST /v1/portal/inference/nodes/draft/models/test` (the draft plus
-  `model`) and `POST /v1/portal/inference/nodes/{node_id}/models/test` (`{"model"}`) send one request for one output
-  token, addressed and signed as real traffic is, and answer `outcome` (`ok`, `not_found`, `no_access`,
-  `bad_credentials`, `unreachable`, `other`), `latency_ms`, `status_code` and the provider's `message` without
-  addresses or secrets. An organisation admin's draft is held to what adding it is: no server identity, no address on
-  the server itself. Nothing is stored; no model list is kept on the server.
+  fetched): their models are added by id. `POST /v1/portal/inference/nodes/draft/models/test` (the draft plus `model`)
+  and `POST /v1/portal/inference/nodes/{node_id}/models/test` (`{"model"}`, igni's name, sent by the provider's id
+  `model_ids` maps it to, else as given) send one request for one output token, addressed and signed as real traffic
+  is, and answer `outcome` (`ok`, `not_found`, `no_access`, `bad_credentials`, `unreachable`, `other`), `latency_ms`,
+  `status_code` and the provider's `message` without addresses or secrets. An organisation admin's draft is held to
+  what adding it is: no server identity, no address on the server itself. Nothing is stored; no model list is kept on
+  the server.
 
 - **A connection keeps the limits its own server reported.** Adding an own server, and **Refresh models**
   (`POST /v1/portal/inference/nodes/{node_id}/discover`), keep what its `/models` listing says of each model as

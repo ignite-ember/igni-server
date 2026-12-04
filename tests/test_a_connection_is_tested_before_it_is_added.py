@@ -13,6 +13,7 @@ server itself. A refusal from the provider is a 200 saying what it was.
 from __future__ import annotations
 
 from collections.abc import Iterator
+import json
 
 from cryptography.fernet import Fernet
 import httpx
@@ -380,6 +381,53 @@ class TestAStoredConnectionsModelTest:
         (sent,) = world.provider.sent
         assert sent.headers['x-api-key'] == ANT_KEY
         assert sent.content and b'claude-haiku-4-5' in sent.content
+
+    async def test_an_azure_model_is_sent_by_the_deployment_its_name_maps_to(self, client, people, world):
+        world.answer({'/openai/v1/chat/completions': httpx.Response(200, json={'choices': []})})
+        node_id = await added(
+            client,
+            {**AZURE_KEY_DRAFT, 'node_id': 'az', 'models': ['gpt-5'], 'model_ids': {'gpt-5': 'gpt-5-prod-eu'}},
+            people['a'],
+        )
+
+        resp = await client.post(
+            f'/portal/inference/nodes/{node_id}/models/test', json={'model': 'gpt-5'}, headers=people['a']
+        )
+
+        assert (resp.json()['outcome'], resp.json()['model']) == ('ok', 'gpt-5-prod-eu')
+        (sent,) = world.provider.sent
+        assert json.loads(sent.content)['model'] == 'gpt-5-prod-eu'
+
+    async def test_a_bedrock_model_is_invoked_by_the_profile_its_name_maps_to(self, client, people, world):
+        profile = 'eu.anthropic.claude-sonnet-4-5-20250929-v1:0'
+        world.answer({f'/model/{profile}/invoke': httpx.Response(200, json={'type': 'message', 'content': []})})
+        node_id = await added(
+            client,
+            {**BEDROCK_KEYS_DRAFT, 'node_id': 'br', 'models': ['sonnet'], 'model_ids': {'sonnet': profile}},
+            people['a'],
+        )
+
+        resp = await client.post(
+            f'/portal/inference/nodes/{node_id}/models/test', json={'model': 'sonnet'}, headers=people['a']
+        )
+
+        assert (resp.json()['outcome'], resp.json()['model']) == ('ok', profile)
+        assert [request.url.path for request in world.provider.sent] == [f'/model/{profile}/invoke']
+
+    async def test_a_name_the_connection_does_not_serve_is_sent_as_the_providers_own_id(self, client, people, world):
+        world.answer({'/openai/v1/chat/completions': httpx.Response(200, json={'choices': []})})
+        node_id = await added(
+            client,
+            {**AZURE_KEY_DRAFT, 'node_id': 'az', 'models': ['gpt-5'], 'model_ids': {'gpt-5': 'gpt-5-prod-eu'}},
+            people['a'],
+        )
+
+        resp = await client.post(
+            f'/portal/inference/nodes/{node_id}/models/test', json={'model': 'gpt-4.1-prod'}, headers=people['a']
+        )
+
+        assert (resp.json()['outcome'], resp.json()['model']) == ('ok', 'gpt-4.1-prod')
+        assert json.loads(world.provider.sent[0].content)['model'] == 'gpt-4.1-prod'
 
     async def test_it_signs_with_the_apps_shared_credentials(self, client, people, world):
         world.answer(

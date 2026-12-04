@@ -27,6 +27,6 @@ class ModelTest(BaseModel):
     model: str = Field(
         min_length=1,
         max_length=_MAX_MODEL_ID,
-        description="The provider's own id for the model, sent as given: for a model already served, its model_ids "
-        'entry, else its name',
+        description="The model as igni names it: one the connection serves is sent by the provider's id its "
+        "model_ids maps it to; any other name is taken as the provider's own id",
     )

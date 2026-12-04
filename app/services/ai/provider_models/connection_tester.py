@@ -59,11 +59,17 @@ class ConnectionTester:
         return await tester.test(backend, model=model)
 
     async def test_stored_model(self, node_id: str, *, model: str, by: PortalUser) -> ModelTestResult:
-        """Test *model* on a stored connection *by* may see. Raises `NodeNotAdded` for any other."""
+        """Test *model* on a stored connection *by* may see. Raises `NodeNotAdded` for any other.
+
+        *model* is igni's name for it: one the connection serves is sent by
+        the provider's id its `model_ids` maps it to (an Azure deployment, a
+        Bedrock profile); any other name is the provider's own id, a model
+        about to be added.
+        """
         found = await self._nodes.get(node_id, by=by)
         backend = self._node_rows.to_backend(found.node, found.org_id)
         tester = ModelTester(credentials=self._credentials, client_factory=self._client_factory)
-        return await tester.test(backend, model=model)
+        return await tester.test(backend, model=backend.model_ids.get(model, model))
 
     async def _allowed(self, backend: InferenceBackend, *, by: PortalUser) -> None:
         """An organisation admin's draft may not sign as the server or point at it; a super admin's may."""

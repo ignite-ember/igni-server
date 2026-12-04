@@ -7962,7 +7962,7 @@
         "description": "One model to try on a stored connection.",
         "properties": {
           "model": {
-            "description": "The provider's own id for the model, sent as given: for a model already served, its model_ids entry, else its name",
+            "description": "The model as igni names it: one the connection serves is sent by the provider's id its model_ids maps it to; any other name is taken as the provider's own id",
             "maxLength": 2048,
             "minLength": 1,
             "title": "Model",
@@ -25552,7 +25552,7 @@
     },
     "/v1/portal/inference/nodes/{node_id}/models/test": {
       "post": {
-        "description": "Test one model on a stored connection with its stored address and credentials: one request for one output token, sent by the provider's own id (model) as given. Nothing is stored. Who may call it is as for PATCH; another organisation's connection is 404.",
+        "description": "Test one model on a stored connection with its stored address and credentials: one request for one output token. model is igni's name for it: one the connection serves is sent by the provider's id its model_ids maps it to, any other name as the provider's own id; the result's model is the id sent. Nothing is stored. Who may call it is as for PATCH; another organisation's connection is 404.",
         "operationId": "test_stored_model_v1_portal_inference_nodes__node_id__models_test_post",
         "parameters": [
           {

@@ -90,8 +90,9 @@ async def test_draft_model(
     status_code=status.HTTP_200_OK,
     description=(
         "Test one model on a stored connection with its stored address and credentials: one request for one "
-        "output token, sent by the provider's own id (model) as given. Nothing is stored. Who may call it is as "
-        "for PATCH; another organisation's connection is 404."
+        "output token. model is igni's name for it: one the connection serves is sent by the provider's id its "
+        "model_ids maps it to, any other name as the provider's own id; the result's model is the id sent. "
+        "Nothing is stored. Who may call it is as for PATCH; another organisation's connection is 404."
     ),
 )
 async def test_stored_model(
