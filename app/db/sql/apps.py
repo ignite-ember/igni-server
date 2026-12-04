@@ -12,8 +12,10 @@ from collections import defaultdict
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 
+from app.db.sql.models.named_secret import APP_SCOPE
 from app.db.sql.models.org_app import OrgApp
 from app.db.sql.models.org_app_extension import OrgAppExtension
+from app.db.sql.named_secrets import NamedSecretsDB
 from app.db.sql.tenancy import TenantData
 
 
@@ -53,7 +55,9 @@ class AppsDB(TenantData):
             return app.group_id if app is not None else None
 
     async def remove(self, org_id: str, app_id: str) -> None:
+        """Delete the app, and its secrets with it."""
         async with self.session_scope(org_id) as session:
+            await session.execute(NamedSecretsDB.forgetting(APP_SCOPE, [app_id]))
             await session.execute(delete(OrgApp).where(OrgApp.app_id == app_id))
 
 

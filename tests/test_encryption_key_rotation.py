@@ -60,6 +60,7 @@ _WRITES_CIPHERTEXT = {
     'app/db/sql/signing_keys.py': ('signing_keys', 'encrypted_private_key'),
     'app/db/sql/inference_nodes.py': ('inference_nodes', 'api_key'),
     'app/services/cloud/vm_credentials.py': ('vm_credentials', 'pending_pickup'),
+    'app/services/cloud/named_secrets.py': ('named_secrets', 'value'),
 }
 
 #: Modules that call `encrypt_secret` for a value held in Redis, not in a

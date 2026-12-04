@@ -152,6 +152,16 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     ('POST', '/portal/apps/{other}/vm-credential'),
     # So are API keys: another organisation's key is not found (§22).
     ('DELETE', '/portal/api-keys/{other}'),
+    # Named secrets: another organisation's group, app or profile is not found.
+    ('GET', '/portal/groups/{group}/secrets'),
+    ('PUT', '/portal/groups/{group}/secrets/{other}'),
+    ('DELETE', '/portal/groups/{group}/secrets/{other}'),
+    ('GET', '/portal/apps/{other}/secrets'),
+    ('PUT', '/portal/apps/{other}/secrets/{other}'),
+    ('DELETE', '/portal/apps/{other}/secrets/{other}'),
+    ('GET', '/portal/orgs/{org_b}/vm-profiles/{other}/secrets'),
+    ('PUT', '/portal/orgs/{org_b}/vm-profiles/{other}/secrets/{other}'),
+    ('DELETE', '/portal/orgs/{org_b}/vm-profiles/{other}/secrets/{other}'),
 ]
 
 # Endpoints that answer 2xx to a foreign identifier *by design*, each with

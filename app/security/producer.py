@@ -155,3 +155,8 @@ async def require_desktop_person(
     if caller.kind != PERSON or JWTService().decode_token(token or '').is_a_vms:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only a person's own session asks this")
     return caller
+
+
+async def in_a_vm(token: str | None = Depends(_bearer)) -> bool:
+    """Whether a person's session is the one their cloud VM buys with its credential (it carries `inc`)."""
+    return JWTService().decode_token(token or '').is_a_vms

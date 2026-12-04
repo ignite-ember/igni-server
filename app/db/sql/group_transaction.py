@@ -22,7 +22,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.sql.group_entries import GroupEntriesDB
 from app.db.sql.group_extensions import GroupExtensionsDB
 from app.db.sql.group_members import GroupMembersDB
+from app.db.sql.models.named_secret import GROUP_SCOPE
 from app.db.sql.models.org_group import OrgGroup
+from app.db.sql.named_secrets import NamedSecretsDB
 from app.db.sql.schemas.group import GroupNameTaken, GroupTally
 from app.db.sql.tenancy import TenantScoped, TenantSessions
 
@@ -77,6 +79,8 @@ class GroupTransaction:
             raise GroupNameTaken(group.name) from exc
 
     async def remove(self, group: OrgGroup) -> None:
+        """Delete the group, and its secrets with it."""
+        await self._session.execute(NamedSecretsDB.forgetting(GROUP_SCOPE, [group.id]))
         await self._session.delete(group)
         await self._session.flush()
 

@@ -113,6 +113,24 @@ class VmProfileAssignedAudit(BaseModel):
     vm_profile_id: str | None
 
 
+class SecretSetAudit(BaseModel):
+    """A secret stored or its value replaced: where and by what name, never the value."""
+
+    scope: str
+    scope_id: str
+    name: str
+    #: False when it replaced the value of one already there.
+    created: bool
+
+
+class SecretRemovedAudit(BaseModel):
+    """A secret removed: where and by what name."""
+
+    scope: str
+    scope_id: str
+    name: str
+
+
 class Change(BaseModel):
     """A setting's value before and after, as `{"from": …, "to": …}`."""
 

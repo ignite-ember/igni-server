@@ -1,0 +1,27 @@
+"""`/v1/me/secrets`: the named secrets igni in a cloud VM puts in its agents' shell environment.
+
+The only route that returns a secret's value. A space gets its app's VM
+profile's, its app's group's, its app's and its own; an app its profile's,
+its group's and its own; a person, only from their cloud VM's session,
+their profile's and their group's. A later scope's value replaces an
+earlier one's of the same name. A person's session on their own computer
+gets none.
+"""
+
+from fastapi import APIRouter, Depends, Response
+
+from app.api.base_v1.schema.named_secrets import VmSecretSet
+from app.security.producer import in_a_vm, ProducerCaller, require_producer
+from app.services.cloud.named_secrets import NamedSecrets
+from app.services.cloud.vm_profile_refusals import VmProfileRefusals
+
+router = APIRouter(prefix='/me/secrets')
+
+
+@router.get('', response_model=VmSecretSet)
+async def my_secrets(
+    response: Response, caller: ProducerCaller = Depends(require_producer), vm: bool = Depends(in_a_vm)
+) -> VmSecretSet:
+    response.headers['Cache-Control'] = 'no-store'
+    with VmProfileRefusals():
+        return await NamedSecrets().for_vm(caller, in_a_vm=vm)
