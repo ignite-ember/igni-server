@@ -78,10 +78,10 @@ export function ExtensionsTab({ groupId, isAdmin }: { groupId: string; isAdmin: 
       <PageEmpty
         icon="puzzle"
         title="No extensions to give"
-        hint="An extension appears here once your organisation approves it under Allowed extensions."
+        hint="An extension appears here once your organisation enables it under Extensions."
         action={
           <Link className="text-link" to="/extensions">
-            Open Allowed extensions
+            Open Extensions
           </Link>
         }
       />

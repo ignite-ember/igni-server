@@ -12,7 +12,8 @@ import { CLIENT_STATE, licenceMeta } from './modules'
 /**
  * One registration as a card: its state, licence and kind as chips, the
  * thumbprint to compare while it waits, and the decisions a super admin
- * can make on it. Shared by Extensions and Platform.
+ * can make on it. Shared by Extensions and Platform; on an extension each
+ * decision says it is the server's, for every organisation.
  */
 export function RegistrationCard({
   registration,
@@ -34,6 +35,7 @@ export function RegistrationCard({
   const extension = registration.extension
   const platform = registration.kind === 'platform'
   const name = registration.name
+  const scope = platform ? { approve: '', revoke: '', remove: '' } : { approve: ' for the server', revoke: ' for every organisation', remove: ' from the server' }
   return (
     <Card
       name={name}
@@ -79,13 +81,13 @@ export function RegistrationCard({
       actions={
         <>
           {registration.state !== 'approved' && (
-            <Button variant="icon" size="sm" label={`Approve ${name}`} icon={<Icon name="check" />} disabled={busy} onClick={onApprove} />
+            <Button variant="icon" size="sm" label={`Approve ${name}${scope.approve}`} icon={<Icon name="check" />} disabled={busy} onClick={onApprove} />
           )}
           {registration.state === 'approved' && (
-            <Button variant="icon" size="sm" label={`Revoke ${name}`} icon={<Icon name="slash" />} disabled={busy} onClick={onRevoke} />
+            <Button variant="icon" size="sm" label={`Revoke ${name}${scope.revoke}`} icon={<Icon name="slash" />} disabled={busy} onClick={onRevoke} />
           )}
           {registration.state !== 'approved' && (
-            <Button variant="icon" size="sm" label={`Remove ${name}`} icon={<Icon name="trash" />} disabled={busy} onClick={onRemove} />
+            <Button variant="icon" size="sm" label={`Remove ${name}${scope.remove}`} icon={<Icon name="trash" />} disabled={busy} onClick={onRemove} />
           )}
           <a
             className="button button--icon button--sm"

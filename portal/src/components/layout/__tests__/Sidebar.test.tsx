@@ -64,7 +64,7 @@ describe('who sees which rows', () => {
         'Groups',
         'Models & limits',
         'Apps',
-        'Allowed extensions',
+        'Extensions',
         'Cloud workspaces',
         'Activity & compliance',
       ]),
@@ -80,13 +80,20 @@ describe('who sees which rows', () => {
     expect(heading.closest('.sidebar-zone--server')).not.toBeNull()
     expect(screen.getByRole('link', { name: 'Organisations' })).toHaveAttribute('href', '/organisations')
     expect(screen.getByRole('link', { name: 'Super admins' })).toHaveAttribute('href', '/super-admins')
-    expect(screen.getByRole('link', { name: 'Extensions' })).toHaveAttribute('href', '/services')
-    // The cloud's own components are not extensions: their own row, right after Extensions, in the Server section.
+    // One Extensions row, the organisation's: a super admin approves for the server there too, even as a member here.
+    const extensions = screen.getAllByRole('link', { name: 'Extensions' })
+    expect(extensions).toHaveLength(1)
+    expect(extensions[0]).toHaveAttribute('href', '/extensions')
+    expect(extensions[0].closest('.sidebar-zone--server')).toBeNull()
+    expect(document.querySelector('a[href="/services"]')).toBeNull()
+    // The cloud's own components are not extensions: their own row, right after Super admins, in the Server section.
     const platform = screen.getByRole('link', { name: 'Platform' })
     expect(platform).toHaveAttribute('href', '/platform')
     expect(platform.closest('.sidebar-zone--server')).not.toBeNull()
     const serverRows = NAV_SECTIONS.find((s) => s.id === 'server')?.items.map((i) => i.path) ?? []
-    expect(serverRows.indexOf('platform')).toBe(serverRows.indexOf('services') + 1)
+    expect(serverRows).not.toContain('services')
+    expect(serverRows).not.toContain('extensions')
+    expect(serverRows.indexOf('platform')).toBe(serverRows.indexOf('super-admins') + 1)
     expect(screen.getByRole('link', { name: 'All models & limits' })).toHaveAttribute('href', '/inference')
     expect(screen.getByRole('link', { name: 'Models & limits' })).toHaveAttribute('href', '/models')
     // Running across organisations lives here and nowhere in an organisation's own rows.
@@ -106,6 +113,10 @@ describe('who sees which rows', () => {
     // An org admin approves extensions for the organisation; a member does not see the row.
     expect(visibleSections(true, false)[0].items.map((i) => i.path)).toContain('extensions')
     expect(visibleSections(false, false)[0].items.map((i) => i.path)).not.toContain('extensions')
+    // A super admin who is only a member here still has the one Extensions row, in the organisation's section.
+    expect(visibleSections(false, true)[0].items.map((i) => i.path)).toContain('extensions')
+    expect(visibleSections(false, true).flatMap((s) => s.items).filter((i) => i.label === 'Extensions')).toHaveLength(1)
+    expect(visibleSections(false, true)[0].items.map((i) => i.path)).not.toContain('compliance')
     expect(visibleSections(true, false).map((s) => s.id)).not.toContain('server')
     expect(visibleSections(false, true).map((s) => s.id)).toContain('server')
     expect(labels(visibleSections(true, false))).not.toContain('Run across organisations')

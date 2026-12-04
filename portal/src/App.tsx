@@ -26,8 +26,7 @@ import { CompliancePage } from "./pages/CompliancePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SuperAdminsPage } from "./pages/SuperAdminsPage";
 import { OrganisationsPage } from "./pages/OrganisationsPage";
-import { ServicesPage } from "./pages/ServicesPage";
-import { ServiceDetailPage } from "./pages/ServiceDetailPage";
+import { PlatformClientPage } from "./pages/PlatformClientPage";
 import { PlatformPage } from "./pages/PlatformPage";
 import { WelcomePage } from "./pages/WelcomePage";
 import { AppsPage } from "./pages/AppsPage";
@@ -39,7 +38,9 @@ import { ModelsAndLimitsPage } from "./pages/ModelsAndLimitsPage";
 import { ModelSettingsPage } from "./pages/ModelSettingsPage";
 import { ServerCommandsPage } from "./pages/ServerCommandsPage";
 import { MovedTo } from "./components/layout/MovedTo";
-import { OrgExtensionsPage } from "./pages/OrgExtensionsPage";
+import { ExtensionsPage } from "./pages/ExtensionsPage";
+import { ExtensionDetailPage } from "./pages/ExtensionDetailPage";
+import { ExtensionMoved } from "./components/layout/ExtensionMoved";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -102,7 +103,9 @@ export default function App() {
                       />
                       <Route path="apps" element={<AppsPage />} />
                       <Route path="apps/:appId" element={<AppDetailPage />} />
-                      <Route path="extensions" element={<OrgExtensionsPage />} />
+                      <Route path="extensions" element={<ExtensionsPage />} />
+                      {/* A platform client opened here is sent on to platform/ by the page itself, once it knows the kind. */}
+                      <Route path="extensions/:clientId" element={<ExtensionDetailPage />} />
                       <Route path="cloud-workspaces" element={<CloudWorkspacesPage />} />
                       <Route path="cloud-workspaces/profiles/new" element={<VmProfilePage />} />
                       <Route path="cloud-workspaces/profiles/:id" element={<VmProfilePage />} />
@@ -115,7 +118,7 @@ export default function App() {
                       <Route path="run-limits" element={<MovedTo to="/groups" tab="limits" />} />
                       <Route path="api-keys" element={<MovedTo to="/settings" tab="keys" />} />
                       <Route path="erasures" element={<MovedTo to="/compliance" tab="retention" />} />
-                      <Route path="licence" element={<MovedTo to="/services" tab="licence" />} />
+                      <Route path="licence" element={<MovedTo to="/extensions" tab="licence" />} />
                       <Route path="compliance" element={<CompliancePage />} />
                       <Route path="models" element={<ModelsPage />} />
                       <Route path="inference" element={<ModelsAndLimitsPage />} />
@@ -130,12 +133,12 @@ export default function App() {
                       <Route path="settings" element={<SettingsPage />} />
                       <Route path="super-admins" element={<SuperAdminsPage />} />
                       <Route path="organisations" element={<OrganisationsPage />} />
-                      <Route path="services" element={<ServicesPage />} />
+                      {/* The Server menu's Extensions page folded into Extensions; its old addresses land there. */}
+                      <Route path="services" element={<MovedTo to="/extensions" />} />
+                      <Route path="services/:clientId" element={<ExtensionMoved />} />
                       <Route path="server-commands" element={<ServerCommandsPage />} />
-                      {/* A platform client opened under services/ is sent on to platform/ by the page itself, once it knows the kind. */}
-                      <Route path="services/:clientId" element={<ServiceDetailPage />} />
                       <Route path="platform" element={<PlatformPage />} />
-                      <Route path="platform/:clientId" element={<ServiceDetailPage area="platform" />} />
+                      <Route path="platform/:clientId" element={<PlatformClientPage />} />
                       <Route path="welcome" element={<WelcomePage />} />
                     </Route>
                   </Route>

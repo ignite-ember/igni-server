@@ -24,8 +24,8 @@ export const KIND_LABEL: Record<RegisteredClientKind, string> = {
  * gateway and node agents — serve every organisation and are offered to
  * none, so they are not extensions: they have their own Platform page.
  */
-export function listPath(kind: RegisteredClientKind | undefined): '/platform' | '/services' {
-  return kind === 'platform' ? '/platform' : '/services'
+export function listPath(kind: RegisteredClientKind | undefined): '/platform' | '/extensions' {
+  return kind === 'platform' ? '/platform' : '/extensions'
 }
 
 /** A registration's own page, under the page it is listed on. */

@@ -23,6 +23,9 @@ const PLATFORM_CONSEQUENCE: Partial<Record<ServiceDecision, string>> = {
 
 const CONFIRM: Record<ServiceDecision, string> = { approve: 'Approve', revoke: 'Revoke', remove: 'Remove' }
 
+/** Whom an extension's decision reaches, in its dialog's title: the server's decisions are every organisation's. */
+const SERVICE_SCOPE: Record<ServiceDecision, string> = { approve: ' for every organisation', revoke: ' for every organisation', remove: ' from the server' }
+
 /**
  * A super admin's decision on a registered extension, from the list or
  * from its own page. Every decision asks first and says who it reaches;
@@ -47,7 +50,7 @@ export function useServiceDecision({ onRemoved }: { onRemoved?: () => void } = {
 
   const dialog = confirming && (
     <ConfirmDialog
-      title={`${CONFIRM[confirming.decision]} ${confirming.registration.name}?`}
+      title={`${CONFIRM[confirming.decision]} ${confirming.registration.name}${confirming.registration.kind === 'service' ? SERVICE_SCOPE[confirming.decision] : ''}?`}
       confirmLabel={CONFIRM[confirming.decision]}
       danger={confirming.decision !== 'approve'}
       requiredCheck={

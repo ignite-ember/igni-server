@@ -122,7 +122,7 @@ describe('Needs you', () => {
     expect(orgExtensionNeeds({ org_id: 'o', awaiting: 0, extensions: [entry('Fleet', true, ago(2))] })).toEqual([])
   })
 
-  test('a waiting extension goes to its own page', () => {
+  test('a waiting extension goes to Extensions, where waiting ones lead the page', () => {
     const clients = [
       { client_id: 'c 1', name: 'CodeIndex', state: 'pending' },
       { client_id: 'c2', name: 'Fleet', state: 'approved' },
@@ -130,7 +130,7 @@ describe('Needs you', () => {
     const items = pendingClientNeeds(clients)
     expect(items).toHaveLength(1)
     expect(items[0].title).toBe('CodeIndex is waiting for approval')
-    expect(items[0].action).toEqual({ label: 'Review CodeIndex', to: '/services/c%201' })
+    expect(items[0].action).toEqual({ label: 'Review CodeIndex', to: '/extensions' })
   })
 
   test('a waiting platform component goes to its page under Platform, an extension or app under Extensions', () => {
@@ -141,7 +141,7 @@ describe('Needs you', () => {
     const [gateway, codeindex] = pendingClientNeeds(clients)
     expect(gateway).toMatchObject({ category: 'Platform', action: { label: 'Review Fleet gateway', to: '/platform/gw%201' } })
     expect(gateway.body).toBe("Check its thumbprint against the component's own log before you approve it.")
-    expect(codeindex).toMatchObject({ category: 'Extensions', action: { to: '/services/c2' } })
+    expect(codeindex).toMatchObject({ category: 'Extensions', action: { to: '/extensions' } })
     expect(codeindex.body).toBe("Check its thumbprint against the extension's own log before you approve it.")
   })
 
@@ -150,7 +150,7 @@ describe('Needs you', () => {
     const [kept] = heldUpdateNeeds([{ ...base, approved_version: '1.0' }])
     expect(kept.title).toBe('Fleet 2.0 asks for more access')
     expect(kept.body).toBe('People keep 1.0 until you decide.')
-    expect(kept.action).toEqual({ label: 'Review Fleet 2.0', to: '/services/c1' })
+    expect(kept.action).toEqual({ label: 'Review Fleet 2.0', to: '/extensions/c1' })
     expect(heldUpdateNeeds([{ ...base, approved_version: null }])[0].body).toBe('Nobody gets it until you decide.')
   })
 
@@ -175,7 +175,7 @@ describe('Needs you', () => {
     })
     expect(items.map((i) => i.title)).toEqual(["This server's clock is behind", 'Fleet: grace period', 'CodeIndex: read-only'])
     expect(items.map((i) => i.tone)).toEqual(['danger', 'live', 'danger'])
-    expect(items[1]).toMatchObject({ body: 'Fleet lapsed.', action: { to: '/services?tab=licence' } })
+    expect(items[1]).toMatchObject({ body: 'Fleet lapsed.', action: { to: '/extensions?tab=licence' } })
     expect(licenceNeeds({ warnings: [] })).toEqual([])
   })
 

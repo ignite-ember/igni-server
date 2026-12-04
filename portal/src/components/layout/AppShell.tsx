@@ -8,7 +8,10 @@ import { NoOrganisation } from './NoOrganisation'
 import { Sidebar } from './Sidebar'
 
 /** Pages that are about the account or the server, not an organisation. */
-const WITHOUT_AN_ORGANISATION = ['/settings', '/super-admins', '/organisations', '/services', '/platform']
+const WITHOUT_AN_ORGANISATION = ['/settings', '/super-admins', '/organisations', '/platform']
+
+/** Pages a super admin needs in no organisation too: approving extensions is the server's. */
+const SERVER_PARTS_FOR_A_SUPER_ADMIN = ['/extensions']
 
 /** The signed-in frame: the sidebar, then the page in its centred column. */
 export function AppShell() {
@@ -25,7 +28,10 @@ export function AppShell() {
     if (!pane.contains(document.activeElement)) pane.focus({ preventScroll: true })
   }, [location.pathname])
   const inNoOrganisation = meQuery.data !== undefined && (meQuery.data.organizations ?? []).length === 0
-  const pageNeedsOne = !WITHOUT_AN_ORGANISATION.some((path) => location.pathname.startsWith(path))
+  const isSuperAdmin = meQuery.data?.is_super_admin === true
+  const pageNeedsOne =
+    !WITHOUT_AN_ORGANISATION.some((path) => location.pathname.startsWith(path)) &&
+    !(isSuperAdmin && SERVER_PARTS_FOR_A_SUPER_ADMIN.some((path) => location.pathname.startsWith(path)))
 
   return (
     <div className="shell">

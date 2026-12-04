@@ -746,14 +746,14 @@ This supersedes the navigation table in Part 1 §3.1. One kind of thing per page
 |---|---|---|
 | Organisations | `/organisations` | — |
 | Super admins | `/super-admins` | — |
-| Extensions | `/services` | installed / available / **licence** |
+| Extensions | `/services` | installed / available / **licence** (since folded into the organisation's Extensions, `/extensions`) |
 | Models & limits | `/inference` | connections / limits |
 
 Your account (`/settings`, account menu) has tabs account / keys (API keys) / everyone (Everyone's keys, admin).
 
 **Agent limits** went to Groups: `org_run_quotas` is one row per organisation and reaches igni in each member's group pack (`RunLimitsEntry`), for local and cloud sessions alike, so Cloud workspaces would have implied it only limits the cloud.
 
-**Old addresses** redirect (`components/layout/MovedTo.tsx`, keeping the query and hash): `/vm-profiles` → `/cloud-workspaces?tab=profiles`, `/vm-commands` → `?tab=commands`, `/vm-credentials` → `?tab=access`, `/agent-limits` and `/run-limits` → `/groups?tab=limits`, `/api-keys` → `/settings?tab=keys`, `/erasures` → `/compliance?tab=retention`, `/licence` → `/services?tab=licence`, `/cloud-limits` → `/inference?tab=limits`.
+**Old addresses** redirect (`components/layout/MovedTo.tsx`, keeping the query and hash): `/vm-profiles` → `/cloud-workspaces?tab=profiles`, `/vm-commands` → `?tab=commands`, `/vm-credentials` → `?tab=access`, `/agent-limits` and `/run-limits` → `/groups?tab=limits`, `/api-keys` → `/settings?tab=keys`, `/erasures` → `/compliance?tab=retention`, `/licence` → `/extensions?tab=licence`, `/cloud-limits` → `/inference?tab=limits`. The Server menu's Extensions page folded into the organisation's Extensions page: `/services` → `/extensions`, `/services/:clientId` → `/extensions/:clientId`.
 
 ### What the final round did
 

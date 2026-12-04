@@ -31,7 +31,7 @@ export function AppExtensions({ appId, group, onFeedback }: { appId: string; gro
         )
       }
     >
-      {extensions.isSuccess && list.length === 0 && <p className="help-line">No extensions approved for your organisation yet. Approve them under Allowed extensions.</p>}
+      {extensions.isSuccess && list.length === 0 && <p className="help-line">No extensions enabled for your organisation yet. Enable them under Extensions.</p>}
       {list.map((extension) =>
         group ? (
           <SettingRow

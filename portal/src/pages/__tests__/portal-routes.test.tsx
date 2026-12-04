@@ -65,7 +65,12 @@ describe('old addresses keep working', () => {
     ['/vm-commands', '/cloud-workspaces', '?tab=commands'],
     ['/vm-credentials', '/cloud-workspaces', '?tab=access'],
     ['/api-keys', '/settings', '?tab=keys'],
-    ['/licence', '/services', '?tab=licence'],
+    ['/licence', '/extensions', '?tab=licence'],
+    // The Server menu's Extensions page folded into the organisation's Extensions page.
+    ['/services', '/extensions', ''],
+    ['/services?tab=licence', '/extensions', '?tab=licence'],
+    ['/services/client-codeindex', '/extensions/client-codeindex', ''],
+    ['/services/c%201?x=1', '/extensions/c%201', '?x=1'],
     ['/cloud-limits', '/inference', '?tab=limits'],
   ])('%s goes to %s%s', async (from, to, search) => {
     window.history.pushState({}, '', from)
@@ -76,7 +81,7 @@ describe('old addresses keep working', () => {
   })
 
   test('the new names and the kept ones are all routes', () => {
-    for (const path of ['"models"', '"agent-limits"', '"run-limits"', '"inference"', '"services"', '"platform"', '"platform/:clientId"', '"cloud-workspaces"', '"vm-profiles"', '"vm-commands"', '"vm-credentials"', '"cloud-limits"', '"api-keys"', '"licence"', '"erasures"', '"settings"', '"compliance"']) {
+    for (const path of ['"models"', '"agent-limits"', '"run-limits"', '"inference"', '"services"', '"services/:clientId"', '"extensions"', '"extensions/:clientId"', '"platform"', '"platform/:clientId"', '"cloud-workspaces"', '"vm-profiles"', '"vm-commands"', '"vm-credentials"', '"cloud-limits"', '"api-keys"', '"licence"', '"erasures"', '"settings"', '"compliance"']) {
       expect(APP_SOURCE, path).toContain(`path=${path}`)
     }
   })

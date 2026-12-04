@@ -1,6 +1,8 @@
 /**
- * One service and the whole of its extension: what a super admin reads
- * before approving it. Driven by the real Artifacts and CodeIndex
+ * One extension at /extensions/:clientId — for a super admin, the
+ * service and the whole of its extension: what they read before
+ * approving it; for an organisation's admin, whether it is enabled in
+ * their organisation — and a platform client under /platform/:clientId. Driven by the real Artifacts and CodeIndex
  * manifests, and by a manifest with most of its keys missing — the
  * service is the party being vetted, so the page cannot trust it to send
  * a complete one.
@@ -13,8 +15,9 @@ import { Route, Routes, useLocation } from 'react-router-dom'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { ARTIFACTS_EXTENSION, CODEINDEX_EXTENSION } from '../../test/fixtures/serviceExtensions'
-import { ServiceDetailPage } from '../ServiceDetailPage'
-import type { RegisteredClientDetail, ServiceExtensionDetail } from '../../types'
+import { ExtensionDetailPage } from '../ExtensionDetailPage'
+import { PlatformClientPage } from '../PlatformClientPage'
+import type { OrganisationExtension, RegisteredClientDetail, ServiceExtensionDetail } from '../../types'
 
 const ME = {
   user_id: 'boss',
@@ -74,16 +77,16 @@ function Where() {
   return <output aria-label="Location">{useLocation().pathname}</output>
 }
 
-/** The page as App mounts it, under both lists; opened under Extensions unless `under` says Platform. */
-function renderAt(clientId: string, under: 'services' | 'platform' = 'services') {
+/** The pages as App mounts them; opened under Extensions unless `under` says Platform. */
+function renderAt(clientId: string, under: 'extensions' | 'platform' = 'extensions') {
   return renderWithProviders(
     <>
       <Where />
       <Routes>
-        <Route path="/services" element={<p>The list of services</p>} />
-        <Route path="/services/:clientId" element={<ServiceDetailPage />} />
+        <Route path="/extensions" element={<p>The list of extensions</p>} />
+        <Route path="/extensions/:clientId" element={<ExtensionDetailPage />} />
         <Route path="/platform" element={<p>The platform&apos;s components</p>} />
-        <Route path="/platform/:clientId" element={<ServiceDetailPage area="platform" />} />
+        <Route path="/platform/:clientId" element={<PlatformClientPage />} />
       </Routes>
     </>,
     { route: `/${under}/${clientId}` },
@@ -111,7 +114,7 @@ function list(container: HTMLElement, name: string): string[] {
   )
 }
 
-describe('ServiceDetailPage', () => {
+describe('ExtensionDetailPage', () => {
   test('puts a held update, and what it adds, right after the thumbprint', async () => {
     serve({
       ...ARTIFACTS,
@@ -140,7 +143,7 @@ describe('ServiceDetailPage', () => {
     expect(within(held).getByRole('button', { name: 'Reject version 0.2.0 of Artifacts' })).toBeInTheDocument()
     expect(screen.getByText('Update asks for more: 0.2.0')).toBeInTheDocument()
     const regions = screen.getAllByRole('region').map((region) => region.getAttribute('aria-labelledby'))
-    expect(regions.slice(0, 2)).toEqual(['service-thumbprint', 'held-update'])
+    expect(regions.indexOf('held-update')).toBe(regions.indexOf('service-thumbprint') + 1)
   })
 
   test('says a platform client ships no extension, rather than that it has not uploaded one', async () => {
@@ -171,11 +174,12 @@ describe('ServiceDetailPage', () => {
     expect(within(thumbprint).getByText(CODEINDEX.thumbprint).tagName).toBe('CODE')
     expect(within(thumbprint).getByText(/character for character/i)).toBeInTheDocument()
     expect(within(thumbprint).getByText('https://codeindex.acmecorp.io/auth/callback')).toBeInTheDocument()
-    expect(screen.getByText('Waiting for approval')).toBeInTheDocument()
+    expect(screen.getByText('Waiting for approval for the server')).toBeInTheDocument()
 
     // Ahead of every section about the extension, in reading order.
     const regions = screen.getAllByRole('region').map((region) => region.getAttribute('aria-labelledby'))
-    expect(regions[0]).toBe('service-thumbprint')
+    expect(regions.indexOf('service-thumbprint')).toBeLessThan(regions.indexOf('extension-what'))
+    expect(regions.filter((id) => id?.startsWith('extension-')).every((id) => regions.indexOf(id) > regions.indexOf('service-thumbprint'))).toBe(true)
   })
 
   test('says what the extension is', async () => {
@@ -455,7 +459,7 @@ describe('ServiceDetailPage', () => {
     expect(screen.queryByRole('region', { name: 'What it is' })).not.toBeInTheDocument()
     // The thumbprint and the decision are still here.
     expect(screen.getByText(CODEINDEX.thumbprint)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Approve CodeIndex' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Approve CodeIndex for every organisation' })).toBeInTheDocument()
   })
 
   test('approves from here', async () => {
@@ -469,7 +473,7 @@ describe('ServiceDetailPage', () => {
     )
 
     renderAt('client-codeindex')
-    await userEvent.click(await screen.findByRole('button', { name: 'Approve CodeIndex' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve CodeIndex for every organisation' }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('checkbox', { name: "This matches the thumbprint in CodeIndex's log" }))
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Approve' }))
 
@@ -485,7 +489,7 @@ describe('ServiceDetailPage', () => {
     )
 
     renderAt('client-codeindex')
-    await userEvent.click(await screen.findByRole('button', { name: 'Approve CodeIndex' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve CodeIndex for every organisation' }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('checkbox', { name: "This matches the thumbprint in CodeIndex's log" }))
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Approve' }))
 
@@ -505,7 +509,7 @@ describe('ServiceDetailPage', () => {
 
     const user = userEvent.setup()
     renderAt('client-artifacts')
-    await user.click(await screen.findByRole('button', { name: 'Revoke Artifacts' }))
+    await user.click(await screen.findByRole('button', { name: 'Revoke Artifacts for every organisation' }))
     const dialog = await screen.findByRole('alertdialog')
     expect(within(dialog).getByText(/removes its extension/i)).toBeInTheDocument()
     expect(revoked).toBeNull()
@@ -520,10 +524,10 @@ describe('ServiceDetailPage', () => {
 
     const user = userEvent.setup()
     renderAt('client-codeindex')
-    await user.click(await screen.findByRole('button', { name: 'Remove CodeIndex' }))
+    await user.click(await screen.findByRole('button', { name: 'Remove CodeIndex from the server' }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
 
-    expect(await screen.findByText('The list of services')).toBeInTheDocument()
+    expect(await screen.findByText('The list of extensions')).toBeInTheDocument()
   })
 
   test('says so when there is no such service', async () => {
@@ -532,7 +536,7 @@ describe('ServiceDetailPage', () => {
     renderAt('client-gone')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'No such extension' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Extensions' })).toHaveAttribute('href', '/services')
+    expect(screen.getByRole('link', { name: 'Extensions' })).toHaveAttribute('href', '/extensions')
   })
 
   test('lists the organisations that enabled it, read-only', async () => {
@@ -598,9 +602,9 @@ describe('ServiceDetailPage', () => {
 
     renderAt('client-artifacts', 'platform')
 
-    expect(await screen.findByRole('link', { name: 'Extensions' })).toHaveAttribute('href', '/services')
+    expect(await screen.findByRole('link', { name: 'Extensions' })).toHaveAttribute('href', '/extensions')
     expect(screen.queryByRole('link', { name: 'Platform' })).not.toBeInTheDocument()
-    expect(screen.getByRole('status', { name: 'Location' })).toHaveTextContent('/services/client-artifacts')
+    expect(screen.getByRole('status', { name: 'Location' })).toHaveTextContent('/extensions/client-artifacts')
   })
 
   test("approving a platform client says it is offered to no organisation", async () => {
@@ -636,11 +640,136 @@ describe('ServiceDetailPage', () => {
     expect(screen.getByRole('link', { name: 'Platform' })).toHaveAttribute('href', '/platform')
   })
 
-  test('is not for anybody else', async () => {
-    server.use(http.get('/v1/portal/me', () => HttpResponse.json({ ...ME, is_super_admin: false })))
+  test('a member is told admins decide', async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json({ ...ME, is_super_admin: false, role: 'member', org_id: 'org-acme' })))
 
     renderAt('client-codeindex')
 
+    expect(await screen.findByText('Admins only')).toBeInTheDocument()
+  })
+
+  test('a platform client is not for anybody but a super admin', async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json({ ...ME, is_super_admin: false })))
+
+    renderAt('client-gateway', 'platform')
+
     expect(await screen.findByText('Super admins only')).toBeInTheDocument()
+  })
+})
+
+const ORG_ADMIN = { ...ME, user_id: 'ada', is_super_admin: false, role: 'admin', org_id: 'org-acme', org_display_name: 'Acme' }
+const BOSS_IN_ACME = { ...ME, role: 'admin', org_id: 'org-acme', org_display_name: 'Acme' }
+
+const OFFERED_ARTIFACTS: OrganisationExtension = {
+  client_id: 'client-artifacts',
+  name: 'Artifacts',
+  service_url: 'https://artifacts.acmecorp.io',
+  extension: summaryOf(ARTIFACTS_EXTENSION),
+  service_grants: [],
+  approved: false,
+  decided_at: null,
+  new: true,
+}
+
+/** This organisation's offer, with whatever it decides recorded; `clientsAsked` counts asks for the server's registration. */
+let clientsAsked = 0
+function serveOrg(me: object, extensions: OrganisationExtension[]) {
+  const decided: string[] = []
+  clientsAsked = 0
+  server.use(
+    http.get('/v1/portal/me', () => HttpResponse.json(me)),
+    http.get('/v1/portal/orgs/:orgId/extensions', ({ params }) => HttpResponse.json({ org_id: params.orgId, extensions, awaiting: 0 })),
+    http.post('/v1/portal/orgs/:orgId/extensions/:clientId/:decision', ({ params }) => {
+      decided.push(`${params.orgId} ${params.clientId} ${params.decision}`)
+      return HttpResponse.json(extensions[0])
+    }),
+    http.get('/v1/portal/clients/:clientId', ({ params }) => {
+      clientsAsked += 1
+      return params.clientId === ARTIFACTS.client_id ? HttpResponse.json({ ...ARTIFACTS, approved_organisations: 2 }) : HttpResponse.json({ detail: 'No such client' }, { status: 404 })
+    }),
+  )
+  return decided
+}
+
+describe('ExtensionDetailPage for an organisation admin', () => {
+  test("shows this organisation's decision and Enable, and nothing of the server", async () => {
+    const decided = serveOrg(ORG_ADMIN, [OFFERED_ARTIFACTS])
+    const user = userEvent.setup()
+
+    renderAt('client-artifacts')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Artifacts' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Extensions' })).toHaveAttribute('href', '/extensions')
+    const here = screen.getByRole('region', { name: 'In Acme' })
+    expect(within(here).getByText('Not enabled')).toBeInTheDocument()
+    expect(screen.getByText('New')).toBeInTheDocument()
+    // Nothing of the server: no thumbprint, registry, licence, Enabled in, or server-wide decision.
+    expect(screen.queryByRole('region', { name: 'Every organisation' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Key thumbprint' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Enabled in' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /every organisation|from the server/ })).toBeNull()
+    expect(screen.queryByText(/for the server/)).toBeNull()
+    expect(clientsAsked).toBe(0)
+
+    await user.click(screen.getByRole('button', { name: 'Enable' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Enable Artifacts for Acme?' })
+    expect(within(dialog).getByText('read Acme’s member directory: names, addresses and roles')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Enable' }))
+
+    await waitFor(() => expect(decided).toEqual(['org-acme client-artifacts approve']))
+  })
+
+  test('an enabled one is disabled from here', async () => {
+    const decided = serveOrg(ORG_ADMIN, [{ ...OFFERED_ARTIFACTS, approved: true, new: false, decided_at: '2026-11-20T10:00:00Z' }])
+    const user = userEvent.setup()
+
+    renderAt('client-artifacts')
+
+    await user.click(await screen.findByRole('button', { name: 'Disable' }))
+    await user.click(within(await screen.findByRole('alertdialog', { name: 'Disable Artifacts for Acme?' })).getByRole('button', { name: 'Disable' }))
+
+    await waitFor(() => expect(decided).toEqual(['org-acme client-artifacts revoke']))
+  })
+
+  test('one the server does not offer says so', async () => {
+    serveOrg(ORG_ADMIN, [OFFERED_ARTIFACTS])
+
+    renderAt('client-gone')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'No such extension' })).toBeInTheDocument()
+    expect(screen.getByText(/does not offer it to Acme/)).toBeInTheDocument()
+  })
+})
+
+describe('ExtensionDetailPage for a super admin in an organisation', () => {
+  test("puts this organisation's Enable in the header and the server's decisions apart, for every organisation", async () => {
+    const decided = serveOrg(BOSS_IN_ACME, [OFFERED_ARTIFACTS])
+    const user = userEvent.setup()
+
+    renderAt('client-artifacts')
+
+    const everywhere = await screen.findByRole('region', { name: 'Every organisation' })
+    expect(within(everywhere).getByRole('button', { name: 'Revoke Artifacts for every organisation' })).toBeInTheDocument()
+    expect(within(everywhere).queryByRole('button', { name: 'Enable' })).toBeNull()
+    expect(within(screen.getByRole('region', { name: 'In Acme' })).getByText('Not enabled')).toBeInTheDocument()
+    expect(screen.getByText('Approved for the server')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Key thumbprint' })).toBeInTheDocument()
+    expect(document.getElementById('enabled-in')).toContainElement(screen.getByRole('region', { name: 'Enabled in' }))
+
+    await user.click(screen.getByRole('button', { name: 'Enable' }))
+    await user.click(within(await screen.findByRole('alertdialog', { name: 'Enable Artifacts for Acme?' })).getByRole('button', { name: 'Enable' }))
+    await waitFor(() => expect(decided).toEqual(['org-acme client-artifacts approve']))
+  })
+
+  test('one waiting for approval is offered to no organisation yet', async () => {
+    serveOrg(BOSS_IN_ACME, [])
+    server.use(http.get('/v1/portal/clients/:clientId', () => HttpResponse.json(CODEINDEX)))
+
+    renderAt('client-codeindex')
+
+    const here = await screen.findByRole('region', { name: 'In Acme' })
+    expect(within(here).getByText(/No organisation is offered it until it is approved for the server/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Enable' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Approve CodeIndex for every organisation' })).toBeInTheDocument()
   })
 })

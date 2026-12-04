@@ -31,6 +31,7 @@ function renderAt(route: string) {
       <Route element={<AppShell />}>
         <Route path="dashboard" element={<p>the dashboard</p>} />
         <Route path="settings" element={<p>the settings</p>} />
+        <Route path="extensions" element={<p>the extensions</p>} />
       </Route>
     </Routes>,
     { route },
@@ -97,6 +98,26 @@ describe('AppShell with no organisation', () => {
     renderAt('/settings')
 
     expect(await screen.findByText('the settings')).toBeInTheDocument()
+  })
+
+  test("a super admin in none still opens Extensions, where the server's approvals are", async () => {
+    server.use(
+      http.get('/v1/portal/me', () => HttpResponse.json(me(true))),
+      http.get('/v1/portal/deployment/organizations', () => HttpResponse.json([])),
+    )
+
+    renderAt('/extensions')
+
+    expect(await screen.findByText('the extensions')).toBeInTheDocument()
+  })
+
+  test('anybody else in none is told who to ask, on Extensions too', async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json(me(false))))
+
+    renderAt('/extensions')
+
+    expect(await screen.findByText(/not in an organisation yet/i)).toBeInTheDocument()
+    expect(screen.queryByText('the extensions')).not.toBeInTheDocument()
   })
 
   test('somebody in an organisation sees the page', async () => {

@@ -14,6 +14,8 @@ export interface NavItem {
   icon: IconName
   /** Shown only to an admin of the active organisation. */
   adminOnly?: boolean
+  /** An `adminOnly` row a super admin sees too, whatever their role here: the server's part of it is theirs. */
+  superAdminToo?: boolean
   /** Lit for its own path only, not the pages under it. */
   exact?: boolean
   /** Other paths whose pages are this row's (without the leading slash). */
@@ -42,8 +44,8 @@ export const NAV_SECTIONS: NavSection[] = [
       // A connection's pages live under inference/nodes/: they are this organisation's.
       { label: 'Models & limits', path: 'models', icon: 'sparkle', owns: ['inference/nodes'] },
       { label: 'Apps', path: 'apps', icon: 'grid', adminOnly: true },
-      // What the server offers, and which of it this organisation lets act here.
-      { label: 'Allowed extensions', path: 'extensions', icon: 'shield', adminOnly: true },
+      // What the server offers and which of it this organisation enables; a super admin also approves and revokes for every organisation here.
+      { label: 'Extensions', path: 'extensions', icon: 'puzzle', adminOnly: true, superAdminToo: true },
       // A member runs commands on, and sees the background access of, their own workspace.
       { label: 'Cloud workspaces', path: 'cloud-workspaces', icon: 'box' },
       // Every endpoint behind it is `require_admin`: hidden for a member rather than shown and refused.
@@ -58,7 +60,6 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: 'Organisations', path: 'organisations', icon: 'building' },
       { label: 'Super admins', path: 'super-admins', icon: 'crown' },
-      { label: 'Extensions', path: 'services', icon: 'puzzle' },
       // The cloud's own components (Fleet's gateway, node agents): they serve every organisation, offered to none.
       { label: 'Platform', path: 'platform', icon: 'stack' },
       // Every organisation's connections, read-only; the org row of the same name is where one is managed.
@@ -80,6 +81,9 @@ export function navRowCurrent(item: NavItem, pathname: string): boolean {
 /** The sections this person sees, with the rows they may open. */
 export function visibleSections(isOrgAdmin: boolean, isSuperAdmin: boolean): NavSection[] {
   return NAV_SECTIONS.filter((section) => !section.superAdminOnly || isSuperAdmin)
-    .map((section) => ({ ...section, items: section.items.filter((item) => !item.adminOnly || isOrgAdmin) }))
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((item) => !item.adminOnly || isOrgAdmin || (item.superAdminToo === true && isSuperAdmin)),
+    }))
     .filter((section) => section.items.length > 0)
 }

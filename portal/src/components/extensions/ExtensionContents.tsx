@@ -1,33 +1,24 @@
+/**
+ * Everything an extension's manifest says it adds, touches, ships and
+ * takes over in igni, laid out for the super admin who reads it before
+ * approving the service that ships it.
+ */
+
 import { Fragment, type ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { Banner } from '../ui/Banner'
-import { Button } from '../ui/Button'
-import { Callout } from '../ui/Callout'
-import { Chip } from '../ui/Chip'
-import { CLIENT_STATE } from '../components/extensions/modules'
-import { formatExact, formatRelative } from '../ui/dates'
-import { Icon } from '../ui/Icon'
-import { PageEmpty } from '../ui/PageEmpty'
-import { PageLoading, PageShell } from '../ui/PageShell'
-import { StatusChip } from '../ui/StatusChip'
-import client from '../api/client'
-import { HeldUpdatePanel } from '../components/HeldUpdatePanel'
-import { ServiceEnabledInSection } from '../components/extensions/ServiceEnabledInSection'
-import { refusalOf } from '../api/refusal'
-import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { useServiceDecision } from '../hooks/useServiceDecision'
+
 import {
   describeHints,
   ExtensionManifest,
   ExtensionPluginContents,
   type ManifestPackaging,
   type ManifestPromptEdit,
-} from '../lib/extensionManifest'
-import { clientPath, KIND_LABEL, listPath } from '../lib/registeredClients'
-import type { ExtensionReview, RegisteredClientDetail, ServiceExtensionDetail, UserMe } from '../types'
-import './ServicesPage.css'
-import './ServiceDetailPage.css'
+} from '../../lib/extensionManifest'
+import type { ExtensionReview, ServiceExtensionDetail } from '../../types'
+import { Banner } from '../../ui/Banner'
+import { Callout } from '../../ui/Callout'
+import { Chip } from '../../ui/Chip'
+import { formatExact, formatRelative } from '../../ui/dates'
+import './extensionContents.css'
 
 const PACKAGING_LABEL: Record<ManifestPackaging['kind'], string> = {
   python: 'A Python package igni installs from the wheels in the bundle and runs on each machine',
@@ -473,7 +464,7 @@ function WhatItDoesToThePrompts({ manifest, plugin }: { manifest: ExtensionManif
     <Section
       id="extension-prompt"
       title="What it changes in igni's prompts"
-      caption="Per prompt — the main prompt, plan mode, any agent — an extension either overrides it whole or edits it. Edits from several extensions stack, in the order set on the Services page; another extension's override is the new starting point, and an edit aimed at a section that override does not have is left out."
+      caption="Per prompt — the main prompt, plan mode, any agent — an extension either overrides it whole or edits it. Edits from several extensions stack, in the priority order on the Extensions page; another extension's override is the new starting point, and an edit aimed at a section that override does not have is left out."
     >
       <Part title="Prompts it overrides" count={overrides.length}>
         {overrides.map((override) => {
@@ -533,7 +524,7 @@ function WhatItDoesToThePrompts({ manifest, plugin }: { manifest: ExtensionManif
  * land nowhere because an override leaves their section out.
  *
  * Nobody gets a contested thing by arriving first, and nobody decides it
- * here: the extension higher in the priority order on the Services page
+ * here: the extension higher in the priority order on the Extensions page
  * has it, on every machine, and nothing is held back. To change who has
  * it, reorder the priority.
  */
@@ -542,7 +533,7 @@ function ItsCollisions({ review }: { review: ExtensionReview }) {
     <Section
       id="extension-collisions"
       title="Where it collides with other extensions"
-      caption="Things only one extension can have. Two that want the same one collide, and the one higher in the priority order on the Services page has it — for everybody."
+      caption="Things only one extension can have. Two that want the same one collide, and the one higher in the priority order on the Extensions page has it — for everybody."
     >
       {review.unknown_targets.length > 0 && (
         <Callout tone="attention">
@@ -609,7 +600,7 @@ function AsSent({ manifest }: { manifest: Record<string, unknown> }) {
   )
 }
 
-function TheExtension({ extension }: { extension: ServiceExtensionDetail }) {
+export function TheExtension({ extension }: { extension: ServiceExtensionDetail }) {
   const manifest = new ExtensionManifest(extension.manifest)
   const plugin = new ExtensionPluginContents(extension.plugin)
   const { overrides, edits } = manifest.prompt
@@ -639,187 +630,5 @@ function TheExtension({ extension }: { extension: ServiceExtensionDetail }) {
       <ItsPlugin plugin={plugin} />
       <AsSent manifest={extension.manifest} />
     </div>
-  )
-}
-
-/**
- * One registered service, and everything its extension would put on
- * people's machines.
- *
- * The extension is the reason to come here before approving: approving a
- * service sends it to every signed-in machine in every organisation. So
- * this lays out what the manifest says — what it adds, what it may
- * touch, what it ships, what of igni it takes over, where it collides —
- * next to the thumbprint that says the registration is the service's at
- * all.
- *
- * Mounted twice: under Extensions for services and under Platform for
- * the cloud's own components. A registration opened under the other one
- * — an old link, or a bookmark from before Platform had its own page — is
- * sent on to its own.
- */
-export function ServiceDetailPage({ area = 'extensions' }: { area?: 'extensions' | 'platform' }) {
-  const { clientId = '' } = useParams<{ clientId: string }>()
-  const navigate = useNavigate()
-  const platform = area === 'platform'
-  const list = platform ? { label: 'Platform', to: '/platform' } : { label: 'Extensions', to: '/services' }
-  const noun = platform ? 'component' : 'extension'
-  const Noun = platform ? 'Component' : 'Extension'
-  const { decide, request, dialog } = useServiceDecision({ onRemoved: () => navigate(list.to) })
-
-  const me = useQuery({
-    queryKey: ['me'],
-    queryFn: () => client.get<UserMe>('/portal/me').then((r) => r.data),
-    staleTime: 5 * 60 * 1000,
-  })
-  const detail = useQuery({
-    queryKey: ['registered-client', clientId],
-    queryFn: () => {
-      // Written out whole, so the route check can match it.
-      const id = encodeURIComponent(clientId)
-      return client.get<RegisteredClientDetail>(`/portal/clients/${id}`).then((r) => r.data)
-    },
-    enabled: me.data?.is_super_admin === true && clientId !== '',
-  })
-  useDocumentTitle(detail.data ? detail.data.name : Noun)
-
-  const crumbs = [list, { label: detail.data?.name ?? Noun }]
-
-  if (me.data && me.data.is_super_admin !== true) {
-    return (
-      <PageShell title={Noun} crumbs={crumbs} serverScope>
-        <PageEmpty icon="lock" title="Super admins only" hint="This page is for the people who run this igni server." />
-      </PageShell>
-    )
-  }
-
-  if (detail.isError) {
-    const missing = (detail.error as { response?: { status?: number } }).response?.status === 404
-    return (
-      <PageShell title={missing ? `No such ${noun}` : Noun} crumbs={crumbs} serverScope onEscape={() => navigate(list.to)}>
-        {missing ? (
-          <PageEmpty
-            icon={platform ? 'stack' : 'puzzle'}
-            title={`No such ${noun}`}
-            hint={`It may have been removed. ${platform ? 'A component' : 'An extension'} that is still running registers again when it next starts.`}
-          />
-        ) : (
-          <Banner title={`Could not load this ${noun}`}>{refusalOf(detail.error)}</Banner>
-        )}
-      </PageShell>
-    )
-  }
-
-  if (!detail.data) return <PageLoading label={`Loading the ${noun}…`} />
-
-  const registration = detail.data
-  if (listPath(registration.kind) !== list.to) return <Navigate to={clientPath(registration)} replace />
-  const state = CLIENT_STATE[registration.state]
-  const pending = registration.state === 'pending'
-  const extension = registration.extension_detail
-
-  return (
-    <PageShell
-      title={registration.name}
-      crumbs={crumbs}
-      serverScope
-      onEscape={() => navigate(list.to)}
-      below={
-        <div className="chip-row">
-          <StatusChip status={state.status}>{state.word}</StatusChip>
-          <Chip>{KIND_LABEL[registration.kind]}</Chip>
-          {registration.held_version && <Chip tone="attention">Update asks for more: {registration.held_version}</Chip>}
-        </div>
-      }
-      actions={
-        <>
-          {registration.state !== 'approved' && (
-            <Button
-              variant={pending ? 'primary' : 'secondary'}
-              icon={<Icon name="check" />}
-              onClick={() => request(registration, 'approve')}
-              disabled={decide.isPending}
-              aria-label={`Approve ${registration.name}`}
-            >
-              Approve
-            </Button>
-          )}
-          {registration.state === 'approved' && (
-            <Button variant="danger" onClick={() => request(registration, 'revoke')} disabled={decide.isPending} aria-label={`Revoke ${registration.name}`}>
-              Revoke
-            </Button>
-          )}
-          {registration.state !== 'approved' && (
-            <Button variant="danger" onClick={() => request(registration, 'remove')} disabled={decide.isPending} aria-label={`Remove ${registration.name}`}>
-              Remove
-            </Button>
-          )}
-        </>
-      }
-    >
-      {decide.isError && <Banner title="Not changed">{refusalOf(decide.error)}</Banner>}
-
-      <section aria-labelledby="service-thumbprint" className={pending ? 'detail-section services-card-pending' : 'detail-section'}>
-        <div className="detail-section-head">
-          <h2 className="detail-section-title" id="service-thumbprint">
-            Key thumbprint
-          </h2>
-        </div>
-        <code className="services-thumbprint" aria-label="Key thumbprint">
-          {registration.thumbprint}
-        </code>
-        <p className="help-line">
-          Approve only if this matches, character for character, the thumbprint {registration.name} printed in its own log
-          when it started. Anybody who can reach igni can register under any name; only the thumbprint says this
-          registration{platform ? '' : ', and the extension below,'} came from the one you started.
-        </p>
-        <dl className="facts">
-          <dt>Website</dt>
-          <dd>
-            <a className="text-link services-detail" href={registration.base_url} target="_blank" rel="noopener noreferrer">
-              {registration.base_url}
-            </a>
-          </dd>
-          {registration.redirect_uris.length > 0 && (
-            <>
-              <dt>Returns people to</dt>
-              <dd className="services-detail">{registration.redirect_uris.join(', ')}</dd>
-            </>
-          )}
-          <dt>Client ID</dt>
-          <dd className="services-detail">{registration.client_id}</dd>
-          <dt>Registered</dt>
-          <dd title={formatExact(registration.created_at)}>{formatRelative(registration.created_at)}</dd>
-          {registration.decided_at && (
-            <>
-              <dt>{registration.state === 'revoked' ? 'Revoked' : 'Approved'}</dt>
-              <dd title={formatExact(registration.decided_at)}>{formatRelative(registration.decided_at)}</dd>
-            </>
-          )}
-        </dl>
-      </section>
-
-      {registration.held_update && <HeldUpdatePanel held={registration.held_update} />}
-
-      {registration.kind === 'service' && <ServiceEnabledInSection registration={registration} />}
-
-      {extension ? (
-        <TheExtension extension={extension} />
-      ) : registration.kind === 'platform' ? (
-        <PageEmpty
-          icon="box"
-          title="Ships no extension"
-          hint="A platform client, such as Fleet's gateway or a node agent, runs igni's own infrastructure and puts nothing on people's machines, so it has no extension to show."
-        />
-      ) : (
-        <PageEmpty
-          icon="box"
-          title="Has not uploaded its extension yet"
-          hint="An extension uploads what it ships when it starts, and everything in it is shown here. Nothing reaches people's machines until it is approved."
-        />
-      )}
-
-      {dialog}
-    </PageShell>
   )
 }

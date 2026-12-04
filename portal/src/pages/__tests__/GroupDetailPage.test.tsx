@@ -709,8 +709,8 @@ describe('GroupDetailPage extensions tab', () => {
       { route: '/groups/g-1?tab=extensions' },
     )
 
-    expect(await screen.findByText(/once your organisation approves it under Allowed extensions/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Open Allowed extensions' })).toHaveAttribute('href', '/extensions')
+    expect(await screen.findByText(/once your organisation enables it under Extensions/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open Extensions' })).toHaveAttribute('href', '/extensions')
   })
 })
 

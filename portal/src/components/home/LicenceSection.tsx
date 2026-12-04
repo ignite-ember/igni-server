@@ -35,7 +35,7 @@ export function LicenceSection({ licence, clients, loading, error, retry, seats,
   return (
     <HomeSection
       title="Extensions & licence"
-      link={{ label: 'Open Extensions', to: '/services' }}
+      link={{ label: 'Open Extensions', to: '/extensions' }}
       loading={loading}
       error={error ? { what: 'the licence', retry } : null}
     >
