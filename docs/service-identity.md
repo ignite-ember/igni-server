@@ -2068,6 +2068,55 @@ space's token is a 403 there.
 Declaring a space past the smaller of the two limits per app, or of the
 two per organisation, is a 409. Lowering a limit removes no space.
 
+### 17.5 Named secrets: what a producer's VM gets in its agents' shell
+
+A named secret is a name and a value — `GITHUB_TOKEN`, a deploy key — that
+igni in a cloud VM puts in the environment of its agents' shell commands.
+It is attached to one **scope**: a group, an app, a VM profile, a space or
+a person. Values are encrypted at rest and only ever come **in**: every
+answer but one carries names, with who set each and when.
+
+| Call | Who | Does |
+|---|---|---|
+| `GET` / `PUT {"value"}` / `DELETE /v1/portal/groups/{group_id}/secrets[/{name}]` | an org admin | a group's |
+| the same under `/v1/portal/apps/{app_id}/secrets` | an org admin | an app's |
+| the same under `/v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/secrets` | its org admins, super admin | a VM profile's |
+| the same under `/v1/portal/members/{user_id}/secrets` | an org admin | a member's own |
+| the same under `/v1/portal/me/secrets` | any member | the caller's own |
+| the same under `/v1/apps/{app_id}/spaces/{external_id}/secrets` | the app's own token, its own spaces only | a space's |
+| `GET /v1/me/secrets` | a producer's token: an app's, a space's, or a person's **from their cloud VM** | the merged values, `{"secrets": [{"name", "value"}]}`, by name, `Cache-Control: no-store`. A person's session on their own computer gets `[]` |
+
+A `PUT` answers 201 for a new name and 200 when it replaced a value. A
+name is an environment variable's (`[A-Z_][A-Z0-9_]{0,127}`), never one
+the VM keeps for itself (`PATH`, `HOME`, `USER`, `SHELL`, `PWD`, `TERM`,
+`LANG`, or `IGNI_`, `LD_`, `DYLD_` prefixed); a value is 1 byte to 32 KiB,
+with no NUL.
+
+**What each producer reads, and which value wins.** `GET /v1/me/secrets`
+merges the caller's scopes in this order, a later scope's value replacing
+an earlier one's of the same name:
+
+| Producer | Scopes, earliest first |
+|---|---|
+| a space | the VM profile it runs on (its app's, §17.3) → its app's group, if any → its app → the space |
+| an app | the VM profile it runs on (§11.4, §12) → its group, if any → the app |
+| a person, in their cloud VM | the VM profile they run on (their group's, else the default) → their group → their own |
+
+No producer reads another's: not another app's or space's, nor a group
+it is not in.
+
+**Audited.** Setting and removing are audited with the scope as the
+target and `{"scope", "scope_id", "name", "created"?}`. Every read of
+`GET /v1/me/secrets`, a GET though it is, is one row with the producer as
+the target and `{"producer", "producer_id", "names"}` — the names it got,
+never a value.
+
+**When the scope goes.** Deleting a group, an app, a VM profile or a
+space deletes its secrets; a person's go when they leave the
+organisation. An app discarded with `start_fresh` (§18.5) hands its own
+secrets to the fresh app; its spaces do not carry over, and their secrets
+go with them.
+
 ## 18. Retention: how long a removed member's VM is kept
 
 The organisation is the controller of its members' work in the cloud.
@@ -2214,7 +2263,8 @@ app (§18.2) keeps the data, not the app. `start_fresh` registers a new
 app at once with the old one's name, public key, owner (the admin, if
 the owner has left), VM profile, extensions and — if it had the cloud
 enabled — a new VM credential for the node agent: a fresh VM for the same
-app, which now signs in under its new client id. Audited as the portal
+app, which now signs in under its new client id. Its own named secrets
+move to the new app as they were (§17.5); its spaces, and theirs, do not. Audited as the portal
 request, with `{"why": "discarded", "erasure", "fresh_app"}`.
 
 **A removed member's VM**, before the retention runs out:

@@ -131,6 +131,14 @@ class SecretRemovedAudit(BaseModel):
     name: str
 
 
+class SecretsReadAudit(BaseModel):
+    """A VM read its merged secrets: which producer, and the names it got, never a value."""
+
+    producer: str
+    producer_id: str
+    names: list[str]
+
+
 class Change(BaseModel):
     """A setting's value before and after, as `{"from": …, "to": …}`."""
 

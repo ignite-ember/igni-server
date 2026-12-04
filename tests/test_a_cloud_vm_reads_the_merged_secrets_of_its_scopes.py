@@ -6,7 +6,8 @@ VM profile, then group, then app, then space. A space gets its app's
 profile, its app's group, its app and itself; an app its profile, its
 group and itself; a person only from their cloud VM's session, their
 profile and their group. A person's session on their own computer gets
-nothing.
+nothing. Every read is audited: the producer and the names it got, never
+a value.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ import pytest
 from app.config import settings
 from app.services.auth.jwt_service import JWTService
 from tests.cloud_world import CloudOrg, platform
-from tests.conftest import auth_header
+from tests.conftest import audit_rows, auth_header
 
 pytestmark = pytest.mark.anyio
 
@@ -292,3 +293,48 @@ class TestTheAnswer:
     async def test_signed_out_and_the_gateway_are_refused(self, client, world):
         assert (await client.get('/me/secrets')).status_code == 401
         assert (await client.get('/me/secrets', headers=await platform(client))).status_code == 401
+
+
+def _reads() -> list[dict]:
+    """The audit rows of `GET /v1/me/secrets`, oldest first."""
+    return [r for r in reversed(audit_rows(method='GET')) if r['route'].endswith('/me/secrets')]
+
+
+class TestEachReadIsAudited:
+    async def test_a_spaces_read_names_the_space_and_the_names_it_got(self, client, world):
+        app = await world.acme.app('Tutor')
+        app_headers = await world.acme.app_token(app)
+        space_id, space = await world.space(app.client_id, app_headers, 'cust-1')
+        await world.set(world.app_base(app.client_id), {'APP_KEY': 'app-value-never-audited'})
+        await world.set(f'/apps/{app.client_id}/spaces/cust-1', {'SPACE_KEY': 'space-value-never-audited'}, app_headers)
+
+        await world.secrets(space)
+
+        assert [(r['target_type'], r['target_id'], r['detail']) for r in _reads()] == [
+            ('space', space_id, {'producer': 'space', 'producer_id': space_id, 'names': ['APP_KEY', 'SPACE_KEY']})
+        ]
+        assert not any('never-audited' in str(value) for row in audit_rows() for value in row.values())
+
+    async def test_an_apps_read_and_a_persons_from_their_vm(self, client, world):
+        group_id = await world.acme.group('Engineering')
+        ada, _ = await world.acme.person('ada@acme.com', group_id=group_id)
+        app = await world.acme.app('Tutor')
+        await world.set(world.group_base(group_id), {'GROUP': 'g'})
+        await world.set(world.app_base(app.client_id), {'APP': 'a'})
+
+        await world.secrets(await world.acme.app_token(app))
+        await world.secrets(vm_session(ada, world.acme.org_id))
+
+        assert [(r['target_type'], r['target_id'], r['detail']) for r in _reads()] == [
+            ('app', app.client_id, {'producer': 'app', 'producer_id': app.client_id, 'names': ['APP']}),
+            ('user', ada, {'producer': 'person', 'producer_id': ada, 'names': ['GROUP']}),
+        ]
+
+    async def test_every_read_is_its_own_row(self, client, world):
+        app = await world.acme.app('Tutor')
+        headers = await world.acme.app_token(app)
+
+        await world.secrets(headers)
+        await world.secrets(headers)
+
+        assert [r['detail']['names'] for r in _reads()] == [[], []]

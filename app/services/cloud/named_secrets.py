@@ -14,6 +14,8 @@ them into HTTP answers.
 
 from __future__ import annotations
 
+from pydantic import SecretStr
+
 from app.api.base_v1.schema.named_secrets import NamedSecretList, NamedSecretRecord, VmSecret, VmSecretSet
 from app.db.sql.apps import AppsDB
 from app.db.sql.models.app_space import SPACE
@@ -28,6 +30,7 @@ from app.db.sql.models.named_secret import (
 from app.db.sql.named_secrets import NamedSecretsDB
 from app.db.sql.schemas.group import GroupNotFound
 from app.db.sql.schemas.secret_scope import SecretScope
+from app.db.sql.schemas.stored_secret import StoredSecret
 from app.db.sql.team import TeamDB
 from app.db.sql.user import UserDB
 from app.db.sql.vm_profiles import VmProfilesDB
@@ -116,6 +119,19 @@ class NamedSecrets:
     async def remove(self, org_id: str, scope: SecretScope, name: str) -> None:
         if not await self._db.remove(org_id, scope, name):
             raise SecretNotFound()
+
+    async def stored(self, org_id: str, scope: SecretScope) -> list[StoredSecret]:
+        """The scope's secrets as stored, still encrypted, to carry to another scope."""
+        return [
+            StoredSecret(name=row.name, ciphertext=SecretStr(row.value), updated_by=row.updated_by)
+            for row in await self._db.of_scope(org_id, scope)
+        ]
+
+    async def carry(self, org_id: str, scope: SecretScope, secrets: list[StoredSecret]) -> None:
+        """Store *secrets* under *scope* as they were stored elsewhere, never decrypting them."""
+        for secret in secrets:
+            ciphertext = secret.ciphertext.get_secret_value()
+            await self._db.put(org_id, scope, secret.name, ciphertext, by_user_id=secret.updated_by)
 
     async def forget_person(self, org_id: str, user_id: str) -> None:
         """A person left the organisation: their secrets go with them."""

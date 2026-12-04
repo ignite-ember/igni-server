@@ -4,7 +4,8 @@
   refused, its place under the licence free, listed removed on the feed
   with its erasure due now — unless a legal hold on it stands, which keeps
   its data (the app is still gone). It may be replaced at once by a fresh
-  app with the same name, key and settings.
+  app with the same name, key, settings and secrets; its spaces, and
+  their secrets, go with the old one.
 * **A removed member's VM is discarded now** instead of at the end of the
   retention; a current member's VM never is, and a legal hold refuses it.
 * **An app's VM not woken for its profile's `erase_after_idle_days`** is
@@ -22,8 +23,11 @@ from datetime import datetime, timedelta, timezone
 
 from cryptography.fernet import Fernet
 import pytest
+from sqlalchemy import select
 
 from app.config import settings
+from app.db.sql.models.named_secret import NamedSecret
+from app.db.sql.tenancy import TenantSessions
 from app.services.cloud.vm_credential_grants import VM_CREDENTIAL
 from app.services.cloud.vm_profile_versions import ProfileVersion
 from app.services.cloud.vm_profiles import VmProfiles
@@ -108,6 +112,12 @@ async def _app_with(client, acme: CloudOrg, gateway, profile: dict | None = None
         credential = picked.json()['vm_credential']
     await _feed_rows(client, gateway, 'app', app.client_id)
     return app, credential
+
+
+async def _secrets(acme: CloudOrg) -> list[NamedSecret]:
+    """Every secret row in the organisation's own database."""
+    async with TenantSessions().session_scope(acme.org_id) as session:
+        return list((await session.execute(select(NamedSecret).order_by(NamedSecret.name))).scalars().all())
 
 
 def _pickup(acme: CloudOrg, app_id: str) -> str:
@@ -500,6 +510,36 @@ class TestDiscardingAnApp:
         assert token.status_code != 200  # the old client id is gone; the app now signs as the new one
         new_row = (await _feed_rows(client, gateway, 'app', fresh['app_id']))[-1]
         assert (new_row['active'], new_row['removed']) == (True, False)
+
+    async def test_start_fresh_carries_the_apps_secrets_and_not_its_spaces(self, client, acme, gateway):
+        app, _ = await _app_with(client, acme, gateway)
+        app_headers = await acme.app_token(app)
+        await client.put(f'/portal/apps/{app.client_id}/secrets/API_KEY', json={'value': 'k-1'}, headers=acme.admin)
+        space = await client.put(f'/apps/{app.client_id}/spaces/cust-1', headers=app_headers)
+        await client.put(
+            f'/apps/{app.client_id}/spaces/cust-1/secrets/SPACE_KEY', json={'value': 's'}, headers=app_headers
+        )
+
+        discarded = await client.post(
+            f'/portal/apps/{app.client_id}/discard', json={'start_fresh': True}, headers=acme.admin
+        )
+        fresh_id = discarded.json()['fresh_app']['app_id']
+        listed = await client.get(f'/portal/apps/{fresh_id}/secrets', headers=acme.admin)
+        app.client_id = fresh_id
+        read = await client.get('/me/secrets', headers=await acme.app_token(app))
+
+        assert space.status_code in (200, 201), space.text
+        assert [(s['name'], s['updated_by']) for s in listed.json()['secrets']] == [('API_KEY', 'admin@acme.com')]
+        assert read.json() == {'secrets': [{'name': 'API_KEY', 'value': 'k-1'}]}
+        assert [(row.scope, row.scope_id, row.name) for row in await _secrets(acme)] == [('app', fresh_id, 'API_KEY')]
+
+    async def test_discarding_without_a_fresh_start_takes_the_secrets_with_it(self, client, acme, gateway):
+        app, _ = await _app_with(client, acme, gateway)
+        await client.put(f'/portal/apps/{app.client_id}/secrets/API_KEY', json={'value': 'k'}, headers=acme.admin)
+
+        await client.post(f'/portal/apps/{app.client_id}/discard', json={}, headers=acme.admin)
+
+        assert await _secrets(acme) == []
 
     async def test_only_an_org_admin_discards(self, client, acme, gateway):
         app, _ = await _app_with(client, acme, gateway)
