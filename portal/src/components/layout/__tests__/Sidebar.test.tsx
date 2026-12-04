@@ -11,6 +11,7 @@ import { Route, Routes } from 'react-router-dom'
 import { renderWithProviders } from '../../../test/render'
 import { server } from '../../../test/server'
 import { Sidebar } from '../Sidebar'
+import { navRowCurrent } from '../sidebarNav'
 import { NAV_SECTIONS, visibleSections } from '../sidebarNav'
 
 function meResponse(role: 'admin' | 'member', isSuperAdmin = false) {
@@ -224,5 +225,22 @@ describe('the account menu', () => {
     )
     renderWithProviders(<Sidebar />)
     expect(await screen.findByText(/Licensed to Example Bank N\.V\./)).toBeInTheDocument()
+  })
+})
+
+describe('which row is lit', () => {
+  const models = { label: 'Models & limits', path: 'models', icon: 'sparkle' as const, owns: ['inference/nodes'] }
+  const all = { label: 'All models & limits', path: 'inference', icon: 'plug' as const, exact: true }
+
+  test("an organisation's connection pages light its Models & limits, not the server's overview", () => {
+    expect(navRowCurrent(models, '/inference/nodes/minimax-1/edit')).toBe(true)
+    expect(navRowCurrent(models, '/inference/nodes/minimax-1/models/gpt-5')).toBe(true)
+    expect(navRowCurrent(all, '/inference/nodes/minimax-1/edit')).toBe(false)
+  })
+
+  test("the server's overview lights only on its own page", () => {
+    expect(navRowCurrent(all, '/inference')).toBe(true)
+    expect(navRowCurrent(models, '/inference')).toBe(false)
+    expect(navRowCurrent(models, '/models')).toBe(true)
   })
 })

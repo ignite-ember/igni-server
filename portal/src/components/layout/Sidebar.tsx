@@ -6,7 +6,7 @@ import { Icon } from '../../ui/Icon'
 import { AccountMenu } from './AccountMenu'
 import { Licensee } from './Licensee'
 import { OrgMenu } from './OrgMenu'
-import { visibleSections } from './sidebarNav'
+import { navRowCurrent, visibleSections } from './sidebarNav'
 
 /**
  * The sidebar: org switcher on top, the sections, the account at the foot.
@@ -39,7 +39,7 @@ export function Sidebar() {
               {section.items.map((item) => {
                 const href = `/${item.path}`
                 // Old addresses redirect to their page, so a row lights up for its own path and sub-pages.
-                const current = pathname === href || pathname.startsWith(`${href}/`)
+                const current = navRowCurrent(item, pathname)
                 return (
                   <li key={item.path}>
                     <Link to={href} className="nav-row" aria-current={current ? 'page' : undefined}>

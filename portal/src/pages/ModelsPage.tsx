@@ -1,9 +1,8 @@
 /**
- * Models & limits: whether the team's AI works, and the connections it may
- * use — the organisation's own and those the server granted it. An
- * organisation admin adds, tests, edits and removes its own here, and sets
- * its models and limits on every one it may use; a server-owned connection's
- * address and sign-in are a super admin's, under Server › Models & limits.
+ * Models & limits: whether the team's AI works, and this organisation's own
+ * connections, kept in its own database. Its admins add, test, edit and
+ * remove them here and set each one's models and limits; a super admin does
+ * the same for any organisation from Server › All models & limits.
  */
 
 import { useState } from 'react'
@@ -43,7 +42,7 @@ export function ModelsPage() {
       title="Models & limits"
       subtitle={
         scoped
-          ? `${orgName}: whether the AI your team uses is answering, and the connections it may use — its own first, then those the server granted it. Open one to choose its models and their limits.`
+          ? `${orgName}: whether the AI your team uses is answering, and this organisation's connections. Open one to choose its models and their limits.`
           : `${orgName}: whether the AI your team uses is answering right now.`
       }
       actions={
