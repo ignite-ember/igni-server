@@ -18,8 +18,10 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react'
+import { createPortal } from 'react-dom'
 
 import { Icon } from './Icon'
+import { FLOATING_Z, useFloating } from './useFloating'
 
 export interface SelectChange {
   target: { value: string }
@@ -88,6 +90,8 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const listRef = useRef<HTMLDivElement | null>(null)
+  // Drawn on the page's top layer, so a card, table or dialog that clips its overflow cannot cut it.
+  const floating = useFloating(triggerRef, listRef, open, { align: 'start', width: 'min' })
 
   useEffect(() => {
     if (!open) return
@@ -167,10 +171,10 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
         <Icon name="chevronDown" size={12} />
       </button>
       {name && <input type="hidden" name={name} value={current} />}
-      {open && (
+      {open && createPortal(
         <>
-          <div className="control-menu-backdrop" onClick={() => close(false)} />
-          <div ref={listRef} id={listId} role="listbox" aria-labelledby={aria['aria-label'] ? undefined : triggerId} aria-label={aria['aria-label']} className="control-menu select-menu" onKeyDown={onListKey}>
+          <div className="control-menu-backdrop" style={{ zIndex: FLOATING_Z - 1 }} onClick={() => close(false)} />
+          <div ref={listRef} id={listId} role="listbox" aria-labelledby={aria['aria-label'] ? undefined : triggerId} aria-label={aria['aria-label']} className="control-menu select-menu" style={floating} onKeyDown={onListKey}>
             {options.map((o) => (
               <button
                 key={o.value}
@@ -188,7 +192,8 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
               </button>
             ))}
           </div>
-        </>
+        </>,
+        document.body,
       )}
     </span>
   )

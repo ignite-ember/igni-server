@@ -1,8 +1,10 @@
 /** An overflow menu: keyboard navigable, closes on Escape or a click outside, never rendered empty. */
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 import { Icon, type IconName } from './Icon'
+import { useFloating } from './useFloating'
 
 export type MenuEntry =
   | {
@@ -41,12 +43,19 @@ export function Menu({ trigger, items, label, placement = 'end', block = false, 
   const rootRef = useRef<HTMLSpanElement>(null)
   const id = useId()
   const actionable = items.filter((i) => i.kind === undefined || i.kind === 'item')
+  // Drawn on the page's top layer, so a card or table that clips its overflow cannot cut it.
+  const floating = useFloating(triggerRef, menuRef, open, {
+    align: placement === 'start' ? 'start' : 'end',
+    side: placement === 'up' ? 'above' : 'below',
+    width: placement === 'up' ? 'exact' : 'auto',
+  })
 
   useEffect(() => {
     if (!open) return
     menuRef.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus()
     const onDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
+      const target = e.target as Node
+      if (!rootRef.current?.contains(target) && !menuRef.current?.contains(target)) setOpen(false)
     }
     document.addEventListener('mousedown', onDown)
     return () => document.removeEventListener('mousedown', onDown)
@@ -94,8 +103,8 @@ export function Menu({ trigger, items, label, placement = 'end', block = false, 
         'aria-expanded': open,
         'aria-controls': open ? id : undefined,
       })}
-      {open && (
-        <div ref={menuRef} id={id} role="menu" aria-label={label} className={placementClass} onKeyDown={onKeyDown}>
+      {open && createPortal(
+        <div ref={menuRef} id={id} role="menu" aria-label={label} className={placementClass} style={floating} onKeyDown={onKeyDown}>
           {items.map((item, index) => {
             if (item.kind === 'divider') return <div key={index} role="separator" className="overflow-sep" />
             if (item.kind === 'label') return <div key={index} className="menu-label">{item.label}</div>
@@ -148,7 +157,8 @@ export function Menu({ trigger, items, label, placement = 'end', block = false, 
               </button>
             )
           })}
-        </div>
+        </div>,
+        document.body,
       )}
     </span>
   )
