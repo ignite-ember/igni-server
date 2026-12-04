@@ -1,7 +1,7 @@
 /**
  * One app, in the app's detail layout: its group, if an admin put it in
  * one, and its own extensions (off until switched on here, and nothing to
- * do with any group's — or the group's, read-only, while it is in one), its cloud
+ * do with any group's — or the group's, read-only, while it is in one), its secrets, its cloud
  * workspace and background access, its key, a legal hold, and discarding
  * it — removed at once, its place under the licence freed, its workspace
  * erased in the background. Settings save as they change; successes are
@@ -21,6 +21,7 @@ import { AppVmProfile } from '../components/app/AppVmProfile'
 import { DiscardApp } from '../components/app/DiscardApp'
 import type { FeedbackVariant } from '../components/app/feedback'
 import { ReplaceAppKeys } from '../components/app/ReplaceAppKeys'
+import { SecretsSection } from '../components/secrets/SecretsSection'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useMe } from '../hooks/useMe'
 import type { OrgApp } from '../types'
@@ -80,6 +81,7 @@ export function AppDetailPage() {
         <AppGroup app={a} onFeedback={onFeedback} />
       </DetailSection>
       <AppExtensions appId={appId} group={a.group_id ? { id: a.group_id, name: a.group_name ?? a.group_id } : null} onFeedback={onFeedback} />
+      <SecretsSection path={`/portal/apps/${appId}/secrets`} whose="this app's" />
       <DetailSection title="Cloud">
         <AppVmProfile app={a} orgId={orgId} onFeedback={onFeedback} />
         <AppCloudCredential appId={appId} appName={a.name} onFeedback={onFeedback} />

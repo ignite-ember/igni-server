@@ -1,7 +1,7 @@
 /**
  * One cloud workspace profile on its own page, under Cloud workspaces ›
  * Profiles: every setting, its last layer build, and a refused build's
- * privileged changes for a super admin to approve. `profiles/new` is the
+ * privileged changes for a super admin to approve, and its secrets. `profiles/new` is the
  * same page, empty. A super admin may open any organisation's with `?org=`.
  */
 
@@ -12,6 +12,7 @@ import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { profilesPath } from '../components/profiles/paths'
 import { ProfileForm } from '../components/profiles/ProfileForm'
+import { SecretsSection } from '../components/secrets/SecretsSection'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useMe } from '../hooks/useMe'
 import type { VmProfile, VmProfileSettings, VmProfilesOverview } from '../types'
@@ -97,20 +98,23 @@ export function VmProfilePage() {
   }
 
   return shell(
-    <ProfileForm
-      key={creating ? 'new' : profile!.id}
-      initial={profile ?? BLANK_PROFILE}
-      profile={profile}
-      saving={save.isPending}
-      error={save.isError ? refusalOf(save.error) : null}
-      maxIdleDays={overview.data.caps.max_erase_after_idle_days ?? null}
-      maxPauseS={overview.data.caps.max_pause_s ?? null}
-      isSuperAdmin={isSuperAdmin}
-      onSave={(settings) => save.mutate(settings)}
-      onCancel={() => navigate(back)}
-      onApprove={(paths) => approve.mutateAsync(paths)}
-      approving={approve.isPending}
-      approveError={approve.isError ? refusalOf(approve.error) : null}
-    />,
+    <>
+      <ProfileForm
+        key={creating ? 'new' : profile!.id}
+        initial={profile ?? BLANK_PROFILE}
+        profile={profile}
+        saving={save.isPending}
+        error={save.isError ? refusalOf(save.error) : null}
+        maxIdleDays={overview.data.caps.max_erase_after_idle_days ?? null}
+        maxPauseS={overview.data.caps.max_pause_s ?? null}
+        isSuperAdmin={isSuperAdmin}
+        onSave={(settings) => save.mutate(settings)}
+        onCancel={() => navigate(back)}
+        onApprove={(paths) => approve.mutateAsync(paths)}
+        approving={approve.isPending}
+        approveError={approve.isError ? refusalOf(approve.error) : null}
+      />
+      {profile && <SecretsSection path={`/portal/orgs/${orgId}/vm-profiles/${profile.id}/secrets`} whose="this profile's" />}
+    </>,
   )
 }

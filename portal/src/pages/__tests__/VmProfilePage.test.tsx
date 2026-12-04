@@ -484,4 +484,28 @@ describe('VmProfilePage', () => {
       expect(sent!.pause_max_s).toBe(null)
     })
   })
+
+  test("an existing profile shows its secrets; a new one has none to show", async () => {
+    let asked: string | null = null
+    server.use(
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json({ ...OVERVIEW, profiles: [STANDARD, BROWSER] })),
+      http.get('/v1/portal/orgs/:orgId/vm-profiles/:profileId/secrets', ({ params }) => {
+        asked = `${params.orgId}/${params.profileId}`
+        return HttpResponse.json({ secrets: [{ name: 'PIP_INDEX_TOKEN', updated_at: '2026-01-15T00:00:00Z', updated_by: 'alex@ember.sh' }] })
+      }),
+    )
+
+    const { unmount } = renderPage('/cloud-workspaces/profiles/p-browser')
+    const section = (await screen.findByRole('heading', { name: 'Secrets' })).closest('section')!
+    expect(await within(section).findByText('PIP_INDEX_TOKEN')).toBeInTheDocument()
+    expect(section).toHaveTextContent("Agents in this profile's workspaces get these as environment variables")
+    expect(asked).toBe('demo-org-001/p-browser')
+    unmount()
+
+    asked = null
+    renderPage('/cloud-workspaces/profiles/new')
+    await screen.findByRole('heading', { name: 'New profile' })
+    expect(screen.queryByRole('heading', { name: 'Secrets' })).not.toBeInTheDocument()
+    expect(asked).toBeNull()
+  })
 })

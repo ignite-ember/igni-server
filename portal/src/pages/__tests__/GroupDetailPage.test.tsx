@@ -1203,3 +1203,62 @@ describe('the group page in the app model', () => {
     expect(await screen.findByText(/only an organisation admin decides/i)).toBeInTheDocument()
   })
 })
+
+describe("the group's secrets", () => {
+  const SECRET = { name: 'GITHUB_TOKEN', updated_at: '2026-01-15T00:00:00Z', updated_by: 'alex@ember.sh' }
+
+  test('an admin sees them by name on the General tab, for this group', async () => {
+    server.use(
+      http.get('/v1/portal/groups/:groupId', () => HttpResponse.json(GROUP_DATA)),
+      http.get('/v1/portal/groups/g-1/secrets', () => HttpResponse.json({ secrets: [SECRET] })),
+    )
+    renderWithProviders(
+      <Routes>
+        <Route path="/groups/:id" element={<GroupDetailPage />} />
+      </Routes>,
+      { route: '/groups/g-1' },
+    )
+
+    const section = (await screen.findByRole('heading', { name: 'Secrets' })).closest('section')!
+    expect(await within(section).findByText('GITHUB_TOKEN')).toBeInTheDocument()
+    expect(section).toHaveTextContent("Agents in this group's workspaces get these as environment variables")
+    expect(within(section).getByRole('button', { name: 'Add secret' })).toBeInTheDocument()
+  })
+
+  test('a member who is not an admin does not see them', async () => {
+    let asked = false
+    server.use(
+      http.get('/v1/portal/me', () =>
+        HttpResponse.json({
+          user_id: 'u-1',
+          email: 'alice@ember.sh',
+          full_name: 'Alice Smith',
+          created_at: '2026-01-01T00:00:00Z',
+          role: 'member',
+          pending_email: null,
+          auth_provider: 'email',
+          org_id: 'demo-org-001',
+          org_slug: 'demo',
+          org_display_name: 'Demo Org',
+          organizations: [{ id: 'demo-org-001', slug: 'demo', display_name: 'Demo Org', role: 'member' }],
+        }),
+      ),
+      http.get('/v1/portal/groups/:groupId', () => HttpResponse.json(GROUP_DATA)),
+      http.get('/v1/portal/groups/g-1/secrets', () => {
+        asked = true
+        return HttpResponse.json({ secrets: [SECRET] })
+      }),
+    )
+    renderWithProviders(
+      <Routes>
+        <Route path="/groups/:id" element={<GroupDetailPage />} />
+      </Routes>,
+      { route: '/groups/g-1' },
+    )
+
+    await screen.findByRole('heading', { name: 'Engineering' })
+    await screen.findByRole('heading', { name: 'Where igni runs' })
+    expect(screen.queryByRole('heading', { name: 'Secrets' })).not.toBeInTheDocument()
+    expect(asked).toBe(false)
+  })
+})

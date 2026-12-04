@@ -893,6 +893,19 @@ export interface GroupExtension {
   enabled: boolean
 }
 
+/** One named secret as the portal sees it: its name and who set it when, never its value. */
+export interface NamedSecret {
+  name: string
+  updated_at: string
+  /** The address of the person who last set it; null when an app set it. */
+  updated_by: string | null
+}
+
+/** GET /portal/groups/{id}/secrets, /portal/apps/{id}/secrets, /portal/orgs/{org}/vm-profiles/{id}/secrets. */
+export interface NamedSecretList {
+  secrets: NamedSecret[]
+}
+
 export interface GroupExtensionList {
   extensions: GroupExtension[]
 }
