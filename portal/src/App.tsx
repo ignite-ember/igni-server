@@ -40,7 +40,8 @@ import { ServerCommandsPage } from "./pages/ServerCommandsPage";
 import { MovedTo } from "./components/layout/MovedTo";
 import { ExtensionsPage } from "./pages/ExtensionsPage";
 import { ExtensionDetailPage } from "./pages/ExtensionDetailPage";
-import { ExtensionMoved } from "./components/layout/ExtensionMoved";
+import { ServerExtensionsPage } from "./pages/ServerExtensionsPage";
+import { ServerExtensionPage } from "./pages/ServerExtensionPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -103,8 +104,8 @@ export default function App() {
                       />
                       <Route path="apps" element={<AppsPage />} />
                       <Route path="apps/:appId" element={<AppDetailPage />} />
+                      {/* The organisation's offer and its own decision on each; the server's registrations are under services/. */}
                       <Route path="extensions" element={<ExtensionsPage />} />
-                      {/* A platform client opened here is sent on to platform/ by the page itself, once it knows the kind. */}
                       <Route path="extensions/:clientId" element={<ExtensionDetailPage />} />
                       <Route path="cloud-workspaces" element={<CloudWorkspacesPage />} />
                       <Route path="cloud-workspaces/profiles/new" element={<VmProfilePage />} />
@@ -118,7 +119,7 @@ export default function App() {
                       <Route path="run-limits" element={<MovedTo to="/groups" tab="limits" />} />
                       <Route path="api-keys" element={<MovedTo to="/settings" tab="keys" />} />
                       <Route path="erasures" element={<MovedTo to="/compliance" tab="retention" />} />
-                      <Route path="licence" element={<MovedTo to="/extensions" tab="licence" />} />
+                      <Route path="licence" element={<MovedTo to="/services" tab="licence" />} />
                       <Route path="compliance" element={<CompliancePage />} />
                       <Route path="models" element={<ModelsPage />} />
                       <Route path="inference" element={<ModelsAndLimitsPage />} />
@@ -133,9 +134,10 @@ export default function App() {
                       <Route path="settings" element={<SettingsPage />} />
                       <Route path="super-admins" element={<SuperAdminsPage />} />
                       <Route path="organisations" element={<OrganisationsPage />} />
-                      {/* The Server menu's Extensions page folded into Extensions; its old addresses land there. */}
-                      <Route path="services" element={<MovedTo to="/extensions" />} />
-                      <Route path="services/:clientId" element={<ExtensionMoved />} />
+                      {/* Server › All extensions: registrations, approval for every organisation, priority and licence. */}
+                      <Route path="services" element={<ServerExtensionsPage />} />
+                      {/* A platform client opened here is sent on to platform/ by the page itself, once it knows the kind. */}
+                      <Route path="services/:clientId" element={<ServerExtensionPage />} />
                       <Route path="server-commands" element={<ServerCommandsPage />} />
                       <Route path="platform" element={<PlatformPage />} />
                       <Route path="platform/:clientId" element={<PlatformClientPage />} />

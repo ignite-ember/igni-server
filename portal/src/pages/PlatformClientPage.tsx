@@ -25,7 +25,7 @@ const LIST = { label: 'Platform', to: '/platform' }
  * One of the cloud's own components — Fleet's gateway or a node agent —
  * next to the thumbprint that says the registration is the component's
  * at all. An extension opened here, from an old link, is sent on to its
- * own page under Extensions.
+ * own page under Server › All extensions.
  */
 export function PlatformClientPage() {
   const { clientId = '' } = useParams<{ clientId: string }>()

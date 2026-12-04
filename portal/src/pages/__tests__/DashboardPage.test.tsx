@@ -554,7 +554,7 @@ describe('Roles', () => {
     renderWithProviders(<DashboardPage />)
     const list = await needsList()
     expect(await within(list).findByRole('link', { name: 'Review Fleet gateway' })).toHaveAttribute('href', '/platform/gw%201')
-    expect(within(list).getByRole('link', { name: 'Review CodeIndex' })).toHaveAttribute('href', '/extensions')
+    expect(within(list).getByRole('link', { name: 'Review CodeIndex' })).toHaveAttribute('href', '/services/c9')
   })
 
   test('a super admin gets the licence and server tabs, and extensions and server warnings to act on', async () => {
@@ -563,7 +563,7 @@ describe('Roles', () => {
     const list = await needsList()
     await screen.findByRole('button', { name: 'Overview9' })
     expect(tabNames()).toEqual(['Overview9', 'Usage', 'People & access', 'Cloud & models', 'Extensions & licence', 'Server'])
-    expect(await within(list).findByRole('link', { name: 'Review CodeIndex' })).toHaveAttribute('href', '/extensions')
+    expect(await within(list).findByRole('link', { name: 'Review CodeIndex' })).toHaveAttribute('href', '/services/c9')
     expect(within(list).getByRole('link', { name: /Open the self-hosting guide/ })).toHaveAttribute('target', '_blank')
     // A super admin manages connections, so the action opens the connection itself.
     expect(within(list).getByRole('link', { name: 'Open openai-main' })).toHaveAttribute('href', '/inference/nodes/openai-main/edit')

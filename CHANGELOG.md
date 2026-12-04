@@ -116,15 +116,16 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   GPT-5 model on a connection that sets none and reports none is listed with `max_output_tokens: null` where it
   was listed with 128,000. Set one on the connection (or the model) for a cloud's models, whose listings are not
   read: igni-core sends 8,192 on Anthropic's Messages API until you do.
-- **One Extensions page, in the organisation's menu.** The organisation's "Allowed extensions" and the Server
-  menu's "Extensions" are now one page at `/extensions`. An organisation's admin sees what they saw before —
-  every extension offered, All / Enabled / Not enabled, *New*, Enable and Disable for the organisation in the
-  switcher. A super admin sees the same page and the server's side of it: registrations waiting for approval at
-  the top with their thumbprints, each extension's licence and how many organisations enabled it, revoking or
-  removing it for every organisation (set apart from the organisation's own decision and labelled as such),
-  extensions the server revoked, the priority order, and Available and Licence tabs. An extension's page moves to
-  `/extensions/:clientId`, showing the organisation's decision and, for a super admin, the registration.
-  `/services`, `/services/:clientId` and `/licence` redirect there; Platform keeps its own page.
+- **Extensions: the organisation's page and the server's, kept apart.** The organisation's "Allowed extensions" is
+  now "Extensions" (`/extensions`), and shows only the organisation picked in the switcher — to its admin and to a
+  super admin acting in it alike: every extension offered, All / Enabled / Not enabled, *New*, Enable and Disable
+  for the organisation, and on an extension's page (`/extensions/:clientId`) what it is and what enabling it
+  allows. It shows nothing of the server or of other organisations — no registrations, licences, how many
+  organisations enabled an extension, revoking for every organisation, or where its service runs. The Server
+  menu's Extensions is now "All extensions" (`/services`, `/services/:clientId`): registrations waiting for
+  approval with their thumbprints, approved ones with how many organisations enabled each (and which, on its
+  page), revoking and removing for every organisation, revoked ones, the priority order, and Available and
+  Licence tabs. `/licence` and Home's waiting registrations, held updates and licence warnings lead there.
 
 - **Every organisation is offered every extension, and keeps its decision in its own database.** The super admin
   no longer chooses organisations: an extension approved for the server is offered to every organisation, *new*

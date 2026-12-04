@@ -739,6 +739,7 @@ This supersedes the navigation table in Part 1 §3.1. One kind of thing per page
 | Groups | `/groups` | yours / builtin / **limits** (Agent limits, admin) | everyone |
 | Models | `/models` | — | everyone |
 | Apps | `/apps` | — | org admin |
+| Extensions | `/extensions` | all / enabled / not-enabled | org admin (a super admin acting in the organisation too) |
 | Cloud workspaces | `/cloud-workspaces` | profiles (admin) / commands / access | everyone (members: commands, access) |
 | Activity & compliance | `/compliance` | activity / access / data-requests / retention | org admin |
 
@@ -746,14 +747,16 @@ This supersedes the navigation table in Part 1 §3.1. One kind of thing per page
 |---|---|---|
 | Organisations | `/organisations` | — |
 | Super admins | `/super-admins` | — |
-| Extensions | `/services` | installed / available / **licence** (since folded into the organisation's Extensions, `/extensions`) |
+| All extensions | `/services` | installed / available / **licence** |
 | Models & limits | `/inference` | connections / limits |
 
 Your account (`/settings`, account menu) has tabs account / keys (API keys) / everyone (Everyone's keys, admin).
 
 **Agent limits** went to Groups: `org_run_quotas` is one row per organisation and reaches igni in each member's group pack (`RunLimitsEntry`), for local and cloud sessions alike, so Cloud workspaces would have implied it only limits the cloud.
 
-**Old addresses** redirect (`components/layout/MovedTo.tsx`, keeping the query and hash): `/vm-profiles` → `/cloud-workspaces?tab=profiles`, `/vm-commands` → `?tab=commands`, `/vm-credentials` → `?tab=access`, `/agent-limits` and `/run-limits` → `/groups?tab=limits`, `/api-keys` → `/settings?tab=keys`, `/erasures` → `/compliance?tab=retention`, `/licence` → `/extensions?tab=licence`, `/cloud-limits` → `/inference?tab=limits`. The Server menu's Extensions page folded into the organisation's Extensions page: `/services` → `/extensions`, `/services/:clientId` → `/extensions/:clientId`.
+**Old addresses** redirect (`components/layout/MovedTo.tsx`, keeping the query and hash): `/vm-profiles` → `/cloud-workspaces?tab=profiles`, `/vm-commands` → `?tab=commands`, `/vm-credentials` → `?tab=access`, `/agent-limits` and `/run-limits` → `/groups?tab=limits`, `/api-keys` → `/settings?tab=keys`, `/erasures` → `/compliance?tab=retention`, `/licence` → `/services?tab=licence`, `/cloud-limits` → `/inference?tab=limits`.
+
+**Extensions are two pages, never mixed** (owner, 2026-12-04). The organisation's Extensions (`/extensions`, `/extensions/:clientId`) is strictly the organisation in the switcher, for its admin and for a super admin alike: what the server offers it, *New*, its own Enable / Disable, what an extension is and what enabling it allows. It shows nothing of the server or of other organisations — no registrations or thumbprints, licences, "Enabled in N organisations", revoking for every organisation, priority, or where the service runs — and asks for none of it. Server › All extensions (`/services`, `/services/:clientId`, super admin) is the deployment's side: registrations waiting for approval with their thumbprints, approved ones with how many organisations enabled them (and which, on an extension's page), revoking and removing for every organisation, revoked ones, the priority order, the service's address and registration, and the Available and Licence tabs. Home's waiting registrations, held updates and licence warnings link there.
 
 ### What the final round did
 

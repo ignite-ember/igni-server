@@ -65,12 +65,8 @@ describe('old addresses keep working', () => {
     ['/vm-commands', '/cloud-workspaces', '?tab=commands'],
     ['/vm-credentials', '/cloud-workspaces', '?tab=access'],
     ['/api-keys', '/settings', '?tab=keys'],
-    ['/licence', '/extensions', '?tab=licence'],
-    // The Server menu's Extensions page folded into the organisation's Extensions page.
-    ['/services', '/extensions', ''],
-    ['/services?tab=licence', '/extensions', '?tab=licence'],
-    ['/services/client-codeindex', '/extensions/client-codeindex', ''],
-    ['/services/c%201?x=1', '/extensions/c%201', '?x=1'],
+    // The licence is the server's: a tab of Server › All extensions.
+    ['/licence', '/services', '?tab=licence'],
     ['/cloud-limits', '/inference', '?tab=limits'],
   ])('%s goes to %s%s', async (from, to, search) => {
     window.history.pushState({}, '', from)
@@ -78,6 +74,14 @@ describe('old addresses keep working', () => {
 
     await vi.waitFor(() => expect(window.location.pathname).toBe(to))
     expect(window.location.search).toBe(search)
+  })
+
+  test("the server's Extensions and the organisation's are both pages, neither sent to the other", () => {
+    expect(APP_SOURCE).toContain('path="services" element={<ServerExtensionsPage />}')
+    expect(APP_SOURCE).toContain('path="services/:clientId" element={<ServerExtensionPage />}')
+    expect(APP_SOURCE).toContain('path="extensions" element={<ExtensionsPage />}')
+    expect(APP_SOURCE).toContain('path="extensions/:clientId" element={<ExtensionDetailPage />}')
+    expect(APP_SOURCE).not.toContain('<MovedTo to="/extensions"')
   })
 
   test('the new names and the kept ones are all routes', () => {

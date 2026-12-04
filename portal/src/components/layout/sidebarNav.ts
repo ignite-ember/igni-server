@@ -14,7 +14,7 @@ export interface NavItem {
   icon: IconName
   /** Shown only to an admin of the active organisation. */
   adminOnly?: boolean
-  /** An `adminOnly` row a super admin sees too, whatever their role here: the server's part of it is theirs. */
+  /** An `adminOnly` row a super admin sees too, whatever their role here: they may decide in any organisation. */
   superAdminToo?: boolean
   /** Lit for its own path only, not the pages under it. */
   exact?: boolean
@@ -44,7 +44,7 @@ export const NAV_SECTIONS: NavSection[] = [
       // A connection's pages live under inference/nodes/: they are this organisation's.
       { label: 'Models & limits', path: 'models', icon: 'sparkle', owns: ['inference/nodes'] },
       { label: 'Apps', path: 'apps', icon: 'grid', adminOnly: true },
-      // What the server offers and which of it this organisation enables; a super admin also approves and revokes for every organisation here.
+      // What the server offers and which of it this organisation enables: this organisation only, for a super admin too.
       { label: 'Extensions', path: 'extensions', icon: 'puzzle', adminOnly: true, superAdminToo: true },
       // A member runs commands on, and sees the background access of, their own workspace.
       { label: 'Cloud workspaces', path: 'cloud-workspaces', icon: 'box' },
@@ -60,6 +60,8 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: 'Organisations', path: 'organisations', icon: 'building' },
       { label: 'Super admins', path: 'super-admins', icon: 'crown' },
+      // Registrations, approval and revoking for every organisation, priority and licence; each organisation's own decision is its Extensions row.
+      { label: 'All extensions', path: 'services', icon: 'shield' },
       // The cloud's own components (Fleet's gateway, node agents): they serve every organisation, offered to none.
       { label: 'Platform', path: 'platform', icon: 'stack' },
       // Every organisation's connections, read-only; the org row of the same name is where one is managed.

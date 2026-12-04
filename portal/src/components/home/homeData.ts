@@ -122,7 +122,7 @@ export function orgExtensionNeeds(list: OrganisationExtensionList | 'unavailable
   ]
 }
 
-/** Extensions and platform components that registered and wait for a super admin: an extension to Extensions, where waiting ones lead the page, a component to its own page. */
+/** Extensions and platform components that registered and wait for a super admin, each pointing to its own page on the Server menu. */
 export function pendingClientNeeds(clients: RegisteredClient[]): NeedItem[] {
   return clients
     .filter((c) => c.state === 'pending')
@@ -136,7 +136,7 @@ export function pendingClientNeeds(clients: RegisteredClient[]): NeedItem[] {
         body: platform
           ? "Check its thumbprint against the component's own log before you approve it."
           : "Check its thumbprint against the extension's own log before you approve it.",
-        action: { label: `Review ${c.name}`, to: platform ? clientPath(c) : '/extensions' },
+        action: { label: `Review ${c.name}`, to: clientPath(c) },
       }
     })
 }
@@ -149,7 +149,7 @@ export function heldUpdateNeeds(held: HeldExtensionUpdate[]): NeedItem[] {
     category: 'Extensions',
     title: `${h.name} ${h.version} asks for more access`,
     body: h.approved_version ? `People keep ${h.approved_version} until you decide.` : 'Nobody gets it until you decide.',
-    action: { label: `Review ${h.name} ${h.version}`, to: `/extensions/${encodeURIComponent(h.client_id)}` },
+    action: { label: `Review ${h.name} ${h.version}`, to: clientPath({ kind: 'service', client_id: h.client_id }) },
   }))
 }
 
@@ -178,7 +178,7 @@ export function licenceNeeds(notice: LicenceNotice): NeedItem[] {
     category: 'Licence',
     title: `${MODULE_NAMES[w.module]}: ${LICENCE_STATE[w.state].word.toLowerCase()}`,
     body: w.message,
-    action: { label: 'Open the licence', to: '/extensions?tab=licence' },
+    action: { label: 'Open the licence', to: '/services?tab=licence' },
   }))
   if (notice.clock) {
     items.unshift({
@@ -187,7 +187,7 @@ export function licenceNeeds(notice: LicenceNotice): NeedItem[] {
       category: 'Licence',
       title: "This server's clock is behind",
       body: notice.clock,
-      action: { label: 'Open the licence', to: '/extensions?tab=licence' },
+      action: { label: 'Open the licence', to: '/services?tab=licence' },
     })
   }
   return items

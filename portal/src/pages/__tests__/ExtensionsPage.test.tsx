@@ -3,9 +3,10 @@
  * offers, New until decided, with Enable and Disable for the organisation
  * picked in the switcher, filtered Enabled / Not enabled. Each decision
  * confirms and names what it reaches; an older server without the endpoint
- * is met calmly. The server's side — registrations waiting for approval,
- * licences, how many organisations enabled each, revoking for every
- * organisation, Available and Licence — is a super admin's alone.
+ * is met calmly. Nothing of the server or of other organisations is here,
+ * for a super admin either: registrations waiting for approval, licences,
+ * how many organisations enabled each, revoking for every organisation,
+ * Available and Licence are on Server › All extensions (ServerExtensionsPage).
  */
 import { afterEach, describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
@@ -197,7 +198,9 @@ describe('OrgExtensionsPage', () => {
     await user.click(within(await screen.findByRole('listitem', { name: 'CodeIndex' })).getByRole('button', { name: 'Enable' }))
     const dialog = await screen.findByRole('alertdialog', { name: 'Enable CodeIndex for Acme?' })
     expect(within(dialog).getByText('read Acme’s member directory: names, addresses and roles')).toBeInTheDocument()
-    expect(within(dialog).getByText('sign people in to its own pages at https://codeindex.acmecorp.io')).toBeInTheDocument()
+    expect(within(dialog).getByText('sign people in to its own pages')).toBeInTheDocument()
+    // Where its service runs is the server's registration, not part of this organisation's decision.
+    expect(dialog).not.toHaveTextContent('codeindex.acmecorp.io')
     expect(within(dialog).getByText('post messages in its own chats with your people’s agents')).toBeInTheDocument()
     expect(decided).toEqual([])
 
@@ -379,92 +382,52 @@ describe('ExtensionsPage for an organisation admin', () => {
   })
 })
 
-describe('ExtensionsPage for a super admin', () => {
-  test('leads with what waits for approval, thumbprint in full, and only extensions', async () => {
-    serve(OFFERED, BOSS)
-    serveServer(REGISTERED)
-
-    renderWithProviders(<OrgExtensionsPage />)
-
-    const waiting = await screen.findByRole('region', { name: /Waiting for approval/ })
-    const cards = within(waiting).getAllByRole('listitem')
-    expect(cards.map((c) => c.getAttribute('aria-label'))).toEqual(['Search'])
-    expect(within(cards[0]).getByText(SEARCH_PENDING.thumbprint).tagName).toBe('CODE')
-    expect(within(waiting).getByText(/every organisation on this server/)).toBeInTheDocument()
-    // A waiting platform client is on the Platform page, not here.
-    expect(screen.queryByText('Fleet gateway')).not.toBeInTheDocument()
-    // Above the organisation's own cards.
-    const regions = screen.getAllByRole('region')
-    expect(regions[0]).toBe(waiting)
-  })
-
-  test('approving a waiting extension needs the thumbprint checked and says it reaches every organisation', async () => {
-    serve(OFFERED, BOSS)
-    const decided = serveServer(REGISTERED)
-    const user = userEvent.setup()
-
-    renderWithProviders(<OrgExtensionsPage />)
-
-    await user.click(await screen.findByRole('button', { name: 'Approve Search for the server' }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Approve Search for every organisation?' })
-    expect(dialog).toHaveTextContent('available to every organisation on this server')
-    expect(within(dialog).getByRole('button', { name: 'Approve' })).toBeDisabled()
-    await user.click(within(dialog).getByRole('checkbox', { name: "This matches the thumbprint in Search's log" }))
-    await user.click(within(dialog).getByRole('button', { name: 'Approve' }))
-
-    await waitFor(() => expect(decided).toEqual(['client-search approve']))
-  })
-
-  test('removing a waiting extension says it can register again', async () => {
-    serve(OFFERED, BOSS)
-    const decided = serveServer(REGISTERED)
-    const user = userEvent.setup()
-
-    renderWithProviders(<OrgExtensionsPage />)
-
-    await user.click(await screen.findByRole('button', { name: 'Remove Search from the server' }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Remove Search from the server?' })
-    expect(dialog).toHaveTextContent('registers again the next time it starts')
-    await user.click(within(dialog).getByRole('button', { name: 'Remove' }))
-
-    await waitFor(() => expect(decided).toEqual(['client-search remove']))
-  })
-
-  test('each card carries its licence and how many organisations enabled it, linked to the list', async () => {
+describe('ExtensionsPage for a super admin acting in an organisation', () => {
+  test("shows only this organisation's offer and decision: nothing of the server or of other organisations", async () => {
     serve(OFFERED, BOSS)
     serveServer(REGISTERED)
 
     renderWithProviders(<OrgExtensionsPage />)
 
     const artifacts = await screen.findByRole('listitem', { name: 'Artifacts' })
-    expect(await within(artifacts).findByText('Licensed')).toBeInTheDocument()
-    expect(within(artifacts).getByText('Up to 50 people')).toBeInTheDocument()
-    expect(within(artifacts).getByRole('link', { name: 'Enabled in 3 organisations' })).toHaveAttribute('href', '/extensions/client-artifacts#enabled-in')
-    expect(within(screen.getByRole('listitem', { name: 'CodeIndex' })).getByRole('link', { name: 'Enabled in 1 organisation' })).toBeInTheDocument()
-  })
-
-  test("the server's Revoke is set apart from this organisation's Disable and reaches every organisation", async () => {
-    serve(OFFERED, BOSS)
-    const decided = serveServer(REGISTERED)
-    const user = userEvent.setup()
-
-    renderWithProviders(<OrgExtensionsPage />)
-
-    const artifacts = await screen.findByRole('listitem', { name: 'Artifacts' })
-    const everywhere = await within(artifacts).findByRole('group', { name: 'Artifacts on every organisation' })
-    expect(within(everywhere).getByText('Every organisation')).toBeInTheDocument()
-    expect(within(everywhere).queryByRole('button', { name: 'Disable' })).toBeNull()
+    expect(within(artifacts).getByText('Enabled here')).toBeInTheDocument()
     expect(within(artifacts).getByRole('button', { name: 'Disable' })).toBeInTheDocument()
-
-    await user.click(within(everywhere).getByRole('button', { name: 'Revoke Artifacts for every organisation' }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Revoke Artifacts for every organisation?' })
-    expect(dialog).toHaveTextContent(/within ten minutes/)
-    await user.click(within(dialog).getByRole('button', { name: 'Revoke' }))
-
-    await waitFor(() => expect(decided).toEqual(['client-artifacts revoke']))
+    expect(within(screen.getByRole('listitem', { name: 'CodeIndex' })).getByRole('button', { name: 'Enable' })).toBeInTheDocument()
+    expect(screen.getByTestId('org-extensions-scope')).toHaveTextContent('You are deciding for Acme.')
+    // No registrations, thumbprints, licences, counts of organisations, server-wide decisions or priority.
+    expect(screen.queryByText('Waiting for approval')).not.toBeInTheDocument()
+    expect(screen.queryByText('Search')).not.toBeInTheDocument()
+    expect(screen.queryByText(SEARCH_PENDING.thumbprint)).not.toBeInTheDocument()
+    expect(screen.queryByText('Old notes')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Every organisation/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Enabled in \d/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Licensed')).not.toBeInTheDocument()
+    expect(screen.queryByText('Up to 50 people')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Priority of extensions')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /for every organisation|from the server|for the server/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: /on every organisation/ })).not.toBeInTheDocument()
+    // Nor where an extension's service runs: that is the registration, on Server › All extensions.
+    expect(screen.queryByText('https://artifacts.acmecorp.io')).not.toBeInTheDocument()
+    const tabs = within(screen.getByRole('group', { name: 'Which extensions' })).getAllByRole('button')
+    expect(tabs.map((t) => t.textContent?.replace(/\d+$/, ''))).toEqual(['All', 'Enabled', 'Not enabled'])
+    // It never asks for the server's registrations or licence.
+    expect(serverAsked).toEqual([])
   })
 
-  test("this organisation's Disable still decides for the organisation only", async () => {
+  test("?tab=licence and ?tab=available fall back to this organisation's All", async () => {
+    serve(OFFERED, BOSS)
+    serveServer(REGISTERED)
+
+    renderWithProviders(<OrgExtensionsPage />, { route: '/extensions?tab=licence' })
+
+    expect(await screen.findByRole('listitem', { name: 'CodeIndex' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: 'Install licence' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Available extensions' })).not.toBeInTheDocument()
+    expect(serverAsked).toEqual([])
+  })
+
+  test('decides for this organisation only, never for the server', async () => {
     const orgDecided = serve(OFFERED, BOSS)
     const serverDecided = serveServer(REGISTERED)
     const user = userEvent.setup()
@@ -478,121 +441,15 @@ describe('ExtensionsPage for a super admin', () => {
     expect(serverDecided).toEqual([])
   })
 
-  test('lists what the server revoked, to approve again or remove', async () => {
-    serve(OFFERED, BOSS)
+  test('a super admin who is only a member of the organisation still decides for it, and sees only it', async () => {
+    serve(OFFERED, { ...BOSS, role: 'member' })
     serveServer(REGISTERED)
 
     renderWithProviders(<OrgExtensionsPage />)
 
-    const revoked = await screen.findByRole('region', { name: /Revoked for every organisation/ })
-    expect(within(revoked).getByRole('listitem', { name: 'Old notes' })).toBeInTheDocument()
-    expect(within(revoked).getByRole('button', { name: 'Approve Old notes for the server' })).toBeInTheDocument()
-    expect(within(revoked).getByRole('button', { name: 'Remove Old notes from the server' })).toBeInTheDocument()
-  })
-
-  test('marks an extension whose update asks for more than was approved', async () => {
-    serve(OFFERED, BOSS)
-    serveServer([registration(ARTIFACTS, { held_version: '0.2.0' }), registration(CODEINDEX)])
-
-    renderWithProviders(<OrgExtensionsPage />)
-
-    const artifacts = await screen.findByRole('listitem', { name: 'Artifacts' })
-    expect(await within(artifacts).findByText(/Its update 0.2.0 asks for more than you approved/)).toBeInTheDocument()
-    expect(screen.getByText("1 extension's update asks for more than you approved")).toBeInTheDocument()
-  })
-
-  test('has Available and Licence tabs beside All, Enabled and Not enabled', async () => {
-    serve(OFFERED, BOSS)
-    serveServer(REGISTERED)
-    const user = userEvent.setup()
-
-    renderWithProviders(<OrgExtensionsPage />)
-
-    const group = await screen.findByRole('group', { name: 'Which extensions' })
-    await waitFor(() => expect(within(group).getByRole('button', { name: /Available/ })).toHaveTextContent('Available1'))
-    expect(within(group).getAllByRole('button').map((t) => t.textContent?.replace(/\d+$/, ''))).toEqual(['All', 'Enabled', 'Not enabled', 'Available', 'Licence'])
-
-    await user.click(within(group).getByRole('button', { name: /Available/ }))
-    // Factory has not connected; Artifacts and CodeIndex have; Fleet is the platform, not an extension.
-    const list = await screen.findByRole('list', { name: 'Available extensions' })
-    expect(within(list).getAllByRole('listitem').map((i) => i.getAttribute('aria-label'))).toEqual(['Factory'])
-    expect(screen.queryByRole('list', { name: 'Extensions' })).not.toBeInTheDocument()
-    // What waits for approval stays on top on every tab.
-    expect(screen.getByRole('region', { name: /Waiting for approval/ })).toBeInTheDocument()
-
-    await user.click(within(group).getByRole('button', { name: 'Licence' }))
-    expect(await screen.findByRole('button', { name: 'Install licence' })).toBeInTheDocument()
-  })
-
-  test('says nothing waits when nothing does', async () => {
-    serve(OFFERED, BOSS)
-    serveServer([registration(ARTIFACTS), registration(CODEINDEX)])
-
-    renderWithProviders(<OrgExtensionsPage />)
-
-    await screen.findByRole('listitem', { name: 'Artifacts' })
-    await waitFor(() => expect(serverAsked).toContain('clients'))
-    expect(screen.queryByRole('region', { name: /Waiting for approval/ })).not.toBeInTheDocument()
-  })
-
-  test("shows the server's reason when approving is refused", async () => {
-    serve(OFFERED, BOSS)
-    serveServer(REGISTERED)
-    const reason = 'another approved service already ships igni.codeindex'
-    server.use(http.post('/v1/portal/clients/:clientId/approve', () => HttpResponse.json({ detail: reason }, { status: 409 })))
-    const user = userEvent.setup()
-
-    renderWithProviders(<OrgExtensionsPage />)
-
-    await user.click(await screen.findByRole('button', { name: 'Approve Search for the server' }))
-    const dialog = await screen.findByRole('alertdialog')
-    await user.click(within(dialog).getByRole('checkbox'))
-    await user.click(within(dialog).getByRole('button', { name: 'Approve' }))
-
-    expect(await screen.findByText(reason)).toBeInTheDocument()
-  })
-
-  test('sets the priority order that settles collisions between extensions, under All', async () => {
-    serve(OFFERED, BOSS)
-    serveServer(REGISTERED)
-    const order = {
-      entries: [
-        { extension_id: 'igni.artifacts', name: 'Artifacts', service: 'Artifacts' },
-        { extension_id: 'igni.codeindex', name: 'CodeIndex', service: 'CodeIndex' },
-      ],
-      set_by: '',
-      set_at: null,
-    }
-    let saved: unknown = null
-    server.use(
-      http.get('/v1/portal/extension-priority', () => HttpResponse.json(order)),
-      http.put('/v1/portal/extension-priority', async ({ request }) => {
-        saved = await request.json()
-        return HttpResponse.json({ entries: [order.entries[1], order.entries[0]], set_by: 'boss@acmecorp.io', set_at: '2026-10-25T09:00:00Z' })
-      }),
-    )
-    const user = userEvent.setup()
-
-    renderWithProviders(<OrgExtensionsPage />)
-
-    const list = await screen.findByLabelText('Priority of extensions')
-    expect(within(list).getByRole('button', { name: 'Move Artifacts higher' })).toBeDisabled()
-    await user.click(within(list).getByRole('button', { name: 'Move CodeIndex higher' }))
-
-    await waitFor(() => expect(saved).toEqual({ order: ['igni.codeindex', 'igni.artifacts'] }))
-    expect(await screen.findByText(/Set by boss@acmecorp.io/)).toBeInTheDocument()
-  })
-
-  test('in no organisation, still approves for the server and sees what it approved', async () => {
-    server.use(http.get('/v1/portal/me', () => HttpResponse.json({ ...BOSS, role: undefined, org_id: null, org_display_name: null, organizations: [] })))
-    serveServer(REGISTERED)
-
-    renderWithProviders(<OrgExtensionsPage />)
-
-    expect(await screen.findByRole('region', { name: /Waiting for approval/ })).toBeInTheDocument()
-    const approved = await screen.findByRole('region', { name: /Approved for every organisation/ })
-    expect(within(approved).getAllByRole('listitem').map((i) => i.getAttribute('aria-label'))).toEqual(['Artifacts', 'CodeIndex'])
-    expect(screen.queryByTestId('org-extensions-scope')).not.toBeInTheDocument()
+    expect(await screen.findByRole('listitem', { name: 'Artifacts' })).toBeInTheDocument()
     expect(screen.queryByText('Admins only')).not.toBeInTheDocument()
+    expect(screen.queryByText('Waiting for approval')).not.toBeInTheDocument()
+    expect(serverAsked).toEqual([])
   })
 })

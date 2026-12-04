@@ -20,12 +20,13 @@ export const KIND_LABEL: Record<RegisteredClientKind, string> = {
 }
 
 /**
- * The page a registration is listed on. Platform clients — Fleet's
- * gateway and node agents — serve every organisation and are offered to
- * none, so they are not extensions: they have their own Platform page.
+ * The Server page a registration is listed on: extensions on Server ›
+ * Extensions, Fleet's gateway and node agents — which serve every
+ * organisation and are offered to none — on Platform. An organisation's
+ * own Extensions page lists what it is offered, not registrations.
  */
-export function listPath(kind: RegisteredClientKind | undefined): '/platform' | '/extensions' {
-  return kind === 'platform' ? '/platform' : '/extensions'
+export function listPath(kind: RegisteredClientKind | undefined): '/platform' | '/services' {
+  return kind === 'platform' ? '/platform' : '/services'
 }
 
 /** A registration's own page, under the page it is listed on. */

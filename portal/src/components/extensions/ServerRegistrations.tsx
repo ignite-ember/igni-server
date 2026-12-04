@@ -1,4 +1,4 @@
-/** A super admin's parts of Extensions: registrations waiting for the server's approval, and those it revoked. */
+/** Server › All extensions, a super admin's: registrations waiting for the server's approval, those it approved, and those it revoked. */
 
 import type { LicenceModuleStatus, LicensedModule, RegisteredClient } from '../../types'
 import { CardGrid } from '../../ui/CardGrid'
@@ -69,7 +69,7 @@ export function RevokedOnServer(props: RegistrationsProps) {
   )
 }
 
-/** With no organisation picked, a super admin still sees what the server approved. */
+/** What the server approved: offered to every organisation, each card saying how many enabled it. */
 export function ApprovedOnServer(props: RegistrationsProps) {
   if (props.registrations.length === 0) return null
   return (

@@ -2,6 +2,11 @@
 
 import type { OrganisationExtension } from '../../types'
 
+/** Its page under the organisation's Extensions. */
+export function orgExtensionPath(clientId: string): string {
+  return `/extensions/${encodeURIComponent(clientId)}`
+}
+
 /** The extension's own name, or its service's while it has not uploaded one. */
 export function extensionName(extension: OrganisationExtension): string {
   return extension.extension?.name ?? extension.name
@@ -24,7 +29,7 @@ export function reachOf(extension: OrganisationExtension, orgName: string): stri
     `get tokens to act in ${orgName}`,
     `read ${orgName}’s member directory: names, addresses and roles`,
     `send notifications to people in ${orgName}`,
-    `sign people in to its own pages at ${extension.service_url}`,
+    'sign people in to its own pages',
     'reach the machines of the groups and apps you switch it on for',
     ...extension.service_grants.map((grant) => GRANT_WORDS[grant] ?? `use its “${grant}” permission`),
   ]

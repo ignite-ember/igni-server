@@ -17,23 +17,3 @@
   margin: 0;
   padding: 0;
 }
-
-/* A super admin's part of an offered card: set apart from this
- * organisation's Enable and Disable, because it reaches every one. */
-.extension-server-side {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3) var(--space-4);
-  width: 100%;
-  padding-top: var(--space-3);
-  border-top: var(--border-thin) solid var(--border-soft);
-}
-
-.extension-server-side-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--fg-faint);
-}

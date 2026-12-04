@@ -32,6 +32,8 @@ function renderAt(route: string) {
         <Route path="dashboard" element={<p>the dashboard</p>} />
         <Route path="settings" element={<p>the settings</p>} />
         <Route path="extensions" element={<p>the extensions</p>} />
+        <Route path="services" element={<p>all extensions</p>} />
+        <Route path="services/:clientId" element={<p>one registration</p>} />
       </Route>
     </Routes>,
     { route },
@@ -100,7 +102,21 @@ describe('AppShell with no organisation', () => {
     expect(await screen.findByText('the settings')).toBeInTheDocument()
   })
 
-  test("a super admin in none still opens Extensions, where the server's approvals are", async () => {
+  test("a super admin in none still opens Server › All extensions and a registration's page, where the server's approvals are", async () => {
+    server.use(
+      http.get('/v1/portal/me', () => HttpResponse.json(me(true))),
+      http.get('/v1/portal/deployment/organizations', () => HttpResponse.json([])),
+    )
+
+    const { unmount } = renderAt('/services')
+    expect(await screen.findByText('all extensions')).toBeInTheDocument()
+    unmount()
+
+    renderAt('/services/client-codeindex')
+    expect(await screen.findByText('one registration')).toBeInTheDocument()
+  })
+
+  test("a super admin in none is not shown an organisation's Extensions: there is no organisation to decide for", async () => {
     server.use(
       http.get('/v1/portal/me', () => HttpResponse.json(me(true))),
       http.get('/v1/portal/deployment/organizations', () => HttpResponse.json([])),
@@ -108,7 +124,8 @@ describe('AppShell with no organisation', () => {
 
     renderAt('/extensions')
 
-    expect(await screen.findByText('the extensions')).toBeInTheDocument()
+    expect(await screen.findByText(/not in an organisation yet/i)).toBeInTheDocument()
+    expect(screen.queryByText('the extensions')).not.toBeInTheDocument()
   })
 
   test('anybody else in none is told who to ask, on Extensions too', async () => {
