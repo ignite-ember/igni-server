@@ -161,6 +161,8 @@ export const defaultHandlers = [
   http.get('/v1/portal/groups/:groupId/secrets', () => HttpResponse.json({ secrets: [] })),
   http.get('/v1/portal/apps/:appId/secrets', () => HttpResponse.json({ secrets: [] })),
   http.get('/v1/portal/orgs/:orgId/vm-profiles/:profileId/secrets', () => HttpResponse.json({ secrets: [] })),
+  http.get('/v1/portal/me/secrets', () => HttpResponse.json({ secrets: [] })),
+  http.get('/v1/portal/members/:userId/secrets', () => HttpResponse.json({ secrets: [] })),
   http.get('/v1/portal/me/group', () => HttpResponse.json(null)),
   // No app or extension has asked for a VM profile.
   http.get('/v1/portal/orgs/:orgId/vm-profile-requests', () => HttpResponse.json({ requests: [] })),

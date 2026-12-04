@@ -9,6 +9,7 @@ export interface MemberActionHandlers {
   onToggleStatus: (member: TeamMember) => void
   onRevokeSessions: (member: TeamMember) => void
   onResetPassword: (member: TeamMember) => void
+  onSecrets: (member: TeamMember) => void
   onRemove: (member: TeamMember) => void
 }
 
@@ -42,6 +43,12 @@ function memberMenuItems(member: TeamMember, handlers: MemberActionHandlers): Me
         icon: 'signOut',
         description: 'Withdraws every token they hold. They can sign in again.',
         onSelect: () => handlers.onRevokeSessions(member),
+      },
+      {
+        label: 'Secrets',
+        icon: 'key',
+        description: 'Given only to their own cloud igni.',
+        onSelect: () => handlers.onSecrets(member),
       },
       { kind: 'divider' },
       { label: 'Remove from team', icon: 'trash', danger: true, onSelect: () => handlers.onRemove(member) },

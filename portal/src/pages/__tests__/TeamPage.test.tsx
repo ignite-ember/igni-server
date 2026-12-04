@@ -367,4 +367,40 @@ describe('TeamPage', () => {
     await vi.waitFor(() => expect(target).toBe('u-2'))
     expect(await screen.findByText(/Signed out of every device/i)).toBeInTheDocument()
   })
+
+  test("an admin keeps a member's secrets from the member's menu, by name and under that member", async () => {
+    let sent: { userId: string; name: string; body: unknown } | null = null
+    server.use(
+      http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
+      http.get('/v1/portal/team', () => HttpResponse.json(TEAM_MEMBERS)),
+      http.get('/v1/portal/members/:userId/secrets', ({ params }) =>
+        HttpResponse.json({
+          secrets: params.userId === 'u-2' ? [{ name: 'BOBS_TOKEN', updated_at: '2026-05-28T12:00:00Z', updated_by: 'bob@ember.sh' }] : [],
+        }),
+      ),
+      http.put('/v1/portal/members/:userId/secrets/:name', async ({ request, params }) => {
+        sent = { userId: String(params.userId), name: String(params.name), body: await request.json() }
+        return HttpResponse.json({ name: params.name, updated_at: '2026-05-28T12:00:00Z', updated_by: 'me@ember.sh' }, { status: 201 })
+      }),
+    )
+
+    renderWithProviders(<TeamPage />)
+    await screen.findByText('Bob')
+    await userEvent.click(screen.getByRole('button', { name: /Actions for Bob/i }))
+    await userEvent.click(within(await screen.findByRole('menu')).getByText('Secrets'))
+
+    const dialog = await screen.findByRole('dialog', { name: "Bob's secrets" })
+    expect(await within(dialog).findByText('BOBS_TOKEN')).toBeInTheDocument()
+    expect(within(dialog).getByText(/Only Bob's own cloud igni's agents get these.*override group secrets of the same name/)).toBeInTheDocument()
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add secret' }))
+    const add = screen.getByRole('dialog', { name: 'Add secret' })
+    await userEvent.type(within(add).getByLabelText('Name'), 'NPM_TOKEN')
+    await userEvent.type(within(add).getByLabelText('Value'), 's3cr3t')
+    await userEvent.click(within(add).getByRole('button', { name: 'Add secret' }))
+
+    await expect.poll(() => sent).toEqual({ userId: 'u-2', name: 'NPM_TOKEN', body: { value: 's3cr3t' } })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Done' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
 })

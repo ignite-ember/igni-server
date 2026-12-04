@@ -5,6 +5,7 @@ import client from '../api/client'
 import { AddMemberForm } from '../components/team/AddMemberForm'
 import type { MemberActionHandlers } from '../components/team/MemberActions'
 import { MemberCards } from '../components/team/MemberCards'
+import { MemberSecretsDialog } from '../components/team/MemberSecretsDialog'
 import { TEAM_TABS, teamTabs } from '../components/team/teamKinds'
 import { RemoveMemberDialog } from '../components/team/RemoveMemberDialog'
 import { ResetPasswordDialog } from '../components/team/ResetPasswordDialog'
@@ -30,7 +31,7 @@ import './TeamPage.css'
 
 /** The one confirmation dialog that can be open, and whom it is about. */
 interface PendingConfirmation {
-  action: 'remove' | 'revoke' | 'reset' | 'cancel-invite'
+  action: 'remove' | 'revoke' | 'reset' | 'cancel-invite' | 'secrets'
   member: TeamMember
 }
 
@@ -83,6 +84,7 @@ export function TeamPage() {
     onToggleStatus: mutations.toggleStatus,
     onRevokeSessions: (member) => setPending({ action: 'revoke', member }),
     onResetPassword: (member) => setPending({ action: 'reset', member }),
+    onSecrets: (member) => setPending({ action: 'secrets', member }),
     onRemove: (member) => setPending({ action: 'remove', member }),
   }
 
@@ -202,6 +204,8 @@ export function TeamPage() {
           }}
         />
       )}
+
+      {pending?.action === 'secrets' && <MemberSecretsDialog member={pending.member} onClose={closeDialog} />}
 
       {pending?.action === 'remove' && (
         <RemoveMemberDialog

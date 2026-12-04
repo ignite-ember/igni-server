@@ -38,6 +38,17 @@ describe('SecretsSection', () => {
     expect(screen.getByText(/never shown again after saving/)).toBeInTheDocument()
   })
 
+  test("a person's section takes its own title and says who gets them instead", async () => {
+    server.use(http.get('/v1/portal/me/secrets', () => HttpResponse.json({ secrets: [TOKEN] })))
+
+    renderWithProviders(<SecretsSection path="/portal/me/secrets" title="My secrets" who="Only your own cloud igni's agents get these." />)
+
+    expect(await screen.findByText('GITHUB_TOKEN')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'My secrets' })).toBeInTheDocument()
+    expect(screen.getByText(/^Only your own cloud igni's agents get these\. A value is never shown again/)).toBeInTheDocument()
+    expect(screen.queryByText(/workspaces get these/)).not.toBeInTheDocument()
+  })
+
   test('says so when there are none', async () => {
     section()
 

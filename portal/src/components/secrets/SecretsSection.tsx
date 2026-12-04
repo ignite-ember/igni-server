@@ -1,7 +1,7 @@
 /**
- * A group's, an app's or a VM profile's named secrets: their names, when and
- * by whom each was set, adding one, replacing a value and removing one.
- * Values only go in: the server never sends one back.
+ * A group's, an app's, a VM profile's or a person's named secrets: their
+ * names, when and by whom each was set, adding one, replacing a value and
+ * removing one. Values only go in: the server never sends one back.
  */
 
 import { useState } from 'react'
@@ -30,15 +30,28 @@ function updated(secret: NamedSecret): string {
   return `Updated ${formatRelative(secret.updated_at)}${secret.updated_by ? ` by ${secret.updated_by}` : ''}`
 }
 
+/** Says where the secrets go: whose workspaces, or a whole sentence of its own (a person's). */
+type Audience =
+  | {
+      /** Whose workspaces get them: "this group's", "this app's", "this profile's". */
+      whose: string
+      who?: never
+    }
+  | {
+      /** Who gets them, as a sentence, e.g. "Only your own cloud igni's agents get these…". */
+      who: string
+      whose?: never
+    }
+
 export function SecretsSection({
   path,
-  whose,
+  title = 'Secrets',
+  ...audience
 }: {
   /** The API's secrets collection for this scope, e.g. `/portal/groups/g-1/secrets`. */
   path: string
-  /** Whose workspaces get them: "this group's", "this app's", "this profile's". */
-  whose: string
-}) {
+  title?: string
+} & Audience) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const [editing, setEditing] = useState<Editing | null>(null)
@@ -62,9 +75,9 @@ export function SecretsSection({
 
   return (
     <DetailSection
-      title="Secrets"
+      title={title}
       count={secrets.isSuccess ? list.length : undefined}
-      description={`Agents in ${whose} workspaces get these as environment variables in their shell commands. A value is never shown again after saving: replace it to change it.`}
+      description={`${audience.who ?? `Agents in ${audience.whose} workspaces get these as environment variables in their shell commands.`} A value is never shown again after saving: replace it to change it.`}
       actions={
         <Button size="sm" onClick={() => setEditing({ kind: 'add' })}>
           Add secret
