@@ -1,6 +1,7 @@
 /**
- * Cloud workspaces: one page, five tabs. Profiles (an admin's) set each
- * workspace's size; Live (an admin's) shows who is awake right now; Commands run something on them; Background access is
+ * Cloud workspaces: one page, six tabs. Profiles (an admin's) set each
+ * workspace's size; Live (an admin's) shows who is awake right now; Usage over
+ * time (an admin's) what each used through the day; Commands run something on them; Background access is
  * what lets them work while nobody is signed in; Limits (an admin's) are
  * this organisation's own, within the server's. A member sees Commands
  * and Background access, for their own workspace.
@@ -12,6 +13,7 @@ import { useSearchParams } from 'react-router-dom'
 import client from '../api/client'
 import { OrgLimitsTab } from '../components/cloud/limits/OrgLimitsTab'
 import { LiveTab } from '../components/cloud/live/LiveTab'
+import { UsageTab } from '../components/cloud/usage/UsageTab'
 import { useMe } from '../hooks/useMe'
 import type { VmCredential, VmProfilesOverview } from '../types'
 import { HeaderTabs, type HeaderTab } from '../ui/HeaderTabs'
@@ -21,7 +23,7 @@ import { VmCommandsPage } from './VmCommandsPage'
 import { VmCredentialsPage } from './VmCredentialsPage'
 import { VmProfilesPage } from './VmProfilesPage'
 
-const CLOUD_TABS = ['profiles', 'live', 'commands', 'access', 'limits'] as const
+const CLOUD_TABS = ['profiles', 'live', 'usage', 'commands', 'access', 'limits'] as const
 type CloudTab = (typeof CLOUD_TABS)[number]
 
 export function CloudWorkspacesPage() {
@@ -44,6 +46,7 @@ export function CloudWorkspacesPage() {
   const items: HeaderTab<CloudTab>[] = [
     ...(isAdmin ? [{ value: 'profiles' as const, label: 'Profiles', count: profiles.data?.profiles.length }] : []),
     ...(isAdmin ? [{ value: 'live' as const, label: 'Live' }] : []),
+    ...(isAdmin ? [{ value: 'usage' as const, label: 'Usage over time' }] : []),
     { value: 'commands', label: 'Commands' },
     { value: 'access', label: 'Background access', count: access.data?.length },
     ...(isAdmin ? [{ value: 'limits' as const, label: 'Limits' }] : []),
@@ -62,6 +65,7 @@ export function CloudWorkspacesPage() {
   }
   if (tab === 'profiles') return <VmProfilesPage frame={frame} />
   if (tab === 'live') return <LiveTab frame={frame} orgId={orgId} />
+  if (tab === 'usage') return <UsageTab frame={frame} orgId={orgId} />
   if (tab === 'access') return <VmCredentialsPage frame={frame} />
   if (tab === 'limits') return <OrgLimitsTab frame={frame} orgId={orgId} isSuperAdmin={me.data.is_super_admin === true} />
   return <VmCommandsPage frame={frame} />
