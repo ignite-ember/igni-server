@@ -130,3 +130,33 @@ class ScriptedProvider:
     def _answer(self, request: httpx.Request) -> httpx.Response:
         self.sent.append(request)
         return self.answers[min(len(self.sent), len(self.answers)) - 1]
+
+
+class RoutedProvider:
+    """A provider behind a mock transport that answers by path, each path's answers in turn and its last from then on.
+
+    Concurrent requests (Bedrock asks both its listings at once) get the
+    answer their path names whatever order they arrive in. A path with no
+    answer fails the test, and *unreachable* makes every request a refused
+    connection.
+    """
+
+    def __init__(self, routes: dict[str, httpx.Response | list[httpx.Response]], *, unreachable: bool = False) -> None:
+        self.routes = {path: answer if isinstance(answer, list) else [answer] for path, answer in routes.items()}
+        self.unreachable = unreachable
+        self.sent: list[httpx.Request] = []
+
+    def __call__(self, **kwargs: Any) -> httpx.AsyncClient:
+        return httpx.AsyncClient(transport=httpx.MockTransport(self._answer), **kwargs)
+
+    def to(self, path: str) -> list[httpx.Request]:
+        """Every request sent to *path*, in order."""
+        return [request for request in self.sent if request.url.path == path]
+
+    def _answer(self, request: httpx.Request) -> httpx.Response:
+        self.sent.append(request)
+        if self.unreachable:
+            raise httpx.ConnectError('[Errno 61] Connection refused', request=request)
+        answers = self.routes.get(request.url.path)
+        assert answers is not None, f'nothing answers {request.method} {request.url.path}'
+        return answers[min(len(self.to(request.url.path)), len(answers)) - 1]

@@ -230,7 +230,11 @@ async def list_models(
     '/inference/nodes/discover',
     response_model=NodeProbeResult,
     status_code=status.HTTP_200_OK,
-    description='Ask a node which models it serves, before adding it.',
+    deprecated=True,
+    description=(
+        'Ask a node which models it serves, before adding it. Deprecated: POST /inference/nodes/draft/test asks any '
+        'kind, with its credentials, and says what became of them.'
+    ),
 )
 async def discover_node(
     body: NodeProbeRequest = Body(...),
@@ -270,10 +274,11 @@ async def discover_node(
     response_model=NodeProbeResult,
     status_code=status.HTTP_200_OK,
     description=(
-        'Ask an own server added here which models it serves now, with its stored address and key, and keep the '
-        "list as the connection's discovered_models, and the limits it reports as its detected_limits, when it "
-        "answers. A cloud's connection is 422: its models are "
-        'typed. Who may call it is as for PATCH.'
+        "Ask the connection's provider which models it offers now, with its stored address and credentials, and "
+        "keep the list as the connection's discovered_models, and the limits it reports as its detected_limits, "
+        "when it answers with a list: an own server's /models, Anthropic's /v1/models, Bedrock's inference "
+        'profiles and foundation models. A connection on Vertex AI or Azure is 422: its provider does not list, '
+        'so each model is added by its id and tested. Who may call it is as for PATCH.'
     ),
 )
 async def rediscover_node(

@@ -58,6 +58,11 @@ class BackendKind(StrEnum):
         return self.has_region
 
     @property
+    def lists_models(self) -> bool:
+        """Its provider can be asked which models it offers: an own server, Anthropic's API, Bedrock."""
+        return self in (BackendKind.OPENAI, BackendKind.ANTHROPIC, BackendKind.BEDROCK)
+
+    @property
     def has_region(self) -> bool:
         """Addressed by a region: Vertex AI, and Bedrock."""
         return self.is_vertex or self is BackendKind.BEDROCK

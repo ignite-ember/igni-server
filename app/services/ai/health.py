@@ -37,10 +37,13 @@ rather than each generating their own.
 including vLLM. Deliberately not a completion: a real inference request
 costs GPU time, and would report a busy node as slow rather than as busy.
 
-A cloud backend is asked nothing at all: its probe is whether the server
-can get a token for it. That is the part an operator controls — the role,
-the identity, the stored key — and a model listing would call the provider
-for every portal refresh to learn little the first request does not.
+A cloud backend whose provider lists its models — Anthropic's API, Bedrock
+— is asked for one small page of that listing, signed as its traffic is:
+the provider answering is the proof that the address and the credentials
+work, which getting a token alone never showed. One that cannot list
+there (Vertex AI, Azure, a private Bedrock endpoint, keys that may not
+list) is probed by whether the server can get a token for it, and a stored
+key by its first request.
 """
 
 from __future__ import annotations
@@ -58,6 +61,9 @@ from app.services.ai import metrics as node_metrics
 from app.services.ai.backend import InferenceBackend
 from app.services.ai.lm_studio_listing import LmStudioListing
 from app.services.ai.model_listing import ModelListing
+from app.services.ai.provider_models.enums import ListingState
+from app.services.ai.provider_models.model_listers import ModelListers
+from app.services.ai.provider_models.schemas import ConnectionCheck
 from app.services.ai.providers.credentials import CloudCredentials
 from app.services.ai.providers.tokens import CredentialUnavailable
 from app.services.ai.schemas import HealthState, NodeHealth, NodeMetrics, ProbedNode
@@ -86,9 +92,16 @@ _REJECTED_CREDENTIALS = 'The node rejected our credentials'
 class NodeHealthProbe:
     """Asks nodes whether they are answering, and remembers briefly."""
 
-    def __init__(self, *, credentials: CloudCredentials, timeout: float = _PROBE_TIMEOUT_SECONDS) -> None:
+    def __init__(
+        self,
+        *,
+        credentials: CloudCredentials,
+        timeout: float = _PROBE_TIMEOUT_SECONDS,
+        listers: ModelListers | None = None,
+    ) -> None:
         self._timeout = timeout
         self._credentials = credentials
+        self._listers = listers or ModelListers(credentials=credentials)
         # One client per loop, for the reason `NodeRegistry` documents:
         # Redis clients are loop-bound.
         self._redis_by_loop: dict[int, aioredis.Redis] = {}
@@ -160,6 +173,10 @@ class NodeHealthProbe:
             needs_credentials=health.detail == _REJECTED_CREDENTIALS,
         )
 
+    async def provider_models(self, backend: InferenceBackend) -> ConnectionCheck:
+        """Ask a stored connection's provider for every model it lists, with its stored credentials."""
+        return await self._listers.ask(backend)
+
     async def check(self, backend: InferenceBackend) -> NodeHealth:
         cached = await self._cached(backend.id)
         if cached is not None:
@@ -194,6 +211,28 @@ class NodeHealthProbe:
         return health
 
     async def _cloud_probe(self, backend: InferenceBackend) -> NodeHealth:
+        """The provider's own answer to one small listing page where it lists; else whether the server can sign."""
+        if backend.kind.lists_models:
+            listed = await self._listers.ask(backend, brief=True)
+            if listed.listing is ListingState.LISTED:
+                return NodeHealth(
+                    state=HealthState.HEALTHY,
+                    detail='The provider answered with these credentials',
+                    latency_ms=listed.latency_ms,
+                )
+            if listed.reachable is False:
+                return NodeHealth(state=HealthState.UNREACHABLE, detail=listed.detail)
+            if listed.listing is ListingState.FAILED:
+                return NodeHealth(state=HealthState.DEGRADED, detail=listed.detail, latency_ms=listed.latency_ms)
+            if listed.reachable:
+                return NodeHealth(
+                    state=HealthState.HEALTHY,
+                    detail='The provider answered; it does not list models here',
+                    latency_ms=listed.latency_ms,
+                )
+        return await self._signing_probe(backend)
+
+    async def _signing_probe(self, backend: InferenceBackend) -> NodeHealth:
         """Whether the server can sign for this cloud backend; the provider itself is not called."""
         if backend.auth is None or not backend.auth.is_token:
             # A static key (an Azure resource's) is checked by the first request, not here.

@@ -59,6 +59,7 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     # Another organisation's answers exactly as one that does not exist (404).
     ('GET', '/portal/inference/nodes/{other}'),
     ('POST', '/portal/inference/nodes/{other}/discover'),
+    ('POST', '/portal/inference/nodes/{other}/models/test'),
     ('PATCH', '/portal/inference/nodes/{other}'),
     ('DELETE', '/portal/inference/nodes/{other}'),
     ('POST', '/portal/inference/nodes/{other}/drain'),

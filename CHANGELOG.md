@@ -17,6 +17,22 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ### Added
 
+- **A connection is tested before it is added, and each model on it.** `POST /v1/portal/inference/nodes/draft/test`
+  takes the draft (`kind`, `base_url`, `region`, `project`, `auth`, `auth_settings`, `api_key`, `credential`), calls
+  its provider with exactly those credentials through a credentials cache dropped with the request, and answers
+  `listing` (`listed`, `not_listable`, `failed`), `credentials` (`accepted`, `refused`, `obtained`, `not_checked`),
+  `reachable`, the listed `models` (`[{"id", "display_name"}]`), their `detected` limits, `detail` and `latency_ms`.
+  An own server is asked `GET {base_url}/models`; Anthropic's API `GET /v1/models`, every page, its `max_tokens` and
+  `max_input_tokens` kept as maximum output and context length; Bedrock `ListInferenceProfiles` and
+  `ListFoundationModels` on `bedrock.{region}.amazonaws.com`, kept to the active profiles that route only to Claude
+  and the Claude text models called on demand by id. Vertex AI and Azure answer `not_listable` (their token is
+  fetched): their models are added by id. `POST /v1/portal/inference/nodes/draft/models/test` (the draft plus
+  `model`) and `POST /v1/portal/inference/nodes/{node_id}/models/test` (`{"model"}`) send one request for one output
+  token, addressed and signed as real traffic is, and answer `outcome` (`ok`, `not_found`, `no_access`,
+  `bad_credentials`, `unreachable`, `other`), `latency_ms`, `status_code` and the provider's `message` without
+  addresses or secrets. An organisation admin's draft is held to what adding it is: no server identity, no address on
+  the server itself. Nothing is stored; no model list is kept on the server.
+
 - **A connection keeps the limits its own server reported.** Adding an own server, and **Refresh models**
   (`POST /v1/portal/inference/nodes/{node_id}/discover`), keep what its `/models` listing says of each model as
   `detected_limits` (`[{"model", "max_output_tokens", "context_length"}]`; tenant migration
@@ -179,6 +195,12 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   (`ModelBudgetAudit` is now `{model, period, max_tokens, max_requests}`, both limits null for a removal).
   Each budget reports `updated_by` and `updated_at`. A budget's use is counted from the organisation's own
   usage rows only (`ChatUsageDB.period_total` filters by organisation as well as reading its database).
+- **A cloud connection whose provider lists is listed like an own server.** Adding an Anthropic or Bedrock
+  connection keeps its `discovered_models` and `detected_limits`, and
+  `POST /v1/portal/inference/nodes/{node_id}/discover` lists it again with its stored credentials; only Vertex AI and
+  Azure connections are still `422` there, with a message saying to add each model by id and test it. Their health is now the provider's answer to one listing page
+  (`limit=1`; `maxResults=1`) rather than whether the server could get a token: refused credentials are degraded,
+  nothing answering is unreachable. Vertex AI, Azure and a private Bedrock endpoint keep the token check.
 
 - **No model name decides a model's maximum output.** The family table (Claude and `gpt-5` prefixes,
   `family_output_limits.py`) is gone. A model's maximum output is its own on the connection, else the

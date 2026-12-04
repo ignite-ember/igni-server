@@ -24,6 +24,8 @@ from app.services.ai.backend import InferenceBackend
 from app.services.ai.detected_limits import DetectedLimits
 from app.services.ai.node_drain import NodeDrain
 from app.services.ai.output_limit_source import OutputLimitSource
+from app.services.ai.provider_models.enums import CredentialCheck, ListingState
+from app.services.ai.provider_models.schemas import ConnectionCheck
 from app.services.ai.providers.kinds import BackendKind, Wire
 
 # How long a lease may be held before the pool assumes its holder died.
@@ -147,6 +149,22 @@ class ProbedNode(BaseModel):
     # protects ``/v1``, and ``/v1/models`` is what we ask — and the
     # caller has a specific thing to say about it.
     needs_credentials: bool = False
+
+    @classmethod
+    def of_listing(cls, listed: ConnectionCheck) -> 'ProbedNode':
+        """A cloud provider's listing as a probe reads: healthy with its list, else why not."""
+        if listed.reachable is False:
+            state = HealthState.UNREACHABLE
+        elif listed.listing is ListingState.LISTED:
+            state = HealthState.HEALTHY
+        else:
+            state = HealthState.DEGRADED
+        return cls(
+            health=NodeHealth(state=state, detail=listed.detail, latency_ms=listed.latency_ms),
+            models=listed.ids,
+            detected=listed.detected,
+            needs_credentials=listed.credentials is CredentialCheck.REFUSED,
+        )
 
 
 class ServedModel(BaseModel):

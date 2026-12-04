@@ -55,6 +55,7 @@ from .endpoints.portal import (
     clients as portal_clients,
     cloud_insights as portal_cloud_insights,
     cloud_usage as portal_cloud_usage,
+    connection_tests,
     deployment as portal_deployment,
     erasure,
     extension_priority,
@@ -141,6 +142,7 @@ portal_router.include_router(producer_volumes.router, tags=['Portal - VM profile
 portal_router.include_router(portal_retention.router, tags=['Portal - Retention'])
 portal_router.include_router(portal_producer_exports.router, tags=['Portal - Retention'])
 portal_router.include_router(inference.router, tags=['Portal - Inference'])
+portal_router.include_router(connection_tests.router, tags=['Portal - Inference'])
 portal_router.include_router(usage.router, tags=['Portal - Usage'])
 portal_router.include_router(team.router, tags=['Portal - Team'])
 portal_router.include_router(user.router, tags=['Portal - User'])

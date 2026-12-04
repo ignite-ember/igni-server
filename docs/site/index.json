@@ -248,6 +248,11 @@
         },
         {
           "level": 2,
+          "id": "adding-a-connection",
+          "title": "Adding a connection"
+        },
+        {
+          "level": 2,
           "id": "thinking-blocks-from-another-conversation",
           "title": "Thinking blocks from another conversation"
         },
