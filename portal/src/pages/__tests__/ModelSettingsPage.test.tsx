@@ -142,8 +142,8 @@ describe("A model's own page", () => {
     serveStored({ max_output_tokens: null, models: [...SERVED, 'claude-opus-5-5'] })
     renderPage('claude-opus-5-5')
 
-    expect(await screen.findByRole('spinbutton', { name: 'Max output tokens' })).toHaveAttribute('placeholder', "provider's maximum")
-    expect(screen.getByText("Not reported — the provider's own maximum applies.")).toBeInTheDocument()
+    expect(await screen.findByRole('spinbutton', { name: 'Max output tokens' })).toHaveAttribute('placeholder', 'not set')
+    expect(screen.getByText("Not reported — the provider's default applies, which can be lower than the model allows; set one to be sure.")).toBeInTheDocument()
     expect(screen.queryByText(/this API requires one/)).not.toBeInTheDocument()
     expect(screen.queryByText('Context length')).not.toBeInTheDocument()
   })
@@ -184,7 +184,7 @@ describe("A model's own page", () => {
     serveStored({ max_output_tokens: null, detected_limits: [{ model: 'legal-review', max_output_tokens: null, context_length: 40960 }] })
     renderPage()
 
-    expect(await screen.findByText("Not reported — the provider's own maximum applies.")).toBeInTheDocument()
+    expect(await screen.findByText("Not reported — the provider's default applies, which can be lower than the model allows; set one to be sure.")).toBeInTheDocument()
     expect(screen.getByText('40,960 — reported by the server')).toBeInTheDocument()
   })
 
@@ -448,7 +448,7 @@ describe("A connection on Anthropic's Messages API", () => {
     renderPage('claude-opus-5-5')
 
     expect(await screen.findByText(NOTE)).toBeInTheDocument()
-    expect(screen.getByText("Not reported — the provider's own maximum applies.")).toBeInTheDocument()
+    expect(screen.getByText("Not reported — the provider's default applies, which can be lower than the model allows; set one to be sure.")).toBeInTheDocument()
   })
 
   test("the connection's default is enough", async () => {

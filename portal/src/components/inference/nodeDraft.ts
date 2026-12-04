@@ -112,7 +112,7 @@ export function modelIdsText(modelIds: Record<string, string>): string {
 
 /** The help text of the maximum output field. */
 export const MAX_OUTPUT_HINT =
-  'The longest reply, in tokens, a request may ask of it; a request asking for more is held to this. Blank leaves each model to what its server reports, else the provider’s own maximum. The default for each of its models.'
+  'The longest reply, in tokens, a request may ask of it; a request asking for more is held to this. Blank leaves each model to what its server reports, else the provider’s default, which can be lower than the model allows. The default for each of its models.'
 
 /** The typed maximum output: a whole number, null when blank, undefined when it is not one. */
 export function maxOutputOf(draft: NodeDraft): number | null | undefined {

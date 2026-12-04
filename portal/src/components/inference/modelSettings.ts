@@ -104,13 +104,13 @@ export function inheritedMaxOutputOf(node: PinnedNode, model: string): MaxOutput
 
 /** A max output and its source, as the model's page says it. */
 export function maxOutputWords(limit: MaxOutput): string {
-  if (limit.source === null || limit.tokens === null) return "Not reported — the provider's own maximum applies"
+  if (limit.source === null || limit.tokens === null) return "Not reported — the provider's default applies, which can be lower than the model allows; set one to be sure"
   return `${figure(limit.tokens)} — ${SOURCE_WORDS[limit.source]}`
 }
 
 /** A max output and its source, as a model's card chip says it: "max output 128k · detected". */
 export function maxOutputChip(limit: MaxOutput): string {
-  if (limit.source === null || limit.tokens === null) return "max output · provider's maximum"
+  if (limit.source === null || limit.tokens === null) return "max output · provider default"
   return `max output ${compact(limit.tokens)} · ${CHIP_WORDS[limit.source]}`
 }
 
@@ -122,7 +122,7 @@ export function needsMaxOutput(node: PinnedNode, limit: MaxOutput): boolean {
 /** What an empty max output field shows. */
 export function maxOutputPlaceholder(node: PinnedNode, model: string): string {
   const inherited = inheritedMaxOutputOf(node, model)
-  return inherited.tokens === null ? "provider's maximum" : String(inherited.tokens)
+  return inherited.tokens === null ? "not set" : String(inherited.tokens)
 }
 
 /** The context length the server reported for *model*, as the page says it; null when it reported none. */

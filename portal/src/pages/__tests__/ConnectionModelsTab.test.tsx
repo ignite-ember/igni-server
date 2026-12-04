@@ -124,11 +124,11 @@ describe('The Models tab', () => {
     expect(chipsOf(screen.getByRole('listitem', { name: 'org/model:v2' }))).toContain('max output 131.1k · detected')
   })
 
-  test("a card with nothing set or reported says the provider's maximum applies", async () => {
+  test("a card with nothing set or reported says the provider's default applies", async () => {
     serveStored({ max_output_tokens: null, detected_limits: [{ model: 'org/model:v2', max_output_tokens: null, context_length: 8192 }] })
     renderPage()
 
-    expect(chipsOf(await screen.findByRole('listitem', { name: 'org/model:v2' }))).toContain("max output · provider's maximum")
+    expect(chipsOf(await screen.findByRole('listitem', { name: 'org/model:v2' }))).toContain("max output · provider default")
   })
 
   test('each card says its values, "(default)" where it takes the connection\'s', async () => {

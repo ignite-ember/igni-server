@@ -94,7 +94,7 @@ export function DefaultsSection({ node, canEdit }: { node: PinnedNode; canEdit: 
       />
       <SettingRow
         label="Max output tokens"
-        hint="The longest reply, in tokens, a request may ask for; a request asking for more is held to this. Blank leaves each model to what its server reports, else the provider’s own maximum."
+        hint="The longest reply, in tokens, a request may ask for; a request asking for more is held to this. Blank leaves each model to what its server reports, else the provider’s default, which can be lower than the model allows."
         saved={saved && where === 'max_output_tokens'}
         error={errorAt('max_output_tokens')}
         control={
