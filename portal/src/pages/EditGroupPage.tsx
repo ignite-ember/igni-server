@@ -249,7 +249,7 @@ export function EditGroupPage() {
 
       <DetailSection
         title="Branding"
-        description="What this group's people see in the igni app, VS Code and JetBrains. Anything left unset stays igni's; light and dark still follow each person's own choice."
+        description="What this group's people see in the igni app. Anything left unset stays igni's; light and dark still follow each person's own choice."
       >
         <SettingRow
           label="Brand name"
