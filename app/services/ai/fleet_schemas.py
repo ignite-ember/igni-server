@@ -75,6 +75,14 @@ class NodeNotServing(LookupError):
         self.node_id = node_id
 
 
+class ModelsNotListed(ValueError):
+    """A cloud connection's models are typed: its provider is never asked for a list."""
+
+    def __init__(self, node_id: str) -> None:
+        super().__init__(f"Connection {node_id!r} is a cloud's: its models are typed, not listed by the provider")
+        self.node_id = node_id
+
+
 class SharedConnectionReadOnly(PermissionError):
     """An organisation admin tried to change a shared connection: only a super admin may."""
 

@@ -53,6 +53,7 @@ from app.services.ai.chat.services import ChatServices
 from app.services.ai.connection_viewer import ConnectionViewer
 from app.services.ai.fleet_schemas import (
     ConnectionNameTaken,
+    ModelsNotListed,
     NodeDefinitionInvalid,
     NodeNotAdded,
     NodeNotServing,
@@ -185,6 +186,39 @@ async def discover_node(
         except OrgConnectionRefused as exc:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
     served = await probe.list_models(base_url=body.base_url, api_key=body.api_key)
+    return NodeProbeResult(
+        reachable=served.health.state is not HealthState.UNREACHABLE,
+        models=served.models,
+        detail=served.health.detail,
+        latency_ms=served.health.latency_ms,
+        needs_credentials=served.needs_credentials,
+    )
+
+
+@router.post(
+    '/inference/nodes/{node_id}/discover',
+    response_model=NodeProbeResult,
+    status_code=status.HTTP_200_OK,
+    description=(
+        'Ask an own server added here which models it serves now, with its stored address and key, and keep the '
+        "list as the connection's discovered_models when it answers. A cloud's connection is 422: its models are "
+        'typed. Who may call it is as for PATCH.'
+    ),
+)
+async def rediscover_node(
+    node_id: str,
+    current_user: PortalUser = Depends(require_connection_manager),
+    probe: NodeHealthProbe = Depends(node_probe),
+    nodes: PinnedNodes = Depends(pinned_nodes),
+) -> NodeProbeResult:
+    try:
+        served = await nodes.rediscover(node_id, by=current_user, probe=probe)
+    except NodeNotAdded as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except SharedConnectionReadOnly as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except ModelsNotListed as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
     return NodeProbeResult(
         reachable=served.health.state is not HealthState.UNREACHABLE,
         models=served.models,

@@ -68,6 +68,12 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   named twice, is refused. Audited with each model's name and values. `model_max_output_tokens` is still
   taken on input, as each model's `max_output_tokens`, and is deprecated. Migrations 0044 and 0045 add
   `inference_nodes.model_settings`.
+- **A connection remembers every model its server listed.** `discovered_models` on
+  `POST /v1/portal/inference/nodes` (an own server's list from `/inference/nodes/discover`, served or
+  not) is kept and returned; `POST /v1/portal/inference/nodes/{node_id}/discover` asks the server again
+  with its stored address and key and keeps the answer when it gives one (an unreachable server or a
+  refused key leaves the last list). A cloud's connection is `422`: its models are typed. Migration 0047
+  adds `inference_nodes.discovered_models`.
 - **Named secrets.** An org admin gives a group, an app or a VM profile named secrets on the portal
   (`GET`/`PUT`/`DELETE /v1/portal/groups/{group_id}/secrets[/{name}]`, the same under
   `/v1/portal/apps/{app_id}` and `/v1/portal/orgs/{org_id}/vm-profiles/{profile_id}`), and an app gives

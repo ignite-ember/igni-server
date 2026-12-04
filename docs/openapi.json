@@ -10360,6 +10360,21 @@
             "description": "The method's secret when it has one: an Azure client secret, a Google service-account key (JSON)",
             "title": "Credential"
           },
+          "discovered_models": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An own server: every model POST /inference/nodes/discover found, served or not, kept so the portal can offer the rest later; POST /inference/nodes/{node_id}/discover refreshes it",
+            "title": "Discovered Models"
+          },
           "kind": {
             "$ref": "#/components/schemas/BackendKind",
             "default": "openai",
@@ -10751,6 +10766,20 @@
           "base_url": {
             "title": "Base Url",
             "type": "string"
+          },
+          "discovered_models": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discovered Models"
           },
           "enabled": {
             "title": "Enabled",
@@ -24651,6 +24680,54 @@
           }
         ],
         "summary": "Edit Node",
+        "tags": [
+          "Portal - Inference"
+        ]
+      }
+    },
+    "/v1/portal/inference/nodes/{node_id}/discover": {
+      "post": {
+        "description": "Ask an own server added here which models it serves now, with its stored address and key, and keep the list as the connection's discovered_models when it answers. A cloud's connection is 422: its models are typed. Who may call it is as for PATCH.",
+        "operationId": "rediscover_node_v1_portal_inference_nodes__node_id__discover_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "title": "Node Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NodeProbeResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Rediscover Node",
         "tags": [
           "Portal - Inference"
         ]

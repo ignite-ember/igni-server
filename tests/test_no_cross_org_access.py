@@ -59,6 +59,7 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     # organisation's answers exactly as one that does not exist (404), and
     # a shared one is a super admin's to change (403).
     ('GET', '/portal/inference/nodes/{other}'),
+    ('POST', '/portal/inference/nodes/{other}/discover'),
     ('PATCH', '/portal/inference/nodes/{other}'),
     ('DELETE', '/portal/inference/nodes/{other}'),
     ('POST', '/portal/inference/nodes/{other}/drain'),
@@ -310,7 +311,7 @@ class TestTheDeliberateExceptions:
 
     @pytest.mark.parametrize(
         'method,suffix',
-        [('GET', ''), ('POST', '/drain'), ('DELETE', '/drain'), ('PATCH', ''), ('DELETE', '')],
+        [('GET', ''), ('POST', '/drain'), ('DELETE', '/drain'), ('PATCH', ''), ('DELETE', ''), ('POST', '/discover')],
     )
     async def test_a_connection_an_org_admin_cannot_see_is_not_found(self, client, cross_org, method, suffix):
         """Another organisation's connection, or none at all, answers 404 to an

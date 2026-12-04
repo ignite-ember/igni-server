@@ -126,6 +126,8 @@ class InferenceNode(Base):
     max_output_tokens: Mapped[int | None] = Column(Integer, nullable=True)
     #: Each served model's own settings, `[{"model", "enabled", "multimodal", "max_output_tokens", "max_concurrent"}]`.
     model_settings: Mapped[Any] = Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    #: The ids an own server's `/models` listed when last asked, served or not; null when never asked.
+    discovered_models: Mapped[Any] = Column(JSONB, nullable=True)
 
     enabled: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('true'))
 

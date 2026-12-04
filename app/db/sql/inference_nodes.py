@@ -110,6 +110,7 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
         org_id: str | None,
         owner_org_id: str | None,
         created_by_user_id: str,
+        discovered_models: list[str] | None = None,
     ) -> InferenceNode:
         """Store *backend*, already validated, with its secrets encrypted."""
         async with self.session_scope() as session:
@@ -126,6 +127,7 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
                 multimodal=backend.multimodal,
                 max_output_tokens=backend.max_output_tokens,
                 model_settings=[setting.model_dump() for setting in backend.model_settings],
+                discovered_models=discovered_models,
                 kind=backend.kind.value,
                 region=backend.region,
                 project=backend.project,
@@ -211,6 +213,20 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
             if changes.auth_settings is not None:
                 node.auth_settings = dict(changes.auth_settings)
 
+            node.updated_at = datetime.now(timezone.utc)
+            await session.flush()
+            await session.refresh(node)
+            return node
+
+    async def put_discovered(self, node_id: str, models: list[str]) -> InferenceNode | None:
+        """Remember what the server listed when asked just now. None if the node is gone."""
+        async with self.session_scope() as session:
+            node = (
+                (await session.execute(select(InferenceNode).where(InferenceNode.node_id == node_id))).scalars().first()
+            )
+            if node is None:
+                return None
+            node.discovered_models = list(models)
             node.updated_at = datetime.now(timezone.utc)
             await session.flush()
             await session.refresh(node)

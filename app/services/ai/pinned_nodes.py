@@ -28,15 +28,18 @@ from app.services.ai.connection_saved import ConnectionSaved
 from app.services.ai.connection_viewer import ConnectionViewer
 from app.services.ai.fleet_schemas import (
     ConnectionNameTaken,
+    ModelsNotListed,
     NodeDefinitionInvalid,
     NodeNotAdded,
     ScopeNotAllowed,
     SharedConnectionReadOnly,
 )
+from app.services.ai.health import NodeHealthProbe
 from app.services.ai.node_edit import NodeEdit
 from app.services.ai.node_registry import NodeRegistry
 from app.services.ai.org_connection_rules import OrgConnectionRules
 from app.services.ai.pool_manager import PoolManager
+from app.services.ai.schemas import HealthState, ProbedNode
 from app.services.portal.availability_errors import AvailabilityNotChoosable
 from app.services.portal.chosen_organisations import ChosenOrganisationCheck
 
@@ -102,7 +105,8 @@ class PinnedNodes:
             await self._rules.refuse_internal_address(backend.base_url)
         if await self._nodes.is_named(name, owner_org_id=owner):
             raise ConnectionNameTaken(name, shared=owner is None)
-        created = await self._create(backend, name=name, owner=owner, by=by)
+        found = None if backend.kind.is_cloud else node.discovered_models
+        created = await self._create(backend, name=name, owner=owner, by=by, discovered_models=found)
         node_id = str(created.node_id)
         change = None
         if reach is not None and reach.available_to == AvailableTo.CHOSEN:
@@ -165,6 +169,23 @@ class PinnedNodes:
             chosen = reach.org_ids
         self._fleet_changed()
         return ConnectionSaved(node=node, available_org_ids=sorted(chosen), availability_change=change)
+
+    async def rediscover(self, node_id: str, *, by: PortalUser, probe: NodeHealthProbe) -> ProbedNode:
+        """Ask an own server what it serves now, with its stored address and key, and remember the answer.
+
+        Kept only when it answered with a list: an unreachable server or a
+        refused key leaves what was found before. Raises `ModelsNotListed`
+        for a cloud's connection, and `NodeNotAdded` or
+        `SharedConnectionReadOnly` as `edit` does.
+        """
+        stored = await self._manageable(node_id, by=by)
+        backend = self._nodes.to_backend(stored)
+        if backend.kind.is_cloud:
+            raise ModelsNotListed(node_id)
+        served = await probe.list_models(base_url=backend.base_url, api_key=backend.api_key)
+        if served.health.state is not HealthState.UNREACHABLE and not served.needs_credentials:
+            await self._nodes.put_discovered(node_id, served.models)
+        return served
 
     async def remove(self, node_id: str, *, by: PortalUser) -> None:
         """Delete the connection. Already gone is success for a super admin: it is out of rotation either way.
@@ -242,7 +263,13 @@ class PinnedNodes:
             self._catalog.clear()
 
     async def _create(
-        self, backend: InferenceBackend, *, name: str, owner: str | None, by: PortalUser
+        self,
+        backend: InferenceBackend,
+        *,
+        name: str,
+        owner: str | None,
+        by: PortalUser,
+        discovered_models: list[str] | None,
     ) -> InferenceNode:
         """Store *backend* as *name* under a fresh id no other source holds."""
         static = self._manager.provider.static_backend_ids()
@@ -259,6 +286,7 @@ class PinnedNodes:
                     org_id=by.org_id or None,
                     owner_org_id=owner,
                     created_by_user_id=by.user_id,
+                    discovered_models=discovered_models,
                 )
             except NodeIdAlreadyRegistered:
                 continue

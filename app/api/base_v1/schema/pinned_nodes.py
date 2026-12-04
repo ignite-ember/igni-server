@@ -82,6 +82,13 @@ class PinnedNodeCreate(BaseModel):
         description="Deprecated: give model_settings. Each entry is taken as that model's max_output_tokens",
         json_schema_extra={'deprecated': True},
     )
+    discovered_models: list[str] | None = Field(
+        default=None,
+        description=(
+            'An own server: every model POST /inference/nodes/discover found, served or not, kept so the portal '
+            'can offer the rest later; POST /inference/nodes/{node_id}/discover refreshes it'
+        ),
+    )
     region: str | None = Field(
         default=None, description='Vertex AI or Bedrock: where the model runs, e.g. europe-west4, eu-central-1'
     )
@@ -233,6 +240,8 @@ class PinnedNodeView(BaseModel):
     max_output_tokens: int | None = None
     #: Each served model's own settings, winning over the connection's for that model; a model left out has none.
     model_settings: list[ModelSettings] = Field(default_factory=list)
+    #: What an own server listed when last asked, served or not; null when never asked (always, for a cloud).
+    discovered_models: list[str] | None = None
     enabled: bool
     has_api_key: bool
     kind: BackendKind
@@ -263,6 +272,7 @@ class PinnedNodeView(BaseModel):
             multimodal=bool(node.multimodal),
             max_output_tokens=node.max_output_tokens,
             model_settings=[ModelSettings.model_validate(setting) for setting in node.model_settings],
+            discovered_models=None if node.discovered_models is None else [str(m) for m in node.discovered_models],
             enabled=bool(node.enabled),
             has_api_key=bool(node.api_key),
             kind=BackendKind(node.kind),
