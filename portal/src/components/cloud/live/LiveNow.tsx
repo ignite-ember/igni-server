@@ -1,17 +1,16 @@
-/** Cloud workspaces · Live: who is awake right now, one tile per producer, polled while visible. */
+/** Cloud workspaces · Usage · Now: who is awake right now, one tile per producer, polled while visible. */
 
 import { useEffect, useMemo, useState } from 'react'
 
-import { useDocumentTitle } from '../../../hooks/useDocumentTitle'
 import { Callout } from '../../../ui/Callout'
 import { Icon } from '../../../ui/Icon'
 import { Meter } from '../../../ui/Meter'
-import { PageLoading, PageShell, type PageFrame } from '../../../ui/PageShell'
+import { PageLoading } from '../../../ui/PageShell'
 import { Switch } from '../../../ui/Switch'
 import { LiveCard } from './LiveCard'
 import { LiveGrid } from './LiveGrid'
 import { formatDuration, formatMib, nextOrder } from './liveModel'
-import { useCloudLive } from './useCloudLive'
+import type { CloudLiveRead } from './useCloudLive'
 import type { LiveNode, LiveProducer } from './types'
 import './live.css'
 
@@ -89,9 +88,13 @@ function NodeHead({ node, count }: { node: LiveNode | null; count: number }) {
   )
 }
 
-export function LiveTab({ frame, orgId }: { frame?: PageFrame; orgId: string }) {
-  useDocumentTitle(frame?.title ?? 'Live')
-  const q = useCloudLive(orgId)
+/** The live view's read, as the page's one poll of it holds it. */
+export interface LiveRead {
+  data: CloudLiveRead | undefined
+  isError: boolean
+}
+
+export function LiveNow({ query: q }: { query: LiveRead }) {
   const now = useNow()
   const producers = useStableProducers(q.data?.live.producers)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -101,55 +104,47 @@ export function LiveTab({ frame, orgId }: { frame?: PageFrame; orgId: string }) 
   const nodes = live?.nodes ?? null
   const selected = producers.find((p) => p.producer_id === selectedId) ?? null
 
-  let body
   if (!live) {
-    body = q.isError ? <Callout tone="attention">Could not read the live view. It retries every few seconds.</Callout> : <PageLoading />
-  } else {
-    const s = live.summary
-    const groups: { node: LiveNode | null; items: LiveProducer[] }[] = byNode && nodes
-      ? [
-          ...nodes.map((n) => ({ node: n, items: producers.filter((p) => p.node_id === n.node_id) })),
-          { node: null, items: producers.filter((p) => !p.node_id || !nodes.some((n) => n.node_id === p.node_id)) },
-        ].filter((g) => g.items.length > 0)
-      : [{ node: null, items: producers }]
-    body = (
-      <div className="live">
-        {q.data?.sample && <Callout>{SAMPLE_NOTE}</Callout>}
-        <div className="live-stats">
-          <Stat value={`${s.awake} / ${s.producers_total}`} label="Awake now" />
-          <Stat
-            value={s.memory_capacity_mib ? `${formatMib(s.memory_used_mib)} / ${formatMib(s.memory_capacity_mib)}` : formatMib(s.memory_used_mib)}
-            label="Memory in use"
-          />
-          <Stat value={formatDuration(s.awake_seconds_today)} label="Awake time today" />
-          {live.stale && live.reported_at && <Stat value={`${formatDuration((now - Date.parse(live.reported_at)) / 1000)} ago`} label="Last seen" hint="The cloud has not reported since" />}
-        </div>
-        <section className="live-board" aria-label="Workspaces">
-          {nodes && (
-            <div className="live-board-tools">
-              <Switch checked={byNode} onChange={setByNode} label="By node" showLabel />
-            </div>
-          )}
-          {groups.map((g) => (
-            <div className="live-group" key={g.node?.node_id ?? 'all'}>
-              {byNode && <NodeHead node={g.node} count={g.items.length} />}
-              <LiveGrid producers={g.items} label={g.node ? `Workspaces on ${g.node.node_id}` : 'Workspaces'} now={now} selectedId={selectedId} onSelect={(id) => setSelectedId((cur) => (cur === id ? null : id))} />
-            </div>
-          ))}
-          <Legend />
-        </section>
-        {selected && (
-          <section className="live-detail" aria-label={`${selected.name} details`}>
-            <LiveCard producer={selected} now={now} />
-          </section>
-        )}
-      </div>
-    )
+    return q.isError ? <Callout tone="attention">Could not read the live view. It retries every few seconds.</Callout> : <PageLoading />
   }
-
+  const s = live.summary
+  const groups: { node: LiveNode | null; items: LiveProducer[] }[] = byNode && nodes
+    ? [
+        ...nodes.map((n) => ({ node: n, items: producers.filter((p) => p.node_id === n.node_id) })),
+        { node: null, items: producers.filter((p) => !p.node_id || !nodes.some((n) => n.node_id === p.node_id)) },
+      ].filter((g) => g.items.length > 0)
+    : [{ node: null, items: producers }]
   return (
-    <PageShell title={frame?.title ?? 'Live'} tabs={frame?.tabs} subtitle="Who is awake in the cloud right now. Updates every few seconds.">
-      {body}
-    </PageShell>
+    <div className="live">
+      {q.data?.sample && <Callout>{SAMPLE_NOTE}</Callout>}
+      <div className="live-stats">
+        <Stat value={`${s.awake} / ${s.producers_total}`} label="Awake now" />
+        <Stat
+          value={s.memory_capacity_mib ? `${formatMib(s.memory_used_mib)} / ${formatMib(s.memory_capacity_mib)}` : formatMib(s.memory_used_mib)}
+          label="Memory in use"
+        />
+        <Stat value={formatDuration(s.awake_seconds_today)} label="Awake time today" />
+        {live.stale && live.reported_at && <Stat value={`${formatDuration((now - Date.parse(live.reported_at)) / 1000)} ago`} label="Last seen" hint="The cloud has not reported since" />}
+      </div>
+      <section className="live-board" aria-label="Workspaces now">
+        {nodes && (
+          <div className="live-board-tools">
+            <Switch checked={byNode} onChange={setByNode} label="By node" showLabel />
+          </div>
+        )}
+        {groups.map((g) => (
+          <div className="live-group" key={g.node?.node_id ?? 'all'}>
+            {byNode && <NodeHead node={g.node} count={g.items.length} />}
+            <LiveGrid producers={g.items} label={g.node ? `Workspaces on ${g.node.node_id}` : 'Workspaces'} now={now} selectedId={selectedId} onSelect={(id) => setSelectedId((cur) => (cur === id ? null : id))} />
+          </div>
+        ))}
+        <Legend />
+      </section>
+      {selected && (
+        <section className="live-detail" aria-label={`${selected.name} details`}>
+          <LiveCard producer={selected} now={now} />
+        </section>
+      )}
+    </div>
   )
 }

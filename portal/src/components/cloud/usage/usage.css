@@ -1,4 +1,4 @@
-/* Cloud workspaces · Usage over time: the range row, the stacked charts, the consumers beside. */
+/* Cloud workspaces · Usage: the range row, Now, the stacked charts and the Workspaces table. */
 
 /* The categorical slots, in fixed order: stepped for the dark page (the default) and for the light one. */
 .usage {
@@ -73,36 +73,7 @@
   color: var(--fg-muted);
 }
 
-.usage-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.usage-legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  height: var(--control-h-sm);
-  padding: 0 var(--space-5);
-  border: var(--border-thin) solid var(--border-soft);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
-
-.usage-legend-item[aria-pressed="false"] {
-  color: var(--fg-faint);
-  text-decoration: line-through;
-}
-
-.usage-legend-item[aria-pressed="false"] .usage-swatch {
+.usage-swatch {
   opacity: 0.3;
 }
 
@@ -112,12 +83,6 @@
   width: 10px;
   height: 10px;
   border-radius: var(--radius-sm);
-}
-
-.usage-layout {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-7);
 }
 
 .usage-charts {
@@ -227,4 +192,83 @@
   margin: 0;
   font-size: var(--text-sm);
   color: var(--fg-muted);
+}
+
+.usage-ranges {
+  flex-wrap: wrap;
+}
+
+.usage-ranges button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.usage-now {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.usage-now > .usage-chart-head h2 {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.usage-dot-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+span.usage-dot-toggle {
+  cursor: default;
+}
+
+.usage-dot-toggle[aria-pressed="false"] .usage-swatch {
+  opacity: 0.25;
+  outline: var(--border-thin) solid var(--fg-faint);
+}
+
+.usage-row-name {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.usage-row-name:disabled {
+  cursor: default;
+}
+
+.usage-row-name[aria-pressed="true"] {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.usage-muted {
+  color: var(--fg-muted);
+}
+
+.usage-side tr:has(.usage-row-name[aria-pressed="true"]) {
+  background: var(--bg-inset);
 }

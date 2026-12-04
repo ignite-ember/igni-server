@@ -1,16 +1,22 @@
-/** Cloud workspaces · Live: tiles, stable order, state classes, sample mode, polling while visible. */
+/** Cloud workspaces · Usage · Now: tiles, stable order, state classes, sample mode, polling while visible. */
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { renderWithProviders } from '../../../../test/render'
 import { server } from '../../../../test/server'
-import { LiveTab, SAMPLE_NOTE } from '../LiveTab'
+import { LiveNow, SAMPLE_NOTE } from '../LiveNow'
 import { nextOrder, placeTip, tileClass } from '../liveModel'
 import { sampleCloudLive } from '../sampleData'
 import type { CloudLive, LiveProducer } from '../types'
+import { useCloudLive } from '../useCloudLive'
 
 const URL = '/v1/portal/orgs/org-1/cloud-live'
+
+/** The Now grid fed by the page's own poll of the live view. */
+function Now({ orgId }: { orgId: string }) {
+  return <LiveNow query={useCloudLive(orgId)} />
+}
 
 function producer(id: string, name: string, kind: LiveProducer['kind'] = 'person', state: LiveProducer['state'] = 'asleep'): LiveProducer {
   return { producer_id: id, kind, name, user_id: null, state, awake_since: null, profile: 'Standard', node_id: null, cpu_pct: null, memory_used_mib: null, memory_ceiling_mib: 4096 }
@@ -33,10 +39,10 @@ afterEach(() => {
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
 })
 
-describe('LiveTab', () => {
+describe('LiveNow', () => {
   test('one tile per producer, people before apps, by name', async () => {
     server.use(http.get(URL, () => HttpResponse.json(snapshot([producer('a', 'Zed', 'app'), producer('b', 'Bea'), producer('c', 'Al')]))))
-    renderWithProviders(<LiveTab orgId="org-1" />)
+    renderWithProviders(<Now orgId="org-1" />)
     await screen.findByRole('group', { name: 'Workspaces' })
     expect(tileNames()).toEqual(['Al', 'Bea', 'Zed'])
     expect(screen.queryByText(SAMPLE_NOTE)).not.toBeInTheDocument()
@@ -44,7 +50,7 @@ describe('LiveTab', () => {
 
   test('a 404 shows the labelled sample data', async () => {
     server.use(http.get(URL, () => new HttpResponse(null, { status: 404 })))
-    renderWithProviders(<LiveTab orgId="org-1" />)
+    renderWithProviders(<Now orgId="org-1" />)
     expect(await screen.findByText(SAMPLE_NOTE)).toBeInTheDocument()
     const tiles = within(screen.getByRole('group', { name: 'Workspaces' })).getAllByRole('button')
     expect(tiles).toHaveLength(sampleCloudLive().producers.length)
@@ -55,7 +61,7 @@ describe('LiveTab', () => {
     expect(tileClass('working')).toBe('live-tile live-tile--working')
     expect(tileClass('asleep')).toBe('live-tile live-tile--asleep')
     server.use(http.get(URL, () => HttpResponse.json(snapshot([producer('a', 'Ann', 'person', 'working'), producer('b', 'Bot', 'app', 'waking')]))))
-    renderWithProviders(<LiveTab orgId="org-1" />)
+    renderWithProviders(<Now orgId="org-1" />)
     await screen.findByRole('group', { name: 'Workspaces' })
     const [ann, bot] = within(screen.getByRole('group', { name: 'Workspaces' })).getAllByRole('button')
     expect(ann).toHaveClass('live-tile--working', 'live-tile--person')
@@ -65,7 +71,7 @@ describe('LiveTab', () => {
   test('a paused workspace is shown asleep, dimmed, and said to be paused in memory', async () => {
     const paused = { ...producer('a', 'Ann'), paused: true, node_id: 'n1' }
     server.use(http.get(URL, () => HttpResponse.json(snapshot([paused, producer('b', 'Bea', 'person', 'idle')]))))
-    renderWithProviders(<LiveTab orgId="org-1" />)
+    renderWithProviders(<Now orgId="org-1" />)
     await screen.findByRole('group', { name: 'Workspaces' })
     const [ann] = within(screen.getByRole('group', { name: 'Workspaces' })).getAllByRole('button')
     expect(ann).toHaveClass('live-tile--asleep')
@@ -92,7 +98,7 @@ describe('stable order', () => {
       }),
     )
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    renderWithProviders(<LiveTab orgId="org-1" />)
+    renderWithProviders(<Now orgId="org-1" />)
     await screen.findByRole('group', { name: 'Workspaces' })
     expect(tileNames()).toEqual(['Al', 'Bea'])
     await act(async () => {
@@ -112,7 +118,7 @@ describe('polling', () => {
       }),
     )
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    renderWithProviders(<LiveTab orgId="org-1" />)
+    renderWithProviders(<Now orgId="org-1" />)
     await screen.findByRole('group', { name: 'Workspaces' })
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5100)

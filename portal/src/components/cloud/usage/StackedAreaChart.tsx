@@ -14,7 +14,7 @@ import { scaleLinear, scaleTime } from '@visx/scale'
 import { Area, LinePath } from '@visx/shape'
 import { useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react'
 
-import { formatMoment, formatTick, stack, type StackLayer } from './usageModel'
+import { bandOpacity, formatMoment, formatTick, stack, type StackLayer } from './usageModel'
 
 const MARGIN = { top: 12, right: 16, bottom: 28, left: 64 }
 /** The width drawn at when the container reports none (a test, or a hidden tab). */
@@ -35,9 +35,12 @@ interface StackedAreaChartProps {
   line?: ChartLine | null
   format: (v: number) => string
   height?: number
+  /** The layer drawn in full while the others fade back; none for all alike. */
+  highlight?: string | null
 }
 
-function Inner({ title, summary, times, layers, below = [], line, format, height, width }: StackedAreaChartProps & { width: number; height: number }) {
+
+function Inner({ title, summary, times, layers, below = [], line, format, height, width, highlight }: StackedAreaChartProps & { width: number; height: number }) {
   const [hover, setHover] = useState<number | null>(null)
   const innerW = Math.max(width - MARGIN.left - MARGIN.right, 10)
   const innerH = Math.max(height - MARGIN.top - MARGIN.bottom, 10)
@@ -84,10 +87,11 @@ function Inner({ title, summary, times, layers, below = [], line, format, height
               y0={(i) => y(band.y0[i])}
               y1={(i) => y(band.y1[i])}
               fill={band.layer.color}
-              fillOpacity={0.85}
+              fillOpacity={bandOpacity(band.layer.key, highlight)}
               stroke="var(--bg-surface)"
               strokeWidth={1}
               data-layer={band.layer.key}
+              data-highlighted={highlight ? String(band.layer.key === highlight) : undefined}
             />
           ))}
           {below.length > 0 && <line x1={0} x2={innerW} y1={y(0)} y2={y(0)} stroke="var(--fg-muted)" strokeWidth={1} />}

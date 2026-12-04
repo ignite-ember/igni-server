@@ -1,18 +1,17 @@
 /**
- * Cloud workspaces: one page, six tabs. Profiles (an admin's) set each
- * workspace's size; Live (an admin's) shows who is awake right now; Usage over
- * time (an admin's) what each used through the day; Commands run something on them; Background access is
- * what lets them work while nobody is signed in; Limits (an admin's) are
- * this organisation's own, within the server's. A member sees Commands
- * and Background access, for their own workspace.
+ * Cloud workspaces: one page, five tabs. Usage (an admin's, the default)
+ * shows who is awake now and what each used over time; Profiles (an
+ * admin's) set each workspace's size; Commands run something on them;
+ * Background access is what lets them work while nobody is signed in;
+ * Limits (an admin's) are this organisation's own, within the server's. A
+ * member sees Commands and Background access, for their own workspace.
  */
 
 import { useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 
 import client from '../api/client'
 import { OrgLimitsTab } from '../components/cloud/limits/OrgLimitsTab'
-import { LiveTab } from '../components/cloud/live/LiveTab'
 import { UsageTab } from '../components/cloud/usage/UsageTab'
 import { useMe } from '../hooks/useMe'
 import type { VmCredential, VmProfilesOverview } from '../types'
@@ -23,15 +22,28 @@ import { VmCommandsPage } from './VmCommandsPage'
 import { VmCredentialsPage } from './VmCredentialsPage'
 import { VmProfilesPage } from './VmProfilesPage'
 
-const CLOUD_TABS = ['profiles', 'live', 'usage', 'commands', 'access', 'limits'] as const
+const CLOUD_TABS = ['usage', 'profiles', 'commands', 'access', 'limits'] as const
 type CloudTab = (typeof CLOUD_TABS)[number]
+/** Tabs that became another: `?tab=live` is part of Usage now. */
+const MOVED_TABS: Record<string, CloudTab> = { live: 'usage' }
+
+/** An old `?tab=` sent on to the tab it became, keeping the rest of the query; null when the tab is current. */
+function useMovedTab(): string | null {
+  const { pathname, search, hash } = useLocation()
+  const params = new URLSearchParams(search)
+  const moved = MOVED_TABS[params.get('tab') ?? '']
+  if (!moved) return null
+  params.set('tab', moved)
+  return `${pathname}?${params.toString()}${hash}`
+}
 
 export function CloudWorkspacesPage() {
   const me = useMe()
   const [params] = useSearchParams()
   const isAdmin = me.data?.role === 'admin' || me.data?.is_super_admin === true
   const orgId = params.get('org') ?? me.data?.org_id ?? ''
-  const [tab, setTab] = useTabParam<CloudTab>(isAdmin ? CLOUD_TABS : ['commands', 'access'], isAdmin ? 'profiles' : 'commands')
+  const [tab, setTab] = useTabParam<CloudTab>(isAdmin ? CLOUD_TABS : ['commands', 'access'], isAdmin ? 'usage' : 'commands')
+  const movedTo = useMovedTab()
 
   const profiles = useQuery({
     queryKey: ['vm-profiles', orgId],
@@ -44,9 +56,8 @@ export function CloudWorkspacesPage() {
   })
 
   const items: HeaderTab<CloudTab>[] = [
+    ...(isAdmin ? [{ value: 'usage' as const, label: 'Usage' }] : []),
     ...(isAdmin ? [{ value: 'profiles' as const, label: 'Profiles', count: profiles.data?.profiles.length }] : []),
-    ...(isAdmin ? [{ value: 'live' as const, label: 'Live' }] : []),
-    ...(isAdmin ? [{ value: 'usage' as const, label: 'Usage over time' }] : []),
     { value: 'commands', label: 'Commands' },
     { value: 'access', label: 'Background access', count: access.data?.length },
     ...(isAdmin ? [{ value: 'limits' as const, label: 'Limits' }] : []),
@@ -56,6 +67,7 @@ export function CloudWorkspacesPage() {
     tabs: <HeaderTabs label="Cloud workspaces" value={tab} onChange={setTab} tabs={items} />,
   }
 
+  if (movedTo) return <Navigate to={movedTo} replace />
   if (!me.data) {
     return (
       <PageShell title={frame.title}>
@@ -64,7 +76,6 @@ export function CloudWorkspacesPage() {
     )
   }
   if (tab === 'profiles') return <VmProfilesPage frame={frame} />
-  if (tab === 'live') return <LiveTab frame={frame} orgId={orgId} />
   if (tab === 'usage') return <UsageTab frame={frame} orgId={orgId} />
   if (tab === 'access') return <VmCredentialsPage frame={frame} />
   if (tab === 'limits') return <OrgLimitsTab frame={frame} orgId={orgId} isSuperAdmin={me.data.is_super_admin === true} />

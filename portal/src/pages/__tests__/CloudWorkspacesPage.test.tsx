@@ -1,11 +1,12 @@
 /**
- * Cloud workspaces: one page whose header tabs are Profiles (an admin's),
- * Commands and Background access, kept in `?tab=`.
+ * Cloud workspaces: one page whose header tabs are Usage and Profiles (an
+ * admin's), Commands, Background access and Limits, kept in `?tab=`.
  */
 import { describe, expect, test, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import { useLocation } from 'react-router-dom'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { CloudWorkspacesPage } from '../CloudWorkspacesPage'
@@ -61,23 +62,65 @@ function serve(role: 'admin' | 'member', isSuperAdmin = false) {
     http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(OVERVIEW)),
     http.get('/v1/portal/orgs/demo-org-001/vm-profile-requests', () => HttpResponse.json({ requests: [] })),
     http.get('/v1/portal/vm-credentials', () => HttpResponse.json({ credentials: [] })),
+    http.get('/v1/portal/orgs/demo-org-001/cloud-live', () => HttpResponse.json(LIVE)),
+    http.get('/v1/portal/orgs/demo-org-001/cloud-usage', () => HttpResponse.json(USAGE)),
   )
 }
 
+const LIVE = {
+  reported_at: '2026-12-04T10:00:00Z',
+  stale: false,
+  interval_s: 5,
+  summary: { awake: 1, producers_total: 1, memory_used_mib: 1024, memory_capacity_mib: null, awake_seconds_today: 60 },
+  producers: [
+    { producer_id: 'p1', kind: 'person', name: 'Ada', user_id: null, state: 'working', awake_since: '2026-12-04T09:50:00Z', profile: 'Standard', node_id: 'node-a', cpu_pct: 20, memory_used_mib: 1024, memory_ceiling_mib: 4096 },
+  ],
+}
+const USAGE = { start: '2026-12-04T09:45:00Z', end: '2026-12-04T10:00:00Z', step_s: 60, resolution_s: 60, times: [], figures: ['cpu', 'memory'], vms: [], nodes: [] }
+
+/** Where the router is, shown for the test to read. */
+function Where() {
+  const { search } = useLocation()
+  return <output data-testid="where">{search}</output>
+}
+
 describe('CloudWorkspacesPage', () => {
-  test('an admin lands on Profiles, under one h1, and switches tabs', async () => {
+  test('an admin lands on Usage, first of five tabs, under one h1, and switches tabs', async () => {
     serve('admin')
     renderWithProviders(<CloudWorkspacesPage />, { route: '/cloud-workspaces' })
 
     const tabs = await screen.findByRole('group', { name: 'Cloud workspaces' })
-    expect(within(tabs).getByRole('button', { name: /^Profiles/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(tabs).getAllByRole('button').map((b) => b.textContent?.replace(/\d+$/, ''))).toEqual(['Usage', 'Profiles', 'Commands', 'Background access', 'Limits'])
+    expect(within(tabs).getByRole('button', { name: 'Usage' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Cloud workspaces')
-    expect(await screen.findByRole('button', { name: 'New profile' })).toBeInTheDocument()
+    const now = await screen.findByRole('region', { name: 'Now' })
+    expect(await within(now).findByRole('button', { name: /^Ada — working/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Live' })).toHaveAttribute('aria-pressed', 'true')
 
-    await userEvent.click(within(tabs).getByRole('button', { name: /^Background access/ }))
+    await userEvent.click(within(tabs).getByRole('button', { name: /^Profiles/ }))
+    expect(await screen.findByRole('button', { name: 'New profile' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Now' })).not.toBeInTheDocument()
+
+    await userEvent.click(within(screen.getByRole('group', { name: 'Cloud workspaces' })).getByRole('button', { name: /^Background access/ }))
     expect(await screen.findByText('No background access yet')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'New profile' })).not.toBeInTheDocument()
+  })
+
+  test.each(['live', 'usage'])('an old ?tab=%s link lands on Usage, keeping the rest of the address', async (old) => {
+    serve('admin')
+    renderWithProviders(
+      <>
+        <CloudWorkspacesPage />
+        <Where />
+      </>,
+      { route: `/cloud-workspaces?org=demo-org-001&tab=${old}` },
+    )
+    const tabs = await screen.findByRole('group', { name: 'Cloud workspaces' })
+    expect(within(tabs).getByRole('button', { name: 'Usage' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(tabs).queryByRole('button', { name: 'Live' })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('?org=demo-org-001&tab=usage'))
+    expect(await screen.findByRole('region', { name: 'Now' })).toBeInTheDocument()
   })
 
   test('opens the tab named in ?tab=', async () => {
@@ -88,11 +131,12 @@ describe('CloudWorkspacesPage', () => {
     expect(await screen.findByText('Run a command')).toBeInTheDocument()
   })
 
-  test('a member gets Commands and Background access, never Profiles', async () => {
+  test.each(['profiles', 'usage', 'live'])('a member gets Commands and Background access, never ?tab=%s', async (asked) => {
     serve('member')
-    renderWithProviders(<CloudWorkspacesPage />, { route: '/cloud-workspaces?tab=profiles' })
+    renderWithProviders(<CloudWorkspacesPage />, { route: `/cloud-workspaces?tab=${asked}` })
     const tabs = await screen.findByRole('group', { name: 'Cloud workspaces' })
-    expect(within(tabs).queryByRole('button', { name: /^Profiles/ })).not.toBeInTheDocument()
+    expect(within(tabs).getAllByRole('button').map((b) => b.textContent?.replace(/\d+$/, ''))).toEqual(['Commands', 'Background access'])
+    expect(screen.queryByRole('region', { name: 'Now' })).not.toBeInTheDocument()
     expect(within(tabs).getByRole('button', { name: /^Commands/ })).toHaveAttribute('aria-pressed', 'true')
   })
 

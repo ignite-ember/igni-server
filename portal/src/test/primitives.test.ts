@@ -79,9 +79,9 @@ const CEILINGS: Record<string, number> = {
   // white icon ink on accent tiles, the working tile's 18px glow, the hover
   // card's 240px width (placeTip measures it) and the 560px phone breakpoint.
   'components/cloud/live/live.css': 6,
-  // Usage over time: the eight categorical chart hues for each theme (no token
-  // names a chart series), the 10px legend swatch, and the capacity key's
-  // 14px dashed stroke, 2px like the line it stands for.
+  // Usage: the eight categorical chart hues for each theme (no token names a
+  // chart series), the 10px band swatch, and the capacity key's 14px dashed
+  // stroke, 2px like the line it stands for.
   'components/cloud/usage/usage.css': 20,
 }
 

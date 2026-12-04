@@ -1,8 +1,8 @@
-/** Cloud workspaces · Usage over time: ranges, the stacked layers each chart draws, and the consumers list. */
+/** Cloud workspaces · Usage: ranges, the stacked layers each chart draws, and the consumers list. */
 
 import type { CloudUsageHistory, VmUsageSeries } from './types'
 
-export type RangePreset = '1h' | '6h' | '24h' | '7d' | 'day'
+export type RangePreset = 'live' | '1h' | '6h' | '24h' | '7d' | 'day'
 
 export interface UsageRange {
   preset: RangePreset
@@ -11,20 +11,30 @@ export interface UsageRange {
 }
 
 export const RANGE_PRESETS: { value: RangePreset; label: string }[] = [
-  { value: '1h', label: 'Last hour' },
-  { value: '6h', label: '6 hours' },
-  { value: '24h', label: '24 hours' },
+  { value: 'live', label: 'Live' },
+  { value: '1h', label: '1 h' },
+  { value: '6h', label: '6 h' },
+  { value: '24h', label: '24 h' },
   { value: '7d', label: '7 days' },
   { value: 'day', label: 'A day' },
 ]
 
 const HOUR = 3_600_000
-const SPANS: Record<Exclude<RangePreset, 'day'>, number> = { '1h': HOUR, '6h': 6 * HOUR, '24h': 24 * HOUR, '7d': 7 * 24 * HOUR }
+/** How far back the Live range reaches: the window its polled samples scroll through. */
+export const LIVE_WINDOW_MS = 15 * 60_000
+/** The step the Live range's seed is read at: the history's finest. */
+export const LIVE_SEED_STEP_S = 60
+const SPANS: Record<Exclude<RangePreset, 'day'>, number> = { live: LIVE_WINDOW_MS, '1h': HOUR, '6h': 6 * HOUR, '24h': 24 * HOUR, '7d': 7 * 24 * HOUR }
 
 /** The local date `YYYY-MM-DD` of `d`. */
 export function localDay(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/** Whether a range reaches the present, so live samples carry its right edge on to now. */
+export function endsNow(range: UsageRange, now: Date): boolean {
+  return range.preset !== 'day' || (range.day ?? localDay(now)) === localDay(now)
 }
 
 /** The instants a range asks for: a preset ends at the current minute; a day is local midnight to midnight. */
@@ -153,6 +163,12 @@ export function elsewhereLayer(usage: CloudUsageHistory, nodeId: string | null):
   }
   const values = used.map((u, i) => Math.max(0, u - mine[i]))
   return values.some((v) => v > 0) ? { key: 'elsewhere', label: 'Rest of the node', color: 'var(--usage-elsewhere)', values } : null
+}
+
+/** A band's fill: the highlighted layer in full and the rest faded back; all alike when none is highlighted. */
+export function bandOpacity(key: string, highlight: string | null | undefined): number {
+  if (!highlight) return 0.85
+  return key === highlight ? 0.95 : 0.2
 }
 
 export interface StackedBand {

@@ -1,6 +1,6 @@
 """Fill a day of plausible cloud usage history for the producers a database already has. Development only.
 
-For a demo stack, so the portal's Cloud workspaces · Usage over time tab has
+For a demo stack, so the portal's Cloud workspaces · Usage tab has
 something to show before a gateway has reported for a day. Every active
 person and app with a cloud workspace (the producers feed) gets a VM that
 wakes in working hours, with CPU and memory that rise and fall; the VMs are

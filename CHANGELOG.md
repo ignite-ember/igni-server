@@ -40,9 +40,13 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   view. A range is at most `CLOUD_USAGE_RETENTION_DAYS` long and at most 1,440 points; steps under
   fifteen minutes reach back `CLOUD_USAGE_FINE_HOURS`. The retention round deletes minute points after
   `CLOUD_USAGE_FINE_HOURS` (48) and the rest after `CLOUD_USAGE_RETENTION_DAYS` (30). The portal's
-  Cloud workspaces page has a **Usage over time** tab: stacked CPU and memory per VM on one time axis,
-  the nodes' capacity over memory for a super admin, a range picker, a node filter and the top
-  consumers. A person's VM history is in their subject access export. `tools/seed_usage_history.py`
+  Cloud workspaces page opens on a **Usage** tab, which takes in the former Live tab: the live grid
+  under **Now**; stacked CPU and memory per VM on one time axis, with the nodes' capacity over memory
+  for a super admin; a range picker whose **Live** range is the last fifteen minutes built from the live
+  polls, while every other range is read from the history and carried on to now by the same polls; a
+  node filter; and a **Workspaces** table of each workspace's state and figures now beside its average
+  and peak over the range, whose rows show, hide and highlight their bands. Old `?tab=live` links land
+  on Usage. A person's VM history is in their subject access export. `tools/seed_usage_history.py`
   fills a day of it on a demo stack.
 - **Each model's maximum output, set on its connection.** An admin gives a model a connection serves its
   own longest reply (`model_max_output_tokens: [{"model", "max_output_tokens"}]` on
