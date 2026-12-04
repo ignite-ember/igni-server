@@ -8,7 +8,8 @@
  * section, so an address and its key never land half-applied. A
  * connection that registered itself, or one in the server's config, cannot
  * be changed from a browser — `GET /portal/inference/nodes/{id}` answers
- * 404 for them — so the page says where it is defined instead.
+ * 404 for them — so the page says where it is defined instead, and lists
+ * its models for the organisation's usage budget on each.
  */
 
 import { useRef, useState, type ReactNode } from 'react'
@@ -18,6 +19,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
+import { ServedModelBudgets } from '../components/budgets/ServedModelBudgets'
 import { methodsOf, SECRET_STORED, useAuthMethods } from '../components/inference/auth'
 import { CloudBackendFields } from '../components/inference/CloudBackendFields'
 import { CONNECTION_STATE, formatAge, occupancy, problemOf, SOURCE_DETAIL } from '../components/inference/display'
@@ -158,6 +160,7 @@ export function EditNodePage() {
             This connection cannot be changed here. {node ? SOURCE_DETAIL[node.source] : 'It was not added from the portal.'}{' '}
             You can still stop it serving above.
           </Callout>
+          {node && <ServedModelBudgets node={node} link={org.link} />}
         </>
       )}
       {stored.isError && !definedElsewhere && (

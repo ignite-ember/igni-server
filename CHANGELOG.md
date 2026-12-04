@@ -110,6 +110,23 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ### Changed
 
+- **An organisation's admins set its usage budgets, on each model's page.** A budget was the super admin's alone,
+  set from Server › Organisations › *Model budgets…*, a dialog whose model list was the super admin's own
+  connections. Now the organisation's admins set their own — and a super admin working in the organisation, as
+  for its connections — under **Usage budget** on the model's page (*Models & limits › a connection › a model*):
+  tokens and requests per day and per month, each saving as it is left, with this period's use, when it resets
+  and an empty field meaning no limit. A model on a connection set outside the portal has the section too, its
+  connection's page listing its models. The model's card says *62% of today's budget* or *Budget spent until
+  1 Jan*; the Models page keeps a read-only summary of every budget, each linking to its model. The dialog is
+  gone. **Interface:** `PUT /v1/portal/orgs/{org_id}/model-budgets`, which replaced the whole set, is replaced by
+  `PATCH` on the same path with one model's budget for one period (`{"model", "period", "max_tokens",
+  "max_requests"}`): a limit sent is set, `null` removes it, one left out is kept, and a budget left with neither
+  is removed — so two admins changing different budgets, or different limits of one, never undo each other.
+  It is authorised like the `GET` (an admin of that organisation, or a super admin) and audited per change
+  (`ModelBudgetAudit` is now `{model, period, max_tokens, max_requests}`, both limits null for a removal).
+  Each budget reports `updated_by` and `updated_at`. A budget's use is counted from the organisation's own
+  usage rows only (`ChatUsageDB.period_total` filters by organisation as well as reading its database).
+
 - **No model name decides a model's maximum output.** The family table (Claude and `gpt-5` prefixes,
   `family_output_limits.py`) is gone. A model's maximum output is its own on the connection, else the
   connection's, else what its server reported, else none, and the provider's own maximum applies; a Claude or

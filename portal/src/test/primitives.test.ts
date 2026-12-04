@@ -66,6 +66,8 @@ const CEILINGS: Record<string, number> = {
   // profile page's 110px narrowest field (three to a row in its column).
   'ui/kit.css': 102,
   'pages/GroupsPage.css': 17,
+  // A usage budget's meter under its setting's label: 320px to read at, no wider than the row; no token sizes a meter.
+  'components/budgets/budgets.css': 1,
   // Component widths and fixed heights, kept deliberately: there is no
   // token for "how wide a filter dropdown should be", and a
   // spacing token used as a width is a token used for the wrong thing.

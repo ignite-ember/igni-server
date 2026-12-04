@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
@@ -86,10 +86,11 @@ describe('Models', () => {
     expect(screen.getByRole('listitem', { name: 'n1' })).toHaveTextContent('Failed')
   })
 
-  test('an organisation with a budget sees its use of each budgeted model against it', async () => {
+  test('an organisation with budgets sees each one used at a glance, read-only, opening its model to change it', async () => {
+    const pinned = { ...node({ state: 'healthy', detail: null, latency_ms: 20 }), id: 'own-1', source: 'pinned', models: ['igni-1', 'legal'] }
     server.use(
       http.get('/v1/portal/me', () => HttpResponse.json(me(false))),
-      http.get('/v1/portal/inference', () => HttpResponse.json(healthy)),
+      http.get('/v1/portal/inference', () => HttpResponse.json({ ...healthy, nodes: [...healthy.nodes, pinned] })),
       http.get('/v1/portal/orgs/o1/model-budgets', () =>
         HttpResponse.json({
           org_id: 'o1',
@@ -103,6 +104,24 @@ describe('Models', () => {
               used_requests: 12,
               resets_at: '2027-01-01T00:00:00Z',
             },
+            {
+              model: 'legal',
+              period: 'day',
+              max_tokens: null,
+              max_requests: 50,
+              used_tokens: 900,
+              used_requests: 50,
+              resets_at: '2026-12-05T00:00:00Z',
+            },
+            {
+              model: 'gone',
+              period: 'day',
+              max_tokens: 10,
+              max_requests: null,
+              used_tokens: 0,
+              used_requests: 0,
+              resets_at: '2026-12-05T00:00:00Z',
+            },
           ],
           updated_by: 'root@example.com',
           updated_at: '2026-12-01T00:00:00Z',
@@ -111,9 +130,19 @@ describe('Models', () => {
     )
     renderWithProviders(<ModelsPage />)
 
-    const meter = await screen.findByRole('progressbar', { name: 'igni-1, monthly: tokens: 75,000 of 100,000' })
-    expect(meter).toHaveAttribute('aria-valuenow', '75')
-    expect(screen.queryByRole('progressbar', { name: /requests/ })).toBeNull()
+    const section = await screen.findByRole('region', { name: 'Usage budgets' })
+    const monthly = within(section).getByRole('progressbar', { name: 'igni-1, per month: 75,000 of 100,000 tokens' })
+    expect(monthly).toHaveAttribute('aria-valuenow', '75')
+    expect(within(section).getByText('Resets on 1 January (UTC).')).toBeInTheDocument()
+    expect(within(section).getByRole('progressbar', { name: 'legal, per day: 50 of 50 requests' })).toHaveAttribute('aria-valuenow', '100')
+    expect(within(section).getByText('Spent: refused until midnight UTC.')).toBeInTheDocument()
+    // Each opens its model on a connection added in the portal, where it is set; nothing is edited here.
+    expect(within(section).getByRole('link', { name: 'igni-1' })).toHaveAttribute('href', '/inference/nodes/own-1/models/igni-1')
+    expect(within(section).getByRole('link', { name: 'legal' })).toHaveAttribute('href', '/inference/nodes/own-1/models/legal')
+    expect(within(section).getByText('No connection serves it now.')).toBeInTheDocument()
+    expect(within(section).queryByRole('link', { name: 'gone' })).toBeNull()
+    expect(within(section).queryByRole('spinbutton')).toBeNull()
+    expect(within(section).queryByRole('button')).toBeNull()
   })
 
   test('an organisation without a budget shows no budget section', async () => {

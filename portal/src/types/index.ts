@@ -488,19 +488,31 @@ export interface RegisteredClient {
 /** The calendar period a usage budget counts over, in UTC. */
 export type BudgetPeriod = 'day' | 'month'
 
-/** One usage budget as set: tokens (input plus output), requests, or both. */
-export interface ModelBudgetInput {
+/** A budget with what was used of it in the period now running; a null limit counts nothing. */
+export interface ModelBudget {
   model: string
   period: BudgetPeriod
+  /** Input plus output tokens. */
   max_tokens: number | null
   max_requests: number | null
-}
-
-/** A budget with what was used of it in the period now running. */
-export interface ModelBudget extends ModelBudgetInput {
   used_tokens: number
   used_requests: number
   resets_at: string
+  /** Who last changed it; absent from an older server, null once they are gone. */
+  updated_by?: string | null
+  updated_at?: string
+}
+
+/**
+ * PATCH /portal/orgs/{org_id}/model-budgets: one model's budget for one
+ * period. A limit sent is set, or removed as null; one left out is kept.
+ * A budget left with neither limit is removed.
+ */
+export interface ModelBudgetChange {
+  model: string
+  period: BudgetPeriod
+  max_tokens?: number | null
+  max_requests?: number | null
 }
 
 /** GET /portal/orgs/{org_id}/model-budgets. */

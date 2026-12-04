@@ -9,6 +9,7 @@ import { Button } from '../../ui/Button'
 import { Icon } from '../../ui/Icon'
 import { PageEmpty } from '../../ui/PageEmpty'
 import { countOf } from '../../utils/plural'
+import { useBudgetOrg, useModelBudgets } from '../budgets/useModelBudgets'
 import { isCloud } from './kinds'
 import { ModelCards } from './ModelCards'
 import { foundModels, isEnabled, modelUpdate, nodeKey, ownSettingsOf } from './modelSettings'
@@ -30,6 +31,8 @@ export function ModelsTab({ node, canManage }: { node: PinnedNode; canManage: bo
   const [where, setWhere] = useState<string | null>(null)
   const save = useNodeSave(node.node_id)
   const canRefresh = canManage && !isCloud(node.kind)
+  const budgetOrg = useBudgetOrg()
+  const budgets = useModelBudgets(budgetOrg.orgId, { enabled: budgetOrg.mayManage })
 
   const refresh = useMutation({
     mutationFn: () => client.post<NodeProbeResult>(`/portal/inference/nodes/${encodeURIComponent(node.node_id)}/discover`, {}, { params: org.params }).then((r) => r.data),
@@ -79,7 +82,7 @@ export function ModelsTab({ node, canManage }: { node: PinnedNode; canManage: bo
       <p className="help-line">
         {found.length === 0
           ? 'No models are known on this connection yet.'
-          : `${countOf(found.length, 'model')} found on this connection. Open a model to set its own limits; anything it does not set takes the connection’s defaults on the Connection tab.`}
+          : `${countOf(found.length, 'model')} found on this connection. Open a model to set its own limits and its usage budget; anything it does not set takes the connection’s defaults on the Connection tab.`}
       </p>
       {refresh.isError && <Banner title="Could not ask the server">{refusalOf(refresh.error, 'Try again.')}</Banner>}
       {refresh.data && <RefreshOutcome probe={refresh.data} />}
@@ -89,7 +92,13 @@ export function ModelsTab({ node, canManage }: { node: PinnedNode; canManage: bo
         </p>
       )}
       {shown.length > 0 ? (
-        <ModelCards node={node} models={shown} link={org.link} onToggle={canManage ? toggle : undefined} />
+        <ModelCards
+          node={node}
+          models={shown}
+          link={org.link}
+          onToggle={canManage ? toggle : undefined}
+          budgets={budgets.data?.budgets}
+        />
       ) : show === 'enabled' ? (
         <PageEmpty
           title="No models are switched on here"

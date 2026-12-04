@@ -1,4 +1,4 @@
-"""What the super admin allows one organisation of one model in a calendar day or month."""
+"""What an organisation allows itself of one model in a calendar day or month, set by its admins or a super admin."""
 
 from datetime import datetime, timezone
 

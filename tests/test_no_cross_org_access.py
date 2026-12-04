@@ -129,7 +129,7 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     ('PUT', '/portal/orgs/{org_b}/run-quota'),
     # And its usage budgets per model.
     ('GET', '/portal/orgs/{org_b}/model-budgets'),
-    ('PUT', '/portal/orgs/{org_b}/model-budgets'),
+    ('PATCH', '/portal/orgs/{org_b}/model-budgets'),
     # And one producer's volume (§12.1): the victim's, in their organisation.
     ('GET', '/portal/orgs/{org_b}/producers/{kind}/{victim}/volume'),
     ('POST', '/portal/orgs/{org_b}/producers/{kind}/{victim}/volume'),

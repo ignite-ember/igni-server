@@ -1,0 +1,24 @@
+/* A budget's meter under its row's label: wide enough to read, never wider than the row allows. */
+.budget-meter {
+  display: block;
+  width: 320px;
+  max-width: 100%;
+  margin-top: var(--space-1);
+}
+
+.budget-clear {
+  display: block;
+  margin-top: var(--space-2);
+}
+
+.budget-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.budget-summary-model {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

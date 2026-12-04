@@ -7,6 +7,11 @@
  * `model_settings`: every other model's entry as stored, this model's
  * replaced (`modelUpdate`); a model found but not yet served is added.
  * Read-only for whoever may not change the connection.
+ *
+ * Below them, the organisation's usage budget on the model (by its name,
+ * across every connection that serves it), for its admins and super admins
+ * — on a connection set outside the portal too, whose own settings cannot
+ * be changed here.
  */
 
 import { useState, type ReactNode } from 'react'
@@ -16,6 +21,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
+import { UsageBudgetSection } from '../components/budgets/UsageBudgetSection'
+import { useBudgetOrg } from '../components/budgets/useModelBudgets'
 import { SOURCE_DETAIL } from '../components/inference/display'
 import { connectionName, connectionPath, CONNECTIONS_BACK, SERVER_BACK } from '../components/inference/fleet'
 import {
@@ -80,7 +87,10 @@ export function ModelSettingsPage() {
   const back = org.orgId ? SERVER_BACK : CONNECTIONS_BACK
   const name = owner ? connectionName(owner) : live.isPending || stored.isPending ? 'Connection' : nodeId
   const toConnection = org.link(connectionPath(nodeId))
+  const budgetOrg = useBudgetOrg()
   useDocumentTitle(model)
+  const budget =
+    budgetOrg.mayManage && budgetOrg.orgId ? <UsageBudgetSection orgId={budgetOrg.orgId} orgName={budgetOrg.name} model={model} /> : null
 
   const shell = (children: ReactNode) => (
     <PageShell
@@ -97,7 +107,14 @@ export function ModelSettingsPage() {
   if (stored.isPending || (definedElsewhere && live.isPending)) return shell(<PageLoading label="Loading the model…" />)
   if (definedElsewhere) {
     return shell(
-      node ? (
+      node && node.models.includes(model) && budget ? (
+        <>
+          <Callout>
+            This connection&apos;s own settings for the model cannot be changed here. {SOURCE_DETAIL[node.source]}
+          </Callout>
+          {budget}
+        </>
+      ) : node ? (
         <PageEmpty
           icon="lock"
           title="This connection's models cannot be set here"
@@ -127,6 +144,7 @@ export function ModelSettingsPage() {
     <>
       {!canManage && <Callout>Only your organisation&apos;s admins can change its models.</Callout>}
       <ModelForm key={`${nodeId}/${model}`} node={stored.data} model={model} canEdit={canManage} />
+      {budget}
     </>,
   )
 }

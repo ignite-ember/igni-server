@@ -54,7 +54,7 @@ export function ModelsPage() {
       }
     >
       <ModelStatusCard canManage={me.data?.is_super_admin === true} me={me.data} scoped={scoped} />
-      {admin && me.data?.org_id && <ModelBudgetMeters orgId={me.data.org_id} />}
+      {admin && me.data?.org_id && <ModelBudgetMeters orgId={me.data.org_id} nodes={status.data?.nodes ?? []} />}
       {adding && <NodeDialog forOrganisation onClose={() => setAdding(false)} />}
     </PageShell>
   )

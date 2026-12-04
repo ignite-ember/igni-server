@@ -149,6 +149,42 @@ describe('The Models tab', () => {
     ])
   })
 
+  test("a model with a usage budget says on its card how much of it is used, or until when it is spent", async () => {
+    serveStored()
+    const reads: string[] = []
+    const budget = { max_tokens: null, used_tokens: 0, updated_by: null, updated_at: '2026-12-01T00:00:00Z' }
+    server.use(
+      http.get('/v1/portal/orgs/:orgId/model-budgets', ({ params }) => {
+        reads.push(String(params.orgId))
+        return HttpResponse.json({
+          org_id: params.orgId,
+          budgets: [
+            // The day's is the tighter of the two, so the card says it.
+            { ...budget, model: 'igni-1.0-27b', period: 'day', max_requests: 100, used_requests: 62, resets_at: '2026-12-05T00:00:00Z' },
+            { ...budget, model: 'igni-1.0-27b', period: 'month', max_requests: 5000, used_requests: 700, resets_at: '2027-01-01T00:00:00Z' },
+            { ...budget, model: 'org/model:v2', period: 'month', max_requests: 10, used_requests: 10, resets_at: '2027-01-01T00:00:00Z' },
+          ],
+          updated_by: null,
+          updated_at: null,
+        })
+      }),
+    )
+    renderPage()
+
+    await waitFor(() => expect(chipsOf(screen.getByRole('listitem', { name: 'igni-1.0-27b' }))).toContain("62% of today's budget"))
+    expect(chipsOf(screen.getByRole('listitem', { name: 'org/model:v2' })).at(-1)).toBe('Budget spent until 1 Jan')
+    expect(reads.every((org) => org === 'org-a')).toBe(true)
+  })
+
+  test('a model without a budget carries no budget chip', async () => {
+    serveStored()
+    renderPage()
+
+    const card = await screen.findByRole('listitem', { name: 'org/model:v2' })
+    await waitFor(() => expect(chipsOf(card)).toHaveLength(4))
+    expect(chipsOf(card).join(' ')).not.toMatch(/budget/i)
+  })
+
   test("a card opens the model's page, its id kept whole even with ':' and '/'", async () => {
     serveStored()
     renderPage()
@@ -301,6 +337,22 @@ describe('The Models tab', () => {
     await screen.findByRole('listitem', { name: 'igni-1.0-27b' })
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Refresh models' })).not.toBeInTheDocument()
+  })
+
+  test("a member is not asked for the organisation's budgets", async () => {
+    signedInAs({ is_super_admin: false, role: 'member' })
+    serveStored()
+    let asked = 0
+    server.use(
+      http.get('/v1/portal/orgs/:orgId/model-budgets', () => {
+        asked += 1
+        return HttpResponse.json({ detail: 'No' }, { status: 403 })
+      }),
+    )
+    renderPage()
+
+    await screen.findByRole('listitem', { name: 'igni-1.0-27b' })
+    expect(asked).toBe(0)
   })
 })
 

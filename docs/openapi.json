@@ -7321,12 +7321,13 @@
         "title": "Meta",
         "type": "object"
       },
-      "ModelBudgetBody": {
-        "description": "What one model may be used for in one calendar day or month (UTC); at least one limit.",
+      "ModelBudgetChange": {
+        "description": "One model's budget for one period: a limit sent is set or, as null, removed; a limit left out is kept.\n\nA budget left with neither limit is removed: the model is then not limited in that period.",
         "properties": {
           "max_requests": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -7339,6 +7340,7 @@
           "max_tokens": {
             "anyOf": [
               {
+                "maximum": 9007199254740991.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -7362,16 +7364,15 @@
           "model",
           "period"
         ],
-        "title": "ModelBudgetBody",
+        "title": "ModelBudgetChange",
         "type": "object"
       },
       "ModelBudgetView": {
-        "description": "A budget, and what was used of it in the period now running.",
+        "description": "A budget, what was used of it in the period now running, and who last changed it.",
         "properties": {
           "max_requests": {
             "anyOf": [
               {
-                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -7383,7 +7384,6 @@
           "max_tokens": {
             "anyOf": [
               {
-                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -7393,8 +7393,6 @@
             "title": "Max Tokens"
           },
           "model": {
-            "maxLength": 255,
-            "minLength": 1,
             "title": "Model",
             "type": "string"
           },
@@ -7405,6 +7403,22 @@
             "format": "date-time",
             "title": "Resets At",
             "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
           },
           "used_requests": {
             "title": "Used Requests",
@@ -7418,26 +7432,14 @@
         "required": [
           "model",
           "period",
+          "max_tokens",
+          "max_requests",
           "used_tokens",
           "used_requests",
-          "resets_at"
+          "resets_at",
+          "updated_at"
         ],
         "title": "ModelBudgetView",
-        "type": "object"
-      },
-      "ModelBudgetsBody": {
-        "description": "The organisation's whole set of budgets; each model and period once.",
-        "properties": {
-          "budgets": {
-            "items": {
-              "$ref": "#/components/schemas/ModelBudgetBody"
-            },
-            "maxItems": 200,
-            "title": "Budgets",
-            "type": "array"
-          }
-        },
-        "title": "ModelBudgetsBody",
         "type": "object"
       },
       "ModelBudgetsResponse": {
@@ -27285,9 +27287,9 @@
           "Portal - Model budgets"
         ]
       },
-      "put": {
-        "description": "The organisation's budgets become exactly these; a request past one is refused with 403 until it resets.",
-        "operationId": "set_budgets_v1_portal_orgs__org_id__model_budgets_put",
+      "patch": {
+        "description": "Changes one model's budget for one period and leaves every other; a request past one is refused with 403.",
+        "operationId": "change_budget_v1_portal_orgs__org_id__model_budgets_patch",
         "parameters": [
           {
             "in": "path",
@@ -27303,7 +27305,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ModelBudgetsBody"
+                "$ref": "#/components/schemas/ModelBudgetChange"
               }
             }
           },
@@ -27336,7 +27338,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Set Budgets",
+        "summary": "Change Budget",
         "tags": [
           "Portal - Model budgets"
         ]

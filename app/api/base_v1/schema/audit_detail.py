@@ -11,6 +11,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.base_v1.schema.producer_events import NotHandledEvent
+from app.db.sql.schemas.budget_period import BudgetPeriod
 from app.services.ai.model_settings import ModelSettings
 
 
@@ -171,9 +172,12 @@ class ProfilePrivilegedPathsAudit(BaseModel):
 
 
 class ModelBudgetAudit(BaseModel):
-    """An organisation's usage budgets, as set: each `model/period`, with its token and request limits."""
+    """One model's usage budget for one period as the change left it; both limits null when it was removed."""
 
-    budgets: list[str]
+    model: str
+    period: BudgetPeriod
+    max_tokens: int | None
+    max_requests: int | None
 
 
 class GroupModeChangedAudit(BaseModel):

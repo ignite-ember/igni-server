@@ -249,6 +249,40 @@ describe('The node edit page', () => {
     expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull()
   })
 
+  test("a node defined elsewhere lists its models, each opening its page for the organisation's usage budget", async () => {
+    server.use(
+      http.get('/v1/portal/inference/nodes/gpu-static', () => HttpResponse.json({ detail: 'not added here' }, { status: 404 })),
+      http.get('/v1/portal/inference', () =>
+        HttpResponse.json({
+          nodes: [
+            {
+              id: 'gpu-static', base_url: 'http://gpu:8000/v1', kind: 'openai', models: ['igni-1', 'org/m:v2'], multimodal: false,
+              source: 'static', in_flight: 0, max_concurrent: 8, utilization: 0, health: { state: 'healthy', detail: null, latency_ms: 5 },
+              metrics: null, last_seen_seconds_ago: null, registered_at: null, drain: null,
+            },
+          ],
+          total_in_flight: 0, total_capacity: 8, utilization: 0, registration_enabled: false, heartbeat_interval_seconds: 30,
+        }),
+      ),
+      http.get('/v1/portal/orgs/:orgId/model-budgets', ({ params }) =>
+        HttpResponse.json({
+          org_id: params.orgId,
+          budgets: [
+            { model: 'igni-1', period: 'day', max_tokens: 1000, max_requests: null, used_tokens: 250, used_requests: 3, resets_at: '2026-12-05T00:00:00Z' },
+          ],
+          updated_by: null,
+          updated_at: null,
+        }),
+      ),
+    )
+    renderPage('gpu-static')
+
+    const models = await screen.findByRole('region', { name: 'Models' })
+    expect(within(models).getByRole('link', { name: 'org/m:v2' })).toHaveAttribute('href', '/inference/nodes/gpu-static/models/org%2Fm%3Av2')
+    expect(await within(models).findByText("25% of today's budget")).toBeInTheDocument()
+    expect(within(models).getByText('No budget')).toBeInTheDocument()
+  })
+
   test('the breadcrumb leads back to the connections, and the h1 is its name', async () => {
     serveStored()
 

@@ -6,7 +6,22 @@ import './status.css'
 
 import { meterTone, type MeterTone } from './meterTone'
 
-export function Meter({ label, readout, ratio, tone = meterTone(ratio), caption }: { label: string; readout: string; ratio: number; tone?: MeterTone; caption?: string }) {
+export function Meter({
+  label,
+  readout,
+  ratio,
+  tone = meterTone(ratio),
+  caption,
+  spokenLabel = label,
+}: {
+  label: string
+  readout: string
+  ratio: number
+  tone?: MeterTone
+  caption?: string
+  /** What a screen reader hears before the readout, when the label alone leans on what is around it. */
+  spokenLabel?: string
+}) {
   const pct = Math.round(Math.min(1, Math.max(0, ratio)) * 100)
   return (
     <div className="meter">
@@ -18,7 +33,7 @@ export function Meter({ label, readout, ratio, tone = meterTone(ratio), caption 
         <span
           className={`meter-fill meter-fill--${tone}`}
           role="progressbar"
-          aria-label={`${label}: ${readout}`}
+          aria-label={`${spokenLabel}: ${readout}`}
           aria-valuenow={pct}
           aria-valuemin={0}
           aria-valuemax={100}
