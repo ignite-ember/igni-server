@@ -54,7 +54,8 @@ def _pushed_image_names(release: dict) -> set[str]:
     for job in release['jobs'].values():
         for step in job.get('steps') or []:
             script = step.get('run') or ''
-            if 'docker push' not in script:
+            # `docker push`, or a multi-platform `docker buildx build --push`.
+            if 'docker push' not in script and '--push' not in script:
                 continue
             for match in re.finditer(r'IMAGE="[^"]*/([A-Za-z0-9._-]+)"', script):
                 names.add(match.group(1))

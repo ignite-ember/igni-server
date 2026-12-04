@@ -8,7 +8,15 @@
 # (docs/decisions.md).
 #
 # 3.12, because igni-core declares `>=3.12,<3.13`. CPU torch, installed
-# first from PyTorch's CPU index, so the CUDA wheels never land here.
+# first from PyTorch's CPU index, so the CUDA wheels never land here; that
+# index has wheels for linux/amd64 and linux/arm64, and the release builds
+# both (`docker buildx build --platform linux/amd64,linux/arm64`).
+#
+# IGNI_CORE_VERSION is this image's own pin, not the server's version: bump
+# it here when a new igni-core should serve Laya (the next release ships
+# it), build one yourself with `--build-arg IGNI_CORE_VERSION=<version>`, or
+# have a release run install another with its `decisions_igni_core_version`
+# input (docs/site-src/running-the-decision-model.md, "Which igni-core the image runs").
 FROM python:3.12-slim-trixie
 
 ARG IGNI_CORE_VERSION=1.0.16
@@ -37,7 +45,8 @@ LABEL org.opencontainers.image.title="igni decisions" \
       org.opencontainers.image.description="igni decisions — Laya, served beside igni server for cloud igni" \
       org.opencontainers.image.source="https://github.com/ignite-ember/igni-server" \
       org.opencontainers.image.licenses="Apache-2.0" \
-      org.opencontainers.image.vendor="Ignite Ember"
+      org.opencontainers.image.vendor="Ignite Ember" \
+      dev.igni.igni-core.version="${IGNI_CORE_VERSION}"
 
 EXPOSE 8730
 
