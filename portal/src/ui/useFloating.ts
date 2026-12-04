@@ -37,6 +37,9 @@ export function useFloating(
       const viewportHeight = document.documentElement.clientHeight
       const below = viewportHeight - rect.bottom - GAP - MARGIN
       const above = rect.top - GAP - MARGIN
+      // Measure at the width it will have: unplaced, a CSS `min-width: 100%` makes it the page's width.
+      if (width === 'min') floating.style.minWidth = `${rect.width}px`
+      if (width === 'exact') floating.style.width = `${rect.width}px`
       const height = floating.scrollHeight
       const opensBelow = side === 'below' ? height <= below || below >= above : !(height <= above || above >= below)
       const room = Math.max(opensBelow ? below : above, 0)

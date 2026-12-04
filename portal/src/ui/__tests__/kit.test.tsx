@@ -407,6 +407,24 @@ describe('popups are never clipped by what holds them', () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ target: { value: 'b' } }))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
+
+  test("a select's list opens under its trigger, though unplaced it would fill the page's width", async () => {
+    // The list's CSS sets `min-width: 100%`: until it is placed it is as wide as the viewport.
+    const offsetWidth = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.style.minWidth ? Math.max(parseFloat(this.style.minWidth), 120) : 1000
+    })
+    render(
+      <Select aria-label="Model" defaultValue="a">
+        <option value="a">Server default</option>
+        <option value="b">gpt-5.1</option>
+      </Select>,
+    )
+    await userEvent.click(placeTrigger('Model', 200))
+    const list = screen.getByRole('listbox', { name: 'Model' })
+
+    expect(list.style.left).toBe('100px')
+    offsetWidth.mockRestore()
+  })
 })
 
 describe('Tabs and Table', () => {
