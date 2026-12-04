@@ -101,6 +101,65 @@ describe('VmCommandsPage', () => {
     expect(asked).toBe(1)
   }, 10_000)
 
+  test('a batch job opens to what it did in each workspace: who, how it ended, and the reply', async () => {
+    serve()
+    server.use(
+      http.get('/v1/portal/me', () =>
+        HttpResponse.json({ user_id: 'demo-user-001', email: 'a@x.io', full_name: 'Alex', role: 'admin', org_id: 'demo-org-001', organizations: [] }),
+      ),
+      http.get('/v1/portal/team', () =>
+        HttpResponse.json({ members: [{ user_id: 'u-2', email: 'bob@x.io', full_name: 'Bob', role: 'member', status: 'active', created_at: '2026-01-01T00:00:00Z' }], total: 1 }),
+      ),
+      http.get('/v1/vm/jobs', () =>
+        HttpResponse.json({
+          jobs: [
+            {
+              job_id: 'j1',
+              org_id: 'demo-org-001',
+              scope: { kind: 'org', id: null },
+              command: 'uname -a',
+              timeout_s: 600,
+              requested_by: { kind: 'person', id: 'demo-user-001', acting_as: 'org_admin' },
+              created_at: '2026-10-26T10:00:00Z',
+              cancelled_at: null,
+              handed_out: 2,
+              finished: 2,
+            },
+          ],
+        }),
+      ),
+      http.get('/v1/vm/commands', ({ request }) => {
+        const jobId = new URL(request.url).searchParams.get('job_id')
+        if (jobId !== 'j1') return HttpResponse.json({ commands: [FINISHED] })
+        return HttpResponse.json({
+          commands: [
+            { ...FINISHED, command_id: 'c-a', job_id: 'j1', command: 'uname -a', output: 'Linux vm-alex 6.8' },
+            { ...FINISHED, command_id: 'c-b', job_id: 'j1', command: 'uname -a', producer: { kind: 'person', id: 'u-2' }, exit_code: 1, output: 'uname: boom' },
+          ],
+        })
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<VmCommandsPage />)
+
+    await user.click(await screen.findByRole('button', { name: /^Batch jobs/ }))
+    const jobs = await screen.findByLabelText('Batch jobs')
+    await within(jobs).findByText('uname -a')
+    const opener = within(jobs).getAllByRole('button').find((b) => b.hasAttribute('aria-expanded'))!
+    expect(opener).toHaveAttribute('aria-expanded', 'false')
+    await user.click(opener)
+
+    const runs = within(await screen.findByRole('list', { name: 'Runs of uname -a' }))
+    const items = await runs.findAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent('You')
+    expect(within(items[0]).getByText('exit 0')).toHaveAttribute('data-status', 'ok')
+    expect(within(items[0]).getByLabelText('Output in You')).toHaveTextContent('Linux vm-alex 6.8')
+    expect(items[1]).toHaveTextContent('Bob')
+    expect(within(items[1]).getByText('exit 1')).toHaveAttribute('data-status', 'broken')
+    expect(within(items[1]).getByLabelText('Output in Bob')).toHaveTextContent('uname: boom')
+  })
+
   test('a failed command is a red chip', async () => {
     serve()
     server.use(http.get('/v1/vm/commands', () => HttpResponse.json({ commands: [{ ...FINISHED, exit_code: 2 }] })))

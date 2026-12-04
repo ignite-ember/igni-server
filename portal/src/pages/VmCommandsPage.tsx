@@ -91,6 +91,39 @@ function jobInFlight(job: VmJobRecord): boolean {
   return job.cancelled_at === null && (job.handed_out === 0 || job.finished < job.handed_out)
 }
 
+/** What one batch job did in each workspace it reached: who, how it ended, and its output. Asked again while one is on its way. */
+function JobRuns({ job, nameOf }: { job: VmJobRecord; nameOf: (ref: { kind: string; id: string }) => string }) {
+  const runs = useQuery({
+    queryKey: ['vm-commands', 'job', job.job_id],
+    queryFn: () =>
+      client.get<{ commands: VmCommandRecord[] }>('/vm/commands', { params: { job_id: job.job_id, org_id: job.org_id } }).then((r) => r.data.commands),
+    refetchInterval: (q) => ((q.state.data ?? []).some(inFlight) ? COMMAND_POLL_MS : false),
+  })
+  if (runs.isError) return <Banner title="Could not read this job's runs">{refusalOf(runs.error)}</Banner>
+  if (!runs.data) return <p className="help-line">Loading its runs…</p>
+  if (runs.data.length === 0) return <p className="help-line">No workspace has taken it yet.</p>
+  return (
+    <ul className="job-runs" aria-label={`Runs of ${job.command}`}>
+      {runs.data.map((r) => (
+        <li key={r.command_id} className="form-stack">
+          <div className="job-run-head">
+            <strong>{nameOf(r.producer)}</strong>
+            <Outcome record={r} />
+          </div>
+          {r.error && <p className="help-line">{r.error}</p>}
+          {r.output ? (
+            <pre className="code-block" aria-label={`Output in ${nameOf(r.producer)}`}>
+              {r.output}
+            </pre>
+          ) : (
+            r.state === 'finished' && <p className="help-line">No output.</p>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /** A command's outcome as a chip: a dot and a word. */
 function Outcome({ record }: { record: VmCommandRecord }) {
   if (record.state === 'finished') {
@@ -116,6 +149,7 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
   // The page's own tab is in `?tab=`; this split of the history is local.
   const [history, setHistory] = useState<'commands' | 'jobs'>('commands')
   const [open, setOpen] = useState<string | null>(null)
+  const [openJob, setOpenJob] = useState<string | null>(null)
   // Long commands in the history, opened to all their lines.
   const [shownInFull, setShownInFull] = useState<ReadonlySet<string>>(new Set())
   const toggleFull = (id: string) =>
@@ -295,6 +329,7 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
         </Button>
       ),
     ].filter(Boolean) as React.ReactNode[],
+    detail: <JobRuns job={j} nameOf={nameOf} />,
   }))
 
   return (
@@ -401,7 +436,7 @@ export function VmCommandsPage({ frame }: { frame?: PageFrame }) {
           (jobs.isSuccess && jobItems.length === 0 ? (
             <PageEmpty icon="stack" title="No batch jobs" hint="Choose a group or profile, or the whole organisation, above to queue one." />
           ) : (
-            <Feed label="Batch jobs" items={jobItems} />
+            <Feed label="Batch jobs" items={jobItems} open={openJob} onToggle={(id) => setOpenJob(openJob === id ? null : id)} />
           ))}
       </DetailSection>
 
