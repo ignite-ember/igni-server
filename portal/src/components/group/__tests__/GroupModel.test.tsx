@@ -1,6 +1,5 @@
 /**
- * A group's model: a setting row that saves on change, offered only what a
- * pin can route to.
+ * A group's model: a setting row that saves on change, offered every served model.
  */
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
@@ -26,15 +25,15 @@ function recordPatches(answer: () => Response = () => HttpResponse.json({})) {
 }
 
 describe('GroupModel', () => {
-  test('offers only models served on chat completions, not a /v1/messages-only one', async () => {
+  test('offers a model only /v1/messages serves beside the chat-completions ones', async () => {
     served({
-      models: ['MiniMax-M3.1-Flash', 'igni-mock-base', 'igni-mock-base-lora-sql'],
+      models: ['claude-sonnet-4-5', 'igni-mock-base', 'igni-mock-base-lora-sql'],
       chat_completions: ['igni-mock-base', 'igni-mock-base-lora-sql'],
     })
     renderWithProviders(<GroupModel groupId="g-1" current={null} isAdmin />)
 
     await offered('igni-mock-base-lora-sql')
-    expect(await isOffered('MiniMax-M3.1-Flash')).toBe(false)
+    expect(await isOffered('claude-sonnet-4-5')).toBe(true)
   })
 
   test('shows the deployment default when nothing is pinned, and the pin when there is one', async () => {

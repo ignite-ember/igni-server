@@ -87,9 +87,9 @@ class ChatProxy:
     async def _routable_pin(self, pinned: str, *, org_id: str | None) -> str | None:
         """A group's pin, or the deployment default when this endpoint does not serve it.
 
-        Saving refuses a pin `/v1/chat/completions` cannot serve, but the
-        nodes change after: a pin left naming a model only `/v1/messages`
-        serves must cost the group its pin, not every member's request.
+        A group may pin a model only `/v1/messages` serves, which igni
+        reaches there by name; a model-less chat completion from the group
+        then costs the pin, not the request.
         """
         try:
             served = await self._pools.get_pool().models_on(Wire.OPENAI, org_id=org_id)
