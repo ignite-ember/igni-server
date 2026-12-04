@@ -40,9 +40,9 @@ A node is a JSON object with these fields:
 | `models` | required | Every id the node answers to. `model: "x"` is accepted for a single-model node; when both are given, `models` wins. |
 | `api_key` | `null` | Only if the node is behind an auth proxy. Sent as `Authorization: Bearer`. |
 | `max_concurrent` | `64` | Requests in flight before the server routes elsewhere. Roughly the vLLM instance's `--max-num-seqs`. |
-| `multimodal` | `false` | Recorded and displayed. See the limits below. |
+| `multimodal` | `false` | Whether its models accept images. A request carrying an image goes only to a connection where its model does, while one does. See [Each model's own settings](#each-models-own-settings). |
 | `max_output_tokens` | `null` | The longest reply, in tokens, a request may ask of this node. A request asking for more is sent with this number instead; one asking for less, or naming none, goes as sent. `null` uses the model family's default in `/v1/chat/models` and holds no request. See [Output length](#output-length). |
-| `model_max_output_tokens` | `[]` | A served model's own longest reply, `[{"model": "gpt-5-chat-latest", "max_output_tokens": 16384}]`, winning over `max_output_tokens` for that model. One entry per model it serves, 1 to 1,000,000 tokens. See [Output length](#output-length). |
+| `model_settings` | `[]` | Each served model's own settings, `[{"model", "enabled", "multimodal", "max_output_tokens", "max_concurrent"}]`, at most one entry per model; a `null` setting takes the connection's. See [Each model's own settings](#each-models-own-settings). |
 
 ```json
 [
@@ -247,9 +247,26 @@ Each entry also carries `max_output_tokens`, which the agent uses as the model's
 
 On the CLI, `--model` chooses, `-m/--message` sends one message and `-p/--pipe` reads stdin. There is no terminal chat UI; interactive use is the desktop app. How a model is chosen when nobody names one is in [Models and the Factory](/docs/core/models-and-the-factory).
 
+## Each model's own settings
+
+A connection's `max_concurrent`, `multimodal` and `max_output_tokens` are the defaults for every model it serves. A model may have its own, in `model_settings`:
+
+| Setting | `null` means | Its own value |
+|---|---|---|
+| `enabled` | on | `false`: this connection neither routes the model nor lists it. When no other connection serves it, it leaves `/v1/chat/models`, a request naming it is refused as an unserved model is, and a group or agent cannot be set to it. A request naming no model gets the first model switched on. |
+| `multimodal` | the connection's `multimodal` | Whether the model accepts images here. `/v1/chat/models` says `multimodal: true` for a model only when it accepts them on every connection serving it. |
+| `max_output_tokens` | the connection's, else the family's default | 1 to 1,000,000. See [Output length](#output-length). |
+| `max_concurrent` | the connection's limit only | 1 to 10,000, and not above the connection's own `max_concurrent`. The model's requests in flight on this connection are counted apart: at its limit the next request for it goes to another connection serving it, or waits in the queue, as it does when a whole connection is full. |
+
+Set them in the portal (the **Models** table on the connection, one row per model it serves: a blank cell takes the connection's value, and its placeholder says which), in `model_settings` on `POST` or `PATCH /v1/portal/inference/nodes` (a `PATCH` replaces the whole list; `[]` clears it), or on a node in `INFERENCE_BACKENDS`. A model the connection does not serve, a model named twice, or a number out of bounds is refused; so is dropping a model that still has settings. Setting them is audited with each model's name and values.
+
+A request carrying an image (an `image_url` part on `/v1/chat/completions`, an `image` block on `/v1/messages`, a tool result's included) goes only to a connection where its model accepts images. When none of the connections serving the model does, it is routed as any other request and the provider answers.
+
+`model_max_output_tokens` (`[{"model", "max_output_tokens"}]`) is still taken on `POST` and `PATCH`, as each model's `max_output_tokens`, and is deprecated; it may not be given beside `model_settings`.
+
 ## Output length
 
-Every model entry in `GET /v1/chat/models` has a `max_output_tokens`, the longest reply igni should ask for. Each connection that serves the model to the caller's organisation gives its number for it: the model's own maximum when an admin set one on the connection (`model_max_output_tokens`), else the connection's `max_output_tokens`. The entry is the smallest of them. When none of them gives one, it is the model family's default, matched on the model id's longest prefix (a routing prefix such as `us.anthropic.` or `openai/` is ignored). When the family is unknown too, it is `null`.
+Every model entry in `GET /v1/chat/models` has a `max_output_tokens`, the longest reply igni should ask for. Each connection that serves the model to the caller's organisation gives its number for it: the model's own maximum when an admin set one on the connection (`model_settings`), else the connection's `max_output_tokens`. The entry is the smallest of them. When none of them gives one, it is the model family's default, matched on the model id's longest prefix (a routing prefix such as `us.anthropic.` or `openai/` is ignored). When the family is unknown too, it is `null`.
 
 | Model id starts with | Default |
 |---|---|
@@ -263,7 +280,7 @@ Every model entry in `GET /v1/chat/models` has a `max_output_tokens`, the longes
 
 A connection's own `max_output_tokens` is also a ceiling at the proxy, on `/v1/chat/completions` (`max_tokens` and `max_completion_tokens`) and on `/v1/messages` (`max_tokens`). A request asking for more is sent with the connection's number; the family default does not hold requests. Set it in the portal (**Max output tokens** on the connection), in `PATCH /v1/portal/inference/nodes/{node_id}` (`null` goes back to the family default), or on a node in `INFERENCE_BACKENDS`.
 
-The table knows families, not every model in them: `gpt-5-chat-latest` writes far less than `gpt-5`'s 128,000. Give such a model its own maximum on the connection that serves it rather than waiting for a release: in the portal (**Max output tokens per model** on the connection, one `model = tokens` line each), in `model_max_output_tokens` on `POST` or `PATCH /v1/portal/inference/nodes` (a `PATCH` replaces the whole list; `[]` clears it), or on a node in `INFERENCE_BACKENDS`. A model's own number is reported for it and holds a request for it at the proxy, the same way as the connection's. Setting it is audited with each model's name and number.
+The table knows families, not every model in them: `gpt-5-chat-latest` writes far less than `gpt-5`'s 128,000. Give such a model its own `max_output_tokens` on the connection that serves it ([Each model's own settings](#each-models-own-settings)) rather than waiting for a release. A model's own number is reported for it and holds a request for it at the proxy, the same way as the connection's.
 
 ## Thinking blocks from another conversation
 
@@ -277,7 +294,7 @@ A provider's refusal reaches the caller with the provider's own reason, in the e
 
 - **`max_concurrent` is advisory.** Going over does not fail — work queues *inside* the node, where the server can neither see nor balance it. The node's `waiting` gauge is the only thing that reveals it.
 - **A leaked lease costs 900 seconds.** Until the staleness sweep prunes it, that node looks one busier than it is.
-- **`multimodal` does not affect routing.** It is accepted at registration, stored, and shown in the portal, but selection filters only on drain state and model id. A request carrying images can still land on a text-only node.
+- **An image request to a model no connection marks as accepting images is still sent.** Routing prefers a connection where the model accepts images, and waits for one when they are all full, but refuses nothing: with none marked, it goes where any request would.
 - **Draining every node is not handled gracefully by chat.** The server raises a distinct "all drained" error with a sentence telling you to resume one from the portal, and the chat endpoint does not catch it — the caller gets a generic 500 instead of that sentence.
 - **Redis is load-bearing.** Leases, sticky pins, drains, registrations and the health cache all live there. A Redis restart empties the registry; live nodes re-announce within one heartbeat and static nodes are unaffected. Drain lookups deliberately fail *open*, so during a Redis outage a drained node may briefly take traffic again.
 - **A broken static file fails every request; a broken registry does not.** Malformed JSON or a duplicate id raises at load, while an unreachable registry degrades to the static and pinned nodes.

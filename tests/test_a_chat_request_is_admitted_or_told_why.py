@@ -32,9 +32,12 @@ class _Pool:
 
     outcome: object
     asked: list[tuple[str, str | None, str | None]] = field(default_factory=list)
+    #: Whether each acquire carried images.
+    images: list[bool] = field(default_factory=list)
 
-    async def acquire(self, user_id: str, *, org_id: str | None = None, model: str | None = None):
+    async def acquire(self, user_id: str, *, org_id: str | None = None, model: str | None = None, images: bool = False):
         self.asked.append((user_id, org_id, model))
+        self.images.append(images)
         if isinstance(self.outcome, Exception):
             raise self.outcome
         return self.outcome
@@ -67,7 +70,16 @@ async def test_a_free_node_is_leased_for_the_model_asked_for():
     granted = await _admission(pool).admit(caller=ADA, model='m-1')
 
     assert granted.lease_id == 'lease-7'
-    assert pool.asked == [('ada', 'org-1', 'm-1')], 'the lease is taken for the caller\'s organisation'
+    assert pool.asked == [('ada', 'org-1', 'm-1')], "the lease is taken for the caller's organisation"
+
+
+async def test_a_request_carrying_images_asks_the_pool_for_a_node_that_takes_them():
+    pool = _Pool(lease(1))
+
+    await _admission(pool).admit(caller=ADA, model='m-1', images=True)
+    await _admission(pool).admit(caller=ADA, model='m-1')
+
+    assert pool.images == [True, False]
 
 
 async def test_the_queue_is_given_the_callers_org_and_the_caller_as_producer():

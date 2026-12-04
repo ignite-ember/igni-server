@@ -124,6 +124,21 @@ class TestAMessage:
             [Wire.ANTHROPIC, Wire.ANTHROPIC],
         )
 
+    async def test_one_carrying_an_image_asks_for_a_backend_that_takes_images_each_time(self, client, person, route):
+        token, _org = person
+        message = {'type': 'message', 'content': [], 'usage': {'input_tokens': 1, 'output_tokens': 1}}
+        image = {'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/png', 'data': 'AAAA'}}
+        pool, _provider = route(httpx.Response(503, text='busy'), httpx.Response(200, json=message))
+
+        resp = await client.post(
+            '/messages',
+            headers=auth_header(token),
+            json={**_BODY, 'messages': [{'role': 'user', 'content': [image]}]},
+        )
+
+        assert resp.status_code == 200, resp.text
+        assert pool.images == [True, True]
+
     async def test_an_organisations_own_connection_is_taken_for_it_and_recorded(self, client, person, route, org_db):
         token, org = person
         message = {'type': 'message', 'content': [], 'usage': {'input_tokens': 5, 'output_tokens': 7}}

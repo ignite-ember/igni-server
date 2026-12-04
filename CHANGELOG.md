@@ -48,14 +48,24 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   and peak over the range, whose rows show, hide and highlight their bands. Old `?tab=live` links land
   on Usage. A person's VM history is in their subject access export. `tools/seed_usage_history.py`
   fills a day of it on a demo stack.
-- **Each model's maximum output, set on its connection.** An admin gives a model a connection serves its
-  own longest reply (`model_max_output_tokens: [{"model", "max_output_tokens"}]` on
-  `POST`/`PATCH /v1/portal/inference/nodes`, 1 to 1,000,000; **Max output tokens per model** in the
-  portal, one `model = tokens` line each; a `PATCH` replaces the list, `[]` clears it). It wins over the
-  connection's `max_output_tokens`, which wins over the model family's default: `/v1/chat/models`
-  reports it and the proxy holds a request for that model to it. For a model the family tables get wrong,
-  such as `gpt-5-chat-latest` under `gpt-5`'s 128,000, without a release. Audited with each model's name
-  and number. Migration 0043 adds `inference_nodes.model_max_output_tokens`.
+- **Each model's own settings on its connection.** A connection's requests at a time, image input and
+  maximum output are now the defaults for the models it serves, and each model may have its own:
+  `model_settings: [{"model", "enabled", "multimodal", "max_output_tokens", "max_concurrent"}]` on
+  `POST`/`PATCH /v1/portal/inference/nodes` (a `null` setting is the connection's; a `PATCH` replaces the
+  list, `[]` clears it), and the portal's **Models** table on the add dialog and the edit page, one row per
+  model with a blank cell taking the connection's value (read-only to an organisation admin viewing a
+  shared connection). A model switched off is neither routed to nor listed on that connection: with no
+  other connection serving it, it leaves `/v1/chat/models`, a request for it is refused as an unserved
+  model's is, and a group cannot be pinned to it. A request carrying an image goes only to a connection
+  where its model accepts images, while one does, and `/v1/chat/models` says `multimodal` per model. A
+  model's `max_output_tokens` (1 to 1,000,000) wins over the connection's, which wins over the family's
+  default: `/v1/chat/models` reports it and the proxy holds a request for it to it, for a model the family
+  tables get wrong, such as `gpt-5-chat-latest` under `gpt-5`'s 128,000. A model's `max_concurrent`
+  (1 to 10,000, not above the connection's) counts its own requests in flight there: at it, the next
+  request goes to another connection or waits in the queue. A model the connection does not serve, or
+  named twice, is refused. Audited with each model's name and values. `model_max_output_tokens` is still
+  taken on input, as each model's `max_output_tokens`, and is deprecated. Migrations 0044 and 0045 add
+  `inference_nodes.model_settings`.
 - **Named secrets.** An org admin gives a group, an app or a VM profile named secrets on the portal
   (`GET`/`PUT`/`DELETE /v1/portal/groups/{group_id}/secrets[/{name}]`, the same under
   `/v1/portal/apps/{app_id}` and `/v1/portal/orgs/{org_id}/vm-profiles/{profile_id}`), and an app gives

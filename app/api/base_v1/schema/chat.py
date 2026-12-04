@@ -6,6 +6,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, ValidationError, ValidatorFunctionWrapHandler
 
+from app.services.ai.image_parts import holds_an_image
 from app.services.ai.providers.kinds import Wire
 
 
@@ -66,6 +67,11 @@ class ChatCompletionRequest(BaseModel):
     tools: list | None = None
     tool_choice: str | dict | None = None
     response_format: dict | None = None
+
+    @property
+    def carries_images(self) -> bool:
+        """Whether a message holds an image, so only a connection whose model accepts them should get it."""
+        return any(holds_an_image(message.content) for message in self.messages)
 
 
 # --- Response (non-streaming) ---
@@ -136,7 +142,7 @@ class ChatModelEntry(BaseModel):
     max_output_tokens: int | None = Field(
         default=None,
         description=(
-            "The longest reply to ask for, in tokens: the smallest maximum set on the connections serving it "
+            'The longest reply to ask for, in tokens: the smallest maximum set on the connections serving it '
             "to the caller's organisation, else the model family's default; null when neither is known"
         ),
     )

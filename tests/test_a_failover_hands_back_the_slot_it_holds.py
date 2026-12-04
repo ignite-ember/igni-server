@@ -194,7 +194,7 @@ class _FailingPool(SpyPool):
             raise ConnectionError('redis went away')
         await super().release(held)
 
-    async def acquire(self, user_id, *, org_id=None, model=None, exclude_backend_id=None):
+    async def acquire(self, user_id, *, org_id=None, model=None, exclude_backend_id=None, images=False):
         if self._acquire_fails:
             raise RuntimeError('pool unreadable')
         return await super().acquire(user_id, model=model, exclude_backend_id=exclude_backend_id)

@@ -96,7 +96,9 @@ class MessagesProxy:
         if refusal is not None:
             raise refusal
         admission = MessagesAdmission(pool=self._pools.get_pool(), queue=self._queue, max_wait=self._max_wait)
-        lease = await presence.unless_it_closes(admission.admit(caller=caller, model=body.model))
+        lease = await presence.unless_it_closes(
+            admission.admit(caller=caller, model=body.model, images=body.carries_images)
+        )
         if lease is None:
             return MessagesCallerLeft()
         ctx = MessagesContext(

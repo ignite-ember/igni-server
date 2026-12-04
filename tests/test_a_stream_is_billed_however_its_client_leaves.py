@@ -50,7 +50,7 @@ class _Pool:
 
     released: list[str] = field(default_factory=list)
 
-    async def acquire(self, user_id, *, org_id=None, model=None, exclude_backend_id=None):
+    async def acquire(self, user_id, *, org_id=None, model=None, exclude_backend_id=None, images=False):
         return lease()
 
     async def release(self, lease):

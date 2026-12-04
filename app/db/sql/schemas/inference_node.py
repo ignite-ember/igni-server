@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
-from app.services.ai.model_output_limit import ModelOutputLimit
+from app.services.ai.model_settings import ModelSettings
 from app.services.ai.providers.auth import AuthMethod
 
 
@@ -56,8 +56,8 @@ class NodeChanges(BaseModel):
     multimodal: bool | None = None
     #: Set to a number, or to None to go back to the family's default; absent leaves it.
     max_output_tokens: int | None = None
-    #: Every served model's own maximum output, replacing those stored; absent leaves them.
-    model_max_output_tokens: list[ModelOutputLimit] | None = None
+    #: Every served model's own settings, replacing those stored; absent leaves them.
+    model_settings: list[ModelSettings] | None = None
     enabled: bool | None = None
     region: str | None = None
     project: str | None = None

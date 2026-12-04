@@ -265,7 +265,7 @@ class _NoRoom:
     def __init__(self) -> None:
         self.asked = 0
 
-    async def acquire(self, user_id, *, org_id=None, model=None):
+    async def acquire(self, user_id, *, org_id=None, model=None, images=False):
         self.asked += 1
         raise NoBackendAvailableError()
 
@@ -323,7 +323,7 @@ async def test_under_uvicorn_a_client_timeout_leaves_the_model_queue(monkeypatch
 class _OneNode:
     """A chat pool with one free node."""
 
-    async def acquire(self, user_id, *, org_id=None, model=None, exclude_backend_id=None):
+    async def acquire(self, user_id, *, org_id=None, model=None, exclude_backend_id=None, images=False):
         return lease()
 
     async def release(self, lease):

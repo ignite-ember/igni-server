@@ -7439,6 +7439,75 @@
         "title": "ModelOutputLimit",
         "type": "object"
       },
+      "ModelSettings": {
+        "description": "A served model's settings on one connection: null is the connection's own value.",
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "False: the connection neither routes nor lists it. Null: routed and listed",
+            "title": "Enabled"
+          },
+          "max_concurrent": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its requests at a time here, within the connection's. Null: only the connection's limit",
+            "title": "Max Concurrent"
+          },
+          "max_output_tokens": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The longest reply a request for it may ask, in tokens. Null: the connection's, else the family's",
+            "title": "Max Output Tokens"
+          },
+          "model": {
+            "description": "A model the connection serves, as callers name it",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "multimodal": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether it accepts images here. Null: the connection's multimodal",
+            "title": "Multimodal"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "ModelSettings",
+        "type": "object"
+      },
       "ModelUsagePoint": {
         "description": "One model's tokens and requests over the window.",
         "properties": {
@@ -10326,11 +10395,27 @@
             "type": "object"
           },
           "model_max_output_tokens": {
-            "description": "A served model's own longest reply, in tokens, winning over max_output_tokens for that model; one entry per model",
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ModelOutputLimit"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "deprecated": true,
+            "description": "Deprecated: give model_settings. Each entry is taken as that model's max_output_tokens",
+            "title": "Model Max Output Tokens"
+          },
+          "model_settings": {
+            "description": "Each served model's own settings, at most one entry per model; a null setting, or a model left out, takes the connection's (max_concurrent, multimodal, max_output_tokens) and is enabled",
             "items": {
-              "$ref": "#/components/schemas/ModelOutputLimit"
+              "$ref": "#/components/schemas/ModelSettings"
             },
-            "title": "Model Max Output Tokens",
+            "title": "Model Settings",
             "type": "array"
           },
           "models": {
@@ -10556,7 +10641,23 @@
                 "type": "null"
               }
             ],
+            "deprecated": true,
+            "description": "Deprecated: give model_settings. Each entry is taken as that model's max_output_tokens",
             "title": "Model Max Output Tokens"
+          },
+          "model_settings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ModelSettings"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Settings"
           },
           "models": {
             "anyOf": [
@@ -10689,11 +10790,11 @@
             "title": "Model Ids",
             "type": "object"
           },
-          "model_max_output_tokens": {
+          "model_settings": {
             "items": {
-              "$ref": "#/components/schemas/ModelOutputLimit"
+              "$ref": "#/components/schemas/ModelSettings"
             },
-            "title": "Model Max Output Tokens",
+            "title": "Model Settings",
             "type": "array"
           },
           "models": {

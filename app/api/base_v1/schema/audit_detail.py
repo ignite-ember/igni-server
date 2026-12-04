@@ -11,7 +11,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.base_v1.schema.producer_events import NotHandledEvent
-from app.services.ai.model_output_limit import ModelOutputLimit
+from app.services.ai.model_settings import ModelSettings
 
 
 class AppRegisteredAudit(BaseModel):
@@ -132,10 +132,10 @@ class SecretRemovedAudit(BaseModel):
     name: str
 
 
-class ModelOutputLimitsAudit(BaseModel):
-    """A connection's per-model maximum output set: each model's name and number."""
+class ModelSettingsAudit(BaseModel):
+    """A connection's per-model settings set: each model's name and values, never a secret."""
 
-    model_max_output_tokens: list[ModelOutputLimit]
+    model_settings: list[ModelSettings]
 
 
 class SecretsReadAudit(BaseModel):

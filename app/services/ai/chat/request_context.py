@@ -88,7 +88,11 @@ class ChatRequestContext:
         try:
             await self._pool.release(self._lease)
             lease = await self._pool.acquire(
-                self.user_id, org_id=self.org_id, exclude_backend_id=failed_backend_id, model=self.model
+                self.user_id,
+                org_id=self.org_id,
+                exclude_backend_id=failed_backend_id,
+                model=self.model,
+                images=self._request.carries_images,
             )
         except Exception as exc:  # noqa: BLE001 — named boundary: nothing left to try
             raise NoOtherNode(str(exc)) from exc

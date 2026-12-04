@@ -10,7 +10,7 @@ own words (``InferenceBackend.validated``).
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.db.sql.models.inference_node import InferenceNode
 from app.db.sql.schemas.available_to import AvailableTo
@@ -18,6 +18,7 @@ from app.db.sql.schemas.inference_node import NodeChanges
 from app.services.ai.backend import InferenceBackend
 from app.services.ai.connection_scope import ConnectionScope
 from app.services.ai.model_output_limit import ModelOutputLimit
+from app.services.ai.model_settings import ModelSettings
 from app.services.ai.providers.auth import AuthMethod, METHODS, SecretSlot
 from app.services.ai.providers.kinds import BackendKind, Wire
 
@@ -69,12 +70,17 @@ class PinnedNodeCreate(BaseModel):
             "Null uses the model family's default (e.g. 128000 for current Claude models and GPT-5)"
         ),
     )
-    model_max_output_tokens: list[ModelOutputLimit] = Field(
+    model_settings: list[ModelSettings] = Field(
         default_factory=list,
         description=(
-            "A served model's own longest reply, in tokens, winning over max_output_tokens for that model; "
-            'one entry per model'
+            "Each served model's own settings, at most one entry per model; a null setting, or a model left out, "
+            "takes the connection's (max_concurrent, multimodal, max_output_tokens) and is enabled"
         ),
+    )
+    model_max_output_tokens: list[ModelOutputLimit] | None = Field(
+        default=None,
+        description="Deprecated: give model_settings. Each entry is taken as that model's max_output_tokens",
+        json_schema_extra={'deprecated': True},
     )
     region: str | None = Field(
         default=None, description='Vertex AI or Bedrock: where the model runs, e.g. europe-west4, eu-central-1'
@@ -114,6 +120,12 @@ class PinnedNodeCreate(BaseModel):
     )
     org_ids: list[str] | None = Field(default=None, description='With available_to chosen: the organisations')
 
+    @model_validator(mode='after')
+    def _takes_the_deprecated_output_limits(self) -> PinnedNodeCreate:
+        """`model_max_output_tokens`, as the release before took it, becomes `model_settings`."""
+        _take_output_limits(self)
+        return self
+
     def backend(self) -> InferenceBackend:
         """The node as the router will see it. Raises `BackendInvalid` naming every rule it breaks."""
         return InferenceBackend.validated(
@@ -125,7 +137,7 @@ class PinnedNodeCreate(BaseModel):
             max_concurrent=self.max_concurrent,
             multimodal=self.multimodal,
             max_output_tokens=self.max_output_tokens,
-            model_max_output_tokens=self.model_max_output_tokens,
+            model_settings=self.model_settings,
             region=self.region,
             project=self.project,
             credential=self.credential or None,
@@ -153,8 +165,13 @@ class PinnedNodeUpdate(BaseModel):
     multimodal: bool | None = None
     #: A number, or null for the family's default; absent leaves it unchanged.
     max_output_tokens: int | None = Field(default=None, gt=0)
-    #: Every served model's own maximum output, replacing those set before; `[]` clears them, absent leaves them.
-    model_max_output_tokens: list[ModelOutputLimit] | None = None
+    #: Every served model's own settings, replacing those set before; `[]` clears them, absent leaves them.
+    model_settings: list[ModelSettings] | None = None
+    model_max_output_tokens: list[ModelOutputLimit] | None = Field(
+        default=None,
+        description="Deprecated: give model_settings. Each entry is taken as that model's max_output_tokens",
+        json_schema_extra={'deprecated': True},
+    )
     enabled: bool | None = None
     region: str | None = None
     project: str | None = None
@@ -180,6 +197,12 @@ class PinnedNodeUpdate(BaseModel):
             raise ValueError('base_url must start with http:// or https://')
         return base_url
 
+    @model_validator(mode='after')
+    def _takes_the_deprecated_output_limits(self) -> PinnedNodeUpdate:
+        """`model_max_output_tokens`, as the release before took it, becomes `model_settings`."""
+        _take_output_limits(self)
+        return self
+
     def changes(self) -> NodeChanges:
         """The edit, as the persistence layer's own contract.
 
@@ -187,7 +210,9 @@ class PinnedNodeUpdate(BaseModel):
         an explicitly empty `api_key` means clear it. Dumping everything
         would turn every edit into a write of every field.
         """
-        return NodeChanges(**self.model_dump(exclude_unset=True, exclude={'available_to', 'org_ids'}))
+        return NodeChanges(
+            **self.model_dump(exclude_unset=True, exclude={'available_to', 'org_ids', 'model_max_output_tokens'})
+        )
 
 
 class PinnedNodeView(BaseModel):
@@ -206,8 +231,8 @@ class PinnedNodeView(BaseModel):
     multimodal: bool
     #: The longest reply a request may ask of it; null is the model family's default.
     max_output_tokens: int | None = None
-    #: Each served model's own longest reply, winning over `max_output_tokens` for that model.
-    model_max_output_tokens: list[ModelOutputLimit] = Field(default_factory=list)
+    #: Each served model's own settings, winning over the connection's for that model; a model left out has none.
+    model_settings: list[ModelSettings] = Field(default_factory=list)
     enabled: bool
     has_api_key: bool
     kind: BackendKind
@@ -237,7 +262,7 @@ class PinnedNodeView(BaseModel):
             max_concurrent=int(node.max_concurrent),
             multimodal=bool(node.multimodal),
             max_output_tokens=node.max_output_tokens,
-            model_max_output_tokens=[ModelOutputLimit.model_validate(limit) for limit in node.model_max_output_tokens],
+            model_settings=[ModelSettings.model_validate(setting) for setting in node.model_settings],
             enabled=bool(node.enabled),
             has_api_key=bool(node.api_key),
             kind=BackendKind(node.kind),
@@ -252,6 +277,19 @@ class PinnedNodeView(BaseModel):
             available_to=AvailableTo(node.available_to),
             available_org_ids=sorted(available_org_ids or []),
         )
+
+
+def _take_output_limits(body: PinnedNodeCreate | PinnedNodeUpdate) -> None:
+    """Move a body's deprecated `model_max_output_tokens` into its `model_settings`; refused alongside them."""
+    limits = body.model_max_output_tokens
+    if limits is None:
+        return
+    if 'model_settings' in body.model_fields_set:
+        raise ValueError('give model_settings only: model_max_output_tokens is deprecated')
+    body.model_settings = [
+        ModelSettings(model=limit.model, max_output_tokens=limit.max_output_tokens) for limit in limits
+    ]
+    body.model_max_output_tokens = None
 
 
 class AuthMethodView(BaseModel):

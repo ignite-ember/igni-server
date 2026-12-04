@@ -35,7 +35,7 @@ and manages every one.
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
 
-from app.api.base_v1.schema.audit_detail import ModelOutputLimitsAudit
+from app.api.base_v1.schema.audit_detail import ModelSettingsAudit
 from app.api.base_v1.schema.nodes import (
     AvailableModels,
     InferenceStatusView,
@@ -234,10 +234,8 @@ async def add_node(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     if saved.availability_change is not None:
         RequestAudit.of(request).add_detail(saved.availability_change)
-    if body.model_max_output_tokens:
-        RequestAudit.of(request).add_detail(
-            ModelOutputLimitsAudit(model_max_output_tokens=body.model_max_output_tokens)
-        )
+    if body.model_settings:
+        RequestAudit.of(request).add_detail(ModelSettingsAudit(model_settings=body.model_settings))
     return PinnedNodeView.of(saved.node, saved.available_org_ids)
 
 
@@ -305,10 +303,8 @@ async def edit_node(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
     if saved.availability_change is not None:
         RequestAudit.of(request).add_detail(saved.availability_change)
-    if body.model_max_output_tokens is not None:
-        RequestAudit.of(request).add_detail(
-            ModelOutputLimitsAudit(model_max_output_tokens=body.model_max_output_tokens)
-        )
+    if body.model_settings is not None:
+        RequestAudit.of(request).add_detail(ModelSettingsAudit(model_settings=body.model_settings))
     return PinnedNodeView.of(saved.node, saved.available_org_ids)
 
 

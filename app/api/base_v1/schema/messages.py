@@ -18,6 +18,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.services.ai.image_parts import holds_an_image
+
 
 class MessagesRequest(BaseModel):
     """A Messages API request. Unknown fields pass through to the provider."""
@@ -30,6 +32,11 @@ class MessagesRequest(BaseModel):
     stream: bool | None = None
     #: A string, or a list of text blocks; read here only to estimate a prompt no provider counted.
     system: str | list[dict[str, Any]] | None = None
+
+    @property
+    def carries_images(self) -> bool:
+        """Whether a message holds an image, so only a connection whose model accepts them should get it."""
+        return holds_an_image(self.messages)
 
     def held_to(self, ceiling: int | None) -> MessagesRequest:
         """The request with `max_tokens` held to *ceiling*; None leaves it as sent."""

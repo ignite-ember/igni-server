@@ -49,6 +49,8 @@ class SpyPool:
     on: BackendLease | None = None
     #: The organisation each acquire was for.
     orgs: list[str | None] = field(default_factory=list)
+    #: Whether each acquire carried images.
+    images: list[bool] = field(default_factory=list)
 
     async def acquire(
         self,
@@ -58,9 +60,11 @@ class SpyPool:
         model: str | None = None,
         exclude_backend_id: str | None = None,
         wire: Wire = Wire.OPENAI,
+        images: bool = False,
     ) -> BackendLease:
         self.wires.append(wire)
         self.orgs.append(org_id)
+        self.images.append(images)
         nxt = len(self.acquired) + 1
         self.acquired.append(f'lease-{nxt}')
         if self.on is not None:

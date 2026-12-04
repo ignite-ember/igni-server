@@ -238,6 +238,11 @@
         },
         {
           "level": 2,
+          "id": "each-model-s-own-settings",
+          "title": "Each model's own settings"
+        },
+        {
+          "level": 2,
           "id": "output-length",
           "title": "Output length"
         },

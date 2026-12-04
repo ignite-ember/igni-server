@@ -124,8 +124,8 @@ class InferenceNode(Base):
     multimodal: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('false'))
     #: The longest reply a request may ask of it, in tokens; null is the model family's default.
     max_output_tokens: Mapped[int | None] = Column(Integer, nullable=True)
-    #: Each served model's own longest reply, `[{"model", "max_output_tokens"}]`; it wins over `max_output_tokens`.
-    model_max_output_tokens: Mapped[Any] = Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    #: Each served model's own settings, `[{"model", "enabled", "multimodal", "max_output_tokens", "max_concurrent"}]`.
+    model_settings: Mapped[Any] = Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
 
     enabled: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('true'))
 

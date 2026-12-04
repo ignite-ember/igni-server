@@ -60,7 +60,9 @@ class ChatProxy:
             model = await self._routable_pin(model, org_id=caller.org_id)
         if model:
             await self._refuse_if_spent(caller, model)
-        lease = await presence.unless_it_closes(self._admission().admit(caller=caller, model=model))
+        lease = await presence.unless_it_closes(
+            self._admission().admit(caller=caller, model=model, images=body.carries_images)
+        )
         if lease is None:
             return CallerLeft()
         upstream_request = UpstreamChatRequest.for_upstream(body, model=model or lease.model)

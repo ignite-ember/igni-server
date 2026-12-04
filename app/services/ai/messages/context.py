@@ -43,9 +43,9 @@ _NOTHING_TO_TAKE = (
 class MessagesAdmission(ChatAdmission):
     """The chat queue's admission, for a backend that speaks Anthropic's API."""
 
-    async def _acquire(self, user_id: str, model: str | None, *, org_id: str | None) -> BackendLease:
+    async def _acquire(self, user_id: str, model: str | None, *, org_id: str | None, images: bool) -> BackendLease:
         """A lease on an Anthropic-wire backend *org_id* may use: its own first, then a shared one."""
-        return await self._pool.acquire(user_id, org_id=org_id, model=model, wire=Wire.ANTHROPIC)
+        return await self._pool.acquire(user_id, org_id=org_id, model=model, wire=Wire.ANTHROPIC, images=images)
 
 
 class MessagesContext:
@@ -91,6 +91,7 @@ class MessagesContext:
                 model=self.model,
                 exclude_backend_id=failed_backend_id,
                 wire=Wire.ANTHROPIC,
+                images=self.request.carries_images,
             )
         except _NOTHING_TO_TAKE as exc:
             raise NoOtherNode(str(exc)) from exc
