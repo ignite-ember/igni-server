@@ -10,6 +10,12 @@ list, an error — and never as "no models".
 
 from __future__ import annotations
 
+import datetime
+from urllib.parse import quote, unquote
+
+from botocore.auth import SigV4Auth
+from botocore.awsrequest import AWSRequest
+from botocore.credentials import Credentials
 import httpx
 import pytest
 
@@ -330,6 +336,39 @@ class TestBedrock:
             'maxResults=1000&nextToken=abc%2Fdef%2B%3D%3D',
         ]
         assert len(listed.models) == 2
+
+    @pytest.mark.parametrize('token', ['abc/def+==', 'eyJ2IjoxfQ== a~b', 'x%y&z=1'])
+    async def test_a_next_token_is_signed_exactly_as_aws_canonicalises_the_query_it_receives(self, monkeypatch, token):
+        provider = RoutedProvider(
+            {PROFILES_PATH: [profiles_page(next_token=token), profiles_page()], FOUNDATION_PATH: foundation_page()}
+        )
+
+        await _asked(provider, **BEDROCK)
+
+        sent = provider.to(PROFILES_PATH)[1]
+        raw_query = str(sent.url.query, 'ascii')
+        received = [tuple(unquote(part) for part in pair.split('=', 1)) for pair in raw_query.split('&')]
+        assert dict(received) == {'maxResults': '1000', 'nextToken': token}
+        # AWS's canonical query: each name and value URI-encoded (RFC 3986, unreserved left as is), sorted by name.
+        # https://docs.aws.amazon.com/IAM/latest/UserGuide/create-signed-request.html
+        canonical = '&'.join(f'{quote(k, safe="-_.~")}={quote(v, safe="-_.~")}' for k, v in sorted(received))
+        auth = SigV4Auth(
+            Credentials(AWS_KEYS.access_key_id, AWS_KEYS.secret_access_key, AWS_KEYS.session_token),
+            'bedrock',
+            'eu-central-1',
+        )
+        assert auth.canonical_query_string(AWSRequest(method='GET', url=str(sent.url))) == canonical
+        # botocore, signing that canonical address at the moment the request was signed, gives the same signature.
+        signed_at = datetime.datetime.strptime(sent.headers['x-amz-date'], '%Y%m%dT%H%M%SZ')
+        monkeypatch.setattr('botocore.auth.get_current_datetime', lambda: signed_at)
+        expected = AWSRequest(
+            method='GET',
+            url=f'https://bedrock.eu-central-1.amazonaws.com{PROFILES_PATH}?{canonical}',
+            headers={'accept': 'application/json'},
+            data=b'',
+        )
+        auth.add_auth(expected)
+        assert sent.headers['authorization'] == expected.headers['Authorization']
 
     async def test_keys_that_may_list_neither_are_good_keys_and_the_models_are_typed(self):
         denied = aws_error(403, 'AccessDeniedException', 'User is not authorized to perform: bedrock:List...')
