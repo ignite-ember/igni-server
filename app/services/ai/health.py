@@ -33,39 +33,29 @@ rather than each generating their own.
 
 ## What a probe is
 
-``GET {base_url}/models``, which every OpenAI-compatible server answers
-including vLLM. Deliberately not a completion: a real inference request
-costs GPU time, and would report a busy node as slow rather than as busy.
-
-A cloud backend whose provider lists its models — Anthropic's API, Bedrock
-— is asked for one small page of that listing, signed as its traffic is:
-the provider answering is the proof that the address and the credentials
-work, which getting a token alone never showed. One that cannot list
-there (Vertex AI, Azure, a private Bedrock endpoint, keys that may not
-list) is probed by whether the server can get a token for it, and a stored
-key by its first request.
+An own node is asked ``GET {base_url}/models`` (`ModelsEndpoint`); a cloud
+connection its provider's listing, or its credentials (`CloudHealthProbe`).
+What else is known of a node is folded in by `health_combine.combine`.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-import time
 
-import httpx
 import redis.asyncio as aioredis
 
 from app.config import settings
 from app.db.redis.keys import key as redis_key
 from app.services.ai import metrics as node_metrics
 from app.services.ai.backend import InferenceBackend
+from app.services.ai.cloud_health import CloudHealthProbe
 from app.services.ai.lm_studio_listing import LmStudioListing
 from app.services.ai.model_listing import ModelListing
-from app.services.ai.provider_models.enums import ListingState
+from app.services.ai.models_endpoint import ModelsEndpoint, REJECTED_CREDENTIALS
 from app.services.ai.provider_models.model_listers import ModelListers
 from app.services.ai.provider_models.schemas import ConnectionCheck
 from app.services.ai.providers.credentials import CloudCredentials
-from app.services.ai.providers.tokens import CredentialUnavailable
 from app.services.ai.schemas import HealthState, NodeHealth, NodeMetrics, ProbedNode
 
 logger = logging.getLogger(__name__)
@@ -79,15 +69,6 @@ _PROBE_TIMEOUT_SECONDS = 3.0
 # is visible within a refresh or two.
 _CACHE_TTL_SECONDS = 15
 
-# A registered node whose heartbeats stopped this long ago is degraded
-# even if it still answers a probe — something is wrong with whatever was
-# supposed to be checking in for it.
-_HEARTBEAT_GRACE_SECONDS = 180
-
-# Named because two places test for it: the health verdict shows it, and
-# discovery turns it into "you need to enter a token".
-_REJECTED_CREDENTIALS = 'The node rejected our credentials'
-
 
 class NodeHealthProbe:
     """Asks nodes whether they are answering, and remembers briefly."""
@@ -100,8 +81,9 @@ class NodeHealthProbe:
         listers: ModelListers | None = None,
     ) -> None:
         self._timeout = timeout
-        self._credentials = credentials
         self._listers = listers or ModelListers(credentials=credentials)
+        self._endpoint = ModelsEndpoint(timeout=timeout)
+        self._cloud = CloudHealthProbe(credentials=credentials, listers=self._listers)
         # One client per loop, for the reason `NodeRegistry` documents:
         # Redis clients are loop-bound.
         self._redis_by_loop: dict[int, aioredis.Redis] = {}
@@ -161,8 +143,9 @@ class NodeHealthProbe:
         to ``--lora-modules``. Each entry's limits are kept too; a listing
         that reports none is followed by LM Studio's own (`LmStudioListing`).
         """
-        health, payload = await self._request(base_url=base_url, api_key=api_key)
-        listing = ModelListing(payload)
+        answer = await self._endpoint.ask(base_url=base_url, api_key=api_key)
+        health = answer.health
+        listing = ModelListing(answer.payload)
         detected = listing.limits
         if listing.ids and not detected:
             detected = await LmStudioListing(timeout=self._timeout).limits(base_url=base_url, api_key=api_key)
@@ -170,7 +153,7 @@ class NodeHealthProbe:
             health=health,
             models=listing.ids,
             detected=detected,
-            needs_credentials=health.detail == _REJECTED_CREDENTIALS,
+            needs_credentials=health.detail == REJECTED_CREDENTIALS,
         )
 
     async def provider_models(self, backend: InferenceBackend) -> ConnectionCheck:
@@ -190,8 +173,9 @@ class NodeHealthProbe:
 
     async def _probe(self, backend: InferenceBackend) -> NodeHealth:
         if backend.kind.is_cloud:
-            return await self._cloud_probe(backend)
-        health, payload = await self._request(base_url=backend.base_url, api_key=backend.api_key)
+            return await self._cloud.check(backend)
+        answer = await self._endpoint.ask(base_url=backend.base_url, api_key=backend.api_key)
+        health = answer.health
         if health.state is not HealthState.HEALTHY:
             return health
 
@@ -199,7 +183,7 @@ class NodeHealthProbe:
         # configured for a model it does not have is never selected —
         # requests for that model report "not served by this deployment"
         # while the node sits on the page looking perfectly fine.
-        served = set(ModelListing(payload).ids)
+        served = set(ModelListing(answer.payload).ids)
         missing = [name for name in backend.models if name not in served]
         if served and missing:
             return health.model_copy(
@@ -209,120 +193,6 @@ class NodeHealthProbe:
                 }
             )
         return health
-
-    async def _cloud_probe(self, backend: InferenceBackend) -> NodeHealth:
-        """The provider's own answer to one small listing page where it lists; else whether the server can sign."""
-        if backend.kind.lists_models:
-            listed = await self._listers.ask(backend, brief=True)
-            if listed.listing is ListingState.LISTED:
-                return NodeHealth(
-                    state=HealthState.HEALTHY,
-                    detail='The provider answered with these credentials',
-                    latency_ms=listed.latency_ms,
-                )
-            if listed.reachable is False:
-                return NodeHealth(state=HealthState.UNREACHABLE, detail=listed.detail)
-            if listed.listing is ListingState.FAILED:
-                return NodeHealth(state=HealthState.DEGRADED, detail=listed.detail, latency_ms=listed.latency_ms)
-            if listed.reachable:
-                return NodeHealth(
-                    state=HealthState.HEALTHY,
-                    detail='The provider answered; it does not list models here',
-                    latency_ms=listed.latency_ms,
-                )
-        return await self._signing_probe(backend)
-
-    async def _signing_probe(self, backend: InferenceBackend) -> NodeHealth:
-        """Whether the server can sign for this cloud backend; the provider itself is not called."""
-        if backend.auth is None or not backend.auth.is_token:
-            # A static key (an Azure resource's) is checked by the first request, not here.
-            return NodeHealth(state=HealthState.HEALTHY, detail='Uses a stored key; checked on its first request')
-        started = time.monotonic()
-        try:
-            await self._credentials.obtain(backend.signer)
-        except CredentialUnavailable:
-            return NodeHealth(state=HealthState.DEGRADED, detail=f'Could not get credentials with {backend.auth.label}')
-        return NodeHealth(
-            state=HealthState.HEALTHY,
-            detail='The server holds credentials for this provider',
-            latency_ms=(time.monotonic() - started) * 1000,
-        )
-
-    async def _request(self, *, base_url: str, api_key: str | None) -> tuple[NodeHealth, object]:
-        """One GET against ``/models``, turned into a health verdict.
-
-        Returns the parsed body alongside, because both callers want it:
-        discovery lists the models, and the health check compares them to
-        what the node is configured for.
-        """
-        headers = {'Authorization': f'Bearer {api_key}'} if api_key else {}
-        url = f'{base_url.rstrip("/")}/models'
-        started = time.monotonic()
-
-        try:
-            async with httpx.AsyncClient(timeout=self._timeout) as client:
-                response = await client.get(url, headers=headers)
-        except httpx.TimeoutException:
-            return (
-                NodeHealth(
-                    state=HealthState.UNREACHABLE,
-                    detail=f'No response within {self._timeout:g}s',
-                ),
-                None,
-            )
-        except httpx.HTTPError as exc:
-            # Wrong address, DNS failure, refused connection, TLS
-            # mismatch — all the same to an operator: it is not there.
-            return NodeHealth(state=HealthState.UNREACHABLE, detail=_short(exc)), None
-
-        latency_ms = (time.monotonic() - started) * 1000
-
-        if response.status_code == 401 or response.status_code == 403:
-            # It answered, so the address is right; the credential is not.
-            # Calling that unreachable would send somebody to check
-            # cabling instead of the token.
-            return (
-                NodeHealth(
-                    state=HealthState.DEGRADED,
-                    detail='The node rejected our credentials',
-                    latency_ms=latency_ms,
-                ),
-                None,
-            )
-        if response.status_code >= 500:
-            return (
-                NodeHealth(
-                    state=HealthState.UNREACHABLE,
-                    detail=f'The node returned {response.status_code}',
-                    latency_ms=latency_ms,
-                ),
-                None,
-            )
-        if response.status_code >= 400:
-            return (
-                NodeHealth(
-                    state=HealthState.DEGRADED,
-                    detail=f'The node returned {response.status_code}',
-                    latency_ms=latency_ms,
-                ),
-                None,
-            )
-
-        try:
-            payload = response.json()
-        except ValueError:
-            # Answering but not with JSON: something is at that address,
-            # and it is not an OpenAI-compatible server.
-            return (
-                NodeHealth(
-                    state=HealthState.DEGRADED,
-                    detail='Answered, but not with a model list',
-                    latency_ms=latency_ms,
-                ),
-                None,
-            )
-
-        return NodeHealth(state=HealthState.HEALTHY, latency_ms=latency_ms), payload
 
     async def _cached(self, node_id: str) -> NodeHealth | None:
         try:
@@ -344,58 +214,3 @@ class NodeHealthProbe:
             )
         except Exception as exc:  # noqa: BLE001 — failing to cache is not failing
             logger.warning('Could not cache health for %s: %s', node_id, exc)
-
-
-def combine(
-    probe: NodeHealth,
-    *,
-    in_flight: int,
-    max_concurrent: int,
-    last_seen_seconds_ago: float | None,
-    metrics: NodeMetrics | None = None,
-) -> NodeHealth:
-    """Fold what we know from elsewhere into the probe result.
-
-    A node can answer a probe and still not be well: it may be saturated,
-    or it may be a registered node that has stopped heartbeating while its
-    endpoint stays up — which means whatever was supposed to be renewing
-    the registration has died, and the node is minutes from dropping out
-    of rotation with nothing having said so.
-
-    Only ever downgrades. A probe that failed is not rescued by the node
-    looking idle.
-    """
-    if probe.state is not HealthState.HEALTHY:
-        return probe
-
-    if last_seen_seconds_ago is not None and last_seen_seconds_ago > _HEARTBEAT_GRACE_SECONDS:
-        return probe.model_copy(
-            update={
-                'state': HealthState.DEGRADED,
-                'detail': f'Answering, but has not checked in for {int(last_seen_seconds_ago)}s',
-            }
-        )
-
-    # A queue inside the node is the strongest signal available, and the
-    # one our own gauge cannot produce. ``max_concurrent`` exists
-    # precisely to stop work piling up somewhere we can neither see nor
-    # balance; if it is piling up anyway, the limit is set too high for
-    # this hardware — or somebody else is using the GPU.
-    if metrics is not None and metrics.waiting:
-        return probe.model_copy(
-            update={
-                'state': HealthState.DEGRADED,
-                'detail': f'{metrics.waiting} request(s) queued on the node itself',
-            }
-        )
-
-    if max_concurrent and in_flight >= max_concurrent:
-        return probe.model_copy(update={'state': HealthState.DEGRADED, 'detail': 'At its concurrency limit'})
-
-    return probe
-
-
-def _short(exc: Exception) -> str:
-    """One line an operator can read, not a stack of wrapped causes."""
-    text = str(exc).strip().splitlines()
-    return text[0][:120] if text else type(exc).__name__

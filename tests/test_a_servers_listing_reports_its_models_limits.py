@@ -195,7 +195,7 @@ def probe(monkeypatch):
             asked.append(url)
             return FakeResponse(*answers.get(url, (404, {'error': 'not found'})))
 
-    monkeypatch.setattr('app.services.ai.health.httpx.AsyncClient', FakeClient)
+    monkeypatch.setattr('app.services.ai.models_endpoint.httpx.AsyncClient', FakeClient)
     monkeypatch.setattr('app.services.ai.lm_studio_listing.httpx.AsyncClient', FakeClient)
     instance.answers = answers  # type: ignore[attr-defined]
     instance.asked = asked  # type: ignore[attr-defined]

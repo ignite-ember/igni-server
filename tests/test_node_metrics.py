@@ -17,7 +17,7 @@ import httpx
 import pytest
 
 from app.services.ai import metrics as node_metrics
-from app.services.ai.health import combine
+from app.services.ai.health_combine import combine
 from app.services.ai.schemas import HealthState, NodeHealth, NodeMetrics
 
 # Trimmed from a real vLLM /metrics response: HELP and TYPE comments,
