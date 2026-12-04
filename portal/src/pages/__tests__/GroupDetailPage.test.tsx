@@ -1207,7 +1207,21 @@ describe('the group page in the app model', () => {
 describe("the group's secrets", () => {
   const SECRET = { name: 'GITHUB_TOKEN', updated_at: '2026-01-15T00:00:00Z', updated_by: 'alex@ember.sh' }
 
-  test('an admin sees them by name on the General tab, for this group', async () => {
+  test('General no longer holds them', async () => {
+    server.use(http.get('/v1/portal/groups/:groupId', () => HttpResponse.json(GROUP_DATA)))
+    renderWithProviders(
+      <Routes>
+        <Route path="/groups/:id" element={<GroupDetailPage />} />
+      </Routes>,
+      { route: '/groups/g-1' },
+    )
+
+    await screen.findByRole('heading', { name: 'Where igni runs' })
+    expect(screen.queryByRole('heading', { name: 'Secrets' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Secrets' })).toHaveAttribute('href', expect.stringContaining('tab=secrets'))
+  })
+
+  test('an admin sees them by name on their own tab, for this group', async () => {
     server.use(
       http.get('/v1/portal/groups/:groupId', () => HttpResponse.json(GROUP_DATA)),
       http.get('/v1/portal/groups/g-1/secrets', () => HttpResponse.json({ secrets: [SECRET] })),
@@ -1216,7 +1230,7 @@ describe("the group's secrets", () => {
       <Routes>
         <Route path="/groups/:id" element={<GroupDetailPage />} />
       </Routes>,
-      { route: '/groups/g-1' },
+      { route: '/groups/g-1?tab=secrets' },
     )
 
     const section = (await screen.findByRole('heading', { name: 'Secrets' })).closest('section')!
@@ -1253,12 +1267,13 @@ describe("the group's secrets", () => {
       <Routes>
         <Route path="/groups/:id" element={<GroupDetailPage />} />
       </Routes>,
-      { route: '/groups/g-1' },
+      { route: '/groups/g-1?tab=secrets' },
     )
 
     await screen.findByRole('heading', { name: 'Engineering' })
     await screen.findByRole('heading', { name: 'Where igni runs' })
     expect(screen.queryByRole('heading', { name: 'Secrets' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Secrets' })).not.toBeInTheDocument()
     expect(asked).toBe(false)
   })
 })

@@ -9,7 +9,6 @@ import { Callout } from '../../ui/Callout'
 import { Chip } from '../../ui/Chip'
 import { DetailSection } from '../../ui/DetailSection'
 import { countOf } from '../../utils/plural'
-import { SecretsSection } from '../secrets/SecretsSection'
 import { GroupMode } from './GroupMode'
 import { GroupModel } from './GroupModel'
 import { RUNS_ON } from './runsOn'
@@ -114,8 +113,6 @@ export function GeneralTab({
           isAdmin={isAdmin}
         />
       </DetailSection>
-
-      {isAdmin && <SecretsSection path={`/portal/groups/${group.id}/secrets`} whose="this group's" />}
     </>
   )
 }

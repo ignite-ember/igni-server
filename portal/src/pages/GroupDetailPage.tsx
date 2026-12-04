@@ -16,6 +16,7 @@ import { EntriesTab } from '../components/group/EntriesTab'
 import { ExtensionsTab } from '../components/group/ExtensionsTab'
 import { GeneralTab } from '../components/group/GeneralTab'
 import { MembersTab } from '../components/group/MembersTab'
+import { SecretsSection } from '../components/secrets/SecretsSection'
 import { modeShift } from '../components/group/modeShift'
 import { MoveConsequence } from '../components/group/MoveConsequence'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -30,7 +31,7 @@ import { PageLoading, PageShell } from '../ui/PageShell'
 import { Tabs } from '../ui/Tabs'
 import { countOf } from '../utils/plural'
 
-const TABS = ['settings', 'members', 'entries', 'extensions'] as const
+const TABS = ['settings', 'members', 'entries', 'extensions', 'secrets'] as const
 
 type Tab = (typeof TABS)[number]
 
@@ -54,7 +55,9 @@ export function GroupDetailPage() {
   const isAdmin = meQuery.data?.role === 'admin'
 
   const [searchParams, setSearchParams] = useSearchParams()
-  const activeTab = tabOf(searchParams.get('tab'))
+  const askedTab = tabOf(searchParams.get('tab'))
+  // Secrets are an admin's tab; anyone else asking for it gets General.
+  const activeTab = askedTab === 'secrets' && !isAdmin ? 'settings' : askedTab
   /** The address of a tab: General is the bare page. */
   const tabHref = (tab: Tab) => {
     const next = new URLSearchParams(searchParams)
@@ -134,6 +137,7 @@ export function GroupDetailPage() {
             { id: 'members', label: 'People', to: tabHref('members'), count: group.member_count },
             { id: 'entries', label: 'Configuration', to: tabHref('entries'), count: group.entry_count },
             { id: 'extensions', label: 'Extensions', to: tabHref('extensions') },
+            ...(isAdmin ? [{ id: 'secrets' as const, label: 'Secrets', to: tabHref('secrets') }] : []),
           ]}
         />
       }
@@ -172,6 +176,7 @@ export function GroupDetailPage() {
       {activeTab === 'members' && <MembersTab group={group} isAdmin={isAdmin} />}
       {activeTab === 'entries' && <EntriesTab group={group} isAdmin={isAdmin} />}
       {activeTab === 'extensions' && <ExtensionsTab groupId={group.id} isAdmin={isAdmin} />}
+      {activeTab === 'secrets' && <SecretsSection path={`/portal/groups/${group.id}/secrets`} whose="this group's" />}
 
       {copying && (
         <CopyGroupDialog
