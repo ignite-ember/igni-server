@@ -374,6 +374,17 @@ class Settings(BaseSettings):
     decisions_timeout_seconds: float = Field(
         default=300.0, gt=0, description='How long a relayed decision may take; a first one loads the model'
     )
+    # A small approvals pool and a separate extensions pool: the Bypass
+    # guard's checks (`predict`, and `health`) go to the first, extensions'
+    # `decide` to the second. Each may list several replicas, comma
+    # separated; empty: `decisions_url`.
+    decisions_guard_url: str = Field(default='', description="Where the Bypass guard's checks go; empty: DECISIONS_URL")
+    decisions_extensions_url: str = Field(
+        default='', description="Where extensions' decisions go; empty: DECISIONS_URL"
+    )
+    decisions_audit: bool = Field(
+        default=True, description='Record an audit row per relayed decision, without its texts'
+    )
 
     # ── Secrets at rest ──────────────────────────────────────────────
     # Fernet key encrypting the secrets this deployment stores in its own

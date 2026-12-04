@@ -290,3 +290,20 @@ class NodeRegisteredAudit(BaseModel):
 class NodeRemovedAudit(BaseModel):
     principal: Literal['node-token'] = 'node-token'
     node_id: str
+
+
+class DecisionRelayedAudit(BaseModel):
+    """One decision relayed to Laya: who asked and how it went; never the texts or the scores."""
+
+    route: Literal['predict', 'decide']
+    #: `person`, `app` or `space`.
+    producer: str
+    #: The checkpoints asked, or that Laya routed to; empty when it did not answer.
+    checkpoints: list[str]
+    questions: int
+    contexts: int
+    latency_ms: float
+    #: The status the decisions service answered, or the relay's own 503.
+    status: int
+    #: Replicas asked before that answer.
+    attempts: int
