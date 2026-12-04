@@ -146,11 +146,11 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 ### Inference routing
 
-**Purpose (30(1)(b)).** Route a completion to a GPU node the operator registered, and record who registered it. The node addresses and credentials stay server-side; a client never learns them.
+**Purpose (30(1)(b)).** Route a completion to one of the organisation's model connections, kept in the organisation's own database, and record who added it. The addresses and credentials stay server-side; a client never learns them.
 
 **Legal basis (30(1)(b)).** `__CONTROLLER_TO_COMPLETE__`
 
-**Categories of data subject (30(1)(c)).** The operator or administrator who added a node.
+**Categories of data subject (30(1)(c)).** The administrator who added a connection.
 
 **Retention (30(1)(f)).** Until the node is removed from the deployment.
 
@@ -158,7 +158,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 | Table | Held | Returned on a subject-access request | Withheld | Not personal |
 |---|---|---|---|---|
-| `inference_nodes` | 2 | `created_at`, `created_by_user_id` | — | 22 |
+| `inference_nodes` | 2 | `created_at`, `created_by_user_id` | — | 20 |
 
 ### The cloud's producers and their VMs
 
@@ -246,7 +246,6 @@ The shared database holds these as well. None has a column that could name a per
 |---|---|
 | `cloud_node_usage` | Each cloud node's VMs and memory in use against its capacity, a minute or fifteen minutes at a time: machines, not people. Kept as long as the usage history of the VMs. |
 | `cloud_usage_buckets` | How many of the gateway's live snapshots the usage history sampled in each minute or fifteen minutes. Counts of snapshots, naming nobody. |
-| `inference_node_orgs` | The organisations a super admin let use a shared model connection, while it is available to chosen organisations only: a connection and an organisation per row. Infrastructure and organisations, not people. Removed with either. |
 | `service_extensions` | The extension each registered service ships to people's machines: the bundle archive itself (up to 400 MiB of wheels), its manifest, a summary of its plugin, its digest and the service's signature over it. Software, uploaded by a service and distributed to every signed-in machine once a super admin approves the service. Removed with the registration it belongs to. |
 | `extension_assets` | The files a registered service's extension runs that are not Python — a database distribution, a Java runtime, a model — one row per digest: the bytes (up to 1 GiB each), their size and the service's signature over them. Software, uploaded by a service beside its extension and distributed with it. Removed when no version the service holds declares it, or with the registration it belongs to. |
 | `org_domains` | The email domains each organisation claims — `acme.com`, not anybody's address — which decide the organisation a new account joins. |

@@ -1335,15 +1335,6 @@
         "title": "AvailableModels",
         "type": "object"
       },
-      "AvailableTo": {
-        "description": "Every organisation, or only the ones a super admin chose.",
-        "enum": [
-          "all",
-          "chosen"
-        ],
-        "title": "AvailableTo",
-        "type": "string"
-      },
       "AwakeTimeReportAck": {
         "description": "Whether the interval was recorded now (false: it already was).",
         "properties": {
@@ -5662,6 +5653,31 @@
         "title": "InferenceNodeRow",
         "type": "object"
       },
+      "InferenceOverviewView": {
+        "description": "Every organisation's connections and the operator's backends, read-only: nothing here is shared or set.",
+        "properties": {
+          "deployment": {
+            "items": {
+              "$ref": "#/components/schemas/NodeStatusView"
+            },
+            "title": "Deployment",
+            "type": "array"
+          },
+          "organisations": {
+            "items": {
+              "$ref": "#/components/schemas/OrganisationConnectionsView"
+            },
+            "title": "Organisations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "organisations",
+          "deployment"
+        ],
+        "title": "InferenceOverviewView",
+        "type": "object"
+      },
       "InferenceStatusView": {
         "description": "Every node, its totals, and whether registration is available at all.\n\nThe totals are what answers \"do we need another GPU?\", which is the\nquestion this page exists for. Per-node rows answer the follow-up:\nwhich one.\n\n``registration_enabled`` lets the portal explain an empty registered\nlist correctly: \"nothing has registered\" and \"this deployment does\nnot accept registrations\" look identical otherwise, and they call for\ncompletely different fixes.",
         "properties": {
@@ -8227,17 +8243,6 @@
       "NodeStatusView": {
         "description": "One node, as the portal shows it.\n\n``utilization`` is computed here rather than in the browser so every\nconsumer agrees on what it means, and because it is the number an\noperator actually reads — \"in flight over capacity\" is the same\ninformation but has to be divided in your head.",
         "properties": {
-          "available_org_ids": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Available Org Ids",
-            "type": "array"
-          },
-          "available_to": {
-            "$ref": "#/components/schemas/AvailableTo",
-            "default": "all"
-          },
           "base_url": {
             "title": "Base Url",
             "type": "string"
@@ -9767,6 +9772,33 @@
         "title": "OrganisationChoice",
         "type": "object"
       },
+      "OrganisationConnectionsView": {
+        "description": "One organisation's own connections, as the super admin's overview lists them.",
+        "properties": {
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/NodeStatusView"
+            },
+            "title": "Connections",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "name",
+          "connections"
+        ],
+        "title": "OrganisationConnectionsView",
+        "type": "object"
+      },
       "OrganisationExtension": {
         "description": "One service approved for the server, with this organisation's decision.",
         "properties": {
@@ -10331,17 +10363,6 @@
             "title": "Auth Settings",
             "type": "object"
           },
-          "available_to": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AvailableTo"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "A shared connection's reach, set by a super admin: all (the default) or chosen (org_ids only)"
-          },
           "base_url": {
             "default": "",
             "description": "Where the API is served, e.g. http://gpu-3:8000/v1, or an Azure resource's .../openai/v1. Built from project and region for vertex_openai.",
@@ -10463,23 +10484,8 @@
                 "type": "null"
               }
             ],
-            "description": "With scope organization: the owning organisation. A super admin may name any; absent is the caller's",
+            "description": "The organisation the connection belongs to: every connection belongs to one, and only its traffic routes there. A super admin may name any; absent is the organisation the caller is acting in",
             "title": "Org Id"
-          },
-          "org_ids": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "With available_to chosen: the organisations",
-            "title": "Org Ids"
           },
           "project": {
             "anyOf": [
@@ -10504,17 +10510,6 @@
             ],
             "description": "Vertex AI or Bedrock: where the model runs, e.g. europe-west4, eu-central-1",
             "title": "Region"
-          },
-          "scope": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ConnectionScope"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "shared (every organisation's; a super admin's only) or organization (one organisation's own). Absent: shared for a super admin, the admin's own organisation otherwise"
           }
         },
         "required": [
@@ -10561,16 +10556,6 @@
               }
             ],
             "title": "Auth Settings"
-          },
-          "available_to": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AvailableTo"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "base_url": {
             "anyOf": [
@@ -10699,20 +10684,6 @@
             ],
             "title": "Multimodal"
           },
-          "org_ids": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Org Ids"
-          },
           "project": {
             "anyOf": [
               {
@@ -10751,17 +10722,6 @@
             },
             "title": "Auth Settings",
             "type": "object"
-          },
-          "available_org_ids": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Available Org Ids",
-            "type": "array"
-          },
-          "available_to": {
-            "$ref": "#/components/schemas/AvailableTo",
-            "default": "all"
           },
           "base_url": {
             "title": "Base Url",
@@ -10845,15 +10805,8 @@
             "type": "string"
           },
           "owner_org_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner Org Id"
+            "title": "Owner Org Id",
+            "type": "string"
           },
           "project": {
             "anyOf": [
@@ -24365,8 +24318,28 @@
     },
     "/v1/portal/inference": {
       "get": {
-        "description": "Live statistics and health of the connections the caller sees: an organisation admin the shared ones and its organisation's own, a super admin every one.",
+        "description": "Live statistics and health of the organisation's own connections (the one the caller acts in), then the backends the server's operator defined outside the portal.",
         "operationId": "get_inference_status_v1_portal_inference_get",
+        "parameters": [
+          {
+            "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+              "title": "Org Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -24377,6 +24350,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -24450,7 +24433,7 @@
     },
     "/v1/portal/inference/nodes": {
       "post": {
-        "description": "Add a model connection: a GPU node or a cloud model service. It is routed to immediately and never expires. A super admin's is shared unless scope is organization; an organisation admin's is its organisation's own, and may not sign as the server or point at it. node_id is the name chosen: the connection gets an id of its own, that name plus a random suffix, returned as node_id. 409 only for a name already used in the same scope: the organisation's own connections, or the shared ones.",
+        "description": "Add a model connection to an organisation: a GPU node or a cloud model service. Every connection belongs to one organisation (org_id, or the one acting in) and only its traffic routes there; nothing is shared. It is routed to immediately and never expires. An organisation admin's may not sign as the server or point at it. node_id is the name chosen: the connection gets an id of its own, that name plus a random suffix, returned as node_id. 409 for a name the organisation's connections already use.",
         "operationId": "add_node_v1_portal_inference_nodes_post",
         "requestBody": {
           "content": {
@@ -24544,7 +24527,7 @@
     },
     "/v1/portal/inference/nodes/{node_id}": {
       "delete": {
-        "description": "Remove a connection added here. Idempotent for a super admin. An organisation admin removes only its own: a shared one it sees is 403, and another organisation's, a shared one it is not chosen for, or one that is gone, 404.",
+        "description": "Remove a connection added here. Idempotent for a super admin. An organisation admin removes only its own organisation's: another organisation's, or one that is gone, is 404.",
         "operationId": "remove_node_v1_portal_inference_nodes__node_id__delete",
         "parameters": [
           {
@@ -24554,6 +24537,24 @@
             "schema": {
               "title": "Node Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+              "title": "Org Id"
             }
           }
         ],
@@ -24583,7 +24584,7 @@
         ]
       },
       "get": {
-        "description": "One connection added here, for the edit form. 404 for a node this deployment did not add, for another organisation's connection, and for a shared one the caller's organisation is not chosen for.",
+        "description": "One connection added here, for the edit form. 404 for a node this deployment did not add, and for another organisation's connection.",
         "operationId": "get_node_v1_portal_inference_nodes__node_id__get",
         "parameters": [
           {
@@ -24593,6 +24594,24 @@
             "schema": {
               "title": "Node Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+              "title": "Org Id"
             }
           }
         ],
@@ -24629,7 +24648,7 @@
         ]
       },
       "patch": {
-        "description": "Change a connection added here. Omitting api_key leaves the stored one alone. An organisation admin changes only its own; a shared one it sees is 403, and another organisation's, or a shared one it is not chosen for, 404.",
+        "description": "Change a connection added here. Omitting api_key leaves the stored one alone. An organisation admin changes its own organisation's; another organisation's is 404.",
         "operationId": "edit_node_v1_portal_inference_nodes__node_id__patch",
         "parameters": [
           {
@@ -24639,6 +24658,24 @@
             "schema": {
               "title": "Node Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+              "title": "Org Id"
             }
           }
         ],
@@ -24698,6 +24735,24 @@
               "title": "Node Id",
               "type": "string"
             }
+          },
+          {
+            "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+              "title": "Org Id"
+            }
           }
         ],
         "responses": {
@@ -24746,6 +24801,24 @@
               "title": "Node Id",
               "type": "string"
             }
+          },
+          {
+            "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+              "title": "Org Id"
+            }
           }
         ],
         "responses": {
@@ -24784,6 +24857,24 @@
             "schema": {
               "title": "Node Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+              "title": "Org Id"
             }
           }
         ],
@@ -24825,6 +24916,33 @@
           }
         ],
         "summary": "Drain Node",
+        "tags": [
+          "Portal - Inference"
+        ]
+      }
+    },
+    "/v1/portal/inference/overview": {
+      "get": {
+        "description": "A super admin's read-only view: each organisation's own connections, and the backends the server's operator defined outside the portal. Connections are changed in their organisation.",
+        "operationId": "get_inference_overview_v1_portal_inference_overview_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InferenceOverviewView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Inference Overview",
         "tags": [
           "Portal - Inference"
         ]

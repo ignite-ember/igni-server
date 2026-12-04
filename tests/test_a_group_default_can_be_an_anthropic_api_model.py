@@ -7,36 +7,18 @@ nobody serves on any wire is still refused with the same 409.
 
 from __future__ import annotations
 
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 
 from app.services.ai.backend import InferenceBackend
 from app.services.ai.backend_pool import InferenceBackendPool
-from app.services.ai.backend_provider import InferenceBackendProvider
 from app.services.ai.providers.kinds import BackendKind
-from tests.backend_pool_fakes import FakeRegistry
+from tests.backend_pool_fakes import provider_over
 from tests.conftest import add_member, auth_header, create_org, create_user, make_token
 
 ANTHROPIC_MODEL = 'claude-sonnet-4-5'
 OPENAI_MODEL = 'igni-1.0-27b'
-
-
-class _Rows:
-    """The portal's connection table: one OpenAI node and one Anthropic-API connection."""
-
-    def __init__(self, backends: list[InferenceBackend]) -> None:
-        self._backends = backends
-
-    async def list_all(self):
-        return [SimpleNamespace(node_id=backend.id, enabled=True, backend=backend) for backend in self._backends]
-
-    async def all_chosen(self):
-        return []
-
-    def to_backend(self, row, chosen_org_ids=()) -> InferenceBackend:
-        return row.backend
 
 
 class _NoDrains:
@@ -57,7 +39,7 @@ def _pool(org_id: str) -> InferenceBackendPool:
             api_key='k',
         ),
     ]
-    provider = InferenceBackendProvider(path='', inline='', registry=FakeRegistry(), pinned=_Rows(backends))
+    provider = provider_over(backends)
     return InferenceBackendPool(provider=provider, drains=_NoDrains())  # type: ignore[arg-type]
 
 

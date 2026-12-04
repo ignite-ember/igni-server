@@ -14,6 +14,7 @@ from app.api.base_v1.schema.portal.user import (
 )
 from app.db.sql.account_deletion import AccountDeletionDB
 from app.db.sql.group_person_erasure import GroupPersonErasureDB
+from app.db.sql.inference_nodes import InferenceNodeDB
 from app.db.sql.organisation_extension_approvals import OrganisationExtensionApprovalDB
 from app.db.sql.organizations import OrganizationDB
 from app.db.sql.schemas.account_errors import LastSuperAdmin
@@ -52,6 +53,7 @@ class UserService:
         deletion_wake: DeletionWake | None = None,
         secrets: NamedSecrets | None = None,
         extension_approvals: OrganisationExtensionApprovalDB | None = None,
+        connections: InferenceNodeDB | None = None,
     ) -> None:
         self._user_db = users or UserDB()
         self._org_db = orgs or OrganizationDB()
@@ -62,6 +64,7 @@ class UserService:
         self._deletion_wake = deletion_wake or ProcessDeletionWake()
         self._secrets = secrets or NamedSecrets()
         self._extension_approvals = extension_approvals or OrganisationExtensionApprovalDB()
+        self._connections = connections or InferenceNodeDB()
 
     async def get_me(self, current_user: PortalAccount) -> UserMeResponse:
         """Return the current user's profile with org context."""
@@ -210,5 +213,6 @@ class UserService:
                 await self._group_erasure.forget_person(org_id, user_id=user_id)
                 await self._secrets.forget_person(org_id, user_id)
                 await self._extension_approvals.forget_decider(org_id, user_id=user_id)
+                await self._connections.forget_creator(org_id, user_id)
             except (SQLAlchemyError, OSError, OrganisationDetached, CommandError):
                 logger.exception('Could not clear a deleted account from organisation %s', org_id)

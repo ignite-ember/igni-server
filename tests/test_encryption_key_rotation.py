@@ -42,6 +42,7 @@ from sqlalchemy.pool import NullPool
 
 from app.config import settings
 from app.db.sql.models import Base, load_all_models, TenantBase
+from app.db.sql.models.inference_node import InferenceNode
 from app.db.sql.models.vm_credential import VmCredential
 from app.db.sql.tenant_registry import TenantRegistryDB
 from app.security.startup_checks import SettingsChecks
@@ -219,13 +220,18 @@ def _store_signing_key(kid: str, plaintext: str = 'private-pem') -> None:
     )
 
 
-def _store_node_key(node_id: str, plaintext: str = 'node-proxy-key') -> None:
-    """A portal-added GPU node whose API key is encrypted under the key configured now."""
-    _query(
-        _shared_url(),
-        'INSERT INTO inference_nodes (id, node_id, base_url, models, api_key, auth) '
-        "VALUES (:id, :node_id, 'http://gpu.internal:8000', '[\"m\"]'::jsonb, :value, 'api_key') RETURNING id",
-        {'id': str(uuid.uuid4()), 'node_id': node_id, 'value': encrypt_secret(plaintext)},
+async def _store_node_key(org_id: str, node_id: str, plaintext: str = 'node-proxy-key') -> None:
+    """An organisation's GPU node whose API key is encrypted under the key configured now, in its own database."""
+    await put_in_org(
+        org_id,
+        InferenceNode(
+            id=str(uuid.uuid4()),
+            node_id=node_id,
+            base_url='http://gpu.internal:8000',
+            models=['m'],
+            api_key=encrypt_secret(plaintext),
+            auth='api_key',
+        ),
     )
 
 
@@ -248,10 +254,11 @@ async def _store_pickup(org_id: str, producer_id: str, plaintext: str = 'igvm1.c
 def _stored_ciphertexts() -> list[str]:
     """Every value in every listed column, shared plane and organisations."""
     values = [str(r.v) for r in _query(_shared_url(), 'SELECT encrypted_private_key AS v FROM signing_keys')]
-    values += [
-        str(r.v) for r in _query(_shared_url(), 'SELECT api_key AS v FROM inference_nodes WHERE api_key IS NOT NULL')
-    ]
     for database in _tenant_databases():
+        values += [
+            str(r.v)
+            for r in _query(_tenant_url(database), 'SELECT api_key AS v FROM inference_nodes WHERE api_key IS NOT NULL')
+        ]
         values += [
             str(r.v)
             for r in _query(
@@ -274,13 +281,13 @@ def _readable_under(primary: str, ciphertexts: list[str]) -> int:
 
 @pytest.fixture
 async def stored_under_a(keys):
-    """One signing key and one GPU node's key in the shared plane and three
+    """One signing key in the shared plane, one GPU node's key and three
     pickups in two organisations, all written under KEY_A; then KEY_B made
     current with KEY_A previous — the state step 2 of the runbook leaves."""
     keys(KEY_A)
     _store_signing_key('kid-1')
-    _store_node_key('gpu-1')
     first, second = str(uuid.uuid4()), str(uuid.uuid4())
+    await _store_node_key(first, 'gpu-1')
     await _store_pickup(first, 'app-1')
     await _store_pickup(first, 'app-2')
     await _store_pickup(second, 'app-3')

@@ -13,14 +13,13 @@ from sqlalchemy import select
 
 from app.api.base_v1.schema.chat import CompletionUsage
 from app.db.sql.chat_usage import ChatUsageDB
-from app.db.sql.inference_nodes import InferenceNodeDB
 from app.db.sql.models.chat_usage import ChatUsage
 from app.services.ai.chat.schemas import ChatCaller
 from app.services.ai.providers.credentials import CloudCredentials
 from app.services.ai.providers.kinds import BackendKind
 from tests.chat_proxy import context, lease, SpyPool
 from tests.cloud_fakes import SERVICE_ACCOUNT
-from tests.portal_backends import ANTHROPIC, AZURE as AZURE_BODY, BEDROCK, routed, VERTEX, VERTEX_CLAUDE
+from tests.portal_backends import ANTHROPIC, AZURE as AZURE_BODY, BEDROCK, routed, stored_node, VERTEX, VERTEX_CLAUDE
 
 pytestmark = pytest.mark.usefixtures('no_probing', 'only_pinned_nodes')
 
@@ -88,7 +87,7 @@ class TestAdding:
         assert resp.json()['detail'] == (
             "Node 'vertex-eu' was not added: Backend 'vertex-eu' (vertex_openai) with ambient auth: takes no api_key"
         )
-        assert await InferenceNodeDB().get_by_node_id('vertex-eu') is None
+        assert await stored_node('vertex-eu') is None
 
     async def test_a_gpu_node_is_added_exactly_as_before(self, client, fleet_admin):
         headers, _org = fleet_admin
@@ -111,7 +110,7 @@ class TestTheStoredCredential:
             )
         ).json()['node_id']
 
-        stored = await InferenceNodeDB().get_by_node_id(node_id)
+        stored = await stored_node(node_id)
         assert stored is not None and str(stored.credential).startswith('gAAAAA')
         assert 'PRIVATE-KEY-MATERIAL' not in str(stored.credential)
         assert (await routed())['vertex-eu'].credential == SERVICE_ACCOUNT
@@ -121,7 +120,7 @@ class TestTheStoredCredential:
         created = await client.post(
             '/portal/inference/nodes', json={**VERTEX, 'credential': SERVICE_ACCOUNT}, headers=headers
         )
-        read = await client.get(f"/portal/inference/nodes/{created.json()['node_id']}", headers=headers)
+        read = await client.get(f'/portal/inference/nodes/{created.json()["node_id"]}', headers=headers)
         fleet = await client.get('/portal/inference', headers=headers)
 
         for resp in (created, read, fleet):

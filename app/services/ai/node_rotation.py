@@ -50,11 +50,11 @@ class NodeRotation:
         invalidate: the drain is read on every acquire rather than baked
         into the cached backend list.
         """
-        served = await self._served(node_id)
+        served = await self._served(node_id, by.org_id)
         if served is None:
             raise NodeNotServing(node_id)
         if isinstance(served, InferenceBackend):
-            self._refuse_unless_managed(node_id, served.owner_org_id, served.available_org_ids, by=by)
+            self._refuse_unless_managed(node_id, served.owner_org_id, by=by)
         elif not by.is_super_admin:
             # The backend list could not be read: only a super admin drains blind.
             raise NodeNotServing(node_id)
@@ -76,26 +76,23 @@ class NodeRotation:
         logger.info('Admin %s resumed inference node %s', by.user_id, node_id)
 
     async def _refuse_resume(self, node_id: str, *, by: PortalUser) -> None:
-        served = await self._served(node_id)
+        served = await self._served(node_id, by.org_id)
         if isinstance(served, InferenceBackend):
-            self._refuse_unless_managed(node_id, served.owner_org_id, served.available_org_ids, by=by)
+            self._refuse_unless_managed(node_id, served.owner_org_id, by=by)
             return
-        stored = await self._nodes.get_by_node_id(node_id)
+        stored = await self._nodes.get_by_node_id(by.org_id, node_id) if by.org_id else None
         if stored is None:
             raise NodeNotServing(node_id)
-        self._refuse_unless_managed(node_id, stored.owner_org_id, await self._nodes.reach_of(stored), by=by)
 
     @staticmethod
-    def _refuse_unless_managed(
-        node_id: str, owner_org_id: str | None, available_org_ids: frozenset[str] | None, *, by: PortalUser
-    ) -> None:
+    def _refuse_unless_managed(node_id: str, owner_org_id: str | None, *, by: PortalUser) -> None:
         viewer = ConnectionViewer.of(by)
-        if not viewer.sees_reach(owner_org_id, available_org_ids):
+        if not viewer.sees_owner(owner_org_id):
             raise NodeNotServing(node_id)
         if not viewer.manages_owner(owner_org_id):
             raise SharedConnectionReadOnly(node_id)
 
-    async def _served(self, node_id: str) -> InferenceBackend | bool | None:
+    async def _served(self, node_id: str, org_id: str | None) -> InferenceBackend | bool | None:
         """The backend serving under this id; None when none does; True when the list could not be read.
 
         The provider already degrades a failed registry or database read to
@@ -104,7 +101,7 @@ class NodeRotation:
         stop a node during whatever is going on is the worse error of the two.
         """
         try:
-            backends = await self._manager.provider.load()
+            backends = await self._manager.provider.for_org(org_id)
         except BackendConfigError:
             return None
         except OSError as exc:

@@ -133,12 +133,12 @@ schema_query="SELECT
 rows_query="SELECT
   (SELECT count(*) FROM users) || '/' || (SELECT count(*) FROM organizations) || '/' ||
   (SELECT count(*) FROM org_memberships) || '/' || (SELECT count(*) FROM org_domains) || '/' ||
-  (SELECT count(*) FROM inference_nodes) || '/' || (SELECT count(*) FROM tenants) || '/' ||
+  (SELECT count(*) FROM tenants) || '/' ||
   (SELECT count(*) FROM audit_events)"
 org_rows_query="SELECT
   (SELECT count(*) FROM org_groups) || '/' || (SELECT count(*) FROM org_group_members) || '/' ||
   (SELECT count(*) FROM notifications) || '/' || (SELECT count(*) FROM chat_usage) || '/' ||
-  (SELECT count(*) FROM audit_events)"
+  (SELECT count(*) FROM inference_nodes) || '/' || (SELECT count(*) FROM audit_events)"
 # The credential and the JSON beside it, which carries a non-ASCII model
 # name: a restore that mangled the encoding changes this and not the
 # row count.
@@ -193,7 +193,7 @@ ok "organisations provisioned by the application: ${ACTIVE_DB} (active), ${DETAC
 # Everything the restore will be compared against, read once.
 before_schema=$(psql_source -c "$schema_query")
 before_rows=$(psql_source -c "$rows_query")
-before_secret=$(psql_source -c "$secret_query")
+before_secret=$(psql_on "$ACTIVE_DB" -c "$secret_query")
 before_alembic=$(psql_source -c "SELECT version_num FROM alembic_version")
 before_org_schema=$(psql_on "$ACTIVE_DB" -c "$schema_query")
 before_org_rows=$(psql_on "$ACTIVE_DB" -c "$org_rows_query")
@@ -257,22 +257,22 @@ compare() {
 }
 compare "shared: tables/indexes/constraints/triggers/enums/labels" "$before_schema" \
   "$(psql_restored -c "$schema_query")"
-compare "shared: rows (users/orgs/members/domains/nodes/tenants/audit)" "$before_rows" \
+compare "shared: rows (users/orgs/members/domains/tenants/audit)" "$before_rows" \
   "$(psql_restored -c "$rows_query")"
-compare "shared: the stored credential and its JSON, byte for byte (md5)" "$before_secret" \
-  "$(psql_restored -c "$secret_query")"
+compare "organisation: the stored connection credential and its JSON, byte for byte (md5)" "$before_secret" \
+  "$(psql_on restored_org -c "$secret_query")"
 compare "shared: alembic_version" "$before_alembic" \
   "$(psql_restored -c "SELECT version_num FROM alembic_version")"
 
 compare "organisation: tables/indexes/constraints/triggers/enums/labels" "$before_org_schema" \
   "$(psql_on restored_org -c "$schema_query")"
-compare "organisation: rows (groups/members/notifications/usage/audit)" "$before_org_rows" \
+compare "organisation: rows (groups/members/notifications/usage/inference nodes/audit)" "$before_org_rows" \
   "$(psql_on restored_org -c "$org_rows_query")"
 compare "organisation: notification text, byte for byte (md5)" "$before_org_text" \
   "$(psql_on restored_org -c "$org_text_query")"
 compare "organisation: alembic_version (tenant tree)" "$before_org_alembic" \
   "$(psql_on restored_org -c "SELECT version_num FROM alembic_version")"
-compare "detached organisation: rows (groups/members/notifications/usage/audit)" "$before_detached_rows" \
+compare "detached organisation: rows (groups/members/notifications/usage/inference nodes/audit)" "$before_detached_rows" \
   "$(psql_on restored_detached -c "$org_rows_query")"
 
 # Isolation, in the backups as in the database: one organisation's

@@ -36,11 +36,12 @@ def _rows(database: str, sql: str) -> list:
 _SHARED_COUNTS = (
     'SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM organizations), '
     '(SELECT count(*) FROM org_memberships), (SELECT count(*) FROM org_domains), '
-    '(SELECT count(*) FROM inference_nodes), (SELECT count(*) FROM tenants), (SELECT count(*) FROM audit_events)'
+    '(SELECT count(*) FROM tenants), (SELECT count(*) FROM audit_events)'
 )
 _ORGANISATION_COUNTS = (
     'SELECT (SELECT count(*) FROM org_groups), (SELECT count(*) FROM org_group_members), '
-    '(SELECT count(*) FROM notifications), (SELECT count(*) FROM chat_usage), (SELECT count(*) FROM audit_events)'
+    '(SELECT count(*) FROM notifications), (SELECT count(*) FROM chat_usage), (SELECT count(*) FROM inference_nodes), '
+    '(SELECT count(*) FROM audit_events)'
 )
 
 
@@ -55,8 +56,8 @@ async def test_it_provisions_both_organisations_and_detaches_the_second(capsys):
         (DETACHED_ORG, 2, names.name(2), DETACHED),
     ]
     assert capsys.readouterr().out.splitlines() == [
-        'seeded: shared plane (1 user, 1 org, 1 membership, 1 domain, 1 inference node, 2 audit events); '
-        'ember_test_t1 (active: 1 group, 1 member, 1 notification, 1 usage, 3 audit events); '
+        'seeded: shared plane (1 user, 1 org, 1 membership, 1 domain, 2 audit events); '
+        'ember_test_t1 (active: 1 group, 1 member, 1 notification, 1 usage, 1 inference node, 3 audit events); '
         'ember_test_t2 (detached: 1 group, 1 audit event)'
     ]
 
@@ -64,14 +65,14 @@ async def test_it_provisions_both_organisations_and_detaches_the_second(capsys):
 async def test_each_database_holds_its_own_counts_and_the_detached_one_keeps_its_data():
     await DrillSeed().run()
 
-    assert tuple(_rows('ember_test', _SHARED_COUNTS)[0]) == (1, 1, 1, 1, 1, 2, 2)
-    assert tuple(_rows('ember_test_t1', _ORGANISATION_COUNTS)[0]) == (1, 1, 1, 1, 3)
-    assert tuple(_rows('ember_test_t2', _ORGANISATION_COUNTS)[0]) == (1, 0, 0, 0, 1)
+    assert tuple(_rows('ember_test', _SHARED_COUNTS)[0]) == (1, 1, 1, 1, 2, 2)
+    assert tuple(_rows('ember_test_t1', _ORGANISATION_COUNTS)[0]) == (1, 1, 1, 1, 1, 3)
+    assert tuple(_rows('ember_test_t2', _ORGANISATION_COUNTS)[0]) == (1, 0, 0, 0, 0, 1)
 
 
 async def test_the_node_key_and_its_non_ascii_models_are_stored_byte_for_byte_as_the_drill_compares_them():
     await DrillSeed().run()
 
-    [(api_key, models)] = _rows('ember_test', 'SELECT api_key, models FROM inference_nodes')
+    [(api_key, models)] = _rows('ember_test_t1', 'SELECT api_key, models FROM inference_nodes')
     assert api_key == NODE_API_KEY
     assert models == ['drill-base', 'drill-adapter-zürich']

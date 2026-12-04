@@ -12,7 +12,6 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, model_validator
 
-from app.db.sql.schemas.available_to import AvailableTo
 from app.services.ai.backend import InferenceBackend
 from app.services.ai.connection_scope import ConnectionScope
 from app.services.ai.fleet_schemas import FleetSnapshot
@@ -185,14 +184,11 @@ class NodeStatusView(BaseModel):
     # switched back — so the browser needs to know which state it is in.
     drain: NodeDrainView | None = None
 
-    #: Shared (every organisation's) or one organisation's own.
+    #: One organisation's own (every portal connection), or `shared`: a backend the server's operator defined
+    #: outside the portal (the static list, a registered node), which every organisation uses.
     scope: ConnectionScope = ConnectionScope.SHARED
-    #: The owning organisation; None for a shared connection.
+    #: The owning organisation; None for a backend the operator defined.
     owner_org_id: str | None = None
-    #: A shared connection's reach: every organisation, or chosen ones.
-    available_to: AvailableTo = AvailableTo.ALL
-    #: The chosen organisations, told to a super admin only; empty otherwise.
-    available_org_ids: list[str] = Field(default_factory=list)
 
     @classmethod
     def of(cls, status: BackendStatus) -> 'NodeStatusView':
@@ -290,3 +286,19 @@ class AvailableModels(BaseModel):
     models: list[str] = []
     #: The ones served on `/v1/chat/completions`; `models` also holds what only `/v1/messages` serves.
     chat_completions: list[str] = []
+
+
+class OrganisationConnectionsView(BaseModel):
+    """One organisation's own connections, as the super admin's overview lists them."""
+
+    org_id: str
+    name: str
+    connections: list[NodeStatusView]
+
+
+class InferenceOverviewView(BaseModel):
+    """Every organisation's connections and the operator's backends, read-only: nothing here is shared or set."""
+
+    organisations: list[OrganisationConnectionsView]
+    #: Backends the server's operator defined outside the portal (the static list, registered nodes).
+    deployment: list[NodeStatusView]

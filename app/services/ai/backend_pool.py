@@ -39,7 +39,6 @@ import redis.asyncio as aioredis
 
 from app.config import settings
 from app.db.redis.keys import key as redis_key
-from app.db.sql.schemas.available_to import AvailableTo
 from app.monitoring import CHAT_LEASES
 from app.services.ai.backend import BackendLease, InferenceBackend
 from app.services.ai.backend_provider import BackendConfigError, InferenceBackendProvider
@@ -186,10 +185,9 @@ class InferenceBackendPool:
         at it, the next connection is tried, and with none the caller waits.
         """
         redis_client = await self._get_redis()
-        backends = await self._provider.load()
-        await self._flush_sticky_if_config_changed(redis_client, backends)
+        await self._flush_sticky_if_config_changed(redis_client, await self._provider.load())
 
-        visible = self._visible(backends, org_id)
+        visible = self._visible(await self._provider.for_org(org_id), org_id)
 
         # An operator's decision, applied at selection rather than by
         # hiding the node: a drained node still appears in the portal, or
@@ -252,8 +250,9 @@ class InferenceBackendPool:
     async def release(self, lease: BackendLease) -> None:
         """Give a backend's slot back. Safe to call twice."""
         redis_client = await self._get_redis()
-        await redis_client.zrem(f'{self._inflight_prefix}{lease.backend_id}', lease.lease_id)
-        await redis_client.zrem(self._model_inflight_key(lease.backend_id, lease.model), lease.lease_id)
+        gauge = lease.gauge_id or lease.backend_id
+        await redis_client.zrem(f'{self._inflight_prefix}{gauge}', lease.lease_id)
+        await redis_client.zrem(self._model_inflight_key(gauge, lease.model), lease.lease_id)
 
     async def served_models(self, *, org_id: str | None = None) -> list[ServedModel]:
         """Each model a backend *org_id* may use serves, once, in the order first named.
@@ -262,7 +261,7 @@ class InferenceBackendPool:
         connection's), else its family's default. It takes images when it does on every connection serving
         it. A model switched off on a connection is not served there.
         """
-        backends = self._visible(await self._provider.load(), org_id)
+        backends = self._visible(await self._provider.for_org(org_id), org_id)
         drained = await self._drains.drained_ids()
         served: dict[str, ServedModel] = {}
         for backend in backends:
@@ -284,7 +283,7 @@ class InferenceBackendPool:
 
     async def models_on(self, wire: Wire, *, org_id: str | None = None) -> set[str]:
         """Every model a backend *org_id* may use serves on `wire` — a model may be served on both."""
-        backends = self._visible(await self._provider.load(), org_id)
+        backends = self._visible(await self._provider.for_org(org_id), org_id)
         drained = await self._drains.drained_ids()
         return {
             name
@@ -299,7 +298,7 @@ class InferenceBackendPool:
         The CLI asks so it can advertise which model identifiers this
         deployment accepts.
         """
-        backends = self._visible(await self._provider.load(), org_id)
+        backends = self._visible(await self._provider.for_org(org_id), org_id)
         # Drained nodes are not advertised: offering a model that only a
         # drained node serves produces a request that cannot be routed.
         drained = await self._drains.drained_ids()
@@ -314,6 +313,7 @@ class InferenceBackendPool:
 
     async def backend_statuses(
         self,
+        backends: list[InferenceBackend],
         *,
         registered: dict[str, RegisteredNode],
         sources: dict[str, str],
@@ -328,7 +328,7 @@ class InferenceBackendPool:
         registry, look up sources and probe.
         """
         redis_client = await self._get_redis()
-        backends = [backend for backend in await self._provider.load() if viewer.sees(backend)]
+        backends = [backend for backend in backends if viewer.sees(backend)]
         drains = await self._drains.all()
         now = time.time()
 
@@ -365,8 +365,6 @@ class InferenceBackendPool:
                     registered_at=node.registered_at if node is not None else None,
                     drain=drains.get(backend.id),
                     owner_org_id=backend.owner_org_id,
-                    available_to=AvailableTo.ALL if backend.available_org_ids is None else AvailableTo.CHOSEN,
-                    available_org_ids=sorted(backend.available_org_ids or ()) if viewer.every_org else [],
                 )
             )
         return statuses
@@ -396,8 +394,10 @@ class InferenceBackendPool:
         visible = [backend for backend in backends if backend.visible_to(org_id)]
         if not visible:
             raise BackendConfigError(
-                'No inference backends are available to this organisation. A super admin can add a shared '
-                'one, or an organisation admin one of its own, from the portal.'
+                'No inference backends are available to this organisation. Its admins, or a super admin, add its '
+                'connections on its Models & limits page in the portal; the operator can also set '
+                'inference_backends_path (a JSON file) or inference_backends (the same JSON inline), or have '
+                'nodes register themselves against /v1/nodes.'
             )
         return visible
 
@@ -443,17 +443,18 @@ class InferenceBackendPool:
         The prune is what keeps a crashed worker from permanently
         inflating a node's load.
         """
-        key = f'{self._inflight_prefix}{backend.id}'
+        key = f'{self._inflight_prefix}{backend.gauge_id}'
         await redis_client.zremrangebyscore(key, '-inf', time.time() - self.lease_timeout)
         return int(await redis_client.zcard(key))
 
-    def _model_inflight_key(self, backend_id: str, model: str) -> str:
-        # A portal connection's id has no colon, so the backend and the model cannot run into each other.
-        return f'{self._model_inflight_prefix}{backend_id}:{model}'
+    def _model_inflight_key(self, gauge_id: str, model: str) -> str:
+        # Neither a connection's id nor an organisation's has a colon, so the gauge and the model cannot run
+        # into each other.
+        return f'{self._model_inflight_prefix}{gauge_id}:{model}'
 
     async def _model_in_flight(self, redis_client: aioredis.Redis, backend: InferenceBackend, model: str) -> int:
         """Current concurrency for one model on a backend, pruning abandoned leases as `_in_flight` does."""
-        key = self._model_inflight_key(backend.id, model)
+        key = self._model_inflight_key(backend.gauge_id, model)
         await redis_client.zremrangebyscore(key, '-inf', time.time() - self.lease_timeout)
         return int(await redis_client.zcard(key))
 
@@ -499,7 +500,7 @@ class InferenceBackendPool:
         now = time.time()
         pipe = redis_client.pipeline()
         # Counted per model too, always: a limit set later then sees what is already running.
-        for key in (f'{self._inflight_prefix}{backend.id}', self._model_inflight_key(backend.id, served)):
+        for key in (f'{self._inflight_prefix}{backend.gauge_id}', self._model_inflight_key(backend.gauge_id, served)):
             pipe.zadd(key, {lease_id: now})
             # The TTL is a backstop for a node removed from the config while
             # leases are outstanding; pruning handles the normal case.

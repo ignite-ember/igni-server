@@ -230,7 +230,9 @@ class CreatedThingsDB(SubjectReads):
                 'ORDER BY resolution_s, bucket_start',
                 SubjectBinds(org_id=org_id, user_id=user_id),
             ),
-            inference_nodes=await self._rows(
+            # The organisation's own connections: they live in its database.
+            inference_nodes=await self._org_rows(
+                org_id,
                 InferenceNodeRow,
                 'SELECT node_id, base_url, created_at FROM inference_nodes WHERE created_by_user_id = :u',
                 SubjectBinds(user_id=user_id),

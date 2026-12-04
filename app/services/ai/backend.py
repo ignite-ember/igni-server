@@ -117,12 +117,9 @@ class InferenceBackend(BaseModel):
     #: What the portal calls it; None shows the id. Only a portal-added row has one.
     name: str | None = None
 
-    #: The organisation that owns this connection; None is shared. Only a
-    #: portal-added row sets it: the static list and registration are shared.
+    #: The organisation that owns this connection: every portal-added one has one. None is a backend the
+    #: operator defined outside the portal (the static list, a registered node), which every organisation uses.
     owner_org_id: str | None = None
-
-    #: For a shared connection, the organisations that may use it; None is every organisation.
-    available_org_ids: frozenset[str] | None = None
 
     @classmethod
     def validated(cls, **fields: object) -> InferenceBackend:
@@ -171,15 +168,20 @@ class InferenceBackend(BaseModel):
         return ConnectionScope.of(self.owner_org_id)
 
     @property
+    def gauge_id(self) -> str:
+        """What its requests in flight are counted under: the organisation's connection, or the operator's backend."""
+        return self.id if self.owner_org_id is None else f'{self.owner_org_id}@{self.id}'
+
+    @property
     def display_name(self) -> str:
         """Its name, or its id when it has none."""
         return self.name or self.id
 
     def visible_to(self, org_id: str | None) -> bool:
-        """Whether *org_id*'s traffic may be routed here: its own, or shared with every or with it."""
+        """Whether *org_id*'s traffic may be routed here: its own connection, or one the operator defined."""
         if self.owner_org_id is not None:
             return org_id is not None and self.owner_org_id == org_id
-        return self.available_org_ids is None or (org_id is not None and org_id in self.available_org_ids)
+        return True
 
     def serves(self, model: str | None) -> bool:
         """Whether this node can answer for ``model``.
@@ -360,6 +362,8 @@ class BackendLease(BaseModel):
     owner_org_id: str | None = None
     #: The connection's ceiling on a request's output tokens for this model; None leaves the request alone.
     max_output_tokens: int | None = None
+    #: What the request is counted under while it runs (`InferenceBackend.gauge_id`).
+    gauge_id: str = ''
 
     @classmethod
     def for_backend(cls, backend: InferenceBackend, *, lease_id: str, model: str) -> BackendLease:
@@ -379,6 +383,7 @@ class BackendLease(BaseModel):
             model_ids=dict(backend.model_ids),
             owner_org_id=backend.owner_org_id,
             max_output_tokens=backend.max_output_tokens_for(model),
+            gauge_id=backend.gauge_id,
         )
 
     @property

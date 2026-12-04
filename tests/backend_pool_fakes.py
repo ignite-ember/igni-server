@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+from types import SimpleNamespace
 
 from app.services.ai.backend import InferenceBackend
 from app.services.ai.backend_pool import InferenceBackendPool
@@ -129,3 +130,32 @@ def pool_over(
 
     pool._get_redis = _redis  # type: ignore[method-assign]
     return pool, redis
+
+
+class OrgDatabases:
+    """Each organisation's own connections table, as the provider reads it: its rows in the order given."""
+
+    def __init__(self, backends: list[InferenceBackend]) -> None:
+        self._backends = backends
+
+    async def list_all(self, org_id: str) -> list[SimpleNamespace]:
+        return [
+            SimpleNamespace(node_id=backend.id, enabled=True, backend=backend)
+            for backend in self._backends
+            if backend.owner_org_id == org_id
+        ]
+
+    def to_backend(self, row: SimpleNamespace, org_id: str) -> InferenceBackend:
+        return row.backend
+
+
+def provider_over(backends: list[InferenceBackend], *, inline: str = '') -> InferenceBackendProvider:
+    """A real provider: *backends* with an owner in their organisation's database, the rest the operator's."""
+    shared = [backend.model_dump(mode='json') for backend in backends if backend.owner_org_id is None]
+    listed = (json.loads(inline) if inline else []) + shared
+    return InferenceBackendProvider(
+        path='',
+        inline=json.dumps(listed) if listed else '',
+        registry=FakeRegistry(),
+        pinned=OrgDatabases(backends),  # type: ignore[arg-type]
+    )

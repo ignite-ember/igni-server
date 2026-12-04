@@ -170,14 +170,6 @@ class ProfilePrivilegedPathsAudit(BaseModel):
     privileged_paths: PathsChange
 
 
-class ConnectionAvailabilityAudit(BaseModel):
-    """Who a shared model connection is available to, changed: `all` or `chosen`, and the chosen organisations' ids."""
-
-    connection: str
-    mode: Change
-    organisations: Change
-
-
 class ModelBudgetAudit(BaseModel):
     """An organisation's usage budgets, as set: each `model/period`, with its token and request limits."""
 

@@ -39,11 +39,10 @@ class FleetSnapshot(BaseModel):
 
 
 class ConnectionNameTaken(Exception):
-    """A connection in the caller's own scope, the organisation's or the shared ones, already has this name."""
+    """One of the organisation's connections already has this name."""
 
-    def __init__(self, name: str, *, shared: bool) -> None:
-        where = 'There is already a shared connection' if shared else 'This organisation already has a connection'
-        super().__init__(f'{where} called {name!r}. Choose a different name.')
+    def __init__(self, name: str) -> None:
+        super().__init__(f'This organisation already has a connection called {name!r}. Choose a different name.')
         self.name = name
 
 
@@ -84,10 +83,13 @@ class ModelsNotListed(ValueError):
 
 
 class SharedConnectionReadOnly(PermissionError):
-    """An organisation admin tried to change a shared connection: only a super admin may."""
+    """An organisation admin tried to stop a backend the server's operator defined: only a super admin may."""
 
     def __init__(self, node_id: str) -> None:
-        super().__init__(f'Connection {node_id!r} is shared with every organisation: only a super admin can change it')
+        super().__init__(
+            f"Backend {node_id!r} is defined in the server's configuration, not the portal: only a super admin "
+            'can stop it serving'
+        )
         self.node_id = node_id
 
 

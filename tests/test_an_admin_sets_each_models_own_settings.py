@@ -22,11 +22,10 @@ from app.config import settings
 from app.services.ai.backend import BackendLease, InferenceBackend
 from app.services.ai.chat.services import chat_services, ChatServices
 from app.services.ai.model_settings import ModelSettings
-from app.services.ai.pool_manager import PoolManager
 from app.services.ai.schemas import ModelNotAvailableError, NoBackendAvailableError
 from tests.backend_pool_fakes import pool_over
 from tests.conftest import audit_rows, auth_header, create_org, create_user, make_token
-from tests.portal_backends import added
+from tests.portal_backends import added, all_routed
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures('no_probing')]
 
@@ -127,7 +126,7 @@ class TestTheConnectionKeepsThem:
     async def test_the_router_loads_them(self, client, admin):
         node_id = await added(client, {**NODE, 'model_settings': [CHAT_LATEST]}, admin)
 
-        (backend,) = [b for b in await PoolManager().provider.load() if b.id == node_id]
+        (backend,) = [b for b in await all_routed() if b.id == node_id]
 
         assert backend.model_settings == [ModelSettings(**CHAT_LATEST)]
 

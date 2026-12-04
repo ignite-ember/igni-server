@@ -131,20 +131,6 @@ class DrillSeed:
                     created_at=self.now,
                 )
             )
-            session.add(
-                InferenceNode(
-                    id='55555555-5555-5555-5555-555555555555',
-                    node_id='drill-node',
-                    org_id=ACTIVE_ORG,
-                    base_url='http://gpu.example.invalid:8000',
-                    models=['drill-base', 'drill-adapter-zürich'],
-                    api_key=NODE_API_KEY,
-                    auth='api_key',
-                    created_by_user_id='drill-user',
-                    created_at=self.now,
-                    updated_at=self.now,
-                )
-            )
             for index, (route, code, outcome) in enumerate(
                 (
                     ('/v1/portal/me/revoke-sessions', 200, 'allowed'),
@@ -170,6 +156,19 @@ class DrillSeed:
             session.add(OrgGroup(id='drill-t-group-a', org_id=ACTIVE_ORG, name='Drill group', is_default=True))
             await session.flush()
             session.add(OrgGroupMember(id='drill-t-member-a', group_id='drill-t-group-a', user_id='drill-user'))
+            session.add(
+                InferenceNode(
+                    id='55555555-5555-5555-5555-555555555555',
+                    node_id='drill-node',
+                    base_url='http://gpu.example.invalid:8000',
+                    models=['drill-base', 'drill-adapter-zürich'],
+                    api_key=NODE_API_KEY,
+                    auth='api_key',
+                    created_by_user_id='drill-user',
+                    created_at=self.now,
+                    updated_at=self.now,
+                )
+            )
             session.add(
                 Notification(
                     id='drill-t-note-a',
@@ -240,8 +239,8 @@ class DrillSeed:
         finally:
             await SQLAlchemySessionManager().dispose()
         print(
-            'seeded: shared plane (1 user, 1 org, 1 membership, 1 domain, 1 inference node, 2 audit events); '
-            f'{active} (active: 1 group, 1 member, 1 notification, 1 usage, 3 audit events); '
+            'seeded: shared plane (1 user, 1 org, 1 membership, 1 domain, 2 audit events); '
+            f'{active} (active: 1 group, 1 member, 1 notification, 1 usage, 1 inference node, 3 audit events); '
             f'{detached} (detached: 1 group, 1 audit event)'
         )
 

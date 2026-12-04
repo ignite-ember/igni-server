@@ -33,22 +33,28 @@ answer exactly as a connection that does not exist. A super admin sees
 and manages every one.
 """
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response, status
 
 from app.api.base_v1.schema.audit_detail import ModelSettingsAudit
 from app.api.base_v1.schema.nodes import (
     AvailableModels,
+    InferenceOverviewView,
     InferenceStatusView,
     NodeDrainRequest,
     NodeDrainView,
     NodeProbeRequest,
     NodeProbeResult,
+    NodeStatusView,
+    OrganisationConnectionsView,
 )
 from app.api.base_v1.schema.pinned_nodes import BackendKindView, PinnedNodeCreate, PinnedNodeUpdate, PinnedNodeView
-from app.api.base_v1.schema.portal.user import PortalUser
+from app.api.base_v1.schema.portal.user import PortalAccount, PortalUser
 from app.config import settings
+from app.db.sql.organizations import OrganizationDB
+from app.db.sql.tenant_registry import TenantRegistryDB
 from app.middlewares.request_audit import RequestAudit
 from app.security.portal_auth import get_current_portal_user, require_admin
+from app.security.super_admin import require_super_admin
 from app.services.ai.chat.services import ChatServices
 from app.services.ai.connection_viewer import ConnectionViewer
 from app.services.ai.fleet_schemas import (
@@ -70,7 +76,6 @@ from app.services.ai.org_connection_rules import OrgConnectionRules
 from app.services.ai.pinned_nodes import PinnedNodes
 from app.services.ai.providers.credentials import CloudCredentials
 from app.services.ai.schemas import HealthState
-from app.services.portal.availability_errors import AvailabilityNotChoosable, UnknownOrganisations
 
 router = APIRouter()
 
@@ -84,6 +89,37 @@ def require_connection_manager(current_user: PortalUser = Depends(get_current_po
     if not (current_user.is_super_admin or current_user.org_role == 'admin'):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Admin access required')
     return current_user
+
+
+#: A super admin manages any organisation's connections by naming it; everyone else acts in their own.
+_ORG_QUERY = Query(
+    default=None,
+    description=(
+        "A super admin only: the organisation whose connections to read or change; absent is the one acting in. "
+        'Anyone else naming another organisation gets a 404.'
+    ),
+)
+
+
+async def _acting_in(user: PortalUser, org_id: str | None) -> PortalUser:
+    """*user*, acting in *org_id* when a super admin names it; a name anyone else gives must be their own."""
+    if org_id is None or org_id == user.org_id:
+        return user
+    if not user.is_super_admin or await OrganizationDB().get_by_id(org_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f'No organisation {org_id!r} here')
+    return user.model_copy(update={'org_id': org_id})
+
+
+async def connection_manager_in(
+    org_id: str | None = _ORG_QUERY, current_user: PortalUser = Depends(require_connection_manager)
+) -> PortalUser:
+    """A connection manager, in the organisation named (a super admin) or the one acting in."""
+    return await _acting_in(current_user, org_id)
+
+
+async def admin_in(org_id: str | None = _ORG_QUERY, current_user: PortalUser = Depends(require_admin)) -> PortalUser:
+    """An admin, in the organisation named (a super admin) or the one acting in."""
+    return await _acting_in(current_user, org_id)
 
 
 # Providers rather than `Depends(FleetStatus)`: FastAPI would read the
@@ -118,18 +154,51 @@ def node_rotation() -> NodeRotation:
     response_model=InferenceStatusView,
     status_code=status.HTTP_200_OK,
     description=(
-        'Live statistics and health of the connections the caller sees: an organisation admin the shared ones '
-        "and its organisation's own, a super admin every one."
+        "Live statistics and health of the organisation's own connections (the one the caller acts in), then "
+        "the backends the server's operator defined outside the portal."
     ),
 )
 async def get_inference_status(
-    current_user: PortalUser = Depends(require_admin),
+    current_user: PortalUser = Depends(admin_in),
     fleet: FleetStatus = Depends(fleet_status),
 ) -> InferenceStatusView:
     return InferenceStatusView.of(
         await fleet.snapshot(viewer=ConnectionViewer.of(current_user)),
         registration_enabled=bool(settings.node_registration_token),
         heartbeat_interval_seconds=HEARTBEAT_INTERVAL_SECONDS,
+    )
+
+
+@router.get(
+    '/inference/overview',
+    response_model=InferenceOverviewView,
+    status_code=status.HTTP_200_OK,
+    description=(
+        "A super admin's read-only view: each organisation's own connections, and the backends the "
+        "server's operator defined outside the portal. Connections are changed in their organisation."
+    ),
+)
+async def get_inference_overview(
+    current_user: PortalAccount = Depends(require_super_admin),
+    fleet: FleetStatus = Depends(fleet_status),
+) -> InferenceOverviewView:
+    names = {str(org.id): str(org.display_name) for org, _ in await OrganizationDB().all_with_member_counts()}
+    # An organisation whose database was never opened has no connections to read.
+    provisioned = set(await TenantRegistryDB().active_org_ids())
+    orgs = sorted(names, key=lambda org_id: (names[org_id], org_id))
+    read = [org_id for org_id in orgs if org_id in provisioned]
+    each, deployment = await fleet.overview(read)
+    found = dict(zip(read, each, strict=True))
+    return InferenceOverviewView(
+        organisations=[
+            OrganisationConnectionsView(
+                org_id=org_id,
+                name=names[org_id],
+                connections=[NodeStatusView.of(s) for s in found[org_id].nodes] if org_id in found else [],
+            )
+            for org_id in orgs
+        ],
+        deployment=[NodeStatusView.of(s) for s in deployment.nodes],
     )
 
 
@@ -207,7 +276,7 @@ async def discover_node(
 )
 async def rediscover_node(
     node_id: str,
-    current_user: PortalUser = Depends(require_connection_manager),
+    current_user: PortalUser = Depends(connection_manager_in),
     probe: NodeHealthProbe = Depends(node_probe),
     nodes: PinnedNodes = Depends(pinned_nodes),
 ) -> NodeProbeResult:
@@ -215,8 +284,6 @@ async def rediscover_node(
         served = await nodes.rediscover(node_id, by=current_user, probe=probe)
     except NodeNotAdded as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    except SharedConnectionReadOnly as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
     except ModelsNotListed as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
     return NodeProbeResult(
@@ -243,11 +310,11 @@ async def auth_methods(current_user: PortalUser = Depends(require_admin)) -> lis
     response_model=PinnedNodeView,
     status_code=status.HTTP_201_CREATED,
     description=(
-        'Add a model connection: a GPU node or a cloud model service. It is routed to immediately and never '
-        "expires. A super admin's is shared unless scope is organization; an organisation admin's is its "
-        "organisation's own, and may not sign as the server or point at it. node_id is the name chosen: the "
-        'connection gets an id of its own, that name plus a random suffix, returned as node_id. 409 only for a '
-        "name already used in the same scope: the organisation's own connections, or the shared ones."
+        'Add a model connection to an organisation: a GPU node or a cloud model service. Every connection '
+        'belongs to one organisation (org_id, or the one acting in) and only its traffic routes there; nothing '
+        "is shared. It is routed to immediately and never expires. An organisation admin's may not sign as the "
+        'server or point at it. node_id is the name chosen: the connection gets an id of its own, that name '
+        "plus a random suffix, returned as node_id. 409 for a name the organisation's connections already use."
     ),
 )
 async def add_node(
@@ -260,30 +327,28 @@ async def add_node(
         saved = await nodes.add(body, by=current_user)
     except ConnectionNameTaken as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
-    except (NodeDefinitionInvalid, OrgConnectionRefused, AvailabilityNotChoosable, UnknownOrganisations) as exc:
+    except (NodeDefinitionInvalid, OrgConnectionRefused) as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
     except ScopeNotAllowed as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
     except OwnerOrgUnknown as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    if saved.availability_change is not None:
-        RequestAudit.of(request).add_detail(saved.availability_change)
     if body.model_settings:
         RequestAudit.of(request).add_detail(ModelSettingsAudit(model_settings=body.model_settings))
-    return PinnedNodeView.of(saved.node, saved.available_org_ids)
+    return PinnedNodeView.of(saved.node, org_id=saved.org_id)
 
 
 @router.get(
     '/inference/nodes/{node_id}',
     response_model=PinnedNodeView,
     description=(
-        'One connection added here, for the edit form. 404 for a node this deployment did not add, for '
-        "another organisation's connection, and for a shared one the caller's organisation is not chosen for."
+        'One connection added here, for the edit form. 404 for a node this deployment did not add, and for '
+        "another organisation's connection."
     ),
 )
 async def get_node(
     node_id: str,
-    current_user: PortalUser = Depends(require_admin),
+    current_user: PortalUser = Depends(admin_in),
     nodes: PinnedNodes = Depends(pinned_nodes),
 ) -> PinnedNodeView:
     """The stored definition, not the live status.
@@ -306,7 +371,7 @@ async def get_node(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f'{exc}. A registered node is defined by whatever started it.',
         ) from exc
-    return PinnedNodeView.of(saved.node, saved.available_org_ids)
+    return PinnedNodeView.of(saved.node, org_id=saved.org_id)
 
 
 @router.patch(
@@ -314,32 +379,25 @@ async def get_node(
     response_model=PinnedNodeView,
     description=(
         'Change a connection added here. Omitting api_key leaves the stored one alone. An organisation admin '
-        "changes only its own; a shared one it sees is 403, and another organisation's, or a shared one it is "
-        'not chosen for, 404.'
+        "changes its own organisation's; another organisation's is 404."
     ),
 )
 async def edit_node(
     request: Request,
     node_id: str,
     body: PinnedNodeUpdate = Body(...),
-    current_user: PortalUser = Depends(require_connection_manager),
+    current_user: PortalUser = Depends(connection_manager_in),
     nodes: PinnedNodes = Depends(pinned_nodes),
 ) -> PinnedNodeView:
     try:
-        saved = await nodes.edit(
-            node_id, body.changes(), by=current_user, available_to=body.available_to, org_ids=body.org_ids
-        )
+        saved = await nodes.edit(node_id, body.changes(), by=current_user)
     except NodeNotAdded as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    except (SharedConnectionReadOnly, ScopeNotAllowed) as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
-    except (NodeDefinitionInvalid, OrgConnectionRefused, AvailabilityNotChoosable, UnknownOrganisations) as exc:
+    except (NodeDefinitionInvalid, OrgConnectionRefused) as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
-    if saved.availability_change is not None:
-        RequestAudit.of(request).add_detail(saved.availability_change)
     if body.model_settings is not None:
         RequestAudit.of(request).add_detail(ModelSettingsAudit(model_settings=body.model_settings))
-    return PinnedNodeView.of(saved.node, saved.available_org_ids)
+    return PinnedNodeView.of(saved.node, org_id=saved.org_id)
 
 
 @router.delete(
@@ -347,21 +405,18 @@ async def edit_node(
     status_code=status.HTTP_204_NO_CONTENT,
     description=(
         'Remove a connection added here. Idempotent for a super admin. An organisation admin removes only its '
-        "own: a shared one it sees is 403, and another organisation's, a shared one it is not chosen for, or "
-        'one that is gone, 404.'
+        "own organisation's: another organisation's, or one that is gone, is 404."
     ),
 )
 async def remove_node(
     node_id: str,
-    current_user: PortalUser = Depends(require_connection_manager),
+    current_user: PortalUser = Depends(connection_manager_in),
     nodes: PinnedNodes = Depends(pinned_nodes),
 ) -> Response:
     try:
         await nodes.remove(node_id, by=current_user)
     except NodeNotAdded as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    except SharedConnectionReadOnly as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -378,7 +433,7 @@ async def remove_node(
 async def drain_node(
     node_id: str,
     body: NodeDrainRequest = Body(default=NodeDrainRequest()),
-    current_user: PortalUser = Depends(require_connection_manager),
+    current_user: PortalUser = Depends(connection_manager_in),
     rotation: NodeRotation = Depends(node_rotation),
 ) -> NodeDrainView:
     try:
@@ -400,7 +455,7 @@ async def drain_node(
 )
 async def resume_node(
     node_id: str,
-    current_user: PortalUser = Depends(require_connection_manager),
+    current_user: PortalUser = Depends(connection_manager_in),
     rotation: NodeRotation = Depends(node_rotation),
 ) -> Response:
     try:

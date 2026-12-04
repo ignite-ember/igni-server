@@ -201,11 +201,11 @@ ACTIVITIES: tuple[Activity, ...] = (
         key='inference',
         name='Inference routing',
         purpose=(
-            'Route a completion to a GPU node the operator registered, and '
-            'record who registered it. The node addresses and credentials stay '
-            'server-side; a client never learns them.'
+            "Route a completion to one of the organisation's model connections, kept in "
+            "the organisation's own database, and record who added it. The addresses and "
+            'credentials stay server-side; a client never learns them.'
         ),
-        subjects='The operator or administrator who added a node.',
+        subjects='The administrator who added a connection.',
         tables=('inference_nodes',),
         retention='Until the node is removed from the deployment.',
     ),
@@ -363,13 +363,6 @@ NO_PERSONAL_DATA: tuple[tuple[str, str], ...] = (
         'cloud_usage_buckets',
         "How many of the gateway's live snapshots the usage history sampled in each minute or "
         'fifteen minutes. Counts of snapshots, naming nobody.',
-    ),
-    (
-        'inference_node_orgs',
-        'The organisations a super admin let use a shared model connection, while '
-        'it is available to chosen organisations only: a connection and an '
-        'organisation per row. Infrastructure and organisations, not people. '
-        'Removed with either.',
     ),
     (
         'service_extensions',

@@ -55,9 +55,8 @@ async def _two_orgs(db):
 # that matters: the org check must happen before the lookup, or a stranger
 # learns which identifiers are real from the difference between 403 and 404.
 CROSS_ORG_CALLS: list[tuple[str, str]] = [
-    # A model connection is shared or one organisation's own. Another
-    # organisation's answers exactly as one that does not exist (404), and
-    # a shared one is a super admin's to change (403).
+    # A model connection is one organisation's own, in its own database.
+    # Another organisation's answers exactly as one that does not exist (404).
     ('GET', '/portal/inference/nodes/{other}'),
     ('POST', '/portal/inference/nodes/{other}/discover'),
     ('PATCH', '/portal/inference/nodes/{other}'),

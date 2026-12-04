@@ -72,12 +72,9 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         # about a person. `org_memberships.org_id` is personal and is in
         # `PERSONAL_DATA_COLUMNS`; an inference node's is not.
         'audit_events.org_id',
-        'inference_nodes.org_id',
         # The organisation that owns a model connection, or null for a shared
         # one: whose connection it is, never a person's.
-        'inference_nodes.owner_org_id',
         # Whether a shared connection serves every organisation or chosen ones.
-        'inference_nodes.available_to',
         'org_groups.org_id',
         'person_event_owner.org_id',
     }
@@ -112,6 +109,7 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'inference_nodes.name',
         'inference_nodes.base_url',
         'inference_nodes.models',
+        'inference_nodes.discovered_models',
         'inference_nodes.max_concurrent',
         'inference_nodes.multimodal',
         'inference_nodes.max_output_tokens',

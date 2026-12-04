@@ -7,6 +7,7 @@ like one serving traffic.
 
 import logging
 
+from app.services.ai.backend import InferenceBackend
 from app.services.ai.backend_provider import BackendConfigError
 from app.services.ai.connection_viewer import ConnectionViewer
 from app.services.ai.fleet_schemas import FleetSnapshot
@@ -35,31 +36,41 @@ class FleetStatus:
     async def snapshot(self, *, viewer: ConnectionViewer) -> FleetSnapshot:
         """Every node *viewer* may see, with its load, health and the node's own gauges.
 
-        An organisation admin sees the shared connections and its own; a
-        super admin every one. Another organisation's are not even probed.
+        The organisation the viewer acts in: its own connections, then the
+        operator's backends. Another organisation's are not even read.
 
         A deployment that has configured no GPUs yet, or whose config file
         is currently broken, gets an empty fleet — the page shows the
         reason, rather than a 500 that tells them nothing.
         """
-        provider = self._manager.provider
-        registered = {node.backend.id: node for node in await self._registry.list_nodes()}
         try:
-            backends = [backend for backend in await provider.load() if viewer.sees(backend)]
-            sources = await provider.source_of()
+            backends = await self._manager.provider.for_org(viewer.org_id)
         except BackendConfigError:
-            backends, sources = [], {}
+            backends = []
+        return await self._snapshot_of(backends, viewer=viewer)
+
+    async def overview(self, orgs: list[str]) -> tuple[list[FleetSnapshot], FleetSnapshot]:
+        """Each of *orgs*' own connections, in order, and the operator's backends: a super admin's read-only view."""
+        viewer = ConnectionViewer(org_id=None, every_org=True)
+        provider = self._manager.provider
+        each = [await self._snapshot_of(await provider.org_connections(org_id), viewer=viewer) for org_id in orgs]
+        try:
+            deployment = await provider.load()
+        except BackendConfigError:
+            deployment = []
+        return each, await self._snapshot_of(deployment, viewer=viewer)
+
+    async def _snapshot_of(self, backends: list[InferenceBackend], *, viewer: ConnectionViewer) -> FleetSnapshot:
+        backends = [backend for backend in backends if viewer.sees(backend)]
+        registered = {node.backend.id: node for node in await self._registry.list_nodes()}
+        sources = {**await self._manager.provider.source_of(), **{b.id: 'pinned' for b in backends if b.owner_org_id}}
         health = await self._probe.check_all(backends)
         # Asked for separately because a healthy node that is not vLLM
         # simply has none, which is not a failure of anything.
         metrics = await self._probe.metrics_for(backends)
-
-        try:
-            statuses = await self._manager.get_pool().backend_statuses(
-                registered=registered, sources=sources, health=health, metrics=metrics, viewer=viewer
-            )
-        except BackendConfigError:
-            statuses = []
+        statuses = await self._manager.get_pool().backend_statuses(
+            backends, registered=registered, sources=sources, health=health, metrics=metrics, viewer=viewer
+        )
         return FleetSnapshot.of(statuses)
 
     async def chat_model_ids(self, *, org_id: str | None) -> list[str]:

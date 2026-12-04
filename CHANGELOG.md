@@ -110,6 +110,28 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   organisation's database in one sweep held for 30 seconds per worker. The portal's Allowed extensions page names
   the organisation picked in the switcher and filters Enabled / Not enabled; an extension's page on Server ›
   Extensions lists where it is enabled instead of *Available to*.
+- **Every model connection is one organisation's, in its own database; nothing is shared.** A
+  connection added in the portal belongs to one organisation with its credentials (still encrypted
+  under `SECRET_ENCRYPTION_KEY`; `tools/rotate_secret_key.py` now rotates them in each organisation's
+  database), its models, each model's settings and its defaults; the same provider account for two
+  organisations is two connections. An organisation's traffic, model lists (`/v1/chat/models`,
+  `/v1/portal/inference/models`), group pins and admission see only its own connections, then the
+  backends the operator defines outside the portal (the static file and self-registered nodes, which stay
+  deployment-wide and read-only in the portal). Requests in flight are counted per organisation,
+  connection and model. Organisation admins see and change everything about their own connections; a
+  super admin does the same for any organisation by naming it (`?org_id=` on the connection endpoints,
+  `org_id` on `POST /v1/portal/inference/nodes`), and `GET /v1/portal/inference/overview` lists every
+  organisation's connections read-only. New organisations start with none. **Breaking:** `scope`,
+  `available_to` and `org_ids` are gone from the connection API and `available_to`/`available_org_ids`
+  from `GET /v1/portal/inference`; a shared connection can no longer be added. Migration 0048 copies each
+  connection into every organisation it served (an organisation's own under its id; a shared one available
+  to all into every organisation, a chosen one into each chosen organisation, under new ids) and drops
+  `inference_nodes` and `inference_node_orgs` from the shared plane; tenant migration t0044 adds the
+  organisation's `inference_nodes`. The portal follows: an organisation's **Models & limits** page lists
+  its connections, each with a **Models** tab (every model found on the server, Enabled and Disabled, a
+  card per model with its switch, opening the model's page) and a **Connection** tab (server, access,
+  defaults for its models, serving, removal); the server's **All models & limits** is the read-only
+  overview, from which a super admin opens and changes any organisation's connection.
 
 ### Fixed
 

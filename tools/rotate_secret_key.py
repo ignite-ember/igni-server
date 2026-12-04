@@ -86,14 +86,14 @@ from app.services.secrets import decrypt_secret, encrypt_secret, previous_keys, 
 #: Ciphertext columns in the shared plane: `(table, primary key, column)`.
 SHARED_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ('signing_keys', 'kid', 'encrypted_private_key'),
-    ('inference_nodes', 'id', 'api_key'),
-    ('inference_nodes', 'id', 'credential'),
 )
 
 #: Ciphertext columns in every organisation's own database.
 TENANT_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ('vm_credentials', 'id', 'pending_pickup'),
     ('named_secrets', 'id', 'value'),
+    ('inference_nodes', 'id', 'api_key'),
+    ('inference_nodes', 'id', 'credential'),
 )
 
 #: Every column holding a Fernet ciphertext, wherever it lives.
