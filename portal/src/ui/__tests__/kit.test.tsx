@@ -506,6 +506,29 @@ describe('PageShell', () => {
     await userEvent.keyboard('{Escape}')
     expect(onEscape).toHaveBeenCalledTimes(1)
   })
+
+  test('Escape with a picker open closes the picker and stays on the page', async () => {
+    const onEscape = vi.fn()
+    render(
+      <MemoryRouter>
+        <PageShell title="Group" onEscape={onEscape}>
+          <Select aria-label="Default model" defaultValue="a">
+            <option value="a">Server default</option>
+            <option value="b">gpt-5.1</option>
+          </Select>
+        </PageShell>
+      </MemoryRouter>,
+    )
+    const trigger = screen.getByRole('combobox', { name: 'Default model' })
+    await userEvent.click(trigger)
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    // Where a browser left focus on the trigger (the list not yet shown), Escape still only closes it.
+    trigger.focus()
+    await userEvent.keyboard('{Escape}')
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(onEscape).not.toHaveBeenCalled()
+  })
 })
 
 describe('toasts', () => {

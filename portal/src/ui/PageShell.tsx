@@ -47,7 +47,7 @@ export function PageShell({ title, subtitle, actions, tabs, tools, crumbs, serve
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
       const target = e.target as HTMLElement | null
-      if (target?.closest('input, textarea, select, [role="dialog"], [role="alertdialog"], [role="menu"]')) return
+      if (target?.closest('input, textarea, select, [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [aria-expanded="true"]')) return
       onEscape()
     }
     window.addEventListener('keydown', onKey)

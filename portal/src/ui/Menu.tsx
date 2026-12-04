@@ -50,9 +50,14 @@ export function Menu({ trigger, items, label, placement = 'end', block = false, 
     width: placement === 'up' ? 'exact' : 'auto',
   })
 
+  // Focus waits until the menu is placed: a browser does not focus an element that is still hidden.
+  const placed = open && floating.position === 'fixed'
+  useEffect(() => {
+    if (placed) menuRef.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus()
+  }, [placed])
+
   useEffect(() => {
     if (!open) return
-    menuRef.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus()
     const onDown = (e: MouseEvent) => {
       const target = e.target as Node
       if (!rootRef.current?.contains(target) && !menuRef.current?.contains(target)) setOpen(false)

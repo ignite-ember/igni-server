@@ -93,12 +93,14 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
   // Drawn on the page's top layer, so a card, table or dialog that clips its overflow cannot cut it.
   const floating = useFloating(triggerRef, listRef, open, { align: 'start', width: 'min' })
 
+  // Focus waits until the list is placed: a browser does not focus an element that is still hidden.
+  const placed = open && floating.position === 'fixed'
   useEffect(() => {
-    if (!open) return
+    if (!placed) return
     const list = listRef.current
     const selected = list?.querySelector<HTMLElement>('[aria-selected="true"]') ?? list?.querySelector<HTMLElement>('[role="option"]:not(:disabled)')
     selected?.focus()
-  }, [open])
+  }, [placed])
 
   const close = (refocus = true) => {
     setOpen(false)
@@ -164,6 +166,9 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault()
             setOpen(true)
+          } else if (e.key === 'Escape' && open) {
+            e.preventDefault()
+            close()
           }
         }}
       >
