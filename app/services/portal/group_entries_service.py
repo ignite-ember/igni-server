@@ -75,12 +75,14 @@ class GroupEntriesService:
         The agents to call are the main agent's alone.
         """
         await self._access.writable(org_id=org_id, group_id=group_id)
-        if body.model or 'agents' in body.model_fields_set:
+        if body.model or 'agents' in body.model_fields_set or body.content is not None:
             existing = await self.get_entry(org_id=org_id, group_id=group_id, entry_id=entry_id)
             if body.model:
                 self._rules.refuse_model_on(str(existing.kind))
             if 'agents' in body.model_fields_set and not existing.is_main:
                 raise SpecialistsOnlyOnMain()
+            if body.content is not None:
+                self._rules.refuse_unreadable(str(existing.kind), body.content)
         if body.model:
             await self._served.refuse_unserved(body.model, org_id=org_id)
 

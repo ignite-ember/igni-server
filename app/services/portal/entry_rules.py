@@ -17,12 +17,14 @@ from app.services.portal.entry_kinds import (
     VALID_KINDS,
 )
 from app.services.portal.group_errors import (
+    AgentPromptUnreadable,
     KindNeedsContentType,
     KindTakesNoModel,
     UnknownContentType,
     UnknownEntryKind,
     UnsupportedPluginSource,
 )
+from app.services.portal.prompt_markers import PromptMarkers
 
 
 class PluginSource(BaseModel):
@@ -80,13 +82,22 @@ class EntryRules:
         if kind not in KINDS_WITH_MODEL:
             raise KindTakesNoModel(kind)
 
+    def refuse_unreadable(self, kind: str, content: str) -> None:
+        """Refuse an agent file whose section markers igni-core would refuse."""
+        if kind != 'agents':
+            return
+        problem = PromptMarkers.problem(content)
+        if problem is not None:
+            raise AgentPromptUnreadable(problem)
+
     def entry_from(self, body: CreateEntryRequest) -> EntryCreate:
-        """The entry to store, once its content type and plugin source pass."""
+        """The entry to store, once its content type, its markers and its plugin source pass."""
         if body.content_type not in VALID_CONTENT_TYPES:
             raise UnknownContentType(VALID_CONTENT_TYPES)
         expected = ALLOWED_CONTENT_TYPE.get(body.kind)
         if expected and body.content_type != expected:
             raise KindNeedsContentType(body.kind, expected)
+        self.refuse_unreadable(body.kind, body.content)
 
         source = PluginSource.from_request(url=body.source_url, ref=body.source_ref, subdir=body.source_subdir)
         return EntryCreate(
