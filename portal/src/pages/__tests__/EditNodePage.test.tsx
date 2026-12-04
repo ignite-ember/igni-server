@@ -182,6 +182,7 @@ describe('The node edit page', () => {
       max_concurrent: 64,
       multimodal: true,
       max_output_tokens: null,
+      model_max_output_tokens: [],
       enabled: true,
     })
   })
@@ -204,6 +205,28 @@ describe('The node edit page', () => {
     await user.tab()
     await waitFor(() => expect(sent).toHaveLength(2))
     expect(sent[1].max_output_tokens).toBeNull()
+  })
+
+  test("each model's own maximum is shown, saves when left, and a line that is not one is refused", async () => {
+    serveStored({ model_max_output_tokens: [{ model: 'igni-1.0-27b', max_output_tokens: 32000 }] })
+    const sent = capturePatch()
+    renderPage()
+    const user = userEvent.setup()
+
+    const field = await screen.findByRole('textbox', { name: 'Max output tokens per model' })
+    expect(field).toHaveValue('igni-1.0-27b = 32000')
+    await user.type(field, '\nlegal-review = 4096')
+    await user.tab()
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].model_max_output_tokens).toEqual([
+      { model: 'igni-1.0-27b', max_output_tokens: 32000 },
+      { model: 'legal-review', max_output_tokens: 4096 },
+    ])
+
+    await user.type(field, '\nlegal-review 1')
+    await user.tab()
+    expect(await screen.findByRole('alert')).toHaveTextContent('and this is not: legal-review 1')
+    expect(sent).toHaveLength(1)
   })
 
   test('a blank API key leaves the stored one alone', async () => {
@@ -438,6 +461,7 @@ describe('The node edit page', () => {
         max_concurrent: 64,
         multimodal: false,
         max_output_tokens: null,
+        model_max_output_tokens: [],
         enabled: true,
         auth: 'ambient',
         auth_settings: {},
@@ -475,6 +499,7 @@ describe('The node edit page', () => {
       max_concurrent: 64,
       multimodal: false,
       max_output_tokens: null,
+      model_max_output_tokens: [],
       enabled: true,
       auth: 'api_key',
       auth_settings: {},
@@ -501,6 +526,7 @@ describe('The node edit page', () => {
       max_concurrent: 64,
       multimodal: false,
       max_output_tokens: null,
+      model_max_output_tokens: [],
       enabled: true,
       auth: 'assume_role',
       auth_settings: { role_arn: 'arn:aws:iam::1:role/r', external_id: 'ext-1' },

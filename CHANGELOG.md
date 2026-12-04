@@ -29,6 +29,14 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   the nodes' capacity over memory for a super admin, a range picker, a node filter and the top
   consumers. A person's VM history is in their subject access export. `tools/seed_usage_history.py`
   fills a day of it on a demo stack.
+- **Each model's maximum output, set on its connection.** An admin gives a model a connection serves its
+  own longest reply (`model_max_output_tokens: [{"model", "max_output_tokens"}]` on
+  `POST`/`PATCH /v1/portal/inference/nodes`, 1 to 1,000,000; **Max output tokens per model** in the
+  portal, one `model = tokens` line each; a `PATCH` replaces the list, `[]` clears it). It wins over the
+  connection's `max_output_tokens`, which wins over the model family's default: `/v1/chat/models`
+  reports it and the proxy holds a request for that model to it. For a model the family tables get wrong,
+  such as `gpt-5-chat-latest` under `gpt-5`'s 128,000, without a release. Audited with each model's name
+  and number. Migration 0043 adds `inference_nodes.model_max_output_tokens`.
 - **Named secrets.** An org admin gives a group, an app or a VM profile named secrets on the portal
   (`GET`/`PUT`/`DELETE /v1/portal/groups/{group_id}/secrets[/{name}]`, the same under
   `/v1/portal/apps/{app_id}` and `/v1/portal/orgs/{org_id}/vm-profiles/{profile_id}`), and an app gives

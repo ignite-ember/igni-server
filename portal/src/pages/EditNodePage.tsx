@@ -25,7 +25,14 @@ import { CloudBackendFields } from '../components/inference/CloudBackendFields'
 import { CONNECTION_STATE, formatAge, occupancy, problemOf, SOURCE_DETAIL } from '../components/inference/display'
 import { connectionName, INFERENCE_STATUS_KEY } from '../components/inference/fleet'
 import { isCloud, KINDS } from '../components/inference/kinds'
-import { draftOf, draftProblem, MAX_OUTPUT_HINT, type NodeDraft, pinnedNodeUpdateOf } from '../components/inference/nodeDraft'
+import {
+  draftOf,
+  draftProblem,
+  MAX_OUTPUT_HINT,
+  MODEL_MAX_OUTPUT_HINT,
+  type NodeDraft,
+  pinnedNodeUpdateOf,
+} from '../components/inference/nodeDraft'
 import { RemoveConnectionDialog } from '../components/inference/RemoveConnectionDialog'
 import { ConnectionAvailabilitySection } from '../components/inference/ConnectionAvailabilitySection'
 import { managesConnection, scopeOf, SCOPE_WORD } from '../components/inference/scope'
@@ -40,7 +47,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { formatExact, formatRelative } from '../ui/dates'
 import { DetailSection } from '../ui/DetailSection'
 import { Field } from '../ui/Field'
-import { PasswordInput, TextInput } from '../ui/inputs'
+import { PasswordInput, Textarea, TextInput } from '../ui/inputs'
 import { Meter } from '../ui/Meter'
 import { PageLoading, PageShell } from '../ui/PageShell'
 import { SavedTick } from '../ui/SavedTick'
@@ -401,6 +408,15 @@ function NodeForm({
       <DetailSection title="Capacity">
         <CountRow initial={draft.maxConcurrent} saved={saved && where === 'capacity'} onCommit={(maxConcurrent) => editAndSave({ maxConcurrent })} />
         <MaxOutputRow initial={draft.maxOutputTokens} onCommit={(maxOutputTokens) => editAndSave({ maxOutputTokens })} />
+        <Field label="Max output tokens per model" hint={MODEL_MAX_OUTPUT_HINT}>
+          <Textarea
+            value={draft.modelMaxOutputText}
+            placeholder="gpt-5-chat-latest = 16384"
+            onChange={(e) => edit({ modelMaxOutputText: e.target.value })}
+            onBlur={() => commit(draft, 'capacity')}
+            rows={2}
+          />
+        </Field>
         <SettingRow
           label="Accepts images"
           hint="Send it requests that include pictures."

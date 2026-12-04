@@ -247,6 +247,20 @@ describe('Adding Claude', () => {
     } satisfies PinnedNodeInput)
   })
 
+  test("each model's own maximum typed is sent with the connection", async () => {
+    const sent = captureAdd()
+    const user = await openAs(/^anthropic/i)
+
+    await user.type(screen.getByRole('textbox', { name: /^models/i }), 'claude-sonnet-5-5')
+    await user.type(screen.getByLabelText(/api key/i), 'sk-ant-KEY')
+    await user.type(screen.getByRole('textbox', { name: /^name/i }), 'anthropic')
+    await user.type(screen.getByRole('textbox', { name: /max output tokens per model/i }), 'claude-sonnet-5-5 = 64000')
+    await user.click(submit())
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].model_max_output_tokens).toEqual([{ model: 'claude-sonnet-5-5', max_output_tokens: 64000 }])
+  })
+
   test('a maximum output typed is sent with the connection, and its hint names the family default', async () => {
     const sent = captureAdd()
     const user = await openAs(/^anthropic/i)

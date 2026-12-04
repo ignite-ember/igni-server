@@ -1,6 +1,7 @@
 import type {
   AuthMethodInfo,
   BackendKind,
+  ModelOutputLimit,
   NodeProbeRequest,
   NodeProbeResult,
   PinnedNode,
@@ -27,6 +28,8 @@ export interface NodeDraft {
   multimodal: boolean
   /** The connection's longest reply, as typed; blank is the model family's default. */
   maxOutputTokens: string
+  /** Each model's own longest reply, one `model = tokens` line each. */
+  modelMaxOutputText: string
   enabled: boolean
   /** A GPU node's key, which is its only secret. */
   apiKey: string
@@ -45,6 +48,7 @@ export const EMPTY_DRAFT: NodeDraft = {
   maxConcurrent: 64,
   multimodal: false,
   maxOutputTokens: '',
+  modelMaxOutputText: '',
   enabled: true,
   apiKey: '',
   auth: { method: 'none', settings: {}, secret: '' },
@@ -65,6 +69,7 @@ export function draftOf(node: PinnedNode): NodeDraft {
     maxConcurrent: node.max_concurrent,
     multimodal: node.multimodal,
     maxOutputTokens: node.max_output_tokens == null ? '' : String(node.max_output_tokens),
+    modelMaxOutputText: modelMaxOutputText(node.model_max_output_tokens ?? []),
     enabled: node.enabled,
     auth: { method: node.auth, settings: node.auth_settings, secret: '' },
   }
@@ -114,6 +119,40 @@ export function maxOutputOf(draft: NodeDraft): number | null | undefined {
   if (!text) return null
   const value = Number(text)
   return Number.isInteger(value) && value > 0 ? value : undefined
+}
+
+/** The most a maximum output may be, as the server holds it. */
+export const MAX_OUTPUT_TOKENS_BOUND = 1_000_000
+
+/** The help text of the per-model maximum output field. */
+export const MODEL_MAX_OUTPUT_HINT =
+  'One model = tokens per line, for a model whose longest reply is not its family’s, e.g. gpt-5-chat-latest = 16384. It wins over Max output tokens for that model.'
+
+/** The per-model maximums typed, and every non-blank line that is not `model = tokens`. */
+export interface ModelMaxOutput {
+  limits: ModelOutputLimit[]
+  rejected: string[]
+}
+
+/** `model = tokens` lines, a whole number from 1 to a million each. A line that is not one is kept as rejected. */
+export function parseModelMaxOutput(text: string): ModelMaxOutput {
+  const limits: ModelOutputLimit[] = []
+  const rejected: string[] = []
+  for (const raw of text.split('\n')) {
+    const line = raw.trim()
+    if (!line) continue
+    const parts = line.split('=')
+    const model = parts[0]?.trim() ?? ''
+    const tokens = Number(parts[1]?.trim() || 'x')
+    if (parts.length === 2 && model && Number.isInteger(tokens) && tokens > 0 && tokens <= MAX_OUTPUT_TOKENS_BOUND) {
+      limits.push({ model, max_output_tokens: tokens })
+    } else rejected.push(line)
+  }
+  return { limits, rejected }
+}
+
+export function modelMaxOutputText(limits: ModelOutputLimit[]): string {
+  return limits.map(({ model, max_output_tokens }) => `${model} = ${max_output_tokens}`).join('\n')
 }
 
 /**
@@ -181,6 +220,10 @@ export function draftProblem(draft: NodeDraft, method: AuthMethodInfo | undefine
   if (rejected !== undefined) return `Each provider name is a line "name = provider-name", and this is not: ${rejected}`
   if (!(draft.maxConcurrent > 0)) return 'Concurrency has to be at least 1.'
   if (maxOutputOf(draft) === undefined) return 'Max output tokens is a whole number of at least 1, or blank.'
+  const [notALimit] = parseModelMaxOutput(draft.modelMaxOutputText).rejected
+  if (notALimit !== undefined) {
+    return `Each model's maximum is a line "model = tokens", a whole number from 1 to 1,000,000, and this is not: ${notALimit}`
+  }
   if (isCloud(draft.kind) && !authComplete(method, draft.auth, check.secretStored ?? false)) {
     return 'The chosen authentication needs every field filled in.'
   }
@@ -219,10 +262,11 @@ export function pinnedNodeOf(draft: NodeDraft, method: AuthMethodInfo | undefine
   }
 }
 
-/** The add form's maximum output, left out when blank so the family's default applies. */
-function maxOutputField(draft: NodeDraft): Pick<PinnedNodeInput, 'max_output_tokens'> {
+/** The add form's maximum outputs, each left out when blank so the defaults apply. */
+function maxOutputField(draft: NodeDraft): Pick<PinnedNodeInput, 'max_output_tokens' | 'model_max_output_tokens'> {
   const value = maxOutputOf(draft)
-  return value ? { max_output_tokens: value } : {}
+  const { limits } = parseModelMaxOutput(draft.modelMaxOutputText)
+  return { ...(value ? { max_output_tokens: value } : {}), ...(limits.length ? { model_max_output_tokens: limits } : {}) }
 }
 
 /**
@@ -235,6 +279,7 @@ export function pinnedNodeUpdateOf(draft: NodeDraft, method: AuthMethodInfo | un
     max_concurrent: draft.maxConcurrent,
     multimodal: draft.multimodal,
     max_output_tokens: maxOutputOf(draft) ?? null,
+    model_max_output_tokens: parseModelMaxOutput(draft.modelMaxOutputText).limits,
     enabled: draft.enabled,
     ...addressOf(draft, false),
   }

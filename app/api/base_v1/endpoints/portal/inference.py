@@ -35,6 +35,7 @@ and manages every one.
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
 
+from app.api.base_v1.schema.audit_detail import ModelOutputLimitsAudit
 from app.api.base_v1.schema.nodes import (
     AvailableModels,
     InferenceStatusView,
@@ -116,7 +117,7 @@ def node_rotation() -> NodeRotation:
     response_model=InferenceStatusView,
     status_code=status.HTTP_200_OK,
     description=(
-        "Live statistics and health of the connections the caller sees: an organisation admin the shared ones "
+        'Live statistics and health of the connections the caller sees: an organisation admin the shared ones '
         "and its organisation's own, a super admin every one."
     ),
 )
@@ -233,6 +234,10 @@ async def add_node(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     if saved.availability_change is not None:
         RequestAudit.of(request).add_detail(saved.availability_change)
+    if body.model_max_output_tokens:
+        RequestAudit.of(request).add_detail(
+            ModelOutputLimitsAudit(model_max_output_tokens=body.model_max_output_tokens)
+        )
     return PinnedNodeView.of(saved.node, saved.available_org_ids)
 
 
@@ -300,6 +305,10 @@ async def edit_node(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
     if saved.availability_change is not None:
         RequestAudit.of(request).add_detail(saved.availability_change)
+    if body.model_max_output_tokens is not None:
+        RequestAudit.of(request).add_detail(
+            ModelOutputLimitsAudit(model_max_output_tokens=body.model_max_output_tokens)
+        )
     return PinnedNodeView.of(saved.node, saved.available_org_ids)
 
 

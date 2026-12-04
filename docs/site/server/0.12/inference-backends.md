@@ -42,6 +42,7 @@ A node is a JSON object with these fields:
 | `max_concurrent` | `64` | Requests in flight before the server routes elsewhere. Roughly the vLLM instance's `--max-num-seqs`. |
 | `multimodal` | `false` | Recorded and displayed. See the limits below. |
 | `max_output_tokens` | `null` | The longest reply, in tokens, a request may ask of this node. A request asking for more is sent with this number instead; one asking for less, or naming none, goes as sent. `null` uses the model family's default in `/v1/chat/models` and holds no request. See [Output length](#output-length). |
+| `model_max_output_tokens` | `[]` | A served model's own longest reply, `[{"model": "gpt-5-chat-latest", "max_output_tokens": 16384}]`, winning over `max_output_tokens` for that model. One entry per model it serves, 1 to 1,000,000 tokens. See [Output length](#output-length). |
 
 ```json
 [
@@ -248,7 +249,7 @@ On the CLI, `--model` chooses, `-m/--message` sends one message and `-p/--pipe` 
 
 ## Output length
 
-Every model entry in `GET /v1/chat/models` has a `max_output_tokens`, the longest reply igni should ask for. It is the smallest `max_output_tokens` set on the connections that serve the model to the caller's organisation. When none of them sets one, it is the model family's default, matched on the model id's longest prefix (a routing prefix such as `us.anthropic.` or `openai/` is ignored). When the family is unknown too, it is `null`.
+Every model entry in `GET /v1/chat/models` has a `max_output_tokens`, the longest reply igni should ask for. Each connection that serves the model to the caller's organisation gives its number for it: the model's own maximum when an admin set one on the connection (`model_max_output_tokens`), else the connection's `max_output_tokens`. The entry is the smallest of them. When none of them gives one, it is the model family's default, matched on the model id's longest prefix (a routing prefix such as `us.anthropic.` or `openai/` is ignored). When the family is unknown too, it is `null`.
 
 | Model id starts with | Default |
 |---|---|
@@ -261,6 +262,8 @@ Every model entry in `GET /v1/chat/models` has a `max_output_tokens`, the longes
 | anything else | none |
 
 A connection's own `max_output_tokens` is also a ceiling at the proxy, on `/v1/chat/completions` (`max_tokens` and `max_completion_tokens`) and on `/v1/messages` (`max_tokens`). A request asking for more is sent with the connection's number; the family default does not hold requests. Set it in the portal (**Max output tokens** on the connection), in `PATCH /v1/portal/inference/nodes/{node_id}` (`null` goes back to the family default), or on a node in `INFERENCE_BACKENDS`.
+
+The table knows families, not every model in them: `gpt-5-chat-latest` writes far less than `gpt-5`'s 128,000. Give such a model its own maximum on the connection that serves it rather than waiting for a release: in the portal (**Max output tokens per model** on the connection, one `model = tokens` line each), in `model_max_output_tokens` on `POST` or `PATCH /v1/portal/inference/nodes` (a `PATCH` replaces the whole list; `[]` clears it), or on a node in `INFERENCE_BACKENDS`. A model's own number is reported for it and holds a request for it at the proxy, the same way as the connection's. Setting it is audited with each model's name and number.
 
 ## Thinking blocks from another conversation
 

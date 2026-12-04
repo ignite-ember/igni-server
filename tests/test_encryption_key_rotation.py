@@ -431,6 +431,7 @@ _SECRET_NAMED_BUT_NOT_A_SECRET = {
     ('org_run_quotas', 'max_turn_tokens'): 'a count',
     ('org_model_budgets', 'max_tokens'): 'a count',
     ('inference_nodes', 'max_output_tokens'): 'a count',
+    ('inference_nodes', 'model_max_output_tokens'): 'counts, one per model',
 }
 
 _SECRET_NAME = re.compile(r'token|secret|passw|api_?key|private|credential|hash')

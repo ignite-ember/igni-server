@@ -8,7 +8,7 @@ import { Banner } from '../../ui/Banner'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
 import { Field } from '../../ui/Field'
-import { Select, TextInput } from '../../ui/inputs'
+import { Select, Textarea, TextInput } from '../../ui/inputs'
 import { useToast } from '../../ui/useToast'
 import type { OrganisationChoiceValue } from '../availability/availableTo'
 import { OrganisationChoice } from '../availability/OrganisationChoice'
@@ -17,7 +17,7 @@ import { CloudBackendFields } from './CloudBackendFields'
 import { INFERENCE_STATUS_KEY } from './fleet'
 import { GpuNodeFields } from './GpuNodeFields'
 import { isCloud, KINDS } from './kinds'
-import { draftProblem, EMPTY_DRAFT, MAX_OUTPUT_HINT, type NodeDraft, pinnedNodeOf } from './nodeDraft'
+import { draftProblem, EMPTY_DRAFT, MAX_OUTPUT_HINT, MODEL_MAX_OUTPUT_HINT, type NodeDraft, pinnedNodeOf } from './nodeDraft'
 
 /**
  * Add a connection: the customer's own GPU server, or a cloud's model
@@ -164,6 +164,15 @@ export function NodeDialog({ onClose, forOrganisation = false }: { onClose: () =
           value={draft.maxOutputTokens}
           onChange={(e) => edit({ maxOutputTokens: e.target.value })}
           style={{ width: 120 }}
+        />
+      </Field>
+
+      <Field label="Max output tokens per model" hint={MODEL_MAX_OUTPUT_HINT}>
+        <Textarea
+          value={draft.modelMaxOutputText}
+          placeholder="gpt-5-chat-latest = 16384"
+          onChange={(e) => edit({ modelMaxOutputText: e.target.value })}
+          rows={2}
         />
       </Field>
 

@@ -240,7 +240,8 @@ class InferenceBackendPool:
     async def served_models(self, *, org_id: str | None = None) -> list[ServedModel]:
         """Each model a backend *org_id* may use serves, once, in the order first named.
 
-        Its longest reply is the smallest maximum its connections set, else its family's default.
+        Its longest reply is the smallest maximum its connections set for it (a model's own, else the
+        connection's), else its family's default.
         """
         backends = self._visible(await self._provider.load(), org_id)
         drained = await self._drains.drained_ids()
@@ -253,10 +254,9 @@ class InferenceBackendPool:
                         served[name] = known = ServedModel(id=name, wire=backend.wire, multimodal=backend.multimodal)
                     elif not backend.multimodal:
                         known.multimodal = False
-                    if backend.max_output_tokens is not None:
-                        known.max_output_tokens = min(
-                            known.max_output_tokens or backend.max_output_tokens, backend.max_output_tokens
-                        )
+                    ceiling = backend.max_output_tokens_for(name)
+                    if ceiling is not None:
+                        known.max_output_tokens = min(known.max_output_tokens or ceiling, ceiling)
         for model in served.values():
             if model.max_output_tokens is None:
                 model.max_output_tokens = family_max_output_tokens(model.id)

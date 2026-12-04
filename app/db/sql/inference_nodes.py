@@ -16,6 +16,7 @@ from app.db.sql.schemas.available_to import AvailableTo
 from app.db.sql.schemas.chosen_organisations import ChosenOrganisations
 from app.db.sql.schemas.inference_node import NodeChanges, NodeIdAlreadyRegistered
 from app.services.ai.backend import InferenceBackend
+from app.services.ai.model_output_limit import ModelOutputLimit
 from app.services.ai.providers.auth import AuthMethod, default_method
 from app.services.ai.providers.kinds import BackendKind
 from app.services.secrets import decrypt_secret, encrypt_secret
@@ -124,6 +125,7 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
                 max_concurrent=backend.max_concurrent,
                 multimodal=backend.multimodal,
                 max_output_tokens=backend.max_output_tokens,
+                model_max_output_tokens=[limit.model_dump() for limit in backend.model_max_output_tokens],
                 kind=backend.kind.value,
                 region=backend.region,
                 project=backend.project,
@@ -186,6 +188,8 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
                 node.multimodal = changes.multimodal
             if changes.sets_max_output_tokens():
                 node.max_output_tokens = changes.max_output_tokens
+            if changes.model_max_output_tokens is not None:
+                node.model_max_output_tokens = [limit.model_dump() for limit in changes.model_max_output_tokens]
             if changes.enabled is not None:
                 node.enabled = changes.enabled
             if changes.api_key is not None:
@@ -261,6 +265,7 @@ class InferenceNodeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
             max_concurrent=int(node.max_concurrent),
             multimodal=bool(node.multimodal),
             max_output_tokens=node.max_output_tokens,
+            model_max_output_tokens=[ModelOutputLimit.model_validate(limit) for limit in node.model_max_output_tokens],
             kind=BackendKind(node.kind),
             region=node.region,
             project=node.project,

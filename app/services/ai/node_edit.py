@@ -71,6 +71,8 @@ class NodeEdit:
         }
         if written.sets_max_output_tokens():
             overrides['max_output_tokens'] = written.max_output_tokens
+        if written.model_max_output_tokens is not None:
+            overrides['model_max_output_tokens'] = written.model_max_output_tokens
         if written.auth is None and self._clears_the_current_secret(written):
             # No method named: what remains says which it is now (`default_method`).
             overrides['auth'] = None

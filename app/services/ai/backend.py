@@ -14,6 +14,7 @@ import json
 from pydantic import BaseModel, ConfigDict, Field, model_validator, ValidationError
 
 from app.services.ai.connection_scope import ConnectionScope
+from app.services.ai.model_output_limit import ModelOutputLimit
 from app.services.ai.providers.auth import AuthMethod, default_method, METHODS
 from app.services.ai.providers.credentials import Signer
 from app.services.ai.providers.kinds import BackendKind, Wire
@@ -110,6 +111,9 @@ class InferenceBackend(BaseModel):
     #: The longest reply a request may ask of it, in tokens; None is the model family's default.
     max_output_tokens: int | None = Field(default=None, gt=0)
 
+    #: A served model's own longest reply, winning over `max_output_tokens` for that model.
+    model_max_output_tokens: list[ModelOutputLimit] = Field(default_factory=list)
+
     #: What the portal calls it; None shows the id. Only a portal-added row has one.
     name: str | None = None
 
@@ -136,6 +140,11 @@ class InferenceBackend(BaseModel):
         adapters are opt-in by name.
         """
         return self.models[0]
+
+    def max_output_tokens_for(self, model: str) -> int | None:
+        """*model*'s longest reply here: its own maximum, else the connection's, else None for the family's."""
+        own = next((limit.max_output_tokens for limit in self.model_max_output_tokens if limit.model == model), None)
+        return own if own is not None else self.max_output_tokens
 
     @property
     def scope(self) -> ConnectionScope:
@@ -245,6 +254,13 @@ class InferenceBackend(BaseModel):
         unknown = sorted(set(self.model_ids) - set(self.models))
         if unknown:
             raise ValueError(f'{where}: model_ids names models it does not serve: {", ".join(unknown)}')
+        limited = [limit.model for limit in self.model_max_output_tokens]
+        unserved = sorted(set(limited) - set(self.models))
+        if unserved:
+            raise ValueError(f'{where}: a maximum output is set for models it does not serve: {", ".join(unserved)}')
+        twice = sorted({model for model in limited if limited.count(model) > 1})
+        if twice:
+            raise ValueError(f'{where}: a model has more than one maximum output: {", ".join(twice)}')
         return self
 
     def _auth_fits(self, where: str, auth: AuthMethod) -> None:
@@ -306,7 +322,7 @@ class BackendLease(BaseModel):
     model_ids: dict[str, str] = Field(default_factory=dict)
     #: The organisation owning the connection; None is shared.
     owner_org_id: str | None = None
-    #: The connection's own ceiling on a request's output tokens; None leaves the request alone.
+    #: The connection's ceiling on a request's output tokens for this model; None leaves the request alone.
     max_output_tokens: int | None = None
 
     @classmethod
@@ -326,7 +342,7 @@ class BackendLease(BaseModel):
             credential=backend.credential,
             model_ids=dict(backend.model_ids),
             owner_org_id=backend.owner_org_id,
-            max_output_tokens=backend.max_output_tokens,
+            max_output_tokens=backend.max_output_tokens_for(model),
         )
 
     @property

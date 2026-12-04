@@ -14,6 +14,7 @@ import {
   EMPTY_DRAFT,
   type NodeDraft,
   parseModelIds,
+  parseModelMaxOutput,
   pinnedNodeOf,
   pinnedNodeUpdateOf,
 } from '../nodeDraft'
@@ -132,6 +133,59 @@ describe('the maximum output', () => {
     expect(draftOf({ ...stored, max_output_tokens: 20000 }).maxOutputTokens).toBe('20000')
     expect(draftOf({ ...stored, max_output_tokens: null }).maxOutputTokens).toBe('')
     expect(draftOf(stored).maxOutputTokens).toBe('')
+  })
+})
+
+describe('each model\'s own maximum output', () => {
+  const LINES = 'gpt-5-chat-latest = 16384\n\n  gpt-5=128000  '
+
+  test('reads each model = tokens line, and keeps every other non-blank line as rejected', () => {
+    expect(parseModelMaxOutput(`${LINES}\ngpt-4: 8192\n= 5\nm = 0\nm = 1.5\nm = 1000001\nm = lots`)).toEqual({
+      limits: [
+        { model: 'gpt-5-chat-latest', max_output_tokens: 16384 },
+        { model: 'gpt-5', max_output_tokens: 128000 },
+      ],
+      rejected: ['gpt-4: 8192', '= 5', 'm = 0', 'm = 1.5', 'm = 1000001', 'm = lots'],
+    })
+    expect(parseModelMaxOutput('m = 1000000').limits).toEqual([{ model: 'm', max_output_tokens: 1_000_000 }])
+  })
+
+  test('adding sends the lines typed, and leaves the field out when there are none', () => {
+    expect(pinnedNodeOf({ ...AZURE, modelMaxOutputText: LINES }, AMBIENT).model_max_output_tokens).toEqual([
+      { model: 'gpt-5-chat-latest', max_output_tokens: 16384 },
+      { model: 'gpt-5', max_output_tokens: 128000 },
+    ])
+    expect('model_max_output_tokens' in pinnedNodeOf(AZURE, AMBIENT)).toBe(false)
+    const gpu = { ...EMPTY_DRAFT, nodeId: 'gpu', baseUrl: 'http://gpu/v1', models: ['m'], modelMaxOutputText: 'm = 4096' }
+    expect(pinnedNodeOf(gpu, undefined).model_max_output_tokens).toEqual([{ model: 'm', max_output_tokens: 4096 }])
+  })
+
+  test('an edit always sends the whole list, empty when the field is blank so they are cleared', () => {
+    expect(pinnedNodeUpdateOf({ ...AZURE, modelMaxOutputText: 'gpt-5 = 64000' }, AMBIENT).model_max_output_tokens).toEqual([
+      { model: 'gpt-5', max_output_tokens: 64000 },
+    ])
+    expect(pinnedNodeUpdateOf(AZURE, AMBIENT).model_max_output_tokens).toEqual([])
+  })
+
+  test('a line that is not one is refused before the round trip, naming it', () => {
+    expect(draftProblem({ ...AZURE, modelMaxOutputText: 'gpt-5 = 64000\ngpt-5 64000' }, AMBIENT, { adding: false })).toBe(
+      'Each model\'s maximum is a line "model = tokens", a whole number from 1 to 1,000,000, and this is not: gpt-5 64000',
+    )
+    expect(draftProblem({ ...AZURE, modelMaxOutputText: LINES }, AMBIENT, { adding: false })).toBeNull()
+  })
+
+  test('the edit form starts from the stored maximums, one line each, or blank', () => {
+    const stored = {
+      node_id: 'n', base_url: 'http://n/v1', models: ['a', 'b'], max_concurrent: 4, multimodal: false, enabled: true,
+      has_api_key: false, kind: 'openai' as const, region: null, project: null, model_ids: {}, auth: 'none' as const,
+      auth_settings: {}, has_credential: false,
+    }
+    const limits = [
+      { model: 'a', max_output_tokens: 100 },
+      { model: 'b', max_output_tokens: 200 },
+    ]
+    expect(draftOf({ ...stored, model_max_output_tokens: limits }).modelMaxOutputText).toBe('a = 100\nb = 200')
+    expect(draftOf(stored).modelMaxOutputText).toBe('')
   })
 })
 

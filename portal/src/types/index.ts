@@ -139,6 +139,12 @@ export interface NodeDrain {
   reason: string | null
 }
 
+/** One served model's own longest reply on a connection; it wins over the connection's. */
+export interface ModelOutputLimit {
+  model: string
+  max_output_tokens: number
+}
+
 /** A node an admin added by hand. The api_key is never returned. */
 export interface PinnedNode {
   /** The id the server gave it: the name chosen plus a random suffix, or the id typed before names. */
@@ -151,6 +157,8 @@ export interface PinnedNode {
   multimodal: boolean
   /** The longest reply a request may ask of it; null (or absent, from an older server) is the family's default. */
   max_output_tokens?: number | null
+  /** Each served model's own longest reply; absent from an older server. */
+  model_max_output_tokens?: ModelOutputLimit[]
   enabled: boolean
   has_api_key: boolean
   kind: BackendKind
@@ -179,6 +187,8 @@ export interface PinnedNodeUpdate {
   multimodal?: boolean
   /** Null goes back to the model family's default. */
   max_output_tokens?: number | null
+  /** Replaces every model's own maximum; an empty list clears them. */
+  model_max_output_tokens?: ModelOutputLimit[]
   enabled?: boolean
   region?: string
   project?: string
@@ -202,6 +212,8 @@ export interface PinnedNodeInput {
   multimodal: boolean
   /** Absent uses the model family's default. */
   max_output_tokens?: number
+  /** Absent: no model has a maximum of its own. */
+  model_max_output_tokens?: ModelOutputLimit[]
   kind?: BackendKind
   region?: string
   project?: string

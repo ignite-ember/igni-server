@@ -17,6 +17,7 @@ from app.db.sql.schemas.available_to import AvailableTo
 from app.db.sql.schemas.inference_node import NodeChanges
 from app.services.ai.backend import InferenceBackend
 from app.services.ai.connection_scope import ConnectionScope
+from app.services.ai.model_output_limit import ModelOutputLimit
 from app.services.ai.providers.auth import AuthMethod, METHODS, SecretSlot
 from app.services.ai.providers.kinds import BackendKind, Wire
 
@@ -68,6 +69,13 @@ class PinnedNodeCreate(BaseModel):
             "Null uses the model family's default (e.g. 128000 for current Claude models and GPT-5)"
         ),
     )
+    model_max_output_tokens: list[ModelOutputLimit] = Field(
+        default_factory=list,
+        description=(
+            "A served model's own longest reply, in tokens, winning over max_output_tokens for that model; "
+            'one entry per model'
+        ),
+    )
     region: str | None = Field(
         default=None, description='Vertex AI or Bedrock: where the model runs, e.g. europe-west4, eu-central-1'
     )
@@ -117,6 +125,7 @@ class PinnedNodeCreate(BaseModel):
             max_concurrent=self.max_concurrent,
             multimodal=self.multimodal,
             max_output_tokens=self.max_output_tokens,
+            model_max_output_tokens=self.model_max_output_tokens,
             region=self.region,
             project=self.project,
             credential=self.credential or None,
@@ -144,6 +153,8 @@ class PinnedNodeUpdate(BaseModel):
     multimodal: bool | None = None
     #: A number, or null for the family's default; absent leaves it unchanged.
     max_output_tokens: int | None = Field(default=None, gt=0)
+    #: Every served model's own maximum output, replacing those set before; `[]` clears them, absent leaves them.
+    model_max_output_tokens: list[ModelOutputLimit] | None = None
     enabled: bool | None = None
     region: str | None = None
     project: str | None = None
@@ -195,6 +206,8 @@ class PinnedNodeView(BaseModel):
     multimodal: bool
     #: The longest reply a request may ask of it; null is the model family's default.
     max_output_tokens: int | None = None
+    #: Each served model's own longest reply, winning over `max_output_tokens` for that model.
+    model_max_output_tokens: list[ModelOutputLimit] = Field(default_factory=list)
     enabled: bool
     has_api_key: bool
     kind: BackendKind
@@ -224,6 +237,7 @@ class PinnedNodeView(BaseModel):
             max_concurrent=int(node.max_concurrent),
             multimodal=bool(node.multimodal),
             max_output_tokens=node.max_output_tokens,
+            model_max_output_tokens=[ModelOutputLimit.model_validate(limit) for limit in node.model_max_output_tokens],
             enabled=bool(node.enabled),
             has_api_key=bool(node.api_key),
             kind=BackendKind(node.kind),

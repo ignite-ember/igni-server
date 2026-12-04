@@ -7414,6 +7414,31 @@
         "title": "ModelBudgetsResponse",
         "type": "object"
       },
+      "ModelOutputLimit": {
+        "description": "One served model's maximum output tokens on one connection; it wins over the connection's and the family's.",
+        "properties": {
+          "max_output_tokens": {
+            "description": "The longest reply a request for it may ask, in tokens",
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "Max Output Tokens",
+            "type": "integer"
+          },
+          "model": {
+            "description": "A model the connection serves, as callers name it",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "max_output_tokens"
+        ],
+        "title": "ModelOutputLimit",
+        "type": "object"
+      },
       "ModelUsagePoint": {
         "description": "One model's tokens and requests over the window.",
         "properties": {
@@ -10300,6 +10325,14 @@
             "title": "Model Ids",
             "type": "object"
           },
+          "model_max_output_tokens": {
+            "description": "A served model's own longest reply, in tokens, winning over max_output_tokens for that model; one entry per model",
+            "items": {
+              "$ref": "#/components/schemas/ModelOutputLimit"
+            },
+            "title": "Model Max Output Tokens",
+            "type": "array"
+          },
           "models": {
             "description": "Model ids to route here, base plus any LoRA adapters",
             "items": {
@@ -10511,6 +10544,20 @@
             ],
             "title": "Model Ids"
           },
+          "model_max_output_tokens": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ModelOutputLimit"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Max Output Tokens"
+          },
           "models": {
             "anyOf": [
               {
@@ -10641,6 +10688,13 @@
             },
             "title": "Model Ids",
             "type": "object"
+          },
+          "model_max_output_tokens": {
+            "items": {
+              "$ref": "#/components/schemas/ModelOutputLimit"
+            },
+            "title": "Model Max Output Tokens",
+            "type": "array"
           },
           "models": {
             "items": {
