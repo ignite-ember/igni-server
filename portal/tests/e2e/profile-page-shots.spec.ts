@@ -1,7 +1,7 @@
 /**
  * Pictures of a cloud workspace profile's page and the Profiles tab, for
- * looking at rather than asserting: the page at 1280 and 1920 wide (one
- * and two columns of settings), light and dark, with a refused build
+ * looking at rather than asserting: the page at 1280 and 1920 wide, its
+ * General tab, light and dark, with a refused build
  * waiting for a super admin, and the Profiles tab with one tall card.
  *
  *   PORTAL_E2E_SHOTS=1 npx playwright test profile-page-shots

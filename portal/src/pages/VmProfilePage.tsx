@@ -1,8 +1,10 @@
 /**
  * One cloud workspace profile on its own page, under Cloud workspaces ›
- * Profiles: every setting, its last layer build, and a refused build's
- * privileged changes for a super admin to approve, and its secrets. `profiles/new` is the
- * same page, empty. A super admin may open any organisation's with `?org=`.
+ * Profiles, in tabs kept in `?tab=`: General (name and size), Behaviour,
+ * Packages (with the last layer build), Privileged changes (with a refused
+ * build's paths for a super admin to approve) and Secrets. `profiles/new` is
+ * the same page, empty, without Secrets. A super admin may open any
+ * organisation's with `?org=`.
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -11,7 +13,9 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { profilesPath } from '../components/profiles/paths'
+import { awaitingOf } from '../components/profiles/privilegedAreas'
 import { ProfileForm } from '../components/profiles/ProfileForm'
+import { PROFILE_SETTINGS_TABS, type ProfileSettingsTab } from '../components/profiles/settingsTabs'
 import { SecretsSection } from '../components/secrets/SecretsSection'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useMe } from '../hooks/useMe'
@@ -19,7 +23,23 @@ import type { VmProfile, VmProfileSettings, VmProfilesOverview } from '../types'
 import { Banner } from '../ui/Banner'
 import { PageEmpty } from '../ui/PageEmpty'
 import { PageLoading, PageShell } from '../ui/PageShell'
+import { Tabs } from '../ui/Tabs'
 import { useToast } from '../ui/useToast'
+
+type ProfileTab = ProfileSettingsTab | 'secrets'
+
+const TAB_LABELS: Record<ProfileTab, string> = {
+  general: 'General',
+  behaviour: 'Behaviour',
+  packages: 'Packages',
+  privileged: 'Privileged changes',
+  secrets: 'Secrets',
+}
+
+/** The tab a `?tab=` value names, or General when it names none the page has. */
+function tabOf(param: string | null, tabs: readonly ProfileTab[]): ProfileTab {
+  return tabs.find((tab) => tab === param) ?? 'general'
+}
 
 const BLANK_PROFILE: VmProfileSettings = {
   name: '',
@@ -42,7 +62,7 @@ export function VmProfilePage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const toast = useToast()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const me = useMe()
   const org = params.get('org')
   const orgId = org ?? me.data?.org_id ?? ''
@@ -57,6 +77,18 @@ export function VmProfilePage() {
   const profile = creating ? undefined : overview.data?.profiles.find((p) => p.id === id)
   const title = creating ? 'New profile' : (profile?.name ?? 'Profile')
   useDocumentTitle(title)
+  const tabs: readonly ProfileTab[] = profile ? [...PROFILE_SETTINGS_TABS, 'secrets'] : PROFILE_SETTINGS_TABS
+  const activeTab = tabOf(params.get('tab'), tabs)
+  /** The address of a tab: General is the bare page; `?org=` stays. */
+  const tabHref = (tab: ProfileTab) => {
+    const next = new URLSearchParams(params)
+    if (tab === 'general') next.delete('tab')
+    else next.set('tab', tab)
+    const query = next.toString()
+    return query ? `?${query}` : '?'
+  }
+  const showTab = (tab: ProfileTab) => setParams(new URLSearchParams(tabHref(tab).slice(1)), { replace: true })
+  const waiting = profile ? awaitingOf(profile).length : 0
 
   const save = useMutation({
     mutationFn: (settings: VmProfileSettings) =>
@@ -83,8 +115,27 @@ export function VmProfilePage() {
     { label: 'Profiles', to: back },
     { label: title },
   ]
+  const header =
+    overview.data && (creating || profile) ? (
+      <Tabs
+        label="Profile sections"
+        current={activeTab}
+        items={tabs.map((tab) => ({
+          id: tab,
+          label: TAB_LABELS[tab],
+          to: tabHref(tab),
+          ...(tab === 'privileged' && waiting > 0 && { count: waiting }),
+        }))}
+      />
+    ) : undefined
   const shell = (children: React.ReactNode) => (
-    <PageShell title={title} crumbs={crumbs} wide onEscape={() => navigate(back)} subtitle={creating ? 'How big each workspace is and what its layer holds.' : undefined}>
+    <PageShell
+      title={title}
+      crumbs={crumbs}
+      tabs={header}
+      onEscape={() => navigate(back)}
+      subtitle={creating ? 'How big each workspace is and what its layer holds.' : undefined}
+    >
       {children}
     </PageShell>
   )
@@ -113,8 +164,13 @@ export function VmProfilePage() {
         onApprove={(paths) => approve.mutateAsync(paths)}
         approving={approve.isPending}
         approveError={approve.isError ? refusalOf(approve.error) : null}
+        tab={activeTab === 'secrets' ? undefined : activeTab}
+        hidden={activeTab === 'secrets'}
+        onShowTab={showTab}
       />
-      {profile && <SecretsSection path={`/portal/orgs/${orgId}/vm-profiles/${profile.id}/secrets`} whose="this profile's" />}
+      {profile && activeTab === 'secrets' && (
+        <SecretsSection path={`/portal/orgs/${orgId}/vm-profiles/${profile.id}/secrets`} whose="this profile's" />
+      )}
     </>,
   )
 }

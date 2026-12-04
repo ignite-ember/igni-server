@@ -1,8 +1,9 @@
 /**
  * A cloud workspace profile's own page, under Cloud workspaces › Profiles:
- * every setting in create and edit mode, two columns on a wide window and
- * one on a narrow one, its last build, and a refused build's privileged
- * changes — approvable by a super admin, waiting for one otherwise.
+ * every setting in create and edit mode, in tabs (General, Behaviour,
+ * Packages, Privileged changes, Secrets), its last build, and a refused
+ * build's privileged changes — approvable by a super admin, waiting for one
+ * otherwise.
  */
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
@@ -35,21 +36,9 @@ function renderPage(route: string) {
   )
 }
 
-/** Every media query answers *wide*: the window is wide, or not. */
-function windowIs(wide: boolean) {
-  vi.spyOn(window, 'matchMedia').mockImplementation(
-    (query: string) =>
-      ({
-        matches: query.includes('min-width: 1200px') ? wide : false,
-        media: query,
-        onchange: null,
-        addListener: () => {},
-        removeListener: () => {},
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        dispatchEvent: () => false,
-      }) as MediaQueryList,
-  )
+/** Shows the profile tab whose label starts with *name*. */
+async function openTab(name: string) {
+  await userEvent.click(await screen.findByRole('link', { name: new RegExp(`^${name}`) }))
 }
 
 afterEach(() => {
@@ -84,6 +73,7 @@ describe('VmProfilePage', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Browser' })).toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: 'Breadcrumbs' })).getByText('Browser')).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('textbox', { name: /^Name/ })).toHaveValue('Browser')
+    await openTab('Packages')
     expect(screen.getByRole('textbox', { name: /apt packages/ })).toHaveValue('chromium')
     const last = within(screen.getByRole('region', { name: 'Last build' }))
     expect(last.getByText('Ready')).toBeInTheDocument()
@@ -111,34 +101,75 @@ describe('VmProfilePage', () => {
     expect(await screen.findByText('The Profiles tab')).toBeInTheDocument()
   })
 
-  describe('the layout', () => {
-    test('a wide window puts size and behaviour beside packages, privileged changes and the last build', async () => {
-      windowIs(true)
+  describe('the tabs', () => {
+    test('General shows the name and size; each other tab shows its own sections', async () => {
       server.use(http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(OVERVIEW)))
-
       renderPage('/cloud-workspaces/profiles/p-browser')
 
-      const form = await screen.findByRole('form', { name: 'Profile settings' })
-      expect(form).toHaveAttribute('data-layout', 'wide')
-      expect(form).toHaveClass('profile-layout--wide')
-      const left = within(screen.getByTestId('profile-column-settings'))
-      const right = within(screen.getByTestId('profile-column-layer'))
-      expect(left.getByRole('region', { name: 'Size' })).toBeInTheDocument()
-      expect(left.getByRole('region', { name: 'Behaviour' })).toBeInTheDocument()
-      expect(right.getByRole('region', { name: 'Packages' })).toBeInTheDocument()
-      expect(right.getByRole('region', { name: 'Privileged changes' })).toBeInTheDocument()
-      expect(right.getByRole('region', { name: 'Last build' })).toBeInTheDocument()
+      const tabs = within(await screen.findByRole('navigation', { name: 'Profile sections' }))
+      expect(tabs.getAllByRole('link').map((l) => l.textContent)).toEqual(['General', 'Behaviour', 'Packages', 'Privileged changes', 'Secrets'])
+      expect(tabs.getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page')
+      expect(screen.getByRole('region', { name: 'Size' })).toBeVisible()
+      expect(screen.queryByRole('region', { name: 'Behaviour' })).not.toBeInTheDocument()
+
+      await openTab('Packages')
+      expect(screen.getByRole('region', { name: 'Packages' })).toBeVisible()
+      expect(screen.getByRole('region', { name: 'Last build' })).toBeVisible()
+      expect(screen.queryByRole('region', { name: 'Size' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Save profile' })).toBeVisible()
     })
 
-    test('a narrow window is one column', async () => {
-      windowIs(false)
-      server.use(http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(OVERVIEW)))
+    test('an edit on one tab is kept while another is shown, and saved with the rest', async () => {
+      let sent: Record<string, unknown> | null = null
+      server.use(
+        http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(OVERVIEW)),
+        http.put('/v1/portal/orgs/demo-org-001/vm-profiles/p-browser', async ({ request }) => {
+          sent = (await request.json()) as Record<string, unknown>
+          return HttpResponse.json(BROWSER)
+        }),
+      )
+      renderPage('/cloud-workspaces/profiles/p-browser')
+      const name = await screen.findByRole('textbox', { name: /^Name/ })
+      await userEvent.clear(name)
+      await userEvent.type(name, 'Browser 2')
 
+      await openTab('Behaviour')
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Internet access' }))
+      await openTab('General')
+      expect(screen.getByRole('textbox', { name: /^Name/ })).toHaveValue('Browser 2')
+      await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+
+      await expect.poll(() => sent?.name).toBe('Browser 2')
+      expect(sent!.internet).toBe(!BROWSER.internet)
+    })
+
+    test('a problem found on Save shows the tab it is on', async () => {
+      server.use(http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(OVERVIEW)))
+      renderPage('/cloud-workspaces/profiles/new?tab=packages')
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Save profile' }))
+
+      expect(await screen.findByText('Give it a name, such as Standard or Data science.')).toBeVisible()
+      expect(screen.getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page')
+    })
+
+    test('a refused build counts its waiting changes on the Privileged changes tab', async () => {
+      server.use(
+        http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () =>
+          HttpResponse.json({ ...OVERVIEW, profiles: [STANDARD, { ...BROWSER, last_build: REFUSED_BUILD }] }),
+        ),
+      )
       renderPage('/cloud-workspaces/profiles/p-browser')
 
-      const form = await screen.findByRole('form', { name: 'Profile settings' })
-      expect(form).toHaveAttribute('data-layout', 'narrow')
-      expect(form).not.toHaveClass('profile-layout--wide')
+      expect(await screen.findByRole('link', { name: /^Privileged changes/ })).toHaveTextContent('Privileged changes2')
+    })
+
+    test('a new profile has no Secrets tab', async () => {
+      server.use(http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(OVERVIEW)))
+      renderPage('/cloud-workspaces/profiles/new')
+
+      const tabs = within(await screen.findByRole('navigation', { name: 'Profile sections' }))
+      expect(tabs.queryByRole('link', { name: 'Secrets' })).not.toBeInTheDocument()
     })
   })
 
@@ -163,7 +194,7 @@ describe('VmProfilePage', () => {
 
     test('a super admin sees the packages, each path with its area and package, when and where, and the build log', async () => {
       serve(true)
-      renderPage('/cloud-workspaces/profiles/p-browser')
+      renderPage('/cloud-workspaces/profiles/p-browser?tab=privileged')
 
       const box = within(await screen.findByRole('region', { name: 'Refused build' }))
       expect(box.getByText("The last build of this profile's layer was refused")).toBeInTheDocument()
@@ -182,14 +213,17 @@ describe('VmProfilePage', () => {
       const log = screen.getByText('Build log').closest('details')!
       expect(log).not.toHaveAttribute('open')
       await userEvent.click(box.getByRole('button', { name: 'Read the build log' }))
-      expect(log).toHaveAttribute('open')
+      // The log is on the Packages tab, which the button shows.
+      expect(screen.getByRole('link', { name: 'Packages' })).toHaveAttribute('aria-current', 'page')
+      await expect.poll(() => log.hasAttribute('open')).toBe(true)
+      expect(log).toBeVisible()
       expect(log).toHaveTextContent('R5: the layer changes privileged paths')
     })
 
     test('approving sends exactly those paths and lists them on the page', async () => {
       let sent: Record<string, unknown> | null = null
       serve(true, (b) => (sent = b))
-      renderPage('/cloud-workspaces/profiles/p-browser')
+      renderPage('/cloud-workspaces/profiles/p-browser?tab=privileged')
 
       await userEvent.click(await screen.findByRole('button', { name: 'Approve these 2 changes' }))
 
@@ -201,7 +235,7 @@ describe('VmProfilePage', () => {
 
     test("an org admin sees the same box, waiting for a super admin's approval, without the button", async () => {
       serve(false)
-      renderPage('/cloud-workspaces/profiles/p-browser')
+      renderPage('/cloud-workspaces/profiles/p-browser?tab=privileged')
 
       const box = within(await screen.findByRole('region', { name: 'Refused build' }))
       expect(box.getByText("The last build of this profile's layer was refused")).toBeInTheDocument()
@@ -213,7 +247,7 @@ describe('VmProfilePage', () => {
 
     test('Not now collapses the box, and the manual path box stays under it', async () => {
       serve(true)
-      renderPage('/cloud-workspaces/profiles/p-browser')
+      renderPage('/cloud-workspaces/profiles/p-browser?tab=privileged')
 
       await userEvent.click(await screen.findByRole('button', { name: 'Not now' }))
 
@@ -230,7 +264,7 @@ describe('VmProfilePage', () => {
           HttpResponse.json({ ...OVERVIEW, profiles: [STANDARD, { ...REFUSED, last_build: { ...REFUSED_BUILD, awaiting_approval: [] } }] }),
         ),
       )
-      renderPage('/cloud-workspaces/profiles/p-browser')
+      renderPage('/cloud-workspaces/profiles/p-browser?tab=packages')
 
       expect(await screen.findByRole('region', { name: 'Last build' })).toHaveTextContent('Refused')
       expect(screen.queryByRole('region', { name: 'Refused build' })).not.toBeInTheDocument()
@@ -250,6 +284,7 @@ describe('VmProfilePage', () => {
     renderPage('/cloud-workspaces/profiles/new')
     await screen.findByRole('textbox', { name: /^Name/ })
     await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), 'Headless')
+    await openTab('Packages')
     await userEvent.type(screen.getByRole('textbox', { name: /apt packages/ }), 'chromium ffmpeg')
     await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
 
@@ -273,6 +308,7 @@ describe('VmProfilePage', () => {
     renderPage('/cloud-workspaces/profiles/new')
     await screen.findByRole('textbox', { name: /^Name/ })
     await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), 'Researcher')
+    await openTab('Behaviour')
     expect(screen.getByRole('checkbox', { name: 'Internet access' })).not.toBeChecked()
     expect(screen.getByText(/may send data out/)).toBeInTheDocument()
     expect(screen.queryByText(/This profile grants internet access/)).not.toBeInTheDocument()
@@ -365,6 +401,7 @@ describe('VmProfilePage', () => {
     expect(screen.getByText(/Apps only/)).toBeInTheDocument()
     expect(screen.getByText(/never deleted this way while they are a member/)).toBeInTheDocument()
     await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), 'Quarterly')
+    await openTab('Behaviour')
     await userEvent.type(screen.getByRole('spinbutton', { name: /days unused/ }), '30')
     await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
 
@@ -439,9 +476,8 @@ describe('VmProfilePage', () => {
     test('an org admin sees the paths and the warning, may remove one and may not add one', async () => {
       let sent: Record<string, unknown> | null = null
       serve((b) => (sent = b), false)
-      renderPage('/cloud-workspaces/profiles/p-browser')
-      await screen.findByRole('textbox', { name: /^Name/ })
-      const section = within(screen.getByRole('region', { name: 'Privileged changes' }))
+      renderPage('/cloud-workspaces/profiles/p-browser?tab=privileged')
+      const section = within(await screen.findByRole('region', { name: 'Privileged changes' }))
       expect(section.getByText(/change how every program, shell or trust setting works in every cloud workspace using it/)).toBeInTheDocument()
       expect(section.getByText('/etc/ssl/certs/corp-ca.pem')).toBeInTheDocument()
       expect(section.queryByRole('textbox', { name: /Add a privileged path/ })).not.toBeInTheDocument()
@@ -455,9 +491,8 @@ describe('VmProfilePage', () => {
     test('a super admin adds a path', async () => {
       let sent: Record<string, unknown> | null = null
       serve((b) => (sent = b), true)
-      renderPage('/cloud-workspaces/profiles/p-browser')
-      await screen.findByRole('textbox', { name: /^Name/ })
-      const section = within(screen.getByRole('region', { name: 'Privileged changes' }))
+      renderPage('/cloud-workspaces/profiles/p-browser?tab=privileged')
+      const section = within(await screen.findByRole('region', { name: 'Privileged changes' }))
       await userEvent.type(section.getByRole('textbox', { name: /Add a privileged path/ }), '/etc/profile.d/')
       await userEvent.click(section.getByRole('button', { name: 'Add path' }))
       await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
@@ -468,9 +503,8 @@ describe('VmProfilePage', () => {
     test("the pause in memory is refused above the server's cap and empty sends the default", async () => {
       let sent: Record<string, unknown> | null = null
       serve((b) => (sent = b), false)
-      renderPage('/cloud-workspaces/profiles/p-browser')
-      await screen.findByRole('textbox', { name: /^Name/ })
-      const pause = screen.getByRole('spinbutton', { name: /Keep a paused workspace in memory/ })
+      renderPage('/cloud-workspaces/profiles/p-browser?tab=behaviour')
+      const pause = await screen.findByRole('spinbutton', { name: /Keep a paused workspace in memory/ })
       expect(pause).toHaveValue(120)
       await userEvent.clear(pause)
       await userEvent.type(pause, '601')
@@ -496,6 +530,9 @@ describe('VmProfilePage', () => {
     )
 
     const { unmount } = renderPage('/cloud-workspaces/profiles/p-browser')
+    await openTab('Secrets')
+    // The settings form stays mounted, out of sight, so unsaved edits survive.
+    expect(document.querySelector('form[aria-label="Profile settings"]')).not.toBeVisible()
     const section = (await screen.findByRole('heading', { name: 'Secrets' })).closest('section')!
     expect(await within(section).findByText('PIP_INDEX_TOKEN')).toBeInTheDocument()
     expect(section).toHaveTextContent("Agents in this profile's workspaces get these as environment variables")

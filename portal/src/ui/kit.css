@@ -1430,33 +1430,27 @@ a.hero-chip:hover {
   --measure: var(--measure-wide);
 }
 
-/* A profile's page: one column, or settings beside the layer on a wide window. */
+/* A profile's page: one tab of its settings at a time, the actions under every one. */
 .profile-layout {
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
 }
 
-.profile-layout--wide {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  align-items: start;
-  gap: var(--space-8);
-}
-
-.profile-layout--wide > .profile-layout-full {
-  grid-column: 1 / -1;
-}
-
 .profile-layout .form-row {
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
 }
 
-.profile-column {
+.profile-tab {
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
   min-width: 0;
+}
+
+.profile-tab[hidden],
+.profile-layout[hidden] {
+  display: none;
 }
 
 /* Adding a privileged path: the button beside the field, the hint under both. */
