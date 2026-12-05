@@ -5,7 +5,7 @@
  * organisation's default.
  */
 
-import type { AppAssignment, ProducerAssignment, VmProfile, VmProfilesOverview } from '../../types'
+import type { AppAssignment, GroupMode, ProducerAssignment, VmProfile, VmProfilesOverview } from '../../types'
 
 /** What an app says about its profile: its own, and the group it may be in. */
 type AppProfileFields = Pick<AppAssignment, 'vm_profile_id'> & { group_id?: string | null }
@@ -30,4 +30,17 @@ export function profileLabel(overview: VmProfilesOverview, profileId: string | n
 /** Who a profile reaches by name: the groups given it, and the apps in no group given it. */
 export function usersOf(profile: VmProfile, overview: VmProfilesOverview): ProducerAssignment[] {
   return [...overview.groups, ...overview.apps.filter((a) => !a.group_id)].filter((a) => a.vm_profile_id === profile.id)
+}
+
+/** The apps in a group, which get its profile in place of their own. */
+export function appsIn(groupId: string, overview: VmProfilesOverview | undefined): AppAssignment[] {
+  return overview?.apps.filter((a) => a.group_id === groupId) ?? []
+}
+
+/**
+ * Whether a group's profile reaches anyone: its people while igni may run
+ * in the cloud for them, or the apps in it, which always run in the cloud.
+ */
+export function groupProfileReaches(mode: GroupMode | undefined, appCount: number): boolean {
+  return mode !== 'local' || appCount > 0
 }

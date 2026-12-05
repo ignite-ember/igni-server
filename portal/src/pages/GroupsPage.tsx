@@ -23,6 +23,7 @@ import { CardGrid } from '../ui/CardGrid'
 import { HeaderTabs } from '../ui/HeaderTabs'
 import { useTabParam } from '../ui/useTabParam'
 import { RunQuotaSection } from '../components/limits/RunQuotaSection'
+import { appsIn, groupProfileReaches } from '../components/profiles/assignments'
 import { ProfileChip } from '../components/profiles/ProfileChip'
 import { countOf } from '../utils/plural'
 
@@ -44,11 +45,11 @@ function GroupCard({
   group: OrgGroupDetail
   description?: string
   actions?: ReactNode
-  /** The organisation's profiles, for an admin; a group whose people run igni only on their computers names none. */
+  /** The organisation's profiles, for an admin; a group whose profile reaches nobody, its people on their computers and no apps in it, names none. */
   profiles?: VmProfilesOverview
 }) {
   const profile =
-    profiles && group.mode !== 'local' ? (
+    profiles && groupProfileReaches(group.mode, appsIn(group.id, profiles).length) ? (
       <ProfileChip overview={profiles} profileId={profiles.groups.find((g) => g.id === group.id)?.vm_profile_id ?? null} />
     ) : null
   return (

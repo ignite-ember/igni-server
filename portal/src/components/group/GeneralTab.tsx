@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 
 import client from '../../api/client'
+import { useVmProfiles } from '../../hooks/useVmProfiles'
 import { KIND_BY_ID, KIND_ORDER } from '../../lib/entryKinds'
 import type { OrgGroupDetail, OrgGroupEntryList } from '../../types'
 import { Button } from '../../ui/Button'
@@ -9,9 +10,26 @@ import { Callout } from '../../ui/Callout'
 import { Chip } from '../../ui/Chip'
 import { DetailSection } from '../../ui/DetailSection'
 import { countOf } from '../../utils/plural'
+import { appsIn, groupProfileReaches, profileLabel } from '../profiles/assignments'
+import { CloudProfileSetting } from '../profiles/CloudProfileSetting'
 import { GroupMode } from './GroupMode'
 import { GroupModel } from './GroupModel'
 import { RUNS_ON } from './runsOn'
+
+/** What the group's cloud workspace profile is for: its people's workspaces while igni may run in the cloud, and its apps'. */
+function profileHint(onComputersOnly: boolean, appCount: number): string {
+  const apps = appCount === 1 ? 'the app in this group' : `the ${appCount} apps in this group`
+  if (onComputersOnly) {
+    const what =
+      appCount === 1
+        ? 'how big its cloud workspace is and whether it reaches the internet'
+        : 'how big their cloud workspaces are and whether they reach the internet'
+    return `What ${apps} ${appCount === 1 ? 'gets' : 'get'}: ${what}. Its people run igni only on their computers, so they get none.`
+  }
+  const size = "How big each person's cloud workspace is and whether it reaches the internet."
+  if (appCount === 0) return size
+  return `${size} ${apps.charAt(0).toUpperCase()}${apps.slice(1)} ${appCount === 1 ? 'gets' : 'get'} it too.`
+}
 
 /**
  * The group itself, laid out like the app's detail pages: what it gives
@@ -36,6 +54,12 @@ export function GeneralTab({
   const entries = entriesQuery.data?.entries ?? []
   // The Default group is what igni ships: read-only, except where igni runs.
   const canEdit = isAdmin && !group.is_default
+  // Profiles are an admin's to read. Like where igni runs, the profile can be changed on the Default group too.
+  const profiles = useVmProfiles(group.org_id, isAdmin)
+  const overview = profiles.data
+  const appCount = appsIn(group.id, overview).length
+  const showProfile = isAdmin && groupProfileReaches(group.mode, appCount)
+  const profileId = overview?.groups.find((g) => g.id === group.id)?.vm_profile_id ?? null
 
   const kinds = KIND_ORDER.map((kind) => ({ kind, count: entries.filter((e) => e.kind === kind).length })).filter(
     (k) => k.count > 0,
@@ -46,7 +70,7 @@ export function GeneralTab({
       {group.is_default && (
         <Callout>
           This is what igni ships. Its tools and agents are read-only; copy it to make a group you can change. Where
-          igni runs can still be changed here.
+          igni runs and its cloud workspace profile can still be changed here.
         </Callout>
       )}
 
@@ -93,6 +117,16 @@ export function GeneralTab({
           <dd>{group.default_model ?? 'Server default'}</dd>
           <dt>Runs on</dt>
           <dd>{RUNS_ON[group.mode ?? 'local_and_cloud']}</dd>
+          {showProfile && overview && (
+            <>
+              <dt>Cloud workspace</dt>
+              <dd>
+                <Link className="text-link" to={`/cloud-workspaces/profiles/${profileId ?? overview.default_profile_id}`}>
+                  {profileLabel(overview, profileId)}
+                </Link>
+              </dd>
+            </>
+          )}
         </dl>
       </DetailSection>
 
@@ -113,6 +147,18 @@ export function GeneralTab({
           isAdmin={isAdmin}
         />
       </DetailSection>
+
+      {showProfile && (
+        <DetailSection title="Cloud workspace">
+          <CloudProfileSetting
+            orgId={group.org_id}
+            kind="group"
+            id={group.id}
+            name={group.name}
+            hint={profileHint(group.mode === 'local', appCount)}
+          />
+        </DetailSection>
+      )}
     </>
   )
 }

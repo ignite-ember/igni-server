@@ -100,6 +100,21 @@ describe('GroupsPage', () => {
       expect(within(screen.getByRole('listitem', { name: 'Engineering' })).queryByLabelText(/^Cloud workspace profile/)).not.toBeInTheDocument()
     })
 
+    test('but an app in such a group still gets its profile, so its card names it', async () => {
+      server.use(
+        http.get('/v1/portal/groups', () =>
+          HttpResponse.json({ ...GROUPS_DATA, groups: [{ ...GROUPS_DATA.groups[0], mode: 'local' }, GROUPS_DATA.groups[1]] }),
+        ),
+        http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () =>
+          HttpResponse.json({ ...PROFILES, apps: [{ id: 'a-1', name: 'Triage bot', vm_profile_id: null, group_id: 'g-1' }] }),
+        ),
+      )
+      renderWithProviders(<GroupsPage />, { route: '/groups' })
+
+      const engineering = await screen.findByRole('listitem', { name: 'Engineering' })
+      expect(await within(engineering).findByLabelText('Cloud workspace profile: Browser')).toBeInTheDocument()
+    })
+
     test('a member, who cannot read the profiles, is not asked for them', async () => {
       const asked: string[] = []
       server.use(

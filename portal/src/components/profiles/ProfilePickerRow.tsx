@@ -20,6 +20,7 @@ export function ProfilePickerRow({
   hint,
   selectLabel = `Profile of ${who}`,
   disabled = false,
+  error,
   onAssign,
 }: {
   /** The group or app, by name. */
@@ -32,6 +33,8 @@ export function ProfilePickerRow({
   hint?: ReactNode
   selectLabel?: string
   disabled?: boolean
+  /** Why the last change did not save, said in the row. */
+  error?: ReactNode
   onAssign: (profileId: string | null) => Promise<unknown>
 }) {
   const [saved, flash] = useSavedFlash()
@@ -50,6 +53,7 @@ export function ProfilePickerRow({
         label={label}
         hint={hint}
         saved={saved}
+        error={error}
         control={
           <Select aria-label={selectLabel} value={value ?? ''} disabled={disabled} onChange={(e) => choose(e.target.value || null)}>
             <option value="">{fallback ? `Org default (${fallback.name})` : 'Org default'}</option>

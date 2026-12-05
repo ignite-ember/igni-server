@@ -6,6 +6,7 @@
 import { http, HttpResponse } from 'msw'
 
 import type { AuthMethodInfo, BackendKindInfo } from '../types'
+import { OVERVIEW } from './fixtures/vmProfiles'
 
 const ME_DEFAULT = {
   user_id: 'demo-user-001',
@@ -160,6 +161,8 @@ export const defaultHandlers = [
   // No named secrets anywhere.
   http.get('/v1/portal/groups/:groupId/secrets', () => HttpResponse.json({ secrets: [] })),
   http.get('/v1/portal/apps/:appId/secrets', () => HttpResponse.json({ secrets: [] })),
+  // The org's profiles, with nobody given one: a group page reads them for its own.
+  http.get('/v1/portal/orgs/:orgId/vm-profiles', () => HttpResponse.json({ ...OVERVIEW, groups: [], apps: [] })),
   http.get('/v1/portal/orgs/:orgId/vm-profiles/:profileId/secrets', () => HttpResponse.json({ secrets: [] })),
   http.get('/v1/portal/me/secrets', () => HttpResponse.json({ secrets: [] })),
   http.get('/v1/portal/members/:userId/secrets', () => HttpResponse.json({ secrets: [] })),
