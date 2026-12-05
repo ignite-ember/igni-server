@@ -715,13 +715,8 @@
         },
         {
           "level": 2,
-          "id": "igni-server-0-12-0-controls-per-organisation",
-          "title": "igni server 0.12.0: controls per organisation"
-        },
-        {
-          "level": 2,
-          "id": "igni-server-0-12-1-the-bundle-takes-fleet-0-1-8",
-          "title": "igni server 0.12.1: the bundle takes Fleet 0.1.8"
+          "id": "igni-server-0-12-1-controls-per-organisation",
+          "title": "igni server 0.12.1: controls per organisation"
         },
         {
           "level": 2,
