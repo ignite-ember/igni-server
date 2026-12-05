@@ -87,8 +87,7 @@ describe('GroupsPage', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Built in/ }))
     expect(screen.getByRole('link', { name: 'Default' })).toHaveAttribute('href', '/groups/g-0')
     expect(screen.getByText(/can't be edited; copy it to make your own/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Copy Default to make your own' }))
-    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Copy Default to make your own' })).toHaveAttribute('href', '/groups/g-0/copy')
   })
 
   test('an admin gets New group; a member does not', async () => {

@@ -864,19 +864,12 @@ describe('moving people between groups', () => {
 })
 
 describe('copying a group', () => {
-  test('copies it under a new name and opens the copy', async () => {
-    let body: unknown = null
-    server.use(
-      http.get('/v1/portal/groups/:groupId', () => HttpResponse.json(GROUP_DATA)),
-      http.post('/v1/portal/groups/g-1/copy', async ({ request }) => {
-        body = await request.json()
-        return HttpResponse.json({ ...GROUP_DATA, id: 'g-copy', name: 'Platform' }, { status: 201 })
-      }),
-    )
+  test('Copy group opens its own page', async () => {
+    server.use(http.get('/v1/portal/groups/:groupId', () => HttpResponse.json(GROUP_DATA)))
     renderWithProviders(
       <Routes>
         <Route path="/groups/:id" element={<GroupDetailPage />} />
-        <Route path="/groups/g-copy" element={<p>The copy</p>} />
+        <Route path="/groups/:id/copy" element={<p>The copy page</p>} />
       </Routes>,
       { route: '/groups/g-1' },
     )
@@ -884,15 +877,9 @@ describe('copying a group', () => {
     await screen.findByRole('heading', { name: 'Engineering' })
     await userEvent.click(screen.getByRole('button', { name: 'Actions for Engineering' }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Copy group' }))
-    const dialog = await screen.findByRole('dialog')
-    const name = within(dialog).getByRole('textbox')
-    expect(name).toHaveValue('Engineering (copy)')
-    await userEvent.clear(name)
-    await userEvent.type(name, 'Platform')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Copy' }))
 
-    await waitFor(() => expect(body).toEqual({ name: 'Platform' }))
-    expect(await screen.findByText('The copy')).toBeInTheDocument()
+    expect(await screen.findByText('The copy page')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   test('only an admin is offered it', async () => {

@@ -10,7 +10,6 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
-import { CopyGroupDialog } from '../components/group/CopyGroupDialog'
 import { EntriesTab } from '../components/group/EntriesTab'
 import { ExtensionsTab } from '../components/group/ExtensionsTab'
 import { GeneralTab } from '../components/group/GeneralTab'
@@ -67,7 +66,6 @@ export function GroupDetailPage() {
   }
   const setActiveTab = (tab: Tab) => setSearchParams(new URLSearchParams(tabHref(tab).slice(1)), { replace: true })
 
-  const [copying, setCopying] = useState(false)
   const [deleting, setDeleting] = useState(false)
   // Where the people of a deleted group go: the Default group, whose mode the confirmation names.
   const groupsQuery = useQuery({
@@ -107,7 +105,7 @@ export function GroupDetailPage() {
 
   const canEdit = isAdmin && !group.is_default
   const menu: MenuEntry[] = [
-    { label: 'Copy group', icon: 'copy', onSelect: () => setCopying(true) },
+    { label: 'Copy group', icon: 'copy', onSelect: () => navigate(`/groups/${group.id}/copy`) },
     ...(group.is_default ? [] : [{ label: 'Delete group', icon: 'trash', danger: true, onSelect: () => setDeleting(true) } as MenuEntry]),
   ]
 
@@ -179,19 +177,6 @@ export function GroupDetailPage() {
       {activeTab === 'entries' && <EntriesTab group={group} isAdmin={isAdmin} />}
       {activeTab === 'extensions' && <ExtensionsTab groupId={group.id} isAdmin={isAdmin} />}
       {activeTab === 'secrets' && <SecretsSection path={`/portal/groups/${group.id}/secrets`} whose="this group's" />}
-
-      {copying && (
-        <CopyGroupDialog
-          group={group}
-          returnFocusRef={menuRef}
-          onClose={() => setCopying(false)}
-          onCopied={(copy) => {
-            setCopying(false)
-            queryClient.invalidateQueries({ queryKey: ['groups'] })
-            navigate(`/groups/${copy.id}`)
-          }}
-        />
-      )}
 
       {deleting && (
         <ConfirmDialog

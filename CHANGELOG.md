@@ -119,7 +119,8 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   temporary password and each invite link no email carried once, and never again after leaving it. Anyone the
   server refuses stays on the page with the reason at their address. A group's **Move someone here** is
   `/groups/{id}/people/add` (Groups › the group › Move someone here): everyone active, with the group each is
-  in now, and moving still asks first; a refused move says why instead of failing silently.
+  in now, and moving still asks first; a refused move says why instead of failing silently. **Copy group** is `/groups/{id}/copy` (Groups ›
+  the group › Copy), from the group's actions menu or Default's copy button, and opens the copy.
 
 - **An app's page has tabs, as a group's does.** The app's page was one long column of sections; now its tabs
   sit beside its name, kept in `?tab=` like the group page's: **General** (the app at a glance — its group, its

@@ -4,12 +4,11 @@
  * group, and anyone in none is in Default (see docs/PORTAL_REDESIGN.md).
  */
 
-import { useRef, useState, type ReactNode } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from 'react-router-dom'
+import { useState, type ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 
 import client from '../api/client'
-import { CopyGroupDialog } from '../components/group/CopyGroupDialog'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { GROUPS_PAGE_SIZE, useGroups } from '../hooks/useGroups'
 import type { OrgGroupDetail, UserMe } from '../types'
@@ -60,11 +59,7 @@ function GroupCard({ group, description, actions }: { group: OrgGroupDetail; des
 
 export function GroupsPage() {
   useDocumentTitle('Groups')
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const [page, setPage] = useState(0)
-  const [copying, setCopying] = useState<OrgGroupDetail | null>(null)
-  const copyRef = useRef<HTMLButtonElement>(null)
 
   const meQuery = useQuery({
     queryKey: ['me'],
@@ -124,14 +119,14 @@ export function GroupsPage() {
             description="What igni ships. It can't be edited; copy it to make your own."
             actions={
               isAdmin && (
-                <Button
-                  ref={copyRef}
-                  variant="icon"
-                  size="sm"
-                  label="Copy Default to make your own"
-                  icon={<Icon name="copy" />}
-                  onClick={() => setCopying(defaultGroup)}
-                />
+                <Link
+                  className="button button--icon button--sm"
+                  to={`/groups/${defaultGroup.id}/copy`}
+                  aria-label="Copy Default to make your own"
+                  title="Copy Default to make your own"
+                >
+                  <Icon name="copy" />
+                </Link>
               )
             }
           />
@@ -185,19 +180,6 @@ export function GroupsPage() {
         Each person is in one group. Anyone not placed in a group gets Default, and removing someone from a group, or
         deleting it, moves them back to Default.
       </p>
-      )}
-
-      {copying && (
-        <CopyGroupDialog
-          group={copying}
-          returnFocusRef={copyRef}
-          onClose={() => setCopying(null)}
-          onCopied={(copy) => {
-            setCopying(null)
-            queryClient.invalidateQueries({ queryKey: ['groups'] })
-            navigate(`/groups/${copy.id}`)
-          }}
-        />
       )}
     </PageShell>
   )
