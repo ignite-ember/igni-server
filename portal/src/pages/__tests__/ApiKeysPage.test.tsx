@@ -1,5 +1,6 @@
 /**
- * API keys: making one shows it once; the list never does; revoking asks first.
+ * API keys: the list never shows a key; revoking asks first. Making one is
+ * a page of its own that hands the key here to show once (NewApiKeyPage.test.tsx).
  */
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
@@ -9,8 +10,7 @@ import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { ApiKeysPage } from '../ApiKeysPage'
 import { SettingsPage } from '../SettingsPage'
-import type { ApiKey, CreatedApiKey } from '../../types'
-import { chooseOption } from '../../test/chooseOption'
+import type { ApiKey } from '../../types'
 
 const NIGHTLY: ApiKey = {
   key_id: 'k1',
@@ -35,54 +35,14 @@ function meAs(role: 'admin' | 'member') {
 }
 
 describe('ApiKeysPage', () => {
-  test('creates a key in a dialog, shows it once, and lists it without it', async () => {
-    let made: unknown = null
-    const created: CreatedApiKey = { ...NIGHTLY, key_id: 'k2', name: 'CI', api_key: 'igpak1.org.k2.s3cr3t' }
-    let listed: ApiKey[] = []
-    server.use(
-      http.get('/v1/portal/api-keys', () => HttpResponse.json({ keys: listed })),
-      http.post('/v1/portal/api-keys', async ({ request }) => {
-        made = await request.json()
-        listed = [{ ...NIGHTLY, key_id: created.key_id, name: created.name }]
-        return HttpResponse.json(created, { status: 201 })
-      }),
-    )
+  test('Create key opens its own page', async () => {
+    server.use(http.get('/v1/portal/api-keys', () => HttpResponse.json({ keys: [] })))
 
     renderWithProviders(<ApiKeysPage />)
 
     expect(await screen.findByText('No API keys')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Create key' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Create key' })
-    expect(dialog).toHaveTextContent("You'll see the key once")
-    await userEvent.type(within(dialog).getByLabelText(/What it is for/), 'CI')
-    await chooseOption(within(dialog).getByLabelText('Expires after'), '30')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Create key' }))
-
-    expect(await screen.findByDisplayValue('igpak1.org.k2.s3cr3t')).toBeInTheDocument()
-    expect(screen.getByText('igpak1.org.k2.s3cr3t')).toBeInTheDocument()
-    expect(screen.getByText(/only time the key is shown/)).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(made).toEqual({ name: 'CI', expires_in_days: 30 })
-    expect(await screen.findByRole('listitem', { name: 'CI' })).toBeInTheDocument()
-  })
-
-  test('asks what a key is for before creating one, and sends nothing', async () => {
-    let posts = 0
-    server.use(
-      http.get('/v1/portal/api-keys', () => HttpResponse.json({ keys: [] })),
-      http.post('/v1/portal/api-keys', () => {
-        posts += 1
-        return HttpResponse.json({}, { status: 201 })
-      }),
-    )
-
-    renderWithProviders(<ApiKeysPage />)
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Create key' }))
-    const dialog = await screen.findByRole('dialog')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Create key' }))
-    expect(await screen.findByText(/Say which program it is for/)).toBeInTheDocument()
-    expect(posts).toBe(0)
+    expect(screen.getByRole('link', { name: 'Create key' })).toHaveAttribute('href', '/settings/keys/new')
+    expect(screen.queryByRole('button', { name: 'Create key' })).not.toBeInTheDocument()
   })
 
   test('says what a key can do before anyone makes one', async () => {
@@ -159,7 +119,7 @@ describe('ApiKeysPage', () => {
     expect(await screen.findByText('Owner: Bo')).toBeInTheDocument()
     expect(screen.getByText('Owner: You')).toBeInTheDocument()
     // Creating makes your own key, so it is offered on your tab only.
-    expect(screen.queryByRole('button', { name: 'Create key' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Create key' })).not.toBeInTheDocument()
   })
 
   test("a member gets no Everyone's keys tab", async () => {

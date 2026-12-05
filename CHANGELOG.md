@@ -126,7 +126,8 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   **Rename** opens it, and Escape goes back), and for a super admin its domains, added and removed there.
   Server › Organisations' cards open that page; their menu only switches the portal to an organisation. **Add super admin** is
   `/super-admins/add`, still confirming before it hands over the server, with an unknown address answered at the
-  field.
+  field. **Create key** is `/settings/keys/new` (Your account › API keys › Create key); the new key is shown
+  once on the API keys tab it lands on, handed over in memory as a temporary password is.
 
 - **An app's page has tabs, as a group's does.** The app's page was one long column of sections; now its tabs
   sit beside its name, kept in `?tab=` like the group page's: **General** (the app at a glance — its group, its

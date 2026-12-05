@@ -27,6 +27,7 @@ import { EditEntryPage } from "./pages/EditEntryPage";
 import { EditNodePage } from "./pages/EditNodePage";
 import { CompliancePage } from "./pages/CompliancePage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { NewApiKeyPage } from "./pages/NewApiKeyPage";
 import { SuperAdminsPage } from "./pages/SuperAdminsPage";
 import { AddSuperAdminPage } from "./pages/AddSuperAdminPage";
 import { OrganisationsPage } from "./pages/OrganisationsPage";
@@ -143,6 +144,7 @@ export default function App() {
                         element={<ModelSettingsPage />}
                       />
                       <Route path="settings" element={<SettingsPage />} />
+                      <Route path="settings/keys/new" element={<NewApiKeyPage />} />
                       <Route path="super-admins" element={<SuperAdminsPage />} />
                       <Route path="super-admins/add" element={<AddSuperAdminPage />} />
                       <Route path="organisations" element={<OrganisationsPage />} />
