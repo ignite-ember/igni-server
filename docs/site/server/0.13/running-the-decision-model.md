@@ -74,7 +74,7 @@ There are three ways to add capacity, and they combine.
 
 **A GPU.** The published image carries CPU torch only. A GPU needs an image built from `containers/decisions/Dockerfile` with torch from PyTorch's CUDA index instead of the CPU one, scheduled with `decisions.nodeSelector` / `tolerations` and a GPU in `decisions.resources`. That path is not published or measured by us; measure its throughput before sizing on it.
 
-Workers and approvals-only are igni-core's: they need an image whose `IGNI_CORE_VERSION` is a release that has them (after 1.0.16). An older one ignores the two variables and serves everything with one copy.
+Workers and approvals-only are igni-core's: they need an image whose `IGNI_CORE_VERSION` is igni-core 1.0.18 or later, as the published image is from 0.13.0. An older one ignores the two variables and serves everything with one copy.
 
 ### Approvals apart from extensions
 
