@@ -49,7 +49,11 @@ export function SecretForm({ place, replacing }: { place: SecretPlace; replacing
   const taken = (secrets.data?.secrets ?? []).map((s) => s.name)
 
   const save = useMutation({
-    mutationFn: (body: { name: string; value: string }) => client.put(`${place.path}/${encodeURIComponent(body.name)}`, { value: body.value }),
+    mutationFn: (body: { name: string; value: string }) => {
+      // One of the four PUT …/secrets/{name} routes, by the place: built like SecretsSection's delete.
+      const target = `${place.path}/${encodeURIComponent(body.name)}`
+      return client.put(target, { value: body.value })
+    },
     onSuccess: (_data, body) => {
       void queryClient.invalidateQueries({ queryKey: ['secrets', place.path] })
       toast({ title: replacing ? 'Value replaced' : 'Secret added', body: `${body.name} is given to sessions that start from now on.` })

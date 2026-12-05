@@ -58,7 +58,9 @@ export function VmProfileAssignmentsPage({ frame }: { frame: PageFrame }) {
   })
   const assign = useMutation({
     mutationFn: ({ kind, id, profileId }: { kind: 'groups' | 'apps'; id: string; profileId: string | null }) =>
-      client.put(`/portal/orgs/${orgId}/${kind}/${id}/vm-profile`, { profile_id: profileId }),
+      kind === 'groups'
+        ? client.put(`/portal/orgs/${orgId}/groups/${id}/vm-profile`, { profile_id: profileId })
+        : client.put(`/portal/orgs/${orgId}/apps/${id}/vm-profile`, { profile_id: profileId }),
     onSuccess: () => {
       setError(null)
       void queryClient.invalidateQueries({ queryKey: ['vm-profiles', orgId] })
