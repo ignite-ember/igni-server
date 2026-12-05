@@ -313,6 +313,9 @@ if [ "$verify_only" -eq 1 ]; then
         [ "$i" -gt 0 ] || info '  artefacts:'
         info "    ${artefact_names[$i]} ${artefact_versions[$i]} (${artefact_notes[$i]})"
     done
+    if [ -d "$root/observability" ]; then
+        info '  observability: observability/ (collector, Grafana dashboards, alert rules; its README.md)'
+    fi
     info 'Verify only: nothing imported.'
     [ -z "$keep_dir" ] || info "Verified contents kept in $root"
     exit 0
@@ -372,6 +375,9 @@ done
 for i in "${!artefact_names[@]}"; do
     info "Artefact:   artefacts/${artefact_names[$i]}/ ${artefact_versions[$i]} (${artefact_notes[$i]})"
 done
+if [ -d "$root/observability" ]; then
+    info 'Observability: observability/ (collector, Grafana dashboards, alert rules; its README.md)'
+fi
 for sbom in "$root"/sboms/*; do
     [ -f "$sbom" ] && info "SBOM:       sboms/$(basename "$sbom")"
 done

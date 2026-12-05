@@ -813,6 +813,13 @@ jobs:
       - name: Package the Helm chart
         run: helm package charts/igni --destination "${{ steps.meta.outputs.staging }}/charts"
 
+      # The observability bundle (observability/README.md): the collector
+      # configuration, the Grafana dashboards and provisioning, the alert
+      # rules and the compose stack, so an air-gapped customer has them
+      # beside the images, under the same signed MANIFEST.
+      - name: Add the observability bundle
+        run: cp -R observability "${{ steps.meta.outputs.staging }}/observability"
+
       # The MANIFEST is signed in KMS like the images. --public-key makes
       # seal verify its own signature, so a key reference and a public key
       # that are not a pair fail here rather than at a customer; then the

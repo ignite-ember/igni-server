@@ -227,6 +227,8 @@ def sealed(tmp_path: pathlib.Path, keys: tuple[KeyPair, KeyPair]) -> Sealed:
     (staging / 'images.tsv').write_text(''.join(f'{name}\t{_VERSION}\t{d}\n' for name, d in digests.items()))
     (staging / 'charts').mkdir()
     (staging / 'charts' / 'igni-0.1.0.tgz').write_bytes(os.urandom(512))
+    # What the release's "Add the observability bundle" step copies.
+    shutil.copytree(_ROOT / 'observability', staging / 'observability')
 
     stub_bin = tmp_path / 'bin'
     stub_bin.mkdir()
@@ -313,6 +315,18 @@ class TestAGoodBundle:
         assert result.returncode == 0, result.stderr
         assert (kept / f'igni-bundle-{_VERSION}' / 'charts' / 'igni-0.1.0.tgz').is_file()
         assert (kept / f'igni-bundle-{_VERSION}' / 'sboms' / 'igni-api.cdx.json').is_file()
+
+    def test_the_observability_bundle_is_carried_under_the_manifest(self, sealed: Sealed, tmp_path: pathlib.Path):
+        """The collector configuration, dashboards and rules, beside the chart, for an air-gapped Grafana."""
+        manifest = (sealed.staging / 'MANIFEST').read_text()
+        kept = tmp_path / 'kept'
+        result = _import(sealed, '--verify-only', '--keep', str(kept))
+
+        assert result.returncode == 0, result.stderr
+        assert '  observability/compose.yaml' in manifest
+        assert '  observability/grafana/dashboards/igni-overview.json' in manifest
+        assert (kept / f'igni-bundle-{_VERSION}' / 'observability' / 'collector' / 'otel-collector.yaml').is_file()
+        assert 'observability/ (collector, Grafana dashboards, alert rules' in result.stdout
 
     def test_the_bundle_carries_the_importer_under_its_signature(self, sealed: Sealed):
         """So the customer's next importer arrives verified by this one."""
@@ -971,6 +985,14 @@ class TestTheReleaseSignsWhatItShips:
         assert 'COSIGN_EXPERIMENTAL' not in text
         for line in re.findall(r'cosign (?:sign|attest)\b[^\n]*', text):
             assert '--key' in line, line
+
+    def test_the_release_puts_observability_into_the_bundle(self):
+        """observability/ (collector, dashboards, rules, compose stack) beside the chart, under the MANIFEST."""
+        workflow = _RELEASE.read_text()
+        step = workflow[workflow.index('name: Add the observability bundle') :].split('- name:')[0]
+
+        assert 'cp -R observability "${{ steps.meta.outputs.staging }}/observability"' in step
+        assert workflow.index('name: Add the observability bundle') < workflow.index('name: Seal and sign the bundle')
 
     def test_a_release_from_main_is_sealed_into_a_bundle(self):
         release = self._release()
