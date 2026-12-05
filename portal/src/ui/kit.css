@@ -1034,6 +1034,25 @@
   background: var(--bg-surface);
 }
 
+/* A card takes its shade from where it sits: --bg-surface on the page,
+ * --bg-nested inside a section or a panel, so a card and the section
+ * holding it never share one shade (theme.css has the three levels).
+ * Every card reads these rather than a surface token of its own. */
+:root {
+  --card-bg: var(--bg-surface);
+  --card-bg-hover: var(--bg-raised);
+  --card-border-hover: var(--border-soft);
+  --card-tile-bg: var(--bg-inset);
+}
+
+.detail-section,
+.panel-group {
+  --card-bg: var(--bg-nested);
+  --card-bg-hover: var(--bg-nested-hover);
+  --card-border-hover: var(--border);
+  --card-tile-bg: var(--bg-nested-tile);
+}
+
 .detail-section-head {
   display: flex;
   align-items: center;
@@ -1099,7 +1118,7 @@
   padding: var(--space-7);
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  background: var(--bg-surface);
+  background: var(--card-bg);
   color: var(--fg);
   text-decoration: none;
   text-align: left;
@@ -1109,8 +1128,8 @@
 
 a.entity-card:hover,
 button.entity-card:hover {
-  background: var(--bg-raised);
-  border-color: var(--border-soft);
+  background: var(--card-bg-hover);
+  border-color: var(--card-border-hover);
 }
 
 button.entity-card {
@@ -2063,14 +2082,14 @@ a.hero-chip:hover {
   gap: var(--space-2);
   padding: var(--space-7);
   border-radius: var(--radius-lg);
-  background: var(--bg-surface);
+  background: var(--card-bg);
   color: var(--fg);
   text-decoration: none;
   transition: background var(--ease-quick);
 }
 
 a.tile:hover {
-  background: var(--bg-raised);
+  background: var(--card-bg-hover);
 }
 
 .tile-label {
@@ -2258,7 +2277,7 @@ a.checklist-title:hover {
   padding: var(--space-7) var(--space-7) var(--space-8);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--bg-surface) 55%, var(--bg));
+  background: var(--bg-surface);
 }
 
 .panel-group-head {
@@ -2329,12 +2348,12 @@ a.checklist-title:hover {
   padding: var(--space-7);
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  background: var(--bg-surface);
+  background: var(--card-bg);
   transition: background var(--ease-quick), border-color var(--ease-quick);
 }
 
 .card:hover {
-  border-color: var(--border-soft);
+  border-color: var(--card-border-hover);
 }
 
 .card-body {
@@ -2353,7 +2372,7 @@ a.checklist-title:hover {
   width: 36px;
   height: 36px;
   border-radius: var(--radius-sm);
-  background: var(--bg-inset);
+  background: var(--card-tile-bg);
   color: var(--fg-muted);
   font-size: var(--text-sm);
   font-weight: 700;

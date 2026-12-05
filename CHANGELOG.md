@@ -186,6 +186,11 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   Acme?") and uses that organisation's own decision
   (`POST /v1/portal/orgs/{org_id}/extensions/{client_id}/revoke`), audited with the super admin as the actor;
   the organisation's admins can enable it again. The organisation's Extensions page still shows none of this.
+- **A card and the section holding it are different shades.** Cards inside a section or panel (extension, model,
+  connection and registration cards) used the section's own fill and blurred into it. They now take
+  `--bg-nested`: a step lighter than the section in dark (`#3a3a37` on `#30302e`, on a `#262624` page), and in light
+  a warm grey (≈ `#f5f3ee`) on the white section, with a visible hover border. Panels (`Panel`) take the section fill
+  like `DetailSection` does, so page, section and card read as three levels everywhere.
 
 - **Every organisation is offered every extension, and keeps its decision in its own database.** The super admin
   no longer chooses organisations: an extension approved for the server is offered to every organisation, *new*

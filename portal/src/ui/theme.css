@@ -25,6 +25,15 @@
   --ease-quick: 0.12s ease;
   --ease-pop: 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 
+  /* Three surfaces, each its own shade: the page (--bg), a section on it
+     (--bg-surface), and a card inside a section (--bg-nested), with that
+     card's hover and its icon tile. In dark each level is a step lighter;
+     in light the section is white, so a card in it steps back towards the
+     page instead. kit.css hands these to cards through --card-bg. */
+  --bg-nested: var(--bg-raised);
+  --bg-nested-hover: color-mix(in srgb, var(--bg-raised) 95%, var(--fg));
+  --bg-nested-tile: var(--bg-inset);
+
   color-scheme: dark;
 }
 
@@ -40,6 +49,9 @@
   --fg-faint: #64635f;
   --border: #dedcd3;
   --border-soft: #e9e7df;
+  --bg-nested: color-mix(in srgb, var(--bg-raised) 60%, var(--bg));
+  --bg-nested-hover: var(--bg-raised);
+  --bg-nested-tile: var(--bg-surface);
   --accent-blue: #0969da;
   --success: #1a7f37;
   --danger: #cf222e;
@@ -64,6 +76,9 @@
     --fg-faint: #64635f;
     --border: #dedcd3;
     --border-soft: #e9e7df;
+    --bg-nested: color-mix(in srgb, var(--bg-raised) 60%, var(--bg));
+    --bg-nested-hover: var(--bg-raised);
+    --bg-nested-tile: var(--bg-surface);
     --accent-blue: #0969da;
     --success: #1a7f37;
     --danger: #cf222e;

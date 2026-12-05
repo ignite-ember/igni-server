@@ -456,7 +456,8 @@ and a first-paint `@media (prefers-color-scheme: light) :root:not([data-theme="d
 | Token | Dark | Light | Role |
 |---|---|---|---|
 | `--bg` | `#262624` | `#faf9f5` | page canvas (also the sidebar — one continuous surface) |
-| `--bg-surface` | `#30302e` | `#ffffff` | cards, sections, dialogs, toasts |
+| `--bg-surface` | `#30302e` | `#ffffff` | sections, panels, dialogs, toasts, and cards on the page |
+| `--bg-nested` | `--bg-raised` (`#3a3a37`) | 60% `--bg-raised` in `--bg` (≈ `#f5f3ee`) | a card inside a section or panel (owner, 2026-12-05: "use different shades of gray for the card background and the group background"); hover `--bg-nested-hover` (5% `--fg` into `--bg-raised` / `--bg-raised`), icon tile `--bg-nested-tile` (`--bg-inset` / `--bg-surface`) |
 | `--bg-raised` | `#3a3a37` | `#f1efe9` | hover fill, active nav row, active tab, count pills |
 | `--bg-inset` | `#1f1f1d` | `#f1efe9` | inputs, selects, textareas |
 | `--fg` | `#f0efea` | `#1f1e1c` | text; also the **primary button fill** |
@@ -522,6 +523,11 @@ like Claude). The accent appears only where something is *live, on, or needs you
 ## 5. Elevation
 
 Flat by default. Surfaces separate by **fill step** (`--bg` → `--bg-surface` → `--bg-raised`), not by shadow or border.
+A card never shares its container's shade: on the page it is `--bg-surface`, inside a `DetailSection` or `Panel` it is
+`--bg-nested`, a step lighter in dark and, since the section is white in light, a step back towards the page there. Cards
+read `--card-bg`, `--card-bg-hover`, `--card-border-hover` and `--card-tile-bg`, which `kit.css` sets per context, so a
+new card kind gets this by using them instead of a surface token. A nested card's hover border is `--border`, since
+`--border-soft` is nearly its own fill in dark.
 `.entity-card` has a *transparent* border that becomes `--border-soft` only on hover (L9003, comment: "Soft filled cards, no border —
 the fill alone separates them … A border on every card … is what made the grid feel busy"). The single shadow `--shadow-pop`
 is reserved for things that float: dialogs, toasts, menus. Overlay scrim `rgba(0,0,0,.5)` (`.overlay` L5517).
