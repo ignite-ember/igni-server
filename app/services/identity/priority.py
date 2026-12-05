@@ -31,7 +31,7 @@ class PriorityEntry(BaseModel):
 
 
 class PriorityView(BaseModel):
-    """The order as the Services page shows it, highest first."""
+    """The order as the All extensions page shows it, highest first."""
 
     entries: list[PriorityEntry] = Field(default_factory=list)
     #: Who set it, when anybody has; empty while it is the approval order.

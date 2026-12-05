@@ -27,7 +27,7 @@ to CodeIndex (igni__code-index).
 **It does not own:** documents, which live in `igni__artifacts`, or code
 search, which lives in `igni__code-index`. Each is deployed with igni's
 URL and its own public URL, registers itself, and works only once a super
-admin has approved it on the portal's *Services* page. Nothing secret is
+admin has approved it on the portal's *Server › All extensions* page. Nothing secret is
 shared between igni and either of them.
 
 ## How this document went wrong, and what is done about it
@@ -161,16 +161,23 @@ and it is the reason DEC-13 could remove the worker without replacing it.
 
 ## Database schema
 
-The shared plane: `audit_events`, `inference_nodes`, `org_domains`,
+The shared plane holds identity, the registry and what spans
+organisations — among them `audit_events`, `org_domains`,
 `org_invitations`, `org_memberships`, `organizations`,
 `registered_clients`, `service_extensions`, `signing_keys`, `tenants`,
-`user_roles`, `users`. `service_extensions` holds each approved service's
-extension bundle — the archive itself, up to 400 MiB — so a shared-plane
-backup carries the bundles too.
+`user_roles`, `users`, the platform's caps and each organisation's quotas,
+`org_model_budgets`, `licence_seat_reports`, and the cloud's usage history
+(`cloud_vm_usage`, `cloud_node_usage`). `service_extensions` holds each
+approved service's extension bundle — the archive itself, up to 400 MiB —
+so a shared-plane backup carries the bundles too.
 
-Each organisation's own database: `audit_events`, `chat_usage`,
-`notifications`, `org_groups`, `org_group_entries`,
-`org_group_members`.
+Each organisation's own database holds what is that organisation's alone —
+among them `audit_events`, `chat_usage`, `notifications`, `org_groups`,
+`org_group_entries`, `org_group_members`, `org_group_extensions`,
+`org_apps`, `app_spaces`, `vm_profiles`, `vm_commands`, `vm_credentials`,
+its model connections (`inference_nodes`, moved out of the shared plane by
+migration 0048), its extension decisions (`organisation_extension_approvals`,
+moved by 0046) and its `named_secrets`.
 
 What personal data each holds, why, and for how long is in
 `docs/RECORDS_OF_PROCESSING.md` — which is generated from the schema

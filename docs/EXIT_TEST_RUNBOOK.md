@@ -106,7 +106,7 @@ The registered-services endpoints need a deployment admin.
 
 * A non-production copy of the deployment, restored from a production backup
   (scenario B, step B4, describes the restore).
-* At least one paid module deployed and approved on the portal's Services page.
+* At least one paid module deployed and approved on the portal's Server › All extensions page.
 * At least one model node registered and serving.
 * The test plan names a person who can sign in as an organisation admin and
   one who is a deployment admin.
@@ -359,7 +359,7 @@ build/smoke-test.sh
 ```
 
 Push the image to your registry, deploy it beside the restored base, and
-approve it on the Services page. **Blocked**, for the same reason as B6: no
+approve it on the Server › All extensions page. **Blocked**, for the same reason as B6: no
 agreement exists, so no deposit can be released to you. The tooling has been
 dry-run by Ignite Ember (G7).
 

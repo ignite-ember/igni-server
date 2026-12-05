@@ -92,7 +92,7 @@ What is exposed, and why each one is there:
 | `igni_http_request_duration_seconds` | Latency by route. Buckets run to 120s, because a chat completion is not a page load |
 | `igni_retention_last_success_timestamp_seconds` | When retention last completed. `0` means never |
 | `igni_retention_failures_total` | Retention rounds that raised — running, but not pruning |
-| `igni_chat_leases_total` | Model requests given a slot, by the serving connection's `scope`: `shared`, or `organization` (an organisation's own). An organisation's own capacity running dry shows as its traffic moving to `shared` |
+| `igni_chat_leases_total` | Model requests given a slot, by the serving connection's `scope`: `organization` (one of the organisation's own connections, added in the portal), or `shared` (a backend the operator defined outside the portal: the static file or a self-registered node). An organisation's own capacity running dry shows as its traffic moving to `shared` |
 | `igni_build_info` | Always 1; the `version` label catches a stuck rollout |
 
 **No label carries an identifier.** Routes are templates

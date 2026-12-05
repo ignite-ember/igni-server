@@ -474,7 +474,7 @@ jobs:
           retention-days: 90
 
   # ---------------------------------------------------------------------------
-  # Build & push the decisions image: Laya beside the server (docs/decisions.md)
+  # Build & push the decisions image: Laya beside the server (docs/site-src/running-the-decision-model.md)
   # ---------------------------------------------------------------------------
   # igni-core[decisions] at the version containers/decisions/Dockerfile
   # pins (IGNI_CORE_VERSION), or the caller's `decisions_igni_core_version`:

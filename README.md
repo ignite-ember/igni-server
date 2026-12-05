@@ -34,7 +34,14 @@ honest accounting of what still assumes infrastructure we operate.
 - **Organisations** — memberships, roles, invitations, claimed email
   domains, and a database of its own for each organisation
 - **Inference routing** — the OpenAI-compatible endpoints a customer
-  registers, with concurrency leases that hold across replicas
+  registers and the cloud model providers it signs for (Bedrock, Vertex AI,
+  Azure OpenAI and Foundry, Anthropic), on `/v1/chat/completions` and
+  `/v1/messages`, with concurrency leases that hold across replicas; each
+  organisation's own connections, each model's own settings, and usage
+  budgets its admins set
+- **The cloud's control plane** — for the paid Fleet module: VM profiles,
+  apps, commands, named secrets for cloud workspaces, usage over time, and
+  a relay to the decision model (Laya) run beside the server
 - **Audit and data protection** — an append-only audit trail, retention
   windows, subject access and erasure
 - **The admin portal** — its API, and the React app itself (`portal/`)
@@ -118,7 +125,7 @@ A new deployment has no accounts, no organisation and no model.
 2. **Create an organisation** — the portal offers it, or
    `POST /v1/portal/organizations` with `{"display_name": …, "domains": [...]}`.
    Organisations are created, not given: nobody is in one until then.
-3. **Add a model.** On the portal's inference page, add the
+3. **Add a model.** On the organisation's **Models & limits** page, add the
    OpenAI-compatible endpoint you serve (vLLM, or anything that speaks
    `/v1/chat/completions`), or set `INFERENCE_BACKENDS` in `.env`, or have the
    node register itself against `/v1/nodes` ([gpu-clusters.md](docs/gpu-clusters.md)).
@@ -355,9 +362,9 @@ calling out, not a substitute for reading it.
 
 ## API
 
-`/docs` and `/openapi.json` are the authoritative list (168 paths at the
-time of writing; this section used to say 85, and its per-prefix counts had
-drifted the same way). The shape of it:
+`/docs` and `/openapi.json` are the authoritative list (216 paths at the
+time of writing; this section used to say 85, then 168, and its per-prefix
+counts had drifted the same way). The shape of it:
 
 | Prefix | What lives there |
 |---|---|
@@ -366,8 +373,9 @@ drifted the same way). The shape of it:
 | `/.well-known/*`, `/v1/clients`, `/v1/oauth/*`, `/v1/directory/*`, `/v1/revocations`, `/v1/service-*`, `/v1/extensions` | Services such as Artifacts and CodeIndex: registration, tokens, the directory, notifications, and the extensions they ship — see [service-identity.md](docs/service-identity.md) |
 | `/v1/platform/*`, `/v1/apps/*`, `/v1/vm/*` | What a service's producers and their VMs pull and report |
 | `/v1/nodes/*` | Inference-node registration and heartbeat |
-| `/v1/chat/*` | The live inference path |
-| `/v1/me/*`, `/v1/notifications/*`, `/v1/organisations/*` | A person's own view: notifications, the organisations served |
+| `/v1/chat/*`, `/v1/messages` | The live inference path: OpenAI's chat completions and the model list, and Anthropic's Messages API |
+| `/v1/decisions/*` | The relay to the decision model (Laya) for cloud workspaces |
+| `/v1/me/*`, `/v1/notifications/*`, `/v1/organisations/*` | A producer's own view: notifications, MCP approvals, a cloud workspace's named secrets, the organisations served |
 | `/scim/v2/*` | Provisioning from the customer's identity provider |
 | `/health`, `/ready`, `/version` | Operations |
 

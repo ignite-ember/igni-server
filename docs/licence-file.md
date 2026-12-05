@@ -180,14 +180,14 @@ Every component reads the same file at `/etc/igni/licence/licence.json`
 |---|---|
 | Kubernetes | One Secret with the key `licence.json`. Set `licence.existingSecret` in this chart, which mounts it read-only in the API, and mount the same Secret at the same path in each module's Deployment and in the gateway |
 | Compose | One directory, `IGNI_LICENCE_DIR` (default `./licence`), mounted into the API by `containers/docker-compose.prod.yml` and into each module at the same path |
-| Portal | A super admin installs the file on the portal's *Licence* page, or with `PUT /v1/portal/licence`. igni server verifies it first and refuses one that is not valid, with the reason. It writes the file only where the path is writable (compose). Where the path is a mounted Secret, it answers `409` and the Secret is updated instead |
+| Portal | A super admin installs the file on the portal's **Licence** tab (Server › All extensions), or with `PUT /v1/portal/licence`. igni server verifies it first and refuses one that is not valid, with the reason. It writes the file only where the path is writable (compose). Where the path is a mounted Secret, it answers `409` and the Secret is updated instead |
 
 Renewing is replacing the file. Each component looks at it again at most
 once a minute and re-verifies it when it has changed. Nothing restarts.
 
 ### From the portal
 
-*Deployment → Licence* in the sidebar, for super admins only. It shows
+**Server › All extensions**, on its **Licence** tab (`/services?tab=licence`; `/licence` leads there), for super admins only — *Deployment → Licence* before 0.10.0. It shows
 who the licence is for, its ID, its kind and issue date, the file's path,
 and one row per paid module: its state, expiry, band (people) and the
 sentence the modules show people. While a module is over its band the row

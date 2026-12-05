@@ -11270,7 +11270,7 @@
         "type": "object"
       },
       "PriorityView": {
-        "description": "The order as the Services page shows it, highest first.",
+        "description": "The order as the All extensions page shows it, highest first.",
         "properties": {
           "entries": {
             "items": {
