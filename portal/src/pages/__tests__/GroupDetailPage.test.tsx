@@ -712,6 +712,34 @@ describe('GroupDetailPage extensions tab', () => {
     expect(await screen.findByText(/once your organisation enables it under Extensions/i)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open Extensions' })).toHaveAttribute('href', '/extensions')
   })
+
+  test('an enabled extension whose service has not sent it yet is named, not sent to Extensions to enable', async () => {
+    server.use(
+      http.get('/v1/portal/groups/:groupId', () => HttpResponse.json(GROUP_DATA)),
+      http.get('/v1/portal/groups/:groupId/extensions', () => HttpResponse.json({ extensions: [] })),
+      http.get('/v1/portal/orgs/:orgId/extensions', () =>
+        HttpResponse.json({
+          org_id: 'demo-org-001',
+          awaiting: 0,
+          new: 0,
+          extensions: [
+            { client_id: 'c-1', name: 'CodeIndex', service_url: 'http://codeindex.internal:8100', extension: null, service_grants: [], approved: true, decided_at: '2026-12-01T00:00:00Z', new: false },
+            { client_id: 'c-2', name: 'Artifacts', service_url: 'http://artifacts.internal:8200', extension: null, service_grants: [], approved: false, decided_at: null, new: true },
+          ],
+        }),
+      ),
+    )
+    renderWithProviders(
+      <Routes>
+        <Route path="/groups/:id" element={<GroupDetailPage />} />
+      </Routes>,
+      { route: '/groups/g-1?tab=extensions' },
+    )
+
+    expect(await screen.findByText('No extensions to give yet')).toBeInTheDocument()
+    expect(screen.getByText(/CodeIndex is enabled for .+ but has not sent its extension to this server yet/)).toBeInTheDocument()
+    expect(screen.queryByText(/Artifacts/)).not.toBeInTheDocument()
+  })
 })
 
 describe('moving people between groups', () => {

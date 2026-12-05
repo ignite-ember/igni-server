@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
@@ -11,6 +10,7 @@ import { CardGrid } from '../../ui/CardGrid'
 import { Icon } from '../../ui/Icon'
 import { PageEmpty } from '../../ui/PageEmpty'
 import { PageLoading } from '../../ui/PageShell'
+import { NoExtensionsToGive } from '../extensions/NoExtensionsToGive'
 import { Switch } from '../../ui/Switch'
 import { useSavedFlash } from '../../ui/useSavedFlash'
 
@@ -75,16 +75,7 @@ export function ExtensionsTab({ groupId, isAdmin }: { groupId: string; isAdmin: 
   const extensions = extensionsQuery.data?.extensions ?? []
   if (extensions.length === 0) {
     return (
-      <PageEmpty
-        icon="puzzle"
-        title="No extensions to give"
-        hint="An extension appears here once your organisation enables it under Extensions."
-        action={
-          <Link className="text-link" to="/extensions">
-            Open Extensions
-          </Link>
-        }
-      />
+      <NoExtensionsToGive />
     )
   }
 

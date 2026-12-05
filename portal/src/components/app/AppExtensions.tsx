@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
@@ -10,8 +9,8 @@ import { Callout } from '../../ui/Callout'
 import { Card } from '../../ui/Card'
 import { CardGrid } from '../../ui/CardGrid'
 import { Icon } from '../../ui/Icon'
-import { PageEmpty } from '../../ui/PageEmpty'
 import { PageLoading } from '../../ui/PageShell'
+import { NoExtensionsToGive } from '../extensions/NoExtensionsToGive'
 import { Switch } from '../../ui/Switch'
 import { useSavedFlash } from '../../ui/useSavedFlash'
 import type { OnFeedback } from './feedback'
@@ -38,16 +37,7 @@ export function AppExtensions({ appId, group, onFeedback }: { appId: string; gro
         </Callout>
       )}
       {list.length === 0 ? (
-        <PageEmpty
-          icon="puzzle"
-          title="No extensions to give"
-          hint="An extension appears here once your organisation enables it under Extensions."
-          action={
-            <Link className="text-link" to="/extensions">
-              Open Extensions
-            </Link>
-          }
-        />
+        <NoExtensionsToGive />
       ) : (
         <>
           <CardGrid label="Extensions">
