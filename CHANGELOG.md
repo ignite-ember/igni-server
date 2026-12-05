@@ -15,6 +15,34 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **Metrics and logs go to your own OpenTelemetry collector, beside the traces.** With
+  `OTEL_EXPORTER_OTLP_ENDPOINT` set, every `/metrics` series is also exported over OTLP under its
+  OpenTelemetry name (`/metrics` itself is unchanged), with what `/metrics` cannot carry: requests, tokens,
+  prompt-cache tokens and duration per organisation, model and connection (`igni.model.requests`,
+  `igni.model.tokens`, `igni.model.cache.tokens`, `igni.model.request.duration`), each connection's latency, errors
+  and 429s (`igni.upstream.request.duration`), usage budgets' use and refusals (`igni.budget.utilization`,
+  `igni.budget.refusals`), relayed decisions (`igni.decisions.relay.duration`), the cloud's VMs and nodes
+  (`igni.cloud.*`) and `http.server.request.duration` by status code. Every log line goes too, with the trace and
+  span it was written in, its credentials and URL details redacted. Spans carry the organisation, producer, model,
+  connection and tokens of a model request, and a span per call to a model connection. A person is a kind on a
+  metric, never an id or an address. `OTEL_TRACES_EXPORTER`, `OTEL_METRICS_EXPORTER` and `OTEL_LOGS_EXPORTER`
+  (`none`) turn one signal off; `OTEL_METRIC_EXPORT_INTERVAL` sets how often metrics go; every record carries
+  `service.version`, `service.instance.id` and `deployment.environment.name` (`APP_ENV`, unless
+  `OTEL_RESOURCE_ATTRIBUTES` names one). Every name and attribute is in `docs/observability.md` §5.
+
+- **The decision model is in the same trace.** The decisions image installs `igni-core[decisions,otel]`, so with
+  an igni-core that carries the decisions service's telemetry (the release after 1.0.18) each predict and decide
+  call is a span continuing the trace igni server's relay sends, with where its time went (queued, running, loading
+  the model), and its metrics and logs go to the same collector as `igni-decisions`.
+
+- **The chart's `otel` block** sets the OpenTelemetry variables for the API and the decision model together:
+  `otel.endpoint`, `otel.protocol`, `otel.headersSecret` (a Secret holding `OTEL_EXPORTER_OTLP_HEADERS`),
+  `otel.resourceAttributes`, `otel.traces` / `otel.metrics` / `otel.logs`, `otel.metricExportInterval` and
+  `otel.serviceNames`. Every workload reports the same deployment environment. Empty `otel.endpoint`, the default,
+  sets nothing. Compose's decisions overlay reports as `igni-decisions` too.
+
 ## [0.13.0] - 2026-12-05
 
 Interfaces change, so this is a minor release: every model connection is one organisation's (`scope`,

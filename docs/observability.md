@@ -3,7 +3,8 @@
 Everything here runs inside your infrastructure and sends nothing
 anywhere you have not named. There is no telemetry to us, no online licence
 check and no phone-home — asserted by `tests/test_nothing_phones_home.py`,
-not by this sentence. The one exporter, OpenTelemetry (§5), sends to your
+not by this sentence. The one exporter, OpenTelemetry (§5) — traces, metrics
+and logs, from igni server, its decision model and igni — sends to your
 collector, has no default, and is off until you name one.
 
 That has a consequence worth stating plainly: **we cannot see your
@@ -102,8 +103,10 @@ behind it: a label value is a time series kept forever in a system that
 may be shared across your teams, so an identifier there is both a
 privacy problem and unbounded cardinality.
 
-Per-person and per-model numbers are not metrics, for that reason; they
-are the portal's usage API, behind Home's usage tab. `GET
+Per-organisation, per-model and per-connection numbers are not on
+`/metrics`, for that reason; they go to your OpenTelemetry collector (§5),
+which you point at your own Prometheus or Mimir, and per-person numbers are
+the portal's usage API, behind Home's usage tab. `GET
 /v1/portal/usage?days=30&scope=personal|team` answers tokens and requests
 over the window, and `GET /v1/portal/usage/models?days=30&scope=personal|team&limit=10`
 the most-used models, busiest first (`days` 1–365, `limit` 1–50). `team` is
@@ -163,45 +166,183 @@ For interactive review rather than ingestion, `GET
 for actor, target and outcome. `outcome=denied` is the one worth reading
 weekly.
 
-## 5. Traces, to your OpenTelemetry collector
+## 5. OpenTelemetry: traces, metrics and logs, to your collector
 
-Off by default, and there is **no default endpoint**: with
-`OTEL_EXPORTER_OTLP_ENDPOINT` unset no tracer provider is built and nothing
-is exported. Name your collector to turn it on:
+For your own Grafana: every request, model call, connection, budget and
+decision, as traces, metrics and logs your Tempo, Prometheus (or Mimir)
+and Loki read, through your OpenTelemetry collector. Off by default, and
+there is **no default endpoint**: with `OTEL_EXPORTER_OTLP_ENDPOINT` unset no
+provider is built and nothing is exported. Name your collector to turn it on:
 
 ```bash
 OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector.observability:4318   # base URL
-OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf      # or grpc (then the gRPC address)
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf      # or grpc (then the gRPC address, :4317)
 OTEL_EXPORTER_OTLP_HEADERS=authorization=Bearer%20<token>   # optional, URL-encoded
 OTEL_SERVICE_NAME=igni-server                  # the default
+OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=prod   # optional
 ```
 
-These standard variables are the only source: not the `.env` file the other
-settings read, not the database, not an admin screen. Where the API runs is
-the operator's network, so the collector is too; there is no allow-list on the
-server side, and an egress policy that keeps the API inside your network keeps
-its traces there.
+| Variable | Default | |
+|---|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | empty | The collector's base URL; `/v1/traces`, `/v1/metrics` and `/v1/logs` are appended for `http/protobuf`. `http://` or `https://`, or nothing is exported and the server warns. |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` | Or `grpc`. |
+| `OTEL_EXPORTER_OTLP_HEADERS` | empty | `key=value,key2=value2`, values URL-encoded: the collector's authentication. |
+| `OTEL_SERVICE_NAME` | `igni-server` | |
+| `OTEL_TRACES_EXPORTER`, `OTEL_METRICS_EXPORTER`, `OTEL_LOGS_EXPORTER` | `otlp` | `none` turns that signal off and leaves the others on. |
+| `OTEL_METRIC_EXPORT_INTERVAL` | `60000` | Milliseconds between metric exports (at least 1000). |
+| `OTEL_RESOURCE_ATTRIBUTES` | empty | Added to every span, metric and log record; a `deployment.environment.name` here wins over `APP_ENV`. |
+| `OTEL_EXPORTER_OTLP_CERTIFICATE`, `…_CLIENT_KEY`, `…_CLIENT_CERTIFICATE`, `…_COMPRESSION`, `…_TIMEOUT` | — | Read by the exporters themselves, as the OpenTelemetry specification says. |
 
-What is traced:
+These variables are the only source: not the `.env` file the other settings
+read, not the database, not an admin screen. Where the API runs is the
+operator's network, so the collector is too; there is no allow-list on the
+server side, and an egress policy that keeps the API inside your network keeps
+its telemetry there. On Kubernetes, the chart's `otel` block sets all of this
+for the API and the decision model at once (`charts/igni/README.md`).
+
+### Who reports it
+
+Every span, metric and log record carries the same resource:
+`service.name` (`igni-server`; the decision model `igni-decisions`; igni
+itself `igni`, and the igni app's window `igni-app`), `service.namespace`
+(`igni`), `service.version`, `service.instance.id` (the pod or host name),
+and `deployment.environment.name` — `APP_ENV` unless
+`OTEL_RESOURCE_ATTRIBUTES` names one — also as `deployment.environment`,
+the name many dashboards still filter on.
+
+### Traces
 
 | Span | From | Carries |
 |---|---|---|
-| A request | FastAPI | Method, route template (`/v1/portal/groups/{group_id}`), status, duration. An incoming `traceparent` is accepted, so a turn the igni client traced continues here |
-| An outgoing call | httpx | Method, host, status, duration — to an inference node, a module, an identity provider. It carries `traceparent` on, so the trace continues at the node or module if it traces too |
+| A request | FastAPI | Method, route template (`/v1/portal/groups/{group_id}`), status, duration. An incoming `traceparent` is accepted, so a turn the igni client traced continues here. On a model request: `igni.org.id`, `igni.producer.kind` (`person`, `app`, `space`), `igni.producer.id` (an id, never an address), `igni.app.id`, `gen_ai.request.model`, `igni.connection.id` / `.kind` / `.scope`, `igni.api` (`chat`, `messages`), `igni.stream`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`. On a relayed decision: `igni.decisions.route`, `igni.decisions.attempts`, the organisation and producer |
+| A call to a model connection | igni server | `igni.upstream <kind>`: the connection's id, kind and scope, the model, `http.response.status_code`, and `error.type` (the status, or the failure's class) when it went wrong. It ends when the connection answers with a status |
+| An outgoing call | httpx | Method, host, status, duration — to an inference node, a module, an identity provider, the decision model. It carries `traceparent` on, so the trace continues there |
 | A SQL statement | SQLAlchemy | The parameterised statement (`… WHERE id = $1`) and the database; bound values are not recorded |
 
 `/metrics`, `/health`, `/ready` and `/version` are not traced.
 
-**Not exported:** request and response bodies, headers, the query string and
-full URL (an OAuth callback's `code` is in one), and the caller's address and
-user agent. They are dropped before export, whatever an instrumentation
-recorded (`app/observability/otel.py`). Traces only — the metrics are §2's.
+### Metrics
 
-The igni client can export to the same collector: `telemetry.otlp` in its
-managed settings, or the same `OTEL_*` variables (igni
-`docs/CONFIGURATION.md`, "OpenTelemetry"). Its spans carry no prompt, response,
-file content or tool argument unless the organisation sets
-`capture_content: true`.
+Every `/metrics` series goes over OTLP too, read from the same registry at
+each export, under its OpenTelemetry name; `/metrics` itself is unchanged:
+
+| `/metrics` | OTLP | Attributes |
+|---|---|---|
+| `igni_audit_write_failures_total` | `igni.audit.write_failures` | |
+| `igni_audit_events_written_total` | `igni.audit.events_written` | |
+| `igni_retention_failures_total` | `igni.retention.failures` | |
+| `igni_retention_last_success_timestamp_seconds` | `igni.retention.last_success` (s) | |
+| `igni_dependency_up` | `igni.dependency.up` | `igni.dependency.name` |
+| `igni_clock_skew_seconds` | `igni.clock.skew` (s) | |
+| `igni_db_pool_timeouts_total` | `db.client.connection.timeouts` | `db.client.connection.pool.name` |
+| `igni_db_pool_connections_in_use` | `db.client.connection.count` | `db.client.connection.pool.name`, `db.client.connection.state` = `used` |
+| `igni_db_pool_capacity` | `db.client.connection.max` | `db.client.connection.pool.name` |
+| `igni_server_errors_total` | `igni.http.server.errors` | `http.route` |
+| `igni_email_codes_throttled_total` | `igni.email.codes_throttled` | `igni.email.purpose`, `igni.email.reason` |
+| `igni_chat_queue_depth` | `igni.chat.queue.depth` | `igni.org.id` |
+| `igni_chat_leases_total` | `igni.chat.leases` | `igni.connection.scope` |
+| `igni_build_info` | `igni.build.info` | `service.version` |
+| `igni_http_requests_total`, `igni_http_request_duration_seconds` | `http.server.request.duration` (s, histogram) | `http.request.method`, `http.route`, `http.response.status_code` (the code, not its class) |
+| `igni_chat_queue_wait_seconds` | `igni.chat.queue.wait` (s, histogram) | `igni.org.id` |
+
+And what `/metrics` cannot carry — per organisation, model and connection —
+over OTLP only:
+
+| Metric | What it answers | Attributes |
+|---|---|---|
+| `igni.model.requests` | Model requests that ended, as billed | `igni.org.id`, `igni.producer.kind`, `igni.app.id` (an app or a space), `gen_ai.request.model`, `igni.connection.id`, `igni.connection.kind`, `igni.connection.scope`, `igni.api`, `igni.stream` |
+| `igni.model.tokens` | Tokens as the provider billed them | the same, and `gen_ai.token.type` (`input`, `output`) |
+| `igni.model.cache.tokens` | Prompt tokens read from (`read`) or written to (`write`) the provider's prompt cache; part of the input | the same, and `igni.cache.operation` |
+| `igni.model.request.duration` | Time from the request reaching igni server to its last token (s, histogram) | as `igni.model.requests` |
+| `igni.upstream.request.duration` | Time until a model connection answered with a status, or failed (s, histogram); its count by status is the connection's errors and 429s | `igni.connection.id`, `igni.connection.kind`, `igni.connection.scope`, `gen_ai.request.model`, `igni.api`, `http.response.status_code`, `error.type` |
+| `igni.budget.utilization` | A usage budget's use in its current window, as a share of its limit (1 is spent), as of the last request checked against it | `igni.org.id`, `gen_ai.request.model`, `igni.budget.period` (`day`, `month`), `igni.budget.limit` (`tokens`, `requests`) |
+| `igni.budget.refusals` | Requests refused because a budget was spent | `igni.org.id`, `gen_ai.request.model` |
+| `igni.decisions.relay.duration` | Calls relayed to the decision model (s, histogram): `predict` is the Bypass guard's approval check, `decide` an extension's | `igni.decisions.route`, `igni.producer.kind`, `http.response.status_code`, `igni.org.id` |
+| `igni.cloud.vms` | VMs the Fleet gateway reports, from its newest snapshot | `igni.org.id`, `igni.producer.kind`, `igni.vm.state` |
+| `igni.cloud.vm.memory.usage` | Memory those VMs use (bytes) | `igni.org.id`, `igni.producer.kind` |
+| `igni.cloud.node.vms`, `igni.cloud.node.memory.usage`, `igni.cloud.node.memory.limit` | Each node's VMs and memory (bytes) | `igni.node.id` |
+
+A person is a kind on a metric, never an id or an address: metric
+attributes are kept forever by whatever stores them. The cloud gauges are
+reported by the replica that received the gateway's snapshot and go quiet
+three intervals after the last one, so take the `max` across replicas.
+
+Through the collector's Prometheus exporter or remote write, names become
+Prometheus names (`igni.model.tokens` → `igni_model_tokens_total`,
+`igni.org.id` → `igni_org_id`). Some queries a dashboard starts from:
+
+```promql
+# Tokens per organisation and model, per second
+sum by (igni_org_id, gen_ai_request_model, gen_ai_token_type) (rate(igni_model_tokens_total[5m]))
+# The share of prompt tokens the provider's cache served
+sum(rate(igni_model_cache_tokens_total{igni_cache_operation="read"}[1h]))
+  / sum(rate(igni_model_tokens_total{gen_ai_token_type="input"}[1h]))
+# A connection's 429s per minute
+sum by (igni_connection_id) (rate(igni_upstream_request_duration_seconds_count{http_response_status_code="429"}[5m])) * 60
+# Upstream latency, p95, per connection
+histogram_quantile(0.95, sum by (le, igni_connection_id) (rate(igni_upstream_request_duration_seconds_bucket[5m])))
+# Budgets nearly spent
+max by (igni_org_id, gen_ai_request_model, igni_budget_period) (igni_budget_utilization) > 0.8
+```
+
+### Logs
+
+Every record the API logs — what `LOG_LEVEL` lets through, the same lines
+as on standard output — goes to the collector as an OTLP log record, with
+the trace and span it was written in, so Grafana goes from a log line to
+its request. The message is redacted first: bearer and basic credentials,
+JWTs, API keys (`sk-…`, `AKIA…`, `ghp_…`, `xox…-`, `AIza…`, `glpat-…`),
+`password=` / `token=` / `api_key=` / `secret=` style values, and every URL
+cut to its scheme, host and port (no path, query string or user); a message
+is cut at 8,192 characters. The attributes are named, never copied from the
+record (nothing a caller passed in `extra=`): `code.function.name`,
+`code.line.number`, `code.file.path`, and for an exception
+`exception.type`, `exception.message` and `exception.stacktrace`, both
+redacted the same way. uvicorn's access line (the path and query string)
+and the exporter's own records are not exported; the request's span and
+metrics say the rest.
+
+### The decision model
+
+The decisions service (Laya, `containers/decisions`, the chart's
+`decisions` block) reads the same `OTEL_*` variables and reports as
+`igni-decisions`. Each `/v1/predict` and `/v1/decide` call is a server span
+that continues the `traceparent` igni server's relay sends, so igni → igni
+server → Laya is one trace: the checkpoint, the priority (`approval` or
+`extension`), the number of questions and contexts, whether Laya read only
+part of a context, the outcome (`ok`, `unavailable`, `unauthorized`,
+`invalid`, `error`) and status, and where its time went —
+`igni.decisions.queue_time_s` (behind other calls; approvals go first),
+`igni.decisions.inference_time_s` and `igni.decisions.load_time_s`. Metrics:
+`igni.decisions.duration`, `igni.decisions.queue.duration`,
+`igni.decisions.inference.duration`, `igni.decisions.model.load.duration`
+(histograms, seconds, by route, checkpoint, priority, outcome and status),
+`igni.decisions.questions`, `igni.decisions.active` and
+`igni.decisions.model.loaded`; and its WARNING-and-up log lines, redacted.
+The contexts and questions asked, and Laya's answers, are never exported.
+It needs an igni-core with the decisions service's telemetry in the image
+(`IGNI_CORE_VERSION`, the release after 1.0.18); the image installs the
+`otel` extra.
+
+### igni and the igni app
+
+igni exports to the same collector: `telemetry.otlp` in its managed
+settings, or the same `OTEL_*` variables (igni `docs/CONFIGURATION.md`,
+"OpenTelemetry") — its runs, model calls and tool calls, its logs, and the
+igni app window's spans, which the window hands to igni to export. Its spans
+carry no prompt, response, file content or tool argument unless the
+organisation sets `capture_content: true`. A turn igni traces continues
+through igni server and on to the inference nodes and the decision model.
+
+### Never exported
+
+Request and response bodies, headers, the query string and full URL (an
+OAuth callback's `code` is in one), the caller's address and user agent,
+prompts, completions, file content, credentials, and a person's email
+address. Span attributes are dropped before export whatever an
+instrumentation recorded (`app/observability/otel.py`), log messages are
+redacted (`app/observability/text_redactor.py`), and metrics carry only the
+attributes listed above.
 
 ## What we do not collect
 

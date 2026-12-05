@@ -59,6 +59,10 @@ The offline bundle does not carry the decisions image or the model: together the
 2. Copy `/tmp/laya/hub` into the model volume (`/models/hub`) — the PersistentVolumeClaim (`decisions.modelCache.existingClaim` for one you filled yourself) or the `laya_models` volume.
 3. Set `decisions.airGapped: true` (Compose: `IGNI_AIR_GAPPED=1` in the env file). The service then loads the model from the volume only and never reaches the network; an incomplete copy is refused with a message saying what to copy.
 
+## Seeing it in your Grafana
+
+With `OTEL_EXPORTER_OTLP_ENDPOINT` set in its environment — the chart's `otel` block does it for the API and the decision model together; in Compose, the env file both read — the service exports to your OpenTelemetry collector as `igni-decisions`. Each predict and decide call is a span in the same trace as the igni turn and igni server's relay that asked for it, with its checkpoint, priority (`approval` or `extension`), outcome, and the time it spent queued behind other calls, running, and waiting for the model to load; the same numbers are histograms (`igni.decisions.duration`, `igni.decisions.queue.duration`, `igni.decisions.inference.duration`, `igni.decisions.model.load.duration`), beside `igni.decisions.questions`, `igni.decisions.active` and `igni.decisions.model.loaded`. The contexts and questions asked, and the answers, are never exported. It needs an igni-core with this telemetry in the image (the release after 1.0.18; see below), and without an endpoint nothing is built.
+
 ## Scaling decisions (Laya)
 
 Laya is a ModernBERT-large classifier (421M parameters) run in fp32 on CPU: about 1.7 GB of memory per loaded checkpoint, and one forward pass answers every question of a call. Measured on a 2-vCPU server, one replica answers about 1–2 calls a second, and batching on CPU adds nothing: the cores are already busy. A customer with 8 agents running in Auto saw Bypass checks queue for up to 90 seconds behind one replica. Stay on fp32: bf16 moves the scores the threshold was measured on.

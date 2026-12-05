@@ -170,7 +170,7 @@ The destinations people forget:
 - your **SMTP relay or SES endpoint**, or invitations stop sending silently;
 - the **inference nodes** themselves;
 - every **service you approve** — Artifacts, CodeIndex — at the URL it registered with. The server calls each one when an organisation admin runs an erasure or a subject-access export; blocked, the erasure answers 502 and the export comes back marked truncated;
-- your **OpenTelemetry collector**, if you set `OTEL_EXPORTER_OTLP_ENDPOINT` ([Server configuration](/docs/server/server-configuration)). Blocked, traces are dropped and nothing else breaks.
+- your **OpenTelemetry collector**, if you set `OTEL_EXPORTER_OTLP_ENDPOINT` ([Server configuration](/docs/server/server-configuration)). Blocked, traces, metrics and logs are dropped and nothing else breaks.
 
 Both failures land on your users rather than on you: a sign-in page whose SSO button does nothing, and invitations that report success and never arrive.
 

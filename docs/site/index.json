@@ -157,8 +157,8 @@
         },
         {
           "level": 2,
-          "id": "tracing-opentelemetry",
-          "title": "Tracing (OpenTelemetry)"
+          "id": "opentelemetry-traces-metrics-and-logs",
+          "title": "OpenTelemetry: traces, metrics and logs"
         },
         {
           "level": 2,
@@ -559,6 +559,11 @@
           "level": 2,
           "id": "air-gapped",
           "title": "Air-gapped"
+        },
+        {
+          "level": 2,
+          "id": "seeing-it-in-your-grafana",
+          "title": "Seeing it in your Grafana"
         },
         {
           "level": 2,
