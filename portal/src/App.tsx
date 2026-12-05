@@ -27,6 +27,7 @@ import { EditEntryPage } from "./pages/EditEntryPage";
 import { EditNodePage } from "./pages/EditNodePage";
 import { CompliancePage } from "./pages/CompliancePage";
 import { HoldPage } from "./pages/HoldPage";
+import { NewDataRequestPage } from "./pages/NewDataRequestPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { NewApiKeyPage } from "./pages/NewApiKeyPage";
 import { SecretPage } from "./pages/SecretPage";
@@ -144,6 +145,7 @@ export default function App() {
                       <Route path="licence" element={<MovedTo to="/services" tab="licence" />} />
                       <Route path="compliance" element={<CompliancePage />} />
                       <Route path="compliance/retention/hold/:kind/:producerId" element={<HoldPage />} />
+                      <Route path="compliance/requests/new" element={<NewDataRequestPage />} />
                       <Route path="models" element={<ModelsPage />} />
                       <Route path="inference" element={<ModelsAndLimitsPage />} />
                       <Route

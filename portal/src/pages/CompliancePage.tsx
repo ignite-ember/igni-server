@@ -8,14 +8,12 @@
  * member.
  */
 
-import { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { AccessReviewTab } from '../components/compliance/AccessReviewTab'
 import { AuditTrailTab } from '../components/compliance/AuditTrailTab'
 import { DataRequestsTab } from '../components/compliance/DataRequestsTab'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { Button } from '../ui/Button'
 import { PageShell } from '../ui/PageShell'
 import { HeaderTabs } from '../ui/HeaderTabs'
 import { ErasuresPage } from './ErasuresPage'
@@ -24,7 +22,7 @@ import { ErasuresPage } from './ErasuresPage'
 const TABS = [
   { id: 'activity', label: 'Activity', Panel: AuditTrailTab, hashes: ['audit'] },
   { id: 'access', label: 'Who has access', Panel: AccessReviewTab, hashes: ['access-review'] },
-  // No panel: the page renders it, because the page owns its header action (New request).
+  // No panel: the page renders it, beside its header action (New request).
   { id: 'data-requests', label: 'Data requests', Panel: null, hashes: ['subject-access', 'erasure'] },
   { id: 'retention', label: 'Retention', Panel: ErasuresPage, hashes: [] as string[] },
 ] as const
@@ -46,7 +44,7 @@ export function CompliancePage() {
   const navigate = useNavigate()
   const current = complianceTabOf(location.search, location.hash)
   const tab = TABS.find((t) => t.id === current)!
-  const [creating, setCreating] = useState(false)
+  const org = new URLSearchParams(location.search).get('org')
 
   return (
     <PageShell
@@ -54,9 +52,9 @@ export function CompliancePage() {
       subtitle="What auditors and GDPR requests ask for: who did what, who has access, a person's data, and how long it's kept."
       actions={
         current === 'data-requests' && (
-          <Button variant="primary" onClick={() => setCreating(true)}>
+          <Link className="button button--primary button--md" to={`/compliance/requests/new${org ? `?org=${encodeURIComponent(org)}` : ''}`}>
             New request
-          </Button>
+          </Link>
         )
       }
       tabs={
@@ -68,7 +66,7 @@ export function CompliancePage() {
         />
       }
     >
-      {tab.Panel ? <tab.Panel /> : <DataRequestsTab creating={creating} onCreatingChange={setCreating} />}
+      {tab.Panel ? <tab.Panel /> : <DataRequestsTab />}
     </PageShell>
   )
 }

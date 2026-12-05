@@ -2,79 +2,39 @@
  * Activity & compliance › Data requests: what a person asked for, and where
  * each request stands, in the app's page model.
  *
- * "New request" (the page's header action) opens a dialog with the three
- * kinds: a person's data export (GDPR Art. 15), erasing a former member's
- * workspace now (Art. 17), and redacting a person from stored records.
- * The erasure and the redaction cannot be undone, so each asks first and
- * names who is affected; the redaction also wants the address typed again.
+ * "New request" (the page's header action) is a page of its own
+ * (NewDataRequestPage) with the three kinds: a person's data export (GDPR
+ * Art. 15), erasing a former member's workspace now (Art. 17), and
+ * redacting a person from stored records.
  *
  * The list is one card per request, newest first: a state chip, and the
  * card's own action at its top right (download when ready, cancel while
  * pending). Workspace exports and erasures come from the server; a report
  * and a redaction are answered on the spot and not kept on the server, so
- * they are listed for this visit.
+ * they are listed for this visit (visitRequests).
  */
 
-import { useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
-import type { Erasure, ErasureList, ErasureResult, ProducerExport, SubjectAccessReport, TeamMemberList, UserMe } from '../../types'
+import type { ErasureList, ErasureResult, ProducerExport, TeamMemberList, UserMe } from '../../types'
 import { Banner } from '../../ui/Banner'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
-import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { formatDay, formatExact, formatRelative } from '../../ui/dates'
-import { Dialog } from '../../ui/Dialog'
-import { Field } from '../../ui/Field'
 import { Icon, type IconName } from '../../ui/Icon'
-import { Select, Textarea, TextInput } from '../../ui/inputs'
+import { Textarea } from '../../ui/inputs'
 import { PageEmpty } from '../../ui/PageEmpty'
-import { RadioCards } from '../../ui/RadioCards'
 import { StatusChip } from '../../ui/StatusChip'
 import type { Status } from '../../ui/StatusDot'
-import { useToast } from '../../ui/useToast'
+import { cancelExport, useVisitRequests } from './visitRequests'
 import { countOf } from '../../utils/plural'
 
 /** How often the list is read again while a workspace export or erasure is under way. */
 const POLL_MS = 5000
-
-export type RequestKind = 'export' | 'erase' | 'redact'
-
-const KIND_OPTIONS: { value: RequestKind; title: string; description: string }[] = [
-  {
-    value: 'export',
-    title: "Export a person's data",
-    description:
-      'Everything this server holds about one address, as one document, with the context GDPR Article 15 asks for. Ready in moments, to download here.',
-  },
-  {
-    value: 'erase',
-    title: "Erase a former member's workspace",
-    description:
-      'Deletes a former member’s cloud workspace now, instead of at the end of the retention period: files, memory and saved states. GDPR Article 17. Cannot be undone.',
-  },
-  {
-    value: 'redact',
-    title: 'Redact a person from stored records',
-    description:
-      'Removes one address, the name beside it and their provider logins from the raw provider payloads igni keeps. Everyone else in the same events stays. Cannot be undone.',
-  },
-]
-
-/** A report or a redaction asked for on this visit. */
-interface VisitRequest {
-  id: string
-  kind: 'export' | 'redact'
-  email: string
-  at: string
-  state: 'working' | 'ready' | 'failed' | 'cancelled'
-  report?: SubjectAccessReport
-  result?: ErasureResult
-  error?: string
-}
 
 /** One card in the list, whatever it came from. */
 interface Row {
@@ -122,115 +82,11 @@ function RedactionOutcome({ result }: { result: ErasureResult }) {
   )
 }
 
-function NewRequestDialog({
-  initialKind,
-  erasable,
-  onClose,
-  onExport,
-  onErase,
-  onRedact,
-}: {
-  initialKind: RequestKind
-  erasable: Erasure[]
-  onClose: () => void
-  onExport: (email: string) => void
-  onErase: (row: Erasure) => void
-  onRedact: (email: string) => void
-}) {
-  const [kind, setKind] = useState<RequestKind>(initialKind)
-  const [email, setEmail] = useState('')
-  const [who, setWho] = useState('')
-  const [problem, setProblem] = useState<string | null>(null)
-
-  const submit = () => {
-    if (kind === 'erase') {
-      const row = erasable.find((e) => `${e.producer.id}:${e.incarnation}` === who)
-      if (!row) return setProblem('Choose whose workspace.')
-      return onErase(row)
-    }
-    const address = email.trim()
-    if (!address) return setProblem('Enter the address the request is about.')
-    if (kind === 'export') onExport(address)
-    else onRedact(address)
-  }
-
-  return (
-    <Dialog
-      title="New data request"
-      onClose={onClose}
-      onSubmit={submit}
-      footer={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="primary" disabled={kind === 'erase' && erasable.length === 0}>
-            {kind === 'export' ? 'Produce report' : 'Continue'}
-          </Button>
-        </>
-      }
-    >
-      <RadioCards
-        legend="What the person asked for"
-        value={kind}
-        options={KIND_OPTIONS}
-        onChange={(next) => {
-          setKind(next)
-          setProblem(null)
-        }}
-      />
-      {kind === 'erase' ? (
-        erasable.length === 0 ? (
-          <p className="help-line" data-testid="nothing-to-erase">
-            No former member’s workspace is waiting to be deleted. When someone leaves, theirs is kept for the retention
-            period and can be erased early from here.
-          </p>
-        ) : (
-          <Field label="Whose workspace" error={problem}>
-            <Select
-              value={who}
-              onChange={(e) => {
-                setWho(e.target.value)
-                setProblem(null)
-              }}
-            >
-              <option value="">Choose…</option>
-              {erasable.map((e) => (
-                <option key={`${e.producer.id}:${e.incarnation}`} value={`${e.producer.id}:${e.incarnation}`}>
-                  {e.name ?? e.producer.id}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )
-      ) : (
-        <Field
-          label="Email address"
-          hint={kind === 'export' ? 'They may have no account here; the report is keyed on the address.' : 'You type it again before anything is changed.'}
-          error={problem}
-        >
-          <TextInput
-            type="email"
-            value={email}
-            placeholder="person@example.com"
-            onChange={(e) => {
-              setEmail(e.target.value)
-              setProblem(null)
-            }}
-          />
-        </Field>
-      )}
-    </Dialog>
-  )
-}
-
-/** The Data requests tab; the page's "New request" header action opens its dialog through `creating`. */
-export function DataRequestsTab({ creating, onCreatingChange }: { creating: boolean; onCreatingChange: (open: boolean) => void }) {
-  const queryClient = useQueryClient()
-  const toast = useToast()
+/** The Data requests tab; the page's "New request" header action opens NewDataRequestPage. */
+export function DataRequestsTab() {
   const [params] = useSearchParams()
-  const [visit, setVisit] = useState<VisitRequest[]>([])
-  const [confirm, setConfirm] = useState<{ kind: 'erase'; row: Erasure } | { kind: 'redact'; email: string } | null>(null)
+  const visit = useVisitRequests()
   const [open, setOpen] = useState<string | null>(null)
-  const aborts = useRef(new Map<string, AbortController>())
 
   const me = useQuery({
     queryKey: ['me'],
@@ -266,54 +122,12 @@ export function DataRequestsTab({ creating, onCreatingChange }: { creating: bool
     (erasures.data ?? []).find((e) => e.producer.id === id)?.name ??
     'A former member'
 
-  const update = (id: string, change: Partial<VisitRequest>) => setVisit((all) => all.map((r) => (r.id === id ? { ...r, ...change } : r)))
-
-  function startExport(email: string) {
-    const id = crypto.randomUUID()
-    const controller = new AbortController()
-    aborts.current.set(id, controller)
-    setVisit((all) => [{ id, kind: 'export', email, at: new Date().toISOString(), state: 'working' }, ...all])
-    onCreatingChange(false)
-    client
-      .post<SubjectAccessReport>('/portal/subject-access', { email }, { signal: controller.signal })
-      .then((r) => update(id, { state: 'ready', report: r.data }))
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return
-        update(id, { state: 'failed', error: refusalOf(error) })
-      })
-      .finally(() => aborts.current.delete(id))
-  }
-
-  function cancelExport(id: string) {
-    aborts.current.get(id)?.abort()
-    update(id, { state: 'cancelled' })
-  }
-
-  const redact = useMutation({
-    mutationFn: (email: string) => client.post<ErasureResult>('/portal/erasure', { email }).then((r) => r.data),
-    onSuccess: (result, email) => {
-      setVisit((all) => [{ id: crypto.randomUUID(), kind: 'redact', email, at: new Date().toISOString(), state: 'ready', result }, ...all])
-      setConfirm(null)
-      toast({ title: 'Redacted', body: `${email} is out of the stored provider payloads.` })
-    },
-  })
-  const erase = useMutation({
-    mutationFn: (row: Erasure) => client.post(`/portal/orgs/${orgId}/members/${row.producer.id}/discard`, { incarnation: row.incarnation }),
-    onSuccess: (_data, row) => {
-      void queryClient.invalidateQueries({ queryKey: ['erasures', orgId] })
-      setConfirm(null)
-      toast({ title: 'Erasing now', body: `${row.name ?? 'Their'} workspace is being deleted in the background.` })
-    },
-  })
-
   const download = useMutation({
     mutationFn: async (e: ProducerExport) => {
       const r = await client.get<Blob>(`/portal/orgs/${orgId}/exports/${e.export_id}/download`, { responseType: 'blob' })
       saveFile(r.data, `export-${e.export_id}.zip`)
     },
   })
-
-  const erasable = (erasures.data ?? []).filter((e) => e.producer.kind === 'person' && e.state === 'scheduled')
 
   const rows: Row[] = [
     ...visit.map((r): Row => {
@@ -449,70 +263,6 @@ export function DataRequestsTab({ creating, onCreatingChange }: { creating: bool
         </p>
       )}
 
-      {creating && (
-        <NewRequestDialog
-          initialKind={params.get('kind') === 'redact' ? 'redact' : params.get('kind') === 'erase' ? 'erase' : 'export'}
-          erasable={erasable}
-          onClose={() => onCreatingChange(false)}
-          onExport={startExport}
-          onErase={(row) => {
-            onCreatingChange(false)
-            setConfirm({ kind: 'erase', row })
-          }}
-          onRedact={(email) => {
-            onCreatingChange(false)
-            setConfirm({ kind: 'redact', email })
-          }}
-        />
-      )}
-
-      {confirm?.kind === 'erase' && (
-        <ConfirmDialog
-          danger
-          title={`Erase ${confirm.row.name ?? 'this former member'}'s workspace now?`}
-          confirmLabel="Erase now"
-          busy={erase.isPending}
-          error={erase.isError ? refusalOf(erase.error) : undefined}
-          onCancel={() => setConfirm(null)}
-          onConfirm={() => erase.mutate(confirm.row)}
-          consequence={
-            <>
-              <p>
-                Everything in {confirm.row.name ?? 'their'} cloud workspace (files, memory and saved states) is deleted in
-                the background, instead of on {confirm.row.erase_at ? formatDay(confirm.row.erase_at) : 'its date'}. It cannot be recovered.
-              </p>
-              {confirm.row.exports > 0 && (
-                <p>
-                  <strong>An export of their data is pending or ready; erasing now ends the chance to take another.</strong>
-                </p>
-              )}
-            </>
-          }
-        />
-      )}
-
-      {confirm?.kind === 'redact' && (
-        <ConfirmDialog
-          danger
-          title={`Redact ${confirm.email} from stored records?`}
-          confirmLabel="Redact"
-          typeToConfirm={confirm.email}
-          busy={redact.isPending}
-          error={redact.isError ? refusalOf(redact.error) : undefined}
-          onCancel={() => {
-            redact.reset()
-            setConfirm(null)
-          }}
-          onConfirm={() => redact.mutate(confirm.email)}
-          consequence={
-            <p>
-              {confirm.email}, the name stored beside it and their known provider logins are removed from every raw provider
-              payload igni keeps. Everyone else in the same events stays. This rewrites stored data and cannot be undone. A
-              misspelt address redacts nobody and still reports success.
-            </p>
-          }
-        />
-      )}
     </div>
   )
 }

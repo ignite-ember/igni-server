@@ -131,7 +131,9 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   whatever the secret belongs to — `…/secrets/new` and `…/secrets/{NAME}` under a group, an app, a cloud workspace
   profile (keeping a super admin's `?org=`), a member (`/team/{id}/secrets/…`) and Your account
   (`/settings/secrets/…`) — each going back to the secrets it came from; removing one still asks first. Retention's **Hold** is
-  `/compliance/retention/hold/{person|app}/{id}` (Activity & compliance › Retention › Hold …), asking why there.
+  `/compliance/retention/hold/{person|app}/{id}` (Activity & compliance › Retention › Hold …), asking why there. Data requests' **New request** is
+  `/compliance/requests/new` (`?kind=` picks the kind), with the erasure and the redaction still confirming; a
+  report it starts keeps collecting on the way back to Data requests.
 
 - **An app's page has tabs, as a group's does.** The app's page was one long column of sections; now its tabs
   sit beside its name, kept in `?tab=` like the group page's: **General** (the app at a glance — its group, its
