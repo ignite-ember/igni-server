@@ -30,6 +30,18 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   `igni.cloud.node.cpu.limit`. A Fleet that does not send them still works: its periods hold no traffic and the
   panel still says it is not reported; an older igni server ignores the new fields from a newer Fleet.
 
+- **Grafana dashboards for everything igni sends to your collector.** `observability/` holds the collector
+  configuration (OTLP in; Tempo, Prometheus and Loki out, with span metrics, a service graph and the igni app's
+  time to first event made from traces), seven dashboards (Overview, Models & cost, Agents & tools, Cloud
+  workspaces & Fleet, Extensions, App sessions, Trace explorer) with traces, logs and metrics linked to each other,
+  alert rules (`igni-otel.yaml`: upstream 429s and failures, Laya slow or failing, workspace wakes failing, node
+  memory pressure, budgets nearly spent, and more), and a compose stack with pinned images that runs all of it
+  (`docker compose -f observability/compose.yaml up -d`). The chart renders the dashboards as ConfigMaps for the
+  Grafana sidecar (`grafanaDashboards.enabled`, off by default) and the rules as a PrometheusRule
+  (`monitoring.otelRule.enabled`). Every metric a dashboard or rule queries is checked against
+  `observability/catalog.yaml`, which is checked against the code. The offline release bundle carries
+  `observability/`. The `/metrics` overview (`monitoring.dashboard`) and `alerts.yaml` are unchanged.
+  docs/observability.md §6 and observability/README.md.
 - **Metrics and logs go to your own OpenTelemetry collector, beside the traces.** With
   `OTEL_EXPORTER_OTLP_ENDPOINT` set, every `/metrics` series is also exported over OTLP under its
   OpenTelemetry name (`/metrics` itself is unchanged), with what `/metrics` cannot carry: requests, tokens,

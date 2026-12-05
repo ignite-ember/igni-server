@@ -13,7 +13,7 @@ the numbers, publish the rules we would alert on, and make the logs
 machine-readable. The rest is yours, which is the trade you made when you
 chose to self-host.
 
-Five things to wire up, in the order they pay off.
+Six things to wire up, in the order they pay off.
 
 ## 1. Logs, as JSON
 
@@ -129,7 +129,7 @@ The one to wire into whatever wakes somebody up is
 **`IgniAuditWriteFailing`**. It fires on a single occurrence, because one
 lost audit record is one privileged action with no evidence it happened.
 
-`charts/igni/files/dashboard.json` is a nine-panel Grafana overview,
+`charts/igni/files/dashboard.json` is an eight-panel Grafana overview of `/metrics`,
 generated from the metric definitions by `tools/gen_dashboard.py` and
 checked by a test that every expression names a metric the application
 actually emits. Import it, or render the ConfigMap for the Grafana
@@ -272,7 +272,13 @@ three intervals after the last one, so take the `max` across replicas.
 
 Through the collector's Prometheus exporter or remote write, names become
 Prometheus names (`igni.model.tokens` → `igni_model_tokens_total`,
-`igni.org.id` → `igni_org_id`). Some queries a dashboard starts from:
+`igni.org.id` → `igni_org_id`; a unit becomes a suffix, `_seconds`, `_bytes`;
+a gauge in unit `1` gains `_ratio`, so `igni.budget.utilization` is
+`igni_budget_utilization_ratio`, `igni.dependency.up` `igni_dependency_up_ratio`
+and `igni.build.info` `igni_build_info_ratio`; and `igni.retention.last_success`
+is `igni_retention_last_success_seconds`). observability/README.md §4 has the
+rules; the dashboards in §6 are written against them. Some queries a dashboard
+starts from:
 
 ```promql
 # Tokens per organisation and model, per second
@@ -285,7 +291,7 @@ sum by (igni_connection_id) (rate(igni_upstream_request_duration_seconds_count{h
 # Upstream latency, p95, per connection
 histogram_quantile(0.95, sum by (le, igni_connection_id) (rate(igni_upstream_request_duration_seconds_bucket[5m])))
 # Budgets nearly spent
-max by (igni_org_id, gen_ai_request_model, igni_budget_period) (igni_budget_utilization) > 0.8
+max by (igni_org_id, gen_ai_request_model, igni_budget_period) (igni_budget_utilization_ratio) > 0.8
 ```
 
 ### Logs
@@ -346,6 +352,60 @@ address. Span attributes are dropped before export whatever an
 instrumentation recorded (`app/observability/otel.py`), log messages are
 redacted (`app/observability/text_redactor.py`), and metrics carry only the
 attributes listed above.
+
+## 6. Grafana: dashboards for all of it
+
+`observability/` holds what turns §5 into something to look at in your own
+Grafana: the collector configuration (OTLP in; Tempo, Prometheus and Loki
+out), seven dashboards, alert rules, and a compose stack that runs all of it.
+observability/README.md is the full guide; in short:
+
+| Dashboard | It answers |
+|---|---|
+| igni · Overview | Is every component reporting, which version, are Postgres and Redis reachable, any audit record lost; error rates and request volume for every component; cloud workspaces awake; the busiest organisations and models; the newest errors in the logs |
+| igni · Models & cost | Requests and tokens per organisation, model and connection; the prompt cache's share; estimated spend at your prices; time to last token, connection latency, queueing; 429s and errors per connection; budgets |
+| igni · Agents & tools | Agent runs and durations; tool calls by outcome; permission decisions and denials; Laya's latency, where it goes, and its outcomes |
+| igni · Cloud workspaces & Fleet | VMs by state; wakes, their failures and times; suspends, snapshots, layer builds; node capacity, CPU and memory; per-VM CPU, memory, disk and network; the licence and erasures |
+| igni · Extensions | Each extension's requests, errors and latency, tool calls, calls back to igni, logs |
+| igni · App sessions | The igni app's time to first event, run failures, RPC latency, page load, uncaught errors, desktop backend crashes |
+| igni · Trace explorer | Tempo search by service and duration, failed traces, the service map, and each trace's log lines |
+
+**Your own Grafana.** Import `observability/grafana/dashboards/*.json`, or on
+Kubernetes let the Grafana sidecar import them as ConfigMaps:
+
+```bash
+helm upgrade igni ./charts/igni -f my-values.yaml \
+  --set grafanaDashboards.enabled=true \
+  --set grafanaDashboards.labels.grafana_dashboard="1"     # what your sidecar selects on
+```
+
+Each dashboard picks its Prometheus, Tempo and Loki datasources from selectors,
+so nothing in them names yours. Your collector needs the three connectors and
+the `transform/promote` processor from `observability/collector/otel-collector.yaml`
+(README §2a): the igni app reports spans only, and the connectors make its
+metrics and every component's request and error rates.
+
+**The bundled stack.**
+
+```bash
+docker compose -f observability/compose.yaml up -d     # Grafana on http://localhost:3000
+OTEL_EXPORTER_OTLP_ENDPOINT=http://<that host>:4318    # for every component
+```
+
+Pinned images, loopback-only ports, no internet after the pull; the offline
+release bundle carries `observability/` beside the chart.
+
+**Alerts.** `observability/prometheus/rules/igni-otel.yaml` (or
+`--set monitoring.otelRule.enabled=true` for a PrometheusRule): upstream 429s
+and failures, Laya slow or failing, workspace wakes failing, node memory
+pressure and dead nodes, budgets nearly spent, layer builds failing, erasures
+overdue, and most of §3's rules in their OTLP names. Load it **or** §3's `alerts.yaml`,
+by whether igni server's numbers reach Prometheus over OTLP or by scraping
+`/metrics`; the rules both have carry the same names.
+
+The §3 overview (`monitoring.dashboard`) reads `/metrics` and is unchanged.
+The metric names every dashboard and rule may use are in
+`observability/catalog.yaml`, and a test refuses one that names anything else.
 
 ## What we do not collect
 

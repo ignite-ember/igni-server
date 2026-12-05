@@ -30,6 +30,12 @@ description = "Every setting an operator sets, what it does, and which ones are 
 category = "operations"
 
 [[article]]
+slug = "grafana-dashboards"
+title = "Seeing igni in your own Grafana"
+description = "The collector configuration, dashboards and alert rules for the OpenTelemetry every igni component sends, in your Grafana or the bundled stack."
+category = "operations"
+
+[[article]]
 slug = "inference-backends"
 title = "Connecting your GPUs: inference backends"
 description = "How the server routes chat over the inference nodes and cloud providers you own, and how capacity is shared between them."

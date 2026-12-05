@@ -180,7 +180,7 @@ Both failures land on your users rather than on you: a sign-in page whose SSO bu
 
 Writing your own alerts for failures the chart already covers is the common outcome of not knowing these exist.
 
-Traces are a fourth, off by default and set outside the chart's values: `OTEL_EXPORTER_OTLP_ENDPOINT` (and the other standard `OTEL_*` variables) through `extraEnv`, pointing at your own collector. There is no default endpoint, and request bodies are never exported. See [Server configuration](/docs/server/server-configuration).
+OpenTelemetry is a fourth, off by default: the chart's `otel` block (`otel.endpoint`) sends traces, metrics and logs to your own collector. There is no default endpoint, and request bodies are never exported. See [Server configuration](/docs/server/server-configuration). Its dashboards are two more switches, `grafanaDashboards.enabled` and `monitoring.otelRule.enabled`: [Grafana dashboards](/docs/server/grafana-dashboards).
 
 ### One host, or the browser blocks you
 
