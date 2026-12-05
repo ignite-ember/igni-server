@@ -160,6 +160,14 @@ export function UsageTab({ frame, orgId, now = () => new Date() }: { frame?: Pag
   return (
     <PageShell title={frame?.title ?? 'Usage'} tabs={frame?.tabs} subtitle="Who is awake now, what each workspace used over time, and how they fill the nodes together.">
       <div className="usage">
+        {/* Live whatever range is picked, so it sits above the range and node it does not follow. */}
+        <section className="usage-now" aria-labelledby="usage-now">
+          <header className="usage-chart-head">
+            <h2 id="usage-now">Now</h2>
+            <span className="usage-chart-key">Who is awake in the cloud right now. Updates every few seconds.</span>
+          </header>
+          <LiveNow query={live} />
+        </section>
         <div className="usage-tools">
           <div className="segmented usage-ranges" role="group" aria-label="Range">
             {RANGE_PRESETS.map((p) => (
@@ -189,13 +197,6 @@ export function UsageTab({ frame, orgId, now = () => new Date() }: { frame?: Pag
             </label>
           )}
         </div>
-        <section className="usage-now" aria-labelledby="usage-now">
-          <header className="usage-chart-head">
-            <h2 id="usage-now">Now</h2>
-            <span className="usage-chart-key">Who is awake in the cloud right now. Updates every few seconds.</span>
-          </header>
-          <LiveNow query={live} />
-        </section>
         {charts}
         <section className="usage-side" aria-labelledby="usage-workspaces">
           <h2 id="usage-workspaces" className="usage-side-title">

@@ -124,6 +124,16 @@ describe('UsageTab · Now', () => {
     expect(within(grid).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' — ')[0])).toEqual(['Ada', 'Bea', 'Cy'])
     expect(within(now).getByText('Awake now')).toBeInTheDocument()
   })
+
+  test('Now comes before the range, since it is live whatever range is picked', async () => {
+    serveLive()
+    serveUsage(() => history([]))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+
+    const now = await screen.findByRole('region', { name: 'Now' })
+    const ranges = screen.getByRole('group', { name: 'Range' })
+    expect(now.compareDocumentPosition(ranges) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
 })
 
 describe('UsageTab · the Live range', () => {
