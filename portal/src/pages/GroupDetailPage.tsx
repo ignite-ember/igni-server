@@ -176,7 +176,7 @@ export function GroupDetailPage() {
       {activeTab === 'members' && <MembersTab group={group} isAdmin={isAdmin} />}
       {activeTab === 'entries' && <EntriesTab group={group} isAdmin={isAdmin} />}
       {activeTab === 'extensions' && <ExtensionsTab groupId={group.id} isAdmin={isAdmin} />}
-      {activeTab === 'secrets' && <SecretsSection path={`/portal/groups/${group.id}/secrets`} whose="this group's" />}
+      {activeTab === 'secrets' && <SecretsSection path={`/portal/groups/${group.id}/secrets`} pagesAt={`/groups/${group.id}/secrets`} whose="this group's" />}
 
       {deleting && (
         <ConfirmDialog

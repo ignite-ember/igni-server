@@ -4,7 +4,6 @@
  */
 import { expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
-import userEvent from '@testing-library/user-event'
 import { screen, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { renderWithProviders } from '../../test/render'
@@ -30,7 +29,6 @@ function renderAt(route: string) {
 }
 
 test("a member's secrets are listed by name under Team › the member", async () => {
-  let sent: { userId: string; name: string; body: unknown } | null = null
   server.use(
     http.get('/v1/portal/team', () => HttpResponse.json(TEAM)),
     http.get('/v1/portal/members/:userId/secrets', ({ params }) =>
@@ -38,10 +36,6 @@ test("a member's secrets are listed by name under Team › the member", async ()
         secrets: params.userId === 'u-2' ? [{ name: 'BOBS_TOKEN', updated_at: '2026-05-28T12:00:00Z', updated_by: 'alex@ember.sh' }] : [],
       }),
     ),
-    http.put('/v1/portal/members/:userId/secrets/:name', async ({ request, params }) => {
-      sent = { userId: String(params.userId), name: String(params.name), body: await request.json() }
-      return HttpResponse.json({ name: params.name, updated_at: '2026-05-28T12:00:00Z', updated_by: 'alex@ember.sh' }, { status: 201 })
-    }),
   )
 
   renderAt('/team/u-2/secrets')
@@ -53,13 +47,8 @@ test("a member's secrets are listed by name under Team › the member", async ()
   expect(await screen.findByText('BOBS_TOKEN')).toBeInTheDocument()
   expect(screen.getByText(/Only Bob's own cloud igni's agents get these.*override group secrets of the same name/)).toBeInTheDocument()
 
-  await userEvent.click(screen.getByRole('button', { name: 'Add secret' }))
-  const add = screen.getByRole('dialog', { name: 'Add secret' })
-  await userEvent.type(within(add).getByLabelText('Name'), 'NPM_TOKEN')
-  await userEvent.type(within(add).getByLabelText('Value'), 's3cr3t')
-  await userEvent.click(within(add).getByRole('button', { name: 'Add secret' }))
-
-  await expect.poll(() => sent).toEqual({ userId: 'u-2', name: 'NPM_TOKEN', body: { value: 's3cr3t' } })
+  // Adding one is a page under this one (SecretPage.test.tsx).
+  expect(screen.getByRole('link', { name: 'Add secret' })).toHaveAttribute('href', '/team/u-2/secrets/new')
 })
 
 test('a person who is not in the team says so', async () => {

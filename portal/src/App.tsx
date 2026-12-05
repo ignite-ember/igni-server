@@ -28,6 +28,7 @@ import { EditNodePage } from "./pages/EditNodePage";
 import { CompliancePage } from "./pages/CompliancePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { NewApiKeyPage } from "./pages/NewApiKeyPage";
+import { SecretPage } from "./pages/SecretPage";
 import { SuperAdminsPage } from "./pages/SuperAdminsPage";
 import { AddSuperAdminPage } from "./pages/AddSuperAdminPage";
 import { OrganisationsPage } from "./pages/OrganisationsPage";
@@ -96,11 +97,15 @@ export default function App() {
                       <Route path="team" element={<TeamPage />} />
                       <Route path="team/add" element={<AddPeoplePage />} />
                       <Route path="team/:userId/secrets" element={<MemberSecretsPage />} />
+                      <Route path="team/:userId/secrets/new" element={<SecretPage scope="member" />} />
+                      <Route path="team/:userId/secrets/:name" element={<SecretPage scope="member" />} />
                       <Route path="groups" element={<GroupsPage />} />
                       <Route path="groups/new" element={<NewGroupPage />} />
                       <Route path="groups/:id" element={<GroupDetailPage />} />
                       <Route path="groups/:id/people/add" element={<MoveIntoGroupPage />} />
                       <Route path="groups/:id/copy" element={<CopyGroupPage />} />
+                      <Route path="groups/:id/secrets/new" element={<SecretPage scope="group" />} />
+                      <Route path="groups/:id/secrets/:name" element={<SecretPage scope="group" />} />
                       <Route
                         path="groups/:id/edit"
                         element={<EditGroupPage />}
@@ -116,12 +121,16 @@ export default function App() {
                       <Route path="apps" element={<AppsPage />} />
                       <Route path="apps/new" element={<RegisterAppPage />} />
                       <Route path="apps/:appId" element={<AppDetailPage />} />
+                      <Route path="apps/:appId/secrets/new" element={<SecretPage scope="app" />} />
+                      <Route path="apps/:appId/secrets/:name" element={<SecretPage scope="app" />} />
                       {/* The organisation's offer and its own decision on each; the server's registrations are under services/. */}
                       <Route path="extensions" element={<ExtensionsPage />} />
                       <Route path="extensions/:clientId" element={<ExtensionDetailPage />} />
                       <Route path="cloud-workspaces" element={<CloudWorkspacesPage />} />
                       <Route path="cloud-workspaces/profiles/new" element={<VmProfilePage />} />
                       <Route path="cloud-workspaces/profiles/:id" element={<VmProfilePage />} />
+                      <Route path="cloud-workspaces/profiles/:id/secrets/new" element={<SecretPage scope="profile" />} />
+                      <Route path="cloud-workspaces/profiles/:id/secrets/:name" element={<SecretPage scope="profile" />} />
                       {/* Old addresses keep working, landing on the page and tab they became: e2e, docs and the desktop app link to them. */}
                       <Route path="vm-profiles" element={<MovedTo to="/cloud-workspaces" tab="profiles" />} />
                       <Route path="vm-commands" element={<MovedTo to="/cloud-workspaces" tab="commands" />} />
@@ -145,6 +154,8 @@ export default function App() {
                       />
                       <Route path="settings" element={<SettingsPage />} />
                       <Route path="settings/keys/new" element={<NewApiKeyPage />} />
+                      <Route path="settings/secrets/new" element={<SecretPage scope="mine" />} />
+                      <Route path="settings/secrets/:name" element={<SecretPage scope="mine" />} />
                       <Route path="super-admins" element={<SuperAdminsPage />} />
                       <Route path="super-admins/add" element={<AddSuperAdminPage />} />
                       <Route path="organisations" element={<OrganisationsPage />} />

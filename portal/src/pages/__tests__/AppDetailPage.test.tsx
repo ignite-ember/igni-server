@@ -348,8 +348,7 @@ describe('AppDetailPage', () => {
 })
 
 describe("the app's secrets", () => {
-  test("lists the app's own by name and adds one to the app", async () => {
-    let sent: { name: string; body: unknown } | null = null
+  test("lists the app's own by name, with the way to add one to the app", async () => {
     server.use(
       http.get('/v1/portal/apps/app-1', () => HttpResponse.json(BOT)),
       http.get('/v1/portal/apps/app-1/extensions', () => HttpResponse.json({ extensions: [] })),
@@ -357,23 +356,14 @@ describe("the app's secrets", () => {
       http.get('/v1/portal/apps/app-1/secrets', () =>
         HttpResponse.json({ secrets: [{ name: 'STRIPE_KEY', updated_at: '2026-10-26T10:00:00Z', updated_by: null }] }),
       ),
-      http.put('/v1/portal/apps/app-1/secrets/:name', async ({ request, params }) => {
-        sent = { name: String(params.name), body: await request.json() }
-        return HttpResponse.json({ name: 'NEW_KEY', updated_at: '2026-10-26T10:00:00Z', updated_by: 'alex@ember.sh' }, { status: 201 })
-      }),
     )
 
     page('/apps/app-1?tab=secrets')
     const section = (await screen.findByRole('heading', { name: 'Secrets' })).closest('section')!
     expect(await within(section).findByText('STRIPE_KEY')).toBeInTheDocument()
     expect(section).toHaveTextContent("Agents in this app's workspaces get these as environment variables")
-    await userEvent.click(within(section).getByRole('button', { name: 'Add secret' }))
-    const dialog = screen.getByRole('dialog', { name: 'Add secret' })
-    await userEvent.type(within(dialog).getByLabelText('Name'), 'NEW_KEY')
-    await userEvent.type(within(dialog).getByLabelText('Value'), 'v')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Add secret' }))
-
-    await expect.poll(() => sent).toEqual({ name: 'NEW_KEY', body: { value: 'v' } })
+    // Adding one is a page under the app (SecretPage.test.tsx).
+    expect(within(section).getByRole('link', { name: 'Add secret' })).toHaveAttribute('href', '/apps/app-1/secrets/new')
   })
 })
 

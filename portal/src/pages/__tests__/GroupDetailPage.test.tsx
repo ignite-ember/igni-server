@@ -1194,7 +1194,7 @@ describe("the group's secrets", () => {
     const section = (await screen.findByRole('heading', { name: 'Secrets' })).closest('section')!
     expect(await within(section).findByText('GITHUB_TOKEN')).toBeInTheDocument()
     expect(section).toHaveTextContent("Agents in this group's workspaces get these as environment variables")
-    expect(within(section).getByRole('button', { name: 'Add secret' })).toBeInTheDocument()
+    expect(within(section).getByRole('link', { name: 'Add secret' })).toHaveAttribute('href', '/groups/g-1/secrets/new')
   })
 
   test('a member who is not an admin does not see them', async () => {

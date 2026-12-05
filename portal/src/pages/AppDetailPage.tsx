@@ -151,7 +151,7 @@ export function AppDetailPage() {
           <ReplaceAppKeys appId={appId} appName={a.name} onFeedback={onFeedback} />
         </DetailSection>
       )}
-      {activeTab === 'secrets' && <SecretsSection path={`/portal/apps/${appId}/secrets`} whose="this app's" />}
+      {activeTab === 'secrets' && <SecretsSection path={`/portal/apps/${appId}/secrets`} pagesAt={`/apps/${appId}/secrets`} whose="this app's" />}
 
       {discarding && (
         <DiscardAppDialog app={a} orgId={orgId} returnFocusRef={menuRef} onClose={() => setDiscarding(false)} onFeedback={onFeedback} />

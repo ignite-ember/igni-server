@@ -1,10 +1,12 @@
 /**
  * A group's, an app's, a VM profile's or a person's named secrets: their
- * names, when and by whom each was set, adding one, replacing a value and
- * removing one. Values only go in: the server never sends one back.
+ * names, when and by whom each was set, and removing one behind a confirm.
+ * Adding one and replacing a value are pages of their own (SecretPage),
+ * under `pagesAt`. Values only go in: the server never sends one back.
  */
 
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import client from '../../api/client'
@@ -14,16 +16,8 @@ import { Button } from '../../ui/Button'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { formatRelative } from '../../ui/dates'
 import { DetailSection } from '../../ui/DetailSection'
-import { Dialog } from '../../ui/Dialog'
-import { Field } from '../../ui/Field'
-import { PasswordInput, TextInput } from '../../ui/inputs'
 import { SettingRow } from '../../ui/SettingRow'
 import { useToast } from '../../ui/useToast'
-
-/** What an environment variable may be called; the server also keeps a few names for the VM itself. */
-const NAME = /^[A-Z_][A-Z0-9_]{0,127}$/
-
-type Editing = { kind: 'add' } | { kind: 'replace'; name: string }
 
 /** "updated 5 min ago by ada@acme.com". */
 function updated(secret: NamedSecret): string {
@@ -45,16 +39,21 @@ type Audience =
 
 export function SecretsSection({
   path,
+  pagesAt,
+  search = '',
   title = 'Secrets',
   ...audience
 }: {
   /** The API's secrets collection for this scope, e.g. `/portal/groups/g-1/secrets`. */
   path: string
+  /** Where this scope's secret pages are: `new` adds one, a secret's name replaces its value, e.g. `/groups/g-1/secrets`. */
+  pagesAt: string
+  /** A query those pages keep, e.g. a super admin's `?org=`. */
+  search?: string
   title?: string
 } & Audience) {
   const queryClient = useQueryClient()
   const toast = useToast()
-  const [editing, setEditing] = useState<Editing | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
   const secrets = useQuery({
     queryKey: ['secrets', path],
@@ -79,9 +78,9 @@ export function SecretsSection({
       count={secrets.isSuccess ? list.length : undefined}
       description={`${audience.who ?? `Agents in ${audience.whose} workspaces get these as environment variables in their shell commands.`} A value is never shown again after saving: replace it to change it.`}
       actions={
-        <Button size="sm" onClick={() => setEditing({ kind: 'add' })}>
+        <Link className="button button--secondary button--sm" to={`${pagesAt}/new${search}`}>
           Add secret
-        </Button>
+        </Link>
       }
     >
       {secrets.isError && <p className="ui-error">{refusalOf(secrets.error, 'The secrets could not be read.')}</p>}
@@ -93,9 +92,13 @@ export function SecretsSection({
           hint={updated(secret)}
           control={
             <>
-              <Button size="sm" onClick={() => setEditing({ kind: 'replace', name: secret.name })} aria-label={`Replace the value of ${secret.name}`}>
+              <Link
+                className="button button--secondary button--sm"
+                to={`${pagesAt}/${encodeURIComponent(secret.name)}${search}`}
+                aria-label={`Replace the value of ${secret.name}`}
+              >
                 Replace value
-              </Button>
+              </Link>
               <Button size="sm" variant="danger" onClick={() => setRemoving(secret.name)} aria-label={`Remove ${secret.name}`}>
                 Remove
               </Button>
@@ -103,20 +106,6 @@ export function SecretsSection({
           }
         />
       ))}
-
-      {editing && (
-        <SecretDialog
-          path={path}
-          editing={editing}
-          taken={list.map((s) => s.name)}
-          onClose={() => setEditing(null)}
-          onSaved={(name) => {
-            setEditing(null)
-            void queryClient.invalidateQueries({ queryKey: ['secrets', path] })
-            toast({ title: editing.kind === 'add' ? 'Secret added' : 'Value replaced', body: `${name} is given to sessions that start from now on.` })
-          }}
-        />
-      )}
 
       {removing && (
         <ConfirmDialog
@@ -134,79 +123,5 @@ export function SecretsSection({
         />
       )}
     </DetailSection>
-  )
-}
-
-/** Adding a secret (a name and a value) or replacing one's value (the value alone). */
-function SecretDialog({
-  path,
-  editing,
-  taken,
-  onClose,
-  onSaved,
-}: {
-  path: string
-  editing: Editing
-  taken: string[]
-  onClose: () => void
-  onSaved: (name: string) => void
-}) {
-  const [name, setName] = useState(editing.kind === 'replace' ? editing.name : '')
-  const [value, setValue] = useState('')
-  const [nameError, setNameError] = useState<string | null>(null)
-  const [valueError, setValueError] = useState<string | null>(null)
-  const save = useMutation({
-    mutationFn: (body: { name: string; value: string }) => {
-      const target = `${path}/${encodeURIComponent(body.name)}`
-      return client.put(target, { value: body.value })
-    },
-    onSuccess: (_data, body) => onSaved(body.name),
-  })
-
-  const submit = () => {
-    if (save.isPending) return
-    const chosen = name.trim()
-    let problem: string | null = null
-    if (editing.kind === 'add') {
-      if (!NAME.test(chosen)) problem = 'Use capital letters, digits and underscores, not starting with a digit — like GITHUB_TOKEN.'
-      else if (taken.includes(chosen)) problem = `There is already a secret named ${chosen}. Replace its value instead.`
-    }
-    setNameError(problem)
-    setValueError(value === '' ? 'Enter the value.' : null)
-    if (problem || value === '') return
-    save.mutate({ name: chosen, value })
-  }
-
-  return (
-    <Dialog
-      title={editing.kind === 'add' ? 'Add secret' : `Replace the value of ${editing.name}`}
-      onClose={onClose}
-      busy={save.isPending}
-      onSubmit={submit}
-      footer={
-        <>
-          <Button onClick={onClose} disabled={save.isPending}>
-            Cancel
-          </Button>
-          <Button type="submit" variant="primary" busy={save.isPending}>
-            {editing.kind === 'add' ? 'Add secret' : 'Replace value'}
-          </Button>
-        </>
-      }
-    >
-      {editing.kind === 'add' && (
-        <Field label="Name" hint="The environment variable's name, like GITHUB_TOKEN." error={nameError}>
-          <TextInput mono value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" spellCheck={false} />
-        </Field>
-      )}
-      <Field label="Value" hint="It is never shown again after saving." error={valueError}>
-        <PasswordInput value={value} onChange={(e) => setValue(e.target.value)} autoComplete="new-password" spellCheck={false} />
-      </Field>
-      {save.isError && (
-        <p className="ui-error" role="alert">
-          {refusalOf(save.error, 'The secret was not saved.')}
-        </p>
-      )}
-    </Dialog>
   )
 }

@@ -169,7 +169,12 @@ export function VmProfilePage() {
         onShowTab={showTab}
       />
       {profile && activeTab === 'secrets' && (
-        <SecretsSection path={`/portal/orgs/${orgId}/vm-profiles/${profile.id}/secrets`} whose="this profile's" />
+        <SecretsSection
+          path={`/portal/orgs/${orgId}/vm-profiles/${profile.id}/secrets`}
+          pagesAt={`/cloud-workspaces/profiles/${encodeURIComponent(profile.id)}/secrets`}
+          search={org ? `?org=${encodeURIComponent(org)}` : ''}
+          whose="this profile's"
+        />
       )}
     </>,
   )

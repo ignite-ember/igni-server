@@ -216,6 +216,7 @@ export function SettingsPage() {
           <AppearanceSection />
           <SecretsSection
             path="/portal/me/secrets"
+            pagesAt="/settings/secrets"
             title="My secrets"
             who="Only your own cloud igni's agents get these, as environment variables in their shell commands. They override group secrets of the same name."
           />

@@ -1,7 +1,7 @@
 /**
- * A scope's named secrets: names with when and by whom each was set,
- * adding one (a name and a write-only value), replacing a value and
- * removing one behind a confirm. A value is never shown back.
+ * A scope's named secrets: names with when and by whom each was set, the
+ * ways to the pages that add one and replace a value (SecretPage.test.tsx),
+ * and removing one behind a confirm. A value is never shown back.
  */
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
@@ -18,7 +18,7 @@ const TOKEN = { name: 'GITHUB_TOKEN', updated_at: RECENT, updated_by: 'ada@acme.
 const BY_APP = { name: 'OPENAI_KEY', updated_at: RECENT, updated_by: null }
 
 function section() {
-  return renderWithProviders(<SecretsSection path={PATH} whose="this group's" />)
+  return renderWithProviders(<SecretsSection path={PATH} pagesAt="/groups/g-1/secrets" whose="this group's" />)
 }
 
 function listing(secrets: unknown[]) {
@@ -41,7 +41,7 @@ describe('SecretsSection', () => {
   test("a person's section takes its own title and says who gets them instead", async () => {
     server.use(http.get('/v1/portal/me/secrets', () => HttpResponse.json({ secrets: [TOKEN] })))
 
-    renderWithProviders(<SecretsSection path="/portal/me/secrets" title="My secrets" who="Only your own cloud igni's agents get these." />)
+    renderWithProviders(<SecretsSection path="/portal/me/secrets" pagesAt="/settings/secrets" title="My secrets" who="Only your own cloud igni's agents get these." />)
 
     expect(await screen.findByText('GITHUB_TOKEN')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'My secrets' })).toBeInTheDocument()
@@ -55,101 +55,28 @@ describe('SecretsSection', () => {
     expect(await screen.findByText('No secrets yet.')).toBeInTheDocument()
   })
 
-  test('adds one with a name and a value typed into a password field', async () => {
-    let sent: { path: string; body: unknown } | null = null
-    let listed = [TOKEN]
-    server.use(
-      http.get(`/v1${PATH}`, () => HttpResponse.json({ secrets: listed })),
-      http.put(`/v1${PATH}/:name`, async ({ request, params }) => {
-        sent = { path: String(params.name), body: await request.json() }
-        listed = [TOKEN, { name: 'NPM_TOKEN', updated_at: RECENT, updated_by: 'alex@ember.sh' }]
-        return HttpResponse.json(listed[1], { status: 201 })
-      }),
-    )
-    section()
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Add secret' }))
-    const dialog = screen.getByRole('dialog', { name: 'Add secret' })
-    const value = within(dialog).getByLabelText('Value')
-    expect(value).toHaveAttribute('type', 'password')
-    expect(value).toHaveValue('')
-    await userEvent.type(within(dialog).getByLabelText('Name'), 'NPM_TOKEN')
-    await userEvent.type(value, 's3cr3t')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Add secret' }))
-
-    await expect.poll(() => sent).toEqual({ path: 'NPM_TOKEN', body: { value: 's3cr3t' } })
-    expect(await screen.findByText('NPM_TOKEN')).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.queryByText('s3cr3t')).not.toBeInTheDocument()
-  })
-
-  test('refuses a name an environment variable cannot have, or one already there, before asking the server', async () => {
-    let calls = 0
+  test('adding one and replacing a value open pages of their own', async () => {
     listing([TOKEN])
-    server.use(
-      http.put(`/v1${PATH}/:name`, () => {
-        calls += 1
-        return HttpResponse.json(TOKEN)
-      }),
-    )
+
     section()
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Add secret' }))
-    const dialog = screen.getByRole('dialog', { name: 'Add secret' })
-    await userEvent.type(within(dialog).getByLabelText('Name'), 'github-token')
-    await userEvent.type(within(dialog).getByLabelText('Value'), 'v')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Add secret' }))
-    expect(await within(dialog).findByText(/Use capital letters, digits and underscores/)).toBeInTheDocument()
-
-    await userEvent.clear(within(dialog).getByLabelText('Name'))
-    await userEvent.type(within(dialog).getByLabelText('Name'), 'GITHUB_TOKEN')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Add secret' }))
-    expect(await within(dialog).findByText('There is already a secret named GITHUB_TOKEN. Replace its value instead.')).toBeInTheDocument()
-
-    await userEvent.clear(within(dialog).getByLabelText('Value'))
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Add secret' }))
-    expect(await within(dialog).findByText('Enter the value.')).toBeInTheDocument()
-    expect(calls).toBe(0)
+    expect(await screen.findByRole('link', { name: 'Replace the value of GITHUB_TOKEN' })).toHaveAttribute('href', '/groups/g-1/secrets/GITHUB_TOKEN')
+    expect(screen.getByRole('link', { name: 'Add secret' })).toHaveAttribute('href', '/groups/g-1/secrets/new')
+    expect(screen.queryByRole('button', { name: 'Add secret' })).not.toBeInTheDocument()
   })
 
-  test("shows the server's refusal in the dialog", async () => {
-    listing([])
-    server.use(
-      http.put(`/v1${PATH}/:name`, () =>
-        HttpResponse.json({ detail: 'LD_PRELOAD is reserved for the VM itself and cannot be a secret' }, { status: 422 }),
-      ),
+  test("a query the pages keep, like a super admin's organisation, goes with them", async () => {
+    server.use(http.get('/v1/portal/orgs/o2/vm-profiles/p-1/secrets', () => HttpResponse.json({ secrets: [TOKEN] })))
+
+    renderWithProviders(
+      <SecretsSection path="/portal/orgs/o2/vm-profiles/p-1/secrets" pagesAt="/cloud-workspaces/profiles/p-1/secrets" search="?org=o2" whose="this profile's" />,
     )
-    section()
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Add secret' }))
-    const dialog = screen.getByRole('dialog', { name: 'Add secret' })
-    await userEvent.type(within(dialog).getByLabelText('Name'), 'LD_PRELOAD')
-    await userEvent.type(within(dialog).getByLabelText('Value'), 'v')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Add secret' }))
-
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('LD_PRELOAD is reserved for the VM itself and cannot be a secret')
-  })
-
-  test('replaces a value without asking for the name or showing the old value', async () => {
-    let sent: { path: string; body: unknown } | null = null
-    listing([TOKEN])
-    server.use(
-      http.put(`/v1${PATH}/:name`, async ({ request, params }) => {
-        sent = { path: String(params.name), body: await request.json() }
-        return HttpResponse.json(TOKEN)
-      }),
+    expect(await screen.findByRole('link', { name: 'Replace the value of GITHUB_TOKEN' })).toHaveAttribute(
+      'href',
+      '/cloud-workspaces/profiles/p-1/secrets/GITHUB_TOKEN?org=o2',
     )
-    section()
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Replace the value of GITHUB_TOKEN' }))
-    const dialog = screen.getByRole('dialog', { name: 'Replace the value of GITHUB_TOKEN' })
-    expect(within(dialog).queryByLabelText('Name')).not.toBeInTheDocument()
-    expect(within(dialog).getByLabelText('Value')).toHaveValue('')
-    await userEvent.type(within(dialog).getByLabelText('Value'), 'rotated')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Replace value' }))
-
-    await expect.poll(() => sent).toEqual({ path: 'GITHUB_TOKEN', body: { value: 'rotated' } })
-    expect(await screen.findByText('Value replaced')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Add secret' })).toHaveAttribute('href', '/cloud-workspaces/profiles/p-1/secrets/new?org=o2')
   })
 
   test('removes one only after a confirm', async () => {

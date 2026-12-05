@@ -42,6 +42,7 @@ export function MemberSecretsPage() {
   return shell(
     <SecretsSection
       path={`/portal/members/${encodeURIComponent(member.user_id)}/secrets`}
+      pagesAt={`/team/${encodeURIComponent(member.user_id)}/secrets`}
       who={`Only ${name}'s own cloud igni's agents get these, as environment variables in their shell commands. They override group secrets of the same name.`}
     />,
   )

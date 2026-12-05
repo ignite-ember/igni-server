@@ -127,7 +127,10 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   Server › Organisations' cards open that page; their menu only switches the portal to an organisation. **Add super admin** is
   `/super-admins/add`, still confirming before it hands over the server, with an unknown address answered at the
   field. **Create key** is `/settings/keys/new` (Your account › API keys › Create key); the new key is shown
-  once on the API keys tab it lands on, handed over in memory as a temporary password is.
+  once on the API keys tab it lands on, handed over in memory as a temporary password is. **Add secret** and **Replace value** are pages under
+  whatever the secret belongs to — `…/secrets/new` and `…/secrets/{NAME}` under a group, an app, a cloud workspace
+  profile (keeping a super admin's `?org=`), a member (`/team/{id}/secrets/…`) and Your account
+  (`/settings/secrets/…`) — each going back to the secrets it came from; removing one still asks first.
 
 - **An app's page has tabs, as a group's does.** The app's page was one long column of sections; now its tabs
   sit beside its name, kept in `?tab=` like the group page's: **General** (the app at a glance — its group, its

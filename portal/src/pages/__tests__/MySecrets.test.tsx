@@ -5,7 +5,6 @@
  */
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
-import userEvent from '@testing-library/user-event'
 import { screen, within } from '@testing-library/react'
 
 import { renderWithProviders } from '../../test/render'
@@ -26,23 +25,10 @@ describe('My secrets', () => {
     expect(within(section).getByText(/They override group secrets of the same name/)).toBeInTheDocument()
   })
 
-  test('a secret you add is saved under you', async () => {
-    let sent: { name: string; body: unknown } | null = null
-    server.use(
-      http.put('/v1/portal/me/secrets/:name', async ({ request, params }) => {
-        sent = { name: String(params.name), body: await request.json() }
-        return HttpResponse.json({ ...MINE, name: params.name }, { status: 201 })
-      }),
-    )
+  test('adding one opens a page of its own, under Your account', async () => {
     renderWithProviders(<SettingsPage />, { route: '/settings' })
 
     const section = (await screen.findByRole('heading', { name: 'My secrets' })).closest('section') as HTMLElement
-    await userEvent.click(within(section).getByRole('button', { name: 'Add secret' }))
-    const dialog = screen.getByRole('dialog', { name: 'Add secret' })
-    await userEvent.type(within(dialog).getByLabelText('Name'), 'NPM_TOKEN')
-    await userEvent.type(within(dialog).getByLabelText('Value'), 's3cr3t')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Add secret' }))
-
-    await expect.poll(() => sent).toEqual({ name: 'NPM_TOKEN', body: { value: 's3cr3t' } })
+    expect(within(section).getByRole('link', { name: 'Add secret' })).toHaveAttribute('href', '/settings/secrets/new')
   })
 })
