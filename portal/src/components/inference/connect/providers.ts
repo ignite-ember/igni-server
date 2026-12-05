@@ -67,8 +67,8 @@ export const PROVIDERS: readonly Provider[] = [
   {
     id: 'azure_openai',
     kind: 'azure_openai',
-    title: 'Azure OpenAI',
-    description: 'GPT models deployed in your Azure resource.',
+    title: 'Microsoft Foundry · GPT and others',
+    description: 'GPT, DeepSeek, Grok, Llama, Mistral or any other model deployed in your Foundry or Azure OpenAI resource.',
   },
   {
     id: 'azure_anthropic',
