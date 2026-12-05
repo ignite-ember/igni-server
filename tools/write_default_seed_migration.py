@@ -115,7 +115,11 @@ def main() -> int:
         raise SystemExit(f'No content type for {sorted(missing)}.')
     content_types = {kind: ALLOWED_CONTENT_TYPE[kind] for kind in kinds}
 
-    number = int(head.lstrip('t')) + 1
+    # A revision may carry a name after its number (`t0045_detected_limits`).
+    leading = re.match(r't(\d+)', head)
+    if not leading:
+        raise SystemExit(f'alembic_tenant head {head!r} does not start with t<number>.')
+    number = int(leading.group(1)) + 1
     revision = f't{number:04d}'
     template = (Path(__file__).resolve().parent / 'default_seed_migration.py.tmpl').read_text(encoding='utf-8')
     source = (

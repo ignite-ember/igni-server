@@ -6,19 +6,19 @@ igni server is the API, the portal and the migrations. It versions on its own ca
 
 | Package | What it is | Repository | Version now |
 |---|---|---|---|
-| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.12.3 |
+| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.13.0 |
 
-The **Helm chart** version (`0.3.1`) moves independently of the server app version. Keep the two separate.
+The **Helm chart** version (`0.4.0`) moves independently of the server app version. Keep the two separate.
 
 ## What is published
 
-As of 2026-12-03:
+As of 2026-12-05:
 
 | | Published |
 |---|---|
-| igni server | the git tags **v0.12.3** (and **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
+| igni server | the git tags **v0.13.0** (and **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
-**This documentation describes 0.12.3** — the current release, which is the version the rest of the server pages are written against — and, where the section *Not released yet* below says so, what the next release changes.
+**This documentation describes 0.13.0** — the current release, which is the version the rest of the server pages are written against.
 
 ## igni server 0.7.0: the pools are gone
 
@@ -142,9 +142,9 @@ Also in 0.12.3:
 
 The offline bundle carries Fleet 0.1.10 (igni-core 1.0.15 in its guest image), Artifacts 0.1.2 and CodeIndex 0.1.1; the `igni-decisions` image installs igni-core 1.0.16.
 
-## Not released yet
+## igni server 0.13.0: each organisation its own models
 
-What the next release changes, as `CHANGELOG.md`'s *Unreleased* section has it. **It changes interfaces**, so it will be a minor release.
+**0.13.0 changes interfaces**: model connections are each one organisation's, extension availability is gone, and usage budgets are set one model and period at a time. On upgrade every shared connection is copied into each organisation it served, and every extension an organisation approved stays approved. The offline bundle carries Fleet 0.1.13 (igni-core 1.0.18 in its guest image, which puts a cloud workspace's named secrets in its shell environment), Artifacts 0.1.2 and CodeIndex 0.1.1; the `igni-decisions` image installs igni-core 1.0.18. Upgrade Fleet's node agents first, then the gateway, then igni server.
 
 - **Every model connection is one organisation's; nothing is shared.** A connection added in the portal belongs to one organisation, in its own database, with its credentials, models and settings. `scope`, `available_to` and `org_ids` are gone from the connection API; a super admin acts on any organisation's with `?org_id=` (or `org_id` on a create), and **Server › All models & limits** lists every organisation's read-only. The upgrade copies each shared connection into every organisation it served (migration 0048). See [Inference backends](/docs/server/inference-backends).
 - **Each model's own settings on its connection** (`model_settings`: switched on or off, image input, maximum output, requests at a time), on a page of its own per model; a connection remembers every model its server listed and the limits it reported (`discovered_models`, `detected_limits`), and **Refresh models** asks again.
@@ -158,6 +158,7 @@ What the next release changes, as `CHANGELOG.md`'s *Unreleased* section has it. 
 - **Laya scales across replicas**: `DECISIONS_URL` may list several, `DECISIONS_GUARD_URL` and `DECISIONS_EXTENSIONS_URL` split the Bypass guard's pool from extensions', each relayed decision is audited (`DECISIONS_AUDIT`), and the chart and Compose run several replicas. See [Scaling decisions](/docs/server/running-the-decision-model#scaling-decisions-laya).
 - **A provider's 429 keeps its own wait** as the caller's `Retry-After`, and the only connection that just answered 429 is not asked again at once.
 - **An agent file igni would not load is refused when it is saved**, a group's default model may be one only an Anthropic-API connection serves, and a cloud workspace's read of its secrets is audited.
+- **The Default group is what igni-core 1.0.18 ships**: its agents read PDF, Word, Excel, PowerPoint, CSV and TSV files with `read_document`.
 
 ## Where the release notes live
 

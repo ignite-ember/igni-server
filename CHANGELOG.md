@@ -15,6 +15,13 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-05
+
+Interfaces change, so this is a minor release: every model connection is one organisation's (`scope`,
+`available_to` and `org_ids` are gone from the connection API), every organisation is offered every extension
+(`PUT /v1/portal/clients/{client_id}/availability` is gone), and usage budgets are set one model and period at a
+time (`PATCH`, not `PUT`). Upgrade Fleet to 0.1.13 first, node agents before the gateway, then igni server.
+
 ### Added
 
 - **A connection keeps the limits its own server reported.** Adding an own server, and **Refresh models**
@@ -43,8 +50,8 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   optional prefetch init container, and an optional PodDisruptionBudget and CPU autoscaler. The
   `igni-decisions` image is built for linux/amd64 and linux/arm64, and its igni-core pin
   (`IGNI_CORE_VERSION`) can be overridden per release run (`decisions_igni_core_version`).
-  "Scaling decisions (Laya)" in the decision model page sizes it. Workers and approvals-only need an
-  igni-core release that has them (after 1.0.16); with the current pin they are ignored.
+  "Scaling decisions (Laya)" in the decision model page sizes it. Workers and approvals-only need
+  igni-core 1.0.18 or later, which the `igni-decisions` image installs from this release.
 - **The cloud's usage over time.** The first live snapshot of each minute the gateway sends
   (`PUT /v1/platform/cloud-live`) is kept: each VM's CPU and memory, under its organisation, and each
   node's VMs and memory against its capacity, summed into minute points and, at once, fifteen-minute
@@ -262,6 +269,15 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 - **An empty Extensions tab names an extension still to arrive.** A group's or an app's tab says "CodeIndex is
   enabled for Demo Org but has not sent its extension to this server yet" when the organisation enabled it and
   its service has not uploaded it, instead of asking the admin to enable it.
+
+- **The offline bundle carries Fleet 0.1.13** (was 0.1.10), whose guest image runs igni-core 1.0.18: a cloud
+  workspace's agents get its named secrets in their shell environment and read documents with `read_document`.
+- **The `igni-decisions` image installs igni-core 1.0.18** (was 1.0.16), which runs several Laya copies in one
+  process (`IGNI_DECISIONS_WORKERS`) or the approval guard's checkpoint alone (`IGNI_DECISIONS_APPROVALS_ONLY`).
+- **The Default group is what igni-core 1.0.18 ships.** Its agents read PDF, Word, Excel, PowerPoint, CSV and TSV
+  files with `ReadDocument` (`read_document`), and their prompts say so; tenant migration `t0046` brings every
+  existing Default group to the new seed, leaving its main agent as it is. An agent naming `ReadDocument` in
+  `tools:` is no longer warned about as a mistyped tool.
 
 ### Fixed
 
@@ -1312,7 +1328,8 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.12.3...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/ignite-ember/igni-server/compare/v0.12.3...v0.13.0
 [0.12.3]: https://github.com/ignite-ember/igni-server/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/ignite-ember/igni-server/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/ignite-ember/igni-server/compare/v0.11.0...v0.12.1
