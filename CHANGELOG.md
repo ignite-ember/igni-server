@@ -263,6 +263,11 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   enabled for Demo Org but has not sent its extension to this server yet" when the organisation enabled it and
   its service has not uploaded it, instead of asking the admin to enable it.
 
+- **The Default group is what igni-core 1.0.18 ships.** Its agents read PDF, Word, Excel, PowerPoint, CSV and TSV
+  files with `ReadDocument` (`read_document`), and their prompts say so; tenant migration `t0046` brings every
+  existing Default group to the new seed, leaving its main agent as it is. An agent naming `ReadDocument` in
+  `tools:` is no longer warned about as a mistyped tool.
+
 ### Fixed
 
 - **Data requests opens after Retention or Home.** The three read the same list of erasures under one cache key, but

@@ -42,6 +42,7 @@ KNOWN_TOOLS: frozenset[str] = frozenset(
         'Edit',
         'NotebookEdit',
         'Orchestrate',
+        'ReadDocument',
         'Schedule',
         'Visualize',
         'WebFetch',
