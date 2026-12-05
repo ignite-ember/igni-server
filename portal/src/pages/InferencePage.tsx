@@ -126,7 +126,7 @@ export function InferencePage({ frame }: { frame?: PageFrame }) {
           nodes={o.connections}
           hrefOf={(node) => `${connectionPath(node.id)}?org=${encodeURIComponent(o.org_id)}`}
           onAdd={() => setAddingTo({ id: o.org_id, name: o.name })}
-          addLabel={`Add a connection to ${o.name}`}
+          addLabel={`Add connection to ${o.name}`}
         />
       ))}
 

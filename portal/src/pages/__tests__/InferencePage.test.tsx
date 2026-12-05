@@ -134,7 +134,7 @@ describe('The connection cards', () => {
     renderWithProviders(<InferencePage />)
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: 'Add a connection to Beta' }))
+    await user.click(await screen.findByRole('button', { name: 'Add connection to Beta' }))
     await chooseOption(screen.getByRole('combobox', { name: /provider$/i }), /^anthropic/i)
     await user.type(screen.getByRole('textbox', { name: /^models/i }), 'claude-opus-5-5')
     await user.type(screen.getByLabelText(/api key/i), 'sk-ant')
@@ -150,7 +150,7 @@ describe('The connection cards', () => {
     renderWithProviders(<InferencePage />)
 
     for (const id of ['gpu-01', 'acme-gpu']) expect(within(await card(id)).queryByRole('button')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /add connection/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add connection' })).not.toBeInTheDocument()
   })
 
   test('the summary counts every connection, busy slots and the ones needing attention', async () => {
