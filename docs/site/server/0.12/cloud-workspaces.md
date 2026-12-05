@@ -30,17 +30,17 @@ curl -s https://igni.example.com/.well-known/openid-configuration | jq .igni_gat
 
 ## 2. A licence with Fleet
 
-The installed licence must include the Fleet module and still be valid. Install it in the portal under **Server → Extensions**, on the **Licence** tab, which shows each module's state. See [Licensing and evaluations](/docs/server/licensing-and-evaluations).
+The installed licence must include the Fleet module and still be valid. Install it in the portal under **Server › All extensions**, on the **Licence** tab (`/services?tab=licence`), which shows each module's state. See [Licensing and evaluations](/docs/server/licensing-and-evaluations).
 
 ## 3. The gateway and node agent, approved
 
-Fleet's gateway and each node agent register with igni server as platform clients on their first start. A super admin approves each one in the portal under **Server → Extensions** (the page at `/services`), after comparing the key thumbprint with the one the component logged. Until they are approved, the gateway cannot read who has a cloud workspace and no VM starts.
+Fleet's gateway and each node agent register with igni server as platform clients on their first start. A super admin approves each one in the portal under **Server › Platform** (the page at `/platform`; a component's own page is `/platform/{client_id}`), after comparing the key thumbprint with the one the component logged; Home's **Needs you** points to a component waiting there. Platform components serve every organisation and are offered to none, so they are not on the extensions pages. Until they are approved, the gateway cannot read who has a cloud workspace and no VM starts.
 
 ## 4. An active member
 
 The person must be an active member of the organisation. An invited person becomes active when they sign up; a deactivated one gets no cloud workspace. Their state is on the portal's **Team** page.
 
-People sign up only with an address on a domain an organisation owns. A super admin adds the domain to that organisation under **Server → Organisations**. See [Administering your organisation](/docs/server/administering-your-organisation).
+People sign up only with an address on a domain an organisation owns. A super admin adds the domain on that organisation's own page, under **Server › Organisations**. See [Administering your organisation](/docs/server/administering-your-organisation).
 
 ## 5. A group that allows the cloud
 
@@ -70,6 +70,13 @@ update_check_ttl: 0
 api_url: "https://igni.example.com"
 """
 ```
+
+## Optional: what a workspace gets
+
+None of these stops the switch; each changes what a cloud workspace has once it starts. See [Administering your organisation](/docs/server/administering-your-organisation).
+
+- **A VM profile.** A person's workspace runs on their group's profile (set on the group's **General** tab), else the organisation's default ("Standard"). **Cloud workspaces › Assignments** shows who gets which.
+- **Named secrets.** Values igni puts in the workspace's shell environment — the profile's, then the group's, then the person's own — set on the portal; a person's session on their own computer gets none.
 
 ## Optional: Auto's last check in the cloud
 

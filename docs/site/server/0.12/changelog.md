@@ -18,7 +18,7 @@ As of 2026-12-03:
 |---|---|
 | igni server | the git tags **v0.12.3** (and **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
-**This documentation describes 0.12.3** — the current release, which is the version the rest of the server pages are written against.
+**This documentation describes 0.12.3** — the current release, which is the version the rest of the server pages are written against — and, where the section *Not released yet* below says so, what the next release changes.
 
 ## igni server 0.7.0: the pools are gone
 
@@ -73,6 +73,7 @@ The server has moved on three times since 0.7.0. **0.8.1 was the release before 
 
 **What else is in it:**
 
+- **Accounts an admin creates.** An organisation admin creates an account on one of the organisation's domains, or resets a member's password, and passes on a temporary password shown once; the person chooses their own at the next sign-in, and every other route answers `403 password_change_required` until they do.
 - **Limits on an agent's turn.** The super admin caps what one turn may spend on the platform (`PUT /v1/portal/run-caps`) and an org admin sets their organisation's own, never looser (`PUT /v1/portal/orgs/{org_id}/run-quota`): `max_tool_calls`, `max_turn_seconds`, `max_turn_tokens` and `detect_loops`. The effective limits reach igni in the signed group pack.
 - **A scheduled task binds the VM with a live sign-in.** The `vm-sign-in` grant takes `occasion=scheduled_task`, so a scheduled task may bind a person's VM with the person's own live session. It never undoes a revocation somebody chose, and every sign-in, granted or refused, is audited with its occasion.
 - **Waiting runs tell their person.** A scheduled run that waits for a sign-in notifies the person, and the gateway asks the server first whether it may bind.
@@ -128,6 +129,7 @@ The offline bundle carries Fleet 0.1.8, Artifacts 0.1.2 and CodeIndex 0.1.1. Upg
 - **A change to a person's group reaches their desktop at once.** Moving a person to another group, taking them out of one, deleting their group, and changing a group's mode each send that group's people a `policy` event on their notification stream, so igni fetches the group pack straight away and the desktop app switches between the computer and the cloud within seconds. The event travels between server processes through Postgres `LISTEN`/`NOTIFY`, so it reaches a stream held by any worker.
 - **The portal confirms every change of where igni runs, and says what it does now.** Each mode asks first: to the computer only, the people using igni in the cloud are moved back now; to the cloud only, the people on their computer move when their current run ends; to both, people can switch themselves. The group's page counts how many of its people use igni in the cloud (`cloud_member_count` on `GET /v1/portal/groups/{id}`) to say so. Moving a person, taking them out of a group and deleting a group add a line when that changes where igni runs for them, and say their tools and agents change right away.
 - **What cloud workspaces need, documented.** [Cloud workspaces: what has to be set](/docs/server/cloud-workspaces) lists every requirement for the desktop's *This computer · Cloud* switch in the order the server checks it, with the sentence the app shows when one is missing. The chart sets `FLEET_GATEWAY_URL` from its new `fleetGatewayUrl` value.
+- **Laya beside the server, for cloud workspaces.** `/v1/decisions` relays a cloud workspace's Bypass check, and an extension's `host.decide`, to a decisions service run beside igni server (`DECISIONS_URL`, `DECISIONS_SECRET`): the new optional `igni-decisions` image, the chart's `decisions` Deployment and `docker-compose.decisions.yml`. Neither the image nor the model is in the offline bundle. See [Running the decision model](/docs/server/running-the-decision-model).
 
 The offline bundle carries Fleet 0.1.9, Artifacts 0.1.2 and CodeIndex 0.1.1. Upgrade Fleet's node agents first, then the gateway, then igni server.
 
@@ -135,6 +137,31 @@ The offline bundle carries Fleet 0.1.9, Artifacts 0.1.2 and CodeIndex 0.1.1. Upg
 ## igni server 0.12.3: replies as long as the model allows
 
 A reply was cut off at 8,192 tokens, the model library's default, because igni asked for no limit. The model list now carries `max_output_tokens` for each model (a connection's own maximum, else the family default: 128,000 for current Claude models and GPT-5), and igni-core 1.0.15 asks for that much. A connection's set maximum is also a ceiling the chat proxy holds a request to. Upgrade Fleet to 0.1.10, then igni server, then the desktop app to 1.0.15.
+
+Also in 0.12.3:
+
+- **The main agent is one of a group's agents.** Every group lists igni's main agent first, as **igni (main)**: an admin edits its prompt, its default model and the specialists it may call, and **Reset to default** puts back what igni ships.
+- **A provider's refusal says why.** Both chat routes pass on the provider's own error type, code and message after igni server's sentence, with addresses and secrets struck out.
+- **A thinking block from another conversation no longer fails a Claude turn.** On `/v1/messages` the proxy asks Claude to drop such a block instead of refusing (`AI__THINKING_DROP_BLOCK_BACKENDS`, `anthropic` and `azure_anthropic` by default).
+
+The offline bundle carries Fleet 0.1.10 (igni-core 1.0.15 in its guest image), Artifacts 0.1.2 and CodeIndex 0.1.1; the `igni-decisions` image installs igni-core 1.0.16.
+
+## Not released yet
+
+What the next release changes, as `CHANGELOG.md`'s *Unreleased* section has it. **It changes interfaces**, so it will be a minor release.
+
+- **Every model connection is one organisation's; nothing is shared.** A connection added in the portal belongs to one organisation, in its own database, with its credentials, models and settings. `scope`, `available_to` and `org_ids` are gone from the connection API; a super admin acts on any organisation's with `?org_id=` (or `org_id` on a create), and **Server › All models & limits** lists every organisation's read-only. The upgrade copies each shared connection into every organisation it served (migration 0048). See [Inference backends](/docs/server/inference-backends).
+- **Each model's own settings on its connection** (`model_settings`: switched on or off, image input, maximum output, requests at a time), on a page of its own per model; a connection remembers every model its server listed and the limits it reported (`discovered_models`, `detected_limits`), and **Refresh models** asks again.
+- **No model name decides a model's maximum output.** The family table is gone: a model's maximum is its own, its connection's, or what its server reported, else none (`max_output_tokens: null`, with `max_output_tokens_source`).
+- **Organisation admins set their usage budgets**, on each model's page. `PUT /v1/portal/orgs/{org_id}/model-budgets` is replaced by `PATCH` with one model's budget for one period.
+- **Every organisation is offered every extension** and keeps its decision in its own database; `PUT /v1/portal/clients/{client_id}/availability` is gone. The organisation's **Extensions** page shows only that organisation; the server's side is **Server › All extensions** (with a per-organisation **Disable**) and Fleet's components are on **Server › Platform**.
+- **Named secrets** for groups, apps, VM profiles, spaces and people, put in a cloud workspace's shell environment (`GET /v1/me/secrets`).
+- **The cloud's usage over time**: Cloud workspaces opens on a **Usage** tab with each workspace's CPU and memory history (`CLOUD_USAGE_FINE_HOURS`, `CLOUD_USAGE_RETENTION_DAYS`).
+- **A group's cloud workspace profile is set on the group**, an app's page has tabs, and **Cloud workspaces › Assignments** is a read-only overview of who gets which profile.
+- **Creating and adding happen on pages**, not in dialogs: Register app, Add people, Move someone here, Copy group, Create organisation, Add super admin, Create key, Add secret, Hold and New request.
+- **Laya scales across replicas**: `DECISIONS_URL` may list several, `DECISIONS_GUARD_URL` and `DECISIONS_EXTENSIONS_URL` split the Bypass guard's pool from extensions', each relayed decision is audited (`DECISIONS_AUDIT`), and the chart and Compose run several replicas. See [Scaling decisions](/docs/server/running-the-decision-model#scaling-decisions-laya).
+- **A provider's 429 keeps its own wait** as the caller's `Retry-After`, and the only connection that just answered 429 is not asked again at once.
+- **An agent file igni would not load is refused when it is saved**, a group's default model may be one only an Anthropic-API connection serves, and a cloud workspace's read of its secrets is audited.
 
 ## Where the release notes live
 
