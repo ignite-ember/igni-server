@@ -1,6 +1,6 @@
 /** Cloud workspaces · Usage: ranges, the stacked layers each chart draws, and the consumers list. */
 
-import type { CloudUsageHistory, VmUsageSeries } from './types'
+import type { CloudUsageHistory, NodeUsagePoint, VmUsagePoint, VmUsageSeries } from './types'
 
 export type RangePreset = 'live' | '1h' | '6h' | '24h' | '7d' | 'day'
 
@@ -98,14 +98,15 @@ export function assignPalette(vms: VmUsageSeries[]): Palette {
   return { colors, folded }
 }
 
-export type VmFigure = 'cpu_pct' | 'memory_mib'
+/** A VM's average figures a chart can stack: CPU, memory, and its traffic in bytes a second. */
+export type VmFigure = 'cpu_pct' | 'memory_mib' | 'network_in_bytes_per_s' | 'network_out_bytes_per_s' | 'disk_read_bytes_per_s' | 'disk_write_bytes_per_s'
 
-/** One VM's values on the shared axis: 0 where it was not sampled, or not on `nodeId`. */
+/** One VM's values on the shared axis: 0 where it was not sampled, not on `nodeId`, or did not report the figure. */
 export function alignedValues(times: string[], s: VmUsageSeries, figure: VmFigure, nodeId: string | null): number[] {
   const at = new Map<number, number>()
   for (const p of s.points) {
     if (nodeId && p.node_id !== nodeId) continue
-    at.set(Date.parse(p.at), p[figure])
+    at.set(Date.parse(p.at), p[figure] ?? 0)
   }
   return times.map((t) => at.get(Date.parse(t)) ?? 0)
 }
@@ -128,13 +129,13 @@ export function vmLayers(usage: CloudUsageHistory, figure: VmFigure, opts: { nod
   return layers
 }
 
-/** The nodes' memory capacity per time (super admin): the line the memory stack fills up to. */
-export function capacityLine(usage: CloudUsageHistory, nodeId: string | null): (number | null)[] | null {
+/** What a node can give, per time and summed over the nodes shown (super admin); null where none says. */
+function nodeLine(usage: CloudUsageHistory, nodeId: string | null, value: (p: NodeUsagePoint) => number | null | undefined): (number | null)[] | null {
   const nodes = usage.nodes.filter((n) => !nodeId || n.node_id === nodeId)
   if (nodes.length === 0) return null
   const sums = usage.times.map(() => null as number | null)
   for (const n of nodes) {
-    const at = new Map(n.points.map((p) => [Date.parse(p.at), p.memory_capacity_mib]))
+    const at = new Map(n.points.map((p) => [Date.parse(p.at), value(p)]))
     usage.times.forEach((t, i) => {
       const c = at.get(Date.parse(t))
       if (c != null) sums[i] = (sums[i] ?? 0) + c
@@ -143,13 +144,27 @@ export function capacityLine(usage: CloudUsageHistory, nodeId: string | null): (
   return sums.some((v) => v != null) ? sums : null
 }
 
-/** What the nodes hold beyond this organisation's VMs (super admin): other organisations' VMs and the node's own use. */
-export function elsewhereLayer(usage: CloudUsageHistory, nodeId: string | null): StackLayer | null {
+/** The nodes' memory capacity per time (super admin): the line the memory stack fills up to. */
+export function capacityLine(usage: CloudUsageHistory, nodeId: string | null): (number | null)[] | null {
+  return nodeLine(usage, nodeId, (p) => p.memory_capacity_mib)
+}
+
+/** The nodes' CPUs per time (super admin), in per cent of one CPU like the CPU stack: the line it fills up to. */
+export function cpuCapacityLine(usage: CloudUsageHistory, nodeId: string | null): (number | null)[] | null {
+  return nodeLine(usage, nodeId, (p) => (p.cpus != null ? p.cpus * 100 : null))
+}
+
+/**
+ * What the nodes use beyond this organisation's VMs (super admin): other
+ * organisations' VMs and the node's own work, from the node's figure less
+ * the VMs'; none where no node reported the figure.
+ */
+function restOfNode(usage: CloudUsageHistory, nodeId: string | null, nodeValue: (p: NodeUsagePoint) => number | null | undefined, vmValue: (p: VmUsagePoint) => number, label: string): StackLayer | null {
   const nodes = usage.nodes.filter((n) => !nodeId || n.node_id === nodeId)
   if (nodes.length === 0) return null
   const used = usage.times.map(() => 0)
   for (const n of nodes) {
-    const at = new Map(n.points.map((p) => [Date.parse(p.at), p.memory_used_mib]))
+    const at = new Map(n.points.map((p) => [Date.parse(p.at), nodeValue(p)]))
     usage.times.forEach((t, i) => (used[i] += at.get(Date.parse(t)) ?? 0))
   }
   const mine = usage.times.map(() => 0)
@@ -158,11 +173,21 @@ export function elsewhereLayer(usage: CloudUsageHistory, nodeId: string | null):
     for (const p of s.points) {
       if (!p.node_id || !ids.has(p.node_id)) continue
       const i = usage.times.findIndex((t) => Date.parse(t) === Date.parse(p.at))
-      if (i >= 0) mine[i] += p.memory_mib
+      if (i >= 0) mine[i] += vmValue(p)
     }
   }
   const values = used.map((u, i) => Math.max(0, u - mine[i]))
-  return values.some((v) => v > 0) ? { key: 'elsewhere', label: 'Rest of the node', color: 'var(--usage-elsewhere)', values } : null
+  return values.some((v) => v > 0) ? { key: 'elsewhere', label, color: 'var(--usage-elsewhere)', values } : null
+}
+
+/** What the nodes' memory holds beyond this organisation's VMs (super admin). */
+export function elsewhereLayer(usage: CloudUsageHistory, nodeId: string | null): StackLayer | null {
+  return restOfNode(usage, nodeId, (p) => p.memory_used_mib, (p) => p.memory_mib, 'Rest of the node')
+}
+
+/** The nodes' CPU in use beyond this organisation's VMs (super admin): the stack's top is then the nodes' CPU in use. */
+export function cpuElsewhereLayer(usage: CloudUsageHistory, nodeId: string | null): StackLayer | null {
+  return restOfNode(usage, nodeId, (p) => p.cpu_pct, (p) => p.cpu_pct, 'Rest of the node')
 }
 
 /** A band's fill: the highlighted layer in full and the rest faded back; all alike when none is highlighted. */
@@ -197,6 +222,17 @@ export interface Consumer {
   cpu_pct_peak: number
   memory_mib: number
   memory_mib_peak: number
+  /** Averages over the range in bytes a second; null when it reported none in the range. */
+  network_in: number | null
+  network_out: number | null
+  disk_read: number | null
+  disk_write: number | null
+}
+
+/** A traffic figure's average over every step of the range, asleep ones as nothing; null when no point reported it. */
+function rangeAverage(points: VmUsagePoint[], figure: VmFigure, steps: number): number | null {
+  const reported = points.filter((p) => p[figure] != null)
+  return reported.length > 0 ? reported.reduce((sum, p) => sum + (p[figure] ?? 0), 0) / steps : null
 }
 
 /** Every VM with its averages and peaks over the range, the largest memory first. */
@@ -214,6 +250,10 @@ export function consumers(usage: CloudUsageHistory, palette: Palette, nodeId: st
         cpu_pct_peak: Math.max(0, ...points.map((p) => p.cpu_pct_peak)),
         memory_mib: points.reduce((sum, p) => sum + p.memory_mib, 0) / steps,
         memory_mib_peak: Math.max(0, ...points.map((p) => p.memory_mib_peak)),
+        network_in: rangeAverage(points, 'network_in_bytes_per_s', steps),
+        network_out: rangeAverage(points, 'network_out_bytes_per_s', steps),
+        disk_read: rangeAverage(points, 'disk_read_bytes_per_s', steps),
+        disk_write: rangeAverage(points, 'disk_write_bytes_per_s', steps),
       }
     })
     .filter((c) => c.memory_mib_peak > 0 || c.cpu_pct_peak > 0)
@@ -231,6 +271,20 @@ export function nodeIds(usage: CloudUsageHistory): string[] {
 export function formatCpu(pct: number): string {
   const v = pct / 100
   return `${v >= 10 ? v.toFixed(0) : v.toFixed(v > 0 && v < 0.1 ? 2 : 1)} vCPU`
+}
+
+const RATE_UNITS = ['B/s', 'KB/s', 'MB/s', 'GB/s']
+
+/** Bytes a second in the largest unit under a thousand of it: 1,500,000 is 1.5 MB/s (decimal, as network speeds are). */
+export function formatRate(bytesPerS: number): string {
+  let v = Math.max(0, bytesPerS)
+  let unit = 0
+  while (v >= 1000 && unit < RATE_UNITS.length - 1) {
+    v /= 1000
+    unit++
+  }
+  const digits = unit === 0 || v >= 10 ? 0 : 1
+  return `${v.toFixed(digits)} ${RATE_UNITS[unit]}`
 }
 
 /** A time label sized to the range: the clock within a day, the date and hour beyond. */

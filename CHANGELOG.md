@@ -17,6 +17,19 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ### Added
 
+- **Cloud workspaces › Usage draws each workspace's network and disk traffic as a pipe, and a super admin sees
+  how busy the nodes' CPUs are.** Fleet's live snapshot now carries each VM's network in and out and disk read
+  and write in bytes a second, and each node's CPU in use and CPUs; the usage history keeps them beside CPU and
+  memory (shared-plane migration `0049`), `GET /portal/orgs/{org_id}/cloud-usage` and `cloud-live` return them,
+  and `figures` names `network` and `disk` only when Fleet reported traffic. The Throughput panel becomes two
+  pipes, Network and Disk, each workspace in its own colour with in (read) above the axis and out (written)
+  below, hidden and highlighted from the Workspaces table like the other charts; the table gains each
+  workspace's average traffic. A super admin's CPU chart gains the nodes' CPUs as a line and the rest of the
+  node's work as a band, as the memory chart shows capacity. With OpenTelemetry on, the same figures are
+  `igni.cloud.vm.network.io.rate`, `igni.cloud.vm.disk.io.rate`, `igni.cloud.node.cpu.usage` and
+  `igni.cloud.node.cpu.limit`. A Fleet that does not send them still works: its periods hold no traffic and the
+  panel still says it is not reported; an older igni server ignores the new fields from a newer Fleet.
+
 - **Metrics and logs go to your own OpenTelemetry collector, beside the traces.** With
   `OTEL_EXPORTER_OTLP_ENDPOINT` set, every `/metrics` series is also exported over OTLP under its
   OpenTelemetry name (`/metrics` itself is unchanged), with what `/metrics` cannot carry: requests, tokens,

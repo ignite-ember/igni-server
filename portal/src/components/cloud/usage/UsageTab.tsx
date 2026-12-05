@@ -1,10 +1,11 @@
 /**
  * Cloud workspaces · Usage: who is awake now, what each workspace's VM used
- * over the chosen range — stacked on one time axis, memory against the
- * nodes' capacity for a super admin, and CPU — and the Workspaces table,
- * the same figures as text. The Live range is the last fifteen minutes,
- * built from the live view's polls; every other range is read from the
- * history and carried on to now by the same polls.
+ * over the chosen range — stacked on one time axis, memory and CPU against
+ * the nodes' capacity for a super admin, and network and disk traffic as
+ * pipes, in above the axis and out below — and the Workspaces table, the
+ * same figures as text. The Live range is the last fifteen minutes, built
+ * from the live view's polls; every other range is read from the history
+ * and carried on to now by the same polls.
  */
 
 import { isAxiosError } from 'axios'
@@ -26,7 +27,7 @@ import { StackedAreaChart } from './StackedAreaChart'
 import type { CloudUsageHistory } from './types'
 import { useCloudUsage } from './useCloudUsage'
 import { useLiveSamples } from './useLiveSamples'
-import { assignPalette, capacityLine, elsewhereLayer, endsNow, formatCpu, formatMoment, localDay, nodeIds, RANGE_PRESETS, stack, vmLayers, type Palette, type StackLayer, type UsageRange } from './usageModel'
+import { assignPalette, capacityLine, cpuCapacityLine, cpuElsewhereLayer, elsewhereLayer, endsNow, formatCpu, formatMoment, formatRate, localDay, nodeIds, RANGE_PRESETS, stack, vmLayers, type Palette, type StackLayer, type UsageRange, type VmFigure } from './usageModel'
 import { WorkspacesTable } from './WorkspacesTable'
 import { workspaceRows, type WorkspaceRow } from './workspaceRows'
 import './usage.css'
@@ -36,15 +37,76 @@ export const THROUGHPUT_NOTE =
 
 const EMPTY_HINT = 'The history starts once the cloud reports live usage. One point a minute is kept for two days, fifteen-minute points for a month.'
 
-/** One sentence for assistive technology: how many layers, and the highest total and when. */
-function summarise(times: string[], layers: StackLayer[], format: (v: number) => string): string {
+/** The highest total of the stacked layers and when, or null when nothing was stacked. */
+function peakOf(times: string[], layers: StackLayer[]): { value: number; at: string } | null {
   const totals = stack(layers).at(-1)?.y1 ?? []
-  if (totals.length === 0 || layers.length === 0) return 'Nothing recorded.'
+  if (totals.length === 0 || layers.length === 0) return null
   let peak = 0
   totals.forEach((v, i) => {
     if (v > totals[peak]) peak = i
   })
-  return `${layers.length} series stacked; highest together ${format(totals[peak])} at ${formatMoment(new Date(times[peak]))}.`
+  return { value: totals[peak], at: formatMoment(new Date(times[peak])) }
+}
+
+/** One sentence for assistive technology: how many layers, and the highest total and when. */
+function summarise(times: string[], layers: StackLayer[], format: (v: number) => string): string {
+  const peak = peakOf(times, layers)
+  if (!peak) return 'Nothing recorded.'
+  return `${layers.length} series stacked; highest together ${format(peak.value)} at ${peak.at}.`
+}
+
+/** A pipe's sentence: how many workspaces, and each side's highest total and when. */
+function summarisePipe(times: string[], up: StackLayer[], down: StackLayer[], words: [string, string]): string {
+  const sides = [peakOf(times, up), peakOf(times, down)]
+  if (!sides[0] && !sides[1]) return 'Nothing recorded.'
+  const said = sides.map((peak, i) => (peak ? `most ${words[i]} together ${formatRate(peak.value)} at ${peak.at}` : `nothing ${words[i]}`))
+  return `${Math.max(up.length, down.length)} series; ${said.join('; ')}.`
+}
+
+/** Taller than the one-sided charts: each side needs room, and the readout lists both. */
+const PIPE_HEIGHT = 300
+
+interface PipeProps {
+  usage: CloudUsageHistory
+  /** The section's heading and id. */
+  title: string
+  id: string
+  /** What flows above the axis and below it, as the figure and the readout's word for it. */
+  up: { figure: VmFigure; label: string }
+  down: { figure: VmFigure; label: string }
+  node: string | null
+  hidden: Set<string>
+  highlight: string | null
+  palette: Palette
+}
+
+/** One pipe: each workspace's inflow stacked above the axis and its outflow below, in its own colour. */
+function Pipe({ usage, title, id, up, down, node, hidden, highlight, palette }: PipeProps) {
+  const above = useMemo(() => vmLayers(usage, up.figure, { nodeId: node, hidden, palette }), [usage, up.figure, node, hidden, palette])
+  const below = useMemo(() => vmLayers(usage, down.figure, { nodeId: node, hidden, palette }), [usage, down.figure, node, hidden, palette])
+  const words: [string, string] = [up.label.toLowerCase(), down.label.toLowerCase()]
+  return (
+    <section className="usage-chart" aria-labelledby={id}>
+      <header className="usage-chart-head">
+        <h2 id={id}>{title}</h2>
+        <span className="usage-chart-key">
+          {up.label} above the line, {words[1]} below · bytes a second
+        </span>
+      </header>
+      <StackedAreaChart
+        title={`${title}: ${words[0]} above the axis and ${words[1]} below, stacked by workspace`}
+        summary={summarisePipe(usage.times, above, below, words)}
+        times={usage.times}
+        layers={above}
+        below={below}
+        format={formatRate}
+        highlight={highlight}
+        upLabel={up.label}
+        belowLabel={down.label}
+        height={PIPE_HEIGHT}
+      />
+    </section>
+  )
 }
 
 function errorText(error: unknown): string {
@@ -74,8 +136,15 @@ function Charts({ usage, node, hidden, highlight, palette }: ChartsProps) {
     const elsewhere = elsewhereLayer(usage, node)
     return elsewhere ? [...layers, elsewhere] : layers
   }, [usage, node, hidden, palette])
-  const cpu = useMemo(() => vmLayers(usage, 'cpu_pct', { nodeId: node, hidden, palette }), [usage, node, hidden, palette])
+  const cpu = useMemo(() => {
+    const layers = vmLayers(usage, 'cpu_pct', { nodeId: node, hidden, palette })
+    const elsewhere = cpuElsewhereLayer(usage, node)
+    return elsewhere ? [...layers, elsewhere] : layers
+  }, [usage, node, hidden, palette])
   const capacity = useMemo(() => capacityLine(usage, node), [usage, node])
+  const cpus = useMemo(() => cpuCapacityLine(usage, node), [usage, node])
+  const network = usage.figures.includes('network')
+  const disk = usage.figures.includes('disk')
 
   return (
     <div className="usage-charts">
@@ -101,11 +170,28 @@ function Charts({ usage, node, hidden, highlight, palette }: ChartsProps) {
       <section className="usage-chart" aria-labelledby="usage-cpu">
         <header className="usage-chart-head">
           <h2 id="usage-cpu">CPU</h2>
-          <span className="usage-chart-key">in vCPUs</span>
+          <span className="usage-chart-key">
+            {cpus && (
+              <>
+                <span className="usage-tip-line" aria-hidden="true" /> Node CPUs ·{' '}
+              </>
+            )}
+            in vCPUs
+          </span>
         </header>
-        <StackedAreaChart title="CPU in use, stacked by workspace" summary={summarise(usage.times, cpu, formatCpu)} times={usage.times} layers={cpu} format={formatCpu} highlight={highlight} />
+        <StackedAreaChart
+          title="CPU in use, stacked by workspace"
+          summary={summarise(usage.times, cpu, formatCpu)}
+          times={usage.times}
+          layers={cpu}
+          line={cpus ? { label: 'Node CPUs', values: cpus } : null}
+          format={formatCpu}
+          highlight={highlight}
+        />
       </section>
-      {!usage.figures.includes('network') && (
+      {network && <Pipe usage={usage} title="Network" id="usage-network" up={{ figure: 'network_in_bytes_per_s', label: 'In' }} down={{ figure: 'network_out_bytes_per_s', label: 'Out' }} node={node} hidden={hidden} highlight={highlight} palette={palette} />}
+      {disk && <Pipe usage={usage} title="Disk" id="usage-disk" up={{ figure: 'disk_read_bytes_per_s', label: 'Read' }} down={{ figure: 'disk_write_bytes_per_s', label: 'Written' }} node={node} hidden={hidden} highlight={highlight} palette={palette} />}
+      {!network && !disk && (
         <section className="usage-chart" aria-labelledby="usage-throughput">
           <header className="usage-chart-head">
             <h2 id="usage-throughput">Throughput</h2>
@@ -203,7 +289,7 @@ export function UsageTab({ frame, orgId, now = () => new Date() }: { frame?: Pag
             Workspaces
           </h2>
           {rows.length > 0 ? (
-            <WorkspacesTable rows={rows} hidden={hidden} highlighted={highlightRow?.key ?? null} onToggle={toggle} onHighlight={choose} />
+            <WorkspacesTable rows={rows} figures={usage?.figures ?? []} hidden={hidden} highlighted={highlightRow?.key ?? null} onToggle={toggle} onHighlight={choose} />
           ) : (
             <p className="usage-side-empty">{node ? `No workspace on ${node}.` : 'No workspace yet.'}</p>
           )}

@@ -3,7 +3,9 @@
  * the top edge is the total. Optional `below` layers stack downward from the
  * axis — a pipe, with inflow above and outflow below, the band's height the
  * flow — and an optional `line` (a capacity) is drawn over the stack. Hover,
- * or arrow keys while focused, shows each layer's value at that time.
+ * or arrow keys while focused, shows each layer's value at that time; a pipe
+ * given `upLabel` and `belowLabel` lists each side under its own heading
+ * with its total, since the same workspace is on both sides.
  */
 
 import { AxisBottom, AxisLeft } from '@visx/axis'
@@ -37,10 +39,41 @@ interface StackedAreaChartProps {
   height?: number
   /** The layer drawn in full while the others fade back; none for all alike. */
   highlight?: string | null
+  /** A pipe's sides as the readout names them ("In", "Out"). */
+  upLabel?: string
+  belowLabel?: string
+}
+
+interface TipGroupProps {
+  title: string
+  layers: StackLayer[]
+  at: number
+  format: (v: number) => string
+}
+
+/** One side of a pipe in the readout: its heading and total, then each layer that flowed. */
+function TipGroup({ title, layers, at, format }: TipGroupProps) {
+  const flowing = layers.filter((l) => l.values[at] > 0)
+  return (
+    <div className="usage-tip-group">
+      <div className="usage-tip-row usage-tip-heading">
+        <span aria-hidden="true" />
+        <span className="usage-tip-label">{title}</span>
+        <span className="usage-tip-value">{format(layers.reduce((sum, l) => sum + l.values[at], 0))}</span>
+      </div>
+      {flowing.map((l, i) => (
+        <div className="usage-tip-row" key={`${l.key}-${i}`}>
+          <span className="usage-swatch" style={{ background: l.color }} aria-hidden="true" />
+          <span className="usage-tip-label">{l.label}</span>
+          <span className="usage-tip-value">{format(l.values[at])}</span>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 
-function Inner({ title, summary, times, layers, below = [], line, format, height, width, highlight }: StackedAreaChartProps & { width: number; height: number }) {
+function Inner({ title, summary, times, layers, below = [], line, format, height, width, highlight, upLabel, belowLabel }: StackedAreaChartProps & { width: number; height: number }) {
   const [hover, setHover] = useState<number | null>(null)
   const innerW = Math.max(width - MARGIN.left - MARGIN.right, 10)
   const innerH = Math.max(height - MARGIN.top - MARGIN.bottom, 10)
@@ -137,15 +170,22 @@ function Inner({ title, summary, times, layers, below = [], line, format, height
               <span className="usage-tip-value">{format(line.values[hover] ?? 0)}</span>
             </div>
           )}
-          {[...tipLayers, ...below]
-            .filter((l) => l.values[hover] > 0)
-            .map((l, i) => (
-            <div className="usage-tip-row" key={`${l.key}-${i}`}>
-              <span className="usage-swatch" style={{ background: l.color }} aria-hidden="true" />
-              <span className="usage-tip-label">{l.label}</span>
-              <span className="usage-tip-value">{format(l.values[hover])}</span>
-            </div>
-            ))}
+          {below.length > 0 && upLabel && belowLabel ? (
+            <>
+              <TipGroup title={upLabel} layers={tipLayers} at={hover} format={format} />
+              <TipGroup title={belowLabel} layers={below} at={hover} format={format} />
+            </>
+          ) : (
+            [...tipLayers, ...below]
+              .filter((l) => l.values[hover] > 0)
+              .map((l, i) => (
+                <div className="usage-tip-row" key={`${l.key}-${i}`}>
+                  <span className="usage-swatch" style={{ background: l.color }} aria-hidden="true" />
+                  <span className="usage-tip-label">{l.label}</span>
+                  <span className="usage-tip-value">{format(l.values[hover])}</span>
+                </div>
+              ))
+          )}
         </div>
       )}
     </div>
