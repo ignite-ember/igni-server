@@ -133,9 +133,11 @@ every panel draws.
 Selectors: Environment everywhere; Organisation, Model, Connection and
 Asked-by on Models & cost; igni instance, Agent and Tool on Agents & tools;
 Node and Organisation on Fleet; Extension; Window (desktop, web); Service and
-Slower-than on the Trace explorer. Organisations are ids, never names: a
-metric label is kept forever by whatever stores it. The portal maps an id to
-its organisation.
+Slower-than on the Trace explorer. Organisations show by name: igni server
+sends `igni_org_info` (one series per organisation, its id and display name)
+and the panels join it on `igni_org_id`; an organisation with no such series
+yet shows by its id. The Organisation selector lists names and filters by id.
+People are never named: a person is a kind (`person`, `app`, `space`).
 
 The overview `charts/igni/files/dashboard.json` (`monitoring.dashboard`) is
 the other path: it reads igni server's `/metrics` scrape and stays as it was.

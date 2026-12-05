@@ -143,7 +143,7 @@ class Layout:
         )
         self.y += 1
 
-    def add(self, panel: dict[str, Any], w: int = 12, h: int = 8) -> None:
+    def add(self, panel: dict[str, Any], w: int = 12, h: int = 9) -> None:
         if self.x + w > 24:
             self._wrap()
         panel['id'] = self._id()
@@ -226,7 +226,8 @@ def timeseries(
             'overrides': overrides or [],
         },
         'options': {
-            'legend': {'displayMode': 'table', 'placement': 'bottom', 'calcs': list(legend_calcs), 'showLegend': True},
+            # A list, not a table: a table legend cuts a long model or organisation name to fit its columns.
+            'legend': {'displayMode': 'list', 'placement': 'bottom', 'calcs': list(legend_calcs), 'showLegend': True},
             'tooltip': {'mode': 'multi', 'sort': 'desc'},
         },
     }
@@ -285,6 +286,8 @@ def bargauge(
 ) -> dict[str, Any]:
     defaults: dict[str, Any] = {
         'unit': unit,
+        # The name even on a single row: a filter down to one organisation still says which one it is.
+        'displayName': '${__series.name}',
         'color': {'mode': 'thresholds' if thresholds else 'continuous-BlPu'},
         'thresholds': _thresholds(thresholds),
         'min': 0,
@@ -298,16 +301,21 @@ def bargauge(
         'datasource': PROM,
         'targets': _prom_targets(queries, instant=True),
         'fieldConfig': {'defaults': defaults, 'overrides': []},
+        # Each name on its own line above its bar, so a long model or organisation name is never cut, and
+        # text at a reading size rather than grown to fill the panel.
         'options': {
             'displayMode': 'gradient',
             'orientation': 'horizontal',
             'reduceOptions': {'calcs': ['lastNotNull'], 'fields': '', 'values': False},
             'showUnfilled': True,
-            'valueMode': 'color',
-            'namePlacement': 'left',
-            'sizing': 'auto',
-            'minVizHeight': 16,
-            'maxVizHeight': 24,
+            'valueMode': 'text',
+            'namePlacement': 'top',
+            'sizing': 'manual',
+            # The name's line is part of each row's height: 13 px text over a bar of about 14 px.
+            'minVizHeight': 34,
+            'maxVizHeight': 36,
+            'minVizWidth': 8,
+            'text': {'titleSize': 13, 'valueSize': 13},
         },
     }
 
@@ -323,9 +331,15 @@ def table(
     thresholds: dict[str, list[tuple[float | None, str]]] | None = None,
     mappings: dict[str, list[dict[str, Any]]] | None = None,
     join_on: str | None = None,
+    widths: dict[str, int] | None = None,
+    filterable: bool = True,
 ) -> dict[str, Any]:
     """Instant queries joined on their labels (or on `join_on`); `columns` maps a field to its header."""
     overrides: list[dict[str, Any]] = []
+    for field, width in (widths or {}).items():
+        overrides.append(
+            {'matcher': {'id': 'byName', 'options': field}, 'properties': [{'id': 'custom.width', 'value': width}]}
+        )
     for field, unit in (units or {}).items():
         overrides.append({'matcher': {'id': 'byName', 'options': field}, 'properties': [{'id': 'unit', 'value': unit}]})
     for field, steps in (thresholds or {}).items():
@@ -343,6 +357,10 @@ def table(
             {'matcher': {'id': 'byName', 'options': field}, 'properties': [{'id': 'mappings', 'value': field_mappings}]}
         )
     excluded = {'Time': True}
+    first = next(iter(columns))
+    overrides.insert(
+        0, {'matcher': {'id': 'byName', 'options': first}, 'properties': [{'id': 'custom.wrapText', 'value': True}]}
+    )
     return {
         'type': 'table',
         'title': title,
@@ -366,7 +384,10 @@ def table(
             },
         ],
         'fieldConfig': {
-            'defaults': {'custom': {'align': 'auto', 'cellOptions': {'type': 'auto'}, 'filterable': True}},
+            # Narrow number columns, and the first column's names wrapped rather than cut: nothing off the panel's edge.
+            'defaults': {
+                'custom': {'align': 'auto', 'cellOptions': {'type': 'auto'}, 'filterable': filterable, 'minWidth': 70}
+            },
             'overrides': overrides,
         },
         'options': {
@@ -376,6 +397,19 @@ def table(
             'footer': {'show': False, 'reducer': ['sum'], 'fields': ''},
         },
     }
+
+
+#: Where a trace opens: the Trace explorer's trace panel, which needs no Explore permission (a Viewer has
+#: none, and Grafana sends one who follows an Explore link to the home dashboard instead).
+TRACE_URL = '/d/igni-otel-traces/igni-trace-explorer?var-trace={trace}&${{__url_time_range}}&${{traces:queryparam}}'
+
+
+def _trace_link(trace: str) -> list[dict[str, Any]]:
+    """Tempo's own link to Explore taken off (an override's links add to it; a null one clears it), then ours."""
+    return [
+        {'id': 'links', 'value': None},
+        {'id': 'links', 'value': [{'title': 'Open the trace', 'url': TRACE_URL.format(trace=trace)}]},
+    ]
 
 
 def traces_table(title: str, description: str, traceql: str, *, limit: int = 20) -> dict[str, Any]:
@@ -396,12 +430,34 @@ def traces_table(title: str, description: str, traceql: str, *, limit: int = 20)
                 'filters': [],
             }
         ],
-        'fieldConfig': {'defaults': {'custom': {'align': 'auto', 'cellOptions': {'type': 'auto'}}}, 'overrides': []},
+        'fieldConfig': {
+            'defaults': {'custom': {'align': 'auto', 'cellOptions': {'type': 'auto'}}},
+            # Tempo links a trace id, and a span id under it, to Explore; these open the trace here instead.
+            'overrides': [
+                {'matcher': {'id': 'byName', 'options': 'traceID'}, 'properties': _trace_link('${__value.raw}')},
+                {
+                    'matcher': {'id': 'byName', 'options': 'spanID'},
+                    'properties': _trace_link('${__data.fields.traceIdHidden}'),
+                },
+            ],
+        },
         'options': {
             'showHeader': True,
             'cellHeight': 'sm',
             'footer': {'show': False, 'reducer': ['sum'], 'fields': ''},
         },
+    }
+
+
+def trace_view(title: str, description: str) -> dict[str, Any]:
+    """The trace ``$trace`` names, with its spans, attributes and each span's log lines."""
+    return {
+        'type': 'traces',
+        'title': title,
+        'description': description,
+        'datasource': TEMPO,
+        'targets': [{'refId': 'A', 'datasource': TEMPO, 'queryType': 'traceql', 'query': '$trace', 'limit': 1}],
+        'options': {},
     }
 
 
@@ -593,6 +649,42 @@ MODEL_FILTER = (
 UPSTREAM_FILTER = f'{SERVER}, gen_ai_request_model=~"$model", igni_connection_id=~"$connection"'
 
 
+#: How many rows a list panel shows; its height (`LIST_H`) fits that many names above their bars.
+TOP = 8
+LIST_H = 11
+
+
+def _named(expr: str, key: str, name: str, info: str, selector: str) -> str:
+    """``expr`` with each series' ``name`` label joined from ``info`` on ``key``; the id stands in where none is.
+
+    One name per id (`topk by`), so a rename seen twice in the lookback or several replicas reporting the
+    same organisation never makes the join many-to-many; a series whose id has no info series yet keeps
+    its row, with the id copied into the name label.
+    """
+    names = f'topk by ({key}) (1, max by ({key}, {name}) ({info}{{{selector}}}))'
+    return (
+        f'({expr}) * on ({key}) group_left ({name}) {names} '
+        f'or (label_replace({expr}, "{name}", "$1", "{key}", "(.+)") unless on ({key}) {names})'
+    )
+
+
+def org_named(expr: str) -> str:
+    """``expr``, grouped by `igni_org_id`, with each organisation's name as `igni_org_name`."""
+    return _named(expr, 'igni_org_id', 'igni_org_name', 'igni_org_info', SERVER)
+
+
+def connection_named(expr: str) -> str:
+    """``expr``, grouped by `igni_connection_id`, with each connection's portal name as `igni_connection_name`."""
+    return _named(expr, 'igni_connection_id', 'igni_connection_name', 'igni_connection_info', SERVER)
+
+
+def named_var(name: str, label: str, key: str, name_label: str, named: str) -> dict[str, Any]:
+    """A selector listing names and filtering by id: ``named`` is a query whose series carry both labels."""
+    variable = query_var(name, label, f'query_result({named})')
+    variable['regex'] = f'/{key}="(?<value>[^"]*)".*{name_label}="(?<text>[^"]*)"/'
+    return variable
+
+
 def p(q: float, metric: str, selector: str, by: str = '') -> str:
     group = f'le, {by}' if by else 'le'
     return f'histogram_quantile({q}, sum by ({group}) (rate({metric}_bucket{{{selector}}}[{RATE}])))'
@@ -632,7 +724,7 @@ def overview() -> dict[str, Any]:
             graph=False,
             no_value='not reporting',
         ),
-        w=3,
+        w=6,
         h=4,
     )
     g.add(
@@ -646,7 +738,7 @@ def overview() -> dict[str, Any]:
             graph=False,
             decimals=0,
         ),
-        w=3,
+        w=6,
         h=4,
     )
     g.add(
@@ -668,7 +760,7 @@ def overview() -> dict[str, Any]:
             thresholds=[(None, 'green'), (0.01, 'orange'), (0.05, 'red')],
             decimals=2,
         ),
-        w=3,
+        w=6,
         h=4,
     )
     g.add(
@@ -680,7 +772,7 @@ def overview() -> dict[str, Any]:
             [(f'sum(rate(igni_model_requests_total{{{SERVER}}}[5m])) * 60', 'requests/min')],
             decimals=1,
         ),
-        w=3,
+        w=6,
         h=4,
     )
     g.add(
@@ -691,7 +783,7 @@ def overview() -> dict[str, Any]:
             [(f'sum(rate(igni_model_tokens_total{{{SERVER}}}[5m])) * 60', 'tokens/min')],
             decimals=0,
         ),
-        w=3,
+        w=6,
         h=4,
     )
     g.add(
@@ -713,7 +805,7 @@ def overview() -> dict[str, Any]:
             thresholds=[(None, 'green'), (0.02, 'orange'), (0.1, 'red')],
             decimals=1,
         ),
-        w=3,
+        w=6,
         h=4,
     )
     g.add(
@@ -731,7 +823,7 @@ def overview() -> dict[str, Any]:
             decimals=0,
             no_value='no Fleet',
         ),
-        w=3,
+        w=6,
         h=4,
     )
     g.add(
@@ -746,7 +838,7 @@ def overview() -> dict[str, Any]:
             decimals=2,
             no_value='no decisions',
         ),
-        w=3,
+        w=6,
         h=4,
     )
 
@@ -762,6 +854,8 @@ def overview() -> dict[str, Any]:
             [(f'count by (job, service_version) (target_info{{{ENV}}})', '')],
             columns={'job': 'Component', 'service_version': 'Version', 'Value': 'Instances'},
             sort_by='job',
+            widths={'service_version': 72, 'Value': 82},
+            filterable=False,
         ),
         w=8,
         h=9,
@@ -839,31 +933,35 @@ def overview() -> dict[str, Any]:
     g.add(
         bargauge(
             'Busiest organisations (model requests)',
-            'Model requests per organisation over the selected time range. Organisations are ids, never '
-            'names, because a metric label is kept forever by whatever stores it; the portal maps an id '
-            'to its organisation.',
+            'Model requests per organisation over the selected time range, the busiest eight, by the '
+            'organisation\'s name in the portal (`igni_org_info`); one igni server has not named yet '
+            'shows by its id.',
             [
                 (
-                    f'topk(10, sum by (igni_org_id) (increase(igni_model_requests_total{{{SERVER}}}[$__range])))',
-                    '{{igni_org_id}}',
+                    org_named(
+                        f'topk({TOP}, sum by (igni_org_id) (increase(igni_model_requests_total{{{SERVER}}}[$__range])))'
+                    ),
+                    '{{igni_org_name}}',
                 )
             ],
         ),
-        w=8,
+        w=12,
+        h=LIST_H,
     )
     g.add(
         bargauge(
             'Busiest models (tokens)',
-            'Tokens billed per model over the selected time range, input and output together. The '
-            'Models & cost dashboard splits them by type, organisation and connection.',
+            'Tokens billed per model over the selected time range, input and output together, the busiest '
+            'eight. The Models & cost dashboard splits them by type, organisation and connection.',
             [
                 (
-                    f'topk(10, sum by (gen_ai_request_model) (increase(igni_model_tokens_total{{{SERVER}}}[$__range])))',
+                    f'topk({TOP}, sum by (gen_ai_request_model) (increase(igni_model_tokens_total{{{SERVER}}}[$__range])))',
                     '{{gen_ai_request_model}}',
                 )
             ],
         ),
-        w=8,
+        w=12,
+        h=LIST_H,
     )
     g.add(
         timeseries(
@@ -880,6 +978,7 @@ def overview() -> dict[str, Any]:
             stack=True,
         ),
         w=8,
+        h=LIST_H,
     )
     g.add(
         log_volume(
@@ -890,7 +989,7 @@ def overview() -> dict[str, Any]:
             'sum by (service_name, detected_level) (count_over_time({service_name=~".+"} [$__auto]))',
             '{{service_name}} {{detected_level}}',
         ),
-        w=12,
+        w=8,
     )
     g.add(
         logs(
@@ -900,7 +999,7 @@ def overview() -> dict[str, Any]:
             '(when the datasource has the trace-id link observability/grafana/provisioning sets up).',
             '{service_name=~".+"} | detected_level=~"(?i)error|critical|fatal"',
         ),
-        w=12,
+        w=8,
     )
     variables = _metrics_vars() + [datasource_var('logs', 'Logs', 'loki')]
     return dashboard(
@@ -951,31 +1050,39 @@ def models() -> dict[str, Any]:
     g.add(
         bargauge(
             'Tokens by organisation',
-            'Tokens billed per organisation over the selected range, input and output together. The '
-            'portal\'s usage view has the same numbers per person; metrics carry no person.',
+            'Tokens billed per organisation over the selected range, input and output together, the '
+            'busiest eight by name. The portal\'s usage view has the same numbers per person; metrics '
+            'carry no person.',
             [
                 (
-                    f'topk(15, sum by (igni_org_id) (increase(igni_model_tokens_total{{{MODEL_FILTER}}}[$__range])))',
-                    '{{igni_org_id}}',
+                    org_named(
+                        f'topk({TOP}, sum by (igni_org_id) (increase(igni_model_tokens_total{{{MODEL_FILTER}}}[$__range])))'
+                    ),
+                    '{{igni_org_name}}',
                 )
             ],
         ),
         w=8,
+        h=LIST_H,
     )
     g.add(
         bargauge(
             'Tokens by connection',
-            'Tokens billed per model connection over the selected range: the provider accounts, cloud '
-            'endpoints and inference nodes the traffic went through. `organization` scope connections '
-            'are an organisation\'s own; `shared` ones are the operator\'s.',
+            'Tokens billed per model connection over the selected range, the busiest eight: the provider '
+            'accounts, cloud endpoints and inference nodes the traffic went through, by the name an '
+            'organisation gave the connection in the portal (`igni_connection_info`), else its id. '
+            '`organization` scope connections are an organisation\'s own; `shared` ones are the operator\'s.',
             [
                 (
-                    f'topk(15, sum by (igni_connection_id, igni_connection_kind) (increase(igni_model_tokens_total{{{MODEL_FILTER}}}[$__range])))',
-                    '{{igni_connection_id}} ({{igni_connection_kind}})',
+                    connection_named(
+                        f'topk({TOP}, sum by (igni_connection_id, igni_connection_kind) (increase(igni_model_tokens_total{{{MODEL_FILTER}}}[$__range])))'
+                    ),
+                    '{{igni_connection_name}} ({{igni_connection_kind}})',
                 )
             ],
         ),
         w=8,
+        h=LIST_H,
     )
     g.add(
         bargauge(
@@ -990,6 +1097,7 @@ def models() -> dict[str, Any]:
             ],
         ),
         w=8,
+        h=LIST_H,
     )
 
     g.row('Prompt cache and estimated spend')
@@ -1012,6 +1120,7 @@ def models() -> dict[str, Any]:
             decimals=1,
         ),
         w=6,
+        h=LIST_H,
     )
     g.add(
         timeseries(
@@ -1030,7 +1139,8 @@ def models() -> dict[str, Any]:
             ],
             unit='percentunit',
         ),
-        w=9,
+        w=18,
+        h=LIST_H,
     )
     g.add(
         bargauge(
@@ -1041,16 +1151,17 @@ def models() -> dict[str, Any]:
             'price, cache reads included, so this is an upper bound where the provider discounts them.',
             [
                 (
-                    f'sum by (gen_ai_request_model) (sum by (gen_ai_request_model, gen_ai_token_type) '
+                    f'topk({TOP}, sum by (gen_ai_request_model) (sum by (gen_ai_request_model, gen_ai_token_type) '
                     f'(increase(igni_model_tokens_total{{{MODEL_FILTER}}}[$__range])) * on (gen_ai_request_model, gen_ai_token_type) '
                     'group_left (currency) max by (gen_ai_request_model, gen_ai_token_type, currency) '
-                    '(igni_model_price_per_million_tokens)) / 1e6',
+                    '(igni_model_price_per_million_tokens)) / 1e6)',
                     '{{gen_ai_request_model}}',
                 )
             ],
             unit='currencyUSD',
         ),
-        w=9,
+        w=24,
+        h=LIST_H,
     )
 
     g.row('Latency')
@@ -1082,8 +1193,10 @@ def models() -> dict[str, Any]:
             'rising here and not in the queue says the provider is slow.',
             [
                 (
-                    p(0.95, 'igni_upstream_request_duration_seconds', UPSTREAM_FILTER, 'igni_connection_id'),
-                    '{{igni_connection_id}}',
+                    connection_named(
+                        p(0.95, 'igni_upstream_request_duration_seconds', UPSTREAM_FILTER, 'igni_connection_id')
+                    ),
+                    '{{igni_connection_name}}',
                 )
             ],
             unit='s',
@@ -1098,12 +1211,12 @@ def models() -> dict[str, Any]:
             'waiting with busy ones means more capacity is needed.',
             [
                 (
-                    p(0.95, 'igni_chat_queue_wait_seconds', f'{SERVER}, igni_org_id=~"$org"', 'igni_org_id'),
-                    'wait p95 {{igni_org_id}}',
+                    org_named(p(0.95, 'igni_chat_queue_wait_seconds', f'{SERVER}, igni_org_id=~"$org"', 'igni_org_id')),
+                    'wait p95 {{igni_org_name}}',
                 ),
                 (
-                    f'max by (igni_org_id) (igni_chat_queue_depth{{{SERVER}, igni_org_id=~"$org"}})',
-                    'waiting {{igni_org_id}}',
+                    org_named(f'max by (igni_org_id) (igni_chat_queue_depth{{{SERVER}, igni_org_id=~"$org"}})'),
+                    'waiting {{igni_org_name}}',
                 ),
             ],
             unit='short',
@@ -1148,8 +1261,10 @@ def models() -> dict[str, Any]:
             'quota is too small for the traffic, or one organisation is using all of it.',
             [
                 (
-                    f'sum by (igni_connection_id) (rate(igni_upstream_request_duration_seconds_count{{{UPSTREAM_FILTER}, http_response_status_code="429"}}[{RATE}])) * 60',
-                    '{{igni_connection_id}}',
+                    connection_named(
+                        f'sum by (igni_connection_id) (rate(igni_upstream_request_duration_seconds_count{{{UPSTREAM_FILTER}, http_response_status_code="429"}}[{RATE}])) * 60'
+                    ),
+                    '{{igni_connection_name}}',
                 )
             ],
             unit='short',
@@ -1163,12 +1278,16 @@ def models() -> dict[str, Any]:
             'timeout, a refused connection). The trace of each is in the Trace explorer.',
             [
                 (
-                    f'sum by (igni_connection_id, http_response_status_code) (rate(igni_upstream_request_duration_seconds_count{{{UPSTREAM_FILTER}, http_response_status_code=~"[45]..", http_response_status_code!="429"}}[{RATE}])) * 60',
-                    '{{igni_connection_id}} {{http_response_status_code}}',
+                    connection_named(
+                        f'sum by (igni_connection_id, http_response_status_code) (rate(igni_upstream_request_duration_seconds_count{{{UPSTREAM_FILTER}, http_response_status_code=~"[45]..", http_response_status_code!="429"}}[{RATE}])) * 60'
+                    ),
+                    '{{igni_connection_name}} {{http_response_status_code}}',
                 ),
                 (
-                    f'sum by (igni_connection_id, error_type) (rate(igni_upstream_request_duration_seconds_count{{{UPSTREAM_FILTER}, http_response_status_code="", error_type!=""}}[{RATE}])) * 60',
-                    '{{igni_connection_id}} {{error_type}}',
+                    connection_named(
+                        f'sum by (igni_connection_id, error_type) (rate(igni_upstream_request_duration_seconds_count{{{UPSTREAM_FILTER}, http_response_status_code="", error_type!=""}}[{RATE}])) * 60'
+                    ),
+                    '{{igni_connection_name}} {{error_type}}',
                 ),
             ],
             unit='short',
@@ -1182,30 +1301,38 @@ def models() -> dict[str, Any]:
             'to look at.',
             [
                 (
-                    f'sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{{{UPSTREAM_FILTER}}}[$__range]))',
-                    '',
-                ),
-                (
-                    ratio(
-                        f'sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{{{UPSTREAM_FILTER}, http_response_status_code="429"}}[$__range]))',
-                        f'sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{{{UPSTREAM_FILTER}}}[$__range]))',
+                    connection_named(
+                        f'sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{{{UPSTREAM_FILTER}}}[$__range]))'
                     ),
                     '',
                 ),
                 (
-                    ratio(
-                        f'sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{{{UPSTREAM_FILTER}, http_response_status_code!~"2..|429"}}[$__range]))',
-                        f'sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{{{UPSTREAM_FILTER}}}[$__range]))',
+                    connection_named(
+                        ratio(
+                            f'sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{{{UPSTREAM_FILTER}, http_response_status_code="429"}}[$__range]))',
+                            f'sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{{{UPSTREAM_FILTER}}}[$__range]))',
+                        )
                     ),
                     '',
                 ),
                 (
-                    f'histogram_quantile(0.95, sum by (le, igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_bucket{{{UPSTREAM_FILTER}}}[$__range])))',
+                    connection_named(
+                        ratio(
+                            f'sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{{{UPSTREAM_FILTER}, http_response_status_code!~"2..|429"}}[$__range]))',
+                            f'sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{{{UPSTREAM_FILTER}}}[$__range]))',
+                        )
+                    ),
+                    '',
+                ),
+                (
+                    connection_named(
+                        f'histogram_quantile(0.95, sum by (le, igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_bucket{{{UPSTREAM_FILTER}}}[$__range])))'
+                    ),
                     '',
                 ),
             ],
             columns={
-                'igni_connection_id': 'Connection',
+                'igni_connection_name': 'Connection',
                 'igni_connection_kind': 'Kind',
                 'igni_connection_scope': 'Scope',
                 'Value #A': 'Calls',
@@ -1221,7 +1348,7 @@ def models() -> dict[str, Any]:
             sort_by='Value #A',
         ),
         w=24,
-        h=8,
+        h=10,
     )
 
     g.row('Budgets')
@@ -1233,14 +1360,18 @@ def models() -> dict[str, Any]:
             'model, period and limit kind (tokens or requests).',
             [
                 (
-                    f'max by (igni_org_id, gen_ai_request_model, igni_budget_period, igni_budget_limit) (igni_budget_utilization_ratio{{{SERVER}, igni_org_id=~"$org", gen_ai_request_model=~"$model"}})',
-                    '{{igni_org_id}} {{gen_ai_request_model}} {{igni_budget_period}} {{igni_budget_limit}}',
+                    org_named(
+                        f'topk({TOP}, max by (igni_org_id, gen_ai_request_model, igni_budget_period, igni_budget_limit) (igni_budget_utilization_ratio{{{SERVER}, igni_org_id=~"$org", gen_ai_request_model=~"$model"}}))'
+                    ),
+                    '{{igni_org_name}} · {{gen_ai_request_model}} · {{igni_budget_limit}} per {{igni_budget_period}}',
                 )
             ],
             unit='percentunit',
             thresholds=[(None, 'green'), (0.8, 'orange'), (0.95, 'red')],
             maximum=1,
-        )
+        ),
+        w=24,
+        h=LIST_H,
     )
     g.add(
         timeseries(
@@ -1250,23 +1381,37 @@ def models() -> dict[str, Any]:
             'budget in the portal or wait for the window to roll over.',
             [
                 (
-                    f'sum by (igni_org_id, gen_ai_request_model) (rate(igni_budget_refusals_total{{{SERVER}, igni_org_id=~"$org", gen_ai_request_model=~"$model"}}[{RATE}])) * 60',
-                    '{{igni_org_id}} {{gen_ai_request_model}}',
+                    org_named(
+                        f'sum by (igni_org_id, gen_ai_request_model) (rate(igni_budget_refusals_total{{{SERVER}, igni_org_id=~"$org", gen_ai_request_model=~"$model"}}[{RATE}])) * 60'
+                    ),
+                    '{{igni_org_name}} · {{gen_ai_request_model}}',
                 )
             ],
-        )
+        ),
+        w=24,
+        h=LIST_H,
     )
     variables = _metrics_vars(
-        query_var('org', 'Organisation', f'label_values(igni_model_requests_total{{{SERVER}}}, igni_org_id)'),
+        named_var(
+            'org',
+            'Organisation',
+            'igni_org_id',
+            'igni_org_name',
+            org_named(f'max by (igni_org_id) (last_over_time(igni_model_requests_total{{{SERVER}}}[$__range]))'),
+        ),
         query_var(
             'model',
             'Model',
             f'label_values(igni_model_requests_total{{{SERVER}, igni_org_id=~"$org"}}, gen_ai_request_model)',
         ),
-        query_var(
+        named_var(
             'connection',
             'Connection',
-            f'label_values(igni_upstream_request_duration_seconds_count{{{SERVER}}}, igni_connection_id)',
+            'igni_connection_id',
+            'igni_connection_name',
+            connection_named(
+                f'max by (igni_connection_id) (last_over_time(igni_upstream_request_duration_seconds_count{{{SERVER}}}[$__range]))'
+            ),
         ),
         query_var('kind', 'Asked by', f'label_values(igni_model_requests_total{{{SERVER}}}, igni_producer_kind)'),
     )
@@ -1745,13 +1890,15 @@ def fleet() -> dict[str, Any]:
     )
     g.add(
         timeseries(
-            'Workspaces per organisation (igni server\'s view)',
+            'Workspaces per organisation',
             'VMs per organisation and state from the Fleet gateway\'s snapshot as igni server reports '
             'it, the maximum across igni server replicas. The portal\'s Cloud page shows the same.',
             [
                 (
-                    f'sum by (igni_org_id, igni_vm_state) (max by (igni_org_id, igni_producer_kind, igni_vm_state) (igni_cloud_vms{{{SERVER}, igni_org_id=~"$org"}}))',
-                    '{{igni_org_id}} {{igni_vm_state}}',
+                    org_named(
+                        f'sum by (igni_org_id, igni_vm_state) (max by (igni_org_id, igni_producer_kind, igni_vm_state) (igni_cloud_vms{{{SERVER}, igni_org_id=~"$org"}}))'
+                    ),
+                    '{{igni_org_name}} {{igni_vm_state}}',
                 )
             ],
             stack=True,
@@ -2008,7 +2155,7 @@ def fleet() -> dict[str, Any]:
         _color('read_only', 'red'),
         _color('unlicensed', 'red'),
     ]
-    g.add(licence, w=4, h=4)
+    g.add(licence, w=8, h=4)
     g.add(
         stat(
             'People against the band',
@@ -2024,7 +2171,7 @@ def fleet() -> dict[str, Any]:
             thresholds=[(None, 'green'), (0.9, 'orange'), (1.0001, 'red')],
             graph=False,
         ),
-        w=4,
+        w=8,
         h=4,
     )
     g.add(
@@ -2037,7 +2184,7 @@ def fleet() -> dict[str, Any]:
             decimals=0,
             graph=False,
         ),
-        w=4,
+        w=8,
         h=4,
     )
     g.add(
@@ -2053,7 +2200,7 @@ def fleet() -> dict[str, Any]:
             ],
             stack=True,
         ),
-        w=6,
+        w=12,
     )
     g.add(
         timeseries(
@@ -2063,14 +2210,18 @@ def fleet() -> dict[str, Any]:
             [(f'sum by (kind) (igni_gateway_queue_depth{{{GATEWAY}}})', '{{kind}}')],
             stack=True,
         ),
-        w=6,
+        w=12,
     )
     variables = _metrics_vars(
         query_var('node', 'Node', f'label_values(igni_node_vms{{job=~".*igni-node-agent", {ENV}}}, igni_node_id)'),
-        query_var(
+        named_var(
             'org',
             'Organisation',
-            f'label_values(igni_node_vm_memory_used_bytes{{job=~".*igni-node-agent", {ENV}}}, igni_org_id)',
+            'igni_org_id',
+            'igni_org_name',
+            org_named(
+                f'max by (igni_org_id) (last_over_time(igni_node_vm_memory_used_bytes{{job=~".*igni-node-agent", {ENV}}}[$__range]))'
+            ),
         ),
     )
     return dashboard(
@@ -2507,10 +2658,21 @@ def trace_explorer() -> dict[str, Any]:
 Search every igni trace in Tempo. A trace starts where igni (or the igni app) started it and continues
 through igni server, the decision model, the inference nodes, Fleet and extensions; each span's log
 lines open from the trace view (**Logs for this span**), and a log line opens its trace. Pick a
-*Service* and a *Slower than* threshold above, or write TraceQL in Explore.
+*Service* and a *Slower than* threshold above, or write TraceQL in Explore. A trace id clicked here, on
+any igni dashboard, on an exemplar or in a log line opens below.
 """),
         w=24,
         h=3,
+    )
+    g.add(
+        trace_view(
+            'The trace',
+            'The trace whose id is in *Trace id* above: every span with its timing, attributes and status, '
+            'and each span\'s log lines (**Logs for this span**). Clicking a trace id in any table, an '
+            'exemplar on a latency graph or a log line\'s trace link fills it in.',
+        ),
+        w=24,
+        h=14,
     )
     g.add(
         traces_table(
@@ -2615,6 +2777,7 @@ lines open from the trace view (**Logs for this span**), and a log line opens it
             all_value='.+',
         ),
         textbox_var('min_duration', 'Slower than', '500ms'),
+        textbox_var('trace', 'Trace id', ''),
     ]
     return dashboard(
         'igni-otel-traces',

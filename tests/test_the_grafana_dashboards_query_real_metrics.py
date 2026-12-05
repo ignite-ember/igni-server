@@ -53,7 +53,7 @@ _SPEC.loader.exec_module(gen)
 
 _DASHBOARDS = sorted((_ROOT / 'observability/grafana/dashboards').glob('*.json'))
 _RULES = sorted((_ROOT / 'observability/prometheus/rules').glob('*.yaml'))
-_CORE_PANELS = {'timeseries', 'stat', 'bargauge', 'table', 'logs', 'nodeGraph', 'text', 'row'}
+_CORE_PANELS = {'timeseries', 'stat', 'bargauge', 'table', 'logs', 'nodeGraph', 'traces', 'text', 'row'}
 _PROMQL_WORDS = {
     'and', 'or', 'unless', 'by', 'without', 'on', 'ignoring', 'group_left', 'group_right', 'bool', 'offset',
     'inf', 'nan', 'time', 'vector', 'scalar',
@@ -354,7 +354,8 @@ class TestTheDashboardsAreUsable:
         for dashboard in _dashboards():
             names = {v['name'] for v in dashboard['templating']['list']} | builtins
             text = json.dumps(dashboard['panels']) + json.dumps(dashboard['templating'])
-            used = set(re.findall(r'\$\{?(\w+)', text)) - {'__field'}
+            grafanas = {'__field', '__series', '__value', '__data', '__url_time_range'}
+            used = set(re.findall(r'\$\{?([A-Za-z_]\w*)', text)) - grafanas
             assert used <= names, f'{dashboard["title"]} uses undefined variables {used - names}'
 
     def test_panels_fit_the_grid_without_overlapping(self):
@@ -368,6 +369,62 @@ class TestTheDashboardsAreUsable:
                 }
                 assert not cells & taken, f'{dashboard["title"]} / {panel["title"]} overlaps another panel'
                 taken |= cells
+
+    def test_an_organisation_or_connection_shows_by_name_falling_back_to_its_id(self):
+        """Every query grouped by an org or connection id joins its info metric's name, and keeps an unnamed row."""
+        for key, name, info in (
+            ('igni_org_id', 'igni_org_name', 'igni_org_info'),
+            ('igni_connection_id', 'igni_connection_name', 'igni_connection_info'),
+        ):
+            for dashboard in _dashboards():
+                for panel in _panels(dashboard):
+                    for target in panel.get('targets', []):
+                        expr, legend = target.get('expr', ''), target.get('legendFormat', '')
+                        shown = key in legend or name in legend or panel['type'] == 'table'
+                        if not (shown and re.search(rf'\bby \([^)]*\b{key}\b', expr)):
+                            continue
+                        where = f'{dashboard["title"]} / {panel["title"]}'
+                        assert f'group_left ({name}) topk by ({key}) (1, max by ({key}, {name}) ({info}' in expr, where
+                        assert 'label_replace(' in expr and f'unless on ({key})' in expr, f'{where}: no fallback'
+                        assert f'{{{{{key}}}}}' not in legend, f'{where}: legend shows the id'
+
+    def test_an_organisation_selector_lists_names_and_filters_by_id(self):
+        for dashboard in _dashboards():
+            for variable in dashboard['templating']['list']:
+                if variable['name'] in ('org', 'connection'):
+                    assert variable['definition'].startswith('query_result('), dashboard['title']
+                    assert '(?<value>' in variable['regex'] and '(?<text>' in variable['regex'], dashboard['title']
+
+    def test_a_list_panel_names_every_row_in_full_at_a_reading_size(self):
+        for dashboard in _dashboards():
+            for panel in _panels(dashboard):
+                if panel['type'] != 'bargauge':
+                    continue
+                options = panel['options']
+                assert options['namePlacement'] == 'top', panel['title']
+                assert options['sizing'] == 'manual', panel['title']
+                assert options['text']['titleSize'] <= 14 and options['text']['valueSize'] <= 14, panel['title']
+
+    def test_a_trace_opens_on_the_trace_explorer_not_in_explore(self):
+        """A Viewer has no Explore; Grafana sends one who follows an Explore link to the home dashboard."""
+        explorer = next(d for d in _dashboards() if d['uid'] == 'igni-otel-traces')
+        assert any(p['type'] == 'traces' and p['targets'][0]['query'] == '$trace' for p in _panels(explorer))
+        assert 'trace' in {v['name'] for v in explorer['templating']['list']}
+        for dashboard in _dashboards():
+            for panel in _panels(dashboard):
+                if panel.get('datasource', {}).get('type') == 'tempo' and panel['type'] == 'table':
+                    links = {
+                        o['matcher']['options']: [prop['value'] for prop in o['properties'] if prop['id'] == 'links']
+                        for o in panel['fieldConfig']['overrides']
+                    }
+                    assert links['traceID'][0] is None, 'Tempo\'s own Explore link is cleared first'
+                    assert links['traceID'][1][0]['url'].startswith('/d/igni-otel-traces/'), panel['title']
+        datasources = yaml.safe_load((_ROOT / 'observability/grafana/provisioning/datasources/igni.yaml').read_text())
+        by_uid = {d['uid']: d for d in datasources['datasources']}
+        (exemplar,) = by_uid['igni-prometheus']['jsonData']['exemplarTraceIdDestinations']
+        (derived,) = by_uid['igni-loki']['jsonData']['derivedFields']
+        for link in (exemplar, derived):
+            assert link['url'].startswith('/d/igni-otel-traces/') and 'datasourceUid' not in link
 
     def test_they_link_to_each_other(self):
         for dashboard in _dashboards():

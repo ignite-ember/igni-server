@@ -225,7 +225,7 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
           "calcs": [
             "mean",
@@ -240,7 +240,7 @@
       },
       "id": 2,
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 8,
         "x": 0,
         "y": 1
@@ -324,7 +324,7 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
           "calcs": [
             "mean",
@@ -339,7 +339,7 @@
       },
       "id": 3,
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 8,
         "x": 8,
         "y": 1
@@ -410,7 +410,7 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
           "calcs": [
             "mean",
@@ -425,7 +425,7 @@
       },
       "id": 4,
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 8,
         "x": 16,
         "y": 1
@@ -441,7 +441,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 9
+        "y": 10
       }
     },
     {
@@ -498,7 +498,7 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
           "calcs": [
             "mean",
@@ -513,10 +513,10 @@
       },
       "id": 6,
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 8,
         "x": 0,
-        "y": 10
+        "y": 11
       }
     },
     {
@@ -573,7 +573,7 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
           "calcs": [
             "mean",
@@ -588,10 +588,10 @@
       },
       "id": 7,
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 8,
         "x": 8,
-        "y": 10
+        "y": 11
       }
     },
     {
@@ -659,7 +659,7 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
           "calcs": [
             "mean",
@@ -674,10 +674,10 @@
       },
       "id": 8,
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 8,
         "x": 16,
-        "y": 10
+        "y": 11
       }
     },
     {
@@ -690,7 +690,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 18
+        "y": 20
       }
     },
     {
@@ -758,7 +758,7 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
           "calcs": [
             "mean",
@@ -773,10 +773,10 @@
       },
       "id": 10,
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 8,
         "x": 0,
-        "y": 19
+        "y": 21
       }
     },
     {
@@ -833,7 +833,7 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
           "calcs": [
             "mean",
@@ -848,10 +848,10 @@
       },
       "id": 11,
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 8,
         "x": 8,
-        "y": 19
+        "y": 21
       }
     },
     {
@@ -950,7 +950,7 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
           "calcs": [
             "mean",
@@ -965,10 +965,10 @@
       },
       "id": 12,
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 8,
         "x": 16,
-        "y": 19
+        "y": 21
       }
     },
     {
@@ -1003,7 +1003,50 @@
             }
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "traceID"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": null
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open the trace",
+                    "url": "/d/igni-otel-traces/igni-trace-explorer?var-trace=${__value.raw}&${__url_time_range}&${traces:queryparam}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "spanID"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": null
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open the trace",
+                    "url": "/d/igni-otel-traces/igni-trace-explorer?var-trace=${__data.fields.traceIdHidden}&${__url_time_range}&${traces:queryparam}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "showHeader": true,
@@ -1018,10 +1061,10 @@
       },
       "id": 13,
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 24,
         "x": 0,
-        "y": 27
+        "y": 30
       }
     }
   ]

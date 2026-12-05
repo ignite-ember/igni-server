@@ -5,7 +5,8 @@
 
 For each dashboard tagged `igni-otel`, each panel's queries go through
 Grafana's `/api/ds/query`, the way the panel would send them, with every
-template variable at "All" (or what `--var name=value` says). A query that
+template variable at "All" (or what `--var name=value` says; the Trace
+explorer's *Trace id* is the newest trace Tempo holds). A query that
 errors (a datasource not found, a PromQL, TraceQL or LogQL parse error) fails
 the run; with `--require-data`, so does a query that parses and finds nothing.
 The service map is drawn by the browser from Prometheus, so its series are
@@ -98,11 +99,25 @@ def series_count(frames: list[dict[str, Any]]) -> int:
     return count
 
 
+def newest_trace(grafana: Grafana, tempo: str, time_from: str) -> str:
+    """The id of the newest trace Tempo holds, for the trace panel; empty when it holds none."""
+    query = {'refId': 'A', 'datasource': {'uid': tempo, 'type': 'tempo'}, 'queryType': 'traceql', 'query': '{}'}
+    _status, body = grafana.post('/api/ds/query', {'from': time_from, 'to': 'now', 'queries': [query | {'limit': 1}]})
+    for frame in body.get('results', {}).get('A', {}).get('frames', []):
+        names = [field['name'] for field in frame.get('schema', {}).get('fields', [])]
+        values = frame.get('data', {}).get('values', [])
+        if 'traceID' in names and values and values[names.index('traceID')]:
+            return str(values[names.index('traceID')][0])
+    return ''
+
+
 def check(grafana: Grafana, time_from: str, values: dict[str, str]) -> list[dict[str, Any]]:
     by_type: dict[str, str] = {}
     for source in grafana.get('/api/datasources'):
         if source.get('isDefault') or source['type'] not in by_type:
             by_type[source['type']] = source['uid']
+    if 'trace' not in values and 'tempo' in by_type:
+        values = values | {'trace': newest_trace(grafana, by_type['tempo'], time_from)}
     results = []
     for hit in grafana.get('/api/search?tag=igni-otel&type=dash-db'):
         dashboard = grafana.get(f'/api/dashboards/uid/{hit["uid"]}')['dashboard']
@@ -135,6 +150,9 @@ def check(grafana: Grafana, time_from: str, values: dict[str, str]) -> list[dict
                 else:
                     query = json.loads(substitute(json.dumps(target), resolved))
                     query['datasource'] = {'uid': by_type[kind], 'type': kind}
+                    if kind == 'tempo' and re.fullmatch(r'[0-9a-fA-F]+', str(query.get('query', '')).strip()):
+                        # A trace id: the browser's Tempo datasource sends it as a lookup, not a search.
+                        query['queryType'] = 'traceId'
                     query.setdefault('intervalMs', 15000)
                     query.setdefault('maxDataPoints', 500)
                     status, body = grafana.post('/api/ds/query', {'from': time_from, 'to': 'now', 'queries': [query]})

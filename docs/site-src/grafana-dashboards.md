@@ -16,7 +16,7 @@ Set `OTEL_EXPORTER_OTLP_ENDPOINT=http://<collector>:4318` for each component: on
 | igni · App sessions | The igni app's time to first event, run failures, calls to igni, page load, uncaught errors and desktop backend crashes |
 | igni · Trace explorer | Traces by service and duration, failed traces, the service map, and each trace's log lines |
 
-A latency point opens the trace of that request, a trace opens its log lines, and a log line opens its trace. Organisations appear as ids, never names, because a metric label is kept forever by whatever stores it; the portal maps an id to its organisation.
+A latency point opens the trace of that request, a trace opens its log lines, and a log line opens its trace. Organisations appear by name: igni server sends each organisation's display name beside its id (`igni_org_info`), and an organisation without one yet appears by its id. People are never named.
 
 ## In your own Grafana
 

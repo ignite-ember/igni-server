@@ -18,9 +18,12 @@ datasources:
       httpMethod: POST
       prometheusType: Prometheus
       timeInterval: 15s
+      # Exemplars and log lines open their trace on the Trace explorer dashboard, not in Explore:
+      # a Viewer has no Explore, and Grafana sends one who follows an Explore link home.
       exemplarTraceIdDestinations:
         - name: trace_id
-          datasourceUid: igni-tempo
+          url: '/d/igni-otel-traces/igni-trace-explorer?var-trace=$${__value.raw}'
+          urlDisplayLabel: Open the trace
 
   - name: Tempo
     uid: igni-tempo
@@ -71,6 +74,5 @@ datasources:
         - name: Trace
           matcherType: label
           matcherRegex: trace_id
-          datasourceUid: igni-tempo
-          url: '$${__value.raw}'
+          url: '/d/igni-otel-traces/igni-trace-explorer?var-trace=$${__value.raw}'
           urlDisplayLabel: Open the trace

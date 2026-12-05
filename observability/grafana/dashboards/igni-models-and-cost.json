@@ -107,14 +107,14 @@
           "type": "prometheus",
           "uid": "${datasource}"
         },
-        "definition": "label_values(igni_model_requests_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}, igni_org_id)",
+        "definition": "query_result((max by (igni_org_id) (last_over_time(igni_model_requests_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}[$__range]))) * on (igni_org_id) group_left (igni_org_name) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(max by (igni_org_id) (last_over_time(igni_model_requests_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}[$__range])), \"igni_org_name\", \"$1\", \"igni_org_id\", \"(.+)\") unless on (igni_org_id) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}))))",
         "query": {
-          "query": "label_values(igni_model_requests_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}, igni_org_id)",
+          "query": "query_result((max by (igni_org_id) (last_over_time(igni_model_requests_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}[$__range]))) * on (igni_org_id) group_left (igni_org_name) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(max by (igni_org_id) (last_over_time(igni_model_requests_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}[$__range])), \"igni_org_name\", \"$1\", \"igni_org_id\", \"(.+)\") unless on (igni_org_id) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}))))",
           "refId": "PrometheusVariableQueryEditor-org",
           "qryType": 1
         },
         "refresh": 2,
-        "regex": "",
+        "regex": "/igni_org_id=\"(?<value>[^\"]*)\".*igni_org_name=\"(?<text>[^\"]*)\"/",
         "sort": 1,
         "includeAll": true,
         "allValue": ".*",
@@ -171,14 +171,14 @@
           "type": "prometheus",
           "uid": "${datasource}"
         },
-        "definition": "label_values(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}, igni_connection_id)",
+        "definition": "query_result((max by (igni_connection_id) (last_over_time(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}[$__range]))) * on (igni_connection_id) group_left (igni_connection_name) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(max by (igni_connection_id) (last_over_time(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}[$__range])), \"igni_connection_name\", \"$1\", \"igni_connection_id\", \"(.+)\") unless on (igni_connection_id) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}))))",
         "query": {
-          "query": "label_values(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}, igni_connection_id)",
+          "query": "query_result((max by (igni_connection_id) (last_over_time(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}[$__range]))) * on (igni_connection_id) group_left (igni_connection_name) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(max by (igni_connection_id) (last_over_time(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}[$__range])), \"igni_connection_name\", \"$1\", \"igni_connection_id\", \"(.+)\") unless on (igni_connection_id) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}))))",
           "refId": "PrometheusVariableQueryEditor-connection",
           "qryType": 1
         },
         "refresh": 2,
-        "regex": "",
+        "regex": "/igni_connection_id=\"(?<value>[^\"]*)\".*igni_connection_name=\"(?<text>[^\"]*)\"/",
         "sort": 1,
         "includeAll": true,
         "allValue": ".*",
@@ -297,7 +297,7 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
           "calcs": [
             "mean",
@@ -312,7 +312,7 @@
       },
       "id": 2,
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 12,
         "x": 0,
         "y": 1
@@ -372,7 +372,7 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
           "calcs": [
             "mean",
@@ -387,7 +387,7 @@
       },
       "id": 3,
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 12,
         "x": 12,
         "y": 1
@@ -396,7 +396,7 @@
     {
       "type": "bargauge",
       "title": "Tokens by organisation",
-      "description": "Tokens billed per organisation over the selected range, input and output together. The portal's usage view has the same numbers per person; metrics carry no person.",
+      "description": "Tokens billed per organisation over the selected range, input and output together, the busiest eight by name. The portal's usage view has the same numbers per person; metrics carry no person.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -408,8 +408,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "topk(15, sum by (igni_org_id) (increase(igni_model_tokens_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\"}[$__range])))",
-          "legendFormat": "{{igni_org_id}}",
+          "expr": "(topk(8, sum by (igni_org_id) (increase(igni_model_tokens_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\"}[$__range])))) * on (igni_org_id) group_left (igni_org_name) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(topk(8, sum by (igni_org_id) (increase(igni_model_tokens_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\"}[$__range]))), \"igni_org_name\", \"$1\", \"igni_org_id\", \"(.+)\") unless on (igni_org_id) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})))",
+          "legendFormat": "{{igni_org_name}}",
           "instant": true,
           "range": false,
           "format": "time_series"
@@ -418,6 +418,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
+          "displayName": "${__series.name}",
           "color": {
             "mode": "continuous-BlPu"
           },
@@ -445,24 +446,29 @@
           "values": false
         },
         "showUnfilled": true,
-        "valueMode": "color",
-        "namePlacement": "left",
-        "sizing": "auto",
-        "minVizHeight": 16,
-        "maxVizHeight": 24
+        "valueMode": "text",
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 34,
+        "maxVizHeight": 36,
+        "minVizWidth": 8,
+        "text": {
+          "titleSize": 13,
+          "valueSize": 13
+        }
       },
       "id": 4,
       "gridPos": {
-        "h": 8,
+        "h": 11,
         "w": 8,
         "x": 0,
-        "y": 9
+        "y": 10
       }
     },
     {
       "type": "bargauge",
       "title": "Tokens by connection",
-      "description": "Tokens billed per model connection over the selected range: the provider accounts, cloud endpoints and inference nodes the traffic went through. `organization` scope connections are an organisation's own; `shared` ones are the operator's.",
+      "description": "Tokens billed per model connection over the selected range, the busiest eight: the provider accounts, cloud endpoints and inference nodes the traffic went through, by the name an organisation gave the connection in the portal (`igni_connection_info`), else its id. `organization` scope connections are an organisation's own; `shared` ones are the operator's.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -474,8 +480,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "topk(15, sum by (igni_connection_id, igni_connection_kind) (increase(igni_model_tokens_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\"}[$__range])))",
-          "legendFormat": "{{igni_connection_id}} ({{igni_connection_kind}})",
+          "expr": "(topk(8, sum by (igni_connection_id, igni_connection_kind) (increase(igni_model_tokens_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\"}[$__range])))) * on (igni_connection_id) group_left (igni_connection_name) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(topk(8, sum by (igni_connection_id, igni_connection_kind) (increase(igni_model_tokens_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\"}[$__range]))), \"igni_connection_name\", \"$1\", \"igni_connection_id\", \"(.+)\") unless on (igni_connection_id) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})))",
+          "legendFormat": "{{igni_connection_name}} ({{igni_connection_kind}})",
           "instant": true,
           "range": false,
           "format": "time_series"
@@ -484,6 +490,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
+          "displayName": "${__series.name}",
           "color": {
             "mode": "continuous-BlPu"
           },
@@ -511,18 +518,23 @@
           "values": false
         },
         "showUnfilled": true,
-        "valueMode": "color",
-        "namePlacement": "left",
-        "sizing": "auto",
-        "minVizHeight": 16,
-        "maxVizHeight": 24
+        "valueMode": "text",
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 34,
+        "maxVizHeight": 36,
+        "minVizWidth": 8,
+        "text": {
+          "titleSize": 13,
+          "valueSize": 13
+        }
       },
       "id": 5,
       "gridPos": {
-        "h": 8,
+        "h": 11,
         "w": 8,
         "x": 8,
-        "y": 9
+        "y": 10
       }
     },
     {
@@ -550,6 +562,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
+          "displayName": "${__series.name}",
           "color": {
             "mode": "continuous-BlPu"
           },
@@ -577,18 +590,23 @@
           "values": false
         },
         "showUnfilled": true,
-        "valueMode": "color",
-        "namePlacement": "left",
-        "sizing": "auto",
-        "minVizHeight": 16,
-        "maxVizHeight": 24
+        "valueMode": "text",
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 34,
+        "maxVizHeight": 36,
+        "minVizWidth": 8,
+        "text": {
+          "titleSize": 13,
+          "valueSize": 13
+        }
       },
       "id": 6,
       "gridPos": {
-        "h": 8,
+        "h": 11,
         "w": 8,
         "x": 16,
-        "y": 9
+        "y": 10
       }
     },
     {
@@ -601,7 +619,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 17
+        "y": 21
       }
     },
     {
@@ -663,10 +681,10 @@
       },
       "id": 8,
       "gridPos": {
-        "h": 8,
+        "h": 11,
         "w": 6,
         "x": 0,
-        "y": 18
+        "y": 22
       }
     },
     {
@@ -723,7 +741,7 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
           "calcs": [
             "mean",
@@ -738,10 +756,10 @@
       },
       "id": 9,
       "gridPos": {
-        "h": 8,
-        "w": 9,
+        "h": 11,
+        "w": 18,
         "x": 6,
-        "y": 18
+        "y": 22
       }
     },
     {
@@ -759,7 +777,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (gen_ai_request_model) (sum by (gen_ai_request_model, gen_ai_token_type) (increase(igni_model_tokens_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\"}[$__range])) * on (gen_ai_request_model, gen_ai_token_type) group_left (currency) max by (gen_ai_request_model, gen_ai_token_type, currency) (igni_model_price_per_million_tokens)) / 1e6",
+          "expr": "topk(8, sum by (gen_ai_request_model) (sum by (gen_ai_request_model, gen_ai_token_type) (increase(igni_model_tokens_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\"}[$__range])) * on (gen_ai_request_model, gen_ai_token_type) group_left (currency) max by (gen_ai_request_model, gen_ai_token_type, currency) (igni_model_price_per_million_tokens)) / 1e6)",
           "legendFormat": "{{gen_ai_request_model}}",
           "instant": true,
           "range": false,
@@ -769,6 +787,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "currencyUSD",
+          "displayName": "${__series.name}",
           "color": {
             "mode": "continuous-BlPu"
           },
@@ -796,18 +815,23 @@
           "values": false
         },
         "showUnfilled": true,
-        "valueMode": "color",
-        "namePlacement": "left",
-        "sizing": "auto",
-        "minVizHeight": 16,
-        "maxVizHeight": 24
+        "valueMode": "text",
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 34,
+        "maxVizHeight": 36,
+        "minVizWidth": 8,
+        "text": {
+          "titleSize": 13,
+          "valueSize": 13
+        }
       },
       "id": 10,
       "gridPos": {
-        "h": 8,
-        "w": 9,
-        "x": 15,
-        "y": 18
+        "h": 11,
+        "w": 24,
+        "x": 0,
+        "y": 33
       }
     },
     {
@@ -820,7 +844,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 26
+        "y": 44
       }
     },
     {
@@ -890,7 +914,7 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
           "calcs": [
             "mean",
@@ -905,10 +929,10 @@
       },
       "id": 12,
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 12,
         "x": 0,
-        "y": 27
+        "y": 45
       }
     },
     {
@@ -926,8 +950,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, igni_connection_id) (rate(igni_upstream_request_duration_seconds_bucket{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__rate_interval])))",
-          "legendFormat": "{{igni_connection_id}}",
+          "expr": "(histogram_quantile(0.95, sum by (le, igni_connection_id) (rate(igni_upstream_request_duration_seconds_bucket{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__rate_interval])))) * on (igni_connection_id) group_left (igni_connection_name) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(histogram_quantile(0.95, sum by (le, igni_connection_id) (rate(igni_upstream_request_duration_seconds_bucket{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__rate_interval]))), \"igni_connection_name\", \"$1\", \"igni_connection_id\", \"(.+)\") unless on (igni_connection_id) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})))",
+          "legendFormat": "{{igni_connection_name}}",
           "range": true,
           "instant": false,
           "exemplar": true
@@ -966,7 +990,7 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
           "calcs": [
             "mean",
@@ -981,10 +1005,10 @@
       },
       "id": 13,
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 12,
         "x": 12,
-        "y": 27
+        "y": 45
       }
     },
     {
@@ -1002,8 +1026,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, igni_org_id) (rate(igni_chat_queue_wait_seconds_bucket{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"}[$__rate_interval])))",
-          "legendFormat": "wait p95 {{igni_org_id}}",
+          "expr": "(histogram_quantile(0.95, sum by (le, igni_org_id) (rate(igni_chat_queue_wait_seconds_bucket{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"}[$__rate_interval])))) * on (igni_org_id) group_left (igni_org_name) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(histogram_quantile(0.95, sum by (le, igni_org_id) (rate(igni_chat_queue_wait_seconds_bucket{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"}[$__rate_interval]))), \"igni_org_name\", \"$1\", \"igni_org_id\", \"(.+)\") unless on (igni_org_id) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})))",
+          "legendFormat": "wait p95 {{igni_org_name}}",
           "range": true,
           "instant": false
         },
@@ -1013,8 +1037,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (igni_org_id) (igni_chat_queue_depth{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"})",
-          "legendFormat": "waiting {{igni_org_id}}",
+          "expr": "(max by (igni_org_id) (igni_chat_queue_depth{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"})) * on (igni_org_id) group_left (igni_org_name) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(max by (igni_org_id) (igni_chat_queue_depth{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"}), \"igni_org_name\", \"$1\", \"igni_org_id\", \"(.+)\") unless on (igni_org_id) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})))",
+          "legendFormat": "waiting {{igni_org_name}}",
           "range": true,
           "instant": false
         }
@@ -1081,7 +1105,7 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
           "calcs": [
             "mean",
@@ -1096,10 +1120,10 @@
       },
       "id": 14,
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 12,
         "x": 0,
-        "y": 35
+        "y": 54
       }
     },
     {
@@ -1156,7 +1180,7 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
           "calcs": [
             "mean",
@@ -1171,10 +1195,10 @@
       },
       "id": 15,
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 12,
         "x": 12,
-        "y": 35
+        "y": 54
       }
     },
     {
@@ -1187,7 +1211,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 43
+        "y": 63
       }
     },
     {
@@ -1205,8 +1229,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (igni_connection_id) (rate(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", http_response_status_code=\"429\"}[$__rate_interval])) * 60",
-          "legendFormat": "{{igni_connection_id}}",
+          "expr": "(sum by (igni_connection_id) (rate(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", http_response_status_code=\"429\"}[$__rate_interval])) * 60) * on (igni_connection_id) group_left (igni_connection_name) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(sum by (igni_connection_id) (rate(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", http_response_status_code=\"429\"}[$__rate_interval])) * 60, \"igni_connection_name\", \"$1\", \"igni_connection_id\", \"(.+)\") unless on (igni_connection_id) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})))",
+          "legendFormat": "{{igni_connection_name}}",
           "range": true,
           "instant": false
         }
@@ -1244,7 +1268,7 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
           "calcs": [
             "mean",
@@ -1259,10 +1283,10 @@
       },
       "id": 17,
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 12,
         "x": 0,
-        "y": 44
+        "y": 64
       }
     },
     {
@@ -1280,8 +1304,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (igni_connection_id, http_response_status_code) (rate(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", http_response_status_code=~\"[45]..\", http_response_status_code!=\"429\"}[$__rate_interval])) * 60",
-          "legendFormat": "{{igni_connection_id}} {{http_response_status_code}}",
+          "expr": "(sum by (igni_connection_id, http_response_status_code) (rate(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", http_response_status_code=~\"[45]..\", http_response_status_code!=\"429\"}[$__rate_interval])) * 60) * on (igni_connection_id) group_left (igni_connection_name) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(sum by (igni_connection_id, http_response_status_code) (rate(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", http_response_status_code=~\"[45]..\", http_response_status_code!=\"429\"}[$__rate_interval])) * 60, \"igni_connection_name\", \"$1\", \"igni_connection_id\", \"(.+)\") unless on (igni_connection_id) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})))",
+          "legendFormat": "{{igni_connection_name}} {{http_response_status_code}}",
           "range": true,
           "instant": false
         },
@@ -1291,8 +1315,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (igni_connection_id, error_type) (rate(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", http_response_status_code=\"\", error_type!=\"\"}[$__rate_interval])) * 60",
-          "legendFormat": "{{igni_connection_id}} {{error_type}}",
+          "expr": "(sum by (igni_connection_id, error_type) (rate(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", http_response_status_code=\"\", error_type!=\"\"}[$__rate_interval])) * 60) * on (igni_connection_id) group_left (igni_connection_name) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(sum by (igni_connection_id, error_type) (rate(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", http_response_status_code=\"\", error_type!=\"\"}[$__rate_interval])) * 60, \"igni_connection_name\", \"$1\", \"igni_connection_id\", \"(.+)\") unless on (igni_connection_id) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})))",
+          "legendFormat": "{{igni_connection_name}} {{error_type}}",
           "range": true,
           "instant": false
         }
@@ -1330,7 +1354,7 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
           "calcs": [
             "mean",
@@ -1345,10 +1369,10 @@
       },
       "id": 18,
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 12,
         "x": 12,
-        "y": 44
+        "y": 64
       }
     },
     {
@@ -1366,7 +1390,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range]))",
+          "expr": "(sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range]))) * on (igni_connection_id) group_left (igni_connection_name) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range])), \"igni_connection_name\", \"$1\", \"igni_connection_id\", \"(.+)\") unless on (igni_connection_id) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})))",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -1378,7 +1402,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "((sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", http_response_status_code=\"429\"}[$__range]))) or (0 * (sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range]))))) / (sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range])))",
+          "expr": "(((sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", http_response_status_code=\"429\"}[$__range]))) or (0 * (sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range]))))) / (sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range])))) * on (igni_connection_id) group_left (igni_connection_name) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(((sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", http_response_status_code=\"429\"}[$__range]))) or (0 * (sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range]))))) / (sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range]))), \"igni_connection_name\", \"$1\", \"igni_connection_id\", \"(.+)\") unless on (igni_connection_id) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})))",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -1390,7 +1414,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "((sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", http_response_status_code!~\"2..|429\"}[$__range]))) or (0 * (sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range]))))) / (sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range])))",
+          "expr": "(((sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", http_response_status_code!~\"2..|429\"}[$__range]))) or (0 * (sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range]))))) / (sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range])))) * on (igni_connection_id) group_left (igni_connection_name) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(((sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", http_response_status_code!~\"2..|429\"}[$__range]))) or (0 * (sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range]))))) / (sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range]))), \"igni_connection_name\", \"$1\", \"igni_connection_id\", \"(.+)\") unless on (igni_connection_id) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})))",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -1402,7 +1426,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_bucket{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range])))",
+          "expr": "(histogram_quantile(0.95, sum by (le, igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_bucket{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range])))) * on (igni_connection_id) group_left (igni_connection_name) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(histogram_quantile(0.95, sum by (le, igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_bucket{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range]))), \"igni_connection_name\", \"$1\", \"igni_connection_id\", \"(.+)\") unless on (igni_connection_id) topk by (igni_connection_id) (1, max by (igni_connection_id, igni_connection_name) (igni_connection_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})))",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -1421,7 +1445,7 @@
               "Time": true
             },
             "includeByName": {
-              "igni_connection_id": true,
+              "igni_connection_name": true,
               "igni_connection_kind": true,
               "igni_connection_scope": true,
               "Value #A": true,
@@ -1430,7 +1454,7 @@
               "Value #D": true
             },
             "indexByName": {
-              "igni_connection_id": 0,
+              "igni_connection_name": 0,
               "igni_connection_kind": 1,
               "igni_connection_scope": 2,
               "Value #A": 3,
@@ -1439,7 +1463,7 @@
               "Value #D": 6
             },
             "renameByName": {
-              "igni_connection_id": "Connection",
+              "igni_connection_name": "Connection",
               "igni_connection_kind": "Kind",
               "igni_connection_scope": "Scope",
               "Value #A": "Calls",
@@ -1457,10 +1481,23 @@
             "cellOptions": {
               "type": "auto"
             },
-            "filterable": true
+            "filterable": true,
+            "minWidth": 70
           }
         },
         "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "igni_connection_name"
+            },
+            "properties": [
+              {
+                "id": "custom.wrapText",
+                "value": true
+              }
+            ]
+          },
           {
             "matcher": {
               "id": "byName",
@@ -1600,10 +1637,10 @@
       },
       "id": 19,
       "gridPos": {
-        "h": 8,
+        "h": 10,
         "w": 24,
         "x": 0,
-        "y": 52
+        "y": 73
       }
     },
     {
@@ -1616,7 +1653,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 60
+        "y": 83
       }
     },
     {
@@ -1634,8 +1671,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (igni_org_id, gen_ai_request_model, igni_budget_period, igni_budget_limit) (igni_budget_utilization_ratio{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\"})",
-          "legendFormat": "{{igni_org_id}} {{gen_ai_request_model}} {{igni_budget_period}} {{igni_budget_limit}}",
+          "expr": "(topk(8, max by (igni_org_id, gen_ai_request_model, igni_budget_period, igni_budget_limit) (igni_budget_utilization_ratio{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\"}))) * on (igni_org_id) group_left (igni_org_name) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(topk(8, max by (igni_org_id, gen_ai_request_model, igni_budget_period, igni_budget_limit) (igni_budget_utilization_ratio{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\"})), \"igni_org_name\", \"$1\", \"igni_org_id\", \"(.+)\") unless on (igni_org_id) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})))",
+          "legendFormat": "{{igni_org_name}} · {{gen_ai_request_model}} · {{igni_budget_limit}} per {{igni_budget_period}}",
           "instant": true,
           "range": false,
           "format": "time_series"
@@ -1644,6 +1681,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
+          "displayName": "${__series.name}",
           "color": {
             "mode": "thresholds"
           },
@@ -1680,18 +1718,23 @@
           "values": false
         },
         "showUnfilled": true,
-        "valueMode": "color",
-        "namePlacement": "left",
-        "sizing": "auto",
-        "minVizHeight": 16,
-        "maxVizHeight": 24
+        "valueMode": "text",
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 34,
+        "maxVizHeight": 36,
+        "minVizWidth": 8,
+        "text": {
+          "titleSize": 13,
+          "valueSize": 13
+        }
       },
       "id": 21,
       "gridPos": {
-        "h": 8,
-        "w": 12,
+        "h": 11,
+        "w": 24,
         "x": 0,
-        "y": 61
+        "y": 84
       }
     },
     {
@@ -1709,8 +1752,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (igni_org_id, gen_ai_request_model) (rate(igni_budget_refusals_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\"}[$__rate_interval])) * 60",
-          "legendFormat": "{{igni_org_id}} {{gen_ai_request_model}}",
+          "expr": "(sum by (igni_org_id, gen_ai_request_model) (rate(igni_budget_refusals_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\"}[$__rate_interval])) * 60) * on (igni_org_id) group_left (igni_org_name) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(sum by (igni_org_id, gen_ai_request_model) (rate(igni_budget_refusals_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\"}[$__rate_interval])) * 60, \"igni_org_name\", \"$1\", \"igni_org_id\", \"(.+)\") unless on (igni_org_id) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})))",
+          "legendFormat": "{{igni_org_name}} · {{gen_ai_request_model}}",
           "range": true,
           "instant": false
         }
@@ -1748,7 +1791,7 @@
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
           "calcs": [
             "mean",
@@ -1763,10 +1806,10 @@
       },
       "id": 22,
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 61
+        "h": 11,
+        "w": 24,
+        "x": 0,
+        "y": 95
       }
     }
   ]
