@@ -106,9 +106,10 @@ export function DataRequestsTab() {
   })
   const erasures = useQuery({
     queryKey: ['erasures', orgId],
-    queryFn: () => client.get<ErasureList>(`/portal/orgs/${orgId}/erasures`).then((r) => r.data?.erasures ?? []),
+    // The whole list, as Retention and Home keep it under the same key.
+    queryFn: () => client.get<ErasureList>(`/portal/orgs/${orgId}/erasures`).then((r) => r.data),
     enabled: !!orgId,
-    refetchInterval: (q) => ((q.state.data ?? []).some((e) => e.state === 'erasing') ? POLL_MS : false),
+    refetchInterval: (q) => ((q.state.data?.erasures ?? []).some((e) => e.state === 'erasing') ? POLL_MS : false),
   })
 
   const nameOfUser = (id: string | null) => {
@@ -118,8 +119,8 @@ export function DataRequestsTab() {
     return m?.full_name || m?.email || 'a former admin'
   }
   const formerName = (id: string, incarnation: string) =>
-    (erasures.data ?? []).find((e) => e.producer.id === id && e.incarnation === incarnation)?.name ??
-    (erasures.data ?? []).find((e) => e.producer.id === id)?.name ??
+    (erasures.data?.erasures ?? []).find((e) => e.producer.id === id && e.incarnation === incarnation)?.name ??
+    (erasures.data?.erasures ?? []).find((e) => e.producer.id === id)?.name ??
     'A former member'
 
   const download = useMutation({
@@ -207,7 +208,7 @@ export function DataRequestsTab() {
         </>
       ),
     })),
-    ...(erasures.data ?? [])
+    ...(erasures.data?.erasures ?? [])
       .filter((e) => e.discarded_at && e.producer.kind === 'person')
       .map((e): Row => ({
         key: `erase:${e.producer.id}:${e.incarnation}`,

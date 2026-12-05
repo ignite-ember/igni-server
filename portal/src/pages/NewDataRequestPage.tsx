@@ -72,10 +72,11 @@ export function NewDataRequestPage() {
 
   const erasures = useQuery({
     queryKey: ['erasures', orgId],
-    queryFn: () => client.get<ErasureList>(`/portal/orgs/${orgId}/erasures`).then((r) => r.data?.erasures ?? []),
+    // The whole list, as Retention and Home keep it under the same key.
+    queryFn: () => client.get<ErasureList>(`/portal/orgs/${orgId}/erasures`).then((r) => r.data),
     enabled: !!orgId,
   })
-  const erasable = (erasures.data ?? []).filter((e) => e.producer.kind === 'person' && e.state === 'scheduled')
+  const erasable = (erasures.data?.erasures ?? []).filter((e) => e.producer.kind === 'person' && e.state === 'scheduled')
 
   const redact = useMutation({
     mutationFn: (address: string) => client.post<ErasureResult>('/portal/erasure', { email: address }).then((r) => r.data),

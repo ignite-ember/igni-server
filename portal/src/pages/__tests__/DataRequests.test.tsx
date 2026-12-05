@@ -267,4 +267,15 @@ describe('Data requests', () => {
     expect(await screen.findByRole('radio', { name: /Redact a person/ })).toBeChecked()
     expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument()
   })
+
+  it('opens straight after Retention, which keeps the same list of erasures', async () => {
+    serve({ erasures: [SAM], exports: [READY] })
+    renderTab('/compliance?tab=retention')
+    await screen.findByRole('table', { name: 'Scheduled for deletion' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Data requests' }))
+
+    // The export's card is named from the erasures Retention already read.
+    expect(await screen.findByRole('listitem', { name: 'Sam Rivera' })).toBeInTheDocument()
+  })
 })

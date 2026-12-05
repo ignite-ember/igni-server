@@ -216,6 +216,8 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ### Fixed
 
+- **Data requests opens after Retention or Home.** The three read the same list of erasures under one cache key, but
+  Data requests kept it in another shape, so opening it within half a minute of the others failed to render.
 - **An agent file igni would not load is refused when saved.** Missing or unparseable front matter, a missing name or description, and an `mcp_servers` that is neither a list nor `none` now get a 422 with the reason, alongside the section-marker rules. The main agent is held to the marker rules only, as igni-core reads it.
 - **A VM's read of its secrets is audited.** Each `GET /v1/me/secrets` writes one audit row naming the producer and the secrets it received, never their values.
 - **Starting an app fresh keeps its secrets.** The new app receives the old app's secrets, still encrypted. Its spaces don't carry over, and their secrets are deleted with them.
