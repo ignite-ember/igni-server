@@ -10,7 +10,7 @@ history (`app/services/cloud/cloud_usage.py`).
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import logging
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -27,6 +27,7 @@ from app.api.base_v1.schema.cloud_live import (
 from app.db.redis.cloud_live import CloudLiveStore
 from app.db.sql.awake_time import AwakeTimeDB
 from app.db.sql.cloud_roster import CloudRosterDB, RosterProducer
+from app.observability.meters import IgniMeters
 from app.services.cloud.cloud_usage import CloudUsage
 
 logger = logging.getLogger(__name__)
@@ -62,6 +63,10 @@ class CloudLive:
     async def report(self, snapshot: CloudLiveReport) -> CloudLiveAck:
         """Keep the snapshot; the first of its minute also goes into the usage history."""
         replaced = await self._store.replace(snapshot)
+        if replaced.recorded:
+            IgniMeters().cloud_snapshot(
+                snapshot, fresh_for=timedelta(seconds=STALE_AFTER_INTERVALS * snapshot.interval_s)
+            )
         if replaced.new_minute:
             try:
                 await self._usage.record(snapshot)

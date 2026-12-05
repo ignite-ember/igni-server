@@ -113,7 +113,8 @@ def telemetry():
 
 
 def configured(endpoint: str = 'http://otel-collector:4318') -> OtelConfig:
-    return OtelConfig(exporter_otlp_endpoint=endpoint)
+    """Traces only: the metrics and logs have their own tests, with in-memory sinks."""
+    return OtelConfig(exporter_otlp_endpoint=endpoint, metrics_exporter='none', logs_exporter='none')
 
 
 class TestNoCollectorNoTracing:

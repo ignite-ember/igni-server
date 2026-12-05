@@ -74,7 +74,7 @@ class OtelConfig(BaseSettings):
     else — not the ``.env`` file the rest of the settings read, not the
     database, not an admin screen — so it is the operator's decision, made
     where the process is started. There is **no default endpoint**: with
-    ``OTEL_EXPORTER_OTLP_ENDPOINT`` unset nothing is exported and no tracer
+    ``OTEL_EXPORTER_OTLP_ENDPOINT`` unset nothing is exported and no
     provider is built (``app/observability/otel.py``).
     """
 
@@ -87,6 +87,12 @@ class OtelConfig(BaseSettings):
     #: ``key=value,key2=value2``, values URL-encoded — for the collector's authentication.
     exporter_otlp_headers: str = ''
     service_name: str = 'igni-server'
+    #: ``none`` turns one signal off while the others are exported.
+    traces_exporter: Literal['otlp', 'none'] = 'otlp'
+    metrics_exporter: Literal['otlp', 'none'] = 'otlp'
+    logs_exporter: Literal['otlp', 'none'] = 'otlp'
+    #: Milliseconds between metric exports.
+    metric_export_interval: int = Field(default=60_000, ge=1_000)
 
     @property
     def endpoint(self) -> str:

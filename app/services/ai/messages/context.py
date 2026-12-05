@@ -26,6 +26,7 @@ from app.services.ai.schemas import (
     NoBackendForWireError,
 )
 from app.services.ai.upstream import UpstreamFailure
+from app.services.ai.usage_telemetry import UsageTelemetry
 
 logger = logging.getLogger(__name__)
 
@@ -120,6 +121,18 @@ class MessagesContext:
             )
         except Exception as exc:  # noqa: BLE001 — usage is not the response
             logger.warning('Failed to log Messages usage: %s', exc)
+        UsageTelemetry.record(
+            'messages',
+            caller=self.caller,
+            lease=self.lease,
+            model=self.model,
+            stream=stream,
+            duration_s=duration,
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output,
+            cache_read_tokens=usage.cache_read,
+            cache_write_tokens=usage.cache_write,
+        )
         if self._budgets is not None:
             await self._budgets.record(self.caller.org_id, self.model, tokens=usage.input_tokens + usage.output)
 

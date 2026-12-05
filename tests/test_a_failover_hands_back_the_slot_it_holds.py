@@ -26,6 +26,7 @@ import pytest
 from app.api.base_v1.schema.chat import CompletionUsage
 from app.services.ai.chat.errors import NoOtherNode, UpstreamRefusal
 from app.services.ai.chat.request_context import ChatRequestContext
+from app.services.ai.chat.schemas import ChatCaller
 from app.services.ai.upstream import RetryPolicy
 from tests.chat_proxy import completions, context, lease, on_transport, request, SpyPool, UsageRows
 
@@ -202,7 +203,7 @@ class _FailingPool(SpyPool):
 
 def _ctx(pool, *, usage_db=None, queue=None) -> ChatRequestContext:
     return ChatRequestContext(
-        caller=SimpleNamespace(user_id='user-1', org_id='org-1', app_id=None),  # type: ignore[arg-type]
+        caller=ChatCaller(user_id='user-1', org_id='org-1'),
         request=request(),
         lease=lease(1),
         pool=pool,

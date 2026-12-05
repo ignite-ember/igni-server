@@ -309,7 +309,7 @@ def is_observational(name: str) -> bool:
     return name in OBSERVATIONAL or f'{name}_total' in OBSERVATIONAL
 
 
-def _sample_pool() -> None:
+def sample_pool() -> None:
     """Read the live pool into its gauges, just before rendering.
 
     Imported here rather than at module scope: `app.db.sql` imports this
@@ -334,5 +334,5 @@ def _sample_pool() -> None:
 
 def render() -> bytes:
     """The Prometheus text exposition of everything above."""
-    _sample_pool()
+    sample_pool()
     return generate_latest(REGISTRY)

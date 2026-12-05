@@ -19,6 +19,8 @@ from app.db.sql.chat_usage import ChatUsageDB
 from app.db.sql.models.org_model_budget import OrgModelBudget
 from app.db.sql.schemas.budget_period import BudgetPeriod
 from app.db.sql.schemas.period_use import PeriodUse
+from app.observability.meters import IgniMeters
+from app.observability.schemas import BudgetReading
 from app.services.ai.budget_window import BudgetWindow
 from app.services.ai.chat.errors import BudgetSpentRefusal
 from app.services.ai.org_budget_cache import OrgBudgetCache
@@ -49,7 +51,10 @@ class ModelBudgets:
         try:
             for budget in await self._budgets().for_model(org_id, model):
                 window = BudgetWindow.of(BudgetPeriod(budget.period), self._clock())
-                if self._spent(budget, await self.used(org_id, model, window)):
+                use = await self.used(org_id, model, window)
+                self._observe(org_id, model, budget, use, window)
+                if self._spent(budget, use):
+                    IgniMeters().budget_refused(org_id=org_id, model=model)
                     return BudgetSpentRefusal(window.refusal_sentence(model))
         except Exception as exc:  # noqa: BLE001 — a budget that cannot be read lets the request go, like a late count
             logger.warning('Could not read a usage budget; letting the request go: %s', exc)
@@ -88,6 +93,26 @@ class ModelBudgets:
 
     async def _from_rows(self, org_id: str, model: str, window: BudgetWindow) -> PeriodUse:
         return await self._usage.period_total(org_id=org_id, model=model, since=window.starts_at)
+
+    @staticmethod
+    def _observe(org_id: str, model: str, budget: OrgModelBudget, use: PeriodUse, window: BudgetWindow) -> None:
+        """The budget's use as the request was checked, for the operator's collector."""
+        for limit, used, maximum in (
+            ('tokens', use.tokens, budget.max_tokens),
+            ('requests', use.requests, budget.max_requests),
+        ):
+            if maximum is not None:
+                IgniMeters().budget_checked(
+                    BudgetReading(
+                        org_id=org_id,
+                        model=model,
+                        period=budget.period,
+                        limit=limit,
+                        used=used,
+                        maximum=maximum,
+                        expires_at=window.resets_at,
+                    )
+                )
 
     @staticmethod
     def _spent(budget: OrgModelBudget, use: PeriodUse) -> bool:
