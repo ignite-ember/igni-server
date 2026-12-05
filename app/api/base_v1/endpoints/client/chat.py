@@ -57,7 +57,8 @@ _REFUSALS: dict[int | str, dict[str, Any]] = {
     response_model=ChatModelsResponse,
     status_code=status.HTTP_200_OK,
     description=(
-        "List the model identifiers the caller's organisation may use: its own connections and the shared ones. "
+        "List the model identifiers the caller's organisation may use: its own connections and the operator's "
+        'backends. '
         "A person's session, an app's token or a space's; an app's group model, or its space's, is listed first."
     ),
 )

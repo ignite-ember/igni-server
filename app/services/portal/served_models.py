@@ -17,7 +17,7 @@ class ServedModels:
         self._pools = pools or PoolManager()
 
     async def refuse_unserved(self, model: str | None, *, org_id: str) -> None:
-        """Refuse a model no node *org_id* may use answers to, on either wire: its own connections and the shared ones.
+        """Refuse a model no node *org_id* may use answers to, on either wire: its own and the operator's.
 
         Caught when the group or agent is saved rather than at request
         time, because the failure is otherwise invisible until somebody

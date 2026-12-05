@@ -206,7 +206,9 @@ async def get_inference_overview(
     '/inference/models',
     response_model=AvailableModels,
     status_code=status.HTTP_200_OK,
-    description="Model ids the organisation's own connections and the shared ones serve, for choosing a group default.",
+    description=(
+        "Model ids the organisation's own connections and the operator's backends serve, for choosing a group default."
+    ),
 )
 async def list_models(
     current_user: PortalUser = Depends(require_admin),
