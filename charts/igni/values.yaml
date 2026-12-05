@@ -193,6 +193,36 @@ logLevel: INFO
 # to somebody's saved queries without being asked.
 logFormat: text
 
+# OpenTelemetry traces, metrics and logs from the API and the decisions
+# service, to your own collector (docs/observability.md §5). Empty
+# endpoint: nothing is exported and no provider is built. With the
+# NetworkPolicy on, add the collector to `networkPolicy.egress` with
+# `components: [api, decisions]`.
+otel:
+  # The collector's base URL; `/v1/traces`, `/v1/metrics` and `/v1/logs`
+  # are appended for http/protobuf. For grpc, the gRPC address (`:4317`).
+  endpoint: ""
+  protocol: http/protobuf
+  # An existing Secret whose key holds OTEL_EXPORTER_OTLP_HEADERS
+  # (`authorization=Bearer%20<token>`), for the collector's authentication.
+  headersSecret:
+    name: ""
+    key: headers
+  # OTEL_RESOURCE_ATTRIBUTES on every span, metric and log record, e.g.
+  # `deployment.environment.name=prod,k8s.cluster.name=eu-1`. Without a
+  # deployment environment in it, every workload reports `appEnv`.
+  resourceAttributes: ""
+  # Turn one signal off while the others are exported.
+  traces: true
+  metrics: true
+  logs: true
+  # Milliseconds between metric exports.
+  metricExportInterval: 60000
+  # The service.name each workload reports.
+  serviceNames:
+    api: igni-server
+    decisions: igni-decisions
+
 # Sign-in against your own identity provider: Keycloak, Okta, Entra,
 # Auth0, Authentik, Ping. One issuer URL configures the rest, because
 # OIDC discovery publishes it.
@@ -704,6 +734,10 @@ networkPolicy:
   #     cidrs: [10.0.50.10/32]
   #     ports: [{port: 443}]
   #     components: [api]
+  #   - name: otel-collector      # with otel.endpoint set
+  #     cidrs: [10.0.60.7/32]
+  #     ports: [{port: 4318}]
+  #     components: [api, decisions]
   # The old form, kept so existing values files render: every port to
   # each CIDR, for the api, migrate and backup pods. Prefer `egress`.
   egressCidrs: []

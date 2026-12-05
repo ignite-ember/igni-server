@@ -227,6 +227,26 @@ Two optional pieces, both off by default:
   The site docs' *Running the decision model beside the server*
   (`docs/site-src/running-the-decision-model.md`) has the sizing.
 
+## OpenTelemetry, to your collector
+
+`otel.endpoint` names your OpenTelemetry collector; empty (the default),
+nothing is exported. Set, the API and the decisions service send their
+traces, metrics and logs there over OTLP, as `igni-server` and
+`igni-decisions` (`otel.serviceNames`), with the same deployment
+environment (`appEnv`, unless `otel.resourceAttributes` names one):
+
+```bash
+helm upgrade igni ./charts/igni -f my-values.yaml \
+  --set otel.endpoint=http://otel-collector.observability:4318 \
+  --set otel.headersSecret.name=otel-auth   # optional: a Secret with key `headers`
+```
+
+`otel.traces`, `otel.metrics` and `otel.logs` turn one signal off. With the
+NetworkPolicy on, add the collector to `networkPolicy.egress` with
+`components: [api, decisions]`. The portal is static files behind nginx and
+exports nothing; its requests are traced at the API. What each signal
+carries, and what is never exported, is in `docs/observability.md` §5.
+
 ## What is exposed
 
 With `ingress.enabled=true`, one host serves both:

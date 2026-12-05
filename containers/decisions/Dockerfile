@@ -1,11 +1,13 @@
 # igni decisions — Laya, the decision model, served beside igni server.
 #
-# `python -m igni_core.decisions_server` from igni-core[decisions] at the
+# `python -m igni_core.decisions_server` from igni-core[decisions,otel] at the
 # pinned version; igni server relays cloud igni's calls to it
 # (`/v1/decisions`, DECISIONS_URL + DECISIONS_SECRET). The model itself
 # (~1.6 GB) is not in the image: it downloads into HF_HOME on first use,
 # a volume, or is pre-seeded there for an air-gapped install
-# (docs/site-src/running-the-decision-model.md).
+# (docs/site-src/running-the-decision-model.md). The `otel` extra exports
+# its traces, metrics and logs once OTEL_EXPORTER_OTLP_ENDPOINT names the
+# operator's collector, and nothing before (docs/observability.md §5).
 #
 # 3.12, because igni-core declares `>=3.12,<3.13`. CPU torch, installed
 # first from PyTorch's CPU index, so the CUDA wheels never land here; that
@@ -26,7 +28,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch \
- && pip install --no-cache-dir "igni-core[decisions]==${IGNI_CORE_VERSION}"
+ && pip install --no-cache-dir "igni-core[decisions,otel]==${IGNI_CORE_VERSION}"
 
 # Numeric and non-root, as the server image: Kubernetes' runAsNonRoot
 # needs a uid it can prove is not 0. The model cache is a volume's mount

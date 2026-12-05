@@ -134,6 +134,7 @@ spec:
             - name: IGNI_AIR_GAPPED
               value: "1"
             {{- end }}
+            {{- include "igni.otelEnv" (dict "root" . "service" .Values.otel.serviceNames.decisions) | nindent 12 }}
           livenessProbe:
             tcpSocket:
               port: http
