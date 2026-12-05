@@ -612,6 +612,48 @@
         "title": "ApiKeyRow",
         "type": "object"
       },
+      "AppAssignment": {
+        "description": "An app's own profile, which it gets only while it is in no group.",
+        "properties": {
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "vm_profile_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vm Profile Id"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "vm_profile_id"
+        ],
+        "title": "AppAssignment",
+        "type": "object"
+      },
       "AppExtensionRow": {
         "additionalProperties": false,
         "description": "`org_app_extensions`: an extension they switched on for an app.",
@@ -5131,6 +5173,42 @@
           "wider"
         ],
         "title": "GrantsComparison",
+        "type": "object"
+      },
+      "GroupAssignment": {
+        "description": "A group's profile, which every person in it gets.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "member_count": {
+            "default": 0,
+            "title": "Member Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "vm_profile_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vm Profile Id"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "vm_profile_id"
+        ],
+        "title": "GroupAssignment",
         "type": "object"
       },
       "GroupEntryRow": {
@@ -11274,36 +11352,6 @@
         "title": "ProcessingContext",
         "type": "object"
       },
-      "ProducerAssignment": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "vm_profile_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Vm Profile Id"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "vm_profile_id"
-        ],
-        "title": "ProducerAssignment",
-        "type": "object"
-      },
       "ProducerEventRow": {
         "additionalProperties": false,
         "description": "`producer_events` they produced.",
@@ -16600,7 +16648,7 @@
         "properties": {
           "apps": {
             "items": {
-              "$ref": "#/components/schemas/ProducerAssignment"
+              "$ref": "#/components/schemas/AppAssignment"
             },
             "title": "Apps",
             "type": "array"
@@ -16614,7 +16662,7 @@
           },
           "groups": {
             "items": {
-              "$ref": "#/components/schemas/ProducerAssignment"
+              "$ref": "#/components/schemas/GroupAssignment"
             },
             "title": "Groups",
             "type": "array"

@@ -252,7 +252,7 @@ class TestApproving:
         overview = (await client.get(f'/portal/orgs/{acme.org_id}/vm-profiles', headers=acme.admin)).json()
         [made] = [p for p in overview['profiles'] if p['id'] == approved['profile_id']]
         assert made['packages_version'] == approved['packages_version'], "Fleet's layer is the one approved"
-        assert {'id': bot.id, 'name': 'Review bot', 'vm_profile_id': made['id']} in overview['apps']
+        assert {'id': bot.id, 'name': 'Review bot', 'vm_profile_id': made['id'], 'group_id': None} in overview['apps']
 
     async def test_a_changed_request_is_pending_again_and_the_vm_keeps_what_was_approved(self, client, acme, bot):
         approved = await _approve(client, acme, await bot.ask(BROWSER))

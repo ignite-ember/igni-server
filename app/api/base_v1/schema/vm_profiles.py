@@ -172,6 +172,20 @@ class ProducerAssignment(BaseModel):
     vm_profile_id: str | None
 
 
+class GroupAssignment(ProducerAssignment):
+    """A group's profile, which every person in it gets."""
+
+    #: How many people are in the group.
+    member_count: int = 0
+
+
+class AppAssignment(ProducerAssignment):
+    """An app's own profile, which it gets only while it is in no group."""
+
+    #: The group whose profile the app gets in place of its own; null is none.
+    group_id: str | None = None
+
+
 class VmProfilesOverview(BaseModel):
     """One organisation's profiles and who has which — the profiles page."""
 
@@ -180,8 +194,8 @@ class VmProfilesOverview(BaseModel):
     quota: OrgVmQuotaResponse
     default_profile_id: str
     profiles: list[VmProfileResponse]
-    groups: list[ProducerAssignment]
-    apps: list[ProducerAssignment]
+    groups: list[GroupAssignment]
+    apps: list[AppAssignment]
 
 
 class ProducerVmProfile(EffectiveVmProfile):

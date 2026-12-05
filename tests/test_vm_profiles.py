@@ -65,6 +65,19 @@ class TestDefining:
         assert overview['quota']['awake_vm_seconds_per_month'] is None
         assert overview['quota']['enforced'] is False
 
+    async def test_the_overview_counts_each_groups_people_and_names_each_apps_group(self, client, acme):
+        legal = await acme.group('Legal')
+        await acme.person('ada@acme.com', legal)
+        await acme.person('max@acme.com', legal)
+        alone, grouped = await acme.app('Alone'), await acme.app('Grouped')
+        placed = await client.patch(f'/portal/apps/{grouped.client_id}', json={'group_id': legal}, headers=acme.admin)
+        assert placed.status_code == 200, placed.text
+
+        overview = (await client.get(_profiles(acme), headers=acme.admin)).json()
+
+        assert [g['member_count'] for g in overview['groups'] if g['id'] == legal] == [2]
+        assert {a['id']: a['group_id'] for a in overview['apps']} == {alone.client_id: None, grouped.client_id: legal}
+
     async def test_an_org_admin_defines_one(self, client, acme):
         profile = await _create(client, acme, BROWSER)
 

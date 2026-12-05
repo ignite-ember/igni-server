@@ -22,15 +22,17 @@ import uuid
 from app.api.base_v1.schema.effective_vm_profile import EffectiveVmProfile, VmPackages
 from app.api.base_v1.schema.vm_profile_saved import VmProfileSaved
 from app.api.base_v1.schema.vm_profiles import (
+    AppAssignment,
     DEFAULT_PAUSE_MAX_S,
+    GroupAssignment,
     PlatformVmCapsBody,
-    ProducerAssignment,
     ProducerVmProfile,
     VmProfileResponse,
     VmProfileSettings,
     VmProfilesOverview,
 )
 from app.db.sql.apps import AppsDB
+from app.db.sql.groups import GroupsDB
 from app.db.sql.models.app_space import SPACE
 from app.db.sql.models.registered_client import APP
 from app.db.sql.models.vm_profile import VmProfile
@@ -78,6 +80,7 @@ class VmProfiles:
         groups: GroupExtensions | None = None,
         apps: AppsDB | None = None,
         builds: LayerBuilds | None = None,
+        group_rows: GroupsDB | None = None,
     ) -> None:
         self._db = db or VmProfilesDB()
         self._caps = caps or VmCaps()
@@ -88,6 +91,7 @@ class VmProfiles:
         self._groups = groups or GroupExtensions()
         self._apps = apps or AppsDB()
         self._builds = builds or LayerBuilds()
+        self._group_rows = group_rows or GroupsDB()
 
     @staticmethod
     def settings_of(profile: VmProfile) -> VmProfileSettings:
@@ -184,6 +188,8 @@ class VmProfiles:
         caps = await self._caps.get()
         clients = {client.client_id: client.name for client in await self._clients.apps_of(org_id)}
         builds = {build.profile_id: build for build in await self._builds.of_org(org_id)}
+        groups = await self._db.groups(org_id)
+        tallies = await self._group_rows.tallies(org_id, group_ids=[group.id for group in groups])
         return VmProfilesOverview(
             org_id=org_id,
             caps=caps,
@@ -191,12 +197,20 @@ class VmProfiles:
             default_profile_id=default.id,
             profiles=[self.response(profile, caps, builds.get(profile.id)) for profile in await self._db.all(org_id)],
             groups=[
-                ProducerAssignment(id=group.id, name=group.name, vm_profile_id=group.vm_profile_id)
-                for group in await self._db.groups(org_id)
+                GroupAssignment(
+                    id=group.id,
+                    name=group.name,
+                    vm_profile_id=group.vm_profile_id,
+                    member_count=tallies[group.id].member_count,
+                )
+                for group in groups
             ],
             apps=[
-                ProducerAssignment(
-                    id=app.app_id, name=clients.get(app.app_id, app.app_id), vm_profile_id=app.vm_profile_id
+                AppAssignment(
+                    id=app.app_id,
+                    name=clients.get(app.app_id, app.app_id),
+                    vm_profile_id=app.vm_profile_id,
+                    group_id=app.group_id,
                 )
                 for app in await self._db.apps(org_id)
             ],
