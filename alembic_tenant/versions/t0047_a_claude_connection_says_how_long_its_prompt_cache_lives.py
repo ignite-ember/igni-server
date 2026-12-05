@@ -4,8 +4,8 @@
 a model's own `model_settings[].prompt_cache_ttl` overrides. Null, as every
 existing row is, is five minutes: what Claude does when not asked.
 
-Revision ID: t0046_prompt_cache_ttl
-Revises: t0045_detected_limits
+Revision ID: t0047_prompt_cache_ttl
+Revises: t0046
 Create Date: 2026-12-05
 
 """
@@ -16,8 +16,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = 't0046_prompt_cache_ttl'
-down_revision: Union[str, Sequence[str], None] = 't0045_detected_limits'
+revision: str = 't0047_prompt_cache_ttl'
+down_revision: Union[str, Sequence[str], None] = 't0046'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
