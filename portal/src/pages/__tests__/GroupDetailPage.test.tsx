@@ -845,35 +845,6 @@ describe('moving people between groups', () => {
     expect(dialog).toHaveTextContent('Alice Smith goes from local + cloud to local only.')
   })
 
-  test('moving someone in from a group that runs elsewhere says so', async () => {
-    render()
-    server.use(
-      http.get('/v1/portal/groups', () =>
-        HttpResponse.json({
-          ...GROUPS,
-          groups: GROUPS.groups.map((g) => (g.is_default ? { ...g, mode: 'cloud' } : g)),
-        }),
-      ),
-    )
-
-    await screen.findByText('Alice Smith')
-    await userEvent.click(await screen.findByRole('button', { name: /move someone here/i }))
-    await userEvent.click(await screen.findByRole('option', { name: /Carol White/ }))
-
-    const dialog = await screen.findByRole('alertdialog', { name: 'Move Carol White to Engineering?' })
-    expect(dialog).toHaveTextContent('leaves Default and gets Engineering’s tools and agents instead, right away.')
-    expect(dialog).toHaveTextContent('Carol White goes from cloud only to local + cloud.')
-  })
-
-  test('the picker says which group each person is in now', async () => {
-    render()
-
-    await screen.findByText('Alice Smith')
-    await userEvent.click(await screen.findByRole('button', { name: /move someone here/i }))
-
-    expect(await screen.findByText(/currently in default/i)).toBeInTheDocument()
-  })
-
   test('removing says they go back to Default', async () => {
     render()
 
@@ -1074,45 +1045,17 @@ describe('the group page in the app model', () => {
   test('the one primary belongs to the tab: who to move in on People, what to add on Configuration, none on General', async () => {
     renderAt('/groups/g-1')
     await screen.findByRole('region', { name: 'Where igni runs' })
-    expect(screen.queryByRole('button', { name: /move someone here/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /move someone here/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /new entry/i })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('link', { name: /^People/ }))
-    expect(await screen.findByRole('button', { name: /move someone here/i })).toBeInTheDocument()
+    // A page of its own, not a dialog over this one.
+    expect(await screen.findByRole('link', { name: /move someone here/i })).toHaveAttribute('href', '/groups/g-1/people/add')
     expect(screen.queryByRole('link', { name: /new entry/i })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('link', { name: /configuration/i }))
     expect(await screen.findByRole('link', { name: /new entry/i })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /move someone here/i })).not.toBeInTheDocument()
-  })
-
-  test('moving someone here asks first, names the group they leave, then moves them', async () => {
-    let posted: unknown = null
-    server.use(
-      http.post('/v1/portal/groups/:groupId/members', async ({ params, request }) => {
-        posted = { group: params.groupId, body: await request.json() }
-        return HttpResponse.json({})
-      }),
-    )
-    renderAt('/groups/g-1?tab=members')
-
-    await userEvent.click(await screen.findByRole('button', { name: /move someone here/i }))
-    await userEvent.click(await screen.findByRole('option', { name: /Carol White/ }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Move Carol White to Engineering?' })
-    expect(dialog).toHaveTextContent('leaves Legal')
-    expect(posted).toBeNull()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Move' }))
-
-    await waitFor(() => expect(posted).toEqual({ group: 'g-1', body: { user_id: 'u-3' } }))
-    expect(await screen.findByText('Carol White moved to Engineering')).toBeInTheDocument()
-  })
-
-  test('someone already here cannot be picked again', async () => {
-    renderAt('/groups/g-1?tab=members')
-
-    await userEvent.click(await screen.findByRole('button', { name: /move someone here/i }))
-    expect(await screen.findByRole('option', { name: /Alice Smith/ })).toBeDisabled()
-    expect(screen.getByRole('option', { name: /Alice Smith/ })).toHaveTextContent('Already here')
+    expect(screen.queryByRole('link', { name: /move someone here/i })).not.toBeInTheDocument()
   })
 
   test('removing someone confirms, then sends them back to Default', async () => {

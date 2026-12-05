@@ -3019,3 +3019,16 @@ button.tab[aria-pressed="true"] .count-pill {
   justify-content: space-between;
   gap: var(--space-4);
 }
+
+/* Rows to pick from on a page (Move someone here): no bullets, and a person's monogram beside their name. */
+.plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.person-line {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}

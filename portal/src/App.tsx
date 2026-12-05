@@ -20,6 +20,7 @@ import { GroupsPage } from "./pages/GroupsPage";
 import { GroupDetailPage } from "./pages/GroupDetailPage";
 import { NewGroupPage } from "./pages/NewGroupPage";
 import { EditGroupPage } from "./pages/EditGroupPage";
+import { MoveIntoGroupPage } from "./pages/MoveIntoGroupPage";
 import { NewEntryPage } from "./pages/NewEntryPage";
 import { EditEntryPage } from "./pages/EditEntryPage";
 import { EditNodePage } from "./pages/EditNodePage";
@@ -93,6 +94,7 @@ export default function App() {
                       <Route path="groups" element={<GroupsPage />} />
                       <Route path="groups/new" element={<NewGroupPage />} />
                       <Route path="groups/:id" element={<GroupDetailPage />} />
+                      <Route path="groups/:id/people/add" element={<MoveIntoGroupPage />} />
                       <Route
                         path="groups/:id/edit"
                         element={<EditGroupPage />}

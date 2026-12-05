@@ -10,7 +10,6 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
-import { AddMemberMenu } from '../components/group/AddMemberMenu'
 import { CopyGroupDialog } from '../components/group/CopyGroupDialog'
 import { EntriesTab } from '../components/group/EntriesTab'
 import { ExtensionsTab } from '../components/group/ExtensionsTab'
@@ -115,7 +114,10 @@ export function GroupDetailPage() {
   // At most one primary, and it belongs to the tab: who to bring in, or what to add.
   const primary =
     activeTab === 'members' && isAdmin ? (
-      <AddMemberMenu groupId={group.id} groupName={group.name} groupMode={group.mode} />
+      <Link className="button button--primary button--md" to={`/groups/${group.id}/people/add`}>
+        <Icon name="person" />
+        Move someone here
+      </Link>
     ) : activeTab === 'entries' && canEdit ? (
       <Link className="button button--primary button--md" to={`/groups/${group.id}/entries/new`}>
         <Icon name="plus" />
