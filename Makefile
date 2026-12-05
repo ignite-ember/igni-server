@@ -168,7 +168,7 @@ refresh-agent-tools:
 	@"$(IGNI_CLI)"/.venv/bin/python -c "\
 from igni_core.core.tools.registry import ToolRegistry; \
 print(chr(10).join(sorted(ToolRegistry(base_dir='.').available_tools)))" \
-		| .venv/bin/python scripts/write_agent_tools.py
+		| .venv/bin/python tools/write_agent_tools.py
 
 portal-lint:
 	cd portal && npx tsc -b
