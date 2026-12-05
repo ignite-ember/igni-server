@@ -7,6 +7,7 @@ import { Select } from '../../ui/inputs'
 import { SettingRow } from '../../ui/SettingRow'
 import { useSavedFlash } from '../../ui/useSavedFlash'
 import type { OnFeedback } from './feedback'
+import { cloudProfileOf, groupOf, orgDefaultLabel } from './appSetup'
 import { FromGroup } from './FromGroup'
 
 /** Which profile the app's cloud workspace gets: one of the organisation's, or its default — or, while it is in a group, the group's, read-only. Saves as it changes. */
@@ -28,9 +29,7 @@ export function AppVmProfile({ app, orgId, onFeedback }: { app: OrgApp; orgId: s
     onError: (error) => onFeedback('critical', refusalOf(error)),
   })
   const all = profiles.data?.profiles ?? []
-  const fallback = all.find((p) => p.is_default)
-  const group = app.group_id ? { id: app.group_id, name: app.group_name ?? app.group_id } : null
-  const groupProfile = group ? (profiles.data?.groups.find((g) => g.id === group.id)?.vm_profile_id ?? null) : null
+  const group = groupOf(app)
   return (
     <SettingRow
       label="Cloud workspace profile"
@@ -47,11 +46,11 @@ export function AppVmProfile({ app, orgId, onFeedback }: { app: OrgApp; orgId: s
       control={
         <Select
           aria-label="Cloud workspace profile"
-          value={(group ? groupProfile : app.vm_profile_id) ?? ''}
+          value={(profiles.data && cloudProfileOf(app, profiles.data)) ?? ''}
           onChange={(e) => assign.mutate(e.target.value || null)}
           disabled={!!group || !profiles.data || assign.isPending}
         >
-          <option value="">{fallback ? `Org default (${fallback.name})` : 'Org default'}</option>
+          <option value="">{orgDefaultLabel(profiles.data)}</option>
           {all
             .filter((p) => !p.is_default)
             .map((p) => (

@@ -110,6 +110,15 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ### Changed
 
+- **An app's page has tabs, as a group's does.** The app's page was one long column of sections; now its tabs
+  sit beside its name, kept in `?tab=` like the group page's: **General** (the app at a glance — its group, its
+  cloud workspace profile and how many extensions are switched on, each linking to the tab that changes it, and
+  any legal hold — then its group and a legal hold), **Cloud** (its workspace profile and background access),
+  **Extensions** (the group page's cards: its own switches, or its group's read-only with a link while it is in
+  one), **Identity** (its client ID, key thumbprint and replacing its key) and, for an organisation's admins only,
+  **Secrets**. An unknown tab, or Secrets asked for by anyone else, opens General. Discarding the app moves to the
+  header's actions menu, as deleting a group is, and a refusal's banner stays on the tab it happened on.
+
 - **An organisation's admins set its usage budgets, on each model's page.** A budget was the super admin's alone,
   set from Server › Organisations › *Model budgets…*, a dialog whose model list was the super admin's own
   connections. Now the organisation's admins set their own — and a super admin working in the organisation, as
