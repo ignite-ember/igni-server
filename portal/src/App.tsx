@@ -15,6 +15,7 @@ import { AppShell } from "./components/layout/AppShell";
 import { DashboardPage } from "./pages/DashboardPage";
 import { TeamPage } from "./pages/TeamPage";
 import { MemberSecretsPage } from "./pages/MemberSecretsPage";
+import { AddPeoplePage } from "./pages/AddPeoplePage";
 import { GroupsPage } from "./pages/GroupsPage";
 import { GroupDetailPage } from "./pages/GroupDetailPage";
 import { NewGroupPage } from "./pages/NewGroupPage";
@@ -87,6 +88,7 @@ export default function App() {
                     <Route element={<AppShell />}>
                       <Route path="dashboard" element={<DashboardPage />} />
                       <Route path="team" element={<TeamPage />} />
+                      <Route path="team/add" element={<AddPeoplePage />} />
                       <Route path="team/:userId/secrets" element={<MemberSecretsPage />} />
                       <Route path="groups" element={<GroupsPage />} />
                       <Route path="groups/new" element={<NewGroupPage />} />

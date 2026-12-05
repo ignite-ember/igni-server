@@ -113,7 +113,11 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 - **Creating and adding happen on pages, not in dialogs.** Each opens a page of its own with breadcrumbs, a
   Cancel beside its one action, its refusals said at the field they are about, and Escape back to where it
   started; a confirmation of one action that cannot be undone still asks in a dialog. **Register app** is
-  `/apps/new` (Apps › Register app), and registering opens the new app's page on its Extensions tab.
+  `/apps/new` (Apps › Register app), and registering opens the new app's page on its Extensions tab. **Add people** is `/team/add` (Team ›
+  Add people): one row per person, each with a role (and, for an account made now, a display name), so several
+  are invited or given accounts at once; everyone added is named in a toast back on Team, which shows each
+  temporary password and each invite link no email carried once, and never again after leaving it. Anyone the
+  server refuses stays on the page with the reason at their address.
 
 - **An app's page has tabs, as a group's does.** The app's page was one long column of sections; now its tabs
   sit beside its name, kept in `?tab=` like the group page's: **General** (the app at a glance — its group, its
