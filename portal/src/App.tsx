@@ -31,6 +31,7 @@ import { PlatformPage } from "./pages/PlatformPage";
 import { WelcomePage } from "./pages/WelcomePage";
 import { AppsPage } from "./pages/AppsPage";
 import { AppDetailPage } from "./pages/AppDetailPage";
+import { RegisterAppPage } from "./pages/RegisterAppPage";
 import { ModelsPage } from "./pages/ModelsPage";
 import { CloudWorkspacesPage } from "./pages/CloudWorkspacesPage";
 import { VmProfilePage } from "./pages/VmProfilePage";
@@ -103,6 +104,7 @@ export default function App() {
                         element={<EditEntryPage />}
                       />
                       <Route path="apps" element={<AppsPage />} />
+                      <Route path="apps/new" element={<RegisterAppPage />} />
                       <Route path="apps/:appId" element={<AppDetailPage />} />
                       {/* The organisation's offer and its own decision on each; the server's registrations are under services/. */}
                       <Route path="extensions" element={<ExtensionsPage />} />
