@@ -68,8 +68,8 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   list, `[]` clears it). On the portal a connection's page shows a card per model with its values at a
   glance, "(default)" where it takes the connection's; a card opens the model's own page
   (`/inference/nodes/{id}/models/{model}`), where each field saves as it is edited and says what it takes
-  when empty, with a way back to the connection's value (read-only to an organisation admin viewing a
-  shared connection). The add dialog sets the connection's values, the defaults for its models. A model switched off is neither routed to nor listed on that connection: with no
+  when empty, with a way back to the connection's value. Adding a connection sets the connection's values, the defaults for
+  its models. A model switched off is neither routed to nor listed on that connection: with no
   other connection serving it, it leaves `/v1/chat/models`, a request for it is refused as an unserved
   model's is, and a group cannot be pinned to it. A request carrying an image goes only to a connection
   where its model accepts images, while one does, and `/v1/chat/models` says `multimodal` per model. A
@@ -247,6 +247,22 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   defaults for its models, serving, removal); the server's **All models & limits** is the read-only
   overview, from which a super admin opens and changes any organisation's connection.
 
+- **Fleet's gateway and node agents have their own page, Server › Platform.** They serve every organisation and
+  are offered to none, so they no longer sit beside CodeIndex and Artifacts: Server › All extensions lists only
+  extensions (its Available tab no longer offers Fleet), and `/platform` and `/platform/{client_id}` carry the
+  same cards, thumbprints and decisions. An old `/services/{client_id}` link to a platform client is sent there,
+  Home's "Needs you" points a waiting one there, and approving one says it is offered to no organisation.
+- **A VM profile's page has tabs**: General (name and size), Behaviour, Packages (with the last build),
+  Privileged changes (counting a refused build's waiting paths) and Secrets, kept in `?tab=`. One form stays
+  behind the settings tabs, so an edit survives a switch and Save covers them all; a problem found on Save
+  opens the tab it is on, and "Read the build log" opens Packages.
+- **A group's secrets have their own tab**, beside Extensions, for the organisation's admins only; anyone else
+  asking for `?tab=secrets` gets General. The group pages use the portal's full width.
+- **A group's Branding section is hidden for now.** The theme's fields, the API and the pack's handling stay.
+- **An empty Extensions tab names an extension still to arrive.** A group's or an app's tab says "CodeIndex is
+  enabled for Demo Org but has not sent its extension to this server yet" when the organisation enabled it and
+  its service has not uploaded it, instead of asking the admin to enable it.
+
 ### Fixed
 
 - **Data requests opens after Retention or Home.** The three read the same list of erasures under one cache key, but
@@ -254,6 +270,23 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 - **An agent file igni would not load is refused when saved.** Missing or unparseable front matter, a missing name or description, and an `mcp_servers` that is neither a list nor `none` now get a 422 with the reason, alongside the section-marker rules. The main agent is held to the marker rules only, as igni-core reads it.
 - **A VM's read of its secrets is audited.** Each `GET /v1/me/secrets` writes one audit row naming the producer and the secrets it received, never their values.
 - **Starting an app fresh keeps its secrets.** The new app receives the old app's secrets, still encrypted. Its spaces don't carry over, and their secrets are deleted with them.
+- **A provider's 429 keeps its own wait.** With one connection, a 429 "failed over" to that same connection
+  three times within a second and was answered with `Retry-After: 30` whatever the provider asked. The only node
+  that just answered 429 is no longer asked again at once, and the provider's `retry-after-ms` or `Retry-After`
+  header, or the wait its message names, rounded up to whole seconds, is the caller's `Retry-After` and is named
+  in the sentence ("Please wait 20 seconds before retrying."), which a stream's error frame also carries; with
+  none named it stays 30. Another connection is still tried when there is one.
+- **A group's default model may be one only an Anthropic-API connection serves.** Saving it was refused with
+  a 409, since the check asked only which models `/v1/chat/completions` serves; igni in a VM reaches such a
+  model on `/v1/messages` by name. The check now asks every wire, as an agent's model already did, and a model
+  nothing serves is still a 409. The portal offers every served model for the default, and a model-less chat
+  completion from the group still falls back to the deployment default.
+- **A command's state follows it on the Commands page.** The history was read once, so a command showed queued
+  until the page was opened again. It is asked again every 3 seconds while a command is queued, handed out or
+  running, and the batch jobs every 10 while one has workspaces still to answer. A job's row now opens to what
+  it did in each workspace it reached: who, how it ended, any error and the output.
+- **Menus and selects are drawn on the page's top layer**, never clipped by the section holding them; a select's
+  list opens under its trigger, and Escape with a picker open closes the picker and keeps the page.
 
 ## [0.12.3] - 2026-12-03
 
