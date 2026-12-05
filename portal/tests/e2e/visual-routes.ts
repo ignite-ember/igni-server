@@ -27,4 +27,13 @@ export const VISUAL_ROUTES: readonly VisualRoute[] = [
   { path: '/compliance', name: '13-compliance', signedIn: true },
   { path: '/settings', name: '14-settings', signedIn: true },
   { path: '/welcome', name: '15-welcome', signedIn: true },
+  // The pages that replaced dialogs, those with no id in their address
+  // (2026-12-05). Their fixtures are put together from recorded responses.
+  { path: '/team/add', name: '17-team-add', signedIn: true },
+  { path: '/apps/new', name: '18-app-register', signedIn: true },
+  { path: '/settings/keys/new', name: '19-key-new', signedIn: true },
+  { path: '/compliance/requests/new', name: '20-data-request-new', signedIn: true },
+  { path: '/organisations/new', name: '21-organisation-new', signedIn: true },
+  { path: '/super-admins/add', name: '22-super-admin-add', signedIn: true },
+  { path: '/settings/secrets/new', name: '23-secret-new', signedIn: true },
 ]
