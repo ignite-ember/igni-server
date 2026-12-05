@@ -10739,6 +10739,22 @@
             "description": "Vertex AI: the Google Cloud project",
             "title": "Project"
           },
+          "prompt_cache_ttl": {
+            "anyOf": [
+              {
+                "enum": [
+                  "5m",
+                  "1h"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long Claude keeps a prompt cache for this connection's models: 1h costs twice as much to write and pays when replies come more than five minutes apart; a model's own setting wins. A Claude connection only. Null: five minutes",
+            "title": "Prompt Cache Ttl"
+          },
           "region": {
             "anyOf": [
               {
@@ -10935,6 +10951,21 @@
             ],
             "title": "Project"
           },
+          "prompt_cache_ttl": {
+            "anyOf": [
+              {
+                "enum": [
+                  "5m",
+                  "1h"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Cache Ttl"
+          },
           "region": {
             "anyOf": [
               {
@@ -11065,6 +11096,21 @@
               }
             ],
             "title": "Project"
+          },
+          "prompt_cache_ttl": {
+            "anyOf": [
+              {
+                "enum": [
+                  "5m",
+                  "1h"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Cache Ttl"
           },
           "region": {
             "anyOf": [

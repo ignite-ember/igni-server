@@ -115,6 +115,9 @@ class InferenceBackend(BaseModel):
     #: The longest reply a request may ask of it, in tokens; None leaves each model to what its server reported.
     max_output_tokens: int | None = Field(default=None, gt=0)
 
+    #: How long Claude keeps a prompt cache for its models: a Claude connection only; None is five minutes.
+    prompt_cache_ttl: Literal['5m', '1h'] | None = None
+
     #: A served model's own settings, each winning over the connection's for that model; one entry per model.
     model_settings: list[ModelSettings] = Field(default_factory=list)
 
@@ -183,8 +186,8 @@ class InferenceBackend(BaseModel):
         return own if own is not None else self.multimodal
 
     def prompt_cache_ttl_for(self, model: str) -> Literal['5m', '1h']:
-        """How long Claude keeps *model*'s prompt cache here: its own setting, else five minutes."""
-        return self.settings_for(model).prompt_cache_ttl or '5m'
+        """How long Claude keeps *model*'s prompt cache here: its own setting, else the connection's, else 5m."""
+        return self.settings_for(model).prompt_cache_ttl or self.prompt_cache_ttl or '5m'
 
     def model_concurrency_limit(self, model: str) -> int | None:
         """*model*'s own requests at a time here; None when only the connection's limit holds it."""
@@ -328,6 +331,8 @@ class InferenceBackend(BaseModel):
                 f'{", ".join(over)}'
             )
         cached = [setting.model for setting in self.model_settings if setting.prompt_cache_ttl is not None]
+        if self.prompt_cache_ttl is not None and self.wire is not Wire.ANTHROPIC:
+            raise ValueError(f"{where}: a prompt cache's lifetime is for a Claude connection only")
         if cached and self.wire is not Wire.ANTHROPIC:
             raise ValueError(f"{where}: a prompt cache's lifetime is for a Claude connection only: {', '.join(cached)}")
         self.model_settings = [setting for setting in self.model_settings if setting.sets_anything]

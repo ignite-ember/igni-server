@@ -72,6 +72,7 @@ class InferenceNodeDB(TenantData):
                 max_concurrent=backend.max_concurrent,
                 multimodal=backend.multimodal,
                 max_output_tokens=backend.max_output_tokens,
+                prompt_cache_ttl=backend.prompt_cache_ttl,
                 model_settings=[setting.model_dump() for setting in backend.model_settings],
                 discovered_models=discovered_models,
                 detected_limits=[found.model_dump() for found in detected_limits or []],
@@ -137,6 +138,8 @@ class InferenceNodeDB(TenantData):
                 node.multimodal = changes.multimodal
             if changes.sets_max_output_tokens():
                 node.max_output_tokens = changes.max_output_tokens
+            if changes.sets_prompt_cache_ttl():
+                node.prompt_cache_ttl = changes.prompt_cache_ttl
             if changes.model_settings is not None:
                 node.model_settings = [setting.model_dump() for setting in changes.model_settings]
             if changes.enabled is not None:
@@ -236,6 +239,7 @@ class InferenceNodeDB(TenantData):
             max_concurrent=int(node.max_concurrent),
             multimodal=bool(node.multimodal),
             max_output_tokens=node.max_output_tokens,
+            prompt_cache_ttl=node.prompt_cache_ttl,  # type: ignore[arg-type]
             model_settings=[ModelSettings.model_validate(setting) for setting in node.model_settings],
             detected_limits=[DetectedLimits.model_validate(found) for found in node.detected_limits],
             kind=BackendKind(node.kind),

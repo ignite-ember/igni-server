@@ -164,6 +164,11 @@ function cacheUseWords(data: Optional<ModelUsageResponse> | undefined, failed: b
   return modelCacheLine(data.models[0])
 }
 
+/** "an hour" or "five minutes". */
+function ttlWords(ttl: '5m' | '1h'): string {
+  return ttl === '1h' ? 'an hour' : 'five minutes'
+}
+
 function BackLink({ to, label }: { to: string; label: string }) {
   return (
     <Link className="text-link" to={to}>
@@ -263,6 +268,9 @@ function ModelForm({ node, model, canEdit, cacheLine }: { node: PinnedNode; mode
     )
 
   const images = acceptsImages(node, own)
+  const connectionTtl = node.prompt_cache_ttl ?? '5m'
+  const cacheTtl = own.promptCacheTtl ?? connectionTtl
+  const resetTtl = resetButton('promptCacheTtl', 'Keep the prompt cache for an hour', own.promptCacheTtl !== null)
   const defaultImages = node.multimodal ? 'Yes' : 'No'
   const maxOutput = maxOutputOf(node, own, model)
   const context = contextLengthWords(node, model)
@@ -366,23 +374,25 @@ function ModelForm({ node, model, canEdit, cacheLine }: { node: PinnedNode; mode
           error={rowError('promptCacheTtl')}
           hint={
             <>
-              {own.promptCacheTtl === '1h'
-                ? 'An hour. Writing to the cache costs twice as much as for five minutes, so it pays only when replies come more than five minutes apart.'
-                : "Five minutes, Claude's own. An hour costs twice as much to write, and pays when replies come more than five minutes apart."}{' '}
+              {own.promptCacheTtl === null
+                ? `Uses the connection's: ${ttlWords(connectionTtl)}.`
+                : `Set for this model; the connection's is ${ttlWords(connectionTtl)}.`}{' '}
+              An hour costs twice as much to write as five minutes, and pays when replies come more than five minutes apart;
               igni asks for an hour only when every connection serving this model keeps it for an hour.
               {cacheLine && <span style={{ display: 'block', marginTop: 'var(--space-2)' }}>{cacheLine}</span>}
+              {resetTtl && <span style={{ display: 'block', marginTop: 'var(--space-2)' }}>{resetTtl}</span>}
             </>
           }
           control={
             canEdit ? (
               <Switch
                 label="Keep the prompt cache for an hour"
-                checked={own.promptCacheTtl === '1h'}
+                checked={cacheTtl === '1h'}
                 disabled={save.isPending}
-                onChange={(next) => change('promptCacheTtl', { promptCacheTtl: next ? '1h' : null })}
+                onChange={(next) => change('promptCacheTtl', { promptCacheTtl: next ? '1h' : '5m' })}
               />
             ) : (
-              <span className="small muted">{own.promptCacheTtl === '1h' ? 'An hour' : 'Five minutes'}</span>
+              <span className="small muted">{cacheTtl === '1h' ? 'An hour' : 'Five minutes'}</span>
             )
           }
         />

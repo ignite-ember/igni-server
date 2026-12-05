@@ -157,13 +157,13 @@ describe('the edit request', () => {
     ])
   })
 
-  test('a stored hour reads back as an hour; five minutes or none as Claude\'s own', () => {
+  test("a stored hour or five minutes reads back as set; none takes the connection's", () => {
     const stored = modelSettingsDraftOf([
       { model: 'a', enabled: null, multimodal: null, max_output_tokens: null, max_concurrent: null, prompt_cache_ttl: '1h' },
       { model: 'b', enabled: false, multimodal: null, max_output_tokens: null, max_concurrent: null, prompt_cache_ttl: '5m' },
       { model: 'c', enabled: false, multimodal: null, max_output_tokens: null, max_concurrent: null },
     ])
-    expect([stored.a.promptCacheTtl, stored.b.promptCacheTtl, stored.c.promptCacheTtl]).toEqual(['1h', null, null])
+    expect([stored.a.promptCacheTtl, stored.b.promptCacheTtl, stored.c.promptCacheTtl]).toEqual(['1h', '5m', null])
   })
 
   test('the add form refuses a maximum output that is not a whole number of at least 1', () => {

@@ -182,6 +182,8 @@ export interface PinnedNode {
   multimodal: boolean
   /** The longest reply a request may ask of it; null (or absent) leaves each model to what its server reported. */
   max_output_tokens?: number | null
+  /** How long Claude keeps a prompt cache for its models; null (or absent) is five minutes. Claude only. */
+  prompt_cache_ttl?: '5m' | '1h' | null
   /** Each served model's own settings; a model left out has none. */
   model_settings?: ModelSettings[]
   enabled: boolean
@@ -210,6 +212,8 @@ export interface PinnedNodeUpdate {
   multimodal?: boolean
   /** Null leaves each model to what its server reported. */
   max_output_tokens?: number | null
+  /** Null goes back to five minutes. */
+  prompt_cache_ttl?: '5m' | '1h' | null
   /** Replaces every model's own settings; an empty list clears them. */
   model_settings?: ModelSettings[]
   enabled?: boolean

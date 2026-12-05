@@ -10,6 +10,8 @@ own words (``InferenceBackend.validated``).
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.db.sql.models.inference_node import InferenceNode
@@ -68,6 +70,14 @@ class PinnedNodeCreate(BaseModel):
         description=(
             'The longest reply a request may ask of it, in tokens; a request asking for more is held to it. '
             "Null leaves each model to what its server's model listing reported, else the provider's own maximum"
+        ),
+    )
+    prompt_cache_ttl: Literal['5m', '1h'] | None = Field(
+        default=None,
+        description=(
+            "How long Claude keeps a prompt cache for this connection's models: 1h costs twice as much to write and "
+            "pays when replies come more than five minutes apart; a model's own setting wins. A Claude connection "
+            'only. Null: five minutes'
         ),
     )
     model_settings: list[ModelSettings] = Field(
@@ -140,6 +150,7 @@ class PinnedNodeCreate(BaseModel):
             max_concurrent=self.max_concurrent,
             multimodal=self.multimodal,
             max_output_tokens=self.max_output_tokens,
+            prompt_cache_ttl=self.prompt_cache_ttl,
             model_settings=self.model_settings,
             region=self.region,
             project=self.project,
@@ -168,6 +179,8 @@ class PinnedNodeUpdate(BaseModel):
     multimodal: bool | None = None
     #: A number, or null to leave each model to what its server reported; absent leaves it unchanged.
     max_output_tokens: int | None = Field(default=None, gt=0)
+    #: `5m` or `1h` for a Claude connection's models, or null for five minutes; absent leaves it unchanged.
+    prompt_cache_ttl: Literal['5m', '1h'] | None = None
     #: Every served model's own settings, replacing those set before; `[]` clears them, absent leaves them.
     model_settings: list[ModelSettings] | None = None
     model_max_output_tokens: list[ModelOutputLimit] | None = Field(
@@ -228,6 +241,8 @@ class PinnedNodeView(BaseModel):
     multimodal: bool
     #: The longest reply a request may ask of it; null leaves each model to what its server reported.
     max_output_tokens: int | None = None
+    #: How long Claude keeps a prompt cache for its models; null is five minutes. A model's own setting wins.
+    prompt_cache_ttl: Literal['5m', '1h'] | None = None
     #: Each served model's own settings, winning over the connection's for that model; a model left out has none.
     model_settings: list[ModelSettings] = Field(default_factory=list)
     #: What an own server listed when last asked, served or not; null when never asked (always, for a cloud).
@@ -260,6 +275,7 @@ class PinnedNodeView(BaseModel):
             max_concurrent=int(node.max_concurrent),
             multimodal=bool(node.multimodal),
             max_output_tokens=node.max_output_tokens,
+            prompt_cache_ttl=node.prompt_cache_ttl,  # type: ignore[arg-type]
             model_settings=[ModelSettings.model_validate(setting) for setting in node.model_settings],
             discovered_models=None if node.discovered_models is None else [str(m) for m in node.discovered_models],
             detected_limits=[DetectedLimits.model_validate(found) for found in node.detected_limits],

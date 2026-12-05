@@ -511,25 +511,44 @@ describe("A Claude model's prompt cache", () => {
 
     const hour = await screen.findByRole('switch', { name: ROW })
     expect(hour).not.toBeChecked()
-    expect(screen.getByText(/^Five minutes, Claude's own\./)).toBeInTheDocument()
+    expect(screen.getByText(/^Uses the connection's: five minutes\./)).toBeInTheDocument()
     await user.click(hour)
 
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0].model_settings).toEqual([{ ...NULLS, model: 'claude-opus-5-5', prompt_cache_ttl: '1h' }])
-    expect(await screen.findByText(/^An hour\. Writing to the cache costs twice as much/)).toBeInTheDocument()
+    expect(await screen.findByText(/^Set for this model; the connection's is five minutes\./)).toBeInTheDocument()
   })
 
-  test('switched back, the model follows Claude\'s five minutes and its entry goes', async () => {
+  test("switched off, the model keeps five minutes of its own; the reset goes back to the connection's", async () => {
     serveStored({ ...CLAUDE, model_settings: [{ ...NULLS, model: 'claude-opus-5-5', prompt_cache_ttl: '1h' }] })
     serveUse([])
-    const sent = capturePatch()
+    const sent: PinnedNodeUpdate[] = []
+    server.use(
+      http.patch('/v1/portal/inference/nodes/gpu-01', async ({ request }) => {
+        const body = (await request.json()) as PinnedNodeUpdate
+        sent.push(body)
+        return HttpResponse.json({ ...STORED, ...CLAUDE, ...body })
+      }),
+    )
     renderPage('claude-opus-5-5')
     const user = userEvent.setup()
 
     await user.click(await screen.findByRole('switch', { name: ROW }))
-
     await waitFor(() => expect(sent).toHaveLength(1))
-    expect(sent[0].model_settings).toEqual([])
+    expect(sent[0].model_settings).toEqual([{ ...NULLS, model: 'claude-opus-5-5', prompt_cache_ttl: '5m' }])
+
+    await user.click(await screen.findByRole('button', { name: "Use the connection's value for Keep the prompt cache for an hour" }))
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[1].model_settings).toEqual([])
+  })
+
+  test("a model that sets nothing takes the connection's hour", async () => {
+    serveStored({ ...CLAUDE, prompt_cache_ttl: '1h' })
+    serveUse([])
+    renderPage('claude-opus-5-5')
+
+    expect(await screen.findByRole('switch', { name: ROW })).toBeChecked()
+    expect(screen.getByText(/^Uses the connection's: an hour\./)).toBeInTheDocument()
   })
 
   test("an org admin is told how much of the organisation's input the cache served", async () => {

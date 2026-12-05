@@ -381,6 +381,38 @@ describe('Defaults for its models, on the Connection tab', () => {
     await waitFor(() => expect(sent[2]).toEqual({ multimodal: false }))
   })
 
+  test("a Claude connection's prompt cache can be kept for an hour, and back to five minutes", async () => {
+    const claude = { kind: 'anthropic' as const, base_url: 'https://api.anthropic.com' }
+    serveStored(claude)
+    const sent: PinnedNodeUpdate[] = []
+    server.use(
+      http.patch('/v1/portal/inference/nodes/gpu-01', async ({ request }) => {
+        const body = (await request.json()) as PinnedNodeUpdate
+        sent.push(body)
+        return HttpResponse.json({ ...STORED, ...claude, ...body })
+      }),
+    )
+    renderPage('?tab=connection')
+    const user = userEvent.setup()
+
+    const section = await screen.findByRole('region', { name: 'Defaults for its models' })
+    const hour = within(section).getByRole('switch', { name: 'Keep the prompt cache for an hour' })
+    expect(hour).not.toBeChecked()
+    await user.click(hour)
+    await waitFor(() => expect(sent).toEqual([{ prompt_cache_ttl: '1h' }]))
+    await waitFor(() => expect(within(section).getByRole('switch', { name: 'Keep the prompt cache for an hour' })).toBeChecked())
+    await user.click(within(section).getByRole('switch', { name: 'Keep the prompt cache for an hour' }))
+    await waitFor(() => expect(sent[1]).toEqual({ prompt_cache_ttl: null }))
+  })
+
+  test('a connection that is not Claude has no prompt cache switch', async () => {
+    serveStored()
+    renderPage('?tab=connection')
+
+    const section = await screen.findByRole('region', { name: 'Defaults for its models' })
+    expect(within(section).queryByRole('switch', { name: 'Keep the prompt cache for an hour' })).not.toBeInTheDocument()
+  })
+
   test("requests at a time below a model's own is refused, naming it, and not sent", async () => {
     serveStored()
     const sent = capturePatch()

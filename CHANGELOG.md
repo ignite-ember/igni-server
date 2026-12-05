@@ -34,9 +34,12 @@ time (`PATCH`, not `PUT`). Upgrade Fleet to 0.1.13 first, node agents before the
 - **A Claude model's prompt cache can be kept for an hour.** A model's own settings on a Claude connection
   (Anthropic, Foundry, Vertex AI, Bedrock) take `prompt_cache_ttl` (`5m` or `1h`; refused on any other
   connection), and `GET /v1/chat/models` lists each model's `prompt_cache_ttl`: `1h` only when every connection
-  serving it to the organisation says so. igni-core 1.0.19 sends it as `cache_control`'s `ttl`. An hour costs
-  twice as much to write and pays when replies come more than five minutes apart; the model page's **Keep the
-  prompt cache for an hour** switch says so. No migration: model settings are stored as JSON.
+  serving it to the organisation says so. igni-core 1.0.19 sends it as `cache_control`'s `ttl`. A Claude
+  connection also takes a connection-wide `prompt_cache_ttl` (tenant migration
+  `t0046_prompt_cache_ttl`), set by the **Keep the prompt cache for an hour** switch under the Connection tab's
+  defaults; a model's own setting wins over it, and with neither it is five minutes. An hour costs twice as much
+  to write and pays when replies come more than five minutes apart; the model page's switch of the same name says
+  which value it takes and offers the connection's back.
 
 - **A connection keeps the limits its own server reported.** Adding an own server, and **Refresh models**
   (`POST /v1/portal/inference/nodes/{node_id}/discover`), keep what its `/models` listing says of each model as

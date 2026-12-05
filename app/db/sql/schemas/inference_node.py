@@ -13,6 +13,8 @@ rather than accepting a mapping.
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel
 
 from app.services.ai.model_settings import ModelSettings
@@ -56,6 +58,8 @@ class NodeChanges(BaseModel):
     multimodal: bool | None = None
     #: Set to a number, or to None to leave each model to what its server reported; absent leaves it.
     max_output_tokens: int | None = None
+    #: `5m` or `1h`, or None to go back to five minutes; absent leaves it.
+    prompt_cache_ttl: Literal['5m', '1h'] | None = None
     #: Every served model's own settings, replacing those stored; absent leaves them.
     model_settings: list[ModelSettings] | None = None
     enabled: bool | None = None
@@ -76,3 +80,7 @@ class NodeChanges(BaseModel):
     def sets_max_output_tokens(self) -> bool:
         """Whether the edit names the maximum output at all: None then clears it."""
         return 'max_output_tokens' in self.model_fields_set
+
+    def sets_prompt_cache_ttl(self) -> bool:
+        """Whether the edit names the prompt cache's lifetime at all: None then clears it."""
+        return 'prompt_cache_ttl' in self.model_fields_set

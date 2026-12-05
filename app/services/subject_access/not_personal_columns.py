@@ -114,6 +114,7 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'inference_nodes.max_concurrent',
         'inference_nodes.multimodal',
         'inference_nodes.max_output_tokens',
+        'inference_nodes.prompt_cache_ttl',
         'inference_nodes.model_settings',
         'inference_nodes.enabled',
         'inference_nodes.updated_at',

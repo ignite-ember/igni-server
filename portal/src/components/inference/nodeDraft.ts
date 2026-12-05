@@ -134,8 +134,8 @@ export interface ModelSettingsDraft {
   multimodal: boolean | null
   maxOutputTokens: string
   maxConcurrent: string
-  /** An hour, or null for Claude's five minutes. */
-  promptCacheTtl: '1h' | null
+  /** Its own prompt cache lifetime; null takes the connection's. */
+  promptCacheTtl: '5m' | '1h' | null
 }
 
 /** A model that sets nothing: every value the connection's default. */
@@ -151,7 +151,7 @@ export function modelSettingsDraftOf(settings: ModelSettings[]): Record<string, 
         multimodal: s.multimodal,
         maxOutputTokens: s.max_output_tokens == null ? '' : String(s.max_output_tokens),
         maxConcurrent: s.max_concurrent == null ? '' : String(s.max_concurrent),
-        promptCacheTtl: s.prompt_cache_ttl === '1h' ? '1h' : null,
+        promptCacheTtl: s.prompt_cache_ttl ?? null,
       },
     ]),
   )
