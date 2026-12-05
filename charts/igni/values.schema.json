@@ -212,6 +212,16 @@
         "apiPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
         "portalPort": { "type": "integer", "minimum": 1, "maximum": 65535 }
       }
+    },
+    "grafanaDashboards": {
+      "type": "object",
+      "description": "The OpenTelemetry Grafana dashboards, as ConfigMaps for a Grafana sidecar.",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "labels": { "type": "object", "additionalProperties": { "type": "string" } },
+        "annotations": { "type": "object", "additionalProperties": { "type": "string" } },
+        "namespace": { "type": "string" }
+      }
     }
   }
 }

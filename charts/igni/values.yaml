@@ -581,6 +581,31 @@ monitoring:
     enabled: false
     labels:
       grafana_dashboard: "1"
+  # Alert rules on the OpenTelemetry metrics (the `otel` block), as a
+  # PrometheusRule: render this or `prometheusRule` above, by how igni
+  # server's numbers reach your Prometheus. Needs the Prometheus Operator's
+  # CRDs, which is why it is off.
+  otelRule:
+    enabled: false
+    labels: {}
+
+# The Grafana dashboards for the OpenTelemetry the components send to your
+# collector (docs/observability.md, "Grafana"): Overview, Models & cost,
+# Agents & tools, Cloud workspaces & Fleet, Extensions, App sessions and a
+# Trace explorer, one ConfigMap each for the Grafana sidecar to import. They
+# pick their Prometheus, Tempo and Loki datasources from variables. The
+# overview above (`monitoring.dashboard`) reads /metrics instead and stays as
+# it was.
+grafanaDashboards:
+  enabled: false
+  # The label your Grafana's sidecar selects on.
+  labels:
+    grafana_dashboard: "1"
+  # e.g. `grafana_folder: igni` for a sidecar that files dashboards by
+  # annotation (kube-prometheus-stack's `folderAnnotation`).
+  annotations: {}
+  # Where your Grafana's sidecar looks; the release's namespace when empty.
+  namespace: ""
 
 # Nightly pg_dump into a PersistentVolumeClaim you supply, verified
 # before it counts and pruned only after a success. The same script the

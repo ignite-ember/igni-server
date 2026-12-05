@@ -1,0 +1,1773 @@
+{
+  "uid": "igni-otel-models",
+  "title": "igni · Models & cost",
+  "description": "Model traffic through igni server: requests, tokens, the prompt cache, estimated spend, latency, connection errors and 429s, and usage budgets, by organisation, model and connection.",
+  "tags": [
+    "igni-otel",
+    "igni"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "1m",
+  "schemaVersion": 42,
+  "version": 1,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "fiscalYearStartMonth": 0,
+  "liveNow": false,
+  "weekStart": "",
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "igni-otel"
+      ],
+      "asDropdown": false,
+      "includeVars": true,
+      "keepTime": true,
+      "title": "igni",
+      "icon": "external link",
+      "targetBlank": false,
+      "tooltip": "",
+      "url": ""
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "datasource",
+        "name": "datasource",
+        "label": "Metrics",
+        "query": "prometheus",
+        "current": {},
+        "hide": 0,
+        "refresh": 1,
+        "regex": "",
+        "includeAll": false,
+        "multi": false,
+        "options": []
+      },
+      {
+        "type": "query",
+        "name": "env",
+        "label": "Environment",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "definition": "label_values(target_info, deployment_environment_name)",
+        "query": {
+          "query": "label_values(target_info, deployment_environment_name)",
+          "refId": "PrometheusVariableQueryEditor-env",
+          "qryType": 1
+        },
+        "refresh": 2,
+        "regex": "",
+        "sort": 1,
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 0,
+        "options": []
+      },
+      {
+        "type": "query",
+        "name": "org",
+        "label": "Organisation",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "definition": "label_values(igni_model_requests_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}, igni_org_id)",
+        "query": {
+          "query": "label_values(igni_model_requests_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}, igni_org_id)",
+          "refId": "PrometheusVariableQueryEditor-org",
+          "qryType": 1
+        },
+        "refresh": 2,
+        "regex": "",
+        "sort": 1,
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 0,
+        "options": []
+      },
+      {
+        "type": "query",
+        "name": "model",
+        "label": "Model",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "definition": "label_values(igni_model_requests_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"}, gen_ai_request_model)",
+        "query": {
+          "query": "label_values(igni_model_requests_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"}, gen_ai_request_model)",
+          "refId": "PrometheusVariableQueryEditor-model",
+          "qryType": 1
+        },
+        "refresh": 2,
+        "regex": "",
+        "sort": 1,
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 0,
+        "options": []
+      },
+      {
+        "type": "query",
+        "name": "connection",
+        "label": "Connection",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "definition": "label_values(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}, igni_connection_id)",
+        "query": {
+          "query": "label_values(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}, igni_connection_id)",
+          "refId": "PrometheusVariableQueryEditor-connection",
+          "qryType": 1
+        },
+        "refresh": 2,
+        "regex": "",
+        "sort": 1,
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 0,
+        "options": []
+      },
+      {
+        "type": "query",
+        "name": "kind",
+        "label": "Asked by",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "definition": "label_values(igni_model_requests_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}, igni_producer_kind)",
+        "query": {
+          "query": "label_values(igni_model_requests_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}, igni_producer_kind)",
+          "refId": "PrometheusVariableQueryEditor-kind",
+          "qryType": 1
+        },
+        "refresh": 2,
+        "regex": "",
+        "sort": 1,
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 0,
+        "options": []
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "Volume",
+      "id": 1,
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Model requests by model",
+      "description": "Model requests that ended, per second, by the model asked for, as igni server billed them. Filtered by the organisation, model, connection and kind (person, app, space) above.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (gen_ai_request_model) (rate(igni_model_requests_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\"}[$__rate_interval]))",
+          "legendFormat": "{{gen_ai_request_model}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 2,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Tokens by type",
+      "description": "Tokens per second as the provider billed them: input (the prompt, including tokens read from the provider's cache) and output. Output tokens usually cost several times more.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (gen_ai_token_type) (rate(igni_model_tokens_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\"}[$__rate_interval]))",
+          "legendFormat": "{{gen_ai_token_type}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 3,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 1
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Tokens by organisation",
+      "description": "Tokens billed per organisation over the selected range, input and output together. The portal's usage view has the same numbers per person; metrics carry no person.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "topk(15, sum by (igni_org_id) (increase(igni_model_tokens_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\"}[$__range])))",
+          "legendFormat": "{{igni_org_id}}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "continuous-BlPu"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "minVizHeight": 16,
+        "maxVizHeight": 24
+      },
+      "id": 4,
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 9
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Tokens by connection",
+      "description": "Tokens billed per model connection over the selected range: the provider accounts, cloud endpoints and inference nodes the traffic went through. `organization` scope connections are an organisation's own; `shared` ones are the operator's.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "topk(15, sum by (igni_connection_id, igni_connection_kind) (increase(igni_model_tokens_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\"}[$__range])))",
+          "legendFormat": "{{igni_connection_id}} ({{igni_connection_kind}})",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "continuous-BlPu"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "minVizHeight": 16,
+        "maxVizHeight": 24
+      },
+      "id": 5,
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 9
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Requests by who asked",
+      "description": "Model requests over the selected range by the kind of producer: a person in igni, an app, or a space. A person is a kind here, never an id.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (igni_producer_kind) (increase(igni_model_requests_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\"}[$__range]))",
+          "legendFormat": "{{igni_producer_kind}}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "continuous-BlPu"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "minVizHeight": 16,
+        "maxVizHeight": 24
+      },
+      "id": 6,
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 9
+      }
+    },
+    {
+      "type": "row",
+      "title": "Prompt cache and estimated spend",
+      "id": 7,
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 17
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Prompt tokens served from cache",
+      "description": "The share of input tokens the provider read from its prompt cache over the selected range. Cache reads are billed at a fraction of the input price, so a falling share is a rising bill for the same work.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "((sum(increase(igni_model_cache_tokens_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\", igni_cache_operation=\"read\"}[$__range])) or vector(0)) or (0 * (sum(increase(igni_model_tokens_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\", gen_ai_token_type=\"input\"}[$__range]))))) / (sum(increase(igni_model_tokens_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\", gen_ai_token_type=\"input\"}[$__range])))",
+          "legendFormat": "cache read share",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "textMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 8,
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 0,
+        "y": 18
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Cache read share by model",
+      "description": "The share of each model's input tokens read from the provider's prompt cache. Models or connections that do not cache show as zero; a drop on one model after a release is worth a look at what changed in the prompt.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "((sum by (gen_ai_request_model) (rate(igni_model_cache_tokens_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\", igni_cache_operation=\"read\"}[$__rate_interval]))) or (0 * (sum by (gen_ai_request_model) (rate(igni_model_tokens_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\", gen_ai_token_type=\"input\"}[$__rate_interval]))))) / (sum by (gen_ai_request_model) (rate(igni_model_tokens_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\", gen_ai_token_type=\"input\"}[$__rate_interval])))",
+          "legendFormat": "{{gen_ai_request_model}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 9,
+      "gridPos": {
+        "h": 8,
+        "w": 9,
+        "x": 6,
+        "y": 18
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Estimated spend by model",
+      "description": "Tokens over the selected range times your prices, per model. igni does not know your prices: define them as `igni_model_price_per_million_tokens` recording rules (observability/prometheus/model-prices.example.yaml). Input tokens are priced at the input price, cache reads included, so this is an upper bound where the provider discounts them.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (gen_ai_request_model) (sum by (gen_ai_request_model, gen_ai_token_type) (increase(igni_model_tokens_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\"}[$__range])) * on (gen_ai_request_model, gen_ai_token_type) group_left (currency) max by (gen_ai_request_model, gen_ai_token_type, currency) (igni_model_price_per_million_tokens)) / 1e6",
+          "legendFormat": "{{gen_ai_request_model}}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "color": {
+            "mode": "continuous-BlPu"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "minVizHeight": 16,
+        "maxVizHeight": 24
+      },
+      "id": 10,
+      "gridPos": {
+        "h": 8,
+        "w": 9,
+        "x": 15,
+        "y": 18
+      }
+    },
+    {
+      "type": "row",
+      "title": "Latency",
+      "id": 11,
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 26
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Time to last token by model (p50, p95)",
+      "description": "From the request reaching igni server to its last token: what a person waits for a whole answer, queueing included. Long answers are long, so compare a model with itself over time rather than models with each other.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le, gen_ai_request_model) (rate(igni_model_request_duration_seconds_bucket{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{gen_ai_request_model}}",
+          "range": true,
+          "instant": false,
+          "exemplar": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, gen_ai_request_model) (rate(igni_model_request_duration_seconds_bucket{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", igni_producer_kind=~\"$kind\"}[$__rate_interval])))",
+          "legendFormat": "p95 {{gen_ai_request_model}}",
+          "range": true,
+          "instant": false,
+          "exemplar": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 12,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 27
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Connection answer time by connection (p95)",
+      "description": "Time until a model connection answered with a status (the first byte of a stream), or failed. This is the provider's or node's own latency, without igni server's queue; rising here and not in the queue says the provider is slow.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, igni_connection_id) (rate(igni_upstream_request_duration_seconds_bucket{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__rate_interval])))",
+          "legendFormat": "{{igni_connection_id}}",
+          "range": true,
+          "instant": false,
+          "exemplar": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 13,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 27
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Waiting for a slot (p95) and queue depth",
+      "description": "How long model requests waited for a free slot on a connection, by organisation, and how many are waiting now. Waiting with idle connections means `max_concurrent` is too low; waiting with busy ones means more capacity is needed.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, igni_org_id) (rate(igni_chat_queue_wait_seconds_bucket{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"}[$__rate_interval])))",
+          "legendFormat": "wait p95 {{igni_org_id}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_org_id) (igni_chat_queue_depth{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"})",
+          "legendFormat": "waiting {{igni_org_id}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "bars"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 14,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 35
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Slots given, by connection scope",
+      "description": "Model requests given a slot per second, by the serving connection's scope. An organisation's own capacity (`organization`) running dry shows as its traffic moving to the operator's `shared` backends.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (igni_connection_scope) (rate(igni_chat_leases_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}[$__rate_interval]))",
+          "legendFormat": "{{igni_connection_scope}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 15,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 35
+      }
+    },
+    {
+      "type": "row",
+      "title": "Connection errors and rate limits",
+      "id": 16,
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 43
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "429s per minute by connection",
+      "description": "Rate-limit answers from each model connection. A provider that answers 429 is refusing traffic: requests fail or move to another connection. Sustained 429s mean the account's quota is too small for the traffic, or one organisation is using all of it.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (igni_connection_id) (rate(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", http_response_status_code=\"429\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{igni_connection_id}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 17,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 44
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Other errors per minute by connection and status",
+      "description": "Error answers other than 429 (4xx: a request the provider refused; 5xx: the provider failing), and calls that got no status at all (`error.type` is the failure's class: a timeout, a refused connection). The trace of each is in the Trace explorer.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (igni_connection_id, http_response_status_code) (rate(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", http_response_status_code=~\"[45]..\", http_response_status_code!=\"429\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{igni_connection_id}} {{http_response_status_code}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (igni_connection_id, error_type) (rate(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", http_response_status_code=\"\", error_type!=\"\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{igni_connection_id}} {{error_type}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 18,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 44
+      }
+    },
+    {
+      "type": "table",
+      "title": "Connections over the selected range",
+      "description": "Every model connection that answered in the selected range: calls, the share that were 429s and other errors, and its p95 answer time. Sort by a column to find the connection to look at.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range]))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "((sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", http_response_status_code=\"429\"}[$__range]))) or (0 * (sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range]))))) / (sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range])))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "((sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\", http_response_status_code!~\"2..|429\"}[$__range]))) or (0 * (sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range]))))) / (sum by (igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_count{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range])))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, igni_connection_id, igni_connection_kind, igni_connection_scope) (increase(igni_upstream_request_duration_seconds_bucket{job=~\".*igni-server\", deployment_environment_name=~\"$env\", gen_ai_request_model=~\"$model\", igni_connection_id=~\"$connection\"}[$__range])))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "includeByName": {
+              "igni_connection_id": true,
+              "igni_connection_kind": true,
+              "igni_connection_scope": true,
+              "Value #A": true,
+              "Value #B": true,
+              "Value #C": true,
+              "Value #D": true
+            },
+            "indexByName": {
+              "igni_connection_id": 0,
+              "igni_connection_kind": 1,
+              "igni_connection_scope": 2,
+              "Value #A": 3,
+              "Value #B": 4,
+              "Value #C": 5,
+              "Value #D": 6
+            },
+            "renameByName": {
+              "igni_connection_id": "Connection",
+              "igni_connection_kind": "Kind",
+              "igni_connection_scope": "Scope",
+              "Value #A": "Calls",
+              "Value #B": "429 share",
+              "Value #C": "Other errors",
+              "Value #D": "p95 answer"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #A"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #B"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #C"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #D"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #B"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.01
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.05
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #C"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.01
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.05
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Calls",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        }
+      },
+      "id": 19,
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 52
+      }
+    },
+    {
+      "type": "row",
+      "title": "Budgets",
+      "id": 20,
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 60
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Budget use in the current window",
+      "description": "Each usage budget's use in its current day or month, as a share of its limit, as of the last request checked against it (1 is spent: requests are refused). Per organisation, model, period and limit kind (tokens or requests).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_org_id, gen_ai_request_model, igni_budget_period, igni_budget_limit) (igni_budget_utilization_ratio{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\"})",
+          "legendFormat": "{{igni_org_id}} {{gen_ai_request_model}} {{igni_budget_period}} {{igni_budget_limit}}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.8
+              },
+              {
+                "color": "red",
+                "value": 0.95
+              }
+            ]
+          },
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "minVizHeight": 16,
+        "maxVizHeight": 24
+      },
+      "id": 21,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 61
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Requests refused by a spent budget",
+      "description": "Requests per minute that igni server refused because a budget was spent, by organisation and model. Each is a person or app that got an error instead of an answer; raise the budget in the portal or wait for the window to roll over.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (igni_org_id, gen_ai_request_model) (rate(igni_budget_refusals_total{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", gen_ai_request_model=~\"$model\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{igni_org_id}} {{gen_ai_request_model}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 22,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 61
+      }
+    }
+  ]
+}

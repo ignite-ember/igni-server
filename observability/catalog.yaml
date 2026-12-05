@@ -1,0 +1,225 @@
+# Every metric an igni component sends over OTLP, as the component emits it:
+# the OpenTelemetry name, the instrument, the unit and the attribute keys.
+#
+# The dashboards and alert rules may query only what this file lists, in the
+# Prometheus name `tools/gen_observability.py` derives from it (the
+# collector's Prometheus translation, observability/README.md "Names in
+# Prometheus"). tests/test_the_grafana_dashboards_query_real_metrics.py holds
+# both to it: igni server's entries against the code that records them, and
+# the other components' against their own documentation when a sibling
+# checkout is there (`make observability-check-siblings`). A metric renamed
+# in a component fails that check, not a customer's dashboard.
+#
+# Types: counter (monotonic), updown (an up/down counter), gauge (observable
+# or synchronous), histogram. A unit in braces (`{token}`) adds no suffix.
+#
+# `from-traces` metrics are made by the collector's connectors from spans
+# (observability/collector/otel-collector.yaml), not by a component.
+
+components:
+  igni-server:
+    job: igni/igni-server
+    source: docs/observability.md §5 (this repository; app/observability/meters.py, bridged_metrics.py)
+    metrics:
+      - {name: http.server.request.duration, type: histogram, unit: s, attributes: [http.request.method, http.route, http.response.status_code]}
+      - {name: igni.chat.queue.wait, type: histogram, unit: s, attributes: [igni.org.id]}
+      - {name: igni.model.requests, type: counter, unit: '{request}', attributes: &model [igni.api, igni.producer.kind, gen_ai.request.model, igni.connection.id, igni.connection.kind, igni.connection.scope, igni.stream, igni.org.id, igni.app.id]}
+      - {name: igni.model.tokens, type: counter, unit: '{token}', attributes: [igni.api, igni.producer.kind, gen_ai.request.model, igni.connection.id, igni.connection.kind, igni.connection.scope, igni.stream, igni.org.id, igni.app.id, gen_ai.token.type]}
+      - {name: igni.model.cache.tokens, type: counter, unit: '{token}', attributes: [igni.api, igni.producer.kind, gen_ai.request.model, igni.connection.id, igni.connection.kind, igni.connection.scope, igni.stream, igni.org.id, igni.app.id, igni.cache.operation]}
+      - {name: igni.model.request.duration, type: histogram, unit: s, attributes: *model}
+      - {name: igni.upstream.request.duration, type: histogram, unit: s, attributes: [igni.api, igni.connection.id, igni.connection.kind, igni.connection.scope, gen_ai.request.model, http.response.status_code, error.type]}
+      - {name: igni.budget.refusals, type: counter, unit: '{request}', attributes: [igni.org.id, gen_ai.request.model]}
+      - {name: igni.decisions.relay.duration, type: histogram, unit: s, attributes: [igni.decisions.route, igni.producer.kind, http.response.status_code, igni.org.id]}
+      - {name: igni.budget.utilization, type: gauge, unit: '1', attributes: [igni.org.id, gen_ai.request.model, igni.budget.period, igni.budget.limit]}
+      - {name: igni.cloud.vms, type: gauge, unit: '{vm}', attributes: [igni.org.id, igni.producer.kind, igni.vm.state]}
+      - {name: igni.cloud.vm.memory.usage, type: gauge, unit: By, attributes: [igni.org.id, igni.producer.kind]}
+      - {name: igni.cloud.node.vms, type: gauge, unit: '{vm}', attributes: [igni.node.id]}
+      - {name: igni.cloud.node.memory.usage, type: gauge, unit: By, attributes: [igni.node.id]}
+      - {name: igni.cloud.node.memory.limit, type: gauge, unit: By, attributes: [igni.node.id]}
+      # The /metrics registry, bridged (app/observability/bridged_metrics.py).
+      - {name: igni.audit.write_failures, type: counter, unit: '{event}', attributes: []}
+      - {name: igni.audit.events_written, type: counter, unit: '{event}', attributes: []}
+      - {name: igni.retention.failures, type: counter, unit: '{round}', attributes: []}
+      - {name: igni.retention.last_success, type: gauge, unit: s, attributes: []}
+      - {name: igni.dependency.up, type: gauge, unit: '1', attributes: [igni.dependency.name]}
+      - {name: igni.clock.skew, type: gauge, unit: s, attributes: []}
+      - {name: db.client.connection.timeouts, type: counter, unit: '{timeout}', attributes: [db.client.connection.pool.name]}
+      - {name: db.client.connection.count, type: gauge, unit: '{connection}', attributes: [db.client.connection.pool.name, db.client.connection.state]}
+      - {name: db.client.connection.max, type: gauge, unit: '{connection}', attributes: [db.client.connection.pool.name]}
+      - {name: igni.http.server.errors, type: counter, unit: '{response}', attributes: [http.route]}
+      - {name: igni.email.codes_throttled, type: counter, unit: '{code}', attributes: [igni.email.purpose, igni.email.reason]}
+      - {name: igni.chat.queue.depth, type: gauge, unit: '{request}', attributes: [igni.org.id]}
+      - {name: igni.chat.leases, type: counter, unit: '{request}', attributes: [igni.connection.scope]}
+      - {name: igni.build.info, type: gauge, unit: '1', attributes: [service.version]}
+
+  igni-decisions:
+    job: igni/igni-decisions
+    source: igni-core docs/CONFIGURATION.md "OpenTelemetry", the decisions service (src/igni_core/decisions_server/decisions_meters.py)
+    metrics:
+      - {name: igni.decisions.duration, type: histogram, unit: s, attributes: &decisions [igni.decisions.route, igni.decisions.outcome, http.response.status_code, igni.decisions.checkpoint, igni.decisions.priority]}
+      - {name: igni.decisions.queue.duration, type: histogram, unit: s, attributes: *decisions}
+      - {name: igni.decisions.inference.duration, type: histogram, unit: s, attributes: *decisions}
+      - {name: igni.decisions.model.load.duration, type: histogram, unit: s, attributes: *decisions}
+      - {name: igni.decisions.questions, type: counter, unit: '{question}', attributes: *decisions}
+      - {name: igni.decisions.active, type: updown, unit: '{call}', attributes: [igni.decisions.route]}
+      - {name: igni.decisions.model.loaded, type: gauge, unit: '1', attributes: []}
+
+  igni:
+    job: igni/igni
+    source: igni-core docs/CONFIGURATION.md "OpenTelemetry" (src/igni_core/core/observability/run_spans.py)
+    metrics:
+      - {name: igni.agent.runs, type: counter, unit: '{run}', attributes: [agent.name, igni.outcome]}
+      - {name: igni.agent.run.duration, type: histogram, unit: s, attributes: [agent.name, igni.outcome]}
+      - {name: igni.llm.tokens, type: counter, unit: '{token}', attributes: [llm.model_name, igni.token.direction]}
+      - {name: igni.tool.calls, type: counter, unit: '{call}', attributes: [tool.name, igni.outcome, igni.permission.decision]}
+
+  extension:
+    # Each extension reports as its own id; igni.extension.id is promoted to
+    # a label by the collector's transform/promote processor.
+    job: <extension id>
+    source: igni-sdk igni-service and igni-extension guides, "OpenTelemetry" (telemetry.py)
+    metrics:
+      - {name: igni.extension.tool.duration, type: histogram, unit: s, attributes: [gen_ai.tool.name, error.type, igni.extension.id]}
+      - {name: igni.extension.host.duration, type: histogram, unit: s, attributes: [igni.host.op, igni.host.path, error.type, igni.extension.id]}
+      # FastAPI and httpx instrumentation, older HTTP conventions (the default).
+      - {name: http.server.duration, type: histogram, unit: ms, attributes: [http.method, http.status_code, http.scheme, http.flavor, igni.extension.id]}
+      - {name: http.client.duration, type: histogram, unit: ms, attributes: [http.method, http.status_code, igni.extension.id]}
+      # The same with OTEL_SEMCONV_STABILITY_OPT_IN=http (or http/dup): OpenTelemetry's
+      # own names, which the SDK's guides call "the newer names" (semconv: true).
+      - {name: http.server.request.duration, type: histogram, unit: s, semconv: true, attributes: [http.request.method, http.response.status_code, http.route, error.type, igni.extension.id]}
+      - {name: http.client.request.duration, type: histogram, unit: s, semconv: true, attributes: [http.request.method, http.response.status_code, server.address, error.type, igni.extension.id]}
+
+  from-traces:
+    job: <service namespace>/<service name> of the span
+    source: observability/collector/otel-collector.yaml (span_metrics, service_graph, signal_to_metrics)
+    metrics:
+      - {name: traces.span.metrics.calls, type: counter, unit: '', attributes: [service.name, span.name, span.kind, status.code, error.type, igni.app.host, igni.command, igni.desktop.trigger, igni.error.source]}
+      - {name: traces.span.metrics.duration, type: histogram, unit: s, attributes: [service.name, span.name, span.kind, status.code, error.type, igni.app.host, igni.command, igni.desktop.trigger, igni.error.source]}
+      - {name: traces_service_graph_request_total, type: counter, unit: '', attributes: [client, server, connection_type, failed]}
+      - {name: traces_service_graph_request_failed_total, type: counter, unit: '', attributes: [client, server, connection_type]}
+      - {name: traces_service_graph_request_server_seconds, type: histogram, unit: '', attributes: [client, server, connection_type, failed]}
+      - {name: traces_service_graph_request_client_seconds, type: histogram, unit: '', attributes: [client, server, connection_type, failed]}
+      - {name: igni.app.run.time_to_first_event, type: histogram, unit: ms, attributes: [igni.app.host]}
+      - {name: igni.app.page.load, type: histogram, unit: ms, attributes: [igni.app.host, igni.page.navigation]}
+
+  igni-gateway:
+    job: igni/igni-gateway
+    source: igni-cloudvm docs/site-src/opentelemetry.md, Gateway (crates/gateway/src/metrics.rs FAMILIES)
+    metrics:
+      - {name: igni_gateway_wakes_total, type: counter, unit: '', attributes: [how, class]}
+      - {name: igni_gateway_wake_failures_total, type: counter, unit: '', attributes: [class]}
+      - {name: igni_gateway_wakes_refused_total, type: counter, unit: '', attributes: [why]}
+      - {name: igni_gateway_wakes_unlisted_total, type: counter, unit: '', attributes: [outcome]}
+      - {name: igni_gateway_busy_replies_total, type: counter, unit: '', attributes: [class]}
+      - {name: igni_gateway_queued_total, type: counter, unit: '', attributes: [class]}
+      - {name: igni_gateway_wake_ms, type: histogram, unit: '', attributes: [how]}
+      - {name: igni_gateway_resume_ms, type: histogram, unit: '', attributes: [how]}
+      - {name: igni_gateway_resume_offloaded_ms, type: histogram, unit: '', attributes: []}
+      - {name: igni_gateway_node_start_failures_total, type: counter, unit: '', attributes: [node, code]}
+      - {name: igni_gateway_node_unreachable_total, type: counter, unit: '', attributes: [node]}
+      - {name: igni_gateway_node_busy_total, type: counter, unit: '', attributes: [node]}
+      - {name: igni_gateway_fenced_total, type: counter, unit: '', attributes: [node]}
+      - {name: igni_gateway_replica_fallbacks_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_replica_refused_total, type: counter, unit: '', attributes: [node]}
+      - {name: igni_gateway_incarnation_blocked_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_app_cap_refusals_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_timed_wakes_total, type: counter, unit: '', attributes: [how]}
+      - {name: igni_gateway_pre_wake_total, type: counter, unit: '', attributes: [outcome]}
+      - {name: igni_gateway_pre_wake_abandoned_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_pre_wake_ms, type: histogram, unit: '', attributes: [how]}
+      - {name: igni_gateway_connections, type: gauge, unit: '', attributes: []}
+      - {name: igni_gateway_connect_ms, type: histogram, unit: '', attributes: [how]}
+      - {name: igni_gateway_connect_phase_ms, type: histogram, unit: '', attributes: [phase, pre_wake]}
+      - {name: igni_gateway_igni_handshake_ms, type: histogram, unit: '', attributes: []}
+      - {name: igni_gateway_stream_open_ms, type: histogram, unit: '', attributes: []}
+      - {name: igni_gateway_reconnects_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_kicked_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_token_expired_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_auth_refused_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_origin_refused_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_vm_sign_ins_total, type: counter, unit: '', attributes: [state]}
+      - {name: igni_gateway_scheduled_sign_ins_total, type: counter, unit: '', attributes: [state]}
+      - {name: igni_gateway_page_requests_total, type: counter, unit: '', attributes: [status]}
+      - {name: igni_gateway_page_ms, type: histogram, unit: '', attributes: []}
+      - {name: igni_gateway_page_mark_unsupported_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_revocations_unsupported_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_events_delivered_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_events_failed_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_events_given_up_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_events_not_handled_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_igni_wakes_listed, type: gauge, unit: '', attributes: []}
+      - {name: igni_gateway_feed_rows_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_jobs_total, type: counter, unit: '', attributes: [kind, outcome]}
+      - {name: igni_gateway_queue_depth, type: gauge, unit: '', attributes: [kind, class]}
+      - {name: igni_gateway_waiters, type: gauge, unit: '', attributes: [class]}
+      - {name: igni_gateway_background_in_flight, type: gauge, unit: '', attributes: [budget, node]}
+      - {name: igni_gateway_background_waits_total, type: counter, unit: '', attributes: [budget, node]}
+      - {name: igni_gateway_node_background_busy_total, type: counter, unit: '', attributes: [node, work]}
+      - {name: igni_gateway_db_deadlock_retries, type: gauge, unit: '', attributes: []}
+      - {name: igni_gateway_provisioned_total, type: counter, unit: '', attributes: [reason, how]}
+      - {name: igni_gateway_provision_ms, type: histogram, unit: '', attributes: [how]}
+      - {name: igni_gateway_moves_total, type: counter, unit: '', attributes: [why, how]}
+      - {name: igni_gateway_move_release_failures_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_halts_total, type: counter, unit: '', attributes: [why]}
+      - {name: igni_gateway_halt_suspend_ms, type: histogram, unit: '', attributes: []}
+      - {name: igni_gateway_stopped_total, type: counter, unit: '', attributes: [kind]}
+      - {name: igni_gateway_rollout_batch, type: gauge, unit: '', attributes: []}
+      - {name: igni_gateway_erasures_done_total, type: counter, unit: '', attributes: [kind]}
+      - {name: igni_gateway_erasures_reported_total, type: counter, unit: '', attributes: [known]}
+      - {name: igni_gateway_erasure_failures_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_erasure_alerts_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_erasures_overdue, type: gauge, unit: '', attributes: []}
+      - {name: igni_gateway_erasure_oldest_overdue_s, type: gauge, unit: '', attributes: []}
+      - {name: igni_gateway_idle_erasures_total, type: counter, unit: '', attributes: [kind]}
+      - {name: igni_gateway_idle_erasures_queued_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_idle_erasures_refused_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_layers_queued_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_layers_built_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_layers_failed_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_layers_installed_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_layer_reports_total, type: counter, unit: '', attributes: [outcome]}
+      - {name: igni_gateway_node_state, type: gauge, unit: '', attributes: [node, state]}
+      - {name: igni_gateway_node_mem_total_mib, type: gauge, unit: '', attributes: [node]}
+      - {name: igni_gateway_node_mem_available_mib, type: gauge, unit: '', attributes: [node]}
+      - {name: igni_gateway_node_ceilings_mib, type: gauge, unit: '', attributes: [node]}
+      - {name: igni_gateway_node_host_rss_mib, type: gauge, unit: '', attributes: [node]}
+      - {name: igni_gateway_node_running_vms, type: gauge, unit: '', attributes: [node]}
+      - {name: igni_gateway_node_deaths_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_autoscale_desired_nodes, type: gauge, unit: '', attributes: []}
+      - {name: igni_gateway_autoscale_serving_nodes, type: gauge, unit: '', attributes: []}
+      - {name: igni_gateway_autoscale_signals_total, type: counter, unit: '', attributes: [kind]}
+      - {name: igni_gateway_licence_state, type: gauge, unit: '', attributes: [state]}
+      - {name: igni_gateway_licence_band, type: gauge, unit: '', attributes: []}
+      - {name: igni_gateway_licence_people, type: gauge, unit: '', attributes: []}
+      - {name: igni_gateway_licence_band_exceeded, type: gauge, unit: '', attributes: []}
+      - {name: igni_gateway_licence_clock_behind_seconds, type: gauge, unit: '', attributes: []}
+      - {name: http.server.request.duration, type: histogram, unit: s, attributes: [http.request.method, http.route, http.response.status_code, igni.listener]}
+  igni-node-agent:
+    job: igni/igni-node-agent
+    source: igni-cloudvm docs/site-src/opentelemetry.md, Node agent (crates/node-agent/src/otel.rs METRICS)
+    metrics:
+      - {name: igni_node_vm_cpu_seconds_total, type: counter, unit: 's', attributes: [igni.node.id, igni.producer.id, igni.org.id, igni.vm.profile]}
+      - {name: igni_node_vm_memory_used_bytes, type: gauge, unit: 'By', attributes: [igni.node.id, igni.producer.id, igni.org.id, igni.vm.profile]}
+      - {name: igni_node_vm_memory_limit_bytes, type: gauge, unit: 'By', attributes: [igni.node.id, igni.producer.id, igni.org.id, igni.vm.profile]}
+      - {name: igni_node_vm_memory_ceiling_bytes, type: gauge, unit: 'By', attributes: [igni.node.id, igni.producer.id, igni.org.id, igni.vm.profile]}
+      - {name: igni_node_vm_memory_size_bytes, type: gauge, unit: 'By', attributes: [igni.node.id, igni.producer.id, igni.org.id, igni.vm.profile]}
+      - {name: igni_node_vm_balloon_bytes, type: gauge, unit: 'By', attributes: [igni.node.id, igni.producer.id, igni.org.id, igni.vm.profile]}
+      - {name: igni_node_vm_disk_read_bytes_total, type: counter, unit: 'By', attributes: [igni.node.id, igni.producer.id, igni.org.id, igni.vm.profile]}
+      - {name: igni_node_vm_disk_written_bytes_total, type: counter, unit: 'By', attributes: [igni.node.id, igni.producer.id, igni.org.id, igni.vm.profile]}
+      - {name: igni_node_vm_network_transmit_bytes_total, type: counter, unit: 'By', attributes: [igni.node.id, igni.producer.id, igni.org.id, igni.vm.profile]}
+      - {name: igni_node_vm_network_receive_bytes_total, type: counter, unit: 'By', attributes: [igni.node.id, igni.producer.id, igni.org.id, igni.vm.profile]}
+      - {name: igni_node_vm_connections, type: gauge, unit: '{connection}', attributes: [igni.node.id, igni.producer.id, igni.org.id, igni.vm.profile]}
+      - {name: igni_node_vm_paused, type: gauge, unit: '1', attributes: [igni.node.id, igni.producer.id, igni.org.id, igni.vm.profile]}
+      - {name: igni_node_vms, type: gauge, unit: '{vm}', attributes: [igni.node.id, igni.vm.state]}
+      - {name: igni_node_memory_total_bytes, type: gauge, unit: 'By', attributes: [igni.node.id]}
+      - {name: igni_node_memory_available_bytes, type: gauge, unit: 'By', attributes: [igni.node.id]}
+      - {name: igni_node_placement_free_bytes, type: gauge, unit: 'By', attributes: [igni.node.id]}
+      - {name: igni_node_cpus, type: gauge, unit: '{cpu}', attributes: [igni.node.id]}
+      - {name: igni_node_load1, type: gauge, unit: '1', attributes: [igni.node.id]}
+      - {name: igni_node_cpu_seconds_total, type: counter, unit: 's', attributes: [igni.node.id, igni.cpu.mode]}
+      - {name: igni_node_events_total, type: counter, unit: '{event}', attributes: [igni.node.id, igni.event]}
+      - {name: igni_node_vm_wake_seconds, type: histogram, unit: 's', attributes: [igni.node.id, igni.vm.how, igni.vm.profile]}
+      - {name: igni_node_vm_suspend_seconds, type: histogram, unit: 's', attributes: [igni.node.id, igni.vm.reason]}
+      - {name: igni_node_snapshot_record_bytes, type: histogram, unit: 'By', attributes: [igni.node.id, igni.vm.reason]}
+      - {name: igni_node_layer_build_seconds, type: histogram, unit: 's', attributes: [igni.node.id, igni.layer.outcome]}
+      - {name: http.server.request.duration, type: histogram, unit: s, attributes: [http.request.method, http.route, http.response.status_code, igni.listener]}

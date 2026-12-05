@@ -1,0 +1,92 @@
+# A ready observability stack for igni: an OpenTelemetry collector, Tempo,
+# Prometheus, Loki and Grafana with the igni dashboards and alert rules.
+#
+#   docker compose -f observability/compose.yaml up -d
+#   Grafana        http://localhost:3000   (admin / $GRAFANA_ADMIN_PASSWORD, default admin)
+#   OTLP gRPC      localhost:4317           OTLP HTTP  http://localhost:4318
+#
+# Point every igni component at the collector:
+#   OTEL_EXPORTER_OTLP_ENDPOINT=http://<this host>:4318
+#
+# Every image is pinned, so after one `docker compose pull` (or loading the
+# images into an air-gapped registry, observability/README.md) nothing here
+# needs the internet. Grafana's own update checks, news feed and usage
+# reporting are switched off below.
+#
+# Ports bind to the loopback interface; set OBSERVABILITY_BIND=0.0.0.0 to
+# take OTLP from other hosts (and put Grafana behind your own TLS).
+name: igni-observability
+
+services:
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./collector/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "${OBSERVABILITY_BIND:-127.0.0.1}:4317:4317"
+      - "${OBSERVABILITY_BIND:-127.0.0.1}:4318:4318"
+    depends_on: [tempo, loki]
+    restart: unless-stopped
+
+  tempo:
+    # 2.10 is the last Tempo line with the single-process configuration
+    # tempo/tempo.yaml uses; Tempo 3 changed its configuration format.
+    image: grafana/tempo:2.10.10
+    command: ["-config.file=/etc/tempo.yaml"]
+    user: "0"
+    volumes:
+      - ./tempo/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.7.11
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    user: "0"
+    volumes:
+      - ./loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --enable-feature=exemplar-storage
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus/prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+      - ./prometheus/rules:/etc/prometheus/rules:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "${OBSERVABILITY_BIND:-127.0.0.1}:9090:9090"
+    depends_on: [otel-collector]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/igni/igni-overview.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards/igni:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "${OBSERVABILITY_BIND:-127.0.0.1}:3000:3000"
+    depends_on: [prometheus, tempo, loki]
+    restart: unless-stopped
+
+volumes:
+  tempo-data:
+  loki-data:
+  prometheus-data:
+  grafana-data:

@@ -1,0 +1,15 @@
+# The igni dashboards, from observability/grafana/dashboards, in one folder.
+apiVersion: 1
+
+providers:
+  - name: igni
+    orgId: 1
+    folder: igni
+    folderUid: igni
+    type: file
+    disableDeletion: false
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards/igni
+      foldersFromFilesStructure: false

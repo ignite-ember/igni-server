@@ -247,6 +247,22 @@ NetworkPolicy on, add the collector to `networkPolicy.egress` with
 exports nothing; its requests are traced at the API. What each signal
 carries, and what is never exported, is in `docs/observability.md` §5.
 
+### Grafana dashboards and alert rules
+
+`grafanaDashboards.enabled=true` renders the seven OpenTelemetry dashboards
+(Overview, Models & cost, Agents & tools, Cloud workspaces & Fleet,
+Extensions, App sessions, Trace explorer) as one ConfigMap each, labelled for
+the Grafana sidecar (`grafanaDashboards.labels`, `grafana_dashboard: "1"` by
+default), in `grafanaDashboards.namespace` or the release's. They choose
+their Prometheus, Tempo and Loki datasources from selectors.
+`monitoring.otelRule.enabled=true` renders their alert rules as a
+PrometheusRule (it needs the Prometheus Operator's CRDs); use it or
+`monitoring.prometheusRule`, not both. The files are
+`observability/grafana/dashboards` and `observability/prometheus/rules`,
+copied into `files/observability` by `tools/gen_observability.py`;
+`observability/README.md` has the collector side. `monitoring.dashboard`
+(the `/metrics` overview) is unchanged.
+
 ## What is exposed
 
 With `ingress.enabled=true`, one host serves both:

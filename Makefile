@@ -32,7 +32,8 @@ SRC_FMT := app
         refresh-default-seed default-seed-migration refresh-agent-tools \
         portal-dev portal-build portal-lint portal-test portal-test-watch \
         portal-e2e portal-e2e-update check-configs docs check-docs \
-        docs-site check-docs-site docs-check-siblings dev-env
+        docs-site check-docs-site docs-check-siblings dev-env \
+        observability-check-siblings observability-demo
 
 # Run the API locally against whatever .env points at. --reload because
 # this is the development entry point; the container's CMD is the one
@@ -250,7 +251,8 @@ DOC_GENERATORS := \
 	generate_supplier_register \
 	generate_decisions \
 	generate_awareness_training \
-	generate_internal_audit
+	generate_internal_audit \
+	gen_observability
 
 docs:
 	@for g in $(DOC_GENERATORS); do $(PYTHON) tools/$$g.py || exit 1; done
@@ -265,6 +267,21 @@ check-docs:
 # thing in CI as on a machine that happens to have the sibling.
 docs-check-siblings:
 	@$(PYTHON) tools/generate_decisions.py --check-siblings
+
+# The metrics observability/catalog.yaml lists for igni-core, Fleet and the
+# SDK, against those repositories' own documentation in sibling checkouts
+# (IGNI_CORE_DIR, IGNI_CLOUDVM_DIR, IGNI_SDK_DIR; ../igni-core and so on by
+# default). A renamed metric fails here before a customer's dashboard goes quiet.
+observability-check-siblings:
+	IGNI_CORE_DIR=$${IGNI_CORE_DIR:-../igni-core} IGNI_CLOUDVM_DIR=$${IGNI_CLOUDVM_DIR:-../igni-cloudvm} \
+	IGNI_SDK_DIR=$${IGNI_SDK_DIR:-../igni-sdk} \
+	$(PYTHON) -m pytest -q tests/test_the_grafana_dashboards_query_real_metrics.py -k sibling -rs
+
+# The local observability stack with synthetic telemetry from every
+# component, to look at the dashboards without a deployment.
+observability-demo:
+	docker compose -f observability/compose.yaml up -d
+	$(PYTHON) tools/observability_demo.py --minutes 30
 
 # The server's published documentation on igni's site (igni.sh/docs/server),
 # generated next to the code it documents, the way igni-sdk's `make sdk-docs`
