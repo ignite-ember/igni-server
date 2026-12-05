@@ -135,6 +135,12 @@ def _entries(engine: Engine, group_id: str) -> Entries:
     return {(row.kind, row.entry_name): (row.content, row.content_type, row.enabled) for row in rows}
 
 
+def _main_agents(engine: Engine) -> set[str]:
+    """The groups that hold a main agent."""
+    with engine.connect() as conn:
+        return set(conn.execute(text('SELECT group_id FROM org_group_entries WHERE is_main')).scalars())
+
+
 def _updated_at(engine: Engine, group_id: str) -> datetime:
     with engine.connect() as conn:
         return conn.execute(text('SELECT updated_at FROM org_groups WHERE id = :g'), {'g': group_id}).scalar_one()
@@ -209,6 +215,11 @@ class TestTheUpgrade:
         assert _updated_at(migrated, 'legal') == _LONG_AGO
         assert _updated_at(migrated, 'empty') == _LONG_AGO
 
+    def test_every_group_keeps_its_main_agent(self, migrated):
+        """t0040 gives every group the main agent and the seed does not hold it,
+        so a seed migration after t0040 must not remove it as unseeded."""
+        assert _main_agents(migrated) == {'default', 'legal', 'empty'}
+
 
 class TestTheFrozenSnapshots:
     def test_the_previous_seed_is_the_one_that_drifted(self):
@@ -234,6 +245,15 @@ class TestTheWayBack:
 
         command.upgrade(cfg, 'head')
         assert _entries(engine, 'default') == _as_entries(_live_seed())
+
+    def test_t0046_s_downgrade_keeps_the_main_agent(self, tenant, migrated):
+        cfg, engine = tenant
+
+        command.downgrade(cfg, 't0045_detected_limits')
+        assert _main_agents(engine) == {'default', 'legal', 'empty'}
+
+        command.upgrade(cfg, 'head')
+        assert _main_agents(engine) == {'default', 'legal', 'empty'}
 
     def test_a_group_already_at_the_seed_is_not_touched(self, tenant, migrated):
         """The pack's ETag is a hash of the entries; an unchanged group keeps it."""

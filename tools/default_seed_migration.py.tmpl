@@ -11,7 +11,8 @@ design). Since @SINCE@'s seed:
 - removed: @REMOVED@
 
 Each existing Default group is brought to exactly `_SEED`: changed entries
-rewritten, missing ones added, anything else in the group removed. Only
+rewritten, missing ones added, anything else in the group removed except
+its main agent (t0040), which is not part of the seed. Only
 `org_groups.is_default` groups are touched. An entry is rewritten only when
 it differs, so its `updated_at` and the group pack's ETag move only for
 what changed. The downgrade restores @SINCE@'s seed exactly.
@@ -35,7 +36,8 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 _DEFAULT_GROUPS = sa.text('SELECT id, created_by_user_id FROM org_groups WHERE is_default')
-_ENTRIES = sa.text('SELECT id, kind, entry_name FROM org_group_entries WHERE group_id = :group_id')
+# Never the main agent: every group holds it (t0040) and the seed does not.
+_ENTRIES = sa.text('SELECT id, kind, entry_name FROM org_group_entries WHERE group_id = :group_id AND NOT is_main')
 _REMOVE = sa.text('DELETE FROM org_group_entries WHERE id = :id')
 # Rewrites a row only when it is not already the seed's, so a group that
 # already matches is not touched at all.
