@@ -4,8 +4,10 @@
  * General tab, light and dark, with a refused build
  * waiting for a super admin, and the Profiles tab with one tall card; and
  * every place that names the profile a group or app gets: the Assignments
- * tab, the Groups and Apps cards, and an app's Cloud tab, in and out of a
- * group, light and dark.
+ * tab, the Groups and Apps cards, a group's General tab where its profile
+ * is changed (the Default group, one in the cloud with an app in it, and
+ * one on people's computers only), and an app's Cloud tab, in and out of
+ * a group, light and dark.
  *
  *   PORTAL_E2E_SHOTS=1 npx playwright test profile-page-shots
  *
@@ -146,6 +148,13 @@ const OVERRIDES: Record<string, unknown> = {
   'GET /v1/portal/apps/a-triage/vm-credential': null,
   'GET /v1/portal/apps/a-review/vm-credential': null,
   'GET /v1/portal/groups': GROUPS,
+  'GET /v1/portal/groups/g-default': GROUPS.groups[0],
+  'GET /v1/portal/groups/g-eng': { ...GROUPS.groups[1], cloud_member_count: 6 },
+  'GET /v1/portal/groups/g-finance': GROUPS.groups[3],
+  'GET /v1/portal/groups/g-default/entries': { entries: [], total: 0 },
+  'GET /v1/portal/groups/g-eng/entries': { entries: [], total: 0 },
+  'GET /v1/portal/groups/g-finance/entries': { entries: [], total: 0 },
+  'GET /v1/portal/inference/models': { models: ['igni-1.0-27b'] },
 }
 
 async function serve(page: Page) {
@@ -202,6 +211,9 @@ const NAMING = [
   ['assignments', '/cloud-workspaces?tab=assignments'],
   ['groups', '/groups'],
   ['apps', '/apps'],
+  ['group-default', '/groups/g-default'],
+  ['group-cloud', '/groups/g-eng'],
+  ['group-computers', '/groups/g-finance'],
   ['app-in-group', '/apps/a-triage?tab=cloud'],
   ['app-alone', '/apps/a-review?tab=cloud'],
 ] as const

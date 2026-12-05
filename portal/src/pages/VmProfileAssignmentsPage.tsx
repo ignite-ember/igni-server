@@ -1,25 +1,24 @@
 /**
- * Who gets which cloud workspace profile: each group's, which everyone in
- * it gets, and each app's. An app in a group gets its group's profile in
- * place of its own, so it shows that one read-only, from the group; only
- * an app in no group has a picker. Changes save as they are made. A super
- * admin may open any organisation's with `?org=`.
+ * Who gets which cloud workspace profile, read-only: each group's, which
+ * everyone in it and each app in it gets, and each app in no group's own.
+ * Each profile chip links to the one place it is changed: a group's page,
+ * or the Cloud tab of an app in no group. A super admin may open any
+ * organisation's with `?org=`; another organisation's group and app pages
+ * are not theirs to open, so there each row keeps its picker.
  */
 
-import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
-import { FromGroup } from '../components/app/FromGroup'
-import { cloudProfileOf } from '../components/profiles/assignments'
+import { appsIn, cloudProfileOf, groupProfileReaches } from '../components/profiles/assignments'
+import { CloudProfileSetting } from '../components/profiles/CloudProfileSetting'
 import { ProfileChip } from '../components/profiles/ProfileChip'
-import { ProfilePickerRow } from '../components/profiles/ProfilePickerRow'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useMe } from '../hooks/useMe'
-import type { AppAssignment, VmProfilesOverview } from '../types'
-import { Banner } from '../ui/Banner'
+import { useVmProfiles } from '../hooks/useVmProfiles'
+import type { AppAssignment, GroupAssignment, GroupMode, OrgGroupList, VmProfilesOverview } from '../types'
 import { DetailSection } from '../ui/DetailSection'
 import { PageEmpty } from '../ui/PageEmpty'
 import { PageLoading, PageShell, type PageFrame } from '../ui/PageShell'
@@ -27,46 +26,125 @@ import { SettingRow } from '../ui/SettingRow'
 import { countOf } from '../utils/plural'
 
 const RULE = "A person gets their group's profile. An app in a group gets its group's; an app in no group has its own."
+const WHERE = "Change a group's on the group, and an app's own on the app."
 
-/** An app in a group: its group's profile, read-only, and the way to the group. */
-function FromGroupRow({ app, overview, linked }: { app: AppAssignment; overview: VmProfilesOverview; linked: boolean }) {
+/** A group with the profile its people and apps get, linking to the group page where it is changed. */
+function GroupRow({ group, mode, overview }: { group: GroupAssignment; mode: GroupMode | undefined; overview: VmProfilesOverview }) {
+  const reaches = groupProfileReaches(mode, appsIn(group.id, overview).length)
+  return (
+    <SettingRow
+      label={group.name}
+      hint={countOf(group.member_count, 'person', 'people')}
+      control={
+        reaches ? (
+          <ProfileChip overview={overview} profileId={group.vm_profile_id} to={`/groups/${group.id}`} changeOn={`the ${group.name} group`} />
+        ) : (
+          <span className="small muted">None: igni runs on their computers</span>
+        )
+      }
+    />
+  )
+}
+
+/** An app in a group: its group's profile, linking to the group, where it is changed. */
+function FromGroupRow({ app, overview }: { app: AppAssignment; overview: VmProfilesOverview }) {
   const group = { id: app.group_id ?? '', name: overview.groups.find((g) => g.id === app.group_id)?.name ?? 'its group' }
   return (
     <SettingRow
       label={app.name}
-      hint={<>From {linked ? <FromGroup group={group} /> : group.name}</>}
-      control={<ProfileChip overview={overview} profileId={cloudProfileOf(app, overview)} fromGroup={group.name} />}
+      hint={`From ${group.name}`}
+      control={
+        <ProfileChip
+          overview={overview}
+          profileId={cloudProfileOf(app, overview)}
+          fromGroup={group.name}
+          to={`/groups/${group.id}`}
+          changeOn={`the ${group.name} group`}
+        />
+      }
     />
+  )
+}
+
+/** An app in no group: its own profile, linking to its Cloud tab, where it is changed. */
+function OwnProfileRow({ app, overview }: { app: AppAssignment; overview: VmProfilesOverview }) {
+  return (
+    <SettingRow
+      label={app.name}
+      hint="In no group: its own profile"
+      control={<ProfileChip overview={overview} profileId={app.vm_profile_id} to={`/apps/${app.id}?tab=cloud`} changeOn={`${app.name}'s Cloud tab`} />}
+    />
+  )
+}
+
+/** Another organisation's: its groups and apps with their pickers, since their pages are not this admin's to open. */
+function OtherOrgSections({ orgId, overview }: { orgId: string; overview: VmProfilesOverview }) {
+  return (
+    <>
+      <DetailSection
+        title="Groups"
+        count={overview.groups.length}
+        description="Everyone in a group gets its profile. Changes save at once and apply the next time each workspace starts or wakes."
+      >
+        {overview.groups.length === 0 && <p className="help-line">No groups yet.</p>}
+        {overview.groups.map((group) => (
+          <CloudProfileSetting
+            key={group.id}
+            orgId={orgId}
+            kind="group"
+            id={group.id}
+            name={group.name}
+            label={group.name}
+            selectLabel={`Profile of ${group.name}`}
+            hint={countOf(group.member_count, 'person', 'people')}
+          />
+        ))}
+      </DetailSection>
+      <DetailSection title="Apps" count={overview.apps.length}>
+        {overview.apps.length === 0 && <p className="help-line">No apps yet.</p>}
+        {overview.apps.map((app) =>
+          app.group_id ? (
+            <SettingRow
+              key={app.id}
+              label={app.name}
+              hint={`From ${overview.groups.find((g) => g.id === app.group_id)?.name ?? 'its group'}`}
+              control={<ProfileChip overview={overview} profileId={cloudProfileOf(app, overview)} />}
+            />
+          ) : (
+            <CloudProfileSetting
+              key={app.id}
+              orgId={orgId}
+              kind="app"
+              id={app.id}
+              name={app.name}
+              label={app.name}
+              selectLabel={`Profile of ${app.name}`}
+              hint="In no group: its own profile"
+            />
+          ),
+        )}
+      </DetailSection>
+    </>
   )
 }
 
 export function VmProfileAssignmentsPage({ frame }: { frame: PageFrame }) {
   useDocumentTitle(frame.title)
-  const queryClient = useQueryClient()
   const me = useMe()
   const [params] = useSearchParams()
-  const [error, setError] = useState<string | null>(null)
   const org = params.get('org')
   const orgId = org ?? me.data?.org_id ?? ''
-  // A group's page is its own organisation's: another organisation's groups are named, not linked.
-  const linked = !org || org === me.data?.org_id
+  // This organisation's own groups and apps have pages, where their profiles are changed.
+  const own = !org || org === me.data?.org_id
 
-  const overview = useQuery({
-    queryKey: ['vm-profiles', orgId],
-    queryFn: () => client.get<VmProfilesOverview>(`/portal/orgs/${orgId}/vm-profiles`).then((r) => r.data),
-    enabled: !!orgId,
+  const overview = useVmProfiles(orgId)
+  // Where igni runs for each group: a group whose people stay on their computers, with no apps in it, gets no workspace.
+  const groups = useQuery({
+    queryKey: ['groups'],
+    queryFn: () => client.get<OrgGroupList>('/portal/groups').then((r) => r.data),
+    enabled: own,
   })
-  const assign = useMutation({
-    mutationFn: ({ kind, id, profileId }: { kind: 'groups' | 'apps'; id: string; profileId: string | null }) =>
-      kind === 'groups'
-        ? client.put(`/portal/orgs/${orgId}/groups/${id}/vm-profile`, { profile_id: profileId })
-        : client.put(`/portal/orgs/${orgId}/apps/${id}/vm-profile`, { profile_id: profileId }),
-    onSuccess: () => {
-      setError(null)
-      void queryClient.invalidateQueries({ queryKey: ['vm-profiles', orgId] })
-    },
-    onError: (err) => setError(refusalOf(err)),
-  })
+  const modeOf = (groupId: string) => groups.data?.groups.find((g) => g.id === groupId)?.mode
 
   if (overview.isError) {
     return (
@@ -78,51 +156,24 @@ export function VmProfileAssignmentsPage({ frame }: { frame: PageFrame }) {
 
   const data = overview.data
   return (
-    <PageShell title={frame.title} tabs={frame.tabs} subtitle={RULE}>
-      {error && (
-        <Banner title="Not changed" onDismiss={() => setError(null)}>
-          {error}
-        </Banner>
-      )}
+    <PageShell title={frame.title} tabs={frame.tabs} subtitle={own ? `${RULE} ${WHERE}` : RULE}>
       {!data ? (
         <PageLoading />
+      ) : !own ? (
+        <OtherOrgSections orgId={orgId} overview={data} />
       ) : (
         <>
-          <DetailSection
-            title="Groups"
-            count={data.groups.length}
-            description="Everyone in a group gets its profile. Changes save at once and apply the next time each workspace starts or wakes."
-          >
+          <DetailSection title="Groups" count={data.groups.length} description="Everyone in a group gets its profile, and so does each app in it.">
             {data.groups.length === 0 && <p className="help-line">No groups yet.</p>}
             {data.groups.map((group) => (
-              <ProfilePickerRow
-                key={group.id}
-                who={group.name}
-                kind="group"
-                hint={countOf(group.member_count, 'person', 'people')}
-                value={group.vm_profile_id}
-                profiles={data.profiles}
-                onAssign={(profileId) => assign.mutateAsync({ kind: 'groups', id: group.id, profileId })}
-              />
+              <GroupRow key={group.id} group={group} mode={modeOf(group.id)} overview={data} />
             ))}
           </DetailSection>
 
           <DetailSection title="Apps" count={data.apps.length}>
             {data.apps.length === 0 && <p className="help-line">No apps yet.</p>}
             {data.apps.map((app) =>
-              app.group_id ? (
-                <FromGroupRow key={app.id} app={app} overview={data} linked={linked} />
-              ) : (
-                <ProfilePickerRow
-                  key={app.id}
-                  who={app.name}
-                  kind="app"
-                  hint="In no group: its own profile"
-                  value={app.vm_profile_id}
-                  profiles={data.profiles}
-                  onAssign={(profileId) => assign.mutateAsync({ kind: 'apps', id: app.id, profileId })}
-                />
-              ),
+              app.group_id ? <FromGroupRow key={app.id} app={app} overview={data} /> : <OwnProfileRow key={app.id} app={app} overview={data} />,
             )}
           </DetailSection>
         </>

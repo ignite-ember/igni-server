@@ -110,17 +110,24 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ### Changed
 
-- **Who gets which cloud workspace profile is a tab of its own.** Cloud workspaces › **Assignments**
-  (`?tab=assignments`, between Profiles and Commands) lists each group with its people and its profile, and each
-  app; the Profiles tab no longer carries the list and links to it. It says the rule once: a person gets their
-  group's profile; an app in a group gets its group's in place of its own; only an app in no group has its own.
-  An app in a group shows its group's profile read-only, from the group and linking to it, with no picker (its
-  own setting did nothing while it was there), as does the app's Cloud tab. A group-less app's picker on its Cloud
-  tab now asks before giving internet access, as a group's does. The Groups and Apps cards name the profile each
-  gets ("Browser", "Org default (Standard)"; an app in a group its group's), a group whose people run igni only on
-  their computers none. A profile's "Used by" and Home's count of the apps on each profile no longer count an app
-  in a group under its own setting. `GET /v1/portal/orgs/{org_id}/vm-profiles` gives each group its
-  `member_count` and each app its `group_id`.
+- **A group's cloud workspace profile is set on the group; Cloud workspaces › Assignments is the overview of who
+  gets which.** Each setting lives on the page of the thing it belongs to, in one place. A group's General tab has
+  a **Cloud workspace** section after Where igni runs, with the profile picker as a setting row like the default
+  model's: it saves as it changes with "Saved", asks before giving internet access, and is an admin's to change,
+  on the Default group too (members do not see it, since the profiles are an admin's to read). It says whom it
+  reaches (each person's workspace, and the group's apps), and shows wherever it reaches anyone: a group whose
+  people run igni only on their computers shows it only when it has apps in it, which still get it. At a glance
+  names the profile and links to it. A group-less app's own profile is set on its Cloud tab, with the same
+  picker; an app in a group shows its group's read-only, from the group and linking to it. Cloud workspaces ›
+  **Assignments** (`?tab=assignments`, between Profiles and Commands; the Profiles tab no longer carries the list)
+  has no pickers: it says the rule once (a person gets their group's profile; an app in a group gets its group's
+  in place of its own; only an app in no group has its own) and where each is changed, and lists each group with
+  its people and each app, every profile chip linking to the one place it is changed: the group's page, or a
+  group-less app's Cloud tab. In another organisation, whose pages a super admin cannot open, its rows keep their
+  pickers. The Groups and Apps cards name the profile each gets ("Browser", "Org default (Standard)"; an app in a
+  group its group's), and a group whose profile reaches nobody none. A profile's "Used by" and Home's count of the
+  apps on each profile no longer count an app in a group under its own setting.
+  `GET /v1/portal/orgs/{org_id}/vm-profiles` gives each group its `member_count` and each app its `group_id`.
 
 - **Creating and adding happen on pages, not in dialogs.** Each opens a page of its own with breadcrumbs, a
   Cancel beside its one action, its refusals said at the field they are about, and Escape back to where it

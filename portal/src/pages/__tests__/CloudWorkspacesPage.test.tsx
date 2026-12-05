@@ -144,7 +144,7 @@ describe('CloudWorkspacesPage', () => {
     expect(screen.queryByText('Who gets which profile')).not.toBeInTheDocument()
 
     await userEvent.click(within(screen.getByRole('group', { name: 'Cloud workspaces' })).getByRole('button', { name: 'Assignments' }))
-    expect(await screen.findByRole('combobox', { name: 'Profile of Legal' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /Change it on the Legal group/ })).toHaveAttribute('href', '/groups/g1')
     expect(screen.getByTestId('where')).toHaveTextContent('?tab=assignments')
     expect(screen.getByRole('button', { name: 'Assignments' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByRole('button', { name: 'New profile' })).not.toBeInTheDocument()

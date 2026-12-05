@@ -1,18 +1,19 @@
 /**
  * Who gets which cloud workspace profile, the Cloud workspaces tab of its
- * own: each group's profile with its people, saved as it changes; an app
- * in no group with its own picker; an app in a group with its group's
- * profile read-only, from the group, and no picker at all.
+ * own, read-only: each group's profile with its people, and each app's —
+ * from its group while it is in one. Nothing is changed here: each chip
+ * links to the one place it is, a group's page or an app's Cloud tab. Only
+ * another organisation's, whose pages a super admin cannot open, keeps
+ * its pickers.
  */
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
-import userEvent from '@testing-library/user-event'
 import { screen, within } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { chooseOption } from '../../test/chooseOption'
-import { BROWSER, OVERVIEW } from '../../test/fixtures/vmProfiles'
-import type { VmProfilesOverview } from '../../types'
+import { OVERVIEW } from '../../test/fixtures/vmProfiles'
+import type { GroupMode, VmProfilesOverview } from '../../types'
 import { VmProfileAssignmentsPage } from '../VmProfileAssignmentsPage'
 
 const FRAME = { title: 'Cloud workspaces', tabs: null }
@@ -40,106 +41,103 @@ function renderTab(route = '/cloud-workspaces?tab=assignments') {
 }
 
 describe('VmProfileAssignmentsPage', () => {
-  test('says the rule once, at the top, and lists each group with its people and picker', async () => {
+  test('says the rule once, at the top, with where each is changed', async () => {
+    serve()
+    renderTab()
+
+    await screen.findByRole('region', { name: 'Groups' })
+    expect(
+      screen.getAllByText(
+        "A person gets their group's profile. An app in a group gets its group's; an app in no group has its own. Change a group's on the group, and an app's own on the app.",
+      ),
+    ).toHaveLength(1)
+  })
+
+  test('has no pickers at all: it is an overview', async () => {
+    serve()
+    renderTab()
+
+    await screen.findByRole('region', { name: 'Apps' })
+    expect(screen.queryAllByRole('combobox')).toHaveLength(0)
+  })
+
+  test("lists each group with its people and its profile, linking to the group's page where it is changed", async () => {
     serve()
     renderTab()
 
     const groups = await screen.findByRole('region', { name: 'Groups' })
-    expect(screen.getAllByText("A person gets their group's profile. An app in a group gets its group's; an app in no group has its own.")).toHaveLength(1)
     expect(within(groups).getByText('3 people')).toBeInTheDocument()
     expect(within(groups).getByText('1 person')).toBeInTheDocument()
-    expect(within(groups).getByRole('combobox', { name: 'Profile of Legal' })).toHaveTextContent('Browser')
-    expect(within(groups).getByRole('combobox', { name: 'Profile of Support' })).toHaveTextContent('Org default (Standard)')
+    const legal = within(groups).getByRole('link', { name: 'Cloud workspace profile: Browser. Change it on the Legal group' })
+    expect(legal).toHaveAttribute('href', '/groups/g-legal')
+    expect(legal).toHaveTextContent('Browser')
+    expect(
+      within(groups).getByRole('link', { name: 'Cloud workspace profile: Org default (Standard). Change it on the Support group' }),
+    ).toHaveAttribute('href', '/groups/g-support')
   })
 
-  test('gives a group a profile, saved as it changes', async () => {
-    let assigned: unknown = null
-    serve()
-    server.use(
-      http.put('/v1/portal/orgs/demo-org-001/groups/g-support/vm-profile', async ({ request }) => {
-        assigned = await request.json()
-        return new HttpResponse(null, { status: 204 })
-      }),
-    )
-    renderTab()
-
-    await chooseOption(await screen.findByRole('combobox', { name: 'Profile of Support' }), 'p-browser')
-
-    await expect.poll(() => assigned).toEqual({ profile_id: 'p-browser' })
-    expect(await screen.findByText('Saved')).toBeInTheDocument()
-  })
-
-  test('giving a group a profile with internet asks first and names who gets it', async () => {
-    let assigned: unknown = null
-    serve({ ...ASSIGNED, profiles: [OVERVIEW.profiles[0], { ...BROWSER, internet: true }] })
-    server.use(
-      http.put('/v1/portal/orgs/demo-org-001/groups/g-support/vm-profile', async ({ request }) => {
-        assigned = await request.json()
-        return new HttpResponse(null, { status: 204 })
-      }),
-    )
-    renderTab()
-
-    await chooseOption(await screen.findByRole('combobox', { name: 'Profile of Support' }), 'p-browser')
-    const dialog = await screen.findByRole('alertdialog', { name: 'Give Support internet access?' })
-    expect(dialog).toHaveTextContent('Everyone in Support gets a cloud workspace on Browser')
-    expect(assigned).toBeNull()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Give internet access' }))
-    await expect.poll(() => assigned).toEqual({ profile_id: 'p-browser' })
-  })
-
-  test("an app in a group shows its group's profile read-only, from the group, with no picker", async () => {
+  test("an app in a group shows its group's profile, from the group, linking to the group", async () => {
     serve()
     renderTab()
 
     const apps = await screen.findByRole('region', { name: 'Apps' })
-    expect(within(apps).queryByRole('combobox', { name: 'Profile of Triage bot' })).not.toBeInTheDocument()
+    expect(within(apps).getByText('From Legal')).toBeInTheDocument()
     // Legal's Browser, not its own org default.
-    expect(within(apps).getByLabelText('Cloud workspace profile: Browser, from Legal')).toHaveTextContent('Browser')
-    expect(within(apps).getByRole('link', { name: 'Legal' })).toHaveAttribute('href', '/groups/g-legal')
+    expect(
+      within(apps).getByRole('link', { name: 'Cloud workspace profile: Browser, from Legal. Change it on the Legal group' }),
+    ).toHaveAttribute('href', '/groups/g-legal')
   })
 
-  test('an app in no group has its own picker, and choosing saves it', async () => {
-    let assigned: unknown = null
+  test("an app in no group shows its own, linking to the app's Cloud tab", async () => {
     serve()
-    server.use(
-      http.put('/v1/portal/orgs/demo-org-001/apps/a-review/vm-profile', async ({ request }) => {
-        assigned = await request.json()
-        return new HttpResponse(null, { status: 204 })
-      }),
-    )
     renderTab()
 
     const apps = await screen.findByRole('region', { name: 'Apps' })
     expect(within(apps).getByText('In no group: its own profile')).toBeInTheDocument()
-    await chooseOption(within(apps).getByRole('combobox', { name: 'Profile of Review bot' }), 'p-browser')
-
-    await expect.poll(() => assigned).toEqual({ profile_id: 'p-browser' })
-    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    expect(
+      within(apps).getByRole('link', { name: "Cloud workspace profile: Org default (Standard). Change it on Review bot's Cloud tab" }),
+    ).toHaveAttribute('href', '/apps/a-review?tab=cloud')
   })
 
-  test("another organisation's group is named, not linked to this one's group page", async () => {
+  test('a group whose people run igni only on their computers, with no apps, says it gets none and links nowhere', async () => {
     serve()
-    renderTab('/cloud-workspaces?tab=assignments&org=other-org')
-
-    const apps = await screen.findByRole('region', { name: 'Apps' })
-    expect(within(apps).getByText(/From Legal/)).toBeInTheDocument()
-    expect(within(apps).queryByRole('link')).not.toBeInTheDocument()
-  })
-
-  test('a refusal is said once, in a banner', async () => {
-    serve()
+    const mode = (id: string, m: GroupMode) => ({ id, org_id: 'demo-org-001', name: id, mode: m, member_count: 1, entry_count: 0 })
     server.use(
-      http.put('/v1/portal/orgs/demo-org-001/groups/g-support/vm-profile', () =>
-        HttpResponse.json({ detail: 'No such profile in this organisation' }, { status: 404 }),
+      http.get('/v1/portal/groups', () =>
+        HttpResponse.json({ groups: [mode('g-legal', 'local'), mode('g-support', 'local')], total: 2 }),
       ),
     )
     renderTab()
 
-    await chooseOption(await screen.findByRole('combobox', { name: 'Profile of Support' }), 'p-browser')
+    const groups = await screen.findByRole('region', { name: 'Groups' })
+    // Support has no app in it: its profile reaches nobody.
+    expect(await within(groups).findByText('None: igni runs on their computers')).toBeInTheDocument()
+    expect(within(groups).queryByRole('link', { name: /Support group/ })).not.toBeInTheDocument()
+    // Legal has Triage bot in it, which still gets Legal's profile.
+    expect(within(groups).getByRole('link', { name: /Change it on the Legal group/ })).toBeInTheDocument()
+  })
 
-    expect(await screen.findByText('No such profile in this organisation')).toBeInTheDocument()
-    expect(screen.queryByText('Saved')).not.toBeInTheDocument()
+  test("another organisation's groups and apps keep their pickers, since their pages are not this admin's", async () => {
+    let assigned: unknown = null
+    serve()
+    server.use(
+      http.get('/v1/portal/orgs/other-org/vm-profiles', () => HttpResponse.json(ASSIGNED)),
+      http.put('/v1/portal/orgs/other-org/groups/g-support/vm-profile', async ({ request }) => {
+        assigned = await request.json()
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    renderTab('/cloud-workspaces?tab=assignments&org=other-org')
+
+    const apps = await screen.findByRole('region', { name: 'Apps' })
+    expect(within(apps).getByText('From Legal')).toBeInTheDocument()
+    expect(within(apps).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(apps).getByRole('combobox', { name: 'Profile of Review bot' })).toBeInTheDocument()
+    // The rule, but not "change it on the group": that page is not theirs.
+    expect(screen.queryByText(/Change a group's on the group/)).not.toBeInTheDocument()
+
+    await chooseOption(screen.getByRole('combobox', { name: 'Profile of Support' }), 'p-browser')
+    await expect.poll(() => assigned).toEqual({ profile_id: 'p-browser' })
   })
 
   test('says when there are no groups or apps yet', async () => {
