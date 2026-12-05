@@ -6,7 +6,9 @@ import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
 import { screen, within } from '@testing-library/react'
+import { Route, Routes } from 'react-router-dom'
 import { renderWithProviders } from '../../test/render'
+import { Where } from '../../test/Where'
 import { server } from '../../test/server'
 import { ErasuresPage } from '../ErasuresPage'
 import type { Erasure } from '../../types'
@@ -117,25 +119,20 @@ describe('the schedule', () => {
     expect(await screen.findByText(/A legal hold stands on this person here/)).toBeInTheDocument()
   })
 
-  test('holding asks why, refuses no reason, and sends it', async () => {
-    let body: unknown = null
-    server.use(
-      list([ADA]),
-      retention(),
-      http.put('/v1/portal/orgs/demo-org-001/legal-holds/u-ada', async ({ request }) => {
-        body = await request.json()
-        return HttpResponse.json({})
-      }),
+  test('Hold opens a page of its own that asks why, keeping the organisation viewed', async () => {
+    server.use(list([ADA]), retention())
+    renderWithProviders(
+      <Routes>
+        <Route path="/compliance" element={<ErasuresPage />} />
+        <Route path="*" element={<Where />} />
+      </Routes>,
+      { route: '/compliance?tab=retention&org=demo-org-001' },
     )
-    renderWithProviders(<ErasuresPage />)
+
     await userEvent.click(within(await openMenu('ada@acme.com')).getByRole('menuitem', { name: 'Hold' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Hold ada@acme.com?' })
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Hold' }))
-    expect(await screen.findByText('Say why, for the record.')).toBeInTheDocument()
-    expect(body).toBeNull()
-    await userEvent.type(within(dialog).getByLabelText('Why'), 'Case 17')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Hold' }))
-    await expect.poll(() => body).toEqual({ reason: 'Case 17' })
+
+    expect(await screen.findByTestId('where')).toHaveTextContent('/compliance/retention/hold/person/u-ada?org=demo-org-001')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   test("an app's hold goes to the app's endpoint, and releasing one asks first", async () => {

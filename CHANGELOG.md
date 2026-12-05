@@ -130,7 +130,8 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   once on the API keys tab it lands on, handed over in memory as a temporary password is. **Add secret** and **Replace value** are pages under
   whatever the secret belongs to — `…/secrets/new` and `…/secrets/{NAME}` under a group, an app, a cloud workspace
   profile (keeping a super admin's `?org=`), a member (`/team/{id}/secrets/…`) and Your account
-  (`/settings/secrets/…`) — each going back to the secrets it came from; removing one still asks first.
+  (`/settings/secrets/…`) — each going back to the secrets it came from; removing one still asks first. Retention's **Hold** is
+  `/compliance/retention/hold/{person|app}/{id}` (Activity & compliance › Retention › Hold …), asking why there.
 
 - **An app's page has tabs, as a group's does.** The app's page was one long column of sections; now its tabs
   sit beside its name, kept in `?tab=` like the group page's: **General** (the app at a glance — its group, its
