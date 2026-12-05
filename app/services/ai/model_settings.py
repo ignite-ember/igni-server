@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.services.ai.model_output_limit import MAX_OUTPUT_TOKENS_BOUND
@@ -37,10 +39,24 @@ class ModelSettings(BaseModel):
         le=MAX_CONCURRENT_BOUND,
         description="Its requests at a time here, within the connection's. Null: only the connection's limit",
     )
+    prompt_cache_ttl: Literal['5m', '1h'] | None = Field(
+        default=None,
+        description=(
+            "How long Claude keeps its prompt cache: '1h' costs twice as much to write and pays when replies come "
+            'more than five minutes apart. A Claude connection only. Null: five minutes'
+        ),
+    )
 
     @property
     def sets_anything(self) -> bool:
         """Whether any setting differs from the connection's."""
         return any(
-            value is not None for value in (self.enabled, self.multimodal, self.max_output_tokens, self.max_concurrent)
+            value is not None
+            for value in (
+                self.enabled,
+                self.multimodal,
+                self.max_output_tokens,
+                self.max_concurrent,
+                self.prompt_cache_ttl,
+            )
         )

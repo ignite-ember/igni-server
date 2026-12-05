@@ -71,6 +71,7 @@ class TestListChatModels:
                     'max_output_tokens': None,
                     'max_output_tokens_source': None,
                     'context_length': None,
+                    'prompt_cache_ttl': '5m',
                 },
                 {
                     'id': 'claude-haiku-4-5',
@@ -79,6 +80,7 @@ class TestListChatModels:
                     'max_output_tokens': None,
                     'max_output_tokens_source': None,
                     'context_length': None,
+                    'prompt_cache_ttl': '5m',
                 },
                 {
                     'id': 'claude-opus-5-5',
@@ -87,6 +89,7 @@ class TestListChatModels:
                     'max_output_tokens': None,
                     'max_output_tokens_source': None,
                     'context_length': None,
+                    'prompt_cache_ttl': '5m',
                 },
             ]
         }

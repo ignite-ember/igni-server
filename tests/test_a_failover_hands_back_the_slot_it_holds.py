@@ -276,6 +276,7 @@ class TestTheContextWhenItsPartsFail:
                 'output_tokens': 2,
                 'total_tokens': 3,
                 'reasoning_tokens': None,
+                'cache_read_tokens': None,
                 'duration': 1.235,
                 'stream': True,
                 'backend_id': 'node-1',

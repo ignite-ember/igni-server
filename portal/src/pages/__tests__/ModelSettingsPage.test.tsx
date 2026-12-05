@@ -18,7 +18,7 @@ import { ModelSettingsPage } from '../ModelSettingsPage'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 
-const NULLS = { enabled: null, multimodal: null, max_output_tokens: null, max_concurrent: null }
+const NULLS = { enabled: null, multimodal: null, max_output_tokens: null, max_concurrent: null, prompt_cache_ttl: null }
 const SERVED = ['igni-1.0-27b', 'legal-review', 'org/model:v2']
 const OTHER: ModelSettings = { ...NULLS, model: 'igni-1.0-27b', max_output_tokens: 32000, max_concurrent: 4 }
 
@@ -472,5 +472,130 @@ describe("A connection on Anthropic's Messages API", () => {
     renderPage('claude-opus-5-5')
 
     expect(await screen.findByText(NOTE)).toBeInTheDocument()
+  })
+})
+
+describe("A Claude model's prompt cache", () => {
+  const CLAUDE = { kind: 'anthropic' as const, base_url: 'https://api.anthropic.com', models: ['claude-opus-5-5'], discovered_models: null, model_settings: [] }
+  const ROW = 'Keep the prompt cache for an hour'
+
+  function serveUse(models: unknown[]) {
+    const asked: Record<string, string>[] = []
+    server.use(
+      http.get('/v1/portal/usage/models', ({ request }) => {
+        asked.push(Object.fromEntries(new URL(request.url).searchParams))
+        return HttpResponse.json({ days: 30, scope: 'team', models })
+      }),
+    )
+    return asked
+  }
+
+  beforeEach(() => {
+    signedInAs({ is_super_admin: false })
+    serveLive()
+  })
+
+  test('it is five minutes until switched to an hour, which saves at once as the model\'s own', async () => {
+    serveStored(CLAUDE)
+    serveUse([])
+    const sent: PinnedNodeUpdate[] = []
+    server.use(
+      http.patch('/v1/portal/inference/nodes/gpu-01', async ({ request }) => {
+        const body = (await request.json()) as PinnedNodeUpdate
+        sent.push(body)
+        return HttpResponse.json({ ...STORED, ...CLAUDE, ...body })
+      }),
+    )
+    renderPage('claude-opus-5-5')
+    const user = userEvent.setup()
+
+    const hour = await screen.findByRole('switch', { name: ROW })
+    expect(hour).not.toBeChecked()
+    expect(screen.getByText(/^Uses the connection's: five minutes\./)).toBeInTheDocument()
+    await user.click(hour)
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].model_settings).toEqual([{ ...NULLS, model: 'claude-opus-5-5', prompt_cache_ttl: '1h' }])
+    expect(await screen.findByText(/^Set for this model; the connection's is five minutes\./)).toBeInTheDocument()
+  })
+
+  test("switched off, the model keeps five minutes of its own; the reset goes back to the connection's", async () => {
+    serveStored({ ...CLAUDE, model_settings: [{ ...NULLS, model: 'claude-opus-5-5', prompt_cache_ttl: '1h' }] })
+    serveUse([])
+    const sent: PinnedNodeUpdate[] = []
+    server.use(
+      http.patch('/v1/portal/inference/nodes/gpu-01', async ({ request }) => {
+        const body = (await request.json()) as PinnedNodeUpdate
+        sent.push(body)
+        return HttpResponse.json({ ...STORED, ...CLAUDE, ...body })
+      }),
+    )
+    renderPage('claude-opus-5-5')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('switch', { name: ROW }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].model_settings).toEqual([{ ...NULLS, model: 'claude-opus-5-5', prompt_cache_ttl: '5m' }])
+
+    await user.click(await screen.findByRole('button', { name: "Use the connection's value for Keep the prompt cache for an hour" }))
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[1].model_settings).toEqual([])
+  })
+
+  test("a model that sets nothing takes the connection's hour", async () => {
+    serveStored({ ...CLAUDE, prompt_cache_ttl: '1h' })
+    serveUse([])
+    renderPage('claude-opus-5-5')
+
+    expect(await screen.findByRole('switch', { name: ROW })).toBeChecked()
+    expect(screen.getByText(/^Uses the connection's: an hour\./)).toBeInTheDocument()
+  })
+
+  test("an org admin is told how much of the organisation's input the cache served", async () => {
+    serveStored(CLAUDE)
+    const asked = serveUse([
+      {
+        model: 'claude-opus-5-5',
+        input_tokens: 1000,
+        output_tokens: 10,
+        total_tokens: 1010,
+        request_count: 3,
+        cache_read_tokens: 880,
+        cache_write_tokens: 60,
+        cache_reported_input_tokens: 1000,
+      },
+    ])
+    renderPage('claude-opus-5-5')
+
+    expect(await screen.findByText(/^88% of your organisation's input to it in the last 30 days was read from the cache/)).toBeInTheDocument()
+    expect(asked[0]).toMatchObject({ scope: 'team', model: 'claude-opus-5-5', days: '30' })
+  })
+
+  test('a model nothing reported a cache for says so', async () => {
+    serveStored(CLAUDE)
+    serveUse([])
+    renderPage('claude-opus-5-5')
+
+    expect(await screen.findByText('No request for it reported its cache in the last 30 days.')).toBeInTheDocument()
+  })
+
+  test('a connection that is not Claude has no such switch and asks for no usage', async () => {
+    serveStored()
+    const asked = serveUse([])
+    renderPage()
+
+    expect(await screen.findByRole('switch', { name: 'Accepts images' })).toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: ROW })).not.toBeInTheDocument()
+    expect(asked).toEqual([])
+  })
+
+  test("a super admin viewing another organisation's connection is not shown this organisation's numbers", async () => {
+    signedInAs({ is_super_admin: true, role: 'member' })
+    serveStored(CLAUDE)
+    const asked = serveUse([])
+    renderPage('claude-opus-5-5')
+
+    expect(await screen.findByRole('switch', { name: ROW })).toBeInTheDocument()
+    expect(asked).toEqual([])
   })
 })

@@ -24,8 +24,8 @@ class ChatModelCatalog:
 
         A model served by several nodes is listed once; every call goes
         through this proxy, so the caller needs only the ids — whether it
-        takes images, true only when every node serving it does, and its
-        longest reply.
+        takes images, true only when every node serving it does, its
+        longest reply, and how long its prompt cache should live.
 
         No node at all — none configured, or the last registered one
         stopped or expired, as a cluster stopped overnight does — is an
@@ -50,6 +50,7 @@ class ChatModelCatalog:
                     max_output_tokens=model.max_output_tokens,
                     max_output_tokens_source=model.max_output_tokens_source,
                     context_length=model.context_length,
+                    prompt_cache_ttl=model.prompt_cache_ttl,
                 )
                 for model in served
             ]

@@ -147,6 +147,11 @@
   gap: var(--space-6) var(--space-8);
 }
 
+/* Usage's five, with the prompt cache, fit one row down to a small laptop. */
+.home-stats--five {
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+}
+
 .home-stats--tight {
   grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
 }
@@ -378,7 +383,7 @@
 
 .home-rank-row {
   display: grid;
-  grid-template-columns: minmax(0, 11rem) minmax(2.5rem, 1fr) 4.5rem;
+  grid-template-columns: minmax(0, 13rem) minmax(2.5rem, 1fr) 4.5rem;
   align-items: center;
   gap: var(--space-6);
   font-size: var(--text-md);
@@ -403,6 +408,22 @@
 .home-rank-name {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The name over what it did, so a long one keeps its width. */
+.home-rank-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.home-rank-meta {
+  font-size: var(--text-sm);
+  color: var(--fg-faint);
+}
+
+.home-rank-part {
   white-space: nowrap;
 }
 

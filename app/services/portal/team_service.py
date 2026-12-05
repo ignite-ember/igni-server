@@ -66,13 +66,16 @@ class TeamService:
         # Names and emails from the users table, in one query rather than one per member.
         accounts = {str(user.user_id): user for user in await self._user_db.by_user_ids(user_ids)}
 
-        usage = await self._usage.per_person(org_id=org_id, user_ids=user_ids, days=_USAGE_WINDOW_DAYS)
+        usage = {
+            person.user_id: person
+            for person in await self._usage.per_person(org_id=org_id, user_ids=user_ids, days=_USAGE_WINDOW_DAYS)
+        }
 
         members = []
         for r in rows:
             account = accounts.get(str(r.user_id))
             full_name, email = (account.full_name, account.email) if account else (None, None)
-            used = usage.get(str(r.user_id), PersonUsage())
+            used = usage.get(str(r.user_id)) or PersonUsage(user_id=str(r.user_id))
             # Fall back to invited_email if no user profile
             display_email = email or r.invited_email
             members.append(
@@ -85,6 +88,9 @@ class TeamService:
                     status=r.status or 'active',
                     total_requests=used.requests,
                     total_tokens=used.total_tokens,
+                    cache_read_tokens=used.cache_read_tokens,
+                    cache_write_tokens=used.cache_write_tokens,
+                    cache_reported_input_tokens=used.cache_reported_input_tokens,
                     last_active=used.last_active,
                     joined_at=r.created_at,
                     assigned_by=r.invited_by,

@@ -23,6 +23,8 @@ import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { UsageBudgetSection } from '../components/budgets/UsageBudgetSection'
 import { useBudgetOrg } from '../components/budgets/useModelBudgets'
+import { modelCacheLine } from '../components/home/homeInsights'
+import { UNAVAILABLE, useOneModelUsage, type Optional } from '../components/home/homeQueries'
 import { SOURCE_DETAIL } from '../components/inference/display'
 import { connectionName, connectionPath, CONNECTIONS_BACK, SERVER_BACK } from '../components/inference/fleet'
 import {
@@ -40,6 +42,7 @@ import {
   needsMaxOutput,
   nodeKey,
   ownSettingsOf,
+  servesClaude,
 } from '../components/inference/modelSettings'
 import { MAX_CONCURRENT_BOUND, MAX_OUTPUT_TOKENS_BOUND, modelRowProblem, type ModelSettingsDraft } from '../components/inference/nodeDraft'
 import { managesConnection, scopeOf } from '../components/inference/scope'
@@ -47,7 +50,7 @@ import { useNodeSave } from '../components/inference/useNodeSave'
 import { useViewedOrg } from '../components/inference/useViewedOrg'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useMe } from '../hooks/useMe'
-import type { InferenceStatus, PinnedNode } from '../types'
+import type { InferenceStatus, ModelUsageResponse, PinnedNode } from '../types'
 import { Banner } from '../ui/Banner'
 import { Button } from '../ui/Button'
 import { Callout } from '../ui/Callout'
@@ -91,6 +94,11 @@ export function ModelSettingsPage() {
   useDocumentTitle(model)
   const budget =
     budgetOrg.mayManage && budgetOrg.orgId ? <UsageBudgetSection orgId={budgetOrg.orgId} orgName={budgetOrg.name} model={model} /> : null
+  // The organisation's own use: an org admin on their own organisation's page, never a viewed one.
+  const seesOwnUse = me.data?.role === 'admin' && !org.orgId
+  const claude = stored.data ? servesClaude(stored.data) : false
+  const use = useOneModelUsage(model, seesOwnUse && claude)
+  const cacheLine = seesOwnUse && claude ? cacheUseWords(use.data, use.isError) : null
 
   const shell = (children: ReactNode) => (
     <PageShell
@@ -143,10 +151,22 @@ export function ModelSettingsPage() {
   return shell(
     <>
       {!canManage && <Callout>Only your organisation&apos;s admins can change its models.</Callout>}
-      <ModelForm key={`${nodeId}/${model}`} node={stored.data} model={model} canEdit={canManage} />
+      <ModelForm key={`${nodeId}/${model}`} node={stored.data} model={model} canEdit={canManage} cacheLine={cacheLine} />
       {budget}
     </>,
   )
+}
+
+/** How much of the organisation's input to the model its cache served in 30 days; null while unknown. */
+function cacheUseWords(data: Optional<ModelUsageResponse> | undefined, failed: boolean): string | null {
+  if (failed) return 'How much of it the cache served could not be loaded.'
+  if (data === undefined || data === UNAVAILABLE) return null
+  return modelCacheLine(data.models[0])
+}
+
+/** "an hour" or "five minutes". */
+function ttlWords(ttl: '5m' | '1h'): string {
+  return ttl === '1h' ? 'an hour' : 'five minutes'
 }
 
 function BackLink({ to, label }: { to: string; label: string }) {
@@ -171,7 +191,7 @@ const RESET_WORDS = "Use the connection's value"
  * merged into the others, built on the connection as every change sent so
  * far leaves it.
  */
-function ModelForm({ node, model, canEdit }: { node: PinnedNode; model: string; canEdit: boolean }) {
+function ModelForm({ node, model, canEdit, cacheLine }: { node: PinnedNode; model: string; canEdit: boolean; cacheLine: string | null }) {
   const [own, setOwn] = useState<ModelSettingsDraft>(() => ownSettingsOf(node, model))
   const [typed, setTyped] = useState<Typed>(() => ({ maxOutputTokens: own.maxOutputTokens, maxConcurrent: own.maxConcurrent }))
   const [where, setWhere] = useState<ModelField | null>(null)
@@ -248,6 +268,9 @@ function ModelForm({ node, model, canEdit }: { node: PinnedNode; model: string; 
     )
 
   const images = acceptsImages(node, own)
+  const connectionTtl = node.prompt_cache_ttl ?? '5m'
+  const cacheTtl = own.promptCacheTtl ?? connectionTtl
+  const resetTtl = resetButton('promptCacheTtl', 'Keep the prompt cache for an hour', own.promptCacheTtl !== null)
   const defaultImages = node.multimodal ? 'Yes' : 'No'
   const maxOutput = maxOutputOf(node, own, model)
   const context = contextLengthWords(node, model)
@@ -344,6 +367,36 @@ function ModelForm({ node, model, canEdit }: { node: PinnedNode; model: string; 
           concurrencyWords(node, own),
         )}
       />
+      {servesClaude(node) && (
+        <SettingRow
+          label="Keep the prompt cache for an hour"
+          saved={saved && where === 'promptCacheTtl'}
+          error={rowError('promptCacheTtl')}
+          hint={
+            <>
+              {own.promptCacheTtl === null
+                ? `Uses the connection's: ${ttlWords(connectionTtl)}.`
+                : `Set for this model; the connection's is ${ttlWords(connectionTtl)}.`}{' '}
+              An hour costs twice as much to write as five minutes, and pays when replies come more than five minutes apart;
+              igni asks for an hour only when every connection serving this model keeps it for an hour.
+              {cacheLine && <span style={{ display: 'block', marginTop: 'var(--space-2)' }}>{cacheLine}</span>}
+              {resetTtl && <span style={{ display: 'block', marginTop: 'var(--space-2)' }}>{resetTtl}</span>}
+            </>
+          }
+          control={
+            canEdit ? (
+              <Switch
+                label="Keep the prompt cache for an hour"
+                checked={cacheTtl === '1h'}
+                disabled={save.isPending}
+                onChange={(next) => change('promptCacheTtl', { promptCacheTtl: next ? '1h' : '5m' })}
+              />
+            ) : (
+              <span className="small muted">{cacheTtl === '1h' ? 'An hour' : 'Five minutes'}</span>
+            )
+          }
+        />
+      )}
     </DetailSection>
   )
 }

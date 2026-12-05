@@ -42,6 +42,12 @@ export interface UsageResponse {
   total_input_tokens: number
   total_output_tokens: number
   total_requests: number
+  /** Input the prompt cache served; null when no provider reported its cache. Absent from an older server. */
+  total_cache_read_tokens?: number | null
+  /** Input the prompt cache stored; null when no provider reported a write. */
+  total_cache_write_tokens?: number | null
+  /** The input of the requests whose provider reported its cache: what `total_cache_read_tokens` is a share of. */
+  total_cache_reported_input_tokens?: number | null
 }
 
 export type UsageScope = 'personal' | 'team'
@@ -76,6 +82,20 @@ export const useModelUsage = (scope: UsageScope, enabled: boolean) =>
     queryFn: () =>
       getOptional<ModelUsageResponse>('/portal/usage/models', (d) => isObject(d) && Array.isArray(d.models), { days: 30, scope, limit: 5 }),
     placeholderData: keepPreviousData,
+    enabled,
+  })
+
+/** One model's use by the whole organisation over 30 days: org admins only. */
+export const useOneModelUsage = (model: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['usage-models', 30, 'team', model],
+    queryFn: () =>
+      getOptional<ModelUsageResponse>('/portal/usage/models', (d) => isObject(d) && Array.isArray(d.models), {
+        days: 30,
+        scope: 'team',
+        limit: 1,
+        model,
+      }),
     enabled,
   })
 

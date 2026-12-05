@@ -287,10 +287,47 @@ describe('Usage', () => {
     ]
     const rows = usageByGroup([member({ user_id: 'a', total_tokens: 30 }), member({ user_id: 'b', total_tokens: 30 }), member({ user_id: 'c', total_tokens: 40 }), member({ user_id: 'z', total_tokens: 99 })], ms)
     expect(rows).toEqual([
-      { groupId: 'g1', name: 'Platform', people: 2, tokens: 60, share: 60 / 100 },
-      { groupId: 'g2', name: 'Default', people: 1, tokens: 40, share: 40 / 100 },
+      { groupId: 'g1', name: 'Platform', people: 2, tokens: 60, share: 60 / 100, cached: null },
+      { groupId: 'g2', name: 'Default', people: 1, tokens: 40, share: 40 / 100, cached: null },
     ])
     expect(usageByGroup([member({ user_id: 'a', total_tokens: 0 })], ms)).toEqual([])
+  })
+
+  test("each person's share of their input the prompt cache served, only where a provider reported it", () => {
+    const people = busiestPeople([
+      member({ user_id: 'a', total_tokens: 900, cache_read_tokens: 880, cache_reported_input_tokens: 1000 }),
+      member({ user_id: 'b', total_tokens: 800, cache_read_tokens: null, cache_reported_input_tokens: null }),
+      member({ user_id: 'c', total_tokens: 700 }),
+      member({ user_id: 'd', total_tokens: 600, cache_read_tokens: 0, cache_reported_input_tokens: 500 }),
+    ])
+    expect(people.map((x) => [x.userId, x.cached])).toEqual([
+      ['a', 0.88],
+      ['b', null],
+      ['c', null],
+      ['d', 0],
+    ])
+  })
+
+  test("a group's cache share is its reporting members' reads over their reported input, never diluted by the others", () => {
+    const ms: OrgGroupMembership[] = [
+      { user_id: 'a', group_id: 'g1', group_name: 'Platform', is_default: false },
+      { user_id: 'b', group_id: 'g1', group_name: 'Platform', is_default: false },
+      { user_id: 'c', group_id: 'g1', group_name: 'Platform', is_default: false },
+      { user_id: 'd', group_id: 'g2', group_name: 'Default', is_default: true },
+    ]
+    const rows = usageByGroup(
+      [
+        member({ user_id: 'a', total_tokens: 50, cache_read_tokens: 900, cache_reported_input_tokens: 1000 }),
+        member({ user_id: 'b', total_tokens: 40, cache_read_tokens: 100, cache_reported_input_tokens: 1000 }),
+        member({ user_id: 'c', total_tokens: 30_000, cache_read_tokens: null, cache_reported_input_tokens: null }),
+        member({ user_id: 'd', total_tokens: 10 }),
+      ],
+      ms,
+    )
+    expect(rows.map((r) => [r.name, r.cached])).toEqual([
+      ['Platform', 0.5],
+      ['Default', null],
+    ])
   })
 
   test('the trend: a round axis top, points across the width, bars only on days with requests', () => {

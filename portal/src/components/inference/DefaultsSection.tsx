@@ -7,14 +7,15 @@ import { TextInput } from '../../ui/inputs'
 import { SettingRow } from '../../ui/SettingRow'
 import { Switch } from '../../ui/Switch'
 import { useSavedFlash } from '../../ui/useSavedFlash'
+import { servesClaude } from './modelSettings'
 import { MAX_CONCURRENT_BOUND, MAX_OUTPUT_TOKENS_BOUND, wholeUpTo } from './nodeDraft'
 import { useNodeSave } from './useNodeSave'
 
-type Field = 'max_concurrent' | 'max_output_tokens' | 'multimodal'
+type Field = 'max_concurrent' | 'max_output_tokens' | 'multimodal' | 'prompt_cache_ttl'
 
 /**
  * The defaults the connection's models take: requests at a time, longest
- * reply, images. A switch saves at once, a number when it is left or on
+ * reply, images, and on Claude how long its prompt cache lives. A switch saves at once, a number when it is left or on
  * Enter; each sends only itself, so nothing else on the page is overwritten.
  */
 export function DefaultsSection({ node, canEdit }: { node: PinnedNode; canEdit: boolean }) {
@@ -135,6 +136,26 @@ export function DefaultsSection({ node, canEdit }: { node: PinnedNode; canEdit: 
           )
         }
       />
+      {servesClaude(node) && (
+        <SettingRow
+          label="Keep the prompt cache for an hour"
+          hint="Claude keeps a prompt it has cached for five minutes. An hour costs twice as much to write, and pays when replies come more than five minutes apart."
+          saved={saved && where === 'prompt_cache_ttl'}
+          error={errorAt('prompt_cache_ttl')}
+          control={
+            canEdit ? (
+              <Switch
+                label="Keep the prompt cache for an hour"
+                checked={node.prompt_cache_ttl === '1h'}
+                disabled={save.isPending}
+                onChange={(hour) => send('prompt_cache_ttl', { prompt_cache_ttl: hour ? '1h' : null })}
+              />
+            ) : (
+              <span className="small muted">{node.prompt_cache_ttl === '1h' ? 'An hour' : 'Five minutes'}</span>
+            )
+          }
+        />
+      )}
     </DetailSection>
   )
 }

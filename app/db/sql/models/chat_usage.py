@@ -26,7 +26,8 @@ class ChatUsage(TenantBase):
     #: Whether that connection was shared or the organisation's own (``ConnectionScope``). Null before t0036.
     backend_scope: Mapped[str | None] = Column(String(32), nullable=True)
     # How much of ``input_tokens`` the prompt cache read and wrote, where
-    # the backend reports it (Anthropic's API does). Null otherwise.
+    # the backend reports it: Claude's Messages API both, an OpenAI-style
+    # API the read (``prompt_tokens_details.cached_tokens``). Null otherwise.
     cache_read_tokens: Mapped[int | None] = Column(Integer, nullable=True)
     cache_write_tokens: Mapped[int | None] = Column(Integer, nullable=True)
     input_tokens: Mapped[int] = Column(Integer, nullable=False, default=0, server_default=text('0'))

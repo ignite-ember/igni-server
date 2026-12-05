@@ -14,6 +14,7 @@ import {
   type NodeDraft,
   INHERITED,
   modelRowProblem,
+  modelSettingsDraftOf,
   parseModelIds,
   pinnedNodeOf,
   pinnedNodeUpdateOf,
@@ -145,8 +146,24 @@ describe('the edit request', () => {
       modelSettings: { mini: { ...INHERITED, enabled: false }, gone: { ...INHERITED, maxConcurrent: '2' }, 'gpt-5': INHERITED },
     }
     expect(pinnedNodeUpdateOf(draft, AMBIENT).model_settings).toEqual([
-      { model: 'mini', enabled: false, multimodal: null, max_output_tokens: null, max_concurrent: null },
+      { model: 'mini', enabled: false, multimodal: null, max_output_tokens: null, max_concurrent: null, prompt_cache_ttl: null },
     ])
+  })
+
+  test("a Claude model's hour-long prompt cache goes back with it, and alone keeps its entry", () => {
+    const draft: NodeDraft = { ...AZURE, modelsText: 'gpt-5', modelSettings: { 'gpt-5': { ...INHERITED, promptCacheTtl: '1h' } } }
+    expect(pinnedNodeUpdateOf(draft, AMBIENT).model_settings).toEqual([
+      { model: 'gpt-5', enabled: null, multimodal: null, max_output_tokens: null, max_concurrent: null, prompt_cache_ttl: '1h' },
+    ])
+  })
+
+  test("a stored hour or five minutes reads back as set; none takes the connection's", () => {
+    const stored = modelSettingsDraftOf([
+      { model: 'a', enabled: null, multimodal: null, max_output_tokens: null, max_concurrent: null, prompt_cache_ttl: '1h' },
+      { model: 'b', enabled: false, multimodal: null, max_output_tokens: null, max_concurrent: null, prompt_cache_ttl: '5m' },
+      { model: 'c', enabled: false, multimodal: null, max_output_tokens: null, max_concurrent: null },
+    ])
+    expect([stored.a.promptCacheTtl, stored.b.promptCacheTtl, stored.c.promptCacheTtl]).toEqual(['1h', '5m', null])
   })
 
   test('the add form refuses a maximum output that is not a whole number of at least 1', () => {

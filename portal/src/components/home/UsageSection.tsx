@@ -5,12 +5,14 @@
  * than it says so in their place, and the rest of the section stands.
  */
 
+import { Fragment } from 'react'
+
 import type { ModelUsageResponse, OrgGroupMembership, TeamMember } from '../../types'
 import { formatTokens } from '../../utils/formatTokens'
 import { RankPip } from '../people/Insignia'
 import { HomeError, HomeSection, HomeUnavailable, Stat } from './HomeSection'
 import { activeDays, busiestDay, busiestPeople, fillDays, usageByGroup } from './homeData'
-import { modelRows } from './homeInsights'
+import { cacheShare, cacheWords, modelRows, percentWords, requestWords } from './homeInsights'
 import { UNAVAILABLE, type Optional, type UsageResponse, type UsageScope } from './homeQueries'
 import { shortDay } from './trendGeometry'
 import { UsageTrend } from './UsageTrend'
@@ -40,6 +42,24 @@ function Bar({ share }: { share: number }) {
   )
 }
 
+/** What a row's subject did, its parts joined by " · " and broken only between them. */
+function RankMeta({ parts }: { parts: (string | null)[] }) {
+  const shown = parts.filter((p): p is string => p !== null)
+  return (
+    <span className="home-rank-meta">
+      {shown.map((p, i) => (
+        <Fragment key={p}>
+          {i > 0 && ' '}
+          <span className="home-rank-part">
+            {p}
+            {i < shown.length - 1 && ' ·'}
+          </span>
+        </Fragment>
+      ))}
+    </span>
+  )
+}
+
 function MostUsedModels({ models }: { models: NonNullable<UsageSectionProps['models']> }) {
   if (models.isError && models.data === undefined) return <HomeError what="the models" retry={models.retry} />
   if (models.data === UNAVAILABLE) return <HomeUnavailable what="Most-used models" />
@@ -53,8 +73,10 @@ function MostUsedModels({ models }: { models: NonNullable<UsageSectionProps['mod
         {rows.map((m) => (
           <li key={m.model} className="home-rank-row">
             <span className="home-rank-who">
-              <span className="home-rank-name">{m.model}</span>
-              <span className="faint small">{m.requests === 1 ? '1 request' : `${m.requests.toLocaleString()} requests`}</span>
+              <span className="home-rank-label">
+                <span className="home-rank-name">{m.model}</span>
+                <RankMeta parts={[requestWords(m.requests), m.cached === null ? null : cacheWords(m.cached)]} />
+              </span>
             </span>
             <Bar share={m.share} />
             <span className="home-num">{formatTokens(m.tokens)}</span>
@@ -69,6 +91,7 @@ export function UsageSection({ usage, loading, error, retry, scope, onScope, mem
   const points = usage ? fillDays(usage.data, 30, now) : []
   const hasUsage = !!usage && (usage.total_tokens > 0 || usage.total_requests > 0 || usage.data.length > 0)
   const best = busiestDay(points)
+  const cached = usage ? cacheShare(usage.total_cache_read_tokens, usage.total_cache_reported_input_tokens) : null
   const people = scope === 'team' && members ? busiestPeople(members, 5, superAdminId) : []
   const groups = scope === 'team' && members && memberships ? usageByGroup(members, memberships) : []
 
@@ -100,13 +123,14 @@ export function UsageSection({ usage, loading, error, retry, scope, onScope, mem
     >
       {usage && (
         <>
-          <div className="home-stats">
+          <div className={cached === null ? 'home-stats' : 'home-stats home-stats--five'}>
             <Stat
               value={formatTokens(usage.total_tokens)}
               label="Tokens (≈ words the model read and wrote)"
               hint={`${formatTokens(usage.total_input_tokens)} read · ${formatTokens(usage.total_output_tokens)} written`}
             />
             <Stat value={usage.total_requests.toLocaleString()} label="Requests to the model" />
+            {cached !== null && <Stat value={percentWords(cached)} label="From the prompt cache" hint="Share of input, where the provider reports it" />}
             <Stat value={`${activeDays(points)} of 30`} label="Days igni was used" />
             {best && <Stat value={shortDay(best.date)} label="Busiest day" hint={`${formatTokens(best.total_tokens)} tokens`} />}
           </div>
@@ -122,7 +146,10 @@ export function UsageSection({ usage, loading, error, retry, scope, onScope, mem
                       <li key={p.userId} className="home-rank-row">
                         <span className="home-rank-who">
                           <RankPip rank={p.rank} />
-                          <span className="home-rank-name">{p.name}</span>
+                          <span className="home-rank-label">
+                            <span className="home-rank-name">{p.name}</span>
+                            <RankMeta parts={[requestWords(p.requests), p.cached === null ? null : cacheWords(p.cached)]} />
+                          </span>
                         </span>
                         <Bar share={p.share} />
                         <span className="home-num">{formatTokens(p.tokens)}</span>
@@ -138,8 +165,10 @@ export function UsageSection({ usage, loading, error, retry, scope, onScope, mem
                     {groups.map((g) => (
                       <li key={g.groupId} className="home-rank-row">
                         <span className="home-rank-who">
-                          <span className="home-rank-name">{g.name}</span>
-                          <span className="faint small">{g.people === 1 ? '1 person' : `${g.people} people`}</span>
+                          <span className="home-rank-label">
+                            <span className="home-rank-name">{g.name}</span>
+                            <RankMeta parts={[g.people === 1 ? '1 person' : `${g.people} people`, g.cached === null ? null : cacheWords(g.cached)]} />
+                          </span>
                         </span>
                         <Bar share={g.share} />
                         <span className="home-num">{Math.round(g.share * 100)}%</span>

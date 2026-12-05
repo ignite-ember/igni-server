@@ -134,10 +134,12 @@ export interface ModelSettingsDraft {
   multimodal: boolean | null
   maxOutputTokens: string
   maxConcurrent: string
+  /** Its own prompt cache lifetime; null takes the connection's. */
+  promptCacheTtl: '5m' | '1h' | null
 }
 
 /** A model that sets nothing: every value the connection's default. */
-export const INHERITED: ModelSettingsDraft = { enabled: null, multimodal: null, maxOutputTokens: '', maxConcurrent: '' }
+export const INHERITED: ModelSettingsDraft = { enabled: null, multimodal: null, maxOutputTokens: '', maxConcurrent: '', promptCacheTtl: null }
 
 /** Stored settings, by model, as typed. */
 export function modelSettingsDraftOf(settings: ModelSettings[]): Record<string, ModelSettingsDraft> {
@@ -149,6 +151,7 @@ export function modelSettingsDraftOf(settings: ModelSettings[]): Record<string, 
         multimodal: s.multimodal,
         maxOutputTokens: s.max_output_tokens == null ? '' : String(s.max_output_tokens),
         maxConcurrent: s.max_concurrent == null ? '' : String(s.max_concurrent),
+        promptCacheTtl: s.prompt_cache_ttl ?? null,
       },
     ]),
   )
@@ -182,8 +185,9 @@ export function modelSettingOf(model: string, row: ModelSettingsDraft): ModelSet
     multimodal: row.multimodal,
     max_output_tokens: wholeUpTo(row.maxOutputTokens, MAX_OUTPUT_TOKENS_BOUND) ?? null,
     max_concurrent: wholeUpTo(row.maxConcurrent, MAX_CONCURRENT_BOUND) ?? null,
+    prompt_cache_ttl: row.promptCacheTtl,
   }
-  const setsSomething = [setting.enabled, setting.multimodal, setting.max_output_tokens, setting.max_concurrent].some(
+  const setsSomething = [setting.enabled, setting.multimodal, setting.max_output_tokens, setting.max_concurrent, setting.prompt_cache_ttl].some(
     (value) => value !== null,
   )
   return setsSomething ? setting : null

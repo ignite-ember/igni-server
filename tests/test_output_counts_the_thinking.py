@@ -217,7 +217,8 @@ class TestTheNonStreamedAnswer:
 
         resp = await _ask(client, token)
 
-        assert resp.json()['usage'] == _OPENAI_USAGE
+        # A prompt breakdown it did not send is null, as a completion breakdown is.
+        assert resp.json()['usage'] == {**_OPENAI_USAGE, 'prompt_tokens_details': None}
 
     async def test_passes_geminis_thinking_count_back(self, client, person, route):
         token, _org = person

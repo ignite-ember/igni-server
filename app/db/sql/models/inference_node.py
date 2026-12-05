@@ -79,7 +79,10 @@ class InferenceNode(TenantBase):
     multimodal: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('false'))
     #: The longest reply a request may ask of it, in tokens; null leaves each model to what its server reported.
     max_output_tokens: Mapped[int | None] = Column(Integer, nullable=True)
-    #: Each served model's own settings, `[{"model", "enabled", "multimodal", "max_output_tokens", "max_concurrent"}]`.
+    #: How long Claude keeps a prompt cache for its models, `5m` or `1h`; null is five minutes. Claude only.
+    prompt_cache_ttl: Mapped[str | None] = Column(Text, nullable=True)
+    #: Each served model's own settings, `[{"model", "enabled", "multimodal", "max_output_tokens", "max_concurrent",
+    #: "prompt_cache_ttl"}]`.
     model_settings: Mapped[Any] = Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
     #: The ids an own server's `/models` listed when last asked, served or not; null when never asked.
     discovered_models: Mapped[Any] = Column(JSONB, nullable=True)

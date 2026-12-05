@@ -113,6 +113,7 @@ class ChatRequestContext:
                 output_tokens=billed.output_tokens,
                 total_tokens=billed.total_tokens,
                 reasoning_tokens=billed.reasoning_tokens,
+                cache_read_tokens=billed.cache_read_tokens,
                 duration=round(duration, 3),
                 stream=stream,
                 backend_id=self._lease.backend_id,

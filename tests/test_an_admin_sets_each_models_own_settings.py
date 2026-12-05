@@ -35,7 +35,13 @@ NODE = {
     'models': ['gpt-5-chat-latest', 'gpt-5', 'local-llm'],
 }
 #: Every setting null, as the API returns one.
-NULLS = {'enabled': None, 'multimodal': None, 'max_output_tokens': None, 'max_concurrent': None}
+NULLS = {
+    'enabled': None,
+    'multimodal': None,
+    'max_output_tokens': None,
+    'max_concurrent': None,
+    'prompt_cache_ttl': None,
+}
 CHAT_LATEST = {**NULLS, 'model': 'gpt-5-chat-latest', 'max_output_tokens': 16_384}
 
 

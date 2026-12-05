@@ -49,6 +49,9 @@ class UsageService:
             total_output_tokens=totals.output_tokens,
             total_reasoning_tokens=totals.reasoning_tokens,
             total_requests=totals.request_count,
+            total_cache_read_tokens=totals.cache_read_tokens,
+            total_cache_write_tokens=totals.cache_write_tokens,
+            total_cache_reported_input_tokens=totals.cache_reported_input_tokens,
         )
 
     async def get_models(
@@ -58,10 +61,13 @@ class UsageService:
         days: int,
         scope: Literal['personal', 'team'] = 'personal',
         limit: int = 10,
+        model: str | None = None,
     ) -> ModelUsageResponse:
-        """The most-used models; as with `get_usage`, whether `team` is allowed is the endpoint's to decide."""
+        """The most-used models, or only *model*; as with `get_usage`, whether `team` is allowed is the endpoint's."""
         user_ids = [current_user.user_id] if scope == 'personal' else None
-        models = await self._usage.per_model(org_id=current_user.org_id, days=days, user_ids=user_ids, limit=limit)
+        models = await self._usage.per_model(
+            org_id=current_user.org_id, days=days, user_ids=user_ids, limit=limit, model=model
+        )
         return ModelUsageResponse(
             days=days,
             scope=scope,
