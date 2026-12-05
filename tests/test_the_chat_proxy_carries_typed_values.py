@@ -102,6 +102,7 @@ class TestSwitchingNodes:
                 'output_tokens': 2,
                 'total_tokens': 3,
                 'reasoning_tokens': None,
+                'cache_read_tokens': None,
                 'duration': 0.5,
                 'stream': True,
                 'backend_id': 'node-2',

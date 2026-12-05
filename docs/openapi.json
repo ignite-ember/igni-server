@@ -2018,6 +2018,16 @@
             "description": "Takes image input: true only when every connection serving it to the caller's organisation does",
             "title": "Multimodal",
             "type": "boolean"
+          },
+          "prompt_cache_ttl": {
+            "default": "5m",
+            "description": "How long a client should ask Claude to keep its prompt cache, as cache_control's ttl: 1h only when every connection serving it to the caller's organisation keeps it for an hour",
+            "enum": [
+              "5m",
+              "1h"
+            ],
+            "title": "Prompt Cache Ttl",
+            "type": "string"
           }
         },
         "required": [
@@ -2754,6 +2764,16 @@
             "default": 0,
             "title": "Prompt Tokens",
             "type": "integer"
+          },
+          "prompt_tokens_details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PromptTokensDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "total_tokens": {
             "default": 0,
@@ -7650,6 +7670,22 @@
             ],
             "description": "Whether it accepts images here. Null: the connection's multimodal",
             "title": "Multimodal"
+          },
+          "prompt_cache_ttl": {
+            "anyOf": [
+              {
+                "enum": [
+                  "5m",
+                  "1h"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long Claude keeps its prompt cache: '1h' costs twice as much to write and pays when replies come more than five minutes apart. A Claude connection only. Null: five minutes",
+            "title": "Prompt Cache Ttl"
           }
         },
         "required": [
@@ -7661,6 +7697,39 @@
       "ModelUsagePoint": {
         "description": "One model's tokens and requests over the window.",
         "properties": {
+          "cache_read_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cache Read Tokens"
+          },
+          "cache_reported_input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cache Reported Input Tokens"
+          },
+          "cache_write_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cache Write Tokens"
+          },
           "input_tokens": {
             "title": "Input Tokens",
             "type": "integer"
@@ -12021,6 +12090,25 @@
           "grown_at"
         ],
         "title": "ProducerVolumeRow",
+        "type": "object"
+      },
+      "PromptTokensDetails": {
+        "additionalProperties": true,
+        "description": "How the provider breaks the prompt down. Passed back whole, fields this server does not read included.",
+        "properties": {
+          "cached_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cached Tokens"
+          }
+        },
+        "title": "PromptTokensDetails",
         "type": "object"
       },
       "PublicJwk": {
@@ -29491,7 +29579,7 @@
     },
     "/v1/portal/usage/models": {
       "get": {
-        "description": "The most-used models over the window: tokens and requests per model",
+        "description": "The most-used models over the window: tokens and requests per model, and how much of each one's input the prompt cache served",
         "operationId": "get_model_usage_v1_portal_usage_models_get",
         "parameters": [
           {
@@ -29530,6 +29618,26 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Only this model",
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this model",
+              "title": "Model"
             }
           }
         ],

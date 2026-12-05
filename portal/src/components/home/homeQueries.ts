@@ -79,6 +79,20 @@ export const useModelUsage = (scope: UsageScope, enabled: boolean) =>
     enabled,
   })
 
+/** One model's use by the whole organisation over 30 days: org admins only. */
+export const useOneModelUsage = (model: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['usage-models', 30, 'team', model],
+    queryFn: () =>
+      getOptional<ModelUsageResponse>('/portal/usage/models', (d) => isObject(d) && Array.isArray(d.models), {
+        days: 30,
+        scope: 'team',
+        limit: 1,
+        model,
+      }),
+    enabled,
+  })
+
 /** Super admins only, like the licence it is joined with. */
 export const useLicenceSeats = (enabled: boolean) =>
   useQuery({

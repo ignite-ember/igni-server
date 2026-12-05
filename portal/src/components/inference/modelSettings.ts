@@ -65,6 +65,11 @@ export interface MaxOutput {
 /** The kinds on Anthropic's Messages API, which requires a max output on every request. */
 const MESSAGES_API_KINDS: ReadonlySet<BackendKind> = new Set<BackendKind>(['anthropic', 'bedrock', 'vertex_anthropic', 'azure_anthropic'])
 
+/** Whether the connection serves Claude on the Messages API, where a prompt cache's lifetime can be set. */
+export function servesClaude(node: PinnedNode): boolean {
+  return MESSAGES_API_KINDS.has(node.kind)
+}
+
 /** What igni sends on the Messages API when nothing sets or reports a max output (igni-core's fallback). */
 export const MESSAGES_API_FALLBACK_TOKENS = 8192
 

@@ -18,7 +18,7 @@ import { EditNodePage } from '../EditNodePage'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 
-const NULLS = { enabled: null, multimodal: null, max_output_tokens: null, max_concurrent: null }
+const NULLS = { enabled: null, multimodal: null, max_output_tokens: null, max_concurrent: null, prompt_cache_ttl: null }
 const OWN_LIMITS: ModelSettings = { ...NULLS, model: 'igni-1.0-27b', multimodal: false, max_output_tokens: 32000, max_concurrent: 4 }
 const OFF: ModelSettings = { ...NULLS, model: 'legal-review', enabled: false }
 

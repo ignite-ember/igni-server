@@ -151,6 +151,8 @@ export interface ModelSettings {
   max_output_tokens: number | null
   /** Its requests at a time, within the connection's. Null: only the connection's limit. */
   max_concurrent: number | null
+  /** How long Claude keeps its prompt cache; a Claude connection only. Null: five minutes. */
+  prompt_cache_ttl?: '5m' | '1h' | null
 }
 
 /** What an own server's model listing reported of one model; null where it said nothing. */
@@ -1471,6 +1473,12 @@ export interface ModelUsage {
   output_tokens: number
   total_tokens: number
   request_count: number
+  /** Input its prompt cache served; null when no provider reported its cache. Absent from an older server. */
+  cache_read_tokens?: number | null
+  /** Input its prompt cache stored; null when no provider reported a write. */
+  cache_write_tokens?: number | null
+  /** The input of the requests whose provider reported its cache: what `cache_read_tokens` is a share of. */
+  cache_reported_input_tokens?: number | null
 }
 
 export interface ModelUsageResponse {

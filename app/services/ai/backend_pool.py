@@ -258,7 +258,8 @@ class InferenceBackendPool:
 
         Its longest reply is the smallest of its connections' (`InferenceBackend.output_limit_for`), with
         where that one came from; its context length the smallest its servers reported. It takes images
-        when it does on every connection serving it. A model switched off on a connection is not served there.
+        when it does on every connection serving it, and keeps its prompt cache for an hour when every one
+        does. A model switched off on a connection is not served there.
         """
         backends = self._visible(await self._provider.for_org(org_id), org_id)
         drained = await self._drains.drained_ids()
@@ -268,10 +269,14 @@ class InferenceBackendPool:
                 for name in backend.enabled_models:
                     sees = backend.accepts_images_for(name)
                     known = served.get(name)
+                    ttl = backend.prompt_cache_ttl_for(name)
                     if known is None:
-                        served[name] = known = ServedModel(id=name, wire=backend.wire, multimodal=sees)
-                    elif not sees:
-                        known.multimodal = False
+                        served[name] = known = ServedModel(
+                            id=name, wire=backend.wire, multimodal=sees, prompt_cache_ttl=ttl
+                        )
+                    else:
+                        known.multimodal = known.multimodal and sees
+                        known.prompt_cache_ttl = '1h' if known.prompt_cache_ttl == ttl == '1h' else '5m'
                     self._hold_to(known, backend, name)
         return list(served.values())
 

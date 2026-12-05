@@ -128,3 +128,70 @@ async def test_out_of_range_asks_are_refused(client, acme, params) -> None:
 
 async def test_nobody_signed_in_is_refused(client) -> None:
     assert (await client.get(_PATH)).status_code == 401
+
+
+async def _cached(org_id: str, model: str, *, prompt: int, read: int | None, write: int | None = None) -> None:
+    await ChatUsageDB().log(
+        user_id='ada',
+        org_id=org_id,
+        model=model,
+        input_tokens=prompt,
+        output_tokens=10,
+        total_tokens=prompt + 10,
+        duration=1.0,
+        stream=False,
+        cache_read_tokens=read,
+        cache_write_tokens=write,
+    )
+
+
+async def test_each_model_says_how_much_of_its_input_the_cache_served(client, acme) -> None:
+    org_id, ada, _ = acme
+    await _cached(org_id, 'claude', prompt=10_000, read=9_000, write=800)
+    await _cached(org_id, 'claude', prompt=12_000, read=11_000, write=900)
+
+    claude = (await client.get(_PATH, headers=ada)).json()['models'][0]
+
+    assert (claude['cache_read_tokens'], claude['cache_write_tokens'], claude['cache_reported_input_tokens']) == (
+        20_000,
+        1_700,
+        22_000,
+    )
+
+
+async def test_requests_whose_provider_says_nothing_of_its_cache_do_not_dilute_it(client, acme) -> None:
+    """A node that reports no cache is not a cache that read nothing: its input is left out of the share."""
+    org_id, ada, _ = acme
+    await _cached(org_id, 'qwen', prompt=4_000, read=3_000)
+    await _cached(org_id, 'qwen', prompt=50_000, read=None)
+
+    qwen = (await client.get(_PATH, headers=ada)).json()['models'][0]
+
+    assert (qwen['input_tokens'], qwen['cache_read_tokens'], qwen['cache_reported_input_tokens']) == (
+        54_000,
+        3_000,
+        4_000,
+    )
+
+
+async def test_a_model_no_provider_reported_a_cache_for_has_none(client, acme) -> None:
+    org_id, ada, _ = acme
+    await _use(org_id, 'ada', 'local', 100)
+
+    local = (await client.get(_PATH, headers=ada)).json()['models'][0]
+
+    assert (local['cache_read_tokens'], local['cache_write_tokens'], local['cache_reported_input_tokens']) == (
+        None,
+        None,
+        None,
+    )
+
+
+async def test_one_model_can_be_asked_for_alone(client, acme) -> None:
+    org_id, ada, _ = acme
+    await _cached(org_id, 'claude', prompt=10_000, read=9_000)
+    await _use(org_id, 'ada', 'busier', 900_000)
+
+    body = (await client.get(_PATH, params={'model': 'claude', 'limit': 1}, headers=ada)).json()
+
+    assert [(m['model'], m['cache_read_tokens']) for m in body['models']] == [('claude', 9_000)]

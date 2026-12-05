@@ -10,6 +10,7 @@ of it: enough to address and sign the call, and to give the slot back.
 from __future__ import annotations
 
 import json
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator, ValidationError
 
@@ -181,6 +182,10 @@ class InferenceBackend(BaseModel):
         own = self.settings_for(model).multimodal
         return own if own is not None else self.multimodal
 
+    def prompt_cache_ttl_for(self, model: str) -> Literal['5m', '1h']:
+        """How long Claude keeps *model*'s prompt cache here: its own setting, else five minutes."""
+        return self.settings_for(model).prompt_cache_ttl or '5m'
+
     def model_concurrency_limit(self, model: str) -> int | None:
         """*model*'s own requests at a time here; None when only the connection's limit holds it."""
         return self.settings_for(model).max_concurrent
@@ -322,6 +327,9 @@ class InferenceBackend(BaseModel):
                 f"{where}: a model's requests at a time exceed the connection's {self.max_concurrent}: "
                 f'{", ".join(over)}'
             )
+        cached = [setting.model for setting in self.model_settings if setting.prompt_cache_ttl is not None]
+        if cached and self.wire is not Wire.ANTHROPIC:
+            raise ValueError(f"{where}: a prompt cache's lifetime is for a Claude connection only: {', '.join(cached)}")
         self.model_settings = [setting for setting in self.model_settings if setting.sets_anything]
 
     def _auth_fits(self, where: str, auth: AuthMethod) -> None:

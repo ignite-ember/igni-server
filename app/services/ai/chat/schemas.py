@@ -176,6 +176,10 @@ class BilledUsage(BaseModel):
     a provider whose total is prompt plus completion has none, and adds
     nothing. Thinking is added only when the provider reports thinking:
     a total that is larger for any other reason is left alone.
+
+    The prompt cache's share is `prompt_tokens_details.cached_tokens`
+    (OpenAI, Azure OpenAI, vLLM with prefix caching): already within
+    `prompt_tokens`, so it is held to it.
     """
 
     input_tokens: int = 0
@@ -183,11 +187,18 @@ class BilledUsage(BaseModel):
     total_tokens: int = 0
     #: The provider's thinking count, already within `output_tokens`; None when it reports none.
     reasoning_tokens: int | None = None
+    #: The part of `input_tokens` its prompt cache served (`prompt_tokens_details.cached_tokens`); None when it
+    #: reports none.
+    cache_read_tokens: int | None = None
 
     @classmethod
     def of(cls, usage: CompletionUsage) -> BilledUsage:
         details = usage.completion_tokens_details
         reasoning = details.reasoning_tokens if details is not None else None
+        prompt = usage.prompt_tokens_details
+        cached = prompt.cached_tokens if prompt is not None else None
+        if cached is not None:
+            cached = min(max(cached, 0), usage.prompt_tokens)
         outside_completion = usage.total_tokens - usage.prompt_tokens - usage.completion_tokens
         uncounted_thinking = min(max(outside_completion, 0), reasoning or 0)
         return cls(
@@ -195,6 +206,7 @@ class BilledUsage(BaseModel):
             output_tokens=usage.completion_tokens + uncounted_thinking,
             total_tokens=usage.total_tokens,
             reasoning_tokens=reasoning,
+            cache_read_tokens=cached,
         )
 
 

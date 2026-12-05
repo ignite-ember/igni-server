@@ -10,7 +10,7 @@ import { formatTokens } from '../../utils/formatTokens'
 import { RankPip } from '../people/Insignia'
 import { HomeError, HomeSection, HomeUnavailable, Stat } from './HomeSection'
 import { activeDays, busiestDay, busiestPeople, fillDays, usageByGroup } from './homeData'
-import { modelRows } from './homeInsights'
+import { cacheWords, modelRows } from './homeInsights'
 import { UNAVAILABLE, type Optional, type UsageResponse, type UsageScope } from './homeQueries'
 import { shortDay } from './trendGeometry'
 import { UsageTrend } from './UsageTrend'
@@ -54,7 +54,10 @@ function MostUsedModels({ models }: { models: NonNullable<UsageSectionProps['mod
           <li key={m.model} className="home-rank-row">
             <span className="home-rank-who">
               <span className="home-rank-name">{m.model}</span>
-              <span className="faint small">{m.requests === 1 ? '1 request' : `${m.requests.toLocaleString()} requests`}</span>
+              <span className="faint small">
+                {m.requests === 1 ? '1 request' : `${m.requests.toLocaleString()} requests`}
+                {m.cached !== null && ` · ${cacheWords(m.cached)}`}
+              </span>
             </span>
             <Bar share={m.share} />
             <span className="home-num">{formatTokens(m.tokens)}</span>

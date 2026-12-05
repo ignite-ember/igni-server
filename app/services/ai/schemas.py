@@ -162,6 +162,8 @@ class ServedModel(BaseModel):
     max_output_tokens_source: OutputLimitSource | None = None
     #: The smallest context length its servers' listings reported; None when none did.
     context_length: int | None = None
+    #: An hour only when every connection serving it keeps its prompt cache for an hour, else five minutes.
+    prompt_cache_ttl: Literal['5m', '1h'] = '5m'
 
 
 class BackendStatus(BaseModel):

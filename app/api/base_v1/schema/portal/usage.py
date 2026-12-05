@@ -34,6 +34,12 @@ class ModelUsagePoint(BaseModel):
     output_tokens: int
     total_tokens: int
     request_count: int
+    #: Input its prompt cache served; null when no request's provider reported its cache.
+    cache_read_tokens: int | None = None
+    #: Input its prompt cache stored; null when no request's provider reported a write.
+    cache_write_tokens: int | None = None
+    #: The input of the requests whose provider reported its cache: what `cache_read_tokens` is a share of.
+    cache_reported_input_tokens: int | None = None
 
 
 class ModelUsageResponse(BaseModel):

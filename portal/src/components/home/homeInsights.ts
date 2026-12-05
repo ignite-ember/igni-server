@@ -17,6 +17,39 @@ export interface ModelRow {
   requests: number
   /** Against the busiest model, for its bar. */
   share: number
+  /** The share of its input the prompt cache served; null when no provider reported its cache. */
+  cached: number | null
+}
+
+/**
+ * The share of a model's input its prompt cache served, over the requests
+ * whose provider reported its cache; null when none did, or from a server
+ * too old to say.
+ */
+export function cacheShareOf(m: Pick<ModelUsage, 'cache_read_tokens' | 'cache_reported_input_tokens'>): number | null {
+  const read = m.cache_read_tokens
+  const of = m.cache_reported_input_tokens
+  if (read == null || of == null || of <= 0) return null
+  return Math.min(Math.max(read / of, 0), 1)
+}
+
+/** "88%"; above none but under one percent is "under 1%", never a rounded 0%, and short of all is never 100%. */
+export function percentWords(share: number): string {
+  if (share > 0 && share < 0.01) return 'under 1%'
+  if (share < 1 && share > 0.99) return 'over 99%'
+  return `${Math.round(share * 100)}%`
+}
+
+/** One model's 30 days for the organisation, as its page says how much of its input the cache served. */
+export function modelCacheLine(usage: ModelUsage | undefined): string {
+  const share = usage ? cacheShareOf(usage) : null
+  if (share === null) return 'No request for it reported its cache in the last 30 days.'
+  return `${percentWords(share)} of your organisation's input to it in the last 30 days was read from the cache, on every connection that serves it.`
+}
+
+/** "88% from cache". */
+export function cacheWords(share: number): string {
+  return `${percentWords(share)} from cache`
 }
 
 /** The busiest models first, at most `limit`; a model with nothing to show is left out. */
@@ -26,7 +59,13 @@ export function modelRows(models: ModelUsage[], limit = 5): ModelRow[] {
     .sort((a, b) => b.total_tokens - a.total_tokens || b.request_count - a.request_count)
     .slice(0, limit)
   const top = used[0]?.total_tokens ?? 0
-  return used.map((m) => ({ model: m.model, tokens: m.total_tokens, requests: m.request_count, share: top > 0 ? m.total_tokens / top : 0 }))
+  return used.map((m) => ({
+    model: m.model,
+    tokens: m.total_tokens,
+    requests: m.request_count,
+    share: top > 0 ? m.total_tokens / top : 0,
+    cached: cacheShareOf(m),
+  }))
 }
 
 /** How long ago a report came in, in words. */

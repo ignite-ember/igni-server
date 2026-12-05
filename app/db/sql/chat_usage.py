@@ -160,11 +160,18 @@ class ChatUsageDB(TenantData):
         days: int = 30,
         user_ids: list[str] | None = None,
         limit: int = 10,
+        model: str | None = None,
     ) -> list[ModelUsage]:
-        """Each model's totals over the last N days, most tokens first, at most `limit` models."""
+        """Each model's totals over the last N days, most tokens first, at most `limit` models; only *model*'s if given.
+
+        Its cache counts are over the requests whose provider reported a
+        read: `cache_reported_input_tokens` is their input, so a share of it
+        is not diluted by requests to a provider that says nothing.
+        """
         since = datetime.now(timezone.utc) - timedelta(days=days)
         total = func.sum(ChatUsage.total_tokens)
         requests = func.count()
+        reported = ChatUsage.cache_read_tokens.is_not(None)
         async with self.session_scope(org_id) as session:
             q = select(
                 ChatUsage.model,
@@ -172,9 +179,14 @@ class ChatUsageDB(TenantData):
                 func.sum(ChatUsage.output_tokens).label('output_tokens'),
                 total.label('total_tokens'),
                 requests.label('request_count'),
+                func.sum(ChatUsage.cache_read_tokens).label('cache_read_tokens'),
+                func.sum(ChatUsage.cache_write_tokens).label('cache_write_tokens'),
+                func.sum(ChatUsage.input_tokens).filter(reported).label('cache_reported_input_tokens'),
             ).where(ChatUsage.org_id == org_id, ChatUsage.created_at >= since)
             if user_ids:
                 q = q.where(ChatUsage.user_id.in_(user_ids))
+            if model is not None:
+                q = q.where(ChatUsage.model == model)
             q = q.group_by(ChatUsage.model).order_by(total.desc(), requests.desc(), ChatUsage.model).limit(limit)
             rows = (await session.execute(q)).all()
         return [
@@ -184,6 +196,9 @@ class ChatUsageDB(TenantData):
                 output_tokens=int(r.output_tokens),
                 total_tokens=int(r.total_tokens),
                 request_count=int(r.request_count),
+                cache_read_tokens=_count_or_none(r.cache_read_tokens),
+                cache_write_tokens=_count_or_none(r.cache_write_tokens),
+                cache_reported_input_tokens=_count_or_none(r.cache_reported_input_tokens),
             )
             for r in rows
         ]

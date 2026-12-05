@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 
 import { server } from '../../../test/server'
 import type { LicenceModuleStatus, LicenceSeatReport, ModelUsage, OrgAwakeTime } from '../../../types'
-import { cloudTime, hours, modelRows, reportedAgo, seatLine } from '../homeInsights'
+import { cacheShareOf, cacheWords, cloudTime, hours, modelCacheLine, modelRows, percentWords, reportedAgo, seatLine } from '../homeInsights'
 import { getOptional, UNAVAILABLE } from '../homeQueries'
 
 const NOW = Date.parse('2026-12-01T12:00:00Z')
@@ -66,6 +66,54 @@ describe('modelRows', () => {
     expect(modelRows([model('idle', 0, 0), model('used', 0, 3)]).map((r) => r.model)).toEqual(['used'])
     expect(modelRows([model('used', 0, 3)])[0].share).toBe(0)
     expect(modelRows([])).toEqual([])
+  })
+})
+
+describe('how much of a model\'s input the prompt cache served', () => {
+  const cached = (read: number | null, of: number | null): ModelUsage => ({
+    ...model('claude', 1000, 2),
+    cache_read_tokens: read,
+    cache_reported_input_tokens: of,
+  })
+
+  test('the share is of the input whose provider reported its cache', () => {
+    expect(cacheShareOf(cached(880, 1000))).toBe(0.88)
+    expect(cacheShareOf(cached(0, 1000))).toBe(0)
+  })
+
+  test('no report, nothing reported against, or an older server is no share', () => {
+    expect(cacheShareOf(cached(null, null))).toBeNull()
+    expect(cacheShareOf(cached(0, 0))).toBeNull()
+    expect(cacheShareOf(model('old-server', 10, 1))).toBeNull()
+  })
+
+  test('a count past its input is held to all of it', () => {
+    expect(cacheShareOf(cached(1200, 1000))).toBe(1)
+  })
+
+  test('in words, never rounding a little to nothing or nearly all to all', () => {
+    expect(percentWords(0.88)).toBe('88%')
+    expect(percentWords(0)).toBe('0%')
+    expect(percentWords(1)).toBe('100%')
+    expect(percentWords(0.004)).toBe('under 1%')
+    expect(percentWords(0.996)).toBe('over 99%')
+    expect(cacheWords(0.5)).toBe('50% from cache')
+  })
+
+  test('each model row carries its share', () => {
+    const rows = modelRows([cached(900, 1000), model('local', 500, 1)])
+    expect(rows.map((r) => [r.model, r.cached])).toEqual([
+      ['claude', 0.9],
+      ['local', null],
+    ])
+  })
+
+  test("a model's page says it of the organisation's input, or that nothing reported it", () => {
+    expect(modelCacheLine(cached(880, 1000))).toBe(
+      "88% of your organisation's input to it in the last 30 days was read from the cache, on every connection that serves it.",
+    )
+    expect(modelCacheLine(undefined)).toBe('No request for it reported its cache in the last 30 days.')
+    expect(modelCacheLine(cached(null, null))).toBe('No request for it reported its cache in the last 30 days.')
   })
 })
 

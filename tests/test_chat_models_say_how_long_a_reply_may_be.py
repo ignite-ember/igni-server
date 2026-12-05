@@ -122,6 +122,7 @@ async def test_a_connection_that_sets_none_and_reports_none_has_none(client):
                 'max_output_tokens': None,
                 'max_output_tokens_source': None,
                 'context_length': None,
+                'prompt_cache_ttl': '5m',
             }
             for name in ('claude-sonnet-5-5', 'gpt-5-mini', 'MiniMax-M2')
         ]

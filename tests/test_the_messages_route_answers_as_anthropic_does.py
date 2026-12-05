@@ -176,7 +176,8 @@ class TestAMessage:
             'claude',
             estimated.input_tokens,
             0,
-            0,
+            # An estimate says nothing of the cache.
+            None,
             'claude-1',
             'anthropic',
             'shared',

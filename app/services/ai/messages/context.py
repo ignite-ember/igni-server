@@ -114,8 +114,9 @@ class MessagesContext:
                 backend_id=self.lease.backend_id,
                 kind=self.lease.kind.value,
                 backend_scope=self.lease.scope.value,
-                cache_read_tokens=usage.cache_read,
-                cache_write_tokens=usage.cache_write,
+                # An estimate knows nothing of the cache: it is not a cache that read nothing.
+                cache_read_tokens=usage.cache_read if usage.reported else None,
+                cache_write_tokens=usage.cache_write if usage.reported else None,
             )
         except Exception as exc:  # noqa: BLE001 — usage is not the response
             logger.warning('Failed to log Messages usage: %s', exc)

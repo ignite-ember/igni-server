@@ -57,7 +57,16 @@ interface Opts {
 }
 
 const MODELS = [
-  { model: 'igni-1', input_tokens: 600_000, output_tokens: 300_000, total_tokens: 900_000, request_count: 30 },
+  {
+    model: 'igni-1',
+    input_tokens: 600_000,
+    output_tokens: 300_000,
+    total_tokens: 900_000,
+    request_count: 30,
+    cache_read_tokens: 528_000,
+    cache_write_tokens: 40_000,
+    cache_reported_input_tokens: 600_000,
+  },
   { model: 'gpt-5.1', input_tokens: 200_000, output_tokens: 100_000, total_tokens: 300_000, request_count: 12 },
 ]
 const SEATS = [{ module: 'fleet', people: 12, band: 50, over_band: false, grace_ends: null, term_start: '2026-01-01', client_id: 'gw', reported_at: ago(0.0001) }]
@@ -231,7 +240,11 @@ describe('Usage', () => {
     renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=usage' })
     const models = await screen.findByRole('list', { name: 'Most-used models' })
     const rows = within(models).getAllByRole('listitem')
-    expect(rows.map((r) => r.textContent)).toEqual([expect.stringMatching(/^igni-130 requests.*900\.0K$/), expect.stringMatching(/^gpt-5\.112 requests.*300\.0K$/)])
+    // A model whose provider reports its cache says how much of its input the cache served; one that does not, nothing.
+    expect(rows.map((r) => r.textContent)).toEqual([
+      expect.stringMatching(/^igni-130 requests · 88% from cache.*900\.0K$/),
+      expect.stringMatching(/^gpt-5\.112 requests[^·]*300\.0K$/),
+    ])
   })
 
   test('the models follow the You / Team switch', async () => {

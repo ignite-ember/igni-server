@@ -185,6 +185,7 @@ async def test_a_persons_answer_is_unchanged_by_the_groups_their_org_pins(client
                 'max_output_tokens': None,
                 'max_output_tokens_source': None,
                 'context_length': None,
+                'prompt_cache_ttl': '5m',
             },
             {
                 'id': 'legal-reviewer',
@@ -193,6 +194,7 @@ async def test_a_persons_answer_is_unchanged_by_the_groups_their_org_pins(client
                 'max_output_tokens': None,
                 'max_output_tokens_source': None,
                 'context_length': None,
+                'prompt_cache_ttl': '5m',
             },
             {
                 'id': 'acme-model',
@@ -201,6 +203,7 @@ async def test_a_persons_answer_is_unchanged_by_the_groups_their_org_pins(client
                 'max_output_tokens': None,
                 'max_output_tokens_source': None,
                 'context_length': None,
+                'prompt_cache_ttl': '5m',
             },
         ]
     }

@@ -72,3 +72,9 @@ class ModelUsage(BaseModel):
     output_tokens: int = 0
     total_tokens: int = 0
     request_count: int = 0
+    #: Input its prompt cache served; None when no request's provider reported its cache.
+    cache_read_tokens: int | None = None
+    #: Input its prompt cache stored; None when no request's provider reported a write.
+    cache_write_tokens: int | None = None
+    #: The input of the requests whose provider reported its cache: what `cache_read_tokens` is a share of.
+    cache_reported_input_tokens: int | None = None

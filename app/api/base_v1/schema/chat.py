@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, ValidationError, ValidatorFunctionWrapHandler
 
@@ -94,14 +94,25 @@ class CompletionTokensDetails(BaseModel):
     reasoning_tokens: int | None = None
 
 
+class PromptTokensDetails(BaseModel):
+    """How the provider breaks the prompt down. Passed back whole, fields this server does not read included."""
+
+    model_config = ConfigDict(extra='allow')
+
+    #: The part of `prompt_tokens` the provider's prompt cache served.
+    cached_tokens: int | None = None
+
+
 class CompletionUsage(BaseModel):
     prompt_tokens: int = 0
     completion_tokens: int = 0
     total_tokens: int = 0
     #: As the provider sent it, on a non-streamed answer as on a stream's last chunk.
+    prompt_tokens_details: PromptTokensDetails | None = None
+    #: As the provider sent it, on a non-streamed answer as on a stream's last chunk.
     completion_tokens_details: CompletionTokensDetails | None = None
 
-    @field_validator('completion_tokens_details', mode='wrap')
+    @field_validator('prompt_tokens_details', 'completion_tokens_details', mode='wrap')
     @classmethod
     def _unreadable_details_are_none(cls, value: Any, handler: ValidatorFunctionWrapHandler) -> Any:
         """A breakdown this server cannot read is no breakdown: it never makes the answer unreadable."""
@@ -160,6 +171,13 @@ class ChatModelEntry(BaseModel):
         description=(
             "The prompt and reply together, in tokens: the smallest its servers' model listings reported; "
             'null when none did'
+        ),
+    )
+    prompt_cache_ttl: Literal['5m', '1h'] = Field(
+        default='5m',
+        description=(
+            "How long a client should ask Claude to keep its prompt cache, as cache_control's ttl: 1h only when "
+            "every connection serving it to the caller's organisation keeps it for an hour"
         ),
     )
 

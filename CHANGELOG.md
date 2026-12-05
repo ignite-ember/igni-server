@@ -24,6 +24,20 @@ time (`PATCH`, not `PUT`). Upgrade Fleet to 0.1.13 first, node agents before the
 
 ### Added
 
+- **How much of each model's input the prompt cache served.** `GET /v1/portal/usage/models` reports each
+  model's `cache_read_tokens`, `cache_write_tokens` and `cache_reported_input_tokens` — the input of the requests
+  whose provider reported its cache, so a node that says nothing does not dilute the share — and takes
+  `model` to ask for one model alone. Home's **Most-used models** says it beside each model's requests
+  ("30 requests · 88% from cache"), and a Claude model's page says it of the organisation's last 30 days for
+  its org admins.
+
+- **A Claude model's prompt cache can be kept for an hour.** A model's own settings on a Claude connection
+  (Anthropic, Foundry, Vertex AI, Bedrock) take `prompt_cache_ttl` (`5m` or `1h`; refused on any other
+  connection), and `GET /v1/chat/models` lists each model's `prompt_cache_ttl`: `1h` only when every connection
+  serving it to the organisation says so. igni-core 1.0.19 sends it as `cache_control`'s `ttl`. An hour costs
+  twice as much to write and pays when replies come more than five minutes apart; the model page's **Keep the
+  prompt cache for an hour** switch says so. No migration: model settings are stored as JSON.
+
 - **A connection keeps the limits its own server reported.** Adding an own server, and **Refresh models**
   (`POST /v1/portal/inference/nodes/{node_id}/discover`), keep what its `/models` listing says of each model as
   `detected_limits` (`[{"model", "max_output_tokens", "context_length"}]`; tenant migration
@@ -280,6 +294,15 @@ time (`PATCH`, not `PUT`). Upgrade Fleet to 0.1.13 first, node agents before the
   `tools:` is no longer warned about as a mistyped tool.
 
 ### Fixed
+
+- **An OpenAI-style answer's cached prompt tokens are recorded.** `/v1/chat/completions` read
+  `prompt_tokens` but not `prompt_tokens_details.cached_tokens` (OpenAI, Azure OpenAI, vLLM with prefix
+  caching), on a non-streamed answer or a stream's last chunk, so no such model ever showed a cache hit; the
+  row's `cache_read_tokens` now has it, held to the prompt, and the non-streamed answer passes the breakdown
+  back to the client as the streamed one did. A Claude answer whose provider reported no usage, and is
+  estimated, records no cache counts rather than zero. Tests pin that every `cache_control` breakpoint and its
+  TTL, the top-level automatic form included, reach Anthropic, Foundry, Vertex AI and Bedrock unchanged, and
+  that the same request goes as the same bytes.
 
 - **Data requests opens after Retention or Home.** The three read the same list of erasures under one cache key, but
   Data requests kept it in another shape, so opening it within half a minute of the others failed to render.

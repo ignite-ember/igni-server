@@ -37,17 +37,21 @@ async def get_usage(
     '/usage/models',
     response_model=ModelUsageResponse,
     status_code=status.HTTP_200_OK,
-    description='The most-used models over the window: tokens and requests per model',
+    description=(
+        'The most-used models over the window: tokens and requests per model, and how much of each '
+        "one's input the prompt cache served"
+    ),
 )
 async def get_model_usage(
     days: int = Query(30, ge=1, le=365),
     scope: Literal['personal', 'team'] = Query('personal'),
     limit: int = Query(10, ge=1, le=50),
+    model: str | None = Query(None, min_length=1, max_length=256, description='Only this model'),
     current_user: PortalUser = Depends(get_current_portal_user),
 ) -> ModelUsageResponse:
     """Tokens and requests per model, most tokens first; `team` needs an org admin, as on `/usage`."""
     _team_needs_an_admin(scope, current_user)
-    return await UsageService().get_models(current_user, days=days, scope=scope, limit=limit)
+    return await UsageService().get_models(current_user, days=days, scope=scope, limit=limit, model=model)
 
 
 def _team_needs_an_admin(scope: str, current_user: PortalUser) -> None:
