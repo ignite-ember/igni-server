@@ -337,18 +337,6 @@ Upgrade Fleet to 0.1.9 first, node agents before the gateway, then igni server.
 
 ## [0.12.1] - 2026-12-03
 
-0.12.0 was never released: its release run stopped at the offline bundle, which refused Fleet 0.1.8, and
-its tag was withdrawn. 0.12.1 is 0.12.0 with that fixed, and is the release to install.
-
-### Fixed
-
-- **The offline bundle takes Fleet 0.1.8.** Fleet now ships its public key as `cosign.pub` beside
-  `SHA256SUMS.sig`, unlisted in `SHA256SUMS`, and `igni-bundle add-artefact` refused it as an unlisted file.
-  It now accepts a `cosign.pub` only when it is byte for byte the release key it verifies with, and leaves it
-  out of the bundle; any other key is refused.
-
-## [0.12.0] - 2026-12-03
-
 ### Added
 
 - **Layer builds are reported, and a refused one is approved in the portal.**
@@ -464,6 +452,11 @@ its tag was withdrawn. 0.12.1 is 0.12.0 with that fixed, and is the release to i
   `privileged_paths` and `pause_max_s`, reports each layer build and a paused
   VM's `state`; a 0.1.7 node agent refuses the new profile fields, so the
   node agents are upgraded first.
+- **The offline bundle takes Fleet's `cosign.pub`.** Fleet 0.1.8 ships its
+  public key as `cosign.pub` beside `SHA256SUMS.sig`, unlisted in
+  `SHA256SUMS`. `igni-bundle add-artefact` accepts it only when it is byte for
+  byte the release key it verifies with, and leaves it out of the bundle; any
+  other key is refused.
 
 ## [0.11.0] - 2026-12-02
 
@@ -1290,8 +1283,6 @@ version that has ever shipped is 0.7.0.
 [0.12.3]: https://github.com/ignite-ember/igni-server/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/ignite-ember/igni-server/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/ignite-ember/igni-server/compare/v0.11.0...v0.12.1
-# 0.12.0 was never released and its tag was withdrawn: its entry names the commit that carried it.
-[0.12.0]: https://github.com/ignite-ember/igni-server/tree/e867a61
 [0.11.0]: https://github.com/ignite-ember/igni-server/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/ignite-ember/igni-server/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/ignite-ember/igni-server/compare/v0.8.1...v0.9.0

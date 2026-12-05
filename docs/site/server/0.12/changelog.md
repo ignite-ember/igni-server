@@ -106,9 +106,9 @@ The offline bundle carries Fleet 0.1.6, Artifacts 0.1.2 and CodeIndex 0.1.1.
 
 The offline bundle carries Fleet 0.1.7, Artifacts 0.1.2 and CodeIndex 0.1.1. Fleet 0.1.7 fixes the guest image's apt sources, which pointed at the machine that built it.
 
-## igni server 0.12.0: controls per organisation
+## igni server 0.12.1: controls per organisation
 
-**0.12.0 changes interfaces**: an organisation's agent limits replace the server's instead of fitting under them (`RunQuotaResponse.caps` is now `defaults`), and a new model connection is read, edited and removed by the `node_id` its add returns. Nothing changes for an existing organisation on upgrade: every extension and shared connection stays available to every organisation, no model has a budget, and existing connections keep their ids.
+**0.12.1 changes interfaces**: an organisation's agent limits replace the server's instead of fitting under them (`RunQuotaResponse.caps` is now `defaults`), and a new model connection is read, edited and removed by the `node_id` its add returns. Nothing changes for an existing organisation on upgrade: every extension and shared connection stays available to every organisation, no model has a budget, and existing connections keep their ids.
 
 - **Extensions and shared connections for chosen organisations.** The super admin can make an extension, or a shared model connection, available to chosen organisations only. To any other organisation it is as if it were not there.
 - **Usage budgets per model.** The super admin gives an organisation a budget on a model per day or month, in tokens, requests or both. Once it is spent, the next request is refused before anything is sent upstream; its admins see their use against it on the Models page.
@@ -118,11 +118,7 @@ The offline bundle carries Fleet 0.1.7, Artifacts 0.1.2 and CodeIndex 0.1.1. Fle
 - **A profile has its own page**, with every setting, the last build and its log.
 - **A paused workspace is asleep.** A profile says how long a paused workspace stays in memory (`pause_max_s`, capped by the server's `max_pause_s`), and a paused workspace is shown asleep and not counted awake.
 
-The offline bundle carries Fleet 0.1.8, Artifacts 0.1.2 and CodeIndex 0.1.1. Upgrade Fleet's node agents to 0.1.8 first: a 0.1.7 node agent refuses the new profile fields.
-
-## igni server 0.12.1: the bundle takes Fleet 0.1.8
-
-0.12.0 was never released: its release run stopped at the offline bundle, which refused Fleet 0.1.8, because Fleet now ships its public key as `cosign.pub` beside its signature; its tag was withdrawn. 0.12.1 is 0.12.0 with the bundle accepting that file when it is exactly the release key, and leaving it out of the bundle. Install 0.12.1; everything 0.12.0 describes above applies to it.
+The offline bundle carries Fleet 0.1.8, Artifacts 0.1.2 and CodeIndex 0.1.1, and accepts the `cosign.pub` Fleet now ships beside its signature only when it is exactly the release key, leaving it out of the bundle. Upgrade Fleet's node agents to 0.1.8 first: a 0.1.7 node agent refuses the new profile fields.
 
 ## igni server 0.12.2: group changes at once, cloud workspaces documented
 
