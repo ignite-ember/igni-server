@@ -49,6 +49,9 @@ class UsageService:
             total_output_tokens=totals.output_tokens,
             total_reasoning_tokens=totals.reasoning_tokens,
             total_requests=totals.request_count,
+            total_cache_read_tokens=totals.cache_read_tokens,
+            total_cache_write_tokens=totals.cache_write_tokens,
+            total_cache_reported_input_tokens=totals.cache_reported_input_tokens,
         )
 
     async def get_models(

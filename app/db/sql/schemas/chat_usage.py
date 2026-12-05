@@ -40,8 +40,9 @@ class UsageTotals(BaseModel):
 
     Every field is a count with a `coalesce(..., 0)` behind it, so an
     org with no usage reports zeros rather than nulls — which is why
-    none of these is optional — but `reasoning_tokens`, which is None
-    when no row in the window reported thinking: not reported is not zero.
+    none of these is optional — but `reasoning_tokens` and the cache
+    counts, which are None when no row in the window reported them: not
+    reported is not zero.
     """
 
     input_tokens: int = 0
@@ -49,19 +50,32 @@ class UsageTotals(BaseModel):
     total_tokens: int = 0
     reasoning_tokens: int | None = None
     request_count: int = 0
+    #: Input its prompt cache served; None when no request's provider reported its cache.
+    cache_read_tokens: int | None = None
+    #: Input its prompt cache stored; None when no request's provider reported a write.
+    cache_write_tokens: int | None = None
+    #: The input of the requests whose provider reported its cache: what `cache_read_tokens` is a share of.
+    cache_reported_input_tokens: int | None = None
 
 
 class PersonUsage(BaseModel):
     """One person's use, as the team list shows it.
 
-    `requests` and `total_tokens` cover the window the list is about;
-    `last_active` is the newest request ever, so somebody quiet for a
-    month reads as "a month ago" rather than "never".
+    `requests`, `total_tokens` and the cache counts cover the window the
+    list is about; `last_active` is the newest request ever, so somebody
+    quiet for a month reads as "a month ago" rather than "never".
     """
 
+    user_id: str
     requests: int = 0
     total_tokens: int = 0
     last_active: datetime | None = None
+    #: Input its prompt cache served; None when no request's provider reported its cache.
+    cache_read_tokens: int | None = None
+    #: Input its prompt cache stored; None when no request's provider reported a write.
+    cache_write_tokens: int | None = None
+    #: The input of the requests whose provider reported its cache: what `cache_read_tokens` is a share of.
+    cache_reported_input_tokens: int | None = None
 
 
 class ModelUsage(BaseModel):

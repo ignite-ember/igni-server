@@ -20,6 +20,12 @@ class TeamMemberResponse(BaseModel):
     #: usage; nothing records a session.
     total_requests: int = 0
     total_tokens: int = 0
+    #: Input the prompt cache served them over the 30 days; null when no request's provider reported its cache.
+    cache_read_tokens: int | None = None
+    #: Input the prompt cache stored for them over the 30 days; null when no request's provider reported a write.
+    cache_write_tokens: int | None = None
+    #: The input of their requests whose provider reported its cache: what `cache_read_tokens` is a share of.
+    cache_reported_input_tokens: int | None = None
     last_active: datetime | None = None
     joined_at: datetime
     assigned_by: str | None = None

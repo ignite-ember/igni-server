@@ -24,6 +24,12 @@ class UsageResponse(BaseModel):
     #: The part of `total_output_tokens` that was thinking; null when no request reported it.
     total_reasoning_tokens: int | None = None
     total_requests: int
+    #: Input the prompt cache served; null when no request's provider reported its cache.
+    total_cache_read_tokens: int | None = None
+    #: Input the prompt cache stored; null when no request's provider reported a write.
+    total_cache_write_tokens: int | None = None
+    #: The input of the requests whose provider reported its cache: what `total_cache_read_tokens` is a share of.
+    total_cache_reported_input_tokens: int | None = None
 
 
 class ModelUsagePoint(BaseModel):

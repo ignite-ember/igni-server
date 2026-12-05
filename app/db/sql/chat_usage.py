@@ -8,7 +8,8 @@ against, and none whose portal would show it.
 from datetime import date, datetime, timedelta, timezone
 import logging
 
-from sqlalchemy import cast, Date, func, select
+from sqlalchemy import and_, cast, ColumnElement, Date, func, Label, select
+from sqlalchemy.orm import InstrumentedAttribute
 
 from app.db.sql.models.chat_usage import ChatUsage
 from app.db.sql.schemas.chat_usage import DailyUsage, ModelUsage, PersonUsage, UsageTotals
@@ -21,6 +22,32 @@ logger = logging.getLogger(__name__)
 def _count_or_none(value: int | None) -> int | None:
     """A sum over a nullable column: None when no row had a value, which is not zero."""
     return None if value is None else int(value)
+
+
+def _cache_sums(window: ColumnElement[bool] | None = None) -> list[Label[int | None]]:
+    """The cache read, the cache write, and the input of the requests whose provider reported its cache.
+
+    The last is what a read is a share of, so a provider that says nothing
+    does not dilute it. *window* narrows all three, for a query whose other
+    columns reach past it.
+    """
+    reported: ColumnElement[bool] = ChatUsage.cache_read_tokens.is_not(None)
+
+    def summed(
+        column: InstrumentedAttribute[int | None], name: str, where: ColumnElement[bool] | None
+    ) -> Label[int | None]:
+        total: ColumnElement[int | None] = func.sum(column)
+        return (total if where is None else func.sum(column).filter(where)).label(name)
+
+    return [
+        summed(ChatUsage.cache_read_tokens, 'cache_read_tokens', window),
+        summed(ChatUsage.cache_write_tokens, 'cache_write_tokens', window),
+        summed(
+            ChatUsage.input_tokens,
+            'cache_reported_input_tokens',
+            reported if window is None else and_(reported, window),
+        ),
+    ]
 
 
 class ChatUsageDB(TenantData):
@@ -138,6 +165,7 @@ class ChatUsageDB(TenantData):
                 # Not coalesced: no row in the window reporting thinking is not zero thinking.
                 func.sum(ChatUsage.reasoning_tokens).label('reasoning_tokens'),
                 func.count().label('request_count'),
+                *_cache_sums(),
             ).where(ChatUsage.org_id == org_id, ChatUsage.created_at >= since)
 
             if user_ids:
@@ -151,6 +179,9 @@ class ChatUsageDB(TenantData):
                 total_tokens=int(r.total_tokens),
                 reasoning_tokens=_count_or_none(r.reasoning_tokens),
                 request_count=int(r.request_count),
+                cache_read_tokens=_count_or_none(r.cache_read_tokens),
+                cache_write_tokens=_count_or_none(r.cache_write_tokens),
+                cache_reported_input_tokens=_count_or_none(r.cache_reported_input_tokens),
             )
 
     async def per_model(
@@ -162,16 +193,10 @@ class ChatUsageDB(TenantData):
         limit: int = 10,
         model: str | None = None,
     ) -> list[ModelUsage]:
-        """Each model's totals over the last N days, most tokens first, at most `limit` models; only *model*'s if given.
-
-        Its cache counts are over the requests whose provider reported a
-        read: `cache_reported_input_tokens` is their input, so a share of it
-        is not diluted by requests to a provider that says nothing.
-        """
+        """Each model's totals over the last N days, most tokens first, at most `limit`; only *model*'s if given."""
         since = datetime.now(timezone.utc) - timedelta(days=days)
         total = func.sum(ChatUsage.total_tokens)
         requests = func.count()
-        reported = ChatUsage.cache_read_tokens.is_not(None)
         async with self.session_scope(org_id) as session:
             q = select(
                 ChatUsage.model,
@@ -179,9 +204,7 @@ class ChatUsageDB(TenantData):
                 func.sum(ChatUsage.output_tokens).label('output_tokens'),
                 total.label('total_tokens'),
                 requests.label('request_count'),
-                func.sum(ChatUsage.cache_read_tokens).label('cache_read_tokens'),
-                func.sum(ChatUsage.cache_write_tokens).label('cache_write_tokens'),
-                func.sum(ChatUsage.input_tokens).filter(reported).label('cache_reported_input_tokens'),
+                *_cache_sums(),
             ).where(ChatUsage.org_id == org_id, ChatUsage.created_at >= since)
             if user_ids:
                 q = q.where(ChatUsage.user_id.in_(user_ids))
@@ -203,8 +226,8 @@ class ChatUsageDB(TenantData):
             for r in rows
         ]
 
-    async def per_person(self, *, org_id: str, user_ids: list[str], days: int = 30) -> dict[str, PersonUsage]:
-        """Each person's requests and tokens over the last N days, and when they were last active.
+    async def per_person(self, *, org_id: str, user_ids: list[str], days: int = 30) -> list[PersonUsage]:
+        """Each person's requests, tokens and cache counts over the last N days, and when they were last active.
 
         One grouped query for the whole list, not one per member: the team
         page reads it for every member at once. `last_active` is over all
@@ -212,7 +235,7 @@ class ChatUsageDB(TenantData):
         scan answers both. A person with no rows is absent from the result.
         """
         if not user_ids:
-            return {}
+            return []
         since = datetime.now(timezone.utc) - timedelta(days=days)
         in_window = ChatUsage.created_at >= since
         async with self.session_scope(org_id) as session:
@@ -223,14 +246,21 @@ class ChatUsageDB(TenantData):
                         func.count().filter(in_window).label('requests'),
                         func.coalesce(func.sum(ChatUsage.total_tokens).filter(in_window), 0).label('total_tokens'),
                         func.max(ChatUsage.created_at).label('last_active'),
+                        *_cache_sums(in_window),
                     )
                     .where(ChatUsage.org_id == org_id, ChatUsage.user_id.in_(user_ids))
                     .group_by(ChatUsage.user_id)
                 )
             ).all()
-        return {
-            str(r.user_id): PersonUsage(
-                requests=int(r.requests), total_tokens=int(r.total_tokens), last_active=r.last_active
+        return [
+            PersonUsage(
+                user_id=str(r.user_id),
+                requests=int(r.requests),
+                total_tokens=int(r.total_tokens),
+                last_active=r.last_active,
+                cache_read_tokens=_count_or_none(r.cache_read_tokens),
+                cache_write_tokens=_count_or_none(r.cache_write_tokens),
+                cache_reported_input_tokens=_count_or_none(r.cache_reported_input_tokens),
             )
             for r in rows
-        }
+        ]
