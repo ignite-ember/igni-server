@@ -45,35 +45,39 @@ export function WaitingForApproval(props: RegistrationsProps) {
   if (props.registrations.length === 0) return null
   return (
     <DetailSection
-      title="Waiting for approval"
+      title="Waiting for this server's approval"
       count={props.registrations.length}
       className="services-card-pending"
-      description="Check each thumbprint against the extension's own log. If it does not match, remove it. Approving offers it to every organisation on this server; each one's admins then enable it for themselves."
+      description="Check each thumbprint against the extension's own log. If it does not match, remove it. Approving it for this server offers it to every organisation; each one's admins then enable it for themselves."
     >
       <Cards label="Extensions waiting for approval" {...props} />
     </DetailSection>
   )
 }
 
-/** Extensions the server revoked: offered to no organisation until approved again. */
+/** Extensions revoked for the whole server: offered to no organisation until approved again. */
 export function RevokedOnServer(props: RegistrationsProps) {
   if (props.registrations.length === 0) return null
   return (
     <DetailSection
-      title="Revoked for every organisation"
+      title="Revoked for this server"
       count={props.registrations.length}
-      description="No organisation is offered these. Approve one again to offer it to every organisation, or remove it."
+      description="No organisation is offered these. Approve one again for this server to offer it to every organisation, or remove it."
     >
       <Cards label="Revoked extensions" {...props} />
     </DetailSection>
   )
 }
 
-/** What the server approved: offered to every organisation, each card saying how many enabled it. */
+/** What the server approved: offered to every organisation, each card linking to the organisations that enabled it. */
 export function ApprovedOnServer(props: RegistrationsProps) {
   if (props.registrations.length === 0) return null
   return (
-    <DetailSection title="Approved for every organisation" count={props.registrations.length}>
+    <DetailSection
+      title="Approved for this server"
+      count={props.registrations.length}
+      description="Every organisation is offered these, and its admins enable them for themselves. Follow “Enabled in” on a card to disable it for one organisation; revoking stops it on the whole server."
+    >
       <Cards label="Approved extensions" {...props} />
     </DetailSection>
   )

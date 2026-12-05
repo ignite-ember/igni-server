@@ -177,6 +177,15 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   approval with their thumbprints, approved ones with how many organisations enabled each (and which, on its
   page), revoking and removing for every organisation, revoked ones, the priority order, and Available and
   Licence tabs. `/licence` and Home's waiting registrations, held updates and licence warnings lead there.
+- **Server › All extensions says which decisions are the whole server's, and disables for one organisation.**
+  Its sections are "Waiting for this server's approval", "Approved for this server" and "Revoked for this
+  server"; the server-wide revoke is "Revoke for the whole server" on the card, on the extension's page and in its
+  confirmation, which says it stops in every organisation and points to disabling it in one instead. A card's
+  "Enabled in N organisations" links to the extension's page at its organisations (`#enabled-in`), now placed
+  under the server's decision, where each organisation has a **Disable** that asks first ("Disable CodeIndex for
+  Acme?") and uses that organisation's own decision
+  (`POST /v1/portal/orgs/{org_id}/extensions/{client_id}/revoke`), audited with the super admin as the actor;
+  the organisation's admins can enable it again. The organisation's Extensions page still shows none of this.
 
 - **Every organisation is offered every extension, and keeps its decision in its own database.** The super admin
   no longer chooses organisations: an extension approved for the server is offered to every organisation, *new*

@@ -459,7 +459,7 @@ describe('ServerExtensionPage', () => {
     expect(screen.queryByRole('region', { name: 'What it is' })).not.toBeInTheDocument()
     // The thumbprint and the decision are still here.
     expect(screen.getByText(CODEINDEX.thumbprint)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Approve CodeIndex for every organisation' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Approve CodeIndex for this server' })).toBeInTheDocument()
   })
 
   test('approves from here', async () => {
@@ -473,7 +473,7 @@ describe('ServerExtensionPage', () => {
     )
 
     renderAt('client-codeindex')
-    await userEvent.click(await screen.findByRole('button', { name: 'Approve CodeIndex for every organisation' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve CodeIndex for this server' }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('checkbox', { name: "This matches the thumbprint in CodeIndex's log" }))
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Approve' }))
 
@@ -489,7 +489,7 @@ describe('ServerExtensionPage', () => {
     )
 
     renderAt('client-codeindex')
-    await userEvent.click(await screen.findByRole('button', { name: 'Approve CodeIndex for every organisation' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve CodeIndex for this server' }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('checkbox', { name: "This matches the thumbprint in CodeIndex's log" }))
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Approve' }))
 
@@ -509,7 +509,7 @@ describe('ServerExtensionPage', () => {
 
     const user = userEvent.setup()
     renderAt('client-artifacts')
-    await user.click(await screen.findByRole('button', { name: 'Revoke Artifacts for every organisation' }))
+    await user.click(await screen.findByRole('button', { name: 'Revoke Artifacts for the whole server' }))
     const dialog = await screen.findByRole('alertdialog')
     expect(within(dialog).getByText(/removes its extension/i)).toBeInTheDocument()
     expect(revoked).toBeNull()
@@ -539,7 +539,7 @@ describe('ServerExtensionPage', () => {
     expect(screen.getByRole('link', { name: 'All extensions' })).toHaveAttribute('href', '/services')
   })
 
-  test('lists the organisations that enabled it, read-only', async () => {
+  test('lists the organisations that enabled it, each with its own Disable', async () => {
     serve({
       ...ARTIFACTS,
       enabled_in: [
@@ -552,11 +552,97 @@ describe('ServerExtensionPage', () => {
 
     const section = await screen.findByRole('region', { name: 'Enabled in' })
     const list = within(section).getByRole('list', { name: 'Organisations it is enabled in' })
-    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Acme', 'globex'])
+    expect(within(list).getAllByRole('listitem').map((li) => li.getAttribute('aria-label'))).toEqual(['Acme', 'globex'])
+    expect(within(within(list).getByRole('listitem', { name: 'Acme' })).getByText('acme')).toBeInTheDocument()
     expect(within(section).getByText('2')).toBeInTheDocument()
+    expect(within(section).getByRole('button', { name: 'Disable Artifacts for Acme' })).toHaveTextContent('Disable')
+    expect(within(section).getByRole('button', { name: 'Disable Artifacts for globex' })).toBeInTheDocument()
     expect(within(section).queryByRole('radio')).toBeNull()
-    expect(within(section).queryByRole('button', { name: 'Save' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Available to' })).toBeNull()
+  })
+
+  test("disables it for one organisation once the confirmation naming it is accepted, then lists the rest", async () => {
+    const acme = { org_id: 'o1', slug: 'acme', display_name: 'Acme' }
+    const globex = { org_id: 'o2', slug: 'globex', display_name: 'Globex' }
+    let enabled = [acme, globex]
+    const disabled: string[] = []
+    server.use(
+      http.get('/v1/portal/me', () => HttpResponse.json(ME)),
+      http.get('/v1/portal/clients/:clientId', () => HttpResponse.json({ ...ARTIFACTS, enabled_in: enabled })),
+      http.post('/v1/portal/orgs/:orgId/extensions/:clientId/revoke', ({ params }) => {
+        disabled.push(`${String(params.orgId)}/${String(params.clientId)}`)
+        enabled = enabled.filter((org) => org.org_id !== params.orgId)
+        return HttpResponse.json({ client_id: ARTIFACTS.client_id, approved: false })
+      }),
+      http.post('/v1/portal/clients/:clientId/revoke', () => {
+        throw new Error('the whole server must not be revoked')
+      }),
+    )
+    const user = userEvent.setup()
+
+    renderAt('client-artifacts')
+    await user.click(await screen.findByRole('button', { name: 'Disable Artifacts for Acme' }))
+
+    const dialog = await screen.findByRole('alertdialog', { name: 'Disable Artifacts for Acme?' })
+    expect(dialog).toHaveTextContent('Its people lose it at once')
+    expect(dialog).toHaveTextContent('Acme’s admins can enable it again')
+    expect(dialog).toHaveTextContent('every other organisation keeps it')
+    expect(disabled).toEqual([])
+    await user.click(within(dialog).getByRole('button', { name: 'Disable' }))
+
+    await waitFor(() => expect(disabled).toEqual(['o1/client-artifacts']))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    const list = await screen.findByRole('list', { name: 'Organisations it is enabled in' })
+    await waitFor(() => expect(within(list).queryByRole('listitem', { name: 'Acme' })).toBeNull())
+    expect(within(list).getByRole('listitem', { name: 'Globex' })).toBeInTheDocument()
+    expect(screen.getByText('Artifacts is disabled for Acme')).toBeInTheDocument()
+  })
+
+  test('cancelling a Disable changes nothing, and a refusal stays in its dialog', async () => {
+    serve({ ...ARTIFACTS, enabled_in: [{ org_id: 'o1', slug: 'acme', display_name: 'Acme' }] })
+    let asked = 0
+    server.use(
+      http.post('/v1/portal/orgs/:orgId/extensions/:clientId/revoke', () => {
+        asked += 1
+        return HttpResponse.json({ detail: 'The extension is not available' }, { status: 404 })
+      }),
+    )
+    const user = userEvent.setup()
+
+    renderAt('client-artifacts')
+    await user.click(await screen.findByRole('button', { name: 'Disable Artifacts for Acme' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(asked).toBe(0)
+
+    await user.click(screen.getByRole('button', { name: 'Disable Artifacts for Acme' }))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Disable' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The extension is not available')
+    expect(asked).toBe(1)
+  })
+
+  test('opened at #enabled-in it scrolls to the organisations', async () => {
+    serve({ ...ARTIFACTS, enabled_in: [{ org_id: 'o1', slug: 'acme', display_name: 'Acme' }] })
+    const scrolled: (string | null)[] = []
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id)
+    }
+    try {
+      renderWithProviders(
+        <Routes>
+          <Route path="/services/:clientId" element={<ServerExtensionPage />} />
+        </Routes>,
+        { route: '/services/client-artifacts#enabled-in' },
+      )
+
+      await screen.findByRole('region', { name: 'Enabled in' })
+      await waitFor(() => expect(scrolled).toEqual(['enabled-in']))
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
   })
 
   test('says when no organisation enabled it, and an older server without the list shows the same', async () => {
@@ -656,16 +742,22 @@ describe('ServerExtensionPage', () => {
     expect(asked).toBe(false)
   })
 
-  test("has no organisation's Enable or Disable: only the server's decisions, for every organisation", async () => {
+  test("the server's decisions are the whole server's; Disable is only per organisation, and nothing enables", async () => {
     serve({ ...ARTIFACTS, enabled_in: [{ org_id: 'o1', slug: 'acme', display_name: 'Acme' }] })
 
     renderAt('client-artifacts')
 
-    const everywhere = await screen.findByRole('region', { name: 'Every organisation' })
-    expect(within(everywhere).getByRole('button', { name: 'Revoke Artifacts for every organisation' })).toBeInTheDocument()
+    const everywhere = await screen.findByRole('region', { name: 'This server' })
+    expect(within(everywhere).getByRole('button', { name: 'Revoke Artifacts for the whole server' })).toHaveTextContent(
+      'Revoke for the whole server',
+    )
+    expect(within(everywhere).getByText(/to turn it off in one, disable it there under Enabled in/)).toBeInTheDocument()
+    expect(within(everywhere).queryByRole('button', { name: /Disable/ })).toBeNull()
     expect(screen.getByText('Approved for the server')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Enable' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Disable' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Enable/ })).toBeNull()
+    expect(screen.getAllByRole('button', { name: /^Disable/ }).map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Disable Artifacts for Acme',
+    ])
     expect(screen.queryByTestId('org-extensions-scope')).toBeNull()
     expect(document.getElementById('enabled-in')).toContainElement(screen.getByRole('region', { name: 'Enabled in' }))
   })
@@ -675,9 +767,9 @@ describe('ServerExtensionPage', () => {
 
     renderAt('client-codeindex')
 
-    const everywhere = await screen.findByRole('region', { name: 'Every organisation' })
+    const everywhere = await screen.findByRole('region', { name: 'This server' })
     expect(within(everywhere).getByText(/waits for your approval/)).toBeInTheDocument()
-    expect(within(everywhere).getByRole('button', { name: 'Approve CodeIndex for every organisation' })).toBeInTheDocument()
+    expect(within(everywhere).getByRole('button', { name: 'Approve CodeIndex for this server' })).toBeInTheDocument()
     expect(within(everywhere).getByRole('button', { name: 'Remove CodeIndex from the server' })).toBeInTheDocument()
     expect(within(everywhere).queryByRole('button', { name: /Revoke/ })).toBeNull()
   })

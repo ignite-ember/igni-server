@@ -9,9 +9,9 @@ export type ServiceDecision = 'approve' | 'revoke' | 'remove'
 
 const CONSEQUENCE: Record<ServiceDecision, string> = {
   approve:
-    "It becomes available to every organisation on this server. It acts in an organisation only once that organisation's admin approves it there, and reaches the groups they switch it on for.",
+    "It becomes available to every organisation on this server. It acts in an organisation only once that organisation's admins enable it there, and reaches the groups they switch it on for.",
   revoke:
-    "It can no longer get tokens, and every person's machine removes its extension the next time it looks for updates. Tokens it already holds stop working within ten minutes.",
+    "It stops for every organisation on this server, not only one: it can no longer get tokens, and every person's machine removes its extension the next time it looks for updates. Tokens it already holds stop working within ten minutes. To turn it off for a single organisation, disable it there instead, from its list of organisations.",
   remove: 'The registration is forgotten. If the extension is still running, it registers again the next time it starts and waits here for approval.',
 }
 
@@ -23,8 +23,8 @@ const PLATFORM_CONSEQUENCE: Partial<Record<ServiceDecision, string>> = {
 
 const CONFIRM: Record<ServiceDecision, string> = { approve: 'Approve', revoke: 'Revoke', remove: 'Remove' }
 
-/** Whom an extension's decision reaches, in its dialog's title: the server's decisions are every organisation's. */
-const SERVICE_SCOPE: Record<ServiceDecision, string> = { approve: ' for every organisation', revoke: ' for every organisation', remove: ' from the server' }
+/** Whom an extension's decision reaches, in its dialog's title: the server's decisions are the whole server's. */
+const SERVICE_SCOPE: Record<ServiceDecision, string> = { approve: ' for this server', revoke: ' for the whole server', remove: ' from the server' }
 
 /**
  * A super admin's decision on a registered extension, from the list or

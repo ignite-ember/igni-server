@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+
 import { clientPath, KIND_LABEL } from '../../lib/registeredClients'
 import type { LicenceModuleStatus, RegisteredClient } from '../../types'
 import { Button } from '../../ui/Button'
@@ -13,7 +15,8 @@ import { CLIENT_STATE, licenceMeta } from './modules'
  * One registration as a card: its state, licence and kind as chips, the
  * thumbprint to compare while it waits, and the decisions a super admin
  * can make on it. Shared by Extensions and Platform; on an extension each
- * decision says it is the server's, for every organisation.
+ * decision says it is the server's, and how many organisations enabled it
+ * links to the list of them, where each can be disabled on its own.
  */
 export function RegistrationCard({
   registration,
@@ -35,7 +38,7 @@ export function RegistrationCard({
   const extension = registration.extension
   const platform = registration.kind === 'platform'
   const name = registration.name
-  const scope = platform ? { approve: '', revoke: '', remove: '' } : { approve: ' for the server', revoke: ' for every organisation', remove: ' from the server' }
+  const scope = platform ? { approve: '', revoke: '', remove: '' } : { approve: ' for the server', revoke: ' for the whole server', remove: ' from the server' }
   return (
     <Card
       name={name}
@@ -71,11 +74,11 @@ export function RegistrationCard({
         <span key="when" title={formatExact(registration.created_at)}>
           Registered {formatRelative(registration.created_at)}
         </span>,
-        registration.state === 'approved' && registration.kind === 'service' && registration.approved_organisations !== undefined
-          ? registration.approved_organisations === 1
-            ? 'Enabled in 1 organisation'
-            : `Enabled in ${registration.approved_organisations} organisations`
-          : undefined,
+        registration.state === 'approved' && registration.kind === 'service' && registration.approved_organisations !== undefined ? (
+          <Link key="enabled" to={`${clientPath(registration)}#enabled-in`}>
+            {registration.approved_organisations === 1 ? 'Enabled in 1 organisation' : `Enabled in ${registration.approved_organisations} organisations`}
+          </Link>
+        ) : undefined,
         ...(licence ? licenceMeta(licence) : []),
       ]}
       actions={

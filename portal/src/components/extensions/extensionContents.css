@@ -113,9 +113,13 @@
   color: var(--fg);
 }
 
+/* One setting row per organisation, each in its own list item, so the
+ * row's own first-of-type divider rule cannot reach across them. */
 .services-enabled-in {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+}
+
+.services-enabled-in > [role='listitem'] + [role='listitem'] > .setting-row {
+  border-top: var(--border-thin) solid var(--border-soft);
 }

@@ -404,8 +404,13 @@ describe('ExtensionsPage for a super admin acting in an organisation', () => {
     expect(screen.queryByText('Licensed')).not.toBeInTheDocument()
     expect(screen.queryByText('Up to 50 people')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Priority of extensions')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /for every organisation|from the server|for the server/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /for every organisation|from the server|for the server|for the whole server|for this server/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('group', { name: /on every organisation/ })).not.toBeInTheDocument()
+    // Nor the organisations it is enabled in, each with its own Disable: that is Server › All extensions'.
+    expect(screen.queryByText(/Approved for this server|Revoked for this server/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Organisations it is enabled in' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Disable .+ for / })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /Disable/ }).map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Disable'])
     // Nor where an extension's service runs: that is the registration, on Server › All extensions.
     expect(screen.queryByText('https://artifacts.acmecorp.io')).not.toBeInTheDocument()
     const tabs = within(screen.getByRole('group', { name: 'Which extensions' })).getAllByRole('button')
