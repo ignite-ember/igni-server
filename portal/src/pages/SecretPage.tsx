@@ -18,7 +18,7 @@ import { useMe } from '../hooks/useMe'
 import type { OrgApp, OrgGroupDetail, TeamMemberList, VmProfilesOverview } from '../types'
 import { Banner } from '../ui/Banner'
 import { PageEmpty } from '../ui/PageEmpty'
-import { PageLoading, PageShell } from '../ui/PageShell'
+import { PageLoading, PageShell, type Crumb } from '../ui/PageShell'
 
 export type SecretScope = 'group' | 'app' | 'profile' | 'member' | 'mine'
 
@@ -28,9 +28,9 @@ function useReplacing(): string | undefined {
 }
 
 /** The page while what the secret belongs to is still loading, or could not be found. */
-function Waiting({ replacing, problem, refused }: { replacing?: string; problem?: string; refused?: boolean }) {
+function Waiting({ replacing, crumbs, problem, refused }: { replacing?: string; crumbs: Crumb[]; problem?: string; refused?: boolean }) {
   return (
-    <PageShell title={replacing ? `Replace the value of ${replacing}` : 'Add secret'}>
+    <PageShell title={replacing ? `Replace the value of ${replacing}` : 'Add secret'} crumbs={crumbs}>
       {refused ? (
         <PageEmpty icon="lock" title="Organisation admins only" hint="An admin of the organisation sets its secrets." />
       ) : problem ? (
@@ -54,12 +54,13 @@ function GroupSecret() {
     queryKey: ['group', id],
     queryFn: () => client.get<OrgGroupDetail>(`/portal/groups/${id}`).then((r) => r.data),
   })
-  if (group.isError) return <Waiting replacing={replacing} problem="This group may have been deleted." />
-  if (!group.data) return <Waiting replacing={replacing} />
+  const top = [{ label: 'Groups', to: '/groups' }]
+  if (group.isError) return <Waiting replacing={replacing} crumbs={top} problem="This group may have been deleted." />
+  if (!group.data) return <Waiting replacing={replacing} crumbs={top} />
   const back = `/groups/${id}?tab=secrets`
   const place: SecretPlace = {
     path: `/portal/groups/${id}/secrets`,
-    crumbs: [{ label: 'Groups', to: '/groups' }, { label: group.data.name, to: `/groups/${id}` }, { label: 'Secrets', to: back }],
+    crumbs: [...top, { label: group.data.name, to: `/groups/${id}` }, { label: 'Secrets', to: back }],
     back,
     who: `Agents in ${group.data.name}'s workspaces get it as an environment variable in their shell commands.`,
   }
@@ -73,12 +74,13 @@ function AppSecret() {
     queryKey: ['app', appId],
     queryFn: () => client.get<OrgApp>(`/portal/apps/${appId}`).then((r) => r.data),
   })
-  if (app.isError) return <Waiting replacing={replacing} problem="This app may have been discarded." />
-  if (!app.data) return <Waiting replacing={replacing} />
+  const top = [{ label: 'Apps', to: '/apps' }]
+  if (app.isError) return <Waiting replacing={replacing} crumbs={top} problem="This app may have been discarded." />
+  if (!app.data) return <Waiting replacing={replacing} crumbs={top} />
   const back = `/apps/${appId}?tab=secrets`
   const place: SecretPlace = {
     path: `/portal/apps/${appId}/secrets`,
-    crumbs: [{ label: 'Apps', to: '/apps' }, { label: app.data.name, to: `/apps/${appId}` }, { label: 'Secrets', to: back }],
+    crumbs: [...top, { label: app.data.name, to: `/apps/${appId}` }, { label: 'Secrets', to: back }],
     back,
     who: `${app.data.name}'s workspace gets it as an environment variable in its shell commands.`,
   }
@@ -98,16 +100,19 @@ function ProfileSecret() {
     enabled: !!orgId,
   })
   const profile = overview.data?.profiles.find((p) => p.id === id)
-  if (overview.isError) return <Waiting replacing={replacing} refused />
-  if (!overview.data) return <Waiting replacing={replacing} />
-  if (!profile) return <Waiting replacing={replacing} problem="This profile may have been deleted." />
+  const top = [
+    { label: 'Cloud workspaces', to: '/cloud-workspaces' },
+    { label: 'Profiles', to: profilesPath(org) },
+  ]
+  if (overview.isError) return <Waiting replacing={replacing} crumbs={top} refused />
+  if (!overview.data) return <Waiting replacing={replacing} crumbs={top} />
+  if (!profile) return <Waiting replacing={replacing} crumbs={top} problem="This profile may have been deleted." />
   const page = profilePath(id, org)
   const back = `${page}${page.includes('?') ? '&' : '?'}tab=secrets`
   const place: SecretPlace = {
     path: `/portal/orgs/${orgId}/vm-profiles/${id}/secrets`,
     crumbs: [
-      { label: 'Cloud workspaces', to: '/cloud-workspaces' },
-      { label: 'Profiles', to: profilesPath(org) },
+      ...top,
       { label: profile.name, to: page },
       { label: 'Secrets', to: back },
     ],
@@ -125,14 +130,15 @@ function MemberSecret() {
     queryFn: () => client.get<TeamMemberList>('/portal/team').then((r) => r.data),
   })
   const member = team.data?.members.find((m) => m.user_id === userId)
-  if (team.isError) return <Waiting replacing={replacing} refused />
-  if (!team.data) return <Waiting replacing={replacing} />
-  if (!member) return <Waiting replacing={replacing} problem="This person may have left the team." />
+  const top = [{ label: 'Team', to: '/team' }]
+  if (team.isError) return <Waiting replacing={replacing} crumbs={top} refused />
+  if (!team.data) return <Waiting replacing={replacing} crumbs={top} />
+  if (!member) return <Waiting replacing={replacing} crumbs={top} problem="This person may have left the team." />
   const name = member.full_name ?? member.email
   const back = `/team/${encodeURIComponent(userId)}/secrets`
   const place: SecretPlace = {
     path: `/portal/members/${encodeURIComponent(userId)}/secrets`,
-    crumbs: [{ label: 'Team', to: '/team' }, { label: `${name}'s secrets`, to: back }],
+    crumbs: [...top, { label: `${name}'s secrets`, to: back }],
     back,
     who: `Only ${name}'s own cloud igni's agents get it, as an environment variable in their shell commands. It overrides a group secret of the same name.`,
   }
