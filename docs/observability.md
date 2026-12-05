@@ -102,6 +102,14 @@ behind it: a label value is a time series kept forever in a system that
 may be shared across your teams, so an identifier there is both a
 privacy problem and unbounded cardinality.
 
+Per-person and per-model numbers are not metrics, for that reason; they
+are the portal's usage API, behind Home's usage tab. `GET
+/v1/portal/usage?days=30&scope=personal|team` answers tokens and requests
+over the window, and `GET /v1/portal/usage/models?days=30&scope=personal|team&limit=10`
+the most-used models, busiest first (`days` 1–365, `limit` 1–50). `team` is
+the whole organisation and needs an org admin (403 otherwise);
+`personal`, the default, is the caller's own.
+
 ## 3. Alerts
 
 `charts/igni/files/alerts.yaml` — seven Prometheus rules, each with a
