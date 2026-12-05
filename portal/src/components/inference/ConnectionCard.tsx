@@ -18,6 +18,8 @@ export function ConnectionCard({
   node,
   canManage,
   scopeLabel,
+  openable = true,
+  href,
   testing,
   onTest,
   onRemove,
@@ -27,6 +29,10 @@ export function ConnectionCard({
   canManage: boolean
   /** Whose it is, as a chip: "Shared", "This organisation", or the owning organisation's name. */
   scopeLabel?: string
+  /** False: its page is not the viewer's to open here (another organisation's, on the server overview). */
+  openable?: boolean
+  /** Where its name leads instead of its own page: another organisation's view of it. */
+  href?: string
   testing: boolean
   onTest: () => void
   onRemove: () => void
@@ -37,7 +43,7 @@ export function ConnectionCard({
   return (
     <Card
       name={name}
-      to={connectionPath(node.id)}
+      to={openable ? (href ?? connectionPath(node.id)) : undefined}
       tile={<Icon name="plug" />}
       description={node.models.length === 1 ? node.models[0] : node.models.join(', ')}
       problem={problemOf(node)}

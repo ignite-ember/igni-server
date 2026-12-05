@@ -10,12 +10,11 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
-import { AddMemberMenu } from '../components/group/AddMemberMenu'
-import { CopyGroupDialog } from '../components/group/CopyGroupDialog'
 import { EntriesTab } from '../components/group/EntriesTab'
 import { ExtensionsTab } from '../components/group/ExtensionsTab'
 import { GeneralTab } from '../components/group/GeneralTab'
 import { MembersTab } from '../components/group/MembersTab'
+import { SecretsSection } from '../components/secrets/SecretsSection'
 import { modeShift } from '../components/group/modeShift'
 import { MoveConsequence } from '../components/group/MoveConsequence'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -30,7 +29,7 @@ import { PageLoading, PageShell } from '../ui/PageShell'
 import { Tabs } from '../ui/Tabs'
 import { countOf } from '../utils/plural'
 
-const TABS = ['settings', 'members', 'entries', 'extensions'] as const
+const TABS = ['settings', 'members', 'entries', 'extensions', 'secrets'] as const
 
 type Tab = (typeof TABS)[number]
 
@@ -54,7 +53,9 @@ export function GroupDetailPage() {
   const isAdmin = meQuery.data?.role === 'admin'
 
   const [searchParams, setSearchParams] = useSearchParams()
-  const activeTab = tabOf(searchParams.get('tab'))
+  const askedTab = tabOf(searchParams.get('tab'))
+  // Secrets are an admin's tab; anyone else asking for it gets General.
+  const activeTab = askedTab === 'secrets' && !isAdmin ? 'settings' : askedTab
   /** The address of a tab: General is the bare page. */
   const tabHref = (tab: Tab) => {
     const next = new URLSearchParams(searchParams)
@@ -65,7 +66,6 @@ export function GroupDetailPage() {
   }
   const setActiveTab = (tab: Tab) => setSearchParams(new URLSearchParams(tabHref(tab).slice(1)), { replace: true })
 
-  const [copying, setCopying] = useState(false)
   const [deleting, setDeleting] = useState(false)
   // Where the people of a deleted group go: the Default group, whose mode the confirmation names.
   const groupsQuery = useQuery({
@@ -105,14 +105,17 @@ export function GroupDetailPage() {
 
   const canEdit = isAdmin && !group.is_default
   const menu: MenuEntry[] = [
-    { label: 'Copy group', icon: 'copy', onSelect: () => setCopying(true) },
+    { label: 'Copy group', icon: 'copy', onSelect: () => navigate(`/groups/${group.id}/copy`) },
     ...(group.is_default ? [] : [{ label: 'Delete group', icon: 'trash', danger: true, onSelect: () => setDeleting(true) } as MenuEntry]),
   ]
 
   // At most one primary, and it belongs to the tab: who to bring in, or what to add.
   const primary =
     activeTab === 'members' && isAdmin ? (
-      <AddMemberMenu groupId={group.id} groupName={group.name} groupMode={group.mode} />
+      <Link className="button button--primary button--md" to={`/groups/${group.id}/people/add`}>
+        <Icon name="person" />
+        Move someone here
+      </Link>
     ) : activeTab === 'entries' && canEdit ? (
       <Link className="button button--primary button--md" to={`/groups/${group.id}/entries/new`}>
         <Icon name="plus" />
@@ -134,6 +137,7 @@ export function GroupDetailPage() {
             { id: 'members', label: 'People', to: tabHref('members'), count: group.member_count },
             { id: 'entries', label: 'Configuration', to: tabHref('entries'), count: group.entry_count },
             { id: 'extensions', label: 'Extensions', to: tabHref('extensions') },
+            ...(isAdmin ? [{ id: 'secrets' as const, label: 'Secrets', to: tabHref('secrets') }] : []),
           ]}
         />
       }
@@ -172,19 +176,7 @@ export function GroupDetailPage() {
       {activeTab === 'members' && <MembersTab group={group} isAdmin={isAdmin} />}
       {activeTab === 'entries' && <EntriesTab group={group} isAdmin={isAdmin} />}
       {activeTab === 'extensions' && <ExtensionsTab groupId={group.id} isAdmin={isAdmin} />}
-
-      {copying && (
-        <CopyGroupDialog
-          group={group}
-          returnFocusRef={menuRef}
-          onClose={() => setCopying(false)}
-          onCopied={(copy) => {
-            setCopying(false)
-            queryClient.invalidateQueries({ queryKey: ['groups'] })
-            navigate(`/groups/${copy.id}`)
-          }}
-        />
-      )}
+      {activeTab === 'secrets' && <SecretsSection path={`/portal/groups/${group.id}/secrets`} pagesAt={`/groups/${group.id}/secrets`} whose="this group's" />}
 
       {deleting && (
         <ConfirmDialog

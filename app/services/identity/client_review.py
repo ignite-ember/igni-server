@@ -11,11 +11,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.db.sql.extension_availability import ExtensionAvailabilityDB
 from app.db.sql.models.registered_client import RegisteredClient
 from app.db.sql.models.service_extension import ServiceExtension
 from app.db.sql.organisation_extension_approvals import OrganisationExtensionApprovalDB
+from app.db.sql.organizations import OrganizationDB
 from app.db.sql.registered_clients import RegisteredClientDB
+from app.db.sql.schemas.enabled_organisation import EnabledOrganisation
 from app.db.sql.service_extensions import ServiceExtensionDB
 from app.services.identity.extension_review import ExtensionReview, ExtensionReviews
 from app.services.identity.held_updates import HeldUpdate, HeldUpdates
@@ -39,8 +40,6 @@ class ReviewedClient:
     held: ServiceExtension | None = None
     approved_organisations: int = 0
     """How many organisations approve it for themselves."""
-    available_org_ids: tuple[str, ...] = ()
-    """The organisations it is available to while it is available to chosen ones only."""
 
 
 @dataclass(frozen=True)
@@ -52,6 +51,8 @@ class ClientDossier:
     review: ExtensionReview | None = None
     #: The held version and what it adds, if one is waiting.
     held_update: HeldUpdate | None = None
+    enabled_in: tuple[EnabledOrganisation, ...] = ()
+    """The organisations that approve it for themselves, by name."""
 
 
 @dataclass(frozen=True)
@@ -72,7 +73,7 @@ class ClientReview:
         held_updates: HeldUpdates | None = None,
         reviews: ExtensionReviews | None = None,
         approvals: OrganisationExtensionApprovalDB | None = None,
-        availability: ExtensionAvailabilityDB | None = None,
+        orgs: OrganizationDB | None = None,
     ) -> None:
         self._clients = clients or RegisteredClientDB()
         self._registry = registry or ClientRegistry(store=self._clients)
@@ -80,20 +81,18 @@ class ClientReview:
         self._held_updates = held_updates or HeldUpdates(store=self._store, clients=self._clients)
         self._reviews = reviews or ExtensionReviews(store=self._store)
         self._approvals = approvals or OrganisationExtensionApprovalDB()
-        self._availability = availability or ExtensionAvailabilityDB()
+        self._orgs = orgs or OrganizationDB()
 
     async def all(self) -> list[ReviewedClient]:
         extensions = await self._store.all_described()
         held = await self._store.all_held()
         counts = {count.client_id: count.organisations for count in await self._approvals.counts()}
-        chosen = {row.subject_id: tuple(row.org_ids) for row in await self._availability.all_chosen()}
         return [
             ReviewedClient(
                 client=client,
                 extension=extensions.get(client.client_id),
                 held=held.get(client.client_id),
                 approved_organisations=counts.get(client.client_id, 0),
-                available_org_ids=chosen.get(client.client_id, ()),
             )
             for client in await self._registry.all()
         ]
@@ -111,7 +110,16 @@ class ClientReview:
             reviewed=reviewed,
             review=await self._reviews.review(client_id) if reviewed.extension is not None else None,
             held_update=await self._held_updates.of(client_id),
+            enabled_in=await self._enabled_in(client_id),
         )
+
+    async def _enabled_in(self, client_id: str) -> tuple[EnabledOrganisation, ...]:
+        enabled = []
+        for org_id in await self._approvals.approving_org_ids(client_id):
+            org = await self._orgs.get_by_id(org_id)
+            if org is not None:
+                enabled.append(EnabledOrganisation(org_id=org_id, slug=org.slug, display_name=org.display_name))
+        return tuple(sorted(enabled, key=lambda org: org.display_name.lower()))
 
     async def approve(self, client_id: str, *, by_user_id: str | None) -> ReviewedClient:
         """Raises `ExtensionIdTaken` when another approved service already ships its extension."""
@@ -155,7 +163,6 @@ class ClientReview:
             extension=await self._store.of(client.client_id),
             held=await self._store.held_of(client.client_id),
             approved_organisations=len(await self._approvals.approving_org_ids(client.client_id)),
-            available_org_ids=tuple(sorted(await self._availability.org_ids(client.client_id))),
         )
 
 

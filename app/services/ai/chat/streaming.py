@@ -7,7 +7,7 @@ from contextlib import aclosing
 import logging
 
 from app.api.base_v1.schema.openai_error import OpenAIErrorBody
-from app.services.ai.chat.errors import NoOtherNode
+from app.services.ai.chat.errors import NodeRateLimited, NoOtherNode
 from app.services.ai.chat.request_context import ChatRequestContext
 from app.services.ai.chat.schemas import StreamUsage
 from app.services.ai.chat.tails import TailRunner
@@ -76,7 +76,9 @@ class CompletionStream:
                 if closing:
                     raise
                 failed_backend_id = self._ctx.lease.backend_id
-                if self._retry.gives_up(attempt=attempt, failure=failure):
+                if self._retry.gives_up(attempt=attempt, failure=failure) or not await self._fail_over(
+                    failed_backend_id=failed_backend_id, failure=failure
+                ):
                     logger.error('Upstream %s, giving up after attempt %d', failure.label, attempt)
                     reason = failure.reason
                     yield OpenAIErrorBody.sse_frame(
@@ -98,14 +100,17 @@ class CompletionStream:
                 self._used.start_over()
                 await self._retry.pause(attempt)
                 attempt += 1
-                await self._fail_over(failed_backend_id=failed_backend_id)
 
-    async def _fail_over(self, *, failed_backend_id: str) -> None:
-        """Move to another node; with none to take, retry on this one, and say so."""
+    async def _fail_over(self, *, failed_backend_id: str, failure: UpstreamFailure) -> bool:
+        """Move to another node; with none to take, retry on this one, and say so. False when it is rate limited."""
         try:
-            await self._ctx.fail_over(failed_backend_id=failed_backend_id)
+            await self._ctx.fail_over(failed_backend_id=failed_backend_id, failure=failure)
+        except NodeRateLimited as exc:
+            logger.warning('Not retrying: %s', exc)
+            return False
         except NoOtherNode as exc:
             logger.warning('Could not take another node after %s failed; retrying on it: %s', failed_backend_id, exc)
+        return True
 
     async def _relay(self) -> AsyncGenerator[str, None]:
         """One node's frames, counting what they carry."""

@@ -18,7 +18,6 @@ environment limitation rather than a defect.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import uuid
 
 from alembic.config import Config
@@ -84,7 +83,8 @@ def _schema_fingerprint() -> list[str]:
     engine = create_engine(_scratch_url())
     try:
         with engine.connect() as conn:
-            rows = conn.execute(text("""
+            rows = conn.execute(
+                text("""
                     SELECT 'T:' || tablename FROM pg_tables WHERE schemaname = 'public'
                     UNION ALL
                     SELECT 'I:' || indexname FROM pg_indexes WHERE schemaname = 'public'
@@ -94,7 +94,8 @@ def _schema_fingerprint() -> list[str]:
                       JOIN pg_namespace n ON n.oid = t.relnamespace
                      WHERE n.nspname = 'public'
                     ORDER BY 1
-                    """)).all()
+                    """)
+            ).all()
         return sorted(r[0] for r in rows)
     finally:
         engine.dispose()
@@ -206,99 +207,6 @@ class TestRunningAlembicDoesNotSilenceTheApplication:
         )
 
 
-class TestTheFleetOutlivesTheOrgThatAddedIt:
-    """`inference_nodes.org_id` was `NOT NULL ON DELETE CASCADE`.
-
-    The fleet is not the organisation's. `InferenceNodeDB.list_all` says so:
-    "the inference fleet belongs to the deployment rather than to an
-    organization within it, and `org_id` records who added the node, not who
-    may use it." CASCADE gave provenance ownership of the lifecycle, so
-    deleting an organisation deleted GPU nodes every other organisation was
-    routing to — reachable from `DELETE /v1/portal/organizations/{org_id}`,
-    and first noticed as chat failing for people unconnected to the org that
-    was retired.
-
-    Verified before the fix: insert a node owned by an org, delete the org,
-    zero rows remain.
-
-    Runs on the shared scratch database from the fixtures above.
-    """
-
-    def _seed(self) -> None:
-        engine = create_engine(_scratch_url())
-        now = datetime.now(timezone.utc)
-        try:
-            with engine.begin() as conn:
-                conn.execute(
-                    text(
-                        'INSERT INTO users (id, user_id, email, hashed_password, auth_provider, '
-                        'created_at, updated_at) VALUES (:i, :u, :e, :h, :a, :n, :n)'
-                    ),
-                    {
-                        'i': str(uuid.uuid4()),
-                        'u': 'fleet-owner',
-                        'e': 'fleet@example.com',
-                        'h': '',
-                        'a': 'email',
-                        'n': now,
-                    },
-                )
-                conn.execute(
-                    text(
-                        'INSERT INTO organizations (id, slug, display_name, owner_user_id, '
-                        'created_at, updated_at) VALUES (:i, :s, :d, :o, :n, :n)'
-                    ),
-                    {'i': 'org-fleet', 's': 'fleet-org', 'd': 'Fleet', 'o': 'fleet-owner', 'n': now},
-                )
-                conn.execute(
-                    text(
-                        'INSERT INTO inference_nodes (id, node_id, org_id, base_url, models, auth, '
-                        "created_at, updated_at) VALUES (:i, :nid, :o, :u, :m, 'none', :n, :n)"
-                    ),
-                    {
-                        'i': str(uuid.uuid4()),
-                        'nid': 'gh200-shared-01',
-                        'o': 'org-fleet',
-                        'u': 'http://gpu-1:8000',
-                        'm': '["igni-27b"]',
-                        'n': now,
-                    },
-                )
-        finally:
-            engine.dispose()
-
-    def test_6_deleting_the_registering_org_leaves_the_node_running(self, scratch_db):
-        command.upgrade(scratch_db, 'head')
-        self._seed()
-
-        assert _count("SELECT count(*) FROM inference_nodes WHERE node_id = 'gh200-shared-01'") == 1
-
-        engine = create_engine(_scratch_url())
-        try:
-            with engine.begin() as conn:
-                conn.execute(text("DELETE FROM organizations WHERE id = 'org-fleet'"))
-        finally:
-            engine.dispose()
-
-        assert _count("SELECT count(*) FROM inference_nodes WHERE node_id = 'gh200-shared-01'") == 1, (
-            'deleting the organisation that registered a node removed the node — '
-            'GPU capacity the whole deployment routes to, taken out by retiring one org'
-        )
-        assert (
-            _count("SELECT count(*) FROM inference_nodes WHERE node_id = 'gh200-shared-01' AND org_id IS NULL") == 1
-        ), 'the node survived but kept a dangling org_id'
-        # The part that has to still work: routing reads base_url.
-        engine = create_engine(_scratch_url())
-        try:
-            with engine.connect() as conn:
-                url = conn.execute(
-                    text("SELECT base_url FROM inference_nodes WHERE node_id = 'gh200-shared-01'")
-                ).scalar_one()
-        finally:
-            engine.dispose()
-        assert url == 'http://gpu-1:8000'
-
-
 class TestAnOrganisationsDatabaseRoundTrips:
     """The same cycle for `alembic_tenant/`, which every organisation's own
     database is built from. A downgrade that left a trigger function behind
@@ -366,7 +274,9 @@ class TestTheNodeKeyMigrationCarriesTheRowsThere:
         finally:
             engine.dispose()
 
-        command.upgrade(scratch_db, 'head')
+        # 0047 is the last revision whose shared plane holds connections (0048 moves them into each
+        # organisation's database).
+        command.upgrade(scratch_db, '0047')
         stored = self._key()
         assert stored != 'plain-node-key'
         assert decrypt_secret(stored) == 'plain-node-key'
@@ -374,8 +284,9 @@ class TestTheNodeKeyMigrationCarriesTheRowsThere:
         command.downgrade(scratch_db, '0026')
         assert self._key() == 'plain-node-key'
 
-        command.upgrade(scratch_db, 'head')
+        command.upgrade(scratch_db, '0047')
         assert decrypt_secret(self._key()) == 'plain-node-key'
+        command.upgrade(scratch_db, 'head')
 
 
 class TestThePasswordChangeFlagMigration:

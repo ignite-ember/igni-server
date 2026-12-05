@@ -1,5 +1,5 @@
 /**
- * A group's name, description and branding, as fields that save as they
+ * A group's name, description and (hidden for now) branding, as fields that save as they
  * change: a text field on leaving it (or Enter), a colour or an image as
  * soon as it is picked, each with an inline "Saved". Every save sends the
  * whole record, as the API has always been sent it.
@@ -16,6 +16,7 @@ import type { GroupTheme, OrgGroupDetail } from '../types'
 import { Banner } from '../ui/Banner'
 import { Button } from '../ui/Button'
 import { DetailSection } from '../ui/DetailSection'
+import { BRANDING_SHOWN } from '../components/group/brandingShown'
 import { DropZone } from '../ui/DropZone'
 import { Field } from '../ui/Field'
 import { TextInput, Textarea } from '../ui/inputs'
@@ -179,7 +180,7 @@ export function EditGroupPage() {
   // The group holding what igni ships takes no edits: the server refuses them.
   if (group.is_default) {
     return (
-      <PageShell title={`Edit ${group.name}`} crumbs={crumbs} narrow>
+      <PageShell title={`Edit ${group.name}`} crumbs={crumbs}>
         <PageEmpty
           icon="lock"
           title="This is what igni ships"
@@ -215,7 +216,6 @@ export function EditGroupPage() {
       subtitle="Changes save as you make them."
       crumbs={crumbs}
       onEscape={() => navigate(`/groups/${groupId}`)}
-      narrow
     >
       {error && <Banner title={error} onDismiss={() => setError(null)} />}
 
@@ -247,81 +247,83 @@ export function EditGroupPage() {
         </Field>
       </DetailSection>
 
-      <DetailSection
-        title="Branding"
-        description="What this group's people see in the igni app, VS Code and JetBrains. Anything left unset stays igni's; light and dark still follow each person's own choice."
-      >
-        <SettingRow
-          label="Brand name"
-          hint="Replaces the igni wordmark in the app's header. Leave it empty to keep igni."
-          saved={tick('brand_name')}
-          control={
-            <TextInput
-              aria-label="Brand name"
-              value={brandNameValue}
-              placeholder="igni"
-              style={{ width: 180 }}
-              onChange={(e) => setBrandName(e.currentTarget.value)}
-              onBlur={() => setTheme('brand_name', brandNameValue.trim() || null)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') setTheme('brand_name', brandNameValue.trim() || null)
-              }}
-            />
-          }
-        />
-        <SettingRow
-          label="Brand mark"
-          hint="PNG, JPEG, WebP or SVG, up to 64 KB. Stored with the group and sent inline, so it works offline."
-          saved={tick('brand_mark')}
-          control={
-            current.theme.brand_mark ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-4)' }}>
-                <img src={current.theme.brand_mark} alt="Brand mark preview" style={{ width: 32, height: 32, objectFit: 'contain' }} />
-                <Button size="sm" variant="ghost" onClick={() => setTheme('brand_mark', null)}>
-                  Remove
-                </Button>
-              </span>
-            ) : null
-          }
-        />
-        <DropZone
-          accept={BRAND_MARK_TYPES.join(',')}
-          label={current.theme.brand_mark ? 'Drop a new mark here, or choose a file' : 'Drop the mark here, or choose a file'}
-          onFile={(file) => {
-            if (!BRAND_MARK_TYPES.includes(file.type)) return setError('A brand mark must be a PNG, JPEG, WebP or SVG.')
-            // Base64 inflates by about a third, and the server measures the encoded string.
-            if (file.size * 1.37 > MAX_BRAND_MARK_BYTES) return setError('That image is over the 64 KB limit once encoded.')
-            const reader = new FileReader()
-            reader.onload = () => setTheme('brand_mark', String(reader.result))
-            reader.onerror = () => setError('Could not read that file.')
-            reader.readAsDataURL(file)
-          }}
-        />
-        <ColourRow
-          label="Accent"
-          hint="The main brand colour: buttons, links, the header. Hover states follow from it."
-          value={current.theme.accent}
-          saved={tick('accent')}
-          onPick={(v) => setTheme('accent', v)}
-          onClear={() => setTheme('accent', null)}
-        />
-        <ColourRow
-          label="Danger"
-          hint="Errors and destructive actions. Most groups leave this alone."
-          value={current.theme.danger}
-          saved={tick('danger')}
-          onPick={(v) => setTheme('danger', v)}
-          onClear={() => setTheme('danger', null)}
-        />
-        <ColourRow
-          label="Success"
-          hint="Finished runs and confirmations."
-          value={current.theme.success}
-          saved={tick('success')}
-          onPick={(v) => setTheme('success', v)}
-          onClear={() => setTheme('success', null)}
-        />
-      </DetailSection>
+      {BRANDING_SHOWN && (
+        <DetailSection
+          title="Branding"
+          description="What this group's people see in the igni app. Anything left unset stays igni's; light and dark still follow each person's own choice."
+        >
+          <SettingRow
+            label="Brand name"
+            hint="Replaces the igni wordmark in the app's header. Leave it empty to keep igni."
+            saved={tick('brand_name')}
+            control={
+              <TextInput
+                aria-label="Brand name"
+                value={brandNameValue}
+                placeholder="igni"
+                style={{ width: 180 }}
+                onChange={(e) => setBrandName(e.currentTarget.value)}
+                onBlur={() => setTheme('brand_name', brandNameValue.trim() || null)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') setTheme('brand_name', brandNameValue.trim() || null)
+                }}
+              />
+            }
+          />
+          <SettingRow
+            label="Brand mark"
+            hint="PNG, JPEG, WebP or SVG, up to 64 KB. Stored with the group and sent inline, so it works offline."
+            saved={tick('brand_mark')}
+            control={
+              current.theme.brand_mark ? (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-4)' }}>
+                  <img src={current.theme.brand_mark} alt="Brand mark preview" style={{ width: 32, height: 32, objectFit: 'contain' }} />
+                  <Button size="sm" variant="ghost" onClick={() => setTheme('brand_mark', null)}>
+                    Remove
+                  </Button>
+                </span>
+              ) : null
+            }
+          />
+          <DropZone
+            accept={BRAND_MARK_TYPES.join(',')}
+            label={current.theme.brand_mark ? 'Drop a new mark here, or choose a file' : 'Drop the mark here, or choose a file'}
+            onFile={(file) => {
+              if (!BRAND_MARK_TYPES.includes(file.type)) return setError('A brand mark must be a PNG, JPEG, WebP or SVG.')
+              // Base64 inflates by about a third, and the server measures the encoded string.
+              if (file.size * 1.37 > MAX_BRAND_MARK_BYTES) return setError('That image is over the 64 KB limit once encoded.')
+              const reader = new FileReader()
+              reader.onload = () => setTheme('brand_mark', String(reader.result))
+              reader.onerror = () => setError('Could not read that file.')
+              reader.readAsDataURL(file)
+            }}
+          />
+          <ColourRow
+            label="Accent"
+            hint="The main brand colour: buttons, links, the header. Hover states follow from it."
+            value={current.theme.accent}
+            saved={tick('accent')}
+            onPick={(v) => setTheme('accent', v)}
+            onClear={() => setTheme('accent', null)}
+          />
+          <ColourRow
+            label="Danger"
+            hint="Errors and destructive actions. Most groups leave this alone."
+            value={current.theme.danger}
+            saved={tick('danger')}
+            onPick={(v) => setTheme('danger', v)}
+            onClear={() => setTheme('danger', null)}
+          />
+          <ColourRow
+            label="Success"
+            hint="Finished runs and confirmations."
+            value={current.theme.success}
+            saved={tick('success')}
+            onPick={(v) => setTheme('success', v)}
+            onClear={() => setTheme('success', null)}
+          />
+        </DetailSection>
+      )}
 
       <div>
         <Link className="button button--secondary button--md" to={`/groups/${groupId}`}>

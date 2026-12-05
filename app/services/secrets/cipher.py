@@ -2,10 +2,10 @@
 
 A self-hosted deployment holds credentials that must not survive a
 database snapshot or a stray log dump in usable form: the private half of
-its own token-signing key (`signing_keys`), the API keys of the GPU
-nodes an admin added (`inference_nodes`), and each app's first VM
-credential until the node agent picks it up (`vm_credentials`, in the
-organisation's own database). The git-provider secrets this once covered
+its own token-signing key (`signing_keys`), and in each organisation's own
+database the keys and credentials of its model connections
+(`inference_nodes`), its named secrets, and each app's first VM credential
+until the node agent picks it up (`vm_credentials`). The git-provider secrets this once covered
 moved to CodeIndex with the providers.
 
 Every column holding a ciphertext is marked ``info={'encrypted': True}``

@@ -4,11 +4,17 @@
 Laya, igni's decision model, beside the API: cloud igni asks it through
 the API's `/v1/decisions`, which sends DECISIONS_SECRET. Only the API
 reaches it. The model downloads into the cache volume on first use, or is
-pre-seeded there (docs/decisions.md). Its probes are TCP: every HTTP route
-of the service asks for the secret.
+pre-seeded there (docs/site-src/running-the-decision-model.md). Its probes
+are TCP: every HTTP route of the service asks for the secret.
+
+Several replicas (`replicaCount`, or `autoscaling`) need a cache each pod
+can mount: an emptyDir per pod, or a ReadWriteMany claim; a ReadWriteOnce
+claim keeps one replica, rolled by Recreate (one writer at a time).
 */}}
 {{- $fullname := include "igni.fullname" . }}
-{{- if not .Values.decisions.modelCache.existingClaim }}
+{{- $cache := .Values.decisions.modelCache }}
+{{- $oneWriter := include "igni.decisionsCacheIsOneWriter" . }}
+{{- if and (eq $cache.type "pvc") (not $cache.existingClaim) }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -22,13 +28,13 @@ metadata:
   {{- end }}
 spec:
   accessModes:
-    - ReadWriteOnce
-  {{- with .Values.decisions.modelCache.storageClass }}
+    - {{ $cache.accessMode }}
+  {{- with $cache.storageClass }}
   storageClassName: {{ . | quote }}
   {{- end }}
   resources:
     requests:
-      storage: {{ .Values.decisions.modelCache.size }}
+      storage: {{ $cache.size }}
 ---
 {{- end }}
 apiVersion: apps/v1
@@ -43,10 +49,14 @@ metadata:
     {{- toYaml . | nindent 4 }}
   {{- end }}
 spec:
+  {{- if not .Values.decisions.autoscaling.enabled }}
   replicas: {{ .Values.decisions.replicaCount }}
+  {{- end }}
+  {{- if $oneWriter }}
   {{- /* One writer of the model cache at a time. */}}
   strategy:
     type: Recreate
+  {{- end }}
   selector:
     matchLabels:
       {{- include "igni.selectorLabels" (dict "root" . "component" "decisions") | nindent 6 }}
@@ -72,6 +82,30 @@ spec:
         runAsUser: 10001
         runAsGroup: 10001
         fsGroup: 10001
+      {{- if $cache.prefetch }}
+      initContainers:
+        {{- /* The model, fetched before the service starts: a pod is ready only with it here. */}}
+        - name: prefetch
+          image: {{ include "igni.decisionsImage" . }}
+          imagePullPolicy: {{ .Values.decisions.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          command: ["python", "-m", "igni_core.prefetch_models"]
+          env:
+            - name: HF_HOME
+              value: /models
+            {{- if .Values.decisions.approvalsOnly }}
+            - name: IGNI_DECISIONS_APPROVALS_ONLY
+              value: "1"
+            {{- end }}
+          resources:
+            {{- toYaml .Values.decisions.resources | nindent 12 }}
+          volumeMounts:
+            - name: models
+              mountPath: /models
+            - name: tmp
+              mountPath: /tmp
+      {{- end }}
       containers:
         - name: decisions
           image: {{ include "igni.decisionsImage" . }}
@@ -90,6 +124,12 @@ spec:
                   key: DECISIONS_SECRET
             - name: HF_HOME
               value: /models
+            - name: IGNI_DECISIONS_WORKERS
+              value: {{ .Values.decisions.workers | quote }}
+            {{- if .Values.decisions.approvalsOnly }}
+            - name: IGNI_DECISIONS_APPROVALS_ONLY
+              value: "1"
+            {{- end }}
             {{- if .Values.decisions.airGapped }}
             - name: IGNI_AIR_GAPPED
               value: "1"
@@ -115,8 +155,13 @@ spec:
               mountPath: /tmp
       volumes:
         - name: models
+          {{- if eq $cache.type "emptyDir" }}
+          emptyDir:
+            sizeLimit: {{ $cache.size }}
+          {{- else }}
           persistentVolumeClaim:
-            claimName: {{ .Values.decisions.modelCache.existingClaim | default (printf "%s-decisions-models" $fullname) }}
+            claimName: {{ $cache.existingClaim | default (printf "%s-decisions-models" $fullname) }}
+          {{- end }}
         - name: tmp
           emptyDir:
             sizeLimit: 1Gi
@@ -153,4 +198,43 @@ spec:
       protocol: TCP
   selector:
     {{- include "igni.selectorLabels" (dict "root" . "component" "decisions") | nindent 4 }}
+{{- if .Values.decisions.podDisruptionBudget.enabled }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $fullname }}-decisions
+  labels:
+    {{- include "igni.labels" . | nindent 4 }}
+    app.kubernetes.io/component: decisions
+spec:
+  minAvailable: {{ .Values.decisions.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "igni.selectorLabels" (dict "root" . "component" "decisions") | nindent 6 }}
+{{- end }}
+{{- if .Values.decisions.autoscaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $fullname }}-decisions
+  labels:
+    {{- include "igni.labels" . | nindent 4 }}
+    app.kubernetes.io/component: decisions
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $fullname }}-decisions
+  minReplicas: {{ .Values.decisions.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.decisions.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.decisions.autoscaling.targetCPUUtilizationPercentage }}
+{{- end }}
 {{- end }}

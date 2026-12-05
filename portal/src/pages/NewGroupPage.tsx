@@ -63,7 +63,6 @@ export function NewGroupPage() {
       title="New group"
       subtitle="A group decides which agents, tools and connections its members can use."
       crumbs={[{ label: 'Groups', to: '/groups' }, { label: 'New group' }]}
-      narrow
     >
       <form
         className="form-stack"

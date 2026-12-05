@@ -31,15 +31,18 @@ class ChatAdmission:
         self._queue = queue
         self._max_wait = max_wait
 
-    async def admit(self, *, caller: ChatCaller, model: str | None) -> BackendLease:
-        """A lease on a node serving *model* (any model when None), or a `ChatRefused`."""
+    async def admit(self, *, caller: ChatCaller, model: str | None, images: bool = False) -> BackendLease:
+        """A lease on a node serving *model* (any model when None), or a `ChatRefused`.
+
+        With *images*, a node where the model accepts them while one does.
+        """
         try:
             return await self._queue.take(
                 org=caller.org_id or '',
                 producer=caller.user_id,
                 user_id=caller.user_id,
                 model=model,
-                acquire=partial(self._acquire, org_id=caller.org_id),
+                acquire=partial(self._acquire, org_id=caller.org_id, images=images),
                 release=self._pool.release,
                 max_wait=self._max_wait,
             )
@@ -54,6 +57,6 @@ class ChatAdmission:
         except QueueTimeout as exc:
             raise QueueTimeoutRefusal() from exc
 
-    async def _acquire(self, user_id: str, model: str | None, *, org_id: str | None) -> BackendLease:
+    async def _acquire(self, user_id: str, model: str | None, *, org_id: str | None, images: bool) -> BackendLease:
         """A lease on a backend *org_id* may use: its own first, then a shared one."""
-        return await self._pool.acquire(user_id, org_id=org_id, model=model)
+        return await self._pool.acquire(user_id, org_id=org_id, model=model, images=images)

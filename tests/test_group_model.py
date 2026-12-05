@@ -369,7 +369,7 @@ class TestPerAgentModel:
             json={
                 'kind': 'agents',
                 'entry_name': name,
-                'content': f'# {name}',
+                'content': f'---\nname: {name}\ndescription: An agent\n---\n# {name}',
                 'content_type': 'markdown',
                 **extra,
             },
@@ -534,13 +534,11 @@ class TestPerAgentModel:
         assert pack['default_model'] == 'igni-1.0-27b'
 
 
-class TestOnlyAChatCompletionsModelCanBePinned:
-    """A group's pin is for a chat request that names no model, and only
-    `/v1/chat/completions` takes one without: an Anthropic Messages
-    request always names its model. Pinning a model only `/v1/messages`
-    serves (a cloud key-pool node) was accepted and offered, never applied
-    there, and on `/v1/chat/completions` turned every model-less request
-    from the group's members into a 404."""
+class TestAMessagesOnlyModelCanBePinned:
+    """A group may pin a model only `/v1/messages` serves (a cloud key-pool
+    node): igni reaches it there by name. A model-less request on
+    `/v1/chat/completions`, which does not serve it, costs the pin and gets
+    the deployment default instead of a 404."""
 
     @pytest.fixture(autouse=True)
     def a_messages_only_model(self, monkeypatch):
@@ -553,7 +551,7 @@ class TestOnlyAChatCompletionsModelCanBePinned:
         monkeypatch.setattr('app.services.ai.backend_pool.InferenceBackendPool.list_available_models', _all)
         monkeypatch.setattr('app.services.ai.backend_pool.InferenceBackendPool.models_on', _on)
 
-    async def test_pinning_a_messages_only_model_is_refused_saying_why(self, client, admin):
+    async def test_pinning_a_messages_only_model_is_accepted(self, client, admin):
         headers, _ = admin
         group = (await client.post('/portal/groups', json={'name': 'Cloud'}, headers=headers)).json()
 
@@ -561,8 +559,8 @@ class TestOnlyAChatCompletionsModelCanBePinned:
             f'/portal/groups/{group["id"]}', json={'default_model': 'MiniMax-M3.1-Flash'}, headers=headers
         )
 
-        assert resp.status_code == 409, resp.text
-        assert '/v1/messages' in resp.json()['detail'] and 'legal-reviewer' in resp.json()['detail']
+        assert resp.status_code == 200, resp.text
+        assert resp.json()['default_model'] == 'MiniMax-M3.1-Flash'
 
     async def test_a_chat_completions_model_is_still_pinned(self, client, admin):
         headers, _ = admin
@@ -571,22 +569,20 @@ class TestOnlyAChatCompletionsModelCanBePinned:
         )
         assert resp.status_code == 201, resp.text
 
-    async def test_the_portal_is_offered_only_what_a_pin_can_route_to(self, client, admin):
+    async def test_the_portal_is_offered_both_wires_and_told_which_serve_chat_completions(self, client, admin):
         headers, _ = admin
 
         body = (await client.get('/portal/inference/models', headers=headers)).json()
 
-        assert 'MiniMax-M3.1-Flash' in body['models'], 'an agent may still name it'
+        assert 'MiniMax-M3.1-Flash' in body['models']
         assert body['chat_completions'] == ['igni-1.0-27b', 'legal-reviewer']
 
-    async def test_a_pin_the_endpoint_no_longer_serves_costs_the_pin_not_the_request(self):
-        """Saved while a node served it on chat completions; that node went."""
+    async def test_a_pin_chat_completions_does_not_serve_costs_the_pin_not_the_request(self):
+        """Pinned to a `/v1/messages`-only model, or one whose chat-completions node went."""
         from app.services.ai.chat.proxy import ChatProxy
         from app.services.ai.pool_manager import PoolManager
 
-        proxy = ChatProxy(
-            callers=None, pools=PoolManager(), queue=None, usage_db=None, streamer=None, completions=None
-        )  # type: ignore[arg-type]
+        proxy = ChatProxy(callers=None, pools=PoolManager(), queue=None, usage_db=None, streamer=None, completions=None)  # type: ignore[arg-type]
 
         assert await proxy._routable_pin('MiniMax-M3.1-Flash', org_id='org-1') is None  # noqa: SLF001
         assert await proxy._routable_pin('legal-reviewer', org_id='org-1') == 'legal-reviewer'  # noqa: SLF001

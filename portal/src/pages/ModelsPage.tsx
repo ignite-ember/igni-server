@@ -1,8 +1,8 @@
 /**
- * Models: whether the team's AI works, and the connections it goes to — the
- * organisation's own and the shared ones. An organisation admin adds, tests,
- * edits and removes its own here; shared ones are read-only, and managed by a
- * super admin under Server › Models & limits.
+ * Models & limits: whether the team's AI works, and this organisation's own
+ * connections, kept in its own database. Its admins add, test, edit and
+ * remove them here and set each one's models and limits; a super admin does
+ * the same for any organisation from Server › All models & limits.
  */
 
 import { useState } from 'react'
@@ -23,7 +23,7 @@ import { Icon } from '../ui/Icon'
 import { PageShell } from '../ui/PageShell'
 
 export function ModelsPage() {
-  useDocumentTitle('Models')
+  useDocumentTitle('Models & limits')
   const me = useMe()
   const admin = isOrgAdmin(me.data)
   const table = useAuthMethods({ enabled: admin })
@@ -35,14 +35,15 @@ export function ModelsPage() {
   })
   const scoped = admin && serverHasOrgConnections(status.data, table.data)
   const [adding, setAdding] = useState(false)
+  const orgName = me.data?.org_display_name ?? 'Your organisation'
 
   return (
     <PageShell
-      title="Models"
+      title="Models & limits"
       subtitle={
         scoped
-          ? 'Whether the AI your team uses is answering, and where its requests go: your organisation’s own connections first, then the shared ones.'
-          : 'Whether the AI your team uses is answering right now.'
+          ? `${orgName}: whether the AI your team uses is answering, and this organisation's connections. Open one to choose its models and their limits.`
+          : `${orgName}: whether the AI your team uses is answering right now.`
       }
       actions={
         scoped && (
@@ -53,7 +54,7 @@ export function ModelsPage() {
       }
     >
       <ModelStatusCard canManage={me.data?.is_super_admin === true} me={me.data} scoped={scoped} />
-      {admin && me.data?.org_id && <ModelBudgetMeters orgId={me.data.org_id} />}
+      {admin && me.data?.org_id && <ModelBudgetMeters orgId={me.data.org_id} nodes={status.data?.nodes ?? []} />}
       {adding && <NodeDialog forOrganisation onClose={() => setAdding(false)} />}
     </PageShell>
   )

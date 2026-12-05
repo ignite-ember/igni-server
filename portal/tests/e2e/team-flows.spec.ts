@@ -95,7 +95,7 @@ test.describe('TeamPage invite flow', () => {
 
     await page.goto('/team')
 
-    await page.getByRole('button', { name: 'Add people' }).click()
+    await page.getByRole('link', { name: 'Add people' }).click()
     await page.getByPlaceholder(/colleague@company.com/i).fill('newbie@x.com')
     await page.getByRole('button', { name: /Send invite/i }).click()
 
@@ -120,7 +120,7 @@ test.describe('TeamPage invite flow', () => {
 
     await page.goto('/team')
 
-    await page.getByRole('button', { name: 'Add people' }).click()
+    await page.getByRole('link', { name: 'Add people' }).click()
     await page.getByPlaceholder(/colleague@company.com/i).fill('admin@x.com')
     await page.getByRole('button', { name: /Send invite/i }).click()
 
@@ -138,7 +138,7 @@ test.describe('TeamPage invite flow', () => {
     await page.goto('/team')
     // In the team list, not the account chip, which shows the same address.
     await expect(page.getByRole('main').getByText('admin@x.com')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Add people' })).not.toBeVisible()
+    await expect(page.getByRole('link', { name: 'Add people' })).not.toBeVisible()
     await expect(page.getByPlaceholder(/colleague@company.com/i)).not.toBeVisible()
     await expect(page.getByRole('button', { name: /Send invite/i })).not.toBeVisible()
   })

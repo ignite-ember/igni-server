@@ -29,6 +29,7 @@ import asyncio
 import collections
 import inspect
 import pathlib
+import uuid
 
 from fastapi import HTTPException
 import pytest
@@ -141,34 +142,44 @@ class TestInferenceNodeId:
 
         nodes = InferenceNodeDB()
         backend = InferenceBackend(id='dup-node', base_url='http://127.0.0.1:9', models=['m'])
-        await nodes.create(backend, org_id=str(org.id), owner_org_id=None, created_by_user_id='node-owner')
+        await nodes.create(str(org.id), backend, created_by_user_id='node-owner')
 
         # A domain error, not an HTTPException. The status code is the
         # router's to choose — app/services/ai/pinned_nodes.py draws a
         # fresh id when it hits one — and a caller that is not an HTTP
         # request can catch this by name.
         with pytest.raises(NodeIdAlreadyRegistered) as caught:
-            await nodes.create(backend, org_id=str(org.id), owner_org_id=None, created_by_user_id='node-owner')
+            await nodes.create(str(org.id), backend, created_by_user_id='node-owner')
 
         assert caught.value.node_id == 'dup-node'
 
-    async def test_an_unrelated_integrity_error_is_not_a_duplicate(self, db):
+    async def test_an_unrelated_integrity_error_is_not_a_duplicate(self, db, monkeypatch):
         """The collision is recognised by constraint name, and this is
         what stops that from over-matching.
 
-        A foreign-key violation is also an IntegrityError on this table.
+        A primary-key clash is also an IntegrityError on this table.
         Reported as "already registered" it would send somebody looking
-        for a node that does not exist, instead of at the user id that
-        does not.
+        for a node id that is free.
         """
+        await create_user(db, user_id='node-owner', email='node-owner@example.com')
+        org = await create_org(db, owner_user_id='node-owner', slug='node-org', display_name='N')
+        await db.flush()
+        same = uuid.UUID('00000000-0000-0000-0000-000000000001')
+        monkeypatch.setattr('app.db.sql.inference_nodes.uuid.uuid4', lambda: same)
+        nodes = InferenceNodeDB()
+        await nodes.create(
+            str(org.id),
+            InferenceBackend(id='one', base_url='http://127.0.0.1:9', models=['m']),
+            created_by_user_id='node-owner',
+        )
 
-        with pytest.raises(IntegrityError):
-            await InferenceNodeDB().create(
-                InferenceBackend(id='orphan-node', base_url='http://127.0.0.1:9', models=['m']),
-                org_id=None,
-                owner_org_id=None,
-                created_by_user_id='nobody-has-this-id',
+        with pytest.raises(IntegrityError) as caught:
+            await nodes.create(
+                str(org.id),
+                InferenceBackend(id='two', base_url='http://127.0.0.1:9', models=['m']),
+                created_by_user_id='node-owner',
             )
+        assert not isinstance(caught.value, NodeIdAlreadyRegistered)
 
 
 class TestNoCreateFlushesWithoutAHandler:
@@ -192,6 +203,10 @@ class TestNoCreateFlushesWithoutAHandler:
             # under a per-client advisory lock held by the same transaction,
             # so two copies of one report cannot both insert it.
             'awake_time.py',
+            # A budget is inserted only after a lookup of the same key, under
+            # an advisory lock on that organisation, model and period held by
+            # the same transaction, so two changes cannot both insert it.
+            'org_model_budgets.py',
             # A personal API key's row is keyed by `secrets.token_hex(16)`,
             # made a moment before, and has no other unique constraint: two
             # inserts cannot collide (docs/service-identity.md §22).

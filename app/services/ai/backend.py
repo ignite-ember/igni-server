@@ -14,6 +14,10 @@ import json
 from pydantic import BaseModel, ConfigDict, Field, model_validator, ValidationError
 
 from app.services.ai.connection_scope import ConnectionScope
+from app.services.ai.detected_limits import DetectedLimits
+from app.services.ai.model_settings import ModelSettings
+from app.services.ai.output_limit import OutputLimit
+from app.services.ai.output_limit_source import OutputLimitSource
 from app.services.ai.providers.auth import AuthMethod, default_method, METHODS
 from app.services.ai.providers.credentials import Signer
 from app.services.ai.providers.kinds import BackendKind, Wire
@@ -107,18 +111,21 @@ class InferenceBackend(BaseModel):
     # text-only node when the request carries images.
     multimodal: bool = False
 
-    #: The longest reply a request may ask of it, in tokens; None is the model family's default.
+    #: The longest reply a request may ask of it, in tokens; None leaves each model to what its server reported.
     max_output_tokens: int | None = Field(default=None, gt=0)
+
+    #: A served model's own settings, each winning over the connection's for that model; one entry per model.
+    model_settings: list[ModelSettings] = Field(default_factory=list)
+
+    #: What an own server's model listing reported of each model's limits when last asked.
+    detected_limits: list[DetectedLimits] = Field(default_factory=list)
 
     #: What the portal calls it; None shows the id. Only a portal-added row has one.
     name: str | None = None
 
-    #: The organisation that owns this connection; None is shared. Only a
-    #: portal-added row sets it: the static list and registration are shared.
+    #: The organisation that owns this connection: every portal-added one has one. None is a backend the
+    #: operator defined outside the portal (the static list, a registered node), which every organisation uses.
     owner_org_id: str | None = None
-
-    #: For a shared connection, the organisations that may use it; None is every organisation.
-    available_org_ids: frozenset[str] | None = None
 
     @classmethod
     def validated(cls, **fields: object) -> InferenceBackend:
@@ -133,9 +140,50 @@ class InferenceBackend(BaseModel):
         """What a request that names no model gets.
 
         The first entry, which for a LoRA node is the base model — the
-        adapters are opt-in by name.
+        adapters are opt-in by name. A model switched off here is skipped.
         """
-        return self.models[0]
+        return next(iter(self.enabled_models), self.models[0])
+
+    @property
+    def enabled_models(self) -> list[str]:
+        """The models routed to and listed here: every one served but those switched off."""
+        off = {setting.model for setting in self.model_settings if setting.enabled is False}
+        return [name for name in self.models if name not in off]
+
+    def settings_for(self, model: str) -> ModelSettings:
+        """*model*'s own settings here; every one null when none were set."""
+        return next((setting for setting in self.model_settings if setting.model == model), ModelSettings(model=model))
+
+    def detected_for(self, model: str) -> DetectedLimits:
+        """What the server's listing reported of *model*, by the name the server knows it by; empty when nothing."""
+        listed = self.model_ids.get(model, model)
+        return next((found for found in self.detected_limits if found.model == listed), DetectedLimits(model=listed))
+
+    def output_limit_for(self, model: str) -> OutputLimit | None:
+        """*model*'s longest reply here: its own maximum, else the connection's, else the detected one, else None."""
+        own = self.settings_for(model).max_output_tokens
+        if own is not None:
+            return OutputLimit(tokens=own, source=OutputLimitSource.SET)
+        if self.max_output_tokens is not None:
+            return OutputLimit(tokens=self.max_output_tokens, source=OutputLimitSource.CONNECTION)
+        detected = self.detected_for(model).max_output_tokens
+        if detected is not None:
+            return OutputLimit(tokens=detected, source=OutputLimitSource.DETECTED)
+        return None
+
+    def max_output_tokens_for(self, model: str) -> int | None:
+        """*model*'s longest reply here in tokens (`output_limit_for`); None when nothing sets or reports one."""
+        limit = self.output_limit_for(model)
+        return None if limit is None else limit.tokens
+
+    def accepts_images_for(self, model: str) -> bool:
+        """Whether *model* accepts images here: its own setting, else the connection's."""
+        own = self.settings_for(model).multimodal
+        return own if own is not None else self.multimodal
+
+    def model_concurrency_limit(self, model: str) -> int | None:
+        """*model*'s own requests at a time here; None when only the connection's limit holds it."""
+        return self.settings_for(model).max_concurrent
 
     @property
     def scope(self) -> ConnectionScope:
@@ -143,23 +191,30 @@ class InferenceBackend(BaseModel):
         return ConnectionScope.of(self.owner_org_id)
 
     @property
+    def gauge_id(self) -> str:
+        """What its requests in flight are counted under: the organisation's connection, or the operator's backend."""
+        return self.id if self.owner_org_id is None else f'{self.owner_org_id}@{self.id}'
+
+    @property
     def display_name(self) -> str:
         """Its name, or its id when it has none."""
         return self.name or self.id
 
     def visible_to(self, org_id: str | None) -> bool:
-        """Whether *org_id*'s traffic may be routed here: its own, or shared with every or with it."""
+        """Whether *org_id*'s traffic may be routed here: its own connection, or one the operator defined."""
         if self.owner_org_id is not None:
             return org_id is not None and self.owner_org_id == org_id
-        return self.available_org_ids is None or (org_id is not None and org_id in self.available_org_ids)
+        return True
 
     def serves(self, model: str | None) -> bool:
         """Whether this node can answer for ``model``.
 
-        ``None`` means the caller did not care, and every node can answer
-        that.
+        ``None`` means the caller did not care, and every node with a model
+        switched on can answer that. A model switched off here is not served.
         """
-        return model is None or model in self.models
+        if model is None:
+            return bool(self.enabled_models)
+        return model in self.enabled_models
 
     @property
     def wire(self) -> Wire:
@@ -245,7 +300,29 @@ class InferenceBackend(BaseModel):
         unknown = sorted(set(self.model_ids) - set(self.models))
         if unknown:
             raise ValueError(f'{where}: model_ids names models it does not serve: {", ".join(unknown)}')
+        self._model_settings_fit(where)
         return self
+
+    def _model_settings_fit(self, where: str) -> None:
+        """Each model's settings name a served model once and stay within the connection's limit; empty ones go."""
+        named = [setting.model for setting in self.model_settings]
+        unserved = sorted(set(named) - set(self.models))
+        if unserved:
+            raise ValueError(f'{where}: settings are given for models it does not serve: {", ".join(unserved)}')
+        twice = sorted({model for model in named if named.count(model) > 1})
+        if twice:
+            raise ValueError(f'{where}: a model has more than one set of settings: {", ".join(twice)}')
+        over = [
+            setting.model
+            for setting in self.model_settings
+            if setting.max_concurrent is not None and setting.max_concurrent > self.max_concurrent
+        ]
+        if over:
+            raise ValueError(
+                f"{where}: a model's requests at a time exceed the connection's {self.max_concurrent}: "
+                f'{", ".join(over)}'
+            )
+        self.model_settings = [setting for setting in self.model_settings if setting.sets_anything]
 
     def _auth_fits(self, where: str, auth: AuthMethod) -> None:
         """The method is one the kind offers, with exactly its settings and its secret. Never echoes a secret."""
@@ -306,8 +383,10 @@ class BackendLease(BaseModel):
     model_ids: dict[str, str] = Field(default_factory=dict)
     #: The organisation owning the connection; None is shared.
     owner_org_id: str | None = None
-    #: The connection's own ceiling on a request's output tokens; None leaves the request alone.
+    #: The connection's ceiling on a request's output tokens for this model; None leaves the request alone.
     max_output_tokens: int | None = None
+    #: What the request is counted under while it runs (`InferenceBackend.gauge_id`).
+    gauge_id: str = ''
 
     @classmethod
     def for_backend(cls, backend: InferenceBackend, *, lease_id: str, model: str) -> BackendLease:
@@ -326,7 +405,8 @@ class BackendLease(BaseModel):
             credential=backend.credential,
             model_ids=dict(backend.model_ids),
             owner_org_id=backend.owner_org_id,
-            max_output_tokens=backend.max_output_tokens,
+            max_output_tokens=backend.max_output_tokens_for(model),
+            gauge_id=backend.gauge_id,
         )
 
     @property

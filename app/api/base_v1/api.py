@@ -17,6 +17,8 @@ from .endpoints.cloud import (
     mcp_approvals as cloud_mcp_approvals,
     my_cloud as cloud_my_cloud,
     my_events as cloud_my_events,
+    my_secrets as cloud_my_secrets,
+    space_secrets as cloud_space_secrets,
     spaces as cloud_spaces,
     vm_commands as cloud_vm_commands,
 )
@@ -52,6 +54,7 @@ from .endpoints.portal import (
     authorize as portal_authorize,
     clients as portal_clients,
     cloud_insights as portal_cloud_insights,
+    cloud_usage as portal_cloud_usage,
     deployment as portal_deployment,
     erasure,
     extension_priority,
@@ -69,6 +72,7 @@ from .endpoints.portal import (
     producer_volumes,
     retention as portal_retention,
     run_limits,
+    secrets as portal_secrets,
     space_limits,
     subject_access,
     super_admins,
@@ -125,7 +129,9 @@ portal_router.include_router(group_extensions.router, tags=['Portal - Groups'])
 portal_router.include_router(group_pack.router, tags=['Portal - Groups'])
 portal_router.include_router(portal_apps.router, tags=['Portal - Apps'])
 portal_router.include_router(portal_vm_profiles.router, tags=['Portal - VM profiles'])
+portal_router.include_router(portal_secrets.router, tags=['Portal - Secrets'])
 portal_router.include_router(portal_cloud_insights.router, tags=['Portal - Cloud use'])
+portal_router.include_router(portal_cloud_usage.router, tags=['Portal - Cloud use'])
 portal_router.include_router(portal_vm_credentials.router, tags=['Portal - VM credentials'])
 portal_router.include_router(portal_api_keys.router, tags=['Portal - API keys'])
 portal_router.include_router(space_limits.router, tags=['Portal - Spaces'])
@@ -187,5 +193,8 @@ router.include_router(cloud_my_events.router, tags=['Events'])
 router.include_router(cloud_my_cloud.router, tags=['Cloud'])
 # An app's spaces: a producer per end user of the app (§17).
 router.include_router(cloud_spaces.router, tags=['Spaces'])
+# Named secrets: an app's for its spaces, and the merged set a cloud VM's igni reads.
+router.include_router(cloud_space_secrets.router, tags=['Secrets'])
+router.include_router(cloud_my_secrets.router, tags=['Secrets'])
 # An app asking for its VM's profile, and reading what it has (§12.3).
 router.include_router(cloud_app_vm_profile.router, tags=['VM profiles'])

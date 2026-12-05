@@ -9,13 +9,15 @@ import { describe, expect, test } from 'vitest'
 import type { AuthMethodInfo, NodeProbeResult } from '../../../types'
 import {
   addressOf,
-  draftOf,
   draftProblem,
   EMPTY_DRAFT,
   type NodeDraft,
+  INHERITED,
+  modelRowProblem,
   parseModelIds,
   pinnedNodeOf,
   pinnedNodeUpdateOf,
+  withModelSetting,
 } from '../nodeDraft'
 
 const AMBIENT: AuthMethodInfo = { method: 'ambient', settings: [], optional: [], secret: null }
@@ -95,43 +97,86 @@ describe('draftProblem', () => {
   })
 })
 
+const SHARED = {}
+
 describe('pinnedNodeOf', () => {
   test('sends the provider names that parsed', () => {
-    expect(pinnedNodeOf({ ...AZURE, modelIdsText: 'gpt-5 = acme-gpt5' }, AMBIENT).model_ids).toEqual({
+    expect(pinnedNodeOf({ ...AZURE, modelIdsText: 'gpt-5 = acme-gpt5' }, AMBIENT, SHARED).model_ids).toEqual({
       'gpt-5': 'acme-gpt5',
     })
   })
+
+  test("the connection's defaults for its models are sent, a blank maximum left out", () => {
+    expect(pinnedNodeOf({ ...AZURE, maxConcurrent: 8, multimodal: true, maxOutputTokens: '32000' }, AMBIENT, {})).toMatchObject({
+      max_concurrent: 8,
+      multimodal: true,
+      max_output_tokens: 32000,
+    })
+    expect('max_output_tokens' in pinnedNodeOf(AZURE, AMBIENT, {})).toBe(false)
+  })
+
+  test("an own server sends everything its probe listed, beside the models picked", () => {
+    const gpu: NodeDraft = { ...EMPTY_DRAFT, nodeId: 'gpu', baseUrl: 'http://gpu/v1', models: ['qwen'] }
+    expect(pinnedNodeOf(gpu, undefined, { discovered: ['qwen', 'qwen-lora'] })).toMatchObject({
+      models: ['qwen'],
+      discovered_models: ['qwen', 'qwen-lora'],
+    })
+    expect('discovered_models' in pinnedNodeOf(gpu, undefined, SHARED)).toBe(false)
+  })
 })
 
-describe('the maximum output', () => {
-  test('a number typed is sent when adding, and blank is left out for the family default', () => {
-    expect(pinnedNodeOf({ ...AZURE, maxOutputTokens: '32000' }, AMBIENT).max_output_tokens).toBe(32000)
-    expect('max_output_tokens' in pinnedNodeOf(AZURE, AMBIENT)).toBe(false)
+describe('the edit request', () => {
+  test("carries the connection's own fields, not its defaults, which are saved on their own", () => {
+    expect(pinnedNodeUpdateOf({ ...AZURE, maxOutputTokens: '16000', maxConcurrent: 8 }, AMBIENT)).toEqual({
+      models: ['gpt-5'],
+      model_settings: [],
+      enabled: true,
+      base_url: 'https://acme.openai.azure.com/openai/v1',
+      model_ids: {},
+      auth: 'ambient',
+      auth_settings: {},
+    })
   })
 
-  test('an edit sends the number, or null when blank so the family default comes back', () => {
-    expect(pinnedNodeUpdateOf({ ...AZURE, maxOutputTokens: ' 16000 ' }, AMBIENT).max_output_tokens).toBe(16000)
-    expect(pinnedNodeUpdateOf(AZURE, AMBIENT).max_output_tokens).toBeNull()
+  test("each model's stored settings go back with it, pruned to the models still served", () => {
+    const draft: NodeDraft = {
+      ...AZURE,
+      modelsText: 'gpt-5, mini',
+      modelSettings: { mini: { ...INHERITED, enabled: false }, gone: { ...INHERITED, maxConcurrent: '2' }, 'gpt-5': INHERITED },
+    }
+    expect(pinnedNodeUpdateOf(draft, AMBIENT).model_settings).toEqual([
+      { model: 'mini', enabled: false, multimodal: null, max_output_tokens: null, max_concurrent: null },
+    ])
   })
 
-  test('anything but a whole number of at least 1 is refused before the round trip', () => {
+  test('the add form refuses a maximum output that is not a whole number of at least 1', () => {
     for (const typed of ['0', '-5', '1.5', 'lots']) {
-      expect(draftProblem({ ...AZURE, maxOutputTokens: typed }, AMBIENT, { adding: false })).toBe(
+      expect(draftProblem({ ...AZURE, maxOutputTokens: typed }, AMBIENT, { adding: true })).toBe(
         'Max output tokens is a whole number of at least 1, or blank.',
       )
     }
-    expect(draftProblem({ ...AZURE, maxOutputTokens: '8192' }, AMBIENT, { adding: false })).toBeNull()
+    expect(draftProblem({ ...AZURE, maxOutputTokens: '8192' }, AMBIENT, { adding: true })).toBeNull()
+  })
+})
+
+describe("one model's settings", () => {
+  test("its problem names it, and its requests at a time stop at the connection's", () => {
+    expect(modelRowProblem('m', { ...INHERITED, maxConcurrent: '4' }, 4)).toBeNull()
+    expect(modelRowProblem('m', { ...INHERITED, maxConcurrent: '5' }, 4)).toBe(
+      "Requests at a time for m is a whole number from 1 to 4 (the connection's), or blank.",
+    )
+    expect(modelRowProblem('m', { ...INHERITED, maxOutputTokens: 'x' }, 4)).toBe(
+      'Max output tokens for m is a whole number from 1 to 1,000,000, or blank.',
+    )
   })
 
-  test('the edit form starts from the stored number, or blank when there is none', () => {
-    const stored = {
-      node_id: 'n', base_url: 'http://n/v1', models: ['m'], max_concurrent: 4, multimodal: false, enabled: true,
-      has_api_key: false, kind: 'openai' as const, region: null, project: null, model_ids: {}, auth: 'none' as const,
-      auth_settings: {}, has_credential: false,
-    }
-    expect(draftOf({ ...stored, max_output_tokens: 20000 }).maxOutputTokens).toBe('20000')
-    expect(draftOf({ ...stored, max_output_tokens: null }).maxOutputTokens).toBe('')
-    expect(draftOf(stored).maxOutputTokens).toBe('')
+  test('changing one leaves the others', () => {
+    const before = { a: { ...INHERITED, enabled: false } }
+
+    expect(withModelSetting(before, 'b', { maxConcurrent: '3' })).toEqual({
+      a: { ...INHERITED, enabled: false },
+      b: { ...INHERITED, maxConcurrent: '3' },
+    })
   })
 })
 

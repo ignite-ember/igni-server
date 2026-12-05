@@ -193,8 +193,8 @@
         },
         {
           "level": 2,
-          "id": "shared-connections-and-an-organisation-s-own",
-          "title": "Shared connections, and an organisation's own"
+          "id": "every-connection-is-one-organisation-s",
+          "title": "Every connection is one organisation's"
         },
         {
           "level": 2,
@@ -235,6 +235,11 @@
           "level": 2,
           "id": "how-the-agent-reaches-a-model",
           "title": "How the agent reaches a model"
+        },
+        {
+          "level": 2,
+          "id": "each-model-s-own-settings",
+          "title": "Each model's own settings"
         },
         {
           "level": 2,
@@ -544,6 +549,26 @@
           "level": 2,
           "id": "air-gapped",
           "title": "Air-gapped"
+        },
+        {
+          "level": 2,
+          "id": "scaling-decisions-laya",
+          "title": "Scaling decisions (Laya)"
+        },
+        {
+          "level": 3,
+          "id": "approvals-apart-from-extensions",
+          "title": "Approvals apart from extensions"
+        },
+        {
+          "level": 3,
+          "id": "sizing-for-agents-in-auto",
+          "title": "Sizing for agents in Auto"
+        },
+        {
+          "level": 3,
+          "id": "which-igni-core-the-image-runs",
+          "title": "Which igni-core the image runs"
         }
       ]
     },

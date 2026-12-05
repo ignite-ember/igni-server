@@ -76,7 +76,7 @@ class ChatUsageDB(TenantData):
                     select(
                         func.coalesce(func.sum(ChatUsage.input_tokens + ChatUsage.output_tokens), 0),
                         func.count(),
-                    ).where(ChatUsage.model == model, ChatUsage.created_at >= since)
+                    ).where(ChatUsage.org_id == org_id, ChatUsage.model == model, ChatUsage.created_at >= since)
                 )
             ).one()
             return PeriodUse(tokens=int(row[0]), requests=int(row[1]))

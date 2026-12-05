@@ -33,7 +33,15 @@ import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { EditGroupPage } from '../EditGroupPage'
 
+const branding = vi.hoisted(() => ({ shown: false }))
+vi.mock('../../components/group/brandingShown', () => ({
+  get BRANDING_SHOWN() {
+    return branding.shown
+  },
+}))
+
 afterEach(() => {
+  branding.shown = false
   cleanup()
   server.resetHandlers()
   vi.restoreAllMocks()
@@ -200,7 +208,16 @@ describe('saving as you go', () => {
     expect(sent[0].description).toBeNull()
   })
 
+  test('the Branding section is hidden', async () => {
+    renderPage()
+
+    await screen.findByDisplayValue('Engineering team')
+    expect(screen.queryByText('Branding')).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Brand name' })).toBeNull()
+  })
+
   test('a brand name saves on leaving it, inside the theme', async () => {
+    branding.shown = true
     const user = userEvent.setup()
     const sent = recordPatches()
     renderPage()
@@ -213,6 +230,7 @@ describe('saving as you go', () => {
   })
 
   test('a colour is cleared at once, and a cleared theme is sent empty', async () => {
+    branding.shown = true
     const user = userEvent.setup()
     server.use(http.get('/v1/portal/groups/:groupId', () => HttpResponse.json({ ...GROUP, theme: { accent: '#112233' } })))
     const sent = recordPatches()

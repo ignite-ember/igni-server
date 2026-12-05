@@ -96,7 +96,9 @@ class MessagesProxy:
         if refusal is not None:
             raise refusal
         admission = MessagesAdmission(pool=self._pools.get_pool(), queue=self._queue, max_wait=self._max_wait)
-        lease = await presence.unless_it_closes(admission.admit(caller=caller, model=body.model))
+        lease = await presence.unless_it_closes(
+            admission.admit(caller=caller, model=body.model, images=body.carries_images)
+        )
         if lease is None:
             return MessagesCallerLeft()
         ctx = MessagesContext(
@@ -135,7 +137,7 @@ class MessagesProxy:
                     if self._retry.gives_up_on_completion(attempt=attempt, failure=failure):
                         raise UpstreamRefusal(failure) from failure
                     try:
-                        await ctx.fail_over(failed_backend_id=ctx.lease.backend_id)
+                        await ctx.fail_over(failed_backend_id=ctx.lease.backend_id, failure=failure)
                     except NoOtherNode as exc:
                         raise UpstreamRefusal(failure) from exc
                     await self._retry.pause(attempt)

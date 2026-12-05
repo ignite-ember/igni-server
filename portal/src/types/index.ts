@@ -126,10 +126,13 @@ export interface NodeStatus {
   scope?: ConnectionScope
   /** The owning organisation; null for a shared connection. */
   owner_org_id?: string | null
-  /** A shared connection's reach; absent from an older server, where it is every organisation. */
-  available_to?: AvailableTo
-  /** The chosen organisations, told to a super admin only. */
-  available_org_ids?: string[]
+}
+
+/** A super admin's read-only view of every organisation's connections, and the deployment's own backends. */
+export interface InferenceOverview {
+  organisations: { org_id: string; name: string; connections: NodeStatus[] }[]
+  /** Static config and self-registered GPU nodes: they serve every organisation. */
+  deployment: NodeStatus[]
 }
 
 export interface NodeDrain {
@@ -139,6 +142,26 @@ export interface NodeDrain {
   reason: string | null
 }
 
+/** One model's own settings on a connection; null takes the connection's default. */
+export interface ModelSettings {
+  model: string
+  /** False: switched off, its settings kept. Null: on. */
+  enabled: boolean | null
+  multimodal: boolean | null
+  max_output_tokens: number | null
+  /** Its requests at a time, within the connection's. Null: only the connection's limit. */
+  max_concurrent: number | null
+}
+
+/** What an own server's model listing reported of one model; null where it said nothing. */
+export interface DetectedLimits {
+  model: string
+  /** The longest reply the server says the model may write. */
+  max_output_tokens: number | null
+  /** The prompt and reply together the server says it holds. */
+  context_length: number | null
+}
+
 /** A node an admin added by hand. The api_key is never returned. */
 export interface PinnedNode {
   /** The id the server gave it: the name chosen plus a random suffix, or the id typed before names. */
@@ -146,11 +169,19 @@ export interface PinnedNode {
   /** What the admin called it; absent from an older server, where the id is the name. */
   name?: string
   base_url: string
+  /** The models it serves; a model with `enabled: false` in `model_settings` is listed but switched off. */
   models: string[]
+  /** What an own server listed when last asked, served or not; null when never asked (always, for a cloud). */
+  discovered_models?: string[] | null
+  /** What that listing reported of each model's limits; absent from an older server. */
+  detected_limits?: DetectedLimits[]
+  /** Requests at a time: the default for each of its models. */
   max_concurrent: number
   multimodal: boolean
-  /** The longest reply a request may ask of it; null (or absent, from an older server) is the family's default. */
+  /** The longest reply a request may ask of it; null (or absent) leaves each model to what its server reported. */
   max_output_tokens?: number | null
+  /** Each served model's own settings; a model left out has none. */
+  model_settings?: ModelSettings[]
   enabled: boolean
   has_api_key: boolean
   kind: BackendKind
@@ -163,8 +194,6 @@ export interface PinnedNode {
   has_credential: boolean
   scope?: ConnectionScope
   owner_org_id?: string | null
-  available_to?: AvailableTo
-  available_org_ids?: string[]
 }
 
 /**
@@ -177,8 +206,10 @@ export interface PinnedNodeUpdate {
   models?: string[]
   max_concurrent?: number
   multimodal?: boolean
-  /** Null goes back to the model family's default. */
+  /** Null leaves each model to what its server reported. */
   max_output_tokens?: number | null
+  /** Replaces every model's own settings; an empty list clears them. */
+  model_settings?: ModelSettings[]
   enabled?: boolean
   region?: string
   project?: string
@@ -187,20 +218,24 @@ export interface PinnedNodeUpdate {
   auth_settings?: Partial<Record<AuthSetting, string>>
   api_key?: string
   credential?: string
-  /** A shared connection's reach, a super admin's to set. */
-  available_to?: AvailableTo
-  org_ids?: string[]
 }
 
 export interface PinnedNodeInput {
   /** The name chosen; the server gives the connection its own id. */
   node_id: string
+  /** The organisation it is added to: a super admin may name any; absent is the caller's own. */
+  org_id?: string
   base_url?: string
   models: string[]
   api_key?: string
-  max_concurrent: number
-  multimodal: boolean
-  /** Absent uses the model family's default. */
+  /** An own server: everything its /models listed, served or not. */
+  discovered_models?: string[]
+  /** An own server: the limits its listing reported. */
+  detected_limits?: DetectedLimits[]
+  /** The defaults for each of its models. */
+  max_concurrent?: number
+  multimodal?: boolean
+  /** Absent leaves each model to what its server reported. */
   max_output_tokens?: number
   kind?: BackendKind
   region?: string
@@ -209,11 +244,6 @@ export interface PinnedNodeInput {
   auth?: AuthMethod
   auth_settings?: Partial<Record<AuthSetting, string>>
   credential?: string
-  /** Absent: shared for a super admin, the admin's own organisation otherwise. */
-  scope?: ConnectionScope
-  /** A shared connection's reach, a super admin's to set; absent is every organisation. */
-  available_to?: AvailableTo
-  org_ids?: string[]
 }
 
 /** An address to ask what it serves, before adding it as a node. */
@@ -231,6 +261,8 @@ export interface NodeProbeRequest {
 export interface NodeProbeResult {
   reachable: boolean
   models: string[]
+  /** The limits the listing reported, for each model that reported any; absent from an older server. */
+  detected?: DetectedLimits[]
   detail: string | null
   latency_ms: number | null
   /**
@@ -451,27 +483,36 @@ export interface RegisteredClient {
   held_version?: string | null
   /** How many organisations approve it for themselves; absent from an older server. */
   approved_organisations?: number
-  /** Every organisation, or only `available_org_ids`; absent from an older server. */
-  available_to?: AvailableTo
-  available_org_ids?: string[]
 }
 
 /** The calendar period a usage budget counts over, in UTC. */
 export type BudgetPeriod = 'day' | 'month'
 
-/** One usage budget as set: tokens (input plus output), requests, or both. */
-export interface ModelBudgetInput {
+/** A budget with what was used of it in the period now running; a null limit counts nothing. */
+export interface ModelBudget {
   model: string
   period: BudgetPeriod
+  /** Input plus output tokens. */
   max_tokens: number | null
   max_requests: number | null
-}
-
-/** A budget with what was used of it in the period now running. */
-export interface ModelBudget extends ModelBudgetInput {
   used_tokens: number
   used_requests: number
   resets_at: string
+  /** Who last changed it; absent from an older server, null once they are gone. */
+  updated_by?: string | null
+  updated_at?: string
+}
+
+/**
+ * PATCH /portal/orgs/{org_id}/model-budgets: one model's budget for one
+ * period. A limit sent is set, or removed as null; one left out is kept.
+ * A budget left with neither limit is removed.
+ */
+export interface ModelBudgetChange {
+  model: string
+  period: BudgetPeriod
+  max_tokens?: number | null
+  max_requests?: number | null
 }
 
 /** GET /portal/orgs/{org_id}/model-budgets. */
@@ -482,7 +523,7 @@ export interface ModelBudgets {
   updated_at: string | null
 }
 
-/** Who an extension or a shared connection is available to. */
+/** Who a shared connection is available to. */
 export type AvailableTo = 'all' | 'chosen'
 
 /** The extension a service ships, as the list of services shows it. */
@@ -631,6 +672,15 @@ export interface RegisteredClientDetail extends RegisteredClient {
   extension_detail: ServiceExtensionDetail | null
   /** The held version and what it adds, if one is waiting. */
   held_update?: HeldExtensionUpdate | null
+  /** The organisations that enabled it for themselves; absent from an older server. */
+  enabled_in?: EnabledOrganisation[]
+}
+
+/** An organisation that enabled an extension for itself. */
+export interface EnabledOrganisation {
+  org_id: string
+  slug: string
+  display_name: string
 }
 
 /** One thing a held version asks for that the approved version did not. */
@@ -893,6 +943,19 @@ export interface GroupExtension {
   enabled: boolean
 }
 
+/** One named secret as the portal sees it: its name and who set it when, never its value. */
+export interface NamedSecret {
+  name: string
+  updated_at: string
+  /** The address of the person who last set it; null when an app set it. */
+  updated_by: string | null
+}
+
+/** GET /portal/groups/{id}/secrets, /portal/apps/{id}/secrets, /portal/orgs/{org}/vm-profiles/{id}/secrets. */
+export interface NamedSecretList {
+  secrets: NamedSecret[]
+}
+
 export interface GroupExtensionList {
   extensions: GroupExtension[]
 }
@@ -908,13 +971,17 @@ export interface OrganisationExtension {
   service_grants: string[]
   approved: boolean
   decided_at: string | null
+  /** Offered and never decided on here; absent from an older server. */
+  new?: boolean
 }
 
 export interface OrganisationExtensionList {
   org_id: string
   extensions: OrganisationExtension[]
-  /** Available but not approved here. */
+  /** Offered but not approved here. */
   awaiting: number
+  /** Offered and never decided on here; absent from an older server. */
+  new?: number
 }
 
 export interface OrgGroupSummary {
@@ -1098,14 +1165,25 @@ export interface ProducerAssignment {
   vm_profile_id: string | null
 }
 
+/** A group's profile, which every person in it gets. */
+export interface GroupAssignment extends ProducerAssignment {
+  member_count: number
+}
+
+/** An app's own profile, which it gets only while it is in no group. */
+export interface AppAssignment extends ProducerAssignment {
+  /** The group whose profile the app gets in place of its own; null is none. */
+  group_id: string | null
+}
+
 export interface VmProfilesOverview {
   org_id: string
   caps: PlatformVmCaps
   quota: OrgVmQuota
   default_profile_id: string
   profiles: VmProfile[]
-  groups: ProducerAssignment[]
-  apps: ProducerAssignment[]
+  groups: GroupAssignment[]
+  apps: AppAssignment[]
 }
 
 /** What an app or an extension asked its VM to get: everything a profile says but its name. */

@@ -29,7 +29,6 @@ interface PageShellProps {
   serverScope?: boolean
   /** A row under the title that stays with the header (tabs). */
   below?: ReactNode
-  narrow?: boolean
   /** A detail page that uses a wide window: the page's column grows to `--measure-wide`. */
   wide?: boolean
   children?: ReactNode
@@ -42,13 +41,13 @@ export function ScopeStrip() {
   return <p className="scope-strip">Server settings · apply to every organisation</p>
 }
 
-export function PageShell({ title, subtitle, actions, tabs, tools, crumbs, serverScope, below, narrow, wide, children, testId, onEscape }: PageShellProps) {
+export function PageShell({ title, subtitle, actions, tabs, tools, crumbs, serverScope, below, wide, children, testId, onEscape }: PageShellProps) {
   useEffect(() => {
     if (!onEscape) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
       const target = e.target as HTMLElement | null
-      if (target?.closest('input, textarea, select, [role="dialog"], [role="alertdialog"], [role="menu"]')) return
+      if (target?.closest('input, textarea, select, [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [aria-expanded="true"]')) return
       onEscape()
     }
     window.addEventListener('keydown', onKey)
@@ -88,7 +87,7 @@ export function PageShell({ title, subtitle, actions, tabs, tools, crumbs, serve
           {below && <div style={{ marginTop: 'var(--space-6)' }}>{below}</div>}
         </div>
       </header>
-      <div className={narrow ? 'page-measure page-measure--narrow' : 'page-measure'}>{children}</div>
+      <div className="page-measure">{children}</div>
     </div>
   )
 }

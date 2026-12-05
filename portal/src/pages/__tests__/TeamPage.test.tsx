@@ -2,7 +2,7 @@
  * TeamPage — covers the observable shape of the members list:
  *  - members render with name/email + role + status badges
  *  - the current user's row hides the actions kebab (no self-edit)
- *  - members (non-admins) see no actions column AND no AddMemberForm
+ *  - members (non-admins) see no actions column AND no Add people
  */
 import { describe, expect, test, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
@@ -74,6 +74,11 @@ const TEAM_MEMBERS = {
     },
   ],
   total: 3,
+}
+
+function SecretsPageAt() {
+  const { pathname } = useLocation()
+  return <p data-testid="secrets-page">{pathname}</p>
 }
 
 function Where() {
@@ -259,7 +264,7 @@ describe('TeamPage', () => {
     await vi.waitFor(() => expect(deleted).toEqual(['u-3']))
   })
 
-  test('admin adds people from a dialog behind the one primary button', async () => {
+  test('admin adds people on a page of its own, behind the one primary action', async () => {
     server.use(
       http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
       http.get('/v1/portal/team', () => HttpResponse.json(TEAM_MEMBERS)),
@@ -268,13 +273,8 @@ describe('TeamPage', () => {
     renderWithProviders(<TeamPage />)
 
     await screen.findByText('Bob')
-    expect(screen.queryByPlaceholderText(/colleague@company.com/i)).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Add people' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Add people' })
-    expect(within(dialog).getByPlaceholderText(/colleague@company.com/i)).toHaveFocus()
-    expect(within(dialog).getByRole('button', { name: /Send invite/i })).toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Add people' })).toHaveAttribute('href', '/team/add')
+    expect(screen.queryByRole('button', { name: 'Add people' })).not.toBeInTheDocument()
   })
 
   test('member (non-admin) sees no Add team member card and no actions column', async () => {
@@ -288,8 +288,7 @@ describe('TeamPage', () => {
     // Wait for any member-row data
     await screen.findByText('Bob')
 
-    expect(screen.queryByPlaceholderText(/colleague@company.com/i)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Send invite/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Add people' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Actions for /i })).not.toBeInTheDocument()
   })
 
@@ -366,5 +365,26 @@ describe('TeamPage', () => {
     // would sign the operator out and leave the suspect logged in.
     await vi.waitFor(() => expect(target).toBe('u-2'))
     expect(await screen.findByText(/Signed out of every device/i)).toBeInTheDocument()
+  })
+
+  test("a member's menu opens that member's secrets page", async () => {
+    server.use(
+      http.get('/v1/portal/me', () => HttpResponse.json(meAs('admin'))),
+      http.get('/v1/portal/team', () => HttpResponse.json(TEAM_MEMBERS)),
+    )
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/team" element={<TeamPage />} />
+        <Route path="/team/:userId/secrets" element={<SecretsPageAt />} />
+      </Routes>,
+      { route: '/team' },
+    )
+    await screen.findByText('Bob')
+    await userEvent.click(screen.getByRole('button', { name: /Actions for Bob/i }))
+    await userEvent.click(within(await screen.findByRole('menu')).getByText('Secrets'))
+
+    expect(await screen.findByTestId('secrets-page')).toHaveTextContent('/team/u-2/secrets')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

@@ -11,6 +11,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.base_v1.schema.producer_events import NotHandledEvent
+from app.db.sql.schemas.budget_period import BudgetPeriod
+from app.services.ai.model_settings import ModelSettings
 
 
 class AppRegisteredAudit(BaseModel):
@@ -113,6 +115,38 @@ class VmProfileAssignedAudit(BaseModel):
     vm_profile_id: str | None
 
 
+class SecretSetAudit(BaseModel):
+    """A secret stored or its value replaced: where and by what name, never the value."""
+
+    scope: str
+    scope_id: str
+    name: str
+    #: False when it replaced the value of one already there.
+    created: bool
+
+
+class SecretRemovedAudit(BaseModel):
+    """A secret removed: where and by what name."""
+
+    scope: str
+    scope_id: str
+    name: str
+
+
+class ModelSettingsAudit(BaseModel):
+    """A connection's per-model settings set: each model's name and values, never a secret."""
+
+    model_settings: list[ModelSettings]
+
+
+class SecretsReadAudit(BaseModel):
+    """A VM read its merged secrets: which producer, and the names it got, never a value."""
+
+    producer: str
+    producer_id: str
+    names: list[str]
+
+
 class Change(BaseModel):
     """A setting's value before and after, as `{"from": …, "to": …}`."""
 
@@ -137,26 +171,13 @@ class ProfilePrivilegedPathsAudit(BaseModel):
     privileged_paths: PathsChange
 
 
-class ExtensionAvailabilityAudit(BaseModel):
-    """Who an extension is available to, changed: `all` or `chosen`, and the chosen organisations' ids."""
-
-    client: str
-    mode: Change
-    organisations: Change
-
-
-class ConnectionAvailabilityAudit(BaseModel):
-    """Who a shared model connection is available to, changed: `all` or `chosen`, and the chosen organisations' ids."""
-
-    connection: str
-    mode: Change
-    organisations: Change
-
-
 class ModelBudgetAudit(BaseModel):
-    """An organisation's usage budgets, as set: each `model/period`, with its token and request limits."""
+    """One model's usage budget for one period as the change left it; both limits null when it was removed."""
 
-    budgets: list[str]
+    model: str
+    period: BudgetPeriod
+    max_tokens: int | None
+    max_requests: int | None
 
 
 class GroupModeChangedAudit(BaseModel):
@@ -257,3 +278,20 @@ class NodeRegisteredAudit(BaseModel):
 class NodeRemovedAudit(BaseModel):
     principal: Literal['node-token'] = 'node-token'
     node_id: str
+
+
+class DecisionRelayedAudit(BaseModel):
+    """One decision relayed to Laya: who asked and how it went; never the texts or the scores."""
+
+    route: Literal['predict', 'decide']
+    #: `person`, `app` or `space`.
+    producer: str
+    #: The checkpoints asked, or that Laya routed to; empty when it did not answer.
+    checkpoints: list[str]
+    questions: int
+    contexts: int
+    latency_ms: float
+    #: The status the decisions service answered, or the relay's own 503.
+    status: int
+    #: Replicas asked before that answer.
+    attempts: int

@@ -73,7 +73,7 @@ This is the group that causes the most confusion, because a disabled feature is 
 | `NODE_REGISTRATION_TOKEN` | `''` | Node registration answers 404. |
 | `OIDC_ISSUER` | `''` | No SSO button; `/v1/auth/oidc` answers 404. |
 | `FLEET_GATEWAY_URL` | `''` | No cloud workspaces: the desktop's *This computer · Cloud* switch stays disabled. Set it to the Fleet gateway's public URL (Helm: `fleetGatewayUrl`); see [Cloud workspaces](/docs/server/cloud-workspaces). |
-| `DECISIONS_URL` | `''` | `/v1/decisions` answers 503 with `Retry-After`, and cloud workspaces' Bypass check is rules only. See [Running the decision model](/docs/server/running-the-decision-model), with `DECISIONS_SECRET` and `DECISIONS_TIMEOUT_SECONDS=300`. |
+| `DECISIONS_URL` | `''` | `/v1/decisions` answers 503 with `Retry-After`, and cloud workspaces' Bypass check is rules only. See [Running the decision model](/docs/server/running-the-decision-model), with `DECISIONS_SECRET`, `DECISIONS_TIMEOUT_SECONDS=300`, `DECISIONS_GUARD_URL` and `DECISIONS_EXTENSIONS_URL` (the Bypass guard's and extensions' own pools, each defaulting to `DECISIONS_URL`; any of the three may list replicas, comma separated) and `DECISIONS_AUDIT=true`. |
 
 `/ready` checks Postgres and Redis and nothing else. Only `unavailable` drains a replica from a load balancer; `busy` — a saturated connection pool — does not, because removing a working replica makes a capacity problem worse.
 
@@ -92,7 +92,7 @@ Your own vLLM nodes, described as a JSON array, from `INFERENCE_BACKENDS_PATH` (
 ]
 ```
 
-`id`, `base_url` and at least one model are required; a single-model node may write `model` instead of `models`. `max_concurrent` defaults to 64, `multimodal` to false, `max_output_tokens` (the longest reply a request may ask of the node; [Output length](/docs/server/inference-backends#output-length)) to null, which uses the model family's default, and `api_key` is optional because a node on a private network usually has no auth. A `base_url` without an `http://` or `https://` scheme fails the whole list at load rather than silently dropping one node.
+`id`, `base_url` and at least one model are required; a single-model node may write `model` instead of `models`. `max_concurrent` defaults to 64, `multimodal` to false, `max_output_tokens` (the longest reply a request may ask of the node; [Output length](/docs/server/inference-backends#output-length)) to null, which leaves each model to what its server's listing reported, and `api_key` is optional because a node on a private network usually has no auth. A `base_url` without an `http://` or `https://` scheme fails the whole list at load rather than silently dropping one node.
 
 A node carries no `pools` field. 0.7.0 removed the two-pool model — `chat` and `codeindex` — and a node is now just a node; migration 0029 drops the column. A `pools` key left in a list written for an earlier release is ignored rather than refused, so the file still loads. CodeIndex runs its own nodes from its own configuration, and there is no setting here for them.
 

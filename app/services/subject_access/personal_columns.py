@@ -163,6 +163,22 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
             "Which super admin set an organisation's quota of awake VM time. The "
             'same change is in your own audit activity above.'
         ),
+        # A secret given to agents. A person's own (scope `person`) is found
+        # by their user id in `scope_id` and returned by name and date; a
+        # group's, app's, profile's or space's names no person.
+        'named_secrets.scope_id': INCLUDED,
+        'named_secrets.name': INCLUDED,
+        'named_secrets.updated_at': INCLUDED,
+        'named_secrets.value': ColumnClassification.withheld(
+            "The value of a secret given to your own cloud VM's agents. A "
+            'credential, excluded deliberately: it is never shown again to anyone '
+            'once saved, and its name is in the export.'
+        ),
+        # Who last set a secret's value for a group, app, VM profile or person.
+        'named_secrets.updated_by': ColumnClassification.withheld(
+            "Which admin last set a secret given to a group's, an app's, a VM "
+            "profile's or a member's agents. The same change is in your own audit activity above."
+        ),
         'platform_space_caps.updated_by_user_id': ColumnClassification.withheld(
             "Which super admin set the platform's caps on apps' spaces. The same "
             'change is in your own audit activity above.'
@@ -363,6 +379,19 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
         'producer_feed.erasure_done_at': INCLUDED,
         'producer_feed.discarded_by_user_id': INCLUDED,
         'producer_feed.discarded_at': INCLUDED,
+        # What their VM used over time: the usage history, kept at most `CLOUD_USAGE_RETENTION_DAYS`.
+        'cloud_vm_usage.org_id': INCLUDED,
+        'cloud_vm_usage.producer_kind': INCLUDED,
+        'cloud_vm_usage.producer_id': INCLUDED,
+        'cloud_vm_usage.resolution_s': INCLUDED,
+        'cloud_vm_usage.bucket_start': INCLUDED,
+        'cloud_vm_usage.node_id': INCLUDED,
+        'cloud_vm_usage.samples': INCLUDED,
+        'cloud_vm_usage.cpu_pct_sum': INCLUDED,
+        'cloud_vm_usage.cpu_pct_max': INCLUDED,
+        'cloud_vm_usage.memory_used_mib_sum': INCLUDED,
+        'cloud_vm_usage.memory_used_mib_max': INCLUDED,
+        'cloud_vm_usage.memory_limit_mib': INCLUDED,
         # A legal hold on them, or one they placed.
         'legal_holds.user_id': INCLUDED,
         'legal_holds.reason': INCLUDED,

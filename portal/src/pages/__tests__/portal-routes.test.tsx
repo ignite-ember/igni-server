@@ -65,6 +65,7 @@ describe('old addresses keep working', () => {
     ['/vm-commands', '/cloud-workspaces', '?tab=commands'],
     ['/vm-credentials', '/cloud-workspaces', '?tab=access'],
     ['/api-keys', '/settings', '?tab=keys'],
+    // The licence is the server's: a tab of Server › All extensions.
     ['/licence', '/services', '?tab=licence'],
     ['/cloud-limits', '/inference', '?tab=limits'],
   ])('%s goes to %s%s', async (from, to, search) => {
@@ -75,8 +76,16 @@ describe('old addresses keep working', () => {
     expect(window.location.search).toBe(search)
   })
 
+  test("the server's Extensions and the organisation's are both pages, neither sent to the other", () => {
+    expect(APP_SOURCE).toContain('path="services" element={<ServerExtensionsPage />}')
+    expect(APP_SOURCE).toContain('path="services/:clientId" element={<ServerExtensionPage />}')
+    expect(APP_SOURCE).toContain('path="extensions" element={<ExtensionsPage />}')
+    expect(APP_SOURCE).toContain('path="extensions/:clientId" element={<ExtensionDetailPage />}')
+    expect(APP_SOURCE).not.toContain('<MovedTo to="/extensions"')
+  })
+
   test('the new names and the kept ones are all routes', () => {
-    for (const path of ['"models"', '"agent-limits"', '"run-limits"', '"inference"', '"services"', '"cloud-workspaces"', '"vm-profiles"', '"vm-commands"', '"vm-credentials"', '"cloud-limits"', '"api-keys"', '"licence"', '"erasures"', '"settings"', '"compliance"']) {
+    for (const path of ['"models"', '"agent-limits"', '"run-limits"', '"inference"', '"services"', '"services/:clientId"', '"extensions"', '"extensions/:clientId"', '"platform"', '"platform/:clientId"', '"cloud-workspaces"', '"vm-profiles"', '"vm-commands"', '"vm-credentials"', '"cloud-limits"', '"api-keys"', '"licence"', '"erasures"', '"settings"', '"compliance"']) {
       expect(APP_SOURCE, path).toContain(`path=${path}`)
     }
   })

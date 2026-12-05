@@ -18,6 +18,8 @@ import pytest
 
 from app.db.sql.organisation_deletion_notices import OrganisationDeletionNoticeDB
 from app.db.sql.organisation_extension_approvals import OrganisationExtensionApprovalDB
+from app.db.sql.schemas.tenancy import OrganisationDetached
+from app.services.identity.organisation_extension_gate import OrganisationExtensionGate
 from app.services.identity.service_subjects import ServiceSubjects
 from app.services.identity.token_requests import ACCESS_TOKEN_TYPE, TOKEN_EXCHANGE
 from tests.conftest import add_member, audit_rows, auth_header, create_org, create_user, make_token
@@ -72,6 +74,7 @@ async def world(db):
         'ada': str(ada.user_id),
         'max': str(max_.user_id),
         'gus': str(gus.user_id),
+        'root_id': str(root.user_id),
         'acme_admin': auth_header(make_token(str(ada.user_id), org_id=str(acme.id))),
         'acme_member': auth_header(make_token(str(max_.user_id), org_id=str(acme.id))),
         'globex_admin': auth_header(make_token(str(gus.user_id), org_id=str(globex.id))),
@@ -162,7 +165,7 @@ class TestWhoDecides:
             assert response.status_code == 403, response.text
         listing = await client.get(f'/portal/orgs/{world["acme"]}/extensions', headers=world['globex_admin'])
         assert listing.status_code == 403
-        assert not await OrganisationExtensionApprovalDB().allows(world['acme'], service.client_id)
+        assert not await OrganisationExtensionGate().allows(world['acme'], service.client_id)
 
     async def test_a_member_cannot_decide(self, client, world):
         service = await _shipped(client)
@@ -170,7 +173,7 @@ class TestWhoDecides:
         response = await _decide(client, world['acme_member'], world['acme'], service.client_id, 'approve')
 
         assert response.status_code == 403
-        assert not await OrganisationExtensionApprovalDB().allows(world['acme'], service.client_id)
+        assert not await OrganisationExtensionGate().allows(world['acme'], service.client_id)
 
     async def test_a_super_admin_decides_for_any_organisation(self, client, world):
         service = await _shipped(client)
@@ -178,8 +181,34 @@ class TestWhoDecides:
         response = await _decide(client, world['root'], world['globex'], service.client_id, 'approve')
 
         assert response.status_code == 200, response.text
-        assert await OrganisationExtensionApprovalDB().allows(world['globex'], service.client_id)
-        assert not await OrganisationExtensionApprovalDB().allows(world['acme'], service.client_id)
+        assert await OrganisationExtensionGate().allows(world['globex'], service.client_id)
+        assert not await OrganisationExtensionGate().allows(world['acme'], service.client_id)
+
+    async def test_a_super_admin_disables_it_in_another_organisation_and_is_named_as_the_actor(self, client, world):
+        service = await _shipped(client)
+        await service.approve_in(world['acme'], world['globex'])
+
+        response = await _decide(client, world['root'], world['acme'], service.client_id, 'revoke')
+
+        assert response.status_code == 200, response.text
+        assert response.json()['approved'] is False
+        assert not await OrganisationExtensionGate().allows(world['acme'], service.client_id)
+        assert await OrganisationExtensionGate().allows(world['globex'], service.client_id)
+        rows = audit_rows(target_type='registered_client', target_id=service.client_id, org_id=world['acme'])
+        [row] = [row for row in rows if row['detail']['decision'] == 'revoked']
+        assert row['actor_user_id'] == world['root_id']
+        assert row['actor_email'] == 'root@example.com'
+        assert row['detail']['org_id'] == world['acme']
+        assert row['detail']['organisation'] == 'Acme'
+
+    async def test_an_organisations_admin_cannot_disable_it_in_another(self, client, world):
+        service = await _shipped(client)
+        await service.approve_in(world['acme'])
+
+        response = await _decide(client, world['globex_admin'], world['acme'], service.client_id, 'revoke')
+
+        assert response.status_code == 403, response.text
+        assert await OrganisationExtensionGate().allows(world['acme'], service.client_id)
 
     @pytest.mark.parametrize('state', ['pending', 'revoked'])
     async def test_only_an_available_service_can_be_approved(self, client, world, state):
@@ -284,7 +313,7 @@ class TestTheServiceGetsTokensOnlyWhereApproved:
 
         assert (await _service_token(client, service, world['acme'])).status_code == 401
         assert (await client.get('/directory/organisation', headers=headers)).status_code == 401
-        assert not await OrganisationExtensionApprovalDB().allows(world['acme'], service.client_id)
+        assert not await OrganisationExtensionGate().allows(world['acme'], service.client_id)
 
     async def test_it_serves_only_the_organisations_that_approved(self, client, world, org_db):
         from app.db.sql.group_extensions import GroupExtensionsDB
@@ -596,4 +625,5 @@ class TestErasureExportAndDeletionReachWhatMayHoldTheData:
         told = {notice.client_id for notice in due if notice.org_id == world['globex']}
         assert told == {approved.client_id, revoked.client_id}
         assert never.client_id not in told
-        assert await OrganisationExtensionApprovalDB().ever_approved_client_ids(world['globex']) == set()
+        with pytest.raises(OrganisationDetached):
+            await OrganisationExtensionApprovalDB().ever_approved_client_ids(world['globex'])

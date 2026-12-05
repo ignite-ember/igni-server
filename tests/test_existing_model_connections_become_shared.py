@@ -130,6 +130,7 @@ class TestTheUpgrade:
         assert 'before-1' in remaining
 
     def test_4_and_up_again(self, config):
-        command.upgrade(config, 'head')
+        # As far as the shared plane still holds connections: 0048 moves them into each organisation's database.
+        command.upgrade(config, '0047')
 
         assert _run("SELECT owner_org_id FROM inference_nodes WHERE node_id = 'before-1'") == [(None,)]

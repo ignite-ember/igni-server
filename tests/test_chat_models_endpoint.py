@@ -64,9 +64,30 @@ class TestListChatModels:
         # Each model once, in the order the pool first names it, with the API it is served on.
         assert body == {
             'models': [
-                {'id': 'claude-opus-4-7', 'api': 'openai', 'multimodal': False, 'max_output_tokens': 128_000},
-                {'id': 'claude-haiku-4-5', 'api': 'openai', 'multimodal': False, 'max_output_tokens': 64_000},
-                {'id': 'claude-opus-5-5', 'api': 'anthropic', 'multimodal': False, 'max_output_tokens': 128_000},
+                {
+                    'id': 'claude-opus-4-7',
+                    'api': 'openai',
+                    'multimodal': False,
+                    'max_output_tokens': None,
+                    'max_output_tokens_source': None,
+                    'context_length': None,
+                },
+                {
+                    'id': 'claude-haiku-4-5',
+                    'api': 'openai',
+                    'multimodal': False,
+                    'max_output_tokens': None,
+                    'max_output_tokens_source': None,
+                    'context_length': None,
+                },
+                {
+                    'id': 'claude-opus-5-5',
+                    'api': 'anthropic',
+                    'multimodal': False,
+                    'max_output_tokens': None,
+                    'max_output_tokens_source': None,
+                    'context_length': None,
+                },
             ]
         }
         # ``base_url`` is deliberately not returned — the CLI always

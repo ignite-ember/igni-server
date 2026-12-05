@@ -56,7 +56,7 @@ async def legal(client, db):
         json={
             'kind': 'agents',
             'entry_name': 'reviewer',
-            'content': '---\nname: reviewer\n---\nReviews.',
+            'content': '---\nname: reviewer\ndescription: Reviews\n---\nReviews.',
             'content_type': 'markdown',
         },
         headers=headers,
@@ -158,7 +158,7 @@ class TestEveryGroupHoldsOne:
             json={
                 'kind': 'agents',
                 'entry_name': 'igni',
-                'content': '---\nname: igni\n---\n',
+                'content': '---\nname: igni\ndescription: Mine\n---\n',
                 'content_type': 'markdown',
             },
             headers=legal['headers'],

@@ -133,6 +133,18 @@ describe('Needs you', () => {
     expect(items[0].action).toEqual({ label: 'Review CodeIndex', to: '/services/c%201' })
   })
 
+  test('a waiting platform component goes to its page under Platform, an extension to its page under All extensions', () => {
+    const clients = [
+      { client_id: 'gw 1', name: 'Fleet gateway', state: 'pending', kind: 'platform' },
+      { client_id: 'c2', name: 'CodeIndex', state: 'pending', kind: 'service' },
+    ] as RegisteredClient[]
+    const [gateway, codeindex] = pendingClientNeeds(clients)
+    expect(gateway).toMatchObject({ category: 'Platform', action: { label: 'Review Fleet gateway', to: '/platform/gw%201' } })
+    expect(gateway.body).toBe("Check its thumbprint against the component's own log before you approve it.")
+    expect(codeindex).toMatchObject({ category: 'Extensions', action: { to: '/services/c2' } })
+    expect(codeindex.body).toBe("Check its thumbprint against the extension's own log before you approve it.")
+  })
+
   test('a held update names its version and what people keep meanwhile', () => {
     const base = { client_id: 'c1', name: 'Fleet', version: '2.0', service: 's', extension_id: 'e', sha256: 'x', uploaded_at: ago(1), comparison: { wider: true, added: [] } }
     const [kept] = heldUpdateNeeds([{ ...base, approved_version: '1.0' }])
@@ -338,7 +350,11 @@ describe('Cloud workspaces', () => {
       { id: 'g1', name: 'Default', vm_profile_id: null },
       { id: 'g2', name: 'Data', vm_profile_id: 'p2' },
     ],
-    apps: [{ id: 'a1', name: 'Bot', vm_profile_id: 'p2' }],
+    apps: [
+      { id: 'a1', name: 'Bot', vm_profile_id: 'p2', group_id: null },
+      // In Data, it gets Data's Big, not its own Standard.
+      { id: 'a2', name: 'Grouped', vm_profile_id: 'p1', group_id: 'g2' },
+    ],
   } as unknown as VmProfilesOverview
   const ms = [
     { user_id: 'u1', group_id: 'g1' },
@@ -346,10 +362,10 @@ describe('Cloud workspaces', () => {
     { user_id: 'u3', group_id: 'g2' },
   ] as OrgGroupMembership[]
 
-  test('each profile with the groups, people and apps on it; no profile means the default', () => {
+  test("each profile with the groups, people and apps on it; no profile means the default, an app in a group its group's", () => {
     expect(profileUse(overview, ms)).toEqual([
       { id: 'p1', name: 'Standard', isDefault: true, withinCaps: true, groups: 1, people: 1, apps: 0 },
-      { id: 'p2', name: 'Big', isDefault: false, withinCaps: false, groups: 1, people: 2, apps: 1 },
+      { id: 'p2', name: 'Big', isDefault: false, withinCaps: false, groups: 1, people: 2, apps: 2 },
     ])
     expect(profileUse(overview, null)[0].people).toBeNull()
   })

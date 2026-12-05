@@ -11,6 +11,7 @@ import { Route, Routes } from 'react-router-dom'
 import { renderWithProviders } from '../../../test/render'
 import { server } from '../../../test/server'
 import { Sidebar } from '../Sidebar'
+import { navRowCurrent } from '../sidebarNav'
 import { NAV_SECTIONS, visibleSections } from '../sidebarNav'
 
 function meResponse(role: 'admin' | 'member', isSuperAdmin = false) {
@@ -47,7 +48,7 @@ describe('who sees which rows', () => {
     renderWithProviders(<Sidebar />)
     await screen.findByText('Demo Org')
     await waitFor(async () =>
-      expect(await navLabels()).toEqual(['Home', 'Team', 'Groups', 'Models', 'Cloud workspaces']),
+      expect(await navLabels()).toEqual(['Home', 'Team', 'Groups', 'Models & limits', 'Cloud workspaces']),
     )
     expect(screen.queryByText('Server')).not.toBeInTheDocument()
   })
@@ -61,9 +62,9 @@ describe('who sees which rows', () => {
         'Home',
         'Team',
         'Groups',
-        'Models',
+        'Models & limits',
         'Apps',
-        'Allowed extensions',
+        'Extensions',
         'Cloud workspaces',
         'Activity & compliance',
       ]),
@@ -79,12 +80,27 @@ describe('who sees which rows', () => {
     expect(heading.closest('.sidebar-zone--server')).not.toBeNull()
     expect(screen.getByRole('link', { name: 'Organisations' })).toHaveAttribute('href', '/organisations')
     expect(screen.getByRole('link', { name: 'Super admins' })).toHaveAttribute('href', '/super-admins')
-    expect(screen.getByRole('link', { name: 'Extensions' })).toHaveAttribute('href', '/services')
-    expect(screen.getByRole('link', { name: 'Models & limits' })).toHaveAttribute('href', '/inference')
+    // The organisation's Extensions row is this organisation's alone, a super admin's too, even as a member here.
+    const extensions = screen.getByRole('link', { name: 'Extensions' })
+    expect(extensions).toHaveAttribute('href', '/extensions')
+    expect(extensions.closest('.sidebar-zone--server')).toBeNull()
+    // The server's side of extensions is its own row in the Server section.
+    const allExtensions = screen.getByRole('link', { name: 'All extensions' })
+    expect(allExtensions).toHaveAttribute('href', '/services')
+    expect(allExtensions.closest('.sidebar-zone--server')).not.toBeNull()
+    // The cloud's own components are not extensions: their own row, right after All extensions, in the Server section.
+    const platform = screen.getByRole('link', { name: 'Platform' })
+    expect(platform).toHaveAttribute('href', '/platform')
+    expect(platform.closest('.sidebar-zone--server')).not.toBeNull()
+    const serverRows = NAV_SECTIONS.find((s) => s.id === 'server')?.items.map((i) => i.path) ?? []
+    expect(serverRows).not.toContain('extensions')
+    expect(serverRows.indexOf('platform')).toBe(serverRows.indexOf('services') + 1)
+    expect(screen.getByRole('link', { name: 'All models & limits' })).toHaveAttribute('href', '/inference')
+    expect(screen.getByRole('link', { name: 'Models & limits' })).toHaveAttribute('href', '/models')
     // Running across organisations lives here and nowhere in an organisation's own rows.
     expect(screen.getByRole('link', { name: 'Run across organisations' })).toHaveAttribute('href', '/server-commands')
     expect(screen.getByRole('link', { name: 'Run across organisations' }).closest('.sidebar-zone--server')).not.toBeNull()
-    // Licence folds into Extensions, Server limits into Models & limits.
+    // Licence folds into All extensions, Server limits into Models & limits.
     expect(screen.queryByRole('link', { name: 'Licence' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Server limits' })).not.toBeInTheDocument()
     // A super admin who is a member of the org still does not get its admin rows.
@@ -98,11 +114,19 @@ describe('who sees which rows', () => {
     // An org admin approves extensions for the organisation; a member does not see the row.
     expect(visibleSections(true, false)[0].items.map((i) => i.path)).toContain('extensions')
     expect(visibleSections(false, false)[0].items.map((i) => i.path)).not.toContain('extensions')
+    // A super admin who is only a member here still decides for it, in the organisation's section; the server's side is apart.
+    expect(visibleSections(false, true)[0].items.map((i) => i.path)).toContain('extensions')
+    expect(visibleSections(false, true)[0].items.map((i) => i.path)).not.toContain('services')
+    expect(visibleSections(false, true).find((s) => s.id === 'server')?.items.map((i) => i.path)).toContain('services')
+    expect(visibleSections(true, false).flatMap((s) => s.items).map((i) => i.path)).not.toContain('services')
+    expect(visibleSections(false, true)[0].items.map((i) => i.path)).not.toContain('compliance')
     expect(visibleSections(true, false).map((s) => s.id)).not.toContain('server')
     expect(visibleSections(false, true).map((s) => s.id)).toContain('server')
     expect(labels(visibleSections(true, false))).not.toContain('Run across organisations')
     expect(labels(visibleSections(false, false))).not.toContain('Run across organisations')
     expect(labels(visibleSections(false, true))).toContain('Run across organisations')
+    expect(labels(visibleSections(true, false))).not.toContain('Platform')
+    expect(labels(visibleSections(false, true))).toContain('Platform')
     expect(NAV_SECTIONS.find((s) => s.id === 'org')?.items.map((i) => i.path)).not.toContain('server-commands')
   })
 
@@ -127,6 +151,18 @@ describe('the current row', () => {
     renderWithProviders(<Sidebar />, { route: '/groups/g-1/edit' })
     expect(await screen.findByRole('link', { name: 'Groups' })).toHaveAttribute('aria-current', 'page')
   })
+
+  test("an extension's page lights the organisation's Extensions, and its registration All extensions", async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('admin', true))))
+    const { unmount } = renderWithProviders(<Sidebar />, { route: '/extensions/client-codeindex' })
+    expect(await screen.findByRole('link', { name: 'Extensions' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'All extensions' })).not.toHaveAttribute('aria-current')
+    unmount()
+
+    renderWithProviders(<Sidebar />, { route: '/services/client-codeindex' })
+    expect(await screen.findByRole('link', { name: 'All extensions' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Extensions' })).not.toHaveAttribute('aria-current')
+  })
 })
 
 describe('the org switcher', () => {
@@ -141,6 +177,37 @@ describe('the org switcher', () => {
     expect(within(menu).getByRole('menuitem', { name: 'Rename' })).toBeInTheDocument()
     expect(within(menu).getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument()
     expect(within(menu).queryByText(/Create organisation/i)).not.toBeInTheDocument()
+  })
+
+  test("Rename opens the organisation's own page", async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('admin', true))))
+    renderWithProviders(
+      <Routes>
+        <Route path="/team" element={<Sidebar />} />
+        <Route path="/organisations/:orgId" element={<p>The organisation page</p>} />
+      </Routes>,
+      { route: '/team' },
+    )
+    await screen.findByText('Demo Org')
+    await userEvent.click(screen.getByRole('button', { name: /Switch organization/i }))
+    await userEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Rename' }))
+    expect(await screen.findByText('The organisation page')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  test('Create organisation opens its page', async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('member', true))))
+    renderWithProviders(
+      <Routes>
+        <Route path="/team" element={<Sidebar />} />
+        <Route path="/organisations/new" element={<p>The create page</p>} />
+      </Routes>,
+      { route: '/team' },
+    )
+    await screen.findByText('Demo Org')
+    await userEvent.click(screen.getByRole('button', { name: /Switch organization/i }))
+    await userEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Create organisation' }))
+    expect(await screen.findByText('The create page')).toBeInTheDocument()
   })
 
   test('a member gets neither', async () => {
@@ -223,5 +290,22 @@ describe('the account menu', () => {
     )
     renderWithProviders(<Sidebar />)
     expect(await screen.findByText(/Licensed to Example Bank N\.V\./)).toBeInTheDocument()
+  })
+})
+
+describe('which row is lit', () => {
+  const models = { label: 'Models & limits', path: 'models', icon: 'sparkle' as const, owns: ['inference/nodes'] }
+  const all = { label: 'All models & limits', path: 'inference', icon: 'plug' as const, exact: true }
+
+  test("an organisation's connection pages light its Models & limits, not the server's overview", () => {
+    expect(navRowCurrent(models, '/inference/nodes/minimax-1/edit')).toBe(true)
+    expect(navRowCurrent(models, '/inference/nodes/minimax-1/models/gpt-5')).toBe(true)
+    expect(navRowCurrent(all, '/inference/nodes/minimax-1/edit')).toBe(false)
+  })
+
+  test("the server's overview lights only on its own page", () => {
+    expect(navRowCurrent(all, '/inference')).toBe(true)
+    expect(navRowCurrent(models, '/inference')).toBe(false)
+    expect(navRowCurrent(models, '/models')).toBe(true)
   })
 })

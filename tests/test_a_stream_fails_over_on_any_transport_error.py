@@ -125,6 +125,7 @@ class _PoolWithNoOtherNode(SpyPool):
         org_id: str | None = None,
         model: str | None = None,
         exclude_backend_id: str | None = None,
+        images: bool = False,
     ):
         raise RuntimeError('every node is taken')
 

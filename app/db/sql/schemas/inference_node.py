@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
+from app.services.ai.model_settings import ModelSettings
 from app.services.ai.providers.auth import AuthMethod
 
 
@@ -53,8 +54,10 @@ class NodeChanges(BaseModel):
     max_concurrent: int | None = None
     pools: list[str] | None = None
     multimodal: bool | None = None
-    #: Set to a number, or to None to go back to the family's default; absent leaves it.
+    #: Set to a number, or to None to leave each model to what its server reported; absent leaves it.
     max_output_tokens: int | None = None
+    #: Every served model's own settings, replacing those stored; absent leaves them.
+    model_settings: list[ModelSettings] | None = None
     enabled: bool | None = None
     region: str | None = None
     project: str | None = None

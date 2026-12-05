@@ -1,7 +1,7 @@
 /**
  * Cloud workspace profiles: the organisation's profiles as cards, each
  * opening its own page (no dialog), a refused build's notice on its card,
- * giving one to a group (saved as it changes), and approving apps' and
+ * who uses each (who gets which is the Assignments tab's), and approving apps' and
  * extensions' setup requests after a confirm that says what runs with
  * admin rights.
  */
@@ -13,7 +13,6 @@ import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { VmProfilesPage } from '../VmProfilesPage'
 import { BROWSER, BROWSER_REQUEST, EXTENSION_REQUEST, INTERNET_REQUEST, OVERVIEW, REFUSED_BUILD, STANDARD } from '../../test/fixtures/vmProfiles'
-import { chooseOption } from '../../test/chooseOption'
 import { Route, Routes } from 'react-router-dom'
 
 const SUPER_ADMIN = {
@@ -65,20 +64,35 @@ describe('VmProfilesPage', () => {
     expect(screen.getByText("An app's unused workspace is kept")).toBeInTheDocument()
   })
 
-  test('gives a group a profile', async () => {
-    let assigned: unknown = null
+  test('who gets which profile is not here but on Assignments, linked', async () => {
+    server.use(http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(OVERVIEW)))
+
+    renderWithProviders(<VmProfilesPage />)
+
+    expect(await screen.findByRole('link', { name: 'Assignments' })).toHaveAttribute('href', '/cloud-workspaces?tab=assignments')
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(screen.queryByText('Who gets which profile')).not.toBeInTheDocument()
+  })
+
+  test("a card says who uses it: its groups and the apps in no group, never an app in a group, whose own profile does nothing", async () => {
     server.use(
-      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(OVERVIEW)),
-      http.put('/v1/portal/orgs/demo-org-001/groups/g-legal/vm-profile', async ({ request }) => {
-        assigned = await request.json()
-        return new HttpResponse(null, { status: 204 })
-      }),
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () =>
+        HttpResponse.json({
+          ...OVERVIEW,
+          groups: [{ ...OVERVIEW.groups[0], vm_profile_id: 'p-browser' }],
+          apps: [
+            { id: 'a-alone', name: 'Alone bot', vm_profile_id: 'p-browser', group_id: null },
+            { id: 'a-grouped', name: 'Grouped bot', vm_profile_id: 'p-browser', group_id: 'g-legal' },
+          ],
+        }),
+      ),
     )
 
     renderWithProviders(<VmProfilesPage />)
-    await chooseOption(await screen.findByRole('combobox', { name: 'Profile of Legal' }), 'p-browser')
-    await expect.poll(() => assigned).toEqual({ profile_id: 'p-browser' })
-    expect(await screen.findByText('Saved')).toBeInTheDocument()
+
+    const card = await screen.findByRole('listitem', { name: 'Browser' })
+    expect(card).toHaveTextContent('Used by Legal, Alone bot')
+    expect(card).not.toHaveTextContent('Grouped bot')
   })
 
   test("shows the server's refusal for somebody who is not an admin", async () => {
@@ -222,27 +236,6 @@ describe('VmProfilesPage', () => {
 
       expect(await screen.findByText('No app or extension has asked for anything.')).toBeInTheDocument()
     })
-  })
-
-  test('giving a group a profile with internet asks first and names who gets it', async () => {
-    let assigned: unknown = null
-    server.use(
-      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () =>
-        HttpResponse.json({ ...OVERVIEW, profiles: [OVERVIEW.profiles[0], { ...BROWSER, internet: true }] }),
-      ),
-      http.put('/v1/portal/orgs/demo-org-001/groups/g-legal/vm-profile', async ({ request }) => {
-        assigned = await request.json()
-        return new HttpResponse(null, { status: 204 })
-      }),
-    )
-    renderWithProviders(<VmProfilesPage />)
-
-    await chooseOption(await screen.findByRole('combobox', { name: 'Profile of Legal' }), 'p-browser')
-    const dialog = await screen.findByRole('alertdialog', { name: 'Give Legal internet access?' })
-    expect(dialog).toHaveTextContent('Everyone in Legal gets a cloud workspace on Browser')
-    expect(assigned).toBeNull()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Give internet access' }))
-    await expect.poll(() => assigned).toEqual({ profile_id: 'p-browser' })
   })
 
   test('deleting a profile asks first and names who moves to the org default', async () => {

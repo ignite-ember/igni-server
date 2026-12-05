@@ -1,8 +1,13 @@
 /**
  * Pictures of a cloud workspace profile's page and the Profiles tab, for
- * looking at rather than asserting: the page at 1280 and 1920 wide (one
- * and two columns of settings), light and dark, with a refused build
- * waiting for a super admin, and the Profiles tab with one tall card.
+ * looking at rather than asserting: the page at 1280 and 1920 wide, its
+ * General tab, light and dark, with a refused build
+ * waiting for a super admin, and the Profiles tab with one tall card; and
+ * every place that names the profile a group or app gets: the Assignments
+ * tab, the Groups and Apps cards, a group's General tab where its profile
+ * is changed (the Default group, one in the cloud with an app in it, and
+ * one on people's computers only), and an app's Cloud tab, in and out of
+ * a group, light and dark.
  *
  *   PORTAL_E2E_SHOTS=1 npx playwright test profile-page-shots
  *
@@ -99,13 +104,37 @@ const OVERVIEW = {
     { ...BASE, id: 'p-browser', name: 'Browser', packages: { apt: ['chromium'], pip: [], npm: [] }, setup_script: null, last_build: null },
   ],
   groups: [
-    { id: 'g-eng', name: 'Engineering', vm_profile_id: 'p-web' },
-    { id: 'g-data', name: 'Data', vm_profile_id: 'p-data' },
-    { id: 'g-ml', name: 'Machine learning research', vm_profile_id: 'p-data' },
-    { id: 'g-analytics', name: 'Analytics platform', vm_profile_id: 'p-data' },
-    { id: 'g-finance', name: 'Finance reporting', vm_profile_id: 'p-data' },
+    { id: 'g-default', name: 'Default', vm_profile_id: null, member_count: 12 },
+    { id: 'g-eng', name: 'Engineering', vm_profile_id: 'p-web', member_count: 8 },
+    { id: 'g-data', name: 'Data', vm_profile_id: 'p-data', member_count: 5 },
+    { id: 'g-ml', name: 'Machine learning research', vm_profile_id: 'p-data', member_count: 3 },
+    { id: 'g-analytics', name: 'Analytics platform', vm_profile_id: 'p-data', member_count: 1 },
+    { id: 'g-finance', name: 'Finance reporting', vm_profile_id: 'p-data', member_count: 0 },
   ],
-  apps: [],
+  apps: [
+    { id: 'a-review', name: 'Review bot', vm_profile_id: 'p-browser', group_id: null },
+    { id: 'a-triage', name: 'Triage bot', vm_profile_id: null, group_id: 'g-eng' },
+    { id: 'a-digest', name: 'Daily digest', vm_profile_id: null, group_id: null },
+  ],
+}
+
+const APP = { client_id: 'c', owner_user_id: 'demo-user-001', owner_email: 'alex.chen@example.invalid', thumbprint: 'sha256:9f2c…41ab', created_at: '2026-11-20T10:00:00Z' }
+const APPS = {
+  apps: [
+    { ...APP, app_id: 'a-review', name: 'Review bot', vm_profile_id: 'p-browser', group_id: null, group_name: null },
+    { ...APP, app_id: 'a-triage', name: 'Triage bot', vm_profile_id: null, group_id: 'g-eng', group_name: 'Engineering' },
+    { ...APP, app_id: 'a-digest', name: 'Daily digest', vm_profile_id: null, group_id: null, group_name: null },
+  ],
+}
+const GROUP = { org_id: 'demo-org-001', theme: null, created_by_user_id: 'demo-user-001', created_at: '2026-11-20T10:00:00Z', updated_at: '2026-11-20T10:00:00Z' }
+const GROUPS = {
+  groups: [
+    { ...GROUP, id: 'g-default', name: 'Default', description: null, default_model: null, is_default: true, mode: 'local_and_cloud', member_count: 12, entry_count: 20 },
+    { ...GROUP, id: 'g-eng', name: 'Engineering', description: 'Everyone who ships code.', default_model: 'igni-1.0-27b', is_default: false, mode: 'cloud', member_count: 8, entry_count: 6 },
+    { ...GROUP, id: 'g-data', name: 'Data', description: 'Analysts and data scientists.', default_model: null, is_default: false, mode: 'local_and_cloud', member_count: 5, entry_count: 3 },
+    { ...GROUP, id: 'g-finance', name: 'Finance reporting', description: 'Month-end close.', default_model: null, is_default: false, mode: 'local', member_count: 0, entry_count: 0 },
+  ],
+  total: 4,
 }
 
 const OVERRIDES: Record<string, unknown> = {
@@ -113,6 +142,19 @@ const OVERRIDES: Record<string, unknown> = {
   'GET /v1/portal/orgs/demo-org-001/vm-profiles': OVERVIEW,
   'GET /v1/portal/orgs/demo-org-001/vm-profile-requests': { requests: [] },
   'GET /v1/portal/vm-credentials': { credentials: [] },
+  'GET /v1/portal/apps': APPS,
+  'GET /v1/portal/apps/a-triage': APPS.apps[1],
+  'GET /v1/portal/apps/a-review': APPS.apps[0],
+  'GET /v1/portal/apps/a-triage/vm-credential': null,
+  'GET /v1/portal/apps/a-review/vm-credential': null,
+  'GET /v1/portal/groups': GROUPS,
+  'GET /v1/portal/groups/g-default': GROUPS.groups[0],
+  'GET /v1/portal/groups/g-eng': { ...GROUPS.groups[1], cloud_member_count: 6 },
+  'GET /v1/portal/groups/g-finance': GROUPS.groups[3],
+  'GET /v1/portal/groups/g-default/entries': { entries: [], total: 0 },
+  'GET /v1/portal/groups/g-eng/entries': { entries: [], total: 0 },
+  'GET /v1/portal/groups/g-finance/entries': { entries: [], total: 0 },
+  'GET /v1/portal/inference/models': { models: ['igni-1.0-27b'] },
 }
 
 async function serve(page: Page) {
@@ -164,3 +206,32 @@ test('the Profiles tab with one tall card', { tag: '@manual' }, async ({ page })
   await showWholePane(page)
   await page.screenshot({ path: `${OUT}/${process.env.SHOT_NAME ?? 'profiles-tab'}.png`, fullPage: true })
 })
+
+const NAMING = [
+  ['assignments', '/cloud-workspaces?tab=assignments'],
+  ['groups', '/groups'],
+  ['apps', '/apps'],
+  ['group-default', '/groups/g-default'],
+  ['group-cloud', '/groups/g-eng'],
+  ['group-computers', '/groups/g-finance'],
+  ['app-in-group', '/apps/a-triage?tab=cloud'],
+  ['app-alone', '/apps/a-review?tab=cloud'],
+] as const
+
+for (const mode of ['light', 'dark'] as const) {
+  for (const [name, path] of NAMING) {
+    test(`where the profile is named: ${name}, ${mode}`, { tag: '@manual' }, async ({ page }) => {
+      test.skip(process.env.PORTAL_E2E_SHOTS !== '1', 'Set PORTAL_E2E_SHOTS=1 to write screenshots.')
+      await page.emulateMedia({ colorScheme: mode })
+      await page.setViewportSize({ width: 1440, height: 1000 })
+      await page.clock.install({ time: new Date('2026-12-02T21:40:00Z') })
+      await serve(page)
+      await page.goto(path)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await page.waitForLoadState('networkidle')
+      await page.waitForTimeout(500)
+      await showWholePane(page)
+      await page.screenshot({ path: `${OUT}/${name}-${mode}.png`, fullPage: true })
+    })
+  }
+}

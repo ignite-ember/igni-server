@@ -11,3 +11,70 @@
   min-width: 0;
   font-family: var(--font-mono);
 }
+
+/* Team › Add people: one row per person under the column names, the
+   address widest; a display name only for an account made now; the
+   remove button only once there are two. The rows share the columns
+   (subgrid), so the names above line up with every row. */
+.people-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+  gap: var(--space-3) var(--space-4);
+  align-items: start;
+}
+
+.people-rows[data-access='password'] {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 1fr);
+}
+
+.people-rows[data-many] {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) auto;
+}
+
+.people-rows[data-access='password'][data-many] {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 1fr) auto;
+}
+
+.people-rows > * {
+  grid-column: 1 / -1;
+}
+
+.people-row {
+  display: grid;
+  grid-template-columns: subgrid;
+  row-gap: var(--space-2);
+  align-items: start;
+}
+
+.people-row--head {
+  margin-bottom: calc(var(--space-2) * -1);
+}
+
+.people-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.people-cell > .ui-error,
+.people-rows > .help-line {
+  margin: 0;
+}
+
+@media (max-width: 40em) {
+  .people-rows,
+  .people-rows[data-access][data-many],
+  .people-rows[data-access='password'],
+  .people-rows[data-many] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .people-row--head {
+    display: none;
+  }
+
+  .people-row > .button {
+    justify-self: end;
+  }
+}

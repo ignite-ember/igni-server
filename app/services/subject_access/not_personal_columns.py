@@ -24,9 +24,7 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'registered_clients.state',
         'registered_clients.created_at',
         'registered_clients.decided_at',
-        'registered_clients.available_to',
         # An organisation's own approval of an extension: software and a decision; who decided is personal.
-        'organisation_extension_approvals.org_id',
         'organisation_extension_approvals.client_id',
         'organisation_extension_approvals.state',
         'organisation_extension_approvals.decided_at',
@@ -74,12 +72,9 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         # about a person. `org_memberships.org_id` is personal and is in
         # `PERSONAL_DATA_COLUMNS`; an inference node's is not.
         'audit_events.org_id',
-        'inference_nodes.org_id',
         # The organisation that owns a model connection, or null for a shared
         # one: whose connection it is, never a person's.
-        'inference_nodes.owner_org_id',
         # Whether a shared connection serves every organisation or chosen ones.
-        'inference_nodes.available_to',
         'org_groups.org_id',
         'person_event_owner.org_id',
     }
@@ -114,9 +109,12 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'inference_nodes.name',
         'inference_nodes.base_url',
         'inference_nodes.models',
+        'inference_nodes.discovered_models',
+        'inference_nodes.detected_limits',
         'inference_nodes.max_concurrent',
         'inference_nodes.multimodal',
         'inference_nodes.max_output_tokens',
+        'inference_nodes.model_settings',
         'inference_nodes.enabled',
         'inference_nodes.updated_at',
         'inference_nodes.kind',
@@ -217,6 +215,11 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'producer_volumes.incarnation',
         'vm_profiles.volume_gib',
         'vm_profiles.volume_max_gib',
+        # A secret's row id, and which kind of scope it belongs to. The
+        # person a person's secret belongs to, its name, value and who set
+        # it are classified in `personal_columns.py`.
+        'named_secrets.id',
+        'named_secrets.scope',
         # What an app or an extension asked for, and when: configuration,
         # asked for by a client, never a person.
         'vm_profile_requests.settings',

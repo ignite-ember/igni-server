@@ -1,0 +1,125 @@
+/* One registered service and its extension, laid out for a super admin
+ * deciding whether to approve it.
+ *
+ * Every value is a Primer primitive (see src/test/primitives.test.ts).
+ */
+
+.service-section {
+  padding: var(--space-8);
+}
+
+/* A heading in the document outline, at body size: the parts of a
+ * section are lists, not sections of their own. */
+.service-part-heading {
+  margin: 0;
+}
+
+/* Term on the left, value on the right; the value column takes the
+ * rest and wraps, because descriptions and digests are long. */
+.service-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-4) var(--space-8);
+  margin: 0;
+}
+
+.service-facts dt {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  line-height: var(--text-body-lineHeight-medium, 1.4285);
+}
+
+.service-facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.service-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.service-code {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* An agent standing in for one of igni's own is the line a super admin
+ * most needs not to skim past. */
+.service-replaces {
+  padding-left: var(--space-4);
+  border-left: var(--border-thick) solid var(--warning);
+}
+
+.service-manifest summary {
+  cursor: pointer;
+  color: var(--accent-blue-text);
+}
+
+.service-manifest pre {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-6);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  border: var(--border-thin) solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg);
+  color: var(--fg);
+}
+
+@media (max-width: 34rem) {
+  .service-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .service-facts dd {
+    margin-bottom: var(--space-4);
+  }
+}
+
+/* The page's own stacks, from when it was laid out with Primer's Stack. */
+.sd-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.sd-col--tight {
+  gap: 0;
+}
+
+.sd-col--loose {
+  gap: var(--space-8);
+}
+
+.sd-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.sd-strong {
+  font-weight: 600;
+  color: var(--fg);
+}
+
+/* One setting row per organisation, each in its own list item, so the
+ * row's own first-of-type divider rule cannot reach across them. */
+.services-enabled-in {
+  display: flex;
+  flex-direction: column;
+}
+
+.services-enabled-in > [role='listitem'] + [role='listitem'] > .setting-row {
+  border-top: var(--border-thin) solid var(--border-soft);
+}

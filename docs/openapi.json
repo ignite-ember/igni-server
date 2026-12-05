@@ -612,6 +612,48 @@
         "title": "ApiKeyRow",
         "type": "object"
       },
+      "AppAssignment": {
+        "description": "An app's own profile, which it gets only while it is in no group.",
+        "properties": {
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "vm_profile_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vm Profile Id"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "vm_profile_id"
+        ],
+        "title": "AppAssignment",
+        "type": "object"
+      },
       "AppExtensionRow": {
         "additionalProperties": false,
         "description": "`org_app_extensions`: an extension they switched on for an app.",
@@ -1312,26 +1354,6 @@
         "title": "Authorize",
         "type": "object"
       },
-      "AvailabilityBody": {
-        "description": "Every organisation, or the chosen ones; `org_ids` is ignored for `all`.",
-        "properties": {
-          "available_to": {
-            "$ref": "#/components/schemas/AvailableTo"
-          },
-          "org_ids": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Org Ids",
-            "type": "array"
-          }
-        },
-        "required": [
-          "available_to"
-        ],
-        "title": "AvailabilityBody",
-        "type": "object"
-      },
       "AvailableModels": {
         "description": "Model ids this deployment serves, deduplicated and sorted.\n\nIncludes LoRA adapters, since a node answers to each of them by name\nand any of them is a legitimate choice for a group.",
         "properties": {
@@ -1354,15 +1376,6 @@
         },
         "title": "AvailableModels",
         "type": "object"
-      },
-      "AvailableTo": {
-        "description": "Every organisation, or only the ones a super admin chose.",
-        "enum": [
-          "all",
-          "chosen"
-        ],
-        "title": "AvailableTo",
-        "type": "string"
       },
       "AwakeTimeReportAck": {
         "description": "Whether the interval was recorded now (false: it already was).",
@@ -1961,6 +1974,18 @@
             "$ref": "#/components/schemas/Wire",
             "default": "openai"
           },
+          "context_length": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The prompt and reply together, in tokens: the smallest its servers' model listings reported; null when none did",
+            "title": "Context Length"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -1974,8 +1999,19 @@
                 "type": "null"
               }
             ],
-            "description": "The longest reply to ask for, in tokens: the smallest maximum set on the connections serving it to the caller's organisation, else the model family's default; null when neither is known",
+            "description": "The longest reply to ask for, in tokens: the smallest of the connections serving it to the caller's organisation, each the model's own maximum, else the connection's, else what its server's model listing reported; null when none is known, and the provider's own maximum applies",
             "title": "Max Output Tokens"
+          },
+          "max_output_tokens_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutputLimitSource"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where max_output_tokens came from: set (on the model), connection (the connection's default) or detected (the server's model listing); null with it"
           },
           "multimodal": {
             "default": false,
@@ -2013,17 +2049,6 @@
             "title": "Approved Organisations",
             "type": "integer"
           },
-          "available_org_ids": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Available Org Ids",
-            "type": "array"
-          },
-          "available_to": {
-            "$ref": "#/components/schemas/AvailableTo",
-            "default": "all"
-          },
           "base_url": {
             "title": "Base Url",
             "type": "string"
@@ -2048,6 +2073,13 @@
               }
             ],
             "title": "Decided At"
+          },
+          "enabled_in": {
+            "items": {
+              "$ref": "#/components/schemas/EnabledOrganisation"
+            },
+            "title": "Enabled In",
+            "type": "array"
           },
           "extension": {
             "anyOf": [
@@ -2182,17 +2214,6 @@
             "default": 0,
             "title": "Approved Organisations",
             "type": "integer"
-          },
-          "available_org_ids": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Available Org Ids",
-            "type": "array"
-          },
-          "available_to": {
-            "$ref": "#/components/schemas/AvailableTo",
-            "default": "all"
           },
           "base_url": {
             "title": "Base Url",
@@ -2483,6 +2504,74 @@
           "awake_seconds_today"
         ],
         "title": "CloudLiveSummary",
+        "type": "object"
+      },
+      "CloudUsageHistory": {
+        "description": "An organisation's VMs over a time range, and the nodes for a super admin.",
+        "properties": {
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "figures": {
+            "items": {
+              "enum": [
+                "cpu",
+                "memory"
+              ],
+              "type": "string"
+            },
+            "title": "Figures",
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/NodeUsageSeries"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "resolution_s": {
+            "title": "Resolution S",
+            "type": "integer"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "step_s": {
+            "title": "Step S",
+            "type": "integer"
+          },
+          "times": {
+            "items": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "title": "Times",
+            "type": "array"
+          },
+          "vms": {
+            "items": {
+              "$ref": "#/components/schemas/VmUsageSeries"
+            },
+            "title": "Vms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "step_s",
+          "resolution_s",
+          "times",
+          "figures",
+          "vms",
+          "nodes"
+        ],
+        "title": "CloudUsageHistory",
         "type": "object"
       },
       "Collision": {
@@ -3585,6 +3674,48 @@
         "title": "DeploymentRoleRow",
         "type": "object"
       },
+      "DetectedLimits": {
+        "description": "One listed model's longest reply and context, as its server reported them; None where it said nothing.",
+        "properties": {
+          "context_length": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The prompt and reply together the server says it holds, in tokens",
+            "title": "Context Length"
+          },
+          "max_output_tokens": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The longest reply the server says it may write, in tokens",
+            "title": "Max Output Tokens"
+          },
+          "model": {
+            "description": "The model as the server listed it",
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "DetectedLimits",
+        "type": "object"
+      },
       "DiscardAppRequest": {
         "properties": {
           "start_fresh": {
@@ -3978,6 +4109,30 @@
           }
         },
         "title": "Email",
+        "type": "object"
+      },
+      "EnabledOrganisation": {
+        "description": "One organisation whose admins approved the extension for it.",
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "slug",
+          "display_name"
+        ],
+        "title": "EnabledOrganisation",
         "type": "object"
       },
       "ErasureDoneBody": {
@@ -5020,6 +5175,42 @@
         "title": "GrantsComparison",
         "type": "object"
       },
+      "GroupAssignment": {
+        "description": "A group's profile, which every person in it gets.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "member_count": {
+            "default": 0,
+            "title": "Member Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "vm_profile_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vm Profile Id"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "vm_profile_id"
+        ],
+        "title": "GroupAssignment",
+        "type": "object"
+      },
       "GroupEntryRow": {
         "additionalProperties": false,
         "description": "`org_group_entries` they created.",
@@ -5603,6 +5794,31 @@
           "created_at"
         ],
         "title": "InferenceNodeRow",
+        "type": "object"
+      },
+      "InferenceOverviewView": {
+        "description": "Every organisation's connections and the operator's backends, read-only: nothing here is shared or set.",
+        "properties": {
+          "deployment": {
+            "items": {
+              "$ref": "#/components/schemas/NodeStatusView"
+            },
+            "title": "Deployment",
+            "type": "array"
+          },
+          "organisations": {
+            "items": {
+              "$ref": "#/components/schemas/OrganisationConnectionsView"
+            },
+            "title": "Organisations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "organisations",
+          "deployment"
+        ],
+        "title": "InferenceOverviewView",
         "type": "object"
       },
       "InferenceStatusView": {
@@ -7183,12 +7399,13 @@
         "title": "Meta",
         "type": "object"
       },
-      "ModelBudgetBody": {
-        "description": "What one model may be used for in one calendar day or month (UTC); at least one limit.",
+      "ModelBudgetChange": {
+        "description": "One model's budget for one period: a limit sent is set or, as null, removed; a limit left out is kept.\n\nA budget left with neither limit is removed: the model is then not limited in that period.",
         "properties": {
           "max_requests": {
             "anyOf": [
               {
+                "maximum": 2147483647.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -7201,6 +7418,7 @@
           "max_tokens": {
             "anyOf": [
               {
+                "maximum": 9007199254740991.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -7224,16 +7442,15 @@
           "model",
           "period"
         ],
-        "title": "ModelBudgetBody",
+        "title": "ModelBudgetChange",
         "type": "object"
       },
       "ModelBudgetView": {
-        "description": "A budget, and what was used of it in the period now running.",
+        "description": "A budget, what was used of it in the period now running, and who last changed it.",
         "properties": {
           "max_requests": {
             "anyOf": [
               {
-                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -7245,7 +7462,6 @@
           "max_tokens": {
             "anyOf": [
               {
-                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -7255,8 +7471,6 @@
             "title": "Max Tokens"
           },
           "model": {
-            "maxLength": 255,
-            "minLength": 1,
             "title": "Model",
             "type": "string"
           },
@@ -7267,6 +7481,22 @@
             "format": "date-time",
             "title": "Resets At",
             "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
           },
           "used_requests": {
             "title": "Used Requests",
@@ -7280,26 +7510,14 @@
         "required": [
           "model",
           "period",
+          "max_tokens",
+          "max_requests",
           "used_tokens",
           "used_requests",
-          "resets_at"
+          "resets_at",
+          "updated_at"
         ],
         "title": "ModelBudgetView",
-        "type": "object"
-      },
-      "ModelBudgetsBody": {
-        "description": "The organisation's whole set of budgets; each model and period once.",
-        "properties": {
-          "budgets": {
-            "items": {
-              "$ref": "#/components/schemas/ModelBudgetBody"
-            },
-            "maxItems": 200,
-            "title": "Budgets",
-            "type": "array"
-          }
-        },
-        "title": "ModelBudgetsBody",
         "type": "object"
       },
       "ModelBudgetsResponse": {
@@ -7344,6 +7562,100 @@
           "budgets"
         ],
         "title": "ModelBudgetsResponse",
+        "type": "object"
+      },
+      "ModelOutputLimit": {
+        "description": "One served model's maximum output tokens on one connection; it wins over the connection's and detected.",
+        "properties": {
+          "max_output_tokens": {
+            "description": "The longest reply a request for it may ask, in tokens",
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "Max Output Tokens",
+            "type": "integer"
+          },
+          "model": {
+            "description": "A model the connection serves, as callers name it",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "max_output_tokens"
+        ],
+        "title": "ModelOutputLimit",
+        "type": "object"
+      },
+      "ModelSettings": {
+        "description": "A served model's settings on one connection: null is the connection's own value.",
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "False: the connection neither routes nor lists it. Null: routed and listed",
+            "title": "Enabled"
+          },
+          "max_concurrent": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its requests at a time here, within the connection's. Null: only the connection's limit",
+            "title": "Max Concurrent"
+          },
+          "max_output_tokens": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The longest reply a request for it may ask, in tokens. Null: the connection's, else what its server reported",
+            "title": "Max Output Tokens"
+          },
+          "model": {
+            "description": "A model the connection serves, as callers name it",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "multimodal": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether it accepts images here. Null: the connection's multimodal",
+            "title": "Multimodal"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "ModelSettings",
         "type": "object"
       },
       "ModelUsagePoint": {
@@ -7665,6 +7977,53 @@
         "title": "Name",
         "type": "object"
       },
+      "NamedSecretList": {
+        "properties": {
+          "secrets": {
+            "items": {
+              "$ref": "#/components/schemas/NamedSecretRecord"
+            },
+            "title": "Secrets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "secrets"
+        ],
+        "title": "NamedSecretList",
+        "type": "object"
+      },
+      "NamedSecretRecord": {
+        "description": "One secret as an admin or app sees it: its name and who set it when, never its value.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "required": [
+          "name",
+          "updated_at"
+        ],
+        "title": "NamedSecretRecord",
+        "type": "object"
+      },
       "NeededPrivilegedPath": {
         "description": "A path the build changed that the profile does not list, and its packages (comma-separated; null: the script).",
         "properties": {
@@ -7908,6 +8267,14 @@
             ],
             "title": "Detail"
           },
+          "detected": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DetectedLimits"
+            },
+            "title": "Detected",
+            "type": "array"
+          },
           "latency_ms": {
             "anyOf": [
               {
@@ -8029,17 +8396,6 @@
       "NodeStatusView": {
         "description": "One node, as the portal shows it.\n\n``utilization`` is computed here rather than in the browser so every\nconsumer agrees on what it means, and because it is the number an\noperator actually reads — \"in flight over capacity\" is the same\ninformation but has to be divided in your head.",
         "properties": {
-          "available_org_ids": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Available Org Ids",
-            "type": "array"
-          },
-          "available_to": {
-            "$ref": "#/components/schemas/AvailableTo",
-            "default": "all"
-          },
           "base_url": {
             "title": "Base Url",
             "type": "string"
@@ -8157,6 +8513,69 @@
           "health"
         ],
         "title": "NodeStatusView",
+        "type": "object"
+      },
+      "NodeUsagePoint": {
+        "description": "One node over one step: VMs and memory in use on average, its peak, and its capacity.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "memory_capacity_mib": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Capacity Mib"
+          },
+          "memory_used_mib": {
+            "title": "Memory Used Mib",
+            "type": "number"
+          },
+          "memory_used_mib_peak": {
+            "title": "Memory Used Mib Peak",
+            "type": "integer"
+          },
+          "vms": {
+            "title": "Vms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "at",
+          "vms",
+          "memory_used_mib",
+          "memory_used_mib_peak"
+        ],
+        "title": "NodeUsagePoint",
+        "type": "object"
+      },
+      "NodeUsageSeries": {
+        "description": "One node and its points.",
+        "properties": {
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/NodeUsagePoint"
+            },
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "node_id",
+          "points"
+        ],
+        "title": "NodeUsageSeries",
         "type": "object"
       },
       "NotHandledEvent": {
@@ -9506,6 +9925,33 @@
         "title": "OrganisationChoice",
         "type": "object"
       },
+      "OrganisationConnectionsView": {
+        "description": "One organisation's own connections, as the super admin's overview lists them.",
+        "properties": {
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/NodeStatusView"
+            },
+            "title": "Connections",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "name",
+          "connections"
+        ],
+        "title": "OrganisationConnectionsView",
+        "type": "object"
+      },
       "OrganisationExtension": {
         "description": "One service approved for the server, with this organisation's decision.",
         "properties": {
@@ -9543,6 +9989,11 @@
             "title": "Name",
             "type": "string"
           },
+          "new": {
+            "default": false,
+            "title": "New",
+            "type": "boolean"
+          },
           "service_grants": {
             "items": {
               "type": "string"
@@ -9577,6 +10028,11 @@
             },
             "title": "Extensions",
             "type": "array"
+          },
+          "new": {
+            "default": 0,
+            "title": "New",
+            "type": "integer"
           },
           "org_id": {
             "title": "Org Id",
@@ -9679,6 +10135,37 @@
           "created_at"
         ],
         "title": "OrganisationOwnedRow",
+        "type": "object"
+      },
+      "OutputLimitSource": {
+        "description": "Who decided a model's maximum output: an admin on the model, the connection, or the server's own listing.",
+        "enum": [
+          "set",
+          "connection",
+          "detected"
+        ],
+        "title": "OutputLimitSource",
+        "type": "string"
+      },
+      "OwnSecretRow": {
+        "additionalProperties": false,
+        "description": "`named_secrets`: one secret given to their own cloud VM, by name; never its value.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "updated_at"
+        ],
+        "title": "OwnSecretRow",
         "type": "object"
       },
       "PasswordResetResponse": {
@@ -10039,17 +10526,6 @@
             "title": "Auth Settings",
             "type": "object"
           },
-          "available_to": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AvailableTo"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "A shared connection's reach, set by a super admin: all (the default) or chosen (org_ids only)"
-          },
           "base_url": {
             "default": "",
             "description": "Where the API is served, e.g. http://gpu-3:8000/v1, or an Azure resource's .../openai/v1. Built from project and region for vertex_openai.",
@@ -10067,6 +10543,29 @@
             ],
             "description": "The method's secret when it has one: an Azure client secret, a Google service-account key (JSON)",
             "title": "Credential"
+          },
+          "detected_limits": {
+            "description": "An own server: the limits POST /inference/nodes/discover reported for each model (its detected), used where neither the model nor the connection sets a maximum; ignored for a cloud",
+            "items": {
+              "$ref": "#/components/schemas/DetectedLimits"
+            },
+            "title": "Detected Limits",
+            "type": "array"
+          },
+          "discovered_models": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An own server: every model POST /inference/nodes/discover found, served or not, kept so the portal can offer the rest later; POST /inference/nodes/{node_id}/discover refreshes it",
+            "title": "Discovered Models"
           },
           "kind": {
             "$ref": "#/components/schemas/BackendKind",
@@ -10090,7 +10589,7 @@
                 "type": "null"
               }
             ],
-            "description": "The longest reply a request may ask of it, in tokens; a request asking for more is held to it. Null uses the model family's default (e.g. 128000 for current Claude models and GPT-5)",
+            "description": "The longest reply a request may ask of it, in tokens; a request asking for more is held to it. Null leaves each model to what its server's model listing reported, else the provider's own maximum",
             "title": "Max Output Tokens"
           },
           "model_ids": {
@@ -10100,6 +10599,30 @@
             "description": "The provider's own name for a model, e.g. an Azure deployment",
             "title": "Model Ids",
             "type": "object"
+          },
+          "model_max_output_tokens": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ModelOutputLimit"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "deprecated": true,
+            "description": "Deprecated: give model_settings. Each entry is taken as that model's max_output_tokens",
+            "title": "Model Max Output Tokens"
+          },
+          "model_settings": {
+            "description": "Each served model's own settings, at most one entry per model; a null setting, or a model left out, takes the connection's (max_concurrent, multimodal, max_output_tokens) and is enabled",
+            "items": {
+              "$ref": "#/components/schemas/ModelSettings"
+            },
+            "title": "Model Settings",
+            "type": "array"
           },
           "models": {
             "description": "Model ids to route here, base plus any LoRA adapters",
@@ -10132,23 +10655,8 @@
                 "type": "null"
               }
             ],
-            "description": "With scope organization: the owning organisation. A super admin may name any; absent is the caller's",
+            "description": "The organisation the connection belongs to: every connection belongs to one, and only its traffic routes there. A super admin may name any; absent is the organisation the caller is acting in",
             "title": "Org Id"
-          },
-          "org_ids": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "With available_to chosen: the organisations",
-            "title": "Org Ids"
           },
           "project": {
             "anyOf": [
@@ -10173,17 +10681,6 @@
             ],
             "description": "Vertex AI or Bedrock: where the model runs, e.g. europe-west4, eu-central-1",
             "title": "Region"
-          },
-          "scope": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ConnectionScope"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "shared (every organisation's; a super admin's only) or organization (one organisation's own). Absent: shared for a super admin, the admin's own organisation otherwise"
           }
         },
         "required": [
@@ -10230,16 +10727,6 @@
               }
             ],
             "title": "Auth Settings"
-          },
-          "available_to": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AvailableTo"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "base_url": {
             "anyOf": [
@@ -10312,6 +10799,36 @@
             ],
             "title": "Model Ids"
           },
+          "model_max_output_tokens": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ModelOutputLimit"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "deprecated": true,
+            "description": "Deprecated: give model_settings. Each entry is taken as that model's max_output_tokens",
+            "title": "Model Max Output Tokens"
+          },
+          "model_settings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ModelSettings"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Settings"
+          },
           "models": {
             "anyOf": [
               {
@@ -10337,20 +10854,6 @@
               }
             ],
             "title": "Multimodal"
-          },
-          "org_ids": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Org Ids"
           },
           "project": {
             "anyOf": [
@@ -10391,20 +10894,30 @@
             "title": "Auth Settings",
             "type": "object"
           },
-          "available_org_ids": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Available Org Ids",
-            "type": "array"
-          },
-          "available_to": {
-            "$ref": "#/components/schemas/AvailableTo",
-            "default": "all"
-          },
           "base_url": {
             "title": "Base Url",
             "type": "string"
+          },
+          "detected_limits": {
+            "items": {
+              "$ref": "#/components/schemas/DetectedLimits"
+            },
+            "title": "Detected Limits",
+            "type": "array"
+          },
+          "discovered_models": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discovered Models"
           },
           "enabled": {
             "title": "Enabled",
@@ -10443,6 +10956,13 @@
             "title": "Model Ids",
             "type": "object"
           },
+          "model_settings": {
+            "items": {
+              "$ref": "#/components/schemas/ModelSettings"
+            },
+            "title": "Model Settings",
+            "type": "array"
+          },
           "models": {
             "items": {
               "type": "string"
@@ -10463,15 +10983,8 @@
             "type": "string"
           },
           "owner_org_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner Org Id"
+            "title": "Owner Org Id",
+            "type": "string"
           },
           "project": {
             "anyOf": [
@@ -10837,36 +11350,6 @@
           "rights"
         ],
         "title": "ProcessingContext",
-        "type": "object"
-      },
-      "ProducerAssignment": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "vm_profile_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Vm Profile Id"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "vm_profile_id"
-        ],
-        "title": "ProducerAssignment",
         "type": "object"
       },
       "ProducerEventRow": {
@@ -12729,6 +13212,21 @@
         "title": "SealedReport",
         "type": "object"
       },
+      "SecretValue": {
+        "description": "The value to store. Checked by the service, so a refusal never echoes it back.",
+        "properties": {
+          "value": {
+            "description": "Never shown again after saving",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "SecretValue",
+        "type": "object"
+      },
       "SendResetPasswordCodeRequest": {
         "properties": {
           "email": {
@@ -13890,6 +14388,20 @@
             ],
             "title": "Own Activity"
           },
+          "own_secrets": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OwnSecretRow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Secrets"
+          },
           "services": {
             "anyOf": [
               {
@@ -14296,6 +14808,13 @@
             },
             "title": "Vm Profiles",
             "type": "array"
+          },
+          "vm_usage": {
+            "items": {
+              "$ref": "#/components/schemas/VmUsageRow"
+            },
+            "title": "Vm Usage",
+            "type": "array"
           }
         },
         "required": [
@@ -14321,6 +14840,7 @@
           "legal_holds",
           "app_legal_holds",
           "producer_feed",
+          "vm_usage",
           "inference_nodes"
         ],
         "title": "ThingsTheyCreated",
@@ -16128,7 +16648,7 @@
         "properties": {
           "apps": {
             "items": {
-              "$ref": "#/components/schemas/ProducerAssignment"
+              "$ref": "#/components/schemas/AppAssignment"
             },
             "title": "Apps",
             "type": "array"
@@ -16142,7 +16662,7 @@
           },
           "groups": {
             "items": {
-              "$ref": "#/components/schemas/ProducerAssignment"
+              "$ref": "#/components/schemas/GroupAssignment"
             },
             "title": "Groups",
             "type": "array"
@@ -16255,6 +16775,210 @@
           "reset_at"
         ],
         "title": "VmResetResponse",
+        "type": "object"
+      },
+      "VmSecret": {
+        "description": "One secret as a cloud VM gets it, to put in its agents' shell environment.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "VmSecret",
+        "type": "object"
+      },
+      "VmSecretSet": {
+        "description": "The merged set for the calling VM: a later scope's value replaces an earlier one of the same name.",
+        "properties": {
+          "secrets": {
+            "items": {
+              "$ref": "#/components/schemas/VmSecret"
+            },
+            "title": "Secrets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "secrets"
+        ],
+        "title": "VmSecretSet",
+        "type": "object"
+      },
+      "VmUsagePoint": {
+        "description": "One VM over one step: averages over the step (asleep counts as 0) and the peaks sampled in it.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "cpu_pct": {
+            "title": "Cpu Pct",
+            "type": "number"
+          },
+          "cpu_pct_peak": {
+            "title": "Cpu Pct Peak",
+            "type": "number"
+          },
+          "memory_mib": {
+            "title": "Memory Mib",
+            "type": "number"
+          },
+          "memory_mib_peak": {
+            "title": "Memory Mib Peak",
+            "type": "integer"
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          }
+        },
+        "required": [
+          "at",
+          "cpu_pct",
+          "cpu_pct_peak",
+          "memory_mib",
+          "memory_mib_peak"
+        ],
+        "title": "VmUsagePoint",
+        "type": "object"
+      },
+      "VmUsageRow": {
+        "additionalProperties": false,
+        "description": "`cloud_vm_usage`: what their VM used, a minute or fifteen minutes at a time.",
+        "properties": {
+          "bucket_start": {
+            "format": "date-time",
+            "title": "Bucket Start",
+            "type": "string"
+          },
+          "cpu_pct_max": {
+            "title": "Cpu Pct Max",
+            "type": "number"
+          },
+          "cpu_pct_sum": {
+            "title": "Cpu Pct Sum",
+            "type": "number"
+          },
+          "memory_limit_mib": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Limit Mib"
+          },
+          "memory_used_mib_max": {
+            "title": "Memory Used Mib Max",
+            "type": "integer"
+          },
+          "memory_used_mib_sum": {
+            "title": "Memory Used Mib Sum",
+            "type": "integer"
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
+          "producer_id": {
+            "title": "Producer Id",
+            "type": "string"
+          },
+          "producer_kind": {
+            "title": "Producer Kind",
+            "type": "string"
+          },
+          "resolution_s": {
+            "title": "Resolution S",
+            "type": "integer"
+          },
+          "samples": {
+            "title": "Samples",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "producer_kind",
+          "producer_id",
+          "resolution_s",
+          "bucket_start",
+          "node_id",
+          "samples",
+          "cpu_pct_sum",
+          "cpu_pct_max",
+          "memory_used_mib_sum",
+          "memory_used_mib_max",
+          "memory_limit_mib"
+        ],
+        "title": "VmUsageRow",
+        "type": "object"
+      },
+      "VmUsageSeries": {
+        "description": "One producer's VM: whose it is and its points, only the steps it was sampled in.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "person",
+              "app",
+              "space"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/VmUsagePoint"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "producer_id": {
+            "title": "Producer Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "kind",
+          "producer_id",
+          "name",
+          "points"
+        ],
+        "title": "VmUsageSeries",
         "type": "object"
       },
       "WakeReason": {
@@ -17098,6 +17822,204 @@
         "summary": "Declare",
         "tags": [
           "Spaces"
+        ]
+      }
+    },
+    "/v1/apps/{app_id}/spaces/{external_id}/secrets": {
+      "get": {
+        "description": "The space's secrets by name. Never a value.",
+        "operationId": "space_secrets_v1_apps__app_id__spaces__external_id__secrets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The app's own name for its user",
+            "in": "path",
+            "name": "external_id",
+            "required": true,
+            "schema": {
+              "description": "The app's own name for its user",
+              "pattern": "^[^/]{1,200}$",
+              "title": "External Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Space Secrets",
+        "tags": [
+          "Secrets"
+        ]
+      }
+    },
+    "/v1/apps/{app_id}/spaces/{external_id}/secrets/{name}": {
+      "delete": {
+        "operationId": "remove_space_secret_v1_apps__app_id__spaces__external_id__secrets__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The app's own name for its user",
+            "in": "path",
+            "name": "external_id",
+            "required": true,
+            "schema": {
+              "description": "The app's own name for its user",
+              "pattern": "^[^/]{1,200}$",
+              "title": "External Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Remove Space Secret",
+        "tags": [
+          "Secrets"
+        ]
+      },
+      "put": {
+        "description": "201 with a new secret; 200 when it replaced the value of one already there.",
+        "operationId": "put_space_secret_v1_apps__app_id__spaces__external_id__secrets__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The app's own name for its user",
+            "in": "path",
+            "name": "external_id",
+            "required": true,
+            "schema": {
+              "description": "The app's own name for its user",
+              "pattern": "^[^/]{1,200}$",
+              "title": "External Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretValue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put Space Secret",
+        "tags": [
+          "Secrets"
         ]
       }
     },
@@ -18790,6 +19712,32 @@
         "summary": "Approve",
         "tags": [
           "MCP approvals"
+        ]
+      }
+    },
+    "/v1/me/secrets": {
+      "get": {
+        "operationId": "my_secrets_v1_me_secrets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VmSecretSet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "My Secrets",
+        "tags": [
+          "Secrets"
         ]
       }
     },
@@ -21337,6 +22285,168 @@
         ]
       }
     },
+    "/v1/portal/apps/{app_id}/secrets": {
+      "get": {
+        "description": "The app's secrets by name, with who set each when. Never a value.",
+        "operationId": "app_secrets_v1_portal_apps__app_id__secrets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "App Secrets",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
+    "/v1/portal/apps/{app_id}/secrets/{name}": {
+      "delete": {
+        "operationId": "remove_app_secret_v1_portal_apps__app_id__secrets__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Remove App Secret",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      },
+      "put": {
+        "description": "201 with a new secret; 200 when it replaced the value of one already there.",
+        "operationId": "put_app_secret_v1_portal_apps__app_id__secrets__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretValue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put App Secret",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
     "/v1/portal/apps/{app_id}/vm-credential": {
       "post": {
         "description": "Enable the cloud for an app, or re-issue its VM credential: the old family stops at once.\n\nThe new one waits, encrypted, for the node agent to pick up once when\nit creates the app's VM; the portal never shows it.",
@@ -21829,82 +22939,6 @@
           }
         ],
         "summary": "Approve",
-        "tags": [
-          "Portal - Registered clients"
-        ]
-      }
-    },
-    "/v1/portal/clients/{client_id}/availability": {
-      "put": {
-        "description": "Every organisation, or chosen ones; an organisation's approval is kept while it is not among them.",
-        "operationId": "set_availability_v1_portal_clients__client_id__availability_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "client_id",
-            "required": true,
-            "schema": {
-              "title": "Client Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Break-glass key; not needed when signed in as a super admin",
-            "in": "header",
-            "name": "x-super-admin-key",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Break-glass key; not needed when signed in as a super admin",
-              "title": "X-Super-Admin-Key"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AvailabilityBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ClientDetail"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Set Availability",
         "tags": [
           "Portal - Registered clients"
         ]
@@ -23207,6 +24241,168 @@
         ]
       }
     },
+    "/v1/portal/groups/{group_id}/secrets": {
+      "get": {
+        "description": "The group's secrets by name, with who set each when. Never a value.",
+        "operationId": "group_secrets_v1_portal_groups__group_id__secrets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Group Secrets",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
+    "/v1/portal/groups/{group_id}/secrets/{name}": {
+      "delete": {
+        "operationId": "remove_group_secret_v1_portal_groups__group_id__secrets__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Remove Group Secret",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      },
+      "put": {
+        "description": "201 with a new secret; 200 when it replaced the value of one already there.",
+        "operationId": "put_group_secret_v1_portal_groups__group_id__secrets__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretValue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put Group Secret",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
     "/v1/portal/held-updates": {
       "get": {
         "description": "Every held version, oldest first, each with what it asks for that the approved one did not.",
@@ -23270,8 +24466,28 @@
     },
     "/v1/portal/inference": {
       "get": {
-        "description": "Live statistics and health of the connections the caller sees: an organisation admin the shared ones and its organisation's own, a super admin every one.",
+        "description": "Live statistics and health of the organisation's own connections (the one the caller acts in), then the backends the server's operator defined outside the portal.",
         "operationId": "get_inference_status_v1_portal_inference_get",
+        "parameters": [
+          {
+            "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+              "title": "Org Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -23282,6 +24498,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -23355,7 +24581,7 @@
     },
     "/v1/portal/inference/nodes": {
       "post": {
-        "description": "Add a model connection: a GPU node or a cloud model service. It is routed to immediately and never expires. A super admin's is shared unless scope is organization; an organisation admin's is its organisation's own, and may not sign as the server or point at it. node_id is the name chosen: the connection gets an id of its own, that name plus a random suffix, returned as node_id. 409 only for a name already used in the same scope: the organisation's own connections, or the shared ones.",
+        "description": "Add a model connection to an organisation: a GPU node or a cloud model service. Every connection belongs to one organisation (org_id, or the one acting in) and only its traffic routes there; nothing is shared. It is routed to immediately and never expires. An organisation admin's may not sign as the server or point at it. node_id is the name chosen: the connection gets an id of its own, that name plus a random suffix, returned as node_id. 409 for a name the organisation's connections already use.",
         "operationId": "add_node_v1_portal_inference_nodes_post",
         "requestBody": {
           "content": {
@@ -23449,7 +24675,7 @@
     },
     "/v1/portal/inference/nodes/{node_id}": {
       "delete": {
-        "description": "Remove a connection added here. Idempotent for a super admin. An organisation admin removes only its own: a shared one it sees is 403, and another organisation's, a shared one it is not chosen for, or one that is gone, 404.",
+        "description": "Remove a connection added here. Idempotent for a super admin. An organisation admin removes only its own organisation's: another organisation's, or one that is gone, is 404.",
         "operationId": "remove_node_v1_portal_inference_nodes__node_id__delete",
         "parameters": [
           {
@@ -23459,6 +24685,24 @@
             "schema": {
               "title": "Node Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+              "title": "Org Id"
             }
           }
         ],
@@ -23488,7 +24732,7 @@
         ]
       },
       "get": {
-        "description": "One connection added here, for the edit form. 404 for a node this deployment did not add, for another organisation's connection, and for a shared one the caller's organisation is not chosen for.",
+        "description": "One connection added here, for the edit form. 404 for a node this deployment did not add, and for another organisation's connection.",
         "operationId": "get_node_v1_portal_inference_nodes__node_id__get",
         "parameters": [
           {
@@ -23498,6 +24742,24 @@
             "schema": {
               "title": "Node Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+              "title": "Org Id"
             }
           }
         ],
@@ -23534,7 +24796,7 @@
         ]
       },
       "patch": {
-        "description": "Change a connection added here. Omitting api_key leaves the stored one alone. An organisation admin changes only its own; a shared one it sees is 403, and another organisation's, or a shared one it is not chosen for, 404.",
+        "description": "Change a connection added here. Omitting api_key leaves the stored one alone. An organisation admin changes its own organisation's; another organisation's is 404.",
         "operationId": "edit_node_v1_portal_inference_nodes__node_id__patch",
         "parameters": [
           {
@@ -23544,6 +24806,24 @@
             "schema": {
               "title": "Node Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+              "title": "Org Id"
             }
           }
         ],
@@ -23590,6 +24870,72 @@
         ]
       }
     },
+    "/v1/portal/inference/nodes/{node_id}/discover": {
+      "post": {
+        "description": "Ask an own server added here which models it serves now, with its stored address and key, and keep the list as the connection's discovered_models, and the limits it reports as its detected_limits, when it answers. A cloud's connection is 422: its models are typed. Who may call it is as for PATCH.",
+        "operationId": "rediscover_node_v1_portal_inference_nodes__node_id__discover_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "title": "Node Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+              "title": "Org Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NodeProbeResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Rediscover Node",
+        "tags": [
+          "Portal - Inference"
+        ]
+      }
+    },
     "/v1/portal/inference/nodes/{node_id}/drain": {
       "delete": {
         "description": "Let this node serve again. Idempotent for a super admin; an organisation admin resumes only its own connections.",
@@ -23602,6 +24948,24 @@
             "schema": {
               "title": "Node Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+              "title": "Org Id"
             }
           }
         ],
@@ -23641,6 +25005,24 @@
             "schema": {
               "title": "Node Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+              "title": "Org Id"
             }
           }
         ],
@@ -23682,6 +25064,33 @@
           }
         ],
         "summary": "Drain Node",
+        "tags": [
+          "Portal - Inference"
+        ]
+      }
+    },
+    "/v1/portal/inference/overview": {
+      "get": {
+        "description": "A super admin's read-only view: each organisation's own connections, and the backends the server's operator defined outside the portal. Connections are changed in their organisation.",
+        "operationId": "get_inference_overview_v1_portal_inference_overview_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InferenceOverviewView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Inference Overview",
         "tags": [
           "Portal - Inference"
         ]
@@ -24143,6 +25552,291 @@
         "summary": "Revoke My Sessions",
         "tags": [
           "Portal - User"
+        ]
+      }
+    },
+    "/v1/portal/me/secrets": {
+      "get": {
+        "description": "The caller's own secrets by name, with who set each when. Never a value.",
+        "operationId": "my_secrets_v1_portal_me_secrets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "My Secrets",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
+    "/v1/portal/me/secrets/{name}": {
+      "delete": {
+        "operationId": "remove_my_secret_v1_portal_me_secrets__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Remove My Secret",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      },
+      "put": {
+        "description": "201 with a new secret; 200 when it replaced the value of one already there.",
+        "operationId": "put_my_secret_v1_portal_me_secrets__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretValue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put My Secret",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
+    "/v1/portal/members/{user_id}/secrets": {
+      "get": {
+        "description": "A member's own secrets by name, with who set each when. Never a value.",
+        "operationId": "member_secrets_v1_portal_members__user_id__secrets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Member Secrets",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
+    "/v1/portal/members/{user_id}/secrets/{name}": {
+      "delete": {
+        "operationId": "remove_member_secret_v1_portal_members__user_id__secrets__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Remove Member Secret",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      },
+      "put": {
+        "description": "201 with a new secret; 200 when it replaced the value of one already there.",
+        "operationId": "put_member_secret_v1_portal_members__user_id__secrets__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretValue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put Member Secret",
+        "tags": [
+          "Portal - Secrets"
         ]
       }
     },
@@ -24711,6 +26405,110 @@
           }
         ],
         "summary": "Get Cloud Live",
+        "tags": [
+          "Portal - Cloud use"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/cloud-usage": {
+      "get": {
+        "description": "The organisation's VMs per step of the range; the nodes only for a super admin.",
+        "operationId": "get_cloud_usage_v1_portal_orgs__org_id__cloud_usage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "ISO 8601; 24 hours before `to` when absent",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ISO 8601; 24 hours before `to` when absent",
+              "title": "From"
+            }
+          },
+          {
+            "description": "ISO 8601; now when absent",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ISO 8601; now when absent",
+              "title": "To"
+            }
+          },
+          {
+            "description": "Seconds per point; chosen for about 360 points when absent",
+            "in": "query",
+            "name": "step",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Seconds per point; chosen for about 360 points when absent",
+              "title": "Step"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudUsageHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Cloud Usage",
         "tags": [
           "Portal - Cloud use"
         ]
@@ -25537,9 +27335,9 @@
           "Portal - Model budgets"
         ]
       },
-      "put": {
-        "description": "The organisation's budgets become exactly these; a request past one is refused with 403 until it resets.",
-        "operationId": "set_budgets_v1_portal_orgs__org_id__model_budgets_put",
+      "patch": {
+        "description": "Changes one model's budget for one period and leaves every other; a request past one is refused with 403.",
+        "operationId": "change_budget_v1_portal_orgs__org_id__model_budgets_patch",
         "parameters": [
           {
             "in": "path",
@@ -25555,7 +27353,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ModelBudgetsBody"
+                "$ref": "#/components/schemas/ModelBudgetChange"
               }
             }
           },
@@ -25588,7 +27386,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Set Budgets",
+        "summary": "Change Budget",
         "tags": [
           "Portal - Model budgets"
         ]
@@ -26583,6 +28381,195 @@
         "summary": "Approve Build Paths",
         "tags": [
           "Portal - VM profiles"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/secrets": {
+      "get": {
+        "description": "The VM profile's secrets by name, with who set each when. Never a value.",
+        "operationId": "profile_secrets_v1_portal_orgs__org_id__vm_profiles__profile_id__secrets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Profile Secrets",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/secrets/{name}": {
+      "delete": {
+        "operationId": "remove_profile_secret_v1_portal_orgs__org_id__vm_profiles__profile_id__secrets__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Remove Profile Secret",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      },
+      "put": {
+        "description": "201 with a new secret; 200 when it replaced the value of one already there.",
+        "operationId": "put_profile_secret_v1_portal_orgs__org_id__vm_profiles__profile_id__secrets__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretValue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put Profile Secret",
+        "tags": [
+          "Portal - Secrets"
         ]
       }
     },

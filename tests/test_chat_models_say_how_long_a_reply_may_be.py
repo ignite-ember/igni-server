@@ -2,15 +2,17 @@
 
 igni-core sets a model's `max_tokens` from `max_output_tokens`; without it
 Agno's Claude class sends 8,192 and a cloud workspace's long replies stop
-mid-sentence. The value is the smallest maximum set on the connections
-serving the model to the caller's organisation, else the model family's
-default, else null.
+mid-sentence. The value is the smallest of the connections serving the
+model to the caller's organisation, each the model's own maximum, else the
+connection's, else what its server's listing reported, else null; it says
+which, and the context length the listing reported.
 """
 
 from __future__ import annotations
 
 from contextlib import contextmanager
-from types import SimpleNamespace
+from pathlib import Path
+import re
 from unittest.mock import patch
 
 from cryptography.fernet import Fernet
@@ -21,8 +23,9 @@ from app.services.ai.backend import InferenceBackend
 from app.services.ai.backend_pool import InferenceBackendPool
 from app.services.ai.backend_provider import InferenceBackendProvider
 from app.services.ai.chat.services import chat_services, ChatServices
-from app.services.ai.family_output_limits import family_max_output_tokens
-from tests.backend_pool_fakes import FakeRedis, FakeRegistry
+from app.services.ai.detected_limits import DetectedLimits
+from app.services.ai.model_settings import ModelSettings
+from tests.backend_pool_fakes import FakeRedis, provider_over
 from tests.cloud_world import CloudOrg
 
 pytestmark = pytest.mark.anyio
@@ -43,31 +46,23 @@ def services(app):
 
 
 def _backend(
-    backend_id: str, model: str, *, max_output_tokens: int | None = None, owner: str | None = None
+    backend_id: str,
+    model: str,
+    *,
+    max_output_tokens: int | None = None,
+    owner: str | None = None,
+    own: int | None = None,
+    detected: DetectedLimits | None = None,
 ) -> InferenceBackend:
     return InferenceBackend(
         id=backend_id,
         base_url=f'http://{backend_id}.internal:8000/v1',
         models=[model],
         max_output_tokens=max_output_tokens,
+        model_settings=[] if own is None else [ModelSettings(model=model, max_output_tokens=own)],
+        detected_limits=[] if detected is None else [detected],
         owner_org_id=owner,
     )
-
-
-class _Connections:
-    """The portal's connections table, as the provider reads it: rows in the order given."""
-
-    def __init__(self, backends: list[InferenceBackend]) -> None:
-        self._backends = backends
-
-    async def list_all(self):
-        return [SimpleNamespace(node_id=backend.id, enabled=True, backend=backend) for backend in self._backends]
-
-    async def all_chosen(self):
-        return []
-
-    def to_backend(self, row, chosen_org_ids=()) -> InferenceBackend:
-        return row.backend
 
 
 class _NoDrains:
@@ -88,8 +83,7 @@ def _pool(provider: InferenceBackendProvider) -> InferenceBackendPool:
 
 @contextmanager
 def _serving(backends: list[InferenceBackend] | None = None, *, inline: str = ''):
-    connections = _Connections(backends or [])
-    pool = _pool(InferenceBackendProvider(path='', inline=inline, registry=FakeRegistry(), pinned=connections))
+    pool = _pool(provider_over(backends or [], inline=inline))
     with patch('app.services.ai.pool_manager.PoolManager.get_pool', new=lambda _self: pool):
         yield
 
@@ -100,6 +94,12 @@ async def _limits(client, headers: dict[str, str]) -> dict[str, int | None]:
     return {entry['id']: entry['max_output_tokens'] for entry in response.json()['models']}
 
 
+async def _entries(client, headers: dict[str, str]) -> list[dict[str, object]]:
+    response = await client.get('/chat/models', headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()['models']
+
+
 async def test_a_connections_own_maximum_is_the_models(client):
     acme = await CloudOrg(client).create()
 
@@ -107,18 +107,95 @@ async def test_a_connections_own_maximum_is_the_models(client):
         assert await _limits(client, acme.admin) == {'claude-sonnet-5-5': 20_000}
 
 
-async def test_a_connection_that_sets_none_gets_the_familys_default(client):
+async def test_a_connection_that_sets_none_and_reports_none_has_none(client):
+    """No model name decides a limit: Claude and GPT-5 get none either, and the provider's own maximum applies."""
     acme = await CloudOrg(client).create()
 
-    with _serving([_backend('claude', 'claude-sonnet-5-5'), _backend('gpt', 'gpt-5-mini')]):
-        assert await _limits(client, acme.admin) == {'claude-sonnet-5-5': 128_000, 'gpt-5-mini': 128_000}
+    with _serving(
+        [_backend('claude', 'claude-sonnet-5-5'), _backend('gpt', 'gpt-5-mini'), _backend('m', 'MiniMax-M2')]
+    ):
+        assert await _entries(client, acme.admin) == [
+            {
+                'id': name,
+                'api': 'openai',
+                'multimodal': False,
+                'max_output_tokens': None,
+                'max_output_tokens_source': None,
+                'context_length': None,
+            }
+            for name in ('claude-sonnet-5-5', 'gpt-5-mini', 'MiniMax-M2')
+        ]
 
 
-async def test_a_model_of_no_known_family_has_none(client):
+class TestWhereTheMaximumComesFrom:
+    """The model's own maximum, then the connection's, then what the server reported."""
+
+    REPORTED = DetectedLimits(model='qwen', max_output_tokens=32_000, context_length=131_072)
+
+    async def _one(self, client, backend: InferenceBackend) -> dict[str, object]:
+        acme = await CloudOrg(client).create()
+        with _serving([backend]):
+            (entry,) = await _entries(client, acme.admin)
+        return entry
+
+    async def test_the_models_own_wins_over_the_connections_and_the_reported(self, client):
+        entry = await self._one(
+            client, _backend('n', 'qwen', own=4_000, max_output_tokens=8_000, detected=self.REPORTED)
+        )
+        assert (entry['max_output_tokens'], entry['max_output_tokens_source']) == (4_000, 'set')
+
+    async def test_the_connections_wins_over_the_reported(self, client):
+        entry = await self._one(client, _backend('n', 'qwen', max_output_tokens=8_000, detected=self.REPORTED))
+        assert (entry['max_output_tokens'], entry['max_output_tokens_source']) == (8_000, 'connection')
+
+    async def test_the_reported_when_nothing_is_set(self, client):
+        entry = await self._one(client, _backend('n', 'qwen', detected=self.REPORTED))
+        assert (entry['max_output_tokens'], entry['max_output_tokens_source']) == (32_000, 'detected')
+
+    async def test_the_context_length_is_reported_whatever_sets_the_maximum(self, client):
+        entry = await self._one(client, _backend('n', 'qwen', own=4_000, detected=self.REPORTED))
+        assert entry['context_length'] == 131_072
+
+    async def test_a_context_length_alone_sets_no_maximum(self, client):
+        """vLLM's max_model_len is the prompt and reply together: never taken as the longest reply."""
+        entry = await self._one(
+            client, _backend('n', 'qwen', detected=DetectedLimits(model='qwen', context_length=8_192))
+        )
+        assert (entry['max_output_tokens'], entry['max_output_tokens_source'], entry['context_length']) == (
+            None,
+            None,
+            8_192,
+        )
+
+    async def test_a_report_is_found_by_the_name_the_server_knows_the_model_by(self, client):
+        backend = _backend('n', 'qwen', detected=DetectedLimits(model='Qwen/Qwen3-32B', max_output_tokens=9_000))
+        entry = await self._one(client, backend.model_copy(update={'model_ids': {'qwen': 'Qwen/Qwen3-32B'}}))
+        assert (entry['max_output_tokens'], entry['max_output_tokens_source']) == (9_000, 'detected')
+
+    async def test_another_models_report_is_not_this_ones(self, client):
+        entry = await self._one(
+            client, _backend('n', 'qwen', detected=DetectedLimits(model='llama', max_output_tokens=1_000))
+        )
+        assert entry['max_output_tokens'] is None
+
+
+async def test_the_smallest_wins_with_its_own_source(client):
+    """A reported 6,000 under a connection's 30,000 is the model's, and says it was detected."""
     acme = await CloudOrg(client).create()
+    backends = [
+        _backend('a', 'qwen', max_output_tokens=30_000),
+        _backend('b', 'qwen', detected=DetectedLimits(model='qwen', max_output_tokens=6_000, context_length=65_536)),
+        _backend('c', 'qwen', detected=DetectedLimits(model='qwen', context_length=32_768)),
+    ]
 
-    with _serving([_backend('gpu', 'igni-1.0-27b')]):
-        assert await _limits(client, acme.admin) == {'igni-1.0-27b': None}
+    with _serving(backends):
+        (entry,) = await _entries(client, acme.admin)
+
+    assert (entry['max_output_tokens'], entry['max_output_tokens_source'], entry['context_length']) == (
+        6_000,
+        'detected',
+        32_768,
+    )
 
 
 async def test_the_smallest_maximum_across_its_connections_wins(client, services):
@@ -153,29 +230,10 @@ async def test_a_statically_configured_connection_sets_one_too(client):
         assert await _limits(client, acme.admin) == {'gpt-5': 9_000}
 
 
-class TestTheFamilyDefaults:
-    @pytest.mark.parametrize(
-        ('model', 'expected'),
-        [
-            ('claude-sonnet-5-5', 128_000),
-            ('claude-opus-5-5', 128_000),
-            ('claude-fable-5-1', 128_000),
-            ('claude-opus-4-6', 128_000),
-            ('claude-sonnet-4-6', 128_000),
-            ('claude-opus-4-5@20251101', 64_000),
-            ('claude-sonnet-4-5', 64_000),
-            ('claude-haiku-4-5', 64_000),
-            ('claude-opus-4-1', 32_000),
-            ('claude-opus-4-20250514', 32_000),
-            ('claude-3-haiku-20240307', 4_096),
-            ('claude-3-5-sonnet-20241022', 8_192),
-            ('claude-something-new', 64_000),
-            ('us.anthropic.claude-sonnet-5-5', 128_000),
-            ('gpt-5', 128_000),
-            ('openai/gpt-5-mini', 128_000),
-            ('gpt-4o', None),
-            ('igni-1.0-27b', None),
-        ],
-    )
-    def test_each_family_by_its_longest_prefix(self, model, expected):
-        assert family_max_output_tokens(model) == expected
+def test_no_model_name_decides_a_limit_anywhere_in_the_server():
+    """The family table is gone: no source names a model family to give it a maximum."""
+    app_dir = Path(__file__).resolve().parent.parent / 'app'
+    tables = re.compile(r"FAMILY_MAX_OUTPUT|family_max_output|['\"](claude-|gpt-5)[^'\"]*['\"]\s*:\s*\d")
+    offenders = [str(path) for path in app_dir.rglob('*.py') if tables.search(path.read_text(encoding='utf-8'))]
+    assert offenders == []
+    assert not (app_dir / 'services' / 'ai' / 'family_output_limits.py').exists()

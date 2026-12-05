@@ -35,6 +35,7 @@ from app.db.sql.schemas.subject_access_created import (
     VmJobRow,
     VmProfileRequestRow,
     VmProfileRow,
+    VmUsageRow,
 )
 from app.db.sql.subject_access_reads import SubjectBinds, SubjectReads
 
@@ -220,7 +221,18 @@ class CreatedThingsDB(SubjectReads):
                 "WHERE org_id = :o AND producer_kind = 'person' AND producer_id = :u",
                 SubjectBinds(org_id=org_id, user_id=user_id),
             ),
-            inference_nodes=await self._rows(
+            # What their VM used, while the usage history keeps it.
+            vm_usage=await self._rows(
+                VmUsageRow,
+                'SELECT producer_kind, producer_id, resolution_s, bucket_start, node_id, samples, cpu_pct_sum, '
+                'cpu_pct_max, memory_used_mib_sum, memory_used_mib_max, memory_limit_mib FROM cloud_vm_usage '
+                "WHERE org_id = :o AND producer_kind = 'person' AND producer_id = :u "
+                'ORDER BY resolution_s, bucket_start',
+                SubjectBinds(org_id=org_id, user_id=user_id),
+            ),
+            # The organisation's own connections: they live in its database.
+            inference_nodes=await self._org_rows(
+                org_id,
                 InferenceNodeRow,
                 'SELECT node_id, base_url, created_at FROM inference_nodes WHERE created_by_user_id = :u',
                 SubjectBinds(user_id=user_id),

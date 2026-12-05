@@ -59,7 +59,7 @@ portal any more: they moved to the public site's own repository
 - [ ] Org switcher opens; shows current org
 - [ ] **Rename** action visible; renaming updates sidebar + persists on refresh
 - [ ] **Delete** action **hidden** (only one org)
-- [ ] **Create organization** dialog opens; creating new org auto-switches to it
+- [ ] **Create organisation** opens its page (`/organisations/new`); creating a new org auto-switches to it and opens its own page
 
 **As admin of 2+ orgs**
 - [ ] Switching between orgs updates active org + invalidates queries

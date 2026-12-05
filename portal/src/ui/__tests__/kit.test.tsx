@@ -14,6 +14,7 @@ import { Dialog } from '../Dialog'
 import { Field } from '../Field'
 import { CodeInput, PasswordInput, TextInput } from '../inputs'
 import { Menu, type MenuEntry } from '../Menu'
+import { Select } from '../Select'
 import { PageShell } from '../PageShell'
 import { RadioCards } from '../RadioCards'
 import { Switch } from '../Switch'
@@ -344,6 +345,88 @@ describe('Menu', () => {
   })
 })
 
+describe('popups are never clipped by what holds them', () => {
+  /** Lays the trigger out at `top` in a 600px-tall viewport; jsdom has no layout of its own. */
+  function placeTrigger(name: string, top: number) {
+    const trigger = screen.getByRole(name === 'More' ? 'button' : 'combobox', { name })
+    trigger.getBoundingClientRect = () => ({ top, bottom: top + 30, left: 100, right: 180, width: 80, height: 30, x: 100, y: top, toJSON: () => ({}) })
+    Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: 600 })
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1000 })
+    return trigger
+  }
+
+  test("a menu opened inside a card that clips its overflow is drawn outside the card", async () => {
+    const edit = vi.fn()
+    render(
+      <div data-testid="card" style={{ overflow: 'hidden', height: 40 }}>
+        <MenuHarness items={[{ label: 'Edit', onSelect: edit }]} />
+      </div>,
+    )
+    await userEvent.click(placeTrigger('More', 100))
+    const menu = screen.getByRole('menu', { name: 'Row actions' })
+
+    expect(screen.getByTestId('card')).not.toContainElement(menu)
+    expect(menu.style.position).toBe('fixed')
+    expect(menu.style.top).toBe('136px')
+    // A click on an item is not a click outside, though the menu is no longer inside the trigger's box.
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Edit' }))
+    expect(edit).toHaveBeenCalledTimes(1)
+  })
+
+  test('a menu near the bottom of the screen opens upwards', async () => {
+    render(<MenuHarness items={[{ label: 'Edit', onSelect: () => undefined }]} />)
+    const trigger = placeTrigger('More', 560)
+    const menu = (await userEvent.click(trigger), screen.getByRole('menu'))
+    Object.defineProperty(menu, 'scrollHeight', { configurable: true, value: 120 })
+    act(() => {
+      window.dispatchEvent(new Event('resize'))
+    })
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    })
+
+    expect(menu.style.top).toBe(`${560 - 6 - 120}px`)
+  })
+
+  test('a select inside a dialog opens over the dialog and chooses without closing it', async () => {
+    const onChange = vi.fn()
+    render(
+      <Dialog title="Pick" onClose={() => undefined}>
+        <Select aria-label="Mode" defaultValue="a" onChange={onChange}>
+          <option value="a">Ask</option>
+          <option value="b">Auto</option>
+        </Select>
+      </Dialog>,
+    )
+    await userEvent.click(placeTrigger('Mode', 200))
+    const list = screen.getByRole('listbox', { name: 'Mode' })
+
+    expect(screen.getByRole('dialog')).not.toContainElement(list)
+    expect(Number(list.style.zIndex)).toBeGreaterThan(100)
+    await userEvent.click(within(list).getByRole('option', { name: 'Auto' }))
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ target: { value: 'b' } }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  test("a select's list opens under its trigger, though unplaced it would fill the page's width", async () => {
+    // The list's CSS sets `min-width: 100%`: until it is placed it is as wide as the viewport.
+    const offsetWidth = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.style.minWidth ? Math.max(parseFloat(this.style.minWidth), 120) : 1000
+    })
+    render(
+      <Select aria-label="Model" defaultValue="a">
+        <option value="a">Server default</option>
+        <option value="b">gpt-5.1</option>
+      </Select>,
+    )
+    await userEvent.click(placeTrigger('Model', 200))
+    const list = screen.getByRole('listbox', { name: 'Model' })
+
+    expect(list.style.left).toBe('100px')
+    offsetWidth.mockRestore()
+  })
+})
+
 describe('Tabs and Table', () => {
   test('tabs are links and mark the current one', () => {
     render(
@@ -422,6 +505,29 @@ describe('PageShell', () => {
     await userEvent.click(document.body)
     await userEvent.keyboard('{Escape}')
     expect(onEscape).toHaveBeenCalledTimes(1)
+  })
+
+  test('Escape with a picker open closes the picker and stays on the page', async () => {
+    const onEscape = vi.fn()
+    render(
+      <MemoryRouter>
+        <PageShell title="Group" onEscape={onEscape}>
+          <Select aria-label="Default model" defaultValue="a">
+            <option value="a">Server default</option>
+            <option value="b">gpt-5.1</option>
+          </Select>
+        </PageShell>
+      </MemoryRouter>,
+    )
+    const trigger = screen.getByRole('combobox', { name: 'Default model' })
+    await userEvent.click(trigger)
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    // Where a browser left focus on the trigger (the list not yet shown), Escape still only closes it.
+    trigger.focus()
+    await userEvent.keyboard('{Escape}')
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(onEscape).not.toHaveBeenCalled()
   })
 })
 

@@ -12,7 +12,6 @@ keeps it.
 from __future__ import annotations
 
 from contextlib import contextmanager
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from cryptography.fernet import Fernet
@@ -21,9 +20,8 @@ import pytest
 from app.config import settings
 from app.services.ai.backend import InferenceBackend
 from app.services.ai.backend_pool import InferenceBackendPool
-from app.services.ai.backend_provider import InferenceBackendProvider
 from app.services.ai.chat.services import chat_services, ChatServices
-from tests.backend_pool_fakes import FakeRedis, FakeRegistry
+from tests.backend_pool_fakes import FakeRedis, provider_over
 from tests.cloud_world import CloudOrg
 from tests.conftest import auth_header
 
@@ -57,22 +55,6 @@ def _backend(backend_id: str, model: str, *, multimodal: bool, owner: str | None
     )
 
 
-class _Connections:
-    """The portal's connections table, as the provider reads it: rows in the order given."""
-
-    def __init__(self, backends: list[InferenceBackend]) -> None:
-        self._backends = backends
-
-    async def list_all(self):
-        return [SimpleNamespace(node_id=backend.id, enabled=True, backend=backend) for backend in self._backends]
-
-    async def all_chosen(self):
-        return []
-
-    def to_backend(self, row, chosen_org_ids=()) -> InferenceBackend:
-        return row.backend
-
-
 class _NoDrains:
     async def drained_ids(self) -> set[str]:
         return set()
@@ -80,7 +62,7 @@ class _NoDrains:
 
 def _pool(backends: list[InferenceBackend]) -> InferenceBackendPool:
     """A real pool over the portal's connections, each organisation's own ones scoped to it."""
-    provider = InferenceBackendProvider(path='', inline='', registry=FakeRegistry(), pinned=_Connections(backends))
+    provider = provider_over(backends)
     pool = InferenceBackendPool(provider=provider, drains=_NoDrains())  # type: ignore[arg-type]
     redis = FakeRedis()
 

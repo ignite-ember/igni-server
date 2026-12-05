@@ -55,7 +55,7 @@ class ChatCompletionService:
                     if self._retry.gives_up_on_completion(attempt=attempt, failure=failure):
                         raise UpstreamRefusal(failure) from failure
                     try:
-                        await ctx.fail_over(failed_backend_id=failed_backend_id)
+                        await ctx.fail_over(failed_backend_id=failed_backend_id, failure=failure)
                     except NoOtherNode as exc:
                         raise UpstreamRefusal(failure) from exc
                     await self._retry.pause(attempt)

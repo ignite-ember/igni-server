@@ -15,6 +15,246 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **A connection keeps the limits its own server reported.** Adding an own server, and **Refresh models**
+  (`POST /v1/portal/inference/nodes/{node_id}/discover`), keep what its `/models` listing says of each model as
+  `detected_limits` (`[{"model", "max_output_tokens", "context_length"}]`; tenant migration
+  `t0045_detected_limits`): vLLM's and SGLang's `max_model_len` and Mistral's `max_context_length` as a context
+  length, OpenRouter's `top_provider.max_completion_tokens` and `context_length`, Groq's `max_completion_tokens`
+  and `context_window`, and LM Studio's own `/api/v0/models` `max_context_length`; a listing of ids alone keeps
+  nothing. The probe answers with them as `detected`. `GET /v1/chat/models` reports each model's
+  `max_output_tokens_source` (`set`, `connection`, `detected` or null) and the reported `context_length`. The
+  portal's model page says each value and where it came from ("128,000 — reported by the server", "Not reported —
+  the provider's own maximum applies"), shows a reported context length, and on Anthropic's Messages API with no
+  value from any source says one must be set; a model's card says the source in its chip
+  ("max output 128k · detected").
+
+- **Laya scales across replicas.** `DECISIONS_URL` may list several decisions replicas (comma separated),
+  or one name behind Compose's DNS or a Kubernetes Service: each relayed call starts at the next replica,
+  opens a connection per attempt, and moves on from a replica that is unreachable or answers `503` (one
+  already asked is asked again after its `Retry-After`, capped at 2 seconds; 3 attempts, or every listed
+  replica). `DECISIONS_GUARD_URL` and `DECISIONS_EXTENSIONS_URL` send the Bypass guard's checks and
+  extensions' `host.decide` to separate pools, both defaulting to `DECISIONS_URL`. Each relayed decision
+  leaves an audit row (producer, checkpoints, questions, contexts, latency, status, attempts; never the
+  texts), off with `DECISIONS_AUDIT=false`. The Compose overlay drops its fixed container name and takes
+  `IGNI_DECISIONS_REPLICAS`; the chart takes `decisions.workers`, `decisions.approvalsOnly`,
+  `decisions.guardUrl`/`extensionsUrl`, a per-pod `emptyDir` or ReadWriteMany model cache with an
+  optional prefetch init container, and an optional PodDisruptionBudget and CPU autoscaler. The
+  `igni-decisions` image is built for linux/amd64 and linux/arm64, and its igni-core pin
+  (`IGNI_CORE_VERSION`) can be overridden per release run (`decisions_igni_core_version`).
+  "Scaling decisions (Laya)" in the decision model page sizes it. Workers and approvals-only need an
+  igni-core release that has them (after 1.0.16); with the current pin they are ignored.
+- **The cloud's usage over time.** The first live snapshot of each minute the gateway sends
+  (`PUT /v1/platform/cloud-live`) is kept: each VM's CPU and memory, under its organisation, and each
+  node's VMs and memory against its capacity, summed into minute points and, at once, fifteen-minute
+  points. `GET /v1/portal/orgs/{org_id}/cloud-usage?from&to&step` answers per step: each VM's average
+  (asleep minutes count as nothing) and peak, and every node for a super admin only, as in the live
+  view. A range is at most `CLOUD_USAGE_RETENTION_DAYS` long and at most 1,440 points; steps under
+  fifteen minutes reach back `CLOUD_USAGE_FINE_HOURS`. The retention round deletes minute points after
+  `CLOUD_USAGE_FINE_HOURS` (48) and the rest after `CLOUD_USAGE_RETENTION_DAYS` (30). The portal's
+  Cloud workspaces page opens on a **Usage** tab, which takes in the former Live tab: the live grid
+  under **Now**; stacked CPU and memory per VM on one time axis, with the nodes' capacity over memory
+  for a super admin; a range picker whose **Live** range is the last fifteen minutes built from the live
+  polls, while every other range is read from the history and carried on to now by the same polls; a
+  node filter; and a **Workspaces** table of each workspace's state and figures now beside its average
+  and peak over the range, whose rows show, hide and highlight their bands. Old `?tab=live` links land
+  on Usage. A person's VM history is in their subject access export. `tools/seed_usage_history.py`
+  fills a day of it on a demo stack.
+- **Each model's own settings on its connection.** A connection's requests at a time, image input and
+  maximum output are now the defaults for the models it serves, and each model may have its own:
+  `model_settings: [{"model", "enabled", "multimodal", "max_output_tokens", "max_concurrent"}]` on
+  `POST`/`PATCH /v1/portal/inference/nodes` (a `null` setting is the connection's; a `PATCH` replaces the
+  list, `[]` clears it). On the portal a connection's page shows a card per model with its values at a
+  glance, "(default)" where it takes the connection's; a card opens the model's own page
+  (`/inference/nodes/{id}/models/{model}`), where each field saves as it is edited and says what it takes
+  when empty, with a way back to the connection's value (read-only to an organisation admin viewing a
+  shared connection). The add dialog sets the connection's values, the defaults for its models. A model switched off is neither routed to nor listed on that connection: with no
+  other connection serving it, it leaves `/v1/chat/models`, a request for it is refused as an unserved
+  model's is, and a group cannot be pinned to it. A request carrying an image goes only to a connection
+  where its model accepts images, while one does, and `/v1/chat/models` says `multimodal` per model. A
+  model's `max_output_tokens` (1 to 1,000,000) wins over the connection's, which wins over the family's
+  default: `/v1/chat/models` reports it and the proxy holds a request for it to it, for a model the family
+  tables get wrong, such as `gpt-5-chat-latest` under `gpt-5`'s 128,000. A model's `max_concurrent`
+  (1 to 10,000, not above the connection's) counts its own requests in flight there: at it, the next
+  request goes to another connection or waits in the queue. A model the connection does not serve, or
+  named twice, is refused. Audited with each model's name and values. `model_max_output_tokens` is still
+  taken on input, as each model's `max_output_tokens`, and is deprecated. Migrations 0044 and 0045 add
+  `inference_nodes.model_settings`.
+- **A connection remembers every model its server listed.** `discovered_models` on
+  `POST /v1/portal/inference/nodes` (an own server's list from `/inference/nodes/discover`, served or
+  not) is kept and returned; `POST /v1/portal/inference/nodes/{node_id}/discover` asks the server again
+  with its stored address and key and keeps the answer when it gives one (an unreachable server or a
+  refused key leaves the last list). A cloud's connection is `422`: its models are typed. Migration 0047
+  adds `inference_nodes.discovered_models`.
+- **Named secrets.** An org admin gives a group, an app or a VM profile named secrets on the portal
+  (`GET`/`PUT`/`DELETE /v1/portal/groups/{group_id}/secrets[/{name}]`, the same under
+  `/v1/portal/apps/{app_id}` and `/v1/portal/orgs/{org_id}/vm-profiles/{profile_id}`), and an app gives
+  its spaces theirs (`/v1/apps/{app_id}/spaces/{external_id}/secrets[/{name}]`). A name is an
+  environment variable's (`^[A-Z_][A-Z0-9_]{0,127}$`, not `PATH`, `HOME`, `USER`, `SHELL`, `PWD`, `TERM`,
+  `LANG` or `IGNI_*`, `LD_*`, `DYLD_*`); a value is at most 32 KiB, encrypted under
+  `SECRET_ENCRYPTION_KEY` and never shown back: every answer carries names, when and by whom. Each set
+  and removal is audited by name. igni in a cloud VM reads the merged set at session start from
+  `GET /v1/me/secrets` — VM profile, then group, then app, then space, a later one's value replacing an
+  earlier one's of the same name — and puts it in its agents' shell environment; a person's session on
+  their own computer gets none. Deleting a group, app, space or profile deletes its secrets.
+  A person keeps secrets of their own too (`GET`/`PUT`/`DELETE /v1/portal/me/secrets[/{name}]`, any
+  member), and an org admin sets a member's (`/v1/portal/members/{user_id}/secrets[/{name}]`, 404 for
+  someone not in the organisation); only that person's own cloud VM gets them, after its profile's
+  and group's, so a person's secret replaces a group's of the same name. They are deleted when the
+  person leaves the organisation or deletes their account, and their names (never their values) are in
+  the person's data export. The portal shows them under "My secrets" on Your account and from a
+  member's menu on Team.
+  `tools/rotate_secret_key.py` re-encrypts them with the rest. The organisations' databases gain a table
+  (tenant migration `t0041`) and its `person` scope (`t0042`).
+
+### Changed
+
+- **A group's cloud workspace profile is set on the group; Cloud workspaces › Assignments is the overview of who
+  gets which.** Each setting lives on the page of the thing it belongs to, in one place. A group's General tab has
+  a **Cloud workspace** section after Where igni runs, with the profile picker as a setting row like the default
+  model's: it saves as it changes with "Saved", asks before giving internet access, and is an admin's to change,
+  on the Default group too (members do not see it, since the profiles are an admin's to read). It says whom it
+  reaches (each person's workspace, and the group's apps), and shows wherever it reaches anyone: a group whose
+  people run igni only on their computers shows it only when it has apps in it, which still get it. At a glance
+  names the profile and links to it. A group-less app's own profile is set on its Cloud tab, with the same
+  picker; an app in a group shows its group's read-only, from the group and linking to it. Cloud workspaces ›
+  **Assignments** (`?tab=assignments`, between Profiles and Commands; the Profiles tab no longer carries the list)
+  has no pickers: it says the rule once (a person gets their group's profile; an app in a group gets its group's
+  in place of its own; only an app in no group has its own) and where each is changed, and lists each group with
+  its people and each app, every profile chip linking to the one place it is changed: the group's page, or a
+  group-less app's Cloud tab. In another organisation, whose pages a super admin cannot open, its rows keep their
+  pickers. The Groups and Apps cards name the profile each gets ("Browser", "Org default (Standard)"; an app in a
+  group its group's), and a group whose profile reaches nobody none. A profile's "Used by" and Home's count of the
+  apps on each profile no longer count an app in a group under its own setting.
+  `GET /v1/portal/orgs/{org_id}/vm-profiles` gives each group its `member_count` and each app its `group_id`.
+
+- **Creating and adding happen on pages, not in dialogs.** Each opens a page of its own with breadcrumbs, a
+  Cancel beside its one action, its refusals said at the field they are about, and Escape back to where it
+  started; a confirmation of one action that cannot be undone still asks in a dialog. **Register app** is
+  `/apps/new` (Apps › Register app), and registering opens the new app's page on its Extensions tab. **Add people** is `/team/add` (Team ›
+  Add people): one row per person, each with a role (and, for an account made now, a display name), so several
+  are invited or given accounts at once; everyone added is named in a toast back on Team, which shows each
+  temporary password and each invite link no email carried once, and never again after leaving it. Anyone the
+  server refuses stays on the page with the reason at their address. A group's **Move someone here** is
+  `/groups/{id}/people/add` (Groups › the group › Move someone here): everyone active, with the group each is
+  in now, and moving still asks first; a refused move says why instead of failing silently. **Copy group** is `/groups/{id}/copy` (Groups ›
+  the group › Copy), from the group's actions menu or Default's copy button, and opens the copy. **Create organisation** is
+  `/organisations/new`, its email domains one row each rather than a comma-separated list, and opens the new
+  organisation's own page, `/organisations/{id}`: its name, changed in place (the organisation switcher's
+  **Rename** opens it, and Escape goes back), and for a super admin its domains, added and removed there.
+  Server › Organisations' cards open that page; their menu only switches the portal to an organisation. **Add super admin** is
+  `/super-admins/add`, still confirming before it hands over the server, with an unknown address answered at the
+  field. **Create key** is `/settings/keys/new` (Your account › API keys › Create key); the new key is shown
+  once on the API keys tab it lands on, handed over in memory as a temporary password is. **Add secret** and **Replace value** are pages under
+  whatever the secret belongs to — `…/secrets/new` and `…/secrets/{NAME}` under a group, an app, a cloud workspace
+  profile (keeping a super admin's `?org=`), a member (`/team/{id}/secrets/…`) and Your account
+  (`/settings/secrets/…`) — each going back to the secrets it came from; removing one still asks first. Retention's **Hold** is
+  `/compliance/retention/hold/{person|app}/{id}` (Activity & compliance › Retention › Hold …), asking why there. Data requests' **New request** is
+  `/compliance/requests/new` (`?kind=` picks the kind), with the erasure and the redaction still confirming; a
+  report it starts keeps collecting on the way back to Data requests.
+
+- **An app's page has tabs, as a group's does.** The app's page was one long column of sections; now its tabs
+  sit beside its name, kept in `?tab=` like the group page's: **General** (the app at a glance — its group, its
+  cloud workspace profile and how many extensions are switched on, each linking to the tab that changes it, and
+  any legal hold — then its group and a legal hold), **Cloud** (its workspace profile and background access),
+  **Extensions** (the group page's cards: its own switches, or its group's read-only with a link while it is in
+  one), **Identity** (its client ID, key thumbprint and replacing its key) and, for an organisation's admins only,
+  **Secrets**. An unknown tab, or Secrets asked for by anyone else, opens General. Discarding the app moves to the
+  header's actions menu, as deleting a group is, and a refusal's banner stays on the tab it happened on.
+
+- **An organisation's admins set its usage budgets, on each model's page.** A budget was the super admin's alone,
+  set from Server › Organisations › *Model budgets…*, a dialog whose model list was the super admin's own
+  connections. Now the organisation's admins set their own — and a super admin working in the organisation, as
+  for its connections — under **Usage budget** on the model's page (*Models & limits › a connection › a model*):
+  tokens and requests per day and per month, each saving as it is left, with this period's use, when it resets
+  and an empty field meaning no limit. A model on a connection set outside the portal has the section too, its
+  connection's page listing its models. The model's card says *62% of today's budget* or *Budget spent until
+  1 Jan*; the Models page keeps a read-only summary of every budget, each linking to its model. The dialog is
+  gone. **Interface:** `PUT /v1/portal/orgs/{org_id}/model-budgets`, which replaced the whole set, is replaced by
+  `PATCH` on the same path with one model's budget for one period (`{"model", "period", "max_tokens",
+  "max_requests"}`): a limit sent is set, `null` removes it, one left out is kept, and a budget left with neither
+  is removed — so two admins changing different budgets, or different limits of one, never undo each other.
+  It is authorised like the `GET` (an admin of that organisation, or a super admin) and audited per change
+  (`ModelBudgetAudit` is now `{model, period, max_tokens, max_requests}`, both limits null for a removal).
+  Each budget reports `updated_by` and `updated_at`. A budget's use is counted from the organisation's own
+  usage rows only (`ChatUsageDB.period_total` filters by organisation as well as reading its database).
+
+- **No model name decides a model's maximum output.** The family table (Claude and `gpt-5` prefixes,
+  `family_output_limits.py`) is gone. A model's maximum output is its own on the connection, else the
+  connection's, else what its server reported, else none, and the provider's own maximum applies; a Claude or
+  GPT-5 model on a connection that sets none and reports none is listed with `max_output_tokens: null` where it
+  was listed with 128,000. Set one on the connection (or the model) for a cloud's models, whose listings are not
+  read: igni-core sends 8,192 on Anthropic's Messages API until you do.
+- **Extensions: the organisation's page and the server's, kept apart.** The organisation's "Allowed extensions" is
+  now "Extensions" (`/extensions`), and shows only the organisation picked in the switcher — to its admin and to a
+  super admin acting in it alike: every extension offered, All / Enabled / Not enabled, *New*, Enable and Disable
+  for the organisation, and on an extension's page (`/extensions/:clientId`) what it is and what enabling it
+  allows. It shows nothing of the server or of other organisations — no registrations, licences, how many
+  organisations enabled an extension, revoking for every organisation, or where its service runs. The Server
+  menu's Extensions is now "All extensions" (`/services`, `/services/:clientId`): registrations waiting for
+  approval with their thumbprints, approved ones with how many organisations enabled each (and which, on its
+  page), revoking and removing for every organisation, revoked ones, the priority order, and Available and
+  Licence tabs. `/licence` and Home's waiting registrations, held updates and licence warnings lead there.
+- **Server › All extensions says which decisions are the whole server's, and disables for one organisation.**
+  Its sections are "Waiting for this server's approval", "Approved for this server" and "Revoked for this
+  server"; the server-wide revoke is "Revoke for the whole server" on the card, on the extension's page and in its
+  confirmation, which says it stops in every organisation and points to disabling it in one instead. A card's
+  "Enabled in N organisations" links to the extension's page at its organisations (`#enabled-in`), now placed
+  under the server's decision, where each organisation has a **Disable** that asks first ("Disable CodeIndex for
+  Acme?") and uses that organisation's own decision
+  (`POST /v1/portal/orgs/{org_id}/extensions/{client_id}/revoke`), audited with the super admin as the actor;
+  the organisation's admins can enable it again. The organisation's Extensions page still shows none of this.
+- **A card and the section holding it are different shades.** Cards inside a section or panel (extension, model,
+  connection and registration cards) used the section's own fill and blurred into it. They now take
+  `--bg-nested`: a step lighter than the section in dark (`#3a3a37` on `#30302e`, on a `#262624` page), and in light
+  a warm grey (≈ `#f5f3ee`) on the white section, with a visible hover border. Panels (`Panel`) take the section fill
+  like `DetailSection` does, so page, section and card read as three levels everywhere.
+
+- **Every organisation is offered every extension, and keeps its decision in its own database.** The super admin
+  no longer chooses organisations: an extension approved for the server is offered to every organisation, *new*
+  until its admins approve or revoke it, and acts in one only once it is approved there; withdrawing it from the
+  server still stops it everywhere at once, and erasure still reaches a service an organisation once approved.
+  `PUT /v1/portal/clients/{client_id}/availability` is gone, and so are `available_to` and `available_org_ids` on
+  the clients; `GET /v1/portal/clients/{client_id}` names the organisations that approved it in `enabled_in`, and
+  an organisation's extension list carries `new` per entry and in total. Each organisation's approvals move from the
+  shared plane into its own database: shared migration `0046_extensions_offered` copies them there and drops
+  `organisation_extension_approvals`, `extension_availability` and `registered_clients.available_to`; tenant
+  migration `t0043_ext_approvals` describes the table. Which organisations a service serves is read from every
+  organisation's database in one sweep held for 30 seconds per worker. The portal's Allowed extensions page names
+  the organisation picked in the switcher and filters Enabled / Not enabled; an extension's page on Server ›
+  Extensions lists where it is enabled instead of *Available to*.
+- **Every model connection is one organisation's, in its own database; nothing is shared.** A
+  connection added in the portal belongs to one organisation with its credentials (still encrypted
+  under `SECRET_ENCRYPTION_KEY`; `tools/rotate_secret_key.py` now rotates them in each organisation's
+  database), its models, each model's settings and its defaults; the same provider account for two
+  organisations is two connections. An organisation's traffic, model lists (`/v1/chat/models`,
+  `/v1/portal/inference/models`), group pins and admission see only its own connections, then the
+  backends the operator defines outside the portal (the static file and self-registered nodes, which stay
+  deployment-wide and read-only in the portal). Requests in flight are counted per organisation,
+  connection and model. Organisation admins see and change everything about their own connections; a
+  super admin does the same for any organisation by naming it (`?org_id=` on the connection endpoints,
+  `org_id` on `POST /v1/portal/inference/nodes`), and `GET /v1/portal/inference/overview` lists every
+  organisation's connections read-only. New organisations start with none. **Breaking:** `scope`,
+  `available_to` and `org_ids` are gone from the connection API and `available_to`/`available_org_ids`
+  from `GET /v1/portal/inference`; a shared connection can no longer be added. Migration 0048 copies each
+  connection into every organisation it served (an organisation's own under its id; a shared one available
+  to all into every organisation, a chosen one into each chosen organisation, under new ids) and drops
+  `inference_nodes` and `inference_node_orgs` from the shared plane; tenant migration t0044 adds the
+  organisation's `inference_nodes`. The portal follows: an organisation's **Models & limits** page lists
+  its connections, each with a **Models** tab (every model found on the server, Enabled and Disabled, a
+  card per model with its switch, opening the model's page) and a **Connection** tab (server, access,
+  defaults for its models, serving, removal); the server's **All models & limits** is the read-only
+  overview, from which a super admin opens and changes any organisation's connection.
+
+### Fixed
+
+- **Data requests opens after Retention or Home.** The three read the same list of erasures under one cache key, but
+  Data requests kept it in another shape, so opening it within half a minute of the others failed to render.
+- **An agent file igni would not load is refused when saved.** Missing or unparseable front matter, a missing name or description, and an `mcp_servers` that is neither a list nor `none` now get a 422 with the reason, alongside the section-marker rules. The main agent is held to the marker rules only, as igni-core reads it.
+- **A VM's read of its secrets is audited.** Each `GET /v1/me/secrets` writes one audit row naming the producer and the secrets it received, never their values.
+- **Starting an app fresh keeps its secrets.** The new app receives the old app's secrets, still encrypted. Its spaces don't carry over, and their secrets are deleted with them.
+
 ## [0.12.3] - 2026-12-03
 
 Upgrade Fleet to 0.1.10 first, node agents before the gateway, then igni server.

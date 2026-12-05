@@ -85,8 +85,8 @@ async def test_the_list_names_each_by_display_name_then_slug_and_skips_one_with_
 
     served = await Served().list(service.client_id)
 
-    # The organisation's row is gone, and its approval with it.
-    assert await Served().org_ids(service.client_id) == [named.org_id, unnamed.org_id]
+    # The organisation's row is gone; its own database, approval and all, stays until it is detached.
+    assert await Served().org_ids(service.client_id) == [named.org_id, unnamed.org_id, gone.org_id]
     assert served == ServedOrganisations(
         organisations=[
             ServedOrganisation(org_id=named.org_id, name='Acme Corp'),

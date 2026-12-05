@@ -13,6 +13,7 @@ from app.db.sql.models.organization import Organization
 from app.db.sql.models.tenant import ACTIVE as TENANT_ACTIVE, Tenant
 from app.db.sql.org_domains import OrgDomainDB
 from app.db.sql.organisation_deletion_notices import OrganisationDeletionNoticeDB
+from app.db.sql.organisation_extension_approvals import OrganisationExtensionApprovalDB
 from app.db.sql.schemas.organization import SlugTaken
 from app.security.account_domains import email_domain
 from app.utils.singleton import SingletonMeta
@@ -32,9 +33,11 @@ class OrganizationDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
         *,
         domains: OrgDomainDB | None = None,
         deletion_notices: OrganisationDeletionNoticeDB | None = None,
+        approvals: OrganisationExtensionApprovalDB | None = None,
     ) -> None:
         self._domains = domains or OrgDomainDB()
         self._deletion_notices = deletion_notices or OrganisationDeletionNoticeDB()
+        self._approvals = approvals or OrganisationExtensionApprovalDB()
 
     async def get_by_id(self, org_id: str) -> Organization | None:
         async with self.session_scope() as session:
@@ -178,13 +181,14 @@ class OrganizationDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
     async def delete(self, org_id: str) -> None:
         """Delete an organization and all its memberships.
 
-        Every approved service the organisation ever approved is owed the news,
-        in the same transaction and before its approvals go
+        Every approved service the organisation ever approved — read from its
+        own database first — is owed the news, in the same transaction
         (`OrganisationDeletionNoticeDB.owe`); it is delivered afterwards.
         Its own database is the caller's to detach (`TenantRegistryDB.detach`).
         """
+        ever_approved = await self._approvals.ever_approved_by([org_id])
         async with self.session_scope() as session:
-            await self._deletion_notices.owe(session, [org_id], now=datetime.now(timezone.utc))
+            await self._deletion_notices.owe(session, ever_approved, now=datetime.now(timezone.utc))
             await session.execute(OrgMembership.__table__.delete().where(OrgMembership.org_id == org_id))
             await session.execute(Organization.__table__.delete().where(Organization.id == org_id))
             await session.flush()

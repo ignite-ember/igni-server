@@ -4,8 +4,9 @@ from pydantic import BaseModel
 
 
 class RelayedAnswer(BaseModel):
-    """One answer: its status, its JSON body and the wait it asks for."""
+    """One answer: its status, its JSON body, the wait it asks for and how many replicas were asked."""
 
     status: int
     body: bytes
     retry_after: str | None = None
+    attempts: int = 1

@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link, useNavigate } from 'react-router-dom'
 
 import client from '../api/client'
-import { AddMemberForm } from '../components/team/AddMemberForm'
+import { type AddedPerson, ADDED_PEOPLE } from '../components/team/addedPeople'
 import type { MemberActionHandlers } from '../components/team/MemberActions'
 import { MemberCards } from '../components/team/MemberCards'
 import { TEAM_TABS, teamTabs } from '../components/team/teamKinds'
@@ -13,12 +14,11 @@ import { type IssuedPassword, TemporaryPasswordNotice } from '../components/team
 import { UnsentInvite } from '../components/team/UnsentInvite'
 import { useMemberMutations } from '../components/team/useMemberMutations'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { useHandedOff } from '../lib/handoff'
 import type { FeedbackVariant } from '../hooks/useTransientFeedback'
 import type { InvitedMember, TeamMember, TeamMemberList, UserMe } from '../types'
 import { Banner } from '../ui/Banner'
-import { Button } from '../ui/Button'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
-import { Dialog } from '../ui/Dialog'
 import { Icon } from '../ui/Icon'
 import { PageEmpty } from '../ui/PageEmpty'
 import { PageLoading, PageShell } from '../ui/PageShell'
@@ -35,9 +35,9 @@ interface PendingConfirmation {
 }
 
 export function TeamPage() {
+  const navigate = useNavigate()
   useDocumentTitle('Team')
   const toast = useToast()
-  const addRef = useRef<HTMLButtonElement>(null)
 
   const meQuery = useQuery({
     queryKey: ['me'],
@@ -49,11 +49,15 @@ export function TeamPage() {
   })
 
   const [error, setError] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
-  const [addError, setAddError] = useState<string | null>(null)
   const [pending, setPending] = useState<PendingConfirmation | null>(null)
-  const [issued, setIssued] = useState<IssuedPassword | null>(null)
-  const [unsent, setUnsent] = useState<InvitedMember | null>(null)
+  // What Add people just did, shown once: each temporary password, and each invite link no email carried.
+  const added = useHandedOff<AddedPerson[]>(ADDED_PEOPLE) ?? []
+  const [issued, setIssued] = useState<IssuedPassword[]>(() =>
+    added.flatMap((p) => (p.kind === 'created' ? [{ email: p.account.email, password: p.account.temporary_password, reason: 'created' as const }] : [])),
+  )
+  const [unsent, setUnsent] = useState<InvitedMember[]>(() =>
+    added.flatMap((p) => (p.kind === 'invited' && !p.invite.emailed ? [p.invite] : [])),
+  )
   const [query, setQuery] = useState('')
   const [tab, setTab] = useTabParam(TEAM_TABS, 'all')
   // Success is a toast; a failure stays on the page until dismissed.
@@ -83,6 +87,7 @@ export function TeamPage() {
     onToggleStatus: mutations.toggleStatus,
     onRevokeSessions: (member) => setPending({ action: 'revoke', member }),
     onResetPassword: (member) => setPending({ action: 'reset', member }),
+    onSecrets: (member) => navigate(`/team/${encodeURIComponent(member.user_id)}/secrets`),
     onRemove: (member) => setPending({ action: 'remove', member }),
   }
 
@@ -94,9 +99,10 @@ export function TeamPage() {
       tools={members.length > 0 && <SearchTool value={query} onChange={setQuery} placeholder="Search people" />}
       actions={
         isAdmin && (
-          <Button ref={addRef} variant="primary" icon={<Icon name="plus" />} onClick={() => setAdding(true)}>
+          <Link className="button button--primary button--md" to="/team/add">
+            <Icon name="plus" />
             Add people
-          </Button>
+          </Link>
         )
       }
     >
@@ -106,8 +112,12 @@ export function TeamPage() {
           {error}
         </Banner>
       )}
-      {issued && <TemporaryPasswordNotice issued={issued} onDismiss={() => setIssued(null)} />}
-      {unsent && <UnsentInvite invite={unsent} onDismiss={() => setUnsent(null)} />}
+      {issued.map((one) => (
+        <TemporaryPasswordNotice key={`${one.reason}:${one.email}`} issued={one} onDismiss={() => setIssued((all) => all.filter((i) => i !== one))} />
+      ))}
+      {unsent.map((invite) => (
+        <UnsentInvite key={invite.email} invite={invite} onDismiss={() => setUnsent((all) => all.filter((i) => i !== invite))} />
+      ))}
 
       {members.length > 0 && shown.length === 0 && <PageEmpty icon="search" title="Nobody matches" hint="Try another name or address." />}
       {members.length > 0 ? (
@@ -123,7 +133,7 @@ export function TeamPage() {
                   onResend: (member) =>
                     mutations.resendInvite(member, (invite) => {
                       if (invite.emailed) toast({ title: `Invite sent again to ${invite.email}` })
-                      else setUnsent(invite)
+                      else setUnsent((all) => [invite, ...all.filter((i) => i.email !== invite.email)])
                     }),
                   onCancel: (member) => setPending({ action: 'cancel-invite', member }),
                 }
@@ -136,30 +146,6 @@ export function TeamPage() {
           title="No team members yet"
           hint={isAdmin ? 'Add people by email; they get an invite to join.' : 'An admin adds people here.'}
         />
-      )}
-
-      {adding && (
-        <Dialog title="Add people" onClose={() => setAdding(false)} returnFocusRef={addRef}>
-          {addError && (
-            <Banner title="Not added" onDismiss={() => setAddError(null)}>
-              {addError}
-            </Banner>
-          )}
-          <AddMemberForm
-            onCancel={() => setAdding(false)}
-            onSuccess={(msg) => {
-              setAdding(false)
-              setAddError(null)
-              toast({ title: msg })
-            }}
-            onCreated={(account) => {
-              setAdding(false)
-              setAddError(null)
-              setIssued({ email: account.email, password: account.temporary_password, reason: 'created' })
-            }}
-            onError={setAddError}
-          />
-        </Dialog>
       )}
 
       {pending?.action === 'cancel-invite' && (
@@ -196,7 +182,7 @@ export function TeamPage() {
             const member = pending.member
             mutations.resetPassword(
               member,
-              (password) => setIssued({ email: member.email, password, reason: 'reset' }),
+              (password) => setIssued((all) => [{ email: member.email, password, reason: 'reset' }, ...all.filter((i) => i.email !== member.email)]),
               closeDialog,
             )
           }}

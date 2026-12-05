@@ -374,6 +374,17 @@ class Settings(BaseSettings):
     decisions_timeout_seconds: float = Field(
         default=300.0, gt=0, description='How long a relayed decision may take; a first one loads the model'
     )
+    # A small approvals pool and a separate extensions pool: the Bypass
+    # guard's checks (`predict`, and `health`) go to the first, extensions'
+    # `decide` to the second. Each may list several replicas, comma
+    # separated; empty: `decisions_url`.
+    decisions_guard_url: str = Field(default='', description="Where the Bypass guard's checks go; empty: DECISIONS_URL")
+    decisions_extensions_url: str = Field(
+        default='', description="Where extensions' decisions go; empty: DECISIONS_URL"
+    )
+    decisions_audit: bool = Field(
+        default=True, description='Record an audit row per relayed decision, without its texts'
+    )
 
     # ── Secrets at rest ──────────────────────────────────────────────
     # Fernet key encrypting the secrets this deployment stores in its own
@@ -564,6 +575,24 @@ class Settings(BaseSettings):
         description=(
             "Days an export of a removed member's data is kept for its organisation to download; then "
             'the retention round deletes it.'
+        ),
+    )
+    cloud_usage_fine_hours: int = Field(
+        default=48,
+        ge=1,
+        le=168,
+        description=(
+            "Hours the cloud's usage history keeps one point a minute for each VM and node; then the "
+            'retention round deletes them, and the fifteen-minute points remain.'
+        ),
+    )
+    cloud_usage_retention_days: int = Field(
+        default=30,
+        ge=1,
+        le=400,
+        description=(
+            "Days the cloud's usage history keeps its fifteen-minute points for each VM and node; then "
+            'the retention round deletes them.'
         ),
     )
     producer_export_max_bytes: int = Field(

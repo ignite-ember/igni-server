@@ -14,11 +14,14 @@ caller may use; turning it into a response is the caller's job.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Mapping
+import math
 import re
 
 import httpx
 from pydantic import BaseModel, ConfigDict
 
+from app.services.ai.provider_wait import ProviderWait
 from app.services.ai.providers.kinds import BackendKind
 from app.services.ai.upstream_reason import UpstreamReason
 
@@ -55,6 +58,11 @@ class UpstreamFailure(Exception):
     @property
     def reason(self) -> UpstreamReason | None:
         """The provider's own reason, scrubbed, when it gave one."""
+        return None
+
+    @property
+    def retry_after(self) -> float | None:
+        """The seconds the provider asked a caller to wait, when it said."""
         return None
 
     @property
@@ -97,15 +105,20 @@ class UpstreamError(UpstreamFailure):
     #: bytes, the non-streaming one as text. Never put on the wire: the
     #: body of a failed completion can carry the prompt back. Only its
     #: error type, code and message go on, scrubbed, as `reason`.
-    def __init__(self, status_code: int, body: bytes | str):
+    def __init__(self, status_code: int, body: bytes | str, headers: Mapping[str, str] | None = None):
         self.status_code = status_code
         self.body = body
         self._reason = UpstreamReason.of(body)
+        self._retry_after = ProviderWait.asked(headers or {}, self._reason.message if self._reason else '')
         super().__init__(f'Upstream returned {status_code}')
 
     @property
     def reason(self) -> UpstreamReason | None:
         return self._reason
+
+    @property
+    def retry_after(self) -> float | None:
+        return self._retry_after
 
     @property
     def label(self) -> str:
@@ -121,7 +134,10 @@ class UpstreamError(UpstreamFailure):
     @property
     def sentence(self) -> str:
         """Ours, then the provider's own reason when it gave one."""
-        if self.status_code == 429:
+        if self.status_code == 429 and self._retry_after is not None:
+            wait = math.ceil(self._retry_after)
+            ours = f'Every inference node is at capacity. Please wait {wait} seconds before retrying.'
+        elif self.status_code == 429:
             ours = 'Every inference node is at capacity. Please retry shortly.'
         elif 400 <= self.status_code < 500:
             ours = f'The inference node refused the request ({self.status_code}).'

@@ -7,13 +7,16 @@
  * in the organisation; revoking one asks first.
  */
 
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
+import { NEW_API_KEY } from '../components/account/newApiKey'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import type { ApiKey, ApiKeyLifetime, CreatedApiKey, TeamMemberList, UserMe } from '../types'
+import { useHandedOff } from '../lib/handoff'
+import type { ApiKey, CreatedApiKey, TeamMemberList, UserMe } from '../types'
 import { Banner } from '../ui/Banner'
 import { Button } from '../ui/Button'
 import { Callout } from '../ui/Callout'
@@ -21,17 +24,13 @@ import { Chip } from '../ui/Chip'
 import { CodeBlock } from '../ui/CodeBlock'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { formatDay, formatExact, formatRelative } from '../ui/dates'
-import { Dialog } from '../ui/Dialog'
-import { Field } from '../ui/Field'
 import { Icon } from '../ui/Icon'
-import { Select, TextInput } from '../ui/inputs'
 import { PageEmpty } from '../ui/PageEmpty'
 import { PageShell, type PageFrame } from '../ui/PageShell'
 import { Card } from '../ui/Card'
 import { CardGrid } from '../ui/CardGrid'
 import { useToast } from '../ui/useToast'
 
-const LIFETIMES: ApiKeyLifetime[] = [30, 90, 365]
 const WEEK_MS = 7 * 86_400_000
 
 /** The key just made, shown once: igni server keeps only a hash of it. */
@@ -47,83 +46,6 @@ function NewKey({ created, onDismiss }: { created: CreatedApiKey; onDismiss: () 
         <CodeBlock code={created.api_key} label="Copy key" />
       </div>
     </Banner>
-  )
-}
-
-function NewKeyDialog({
-  onCreated,
-  onClose,
-  returnFocusRef,
-}: {
-  onCreated: (key: CreatedApiKey) => void
-  onClose: () => void
-  returnFocusRef: React.RefObject<HTMLButtonElement | null>
-}) {
-  const queryClient = useQueryClient()
-  const [name, setName] = useState('')
-  const [days, setDays] = useState<ApiKeyLifetime>(90)
-  const [nameError, setNameError] = useState<string | null>(null)
-
-  const create = useMutation({
-    mutationFn: (body: { name: string; expires_in_days: ApiKeyLifetime }) =>
-      client.post<CreatedApiKey>('/portal/api-keys', body).then((r) => r.data),
-    onSuccess: (key) => {
-      queryClient.invalidateQueries({ queryKey: ['api-keys'] })
-      onCreated(key)
-    },
-  })
-
-  return (
-    <Dialog
-      title="Create key"
-      onClose={onClose}
-      busy={create.isPending}
-      returnFocusRef={returnFocusRef}
-      onSubmit={() => {
-        if (!name.trim()) {
-          setNameError('Say which program it is for, so you can tell keys apart.')
-          return
-        }
-        create.mutate({ name: name.trim(), expires_in_days: days })
-      }}
-      footer={
-        <>
-          <Button onClick={onClose} disabled={create.isPending}>
-            Cancel
-          </Button>
-          <Button type="submit" variant="primary" busy={create.isPending}>
-            Create key
-          </Button>
-        </>
-      }
-    >
-      <p>You'll see the key once, right after it is created.</p>
-      <Field label="What it is for" hint="What will use it? e.g. CI runner" error={nameError}>
-        <TextInput
-          value={name}
-          maxLength={100}
-          placeholder="Nightly review job"
-          onChange={(e) => {
-            setName(e.target.value)
-            if (nameError) setNameError(null)
-          }}
-        />
-      </Field>
-      <Field label="Expires after">
-        <Select value={days} onChange={(e) => setDays(Number(e.target.value) as ApiKeyLifetime)}>
-          {LIFETIMES.map((lifetime) => (
-            <option key={lifetime} value={lifetime}>
-              {lifetime} days
-            </option>
-          ))}
-        </Select>
-      </Field>
-      {create.isError && (
-        <p className="ui-error" role="alert">
-          {refusalOf(create.error)}
-        </p>
-      )}
-    </Dialog>
   )
 }
 
@@ -143,9 +65,9 @@ export function ApiKeysPage({ frame, whose = 'mine' }: { frame?: PageFrame; whos
   useDocumentTitle(frame?.title ?? 'API keys')
   const queryClient = useQueryClient()
   const toast = useToast()
-  const createRef = useRef<HTMLButtonElement>(null)
-  const [creating, setCreating] = useState(false)
-  const [created, setCreated] = useState<CreatedApiKey | null>(null)
+  // The key Create key just made, shown once: igni server keeps only a hash of it.
+  const handed = useHandedOff<CreatedApiKey>(NEW_API_KEY)
+  const [created, setCreated] = useState<CreatedApiKey | null>(handed ?? null)
   const [revoking, setRevoking] = useState<ApiKey | null>(null)
 
   const me = useQuery({
@@ -207,9 +129,10 @@ export function ApiKeysPage({ frame, whose = 'mine' }: { frame?: PageFrame; whos
       }
       actions={
         !everyone && (
-          <Button ref={createRef} variant="primary" icon={<Icon name="plus" />} onClick={() => setCreating(true)}>
+          <Link className="button button--primary button--md" to="/settings/keys/new">
+            <Icon name="plus" />
             Create key
-          </Button>
+          </Link>
         )
       }
     >
@@ -233,17 +156,6 @@ export function ApiKeysPage({ frame, whose = 'mine' }: { frame?: PageFrame; whos
         />
       ) : (
         <CardGrid label="API keys">{list.map(keyCard)}</CardGrid>
-      )}
-
-      {creating && (
-        <NewKeyDialog
-          returnFocusRef={createRef}
-          onClose={() => setCreating(false)}
-          onCreated={(key) => {
-            setCreating(false)
-            setCreated(key)
-          }}
-        />
       )}
 
       {revoking && (

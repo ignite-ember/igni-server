@@ -276,36 +276,6 @@ class TestWhatIsRetained:
         assert count == 1, 'usage history was deleted — intended, but change the docstring too'
 
 
-class TestTheConstraintsThemselves:
-    @pytest.mark.parametrize(
-        ('table', 'column'),
-        [
-            ('inference_nodes', 'created_by_user_id'),
-        ],
-    )
-    async def test_provenance_columns_are_set_null(self, db, table, column):
-        """Asserted on the schema for the shared plane, where a foreign
-        key to ``users`` can exist. The organisation's own tables cannot
-        have one — they are a different database — and are covered by
-        the behavioural tests above."""
-        rule = (
-            await db.execute(
-                text(
-                    'SELECT rc.delete_rule FROM information_schema.table_constraints tc'
-                    ' JOIN information_schema.key_column_usage kcu'
-                    '   ON tc.constraint_name = kcu.constraint_name'
-                    ' JOIN information_schema.referential_constraints rc'
-                    '   ON tc.constraint_name = rc.constraint_name'
-                    " WHERE tc.constraint_type = 'FOREIGN KEY'"
-                    ' AND tc.table_name = :t AND kcu.column_name = :c'
-                ),
-                {'t': table, 'c': column},
-            )
-        ).scalar()
-
-        assert rule == 'SET NULL', f'{table}.{column} is {rule}'
-
-
 class TestTheDeletionIsAllOrNothing:
     """It used to commit three times.
 

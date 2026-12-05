@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import suppress
+from datetime import datetime, timezone
 import logging
 
 from pydantic import BaseModel
@@ -56,6 +57,7 @@ from app.config import settings
 from app.db.sql.advisory_locks import AdvisoryLockDB
 from app.db.sql.audit_events import AuditEventDB
 from app.monitoring import note_retention_success, RETENTION_FAILURES
+from app.services.cloud.cloud_usage import CloudUsage
 from app.services.cloud.producer_events import ProducerEvents
 from app.services.cloud.producer_exports import ProducerExports
 from app.services.cloud.producer_feed import ProducerFeed
@@ -85,10 +87,18 @@ class RetentionRun(BaseModel):
     producer_exports: int = 0
     #: Revocations older than any token they could stop.
     revocations: int = 0
+    #: Rows of the cloud's usage history past `CLOUD_USAGE_FINE_HOURS` (minute points) or
+    #: `CLOUD_USAGE_RETENTION_DAYS` (fifteen-minute points).
+    cloud_usage: int = 0
 
     def removed_anything(self) -> bool:
         return bool(
-            self.audit_events or self.producer_events or self.producer_feed or self.producer_exports or self.revocations
+            self.audit_events
+            or self.producer_events
+            or self.producer_feed
+            or self.producer_exports
+            or self.revocations
+            or self.cloud_usage
         )
 
 
@@ -144,6 +154,7 @@ class Retention:
                 removed.producer_feed = await ProducerFeed().close_out()
             removed.producer_exports = await ProducerExports().close_out()
             removed.revocations = await Revocations().close_out()
+            removed.cloud_usage = await CloudUsage().prune(now=datetime.now(timezone.utc))
         finally:
             # Released even on failure, and logged when the release fails:
             # holding it would silently stop every other instance from ever
@@ -165,10 +176,13 @@ class Retention:
         # to keep everything must see that the others still delete.
         logger.info(
             'Retention active (0 = kept): audit=%sd producer events=%sd producer feed=%sd; '
-            'expired producer exports and revocations are cleared each round',
+            'expired producer exports and revocations are cleared each round; '
+            'cloud usage history: minute points %sh, fifteen-minute points %sd',
             settings.audit_retention_days,
             settings.service_event_retention_days,
             settings.producer_feed_retention_days,
+            settings.cloud_usage_fine_hours,
+            settings.cloud_usage_retention_days,
         )
 
     async def stop(self) -> None:

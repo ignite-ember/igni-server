@@ -8,7 +8,7 @@ import { NoOrganisation } from './NoOrganisation'
 import { Sidebar } from './Sidebar'
 
 /** Pages that are about the account or the server, not an organisation. */
-const WITHOUT_AN_ORGANISATION = ['/settings', '/super-admins', '/organisations', '/services']
+const WITHOUT_AN_ORGANISATION = ['/settings', '/super-admins', '/organisations', '/services', '/platform']
 
 /** The signed-in frame: the sidebar, then the page in its centred column. */
 export function AppShell() {

@@ -42,7 +42,7 @@ def _entry(**overrides: object) -> CreateEntryRequest:
     fields: dict[str, object] = {
         'kind': 'agents',
         'entry_name': 'reviewer',
-        'content': '# reviewer',
+        'content': '---\nname: reviewer\ndescription: An agent\n---\n# reviewer',
         'content_type': 'markdown',
     }
     return CreateEntryRequest.model_validate({**fields, **overrides})

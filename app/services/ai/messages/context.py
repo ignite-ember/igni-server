@@ -11,7 +11,7 @@ from app.db.sql.chat_usage import ChatUsageDB
 from app.services.ai.backend import BackendLease
 from app.services.ai.backend_provider import BackendConfigError
 from app.services.ai.chat.admission import ChatAdmission
-from app.services.ai.chat.errors import NoOtherNode
+from app.services.ai.chat.errors import NodeRateLimited, NoOtherNode
 from app.services.ai.chat.schemas import ChatCaller
 from app.services.ai.fair_queue import FairQueue
 from app.services.ai.messages.calls import CallerHeaders
@@ -25,6 +25,7 @@ from app.services.ai.schemas import (
     NoBackendAvailableError,
     NoBackendForWireError,
 )
+from app.services.ai.upstream import UpstreamFailure
 
 logger = logging.getLogger(__name__)
 
@@ -42,9 +43,9 @@ _NOTHING_TO_TAKE = (
 class MessagesAdmission(ChatAdmission):
     """The chat queue's admission, for a backend that speaks Anthropic's API."""
 
-    async def _acquire(self, user_id: str, model: str | None, *, org_id: str | None) -> BackendLease:
+    async def _acquire(self, user_id: str, model: str | None, *, org_id: str | None, images: bool) -> BackendLease:
         """A lease on an Anthropic-wire backend *org_id* may use: its own first, then a shared one."""
-        return await self._pool.acquire(user_id, org_id=org_id, model=model, wire=Wire.ANTHROPIC)
+        return await self._pool.acquire(user_id, org_id=org_id, model=model, wire=Wire.ANTHROPIC, images=images)
 
 
 class MessagesContext:
@@ -76,8 +77,11 @@ class MessagesContext:
         """The model asked for, which is the model billed."""
         return self.request.model
 
-    async def fail_over(self, *, failed_backend_id: str) -> None:
-        """Hand the failed backend's slot back and take another's. `NoOtherNode` when there is none."""
+    async def fail_over(self, *, failed_backend_id: str, failure: UpstreamFailure | None = None) -> None:
+        """Hand the failed backend's slot back and take another's. `NoOtherNode` when there is none.
+
+        Handed back the backend that just answered 429, it is `NodeRateLimited`.
+        """
         pool = self._pools.get_pool()
         await self.release()
         try:
@@ -87,9 +91,12 @@ class MessagesContext:
                 model=self.model,
                 exclude_backend_id=failed_backend_id,
                 wire=Wire.ANTHROPIC,
+                images=self.request.carries_images,
             )
         except _NOTHING_TO_TAKE as exc:
             raise NoOtherNode(str(exc)) from exc
+        if self.lease.backend_id == failed_backend_id and failure is not None and failure.answer_status == 429:
+            raise NodeRateLimited(f'{failed_backend_id} is the only backend and is rate limited')
 
     async def log_usage(self, usage: MessagesUsage, *, duration: float, stream: bool) -> None:
         """Persist usage. A failure here never touches the response."""

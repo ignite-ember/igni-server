@@ -60,7 +60,9 @@ class ChatProxy:
             model = await self._routable_pin(model, org_id=caller.org_id)
         if model:
             await self._refuse_if_spent(caller, model)
-        lease = await presence.unless_it_closes(self._admission().admit(caller=caller, model=model))
+        lease = await presence.unless_it_closes(
+            self._admission().admit(caller=caller, model=model, images=body.carries_images)
+        )
         if lease is None:
             return CallerLeft()
         upstream_request = UpstreamChatRequest.for_upstream(body, model=model or lease.model)
@@ -87,9 +89,9 @@ class ChatProxy:
     async def _routable_pin(self, pinned: str, *, org_id: str | None) -> str | None:
         """A group's pin, or the deployment default when this endpoint does not serve it.
 
-        Saving refuses a pin `/v1/chat/completions` cannot serve, but the
-        nodes change after: a pin left naming a model only `/v1/messages`
-        serves must cost the group its pin, not every member's request.
+        A group may pin a model only `/v1/messages` serves, which igni
+        reaches there by name; a model-less chat completion from the group
+        then costs the pin, not the request.
         """
         try:
             served = await self._pools.get_pool().models_on(Wire.OPENAI, org_id=org_id)

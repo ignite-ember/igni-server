@@ -6,28 +6,27 @@ igni server routes chat over your nodes and nothing else. Every node in the list
 
 0.7.0 removed the two-pool model. A node then declared which pools it served — `chat` for interactive completions, `codeindex` for batch indexing — and pointing the two at different nodes was what stopped a batch indexing run from starving the developers waiting on a completion. Nothing in igni server ever took a `codeindex` lease, because CodeIndex runs its own nodes from its own configuration; a node carrying only `codeindex` was registered here and used by nothing this server does. A node no longer has `pools` at all: not in registration, not on the portal's node page, not in storage, where migration 0029 drops the column. A `pools` key left in a configuration file written for an earlier release is ignored rather than refused, so the file still loads.
 
-## Shared connections, and an organisation's own
+## Every connection is one organisation's
 
-A connection — a node or a cloud model service — is either **shared** or **one organisation's own**.
+A connection added in the portal — a node or a cloud model service — belongs to **one organisation**, with its credentials, its models, each model's settings and its defaults, and it lives in that organisation's own database. Nothing in the portal is shared: the same provider account used by two organisations is two connections, each with its own models and limits. Deleting an organisation deletes its connections and their credentials.
 
-- A **shared** connection is the super admin's and serves every organisation on the install. Every node in the static file, every node that registers itself, and every connection that was there before 0.10 is shared. Only a super admin adds, changes, drains or removes one.
-- An **organisation's own** connection is added from the portal by that organisation's admins, with that organisation's own keys. Only its admins (and a super admin) see it, and only its traffic is ever routed to it. Deleting the organisation deletes its connections and their credentials.
+An organisation's traffic is routed only to its own connections, then to the backends the server's operator defined outside the portal (the static file and nodes that register themselves, which every organisation uses and nobody changes from the portal). Another organisation's connection is never a candidate — not for a model nobody else serves, not as a failover, not when everything else is full — its models are not in the organisation's `/v1/chat/models` or `/v1/portal/inference/models`, a group cannot be pinned to them, and a refusal never names one. A new organisation has no connections until its admins add some.
 
-An organisation uses its own connections and the shared ones. When both serve the model a request asks for, its own is tried first and a shared one only when none of its own can take the request: none of them serves the model, every one is at its limit or drained, or the one it was on just failed. Another organisation's connection is never a candidate — not for a model nobody else serves, not as a failover, not when everything else is full — and a refusal never names one.
+| Who | Sees and changes |
+|---|---|
+| Organisation admin | its own organisation's connections: everything about them, credentials, defaults and each model's settings. Another organisation's answers `404`, exactly as an id that does not exist. |
+| Super admin | any organisation's, by naming it: `?org_id=` on `GET /v1/portal/inference`, `GET`/`PATCH`/`DELETE /v1/portal/inference/nodes/{id}` and its `discover` and `drain`, and `org_id` in the body of `POST /v1/portal/inference/nodes`; absent, the organisation it acts in. `GET /v1/portal/inference/overview` lists every organisation's connections and the operator's backends, read-only. |
+| Member | nothing |
 
-| Who | Sees | Adds | Changes, drains, removes |
-|---|---|---|---|
-| Super admin | every connection, with its owner | shared (the default), or one for any organisation (`"scope": "organization"`, `"org_id"`) | every connection |
-| Organisation admin | the shared ones and its own | its own organisation's only | its own; a shared one answers `403`, another organisation's `404` exactly as an id that does not exist |
-| Member | nothing | nothing | nothing |
+Requests in flight are counted per organisation, connection and model (`{org}@{connection}` in Redis). Each replica caches an organisation's connections for its backend reload interval (30 s); the replica that changes one routes the change at once.
 
-**A shared connection for chosen organisations.** A shared connection added from the portal serves every organisation until the super admin chooses some: `"available_to": "chosen", "org_ids": [...]` when adding it (`POST /v1/portal/inference/nodes`) or later (`PATCH /v1/portal/inference/nodes/{node_id}`; `"available_to": "all"` widens it again). An organisation that is not chosen is treated as if the connection were not there: it is never routed to for that organisation, its models are not in that organisation's `/v1/chat/models` or `/v1/portal/inference/models`, its Models page does not show it, and a group pinned to a model only it serves gets the usual refusal for a model it cannot be served. The super admin sees it with its chosen organisations (`available_to`, `available_org_ids` on `GET /v1/portal/inference` and on the connection); a chosen organisation's admin sees `available_to: "chosen"` and no list of the others. Only a super admin may choose (`403` otherwise); an organisation's own connection cannot be narrowed (`422`), nor can a node from the static file or a registering one, which stay open to every organisation. A change is audited (`connection`, `mode` and `organisations` as `{from, to}`), and the replica that made it lists it at once; others catch up within their backend reload interval (30 s) and model list cache (60 s).
+**Upgrading from 0.12.** Migration 0048 copies every connection into the database of each organisation it served — an organisation's own one under its id; a shared one available to all into every organisation's, and one available to chosen organisations into each chosen one's, each under a new id (its name plus a random suffix) with the same credentials, models and settings — and then drops the shared plane's `inference_nodes` and `inference_node_orgs`. Run the migrations as usual (`make migrate`, or the chart's migrate job): the copy creates the organisations' table where their own migration (t0044) has not yet. A drain set on a shared connection does not carry over to its copies.
 
-**Usage budgets.** The super admin can give an organisation a budget on a model, per calendar day or month in UTC: tokens (input plus output), requests, or both (`PUT /v1/portal/orgs/{org_id}/model-budgets` `{"budgets": [{"model", "period": "day" | "month", "max_tokens", "max_requests"}]}`, which replaces the organisation's whole set; audited). Its admins read them with what was used this period (`GET` on the same path: `used_tokens`, `used_requests`, `resets_at`). A budget applies to everything that chats on the organisation's account — people, apps and spaces — on `/v1/chat/completions` and `/v1/messages` alike. Once one is spent, the next request is refused with `403` and a sentence for the person, such as *Your organisation has used this month's allowance for claude-opus-5-5. It resets on 1 January.*, before anything is sent upstream; nothing is queued. Use is counted when a call ends, so requests already running when a budget runs out still finish: an organisation can go over by what it had in flight. The count lives in Redis (`igni:server:usage:{org}:{model}:{day|month}:{period}`), only for models with a budget, kept two days after a day ends and 35 days after a month ends; a count Redis lost is rebuilt from the organisation's usage rows. A budget or count that cannot be read lets the request through.
+**Usage budgets.** An organisation's admins, or a super admin, give the organisation a budget on a model, per calendar day or month in UTC: tokens (input plus output), requests, or both — on the model's page in the portal, or with `PATCH /v1/portal/orgs/{org_id}/model-budgets` `{"model", "period": "day" | "month", "max_tokens", "max_requests"}`, which changes that one budget: a limit sent is set, `null` removes it, one left out is kept, and a budget left with neither is removed (audited). They read them with what was used this period (`GET` on the same path: `used_tokens`, `used_requests`, `resets_at`, and who changed each last). A budget is per model name in the organisation, so it counts the model on every connection the organisation uses that serves it. A budget applies to everything that chats on the organisation's account — people, apps and spaces — on `/v1/chat/completions` and `/v1/messages` alike. Once one is spent, the next request is refused with `403` and a sentence for the person, such as *Your organisation has used this month's allowance for claude-opus-5-5. It resets on 1 January.*, before anything is sent upstream; nothing is queued. Use is counted when a call ends, so requests already running when a budget runs out still finish: an organisation can go over by what it had in flight. The count lives in Redis (`igni:server:usage:{org}:{model}:{day|month}:{period}`), only for models with a budget, kept two days after a day ends and 35 days after a month ends; a count Redis lost is rebuilt from the organisation's usage rows. A budget or count that cannot be read lets the request through.
 
-An organisation admin's connection brings its own credentials. It may not use an auth method that signs as the server itself — `ambient`, `managed_identity`, `impersonate` or `assume_role` — because that would spend the install's cloud access on one organisation's behalf; `GET /v1/portal/inference/auth-methods` marks those `server_identity: true`. Nor may its address be the server's own loopback, a link-local or cloud metadata address (`169.254.169.254`), or a name that resolves to one when it is saved; the same applies to **discover**. A super admin's connection has neither restriction.
+A connection an organisation admin adds brings the organisation's own credentials. It may not use an auth method that signs as the server itself — `ambient`, `managed_identity`, `impersonate` or `assume_role` — because that would spend the install's cloud access on one organisation's behalf; `GET /v1/portal/inference/auth-methods` marks those `server_identity: true`. Nor may its address be the server's own loopback, a link-local or cloud metadata address (`169.254.169.254`), or a name that resolves to one when it is saved; the same applies to **discover**. A super admin adding one for an organisation has neither restriction.
 
-Connection ids are unique across the install, whoever owns them: they name the concurrency gauge in Redis.
+The server picks every connection's id — the name typed, plus a random suffix — so no id an admin types can collide with, or reveal, another organisation's.
 
 ## Describing a node
 
@@ -40,8 +39,9 @@ A node is a JSON object with these fields:
 | `models` | required | Every id the node answers to. `model: "x"` is accepted for a single-model node; when both are given, `models` wins. |
 | `api_key` | `null` | Only if the node is behind an auth proxy. Sent as `Authorization: Bearer`. |
 | `max_concurrent` | `64` | Requests in flight before the server routes elsewhere. Roughly the vLLM instance's `--max-num-seqs`. |
-| `multimodal` | `false` | Recorded and displayed. See the limits below. |
-| `max_output_tokens` | `null` | The longest reply, in tokens, a request may ask of this node. A request asking for more is sent with this number instead; one asking for less, or naming none, goes as sent. `null` uses the model family's default in `/v1/chat/models` and holds no request. See [Output length](#output-length). |
+| `multimodal` | `false` | Whether its models accept images. A request carrying an image goes only to a connection where its model does, while one does. See [Each model's own settings](#each-models-own-settings). |
+| `max_output_tokens` | `null` | The longest reply, in tokens, a request may ask of this node. A request asking for more is sent with this number instead; one asking for less, or naming none, goes as sent. `null` leaves each model to what its server's listing reported, else to the provider. See [Output length](#output-length). |
+| `model_settings` | `[]` | Each served model's own settings, `[{"model", "enabled", "multimodal", "max_output_tokens", "max_concurrent"}]`, at most one entry per model; a `null` setting takes the connection's. See [Each model's own settings](#each-models-own-settings). |
 
 ```json
 [
@@ -205,7 +205,7 @@ Unset the token and these routes answer 404 rather than advertising a disabled e
 
 ## How a request picks a node
 
-Per `acquire`, in order: keep the connections the caller's organisation may use (its own and the shared), drop the drained ones, keep those serving the requested model (membership, so a LoRA adapter counts), then — over the organisation's own first, and the shared ones only if none of its own is chosen —
+Per `acquire`, in order: keep the connections the caller's organisation may use (its own, and the operator's backends), drop the drained ones, keep those serving the requested model (membership, so a LoRA adapter counts), then — over the organisation's own first, and the operator's backends only if none of its own is chosen —
 
 1. **Sticky.** The caller is pinned to their last node for **6 hours**, keyed by model and user. A vLLM node keeps a prefix/KV cache and the next turn shares almost all of its prefix; landing elsewhere re-decodes the whole context. If the pinned node is full, the pin is skipped rather than queued behind.
 2. **Least loaded by ratio.** `in_flight / max_concurrent`, so an 8-slot node with 4 in flight is treated as exactly as loaded as a 64-slot node with 32. A node at 1.0 is never chosen.
@@ -228,39 +228,67 @@ Non-streaming calls use `ai.upstream_timeout` (default **300.0** seconds). Strea
 
 ## Watching your nodes, and taking one out
 
-`GET /v1/portal/inference` (org admins only — base URLs describe a private network) answers one flat list of the connections the caller sees — each with its `scope` (`shared` or `organization`) and `owner_org_id` — with one set of totals over them: the in-flight count, the capacity and the utilisation over every node that can take work, plus each node's own load and health. A drained node keeps its row but is left out of the totals, so a machine that is out of rotation does not flatter the numbers. Health comes from `GET {base_url}/models` with a 3-second timeout, cached 15 seconds, deliberately not a completion. A node that answers is still **degraded** if it rejects the credentials, does not serve the models it is configured for, has stopped heartbeating for 180 seconds, or is at its limit.
+`GET /v1/portal/inference` (org admins only — base URLs describe a private network) answers one flat list: the organisation's own connections and the operator's backends — each with its `scope` (`organization`, or `shared` for the operator's) and `owner_org_id` — with one set of totals over them: the in-flight count, the capacity and the utilisation over every node that can take work, plus each node's own load and health. A drained node keeps its row but is left out of the totals, so a machine that is out of rotation does not flatter the numbers. Health comes from `GET {base_url}/models` with a 3-second timeout, cached 15 seconds, deliberately not a completion. A node that answers is still **degraded** if it rejects the credentials, does not serve the models it is configured for, has stopped heartbeating for 180 seconds, or is at its limit.
 
 The server also scrapes the node's own `/metrics` — at the server root, with a trailing `/v1` stripped — for `vllm:num_requests_running`, `vllm:num_requests_waiting`, `vllm:kv_cache_usage_perc` (or the older `gpu_cache_usage_perc`), prefix-cache hits and preemptions. `waiting` is the one to watch: anything queued inside the node means `max_concurrent` is set too high for that hardware, and it downgrades the node to degraded.
 
-Changing a shared connection is a super admin's job, and an organisation's own is its admins' too. `POST /v1/portal/inference/nodes/{id}/drain` works for a node from any source, stops it being selected and being advertised, and leaves in-flight requests to finish on it. Watch its `in_flight` fall to zero, then work on it. A drain has no expiry and survives the node re-registering — only `DELETE .../drain` clears it. Draining an id nothing serves is refused with a `404` rather than quietly applying to nothing. An organisation admin who drains, edits or removes a shared connection gets a `403`; one of another organisation's gets the same `404` as an id that does not exist.
+An organisation's connections are its admins' (and a super admin's) to change; the operator's backends a super admin's alone. `POST /v1/portal/inference/nodes/{id}/drain` works for a node from any source, stops it being selected and being advertised, and leaves in-flight requests to finish on it. Watch its `in_flight` fall to zero, then work on it. A drain has no expiry and survives the node re-registering — only `DELETE .../drain` clears it. Draining an id nothing serves is refused with a `404` rather than quietly applying to nothing. An organisation admin who drains one of the operator's backends gets a `403`; one of another organisation's connections gets the same `404` as an id that does not exist.
 
-Each usage row records the connection that served the turn (`backend_id`) and its scope (`backend_scope`: `shared` or `organization`), and `igni_chat_leases_total{scope}` counts requests by the scope that served them — an organisation's own capacity running dry shows as its traffic moving to `shared`.
+Each usage row records the connection that served the turn (`backend_id`) and its scope (`backend_scope`: `organization`, or `shared` for the operator's backends), and `igni_chat_leases_total{scope}` counts requests by the scope that served them — an organisation's own capacity running dry shows as its traffic moving to `shared`.
 
 ## How the agent reaches a model
 
-The agent never talks to a GPU. On start it calls `GET /v1/chat/models`, which returns the model ids its organisation may use — its own connections' and the shared ones' — and deliberately no upstream URL, and registers each one locally pointing at `{api_url}/v1` with the api key set to the sentinel `cloud_token`, swapped for the access token the agent already holds at call time. Entries you wrote yourself are never overwritten; if no default is set, the first entry in the local registry becomes it.
+The agent never talks to a GPU. On start it calls `GET /v1/chat/models`, which returns the model ids its organisation may use — its own connections' and the operator's backends' — and deliberately no upstream URL, and registers each one locally pointing at `{api_url}/v1` with the api key set to the sentinel `cloud_token`, swapped for the access token the agent already holds at call time. Entries you wrote yourself are never overwritten; if no default is set, the first entry in the local registry becomes it.
 
-Each entry also carries `max_output_tokens`, which the agent uses as the model's `max_tokens`; see [Output length](#output-length).
+Each entry also carries `max_output_tokens` and its `max_output_tokens_source`, which the agent uses as the model's `max_tokens`, and `context_length` when a server reported one; see [Output length](#output-length).
 
 `api_url` defaults to empty, and discovery is skipped quietly until you set it in `~/.igni/config.yaml` — and again when no access token is stored, since the call is made with one. The fetch has a 3-second timeout and every failure is soft: the agent boots on whatever is already in local config.
 
 On the CLI, `--model` chooses, `-m/--message` sends one message and `-p/--pipe` reads stdin. There is no terminal chat UI; interactive use is the desktop app. How a model is chosen when nobody names one is in [Models and the Factory](/docs/core/models-and-the-factory).
 
+## Each model's own settings
+
+A connection's `max_concurrent`, `multimodal` and `max_output_tokens` are the defaults for every model it serves. A model may have its own, in `model_settings`:
+
+| Setting | `null` means | Its own value |
+|---|---|---|
+| `enabled` | on | `false`: this connection neither routes the model nor lists it. When no other connection serves it, it leaves `/v1/chat/models`, a request naming it is refused as an unserved model is, and a group or agent cannot be set to it. A request naming no model gets the first model switched on. |
+| `multimodal` | the connection's `multimodal` | Whether the model accepts images here. `/v1/chat/models` says `multimodal: true` for a model only when it accepts them on every connection serving it. |
+| `max_output_tokens` | the connection's, else what its server reported | 1 to 1,000,000. See [Output length](#output-length). |
+| `max_concurrent` | the connection's limit only | 1 to 10,000, and not above the connection's own `max_concurrent`. The model's requests in flight on this connection are counted apart: at its limit the next request for it goes to another connection serving it, or waits in the queue, as it does when a whole connection is full. |
+
+Set them in the portal (the connection's **Models** tab: a card per model found on the server, Enabled or Disabled, opening the model's own page, where an empty field takes the connection's value and says which), in `model_settings` on `POST` or `PATCH /v1/portal/inference/nodes` (a `PATCH` replaces the whole list; `[]` clears it), or on a node in `INFERENCE_BACKENDS`. A model the connection does not serve, a model named twice, or a number out of bounds is refused; so is dropping a model that still has settings. Setting them is audited with each model's name and values.
+
+A request carrying an image (an `image_url` part on `/v1/chat/completions`, an `image` block on `/v1/messages`, a tool result's included) goes only to a connection where its model accepts images. When none of the connections serving the model does, it is routed as any other request and the provider answers.
+
+`model_max_output_tokens` (`[{"model", "max_output_tokens"}]`) is still taken on `POST` and `PATCH`, as each model's `max_output_tokens`, and is deprecated; it may not be given beside `model_settings`.
+
 ## Output length
 
-Every model entry in `GET /v1/chat/models` has a `max_output_tokens`, the longest reply igni should ask for. It is the smallest `max_output_tokens` set on the connections that serve the model to the caller's organisation. When none of them sets one, it is the model family's default, matched on the model id's longest prefix (a routing prefix such as `us.anthropic.` or `openai/` is ignored). When the family is unknown too, it is `null`.
+Every model entry in `GET /v1/chat/models` has a `max_output_tokens`, the longest reply igni should ask for, and `max_output_tokens_source`, where it came from. Each connection that serves the model to the caller's organisation gives its number for it, first of:
 
-| Model id starts with | Default |
-|---|---|
-| `claude-fable-`, `claude-mythos-`, `claude-opus-5`, `claude-opus-4-6`, `claude-opus-4-7`, `claude-opus-4-8`, `claude-sonnet-5`, `claude-sonnet-4-6` | 128,000 |
-| `claude-opus-4-0`, `claude-opus-4-1`, `claude-opus-4-2025` | 32,000 |
-| `claude-3-haiku` | 4,096 |
-| `claude-3` | 8,192 |
-| `claude-`, any other | 64,000 |
-| `gpt-5` | 128,000 |
-| anything else | none |
+| Source | `max_output_tokens_source` | Where it is set |
+|---|---|---|
+| The model's own maximum on the connection | `set` | `model_settings`, or the model's page in the portal |
+| The connection's `max_output_tokens` | `connection` | the connection's **Max output tokens** |
+| What the server's own model listing reported for the model | `detected` | found when the connection is added, and on **Refresh models** |
 
-A connection's own `max_output_tokens` is also a ceiling at the proxy, on `/v1/chat/completions` (`max_tokens` and `max_completion_tokens`) and on `/v1/messages` (`max_tokens`). A request asking for more is sent with the connection's number; the family default does not hold requests. Set it in the portal (**Max output tokens** on the connection), in `PATCH /v1/portal/inference/nodes/{node_id}` (`null` goes back to the family default), or on a node in `INFERENCE_BACKENDS`.
+The entry is the smallest of the connections' numbers, with that one's source. When no connection gives one, both are `null` and the provider's own maximum applies: igni sends no limit on an OpenAI-compatible request, and on Anthropic's Messages API, which requires one, igni-core sends 8,192 and logs that the connection should set one. No model name decides a limit. The entry's `context_length` is the smallest context length the servers' listings reported, or `null`.
+
+A server's listing (`GET {base_url}/models`, for an own server; a cloud's models are typed and never listed) is read for the fields each server documents, and nothing is guessed for one that reports none:
+
+| Server | Field | Kept as |
+|---|---|---|
+| vLLM, SGLang | `max_model_len` | context length (prompt and reply together, never a maximum output) |
+| OpenRouter | `top_provider.max_completion_tokens`, `context_length` | maximum output, context length |
+| Groq | `max_completion_tokens`, `context_window` | maximum output, context length |
+| Mistral | `max_context_length` | context length |
+| LM Studio | `max_context_length` in its own `/api/v0/models`, asked when `/v1/models` reported nothing and the address ends in `/v1` | context length |
+| Ollama, OpenAI, LiteLLM and others whose listing carries ids alone | — | nothing |
+
+The connection keeps what was reported as `detected_limits` (`[{"model", "max_output_tokens", "context_length"}]`), shown on its page and each model's; `POST /v1/portal/inference/nodes/{node_id}/discover` replaces it with what the server says now.
+
+The number for a model is also a ceiling at the proxy, on `/v1/chat/completions` (`max_tokens` and `max_completion_tokens`) and on `/v1/messages` (`max_tokens`). A request asking for more is sent with that number. Set the connection's in the portal (**Max output tokens** on the connection), in `PATCH /v1/portal/inference/nodes/{node_id}` (`null` leaves each model to what its server reported), or on a node in `INFERENCE_BACKENDS`. A model that writes less than the connection's default, such as `gpt-5-chat-latest`, gets its own `max_output_tokens` on the connection that serves it ([Each model's own settings](#each-models-own-settings)).
 
 ## Thinking blocks from another conversation
 
@@ -274,7 +302,7 @@ A provider's refusal reaches the caller with the provider's own reason, in the e
 
 - **`max_concurrent` is advisory.** Going over does not fail — work queues *inside* the node, where the server can neither see nor balance it. The node's `waiting` gauge is the only thing that reveals it.
 - **A leaked lease costs 900 seconds.** Until the staleness sweep prunes it, that node looks one busier than it is.
-- **`multimodal` does not affect routing.** It is accepted at registration, stored, and shown in the portal, but selection filters only on drain state and model id. A request carrying images can still land on a text-only node.
+- **An image request to a model no connection marks as accepting images is still sent.** Routing prefers a connection where the model accepts images, and waits for one when they are all full, but refuses nothing: with none marked, it goes where any request would.
 - **Draining every node is not handled gracefully by chat.** The server raises a distinct "all drained" error with a sentence telling you to resume one from the portal, and the chat endpoint does not catch it — the caller gets a generic 500 instead of that sentence.
 - **Redis is load-bearing.** Leases, sticky pins, drains, registrations and the health cache all live there. A Redis restart empties the registry; live nodes re-announce within one heartbeat and static nodes are unaffected. Drain lookups deliberately fail *open*, so during a Redis outage a drained node may briefly take traffic again.
 - **A broken static file fails every request; a broken registry does not.** Malformed JSON or a duplicate id raises at load, while an unreachable registry degrades to the static and pinned nodes.

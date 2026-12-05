@@ -27,7 +27,7 @@ from app.db.sql.inference_nodes import InferenceNodeDB
 from app.services.ai.backend import InferenceBackend
 from app.services.ai.schemas import HealthState, NodeHealth
 from tests.conftest import auth_header, create_org, create_user, make_token
-from tests.portal_backends import added
+from tests.portal_backends import added, all_routed, stored_node
 
 NODE = {
     'node_id': 'gpu-hand-01',
@@ -170,13 +170,13 @@ class TestAdding:
 class TestIdCollisions:
     """Ids are global, so the server picks them: a name is refused only where the caller can see it."""
 
-    async def test_a_name_already_shared_is_refused(self, client, admin):
+    async def test_a_name_the_organisation_already_uses_is_refused(self, client, admin):
         await added(client, NODE, admin)
         resp = await client.post('/portal/inference/nodes', json=NODE, headers=admin)
         assert resp.status_code == 409
         assert (
             resp.json()['detail']
-            == "There is already a shared connection called 'gpu-hand-01'. Choose a different name."
+            == "This organisation already has a connection called 'gpu-hand-01'. Choose a different name."
         )
 
     async def test_a_statically_configured_id_is_a_free_name(self, client, admin, monkeypatch):
@@ -239,16 +239,16 @@ class TestEditing:
         node_id = await added(client, {**NODE, 'api_key': 'keep-me'}, admin)
         await client.patch(f'/portal/inference/nodes/{node_id}', json={'model': 'other'}, headers=admin)
 
-        stored = await InferenceNodeDB().get_by_node_id(node_id)
+        stored = await stored_node(node_id)
         assert stored is not None
-        assert InferenceNodeDB().to_backend(stored).api_key == 'keep-me'
+        assert InferenceNodeDB().to_backend(stored, 'org').api_key == 'keep-me'
 
     async def test_an_empty_key_clears_it(self, client, admin):
         """The explicit way to remove a credential."""
         node_id = await added(client, {**NODE, 'api_key': 'remove-me'}, admin)
         await client.patch(f'/portal/inference/nodes/{node_id}', json={'api_key': ''}, headers=admin)
 
-        stored = await InferenceNodeDB().get_by_node_id(node_id)
+        stored = await stored_node(node_id)
         assert stored is not None
         assert stored.api_key is None
 
@@ -279,7 +279,7 @@ class TestTheKeyIsEncryptedAtRest:
     async def test_the_stored_value_is_a_ciphertext(self, client, admin):
         node_id = await added(client, {**NODE, 'api_key': 'node-secret'}, admin)
 
-        stored = await InferenceNodeDB().get_by_node_id(node_id)
+        stored = await stored_node(node_id)
 
         assert stored is not None and stored.api_key
         assert 'node-secret' not in str(stored.api_key)
@@ -289,13 +289,11 @@ class TestTheKeyIsEncryptedAtRest:
         node_id = await added(client, {**NODE, 'api_key': 'node-secret'}, admin)
         await client.patch(f'/portal/inference/nodes/{node_id}', json={'api_key': 'a-new-one'}, headers=admin)
 
-        from app.services.ai.pool_manager import PoolManager
-
-        backends = await PoolManager().provider.load()
+        backends = await all_routed()
 
         (node,) = [b for b in backends if b.id == node_id]
         assert node.api_key == 'a-new-one'
-        stored = await InferenceNodeDB().get_by_node_id(node_id)
+        stored = await stored_node(node_id)
         assert stored is not None and 'a-new-one' not in str(stored.api_key)
 
     async def test_a_key_that_will_not_decrypt_costs_that_node_only(self, client, admin, monkeypatch):
@@ -305,14 +303,13 @@ class TestTheKeyIsEncryptedAtRest:
         from cryptography.fernet import Fernet
 
         from app.config import settings
-        from app.services.ai.pool_manager import PoolManager
 
         await client.post('/portal/inference/nodes', json={**NODE, 'api_key': 'old-key-secret'}, headers=admin)
         monkeypatch.setattr(settings, 'secret_encryption_key', Fernet.generate_key().decode())
         monkeypatch.setattr(settings, 'secret_encryption_keys_previous', '')
         second = await added(client, {**NODE, 'node_id': 'gpu-hand-02', 'api_key': 'new'}, admin)
 
-        backends = await PoolManager().provider.load()
+        backends = await all_routed()
 
         assert [b.id for b in backends] == [second]
 

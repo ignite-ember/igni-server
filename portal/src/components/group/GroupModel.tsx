@@ -42,9 +42,8 @@ export function GroupModel({ groupId, current, isAdmin }: { groupId: string; cur
     },
   })
 
-  // Only what /v1/chat/completions serves: a pin applies to a chat request
-  // that names no model, and a /v1/messages request always names one.
-  const served = modelsQuery.data?.chat_completions ?? modelsQuery.data?.models ?? []
+  // Every served model, on either wire: igni reaches a /v1/messages-only one by name.
+  const served = modelsQuery.data?.models ?? []
   const models = current && !served.includes(current) ? [current, ...served] : served
 
   const hint = "Used when a person or agent doesn't pick one. An agent can name its own, and a request that names a model still gets it."

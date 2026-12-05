@@ -271,6 +271,22 @@ class ProducerFeedRow(SubjectRow):
     discarded_at: datetime | None
 
 
+class VmUsageRow(SubjectRow):
+    """`cloud_vm_usage`: what their VM used, a minute or fifteen minutes at a time."""
+
+    producer_kind: str
+    producer_id: str
+    resolution_s: int
+    bucket_start: datetime
+    node_id: str | None
+    samples: int
+    cpu_pct_sum: float
+    cpu_pct_max: float
+    memory_used_mib_sum: int
+    memory_used_mib_max: int
+    memory_limit_mib: int | None
+
+
 class InferenceNodeRow(SubjectRow):
     """`inference_nodes` they registered."""
 
@@ -312,4 +328,5 @@ class ThingsTheyCreated(BaseModel):
     legal_holds: list[LegalHoldRow]
     app_legal_holds: list[AppLegalHoldRow]
     producer_feed: list[ProducerFeedRow]
+    vm_usage: list[VmUsageRow]
     inference_nodes: list[InferenceNodeRow]

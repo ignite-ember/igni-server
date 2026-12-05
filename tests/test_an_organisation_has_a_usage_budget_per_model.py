@@ -1,17 +1,21 @@
-"""The super admin gives an organisation a usage budget per model, per calendar day or month (UTC).
+"""An organisation has a usage budget per model, per calendar day or month (UTC), set by its admins.
 
-A budget counts tokens (input plus output), requests, or both. Requests
-pass under it; once it is spent the next request is refused with 403 and a
-plain sentence for the person, before anything is sent upstream, on the
-OpenAI route and the Anthropic one alike. Use is counted when a call ends,
-in Redis, for budgeted models only, and reseeded from the organisation's
-usage rows when Redis has lost it. People, apps and spaces all spend the
-organisation's budget. The organisation's admins see their use against it.
-Each process holds an organisation's budgets for 30 seconds, none included.
+Its admins set them for their own organisation, and a super admin for any;
+one model's budget for one period at a time, so two admins changing
+different budgets never undo each other. A budget counts tokens (input plus
+output), requests, or both. Requests pass under it; once it is spent the
+next request is refused with 403 and a plain sentence for the person,
+before anything is sent upstream, on the OpenAI route and the Anthropic one
+alike. Use is counted when a call ends, in Redis, for budgeted models only,
+per organisation, and reseeded from the organisation's usage rows when
+Redis has lost it. People, apps and spaces all spend the organisation's
+budget. Each process holds an organisation's budgets for 30 seconds, none
+included.
 """
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, patch
 
@@ -25,7 +29,9 @@ from app.config import settings
 from app.db.redis.keys import key
 from app.db.sql.models.org_model_budget import OrgModelBudget
 from app.db.sql.org_model_budgets import OrgModelBudgetDB
+from app.db.sql.schemas.budget_limits import BudgetLimits
 from app.db.sql.schemas.budget_period import BudgetPeriod
+from app.db.sql.team import TeamDB
 from app.services.ai.backend import BackendLease
 from app.services.ai.budget_window import BudgetWindow
 from app.services.ai.chat.schemas import UpstreamCompletion
@@ -38,7 +44,7 @@ from app.services.ai.providers.kinds import BackendKind
 from tests.chat_proxy import NO_BACKOFF, pools, SpyPool
 from tests.cloud_fakes import FakeCloud, ScriptedProvider
 from tests.cloud_world import CloudOrg, make_super_admin
-from tests.conftest import audit_rows, auth_header
+from tests.conftest import audit_rows, auth_header, make_token
 
 pytestmark = pytest.mark.anyio
 
@@ -103,10 +109,15 @@ async def _chat(client, headers: dict[str, str], node: FakeModel, **body) -> htt
         )
 
 
-async def _budget(client, org: CloudOrg, *budgets: dict) -> httpx.Response:
-    return await client.put(
-        f'/portal/orgs/{org.org_id}/model-budgets', json={'budgets': list(budgets)}, headers=org.admin
-    )
+async def _budget(client, org: CloudOrg, *budgets: dict, headers: dict[str, str] | None = None) -> httpx.Response:
+    """Each budget set in turn by *headers* (the organisation's admin by default); the last answer."""
+    response = None
+    for budget in budgets:
+        response = await client.patch(
+            f'/portal/orgs/{org.org_id}/model-budgets', json=budget, headers=headers or org.admin
+        )
+    assert response is not None
+    return response
 
 
 def _this_months_sentence(model: str) -> str:
@@ -118,57 +129,174 @@ async def _counters(redis, org_id: str) -> list[str]:
     return [found async for found in redis.scan_iter(match=key('usage', org_id) + ':*')]
 
 
-class TestTheSuperAdminSetsThem:
-    async def test_a_budget_is_set_and_shown_with_no_use_yet(self, client, acme):
-        saved = await _budget(client, acme, {'model': 'm', 'period': 'month', 'max_tokens': 1000})
+def _limits(response: httpx.Response) -> list[tuple]:
+    return [(b['model'], b['period'], b['max_tokens'], b['max_requests']) for b in response.json()['budgets']]
+
+
+def _patches(org_id: str) -> list[dict]:
+    """The organisation's budget changes in its audit trail, newest first."""
+    rows = audit_rows(route='/v1/portal/orgs/{org_id}/model-budgets', target_id=org_id)
+    return [row for row in rows if row['method'] == 'PATCH']
+
+
+class TestTheOrganisationsAdminsSetThem:
+    async def test_an_org_admin_sets_one_for_their_own_organisation_and_it_is_audited(self, client):
+        org = await CloudOrg(client, slug='beta').create()
+
+        saved = await _budget(client, org, {'model': 'm', 'period': 'month', 'max_tokens': 1000})
 
         assert saved.status_code == 200, saved.text
+        assert _limits(saved) == [('m', 'month', 1000, None)]
         [budget] = saved.json()['budgets']
-        assert (budget['model'], budget['period'], budget['max_tokens'], budget['max_requests']) == (
-            'm',
-            'month',
-            1000,
-            None,
-        )
         assert (budget['used_tokens'], budget['used_requests']) == (0, 0)
-        assert saved.json()['updated_by'] == 'admin@acme.com'
-        [row] = [r for r in audit_rows(route='/v1/portal/orgs/{org_id}/model-budgets') if r['method'] == 'PUT']
-        assert (row['target_type'], row['target_id']) == ('organization', acme.org_id)
-        assert row['detail'] == {'budgets': ['m/month: tokens 1000, requests None']}
+        assert budget['updated_by'] == saved.json()['updated_by'] == 'admin@beta.com'
+        [row] = _patches(org.org_id)
+        assert (row['target_type'], row['target_id']) == ('organization', org.org_id)
+        assert row['actor_user_id'] == org.admin_id
+        assert row['detail'] == {'model': 'm', 'period': 'month', 'max_tokens': 1000, 'max_requests': None}
 
-    async def test_an_org_admin_sees_them_and_cannot_set_them(self, client):
+    async def test_an_org_admin_cannot_set_or_see_another_organisations(self, client):
+        mine = await CloudOrg(client, slug='beta').create()
+        theirs = await CloudOrg(client, slug='gamma').create()
+
+        refused = await _budget(client, theirs, {'model': 'm', 'period': 'day', 'max_requests': 1}, headers=mine.admin)
+        hidden = await client.get(f'/portal/orgs/{theirs.org_id}/model-budgets', headers=mine.admin)
+
+        assert (refused.status_code, hidden.status_code) == (403, 403)
+        assert (await client.get(f'/portal/orgs/{theirs.org_id}/model-budgets', headers=theirs.admin)).json()[
+            'budgets'
+        ] == []
+
+    async def test_a_member_can_neither_set_nor_see_them(self, client):
         org = await CloudOrg(client, slug='beta').create()
         _, member = await org.person('ada@beta.com')
 
-        refused = await _budget(client, org, {'model': 'm', 'period': 'day', 'max_requests': 1})
-        seen = await client.get(f'/portal/orgs/{org.org_id}/model-budgets', headers=org.admin)
+        refused = await _budget(client, org, {'model': 'm', 'period': 'day', 'max_requests': 1}, headers=member)
         hidden = await client.get(f'/portal/orgs/{org.org_id}/model-budgets', headers=member)
 
-        assert refused.status_code == 403
-        assert (seen.status_code, seen.json()['budgets']) == (200, [])
-        assert hidden.status_code == 403
+        assert (refused.status_code, hidden.status_code) == (403, 403)
 
-    @pytest.mark.parametrize(
-        'budgets',
-        [
-            [{'model': 'm', 'period': 'month'}],
-            [{'model': 'm', 'period': 'week', 'max_tokens': 5}],
-            [{'model': 'm', 'period': 'day', 'max_tokens': 0}],
-            [{'model': 'm', 'period': 'day', 'max_tokens': 5}, {'model': 'm', 'period': 'day', 'max_requests': 1}],
-        ],
-        ids=['no-limit', 'no-such-period', 'zero', 'twice'],
-    )
-    async def test_a_budget_that_means_nothing_is_refused(self, client, acme, budgets):
-        assert (await _budget(client, acme, *budgets)).status_code == 422
+    async def test_a_super_admin_sets_them_in_an_organisation_they_are_not_in(self, client):
+        org = await CloudOrg(client, slug='beta').create()
+        server = await CloudOrg(client, slug='server').create()
+        await make_super_admin(server.admin_id)
+
+        saved = await _budget(client, org, {'model': 'm', 'period': 'day', 'max_requests': 3}, headers=server.admin)
+
+        assert saved.status_code == 200, saved.text
+        assert _limits(saved) == [('m', 'day', None, 3)]
+        assert saved.json()['budgets'][0]['updated_by'] == 'admin@server.com'
+        [row] = _patches(org.org_id)
+        assert row['actor_user_id'] == server.admin_id
 
     async def test_an_unknown_organisation_is_not_found(self, client, acme):
-        response = await client.put(
+        response = await client.patch(
             '/portal/orgs/no-such-org/model-budgets',
-            json={'budgets': [{'model': 'm', 'period': 'day', 'max_requests': 1}]},
+            json={'model': 'm', 'period': 'day', 'max_requests': 1},
             headers=acme.admin,
         )
 
         assert response.status_code == 404
+
+
+class TestOneBudgetChangesAtATime:
+    async def test_a_limit_left_out_is_kept(self, client, acme):
+        await _budget(client, acme, {'model': 'm', 'period': 'day', 'max_tokens': 500})
+
+        saved = await _budget(client, acme, {'model': 'm', 'period': 'day', 'max_requests': 9})
+
+        assert _limits(saved) == [('m', 'day', 500, 9)]
+
+    async def test_a_null_limit_removes_only_that_limit(self, client, acme):
+        await _budget(client, acme, {'model': 'm', 'period': 'day', 'max_tokens': 500, 'max_requests': 9})
+
+        saved = await _budget(client, acme, {'model': 'm', 'period': 'day', 'max_tokens': None})
+
+        assert _limits(saved) == [('m', 'day', None, 9)]
+
+    async def test_a_budget_left_limiting_nothing_is_removed_and_audited_as_such(self, client, acme):
+        await _budget(client, acme, {'model': 'm', 'period': 'day', 'max_requests': 9})
+
+        saved = await _budget(client, acme, {'model': 'm', 'period': 'day', 'max_requests': None})
+
+        assert (saved.status_code, _limits(saved)) == (200, [])
+        assert _patches(acme.org_id)[0]['detail'] == {
+            'model': 'm',
+            'period': 'day',
+            'max_tokens': None,
+            'max_requests': None,
+        }
+
+    async def test_removing_a_budget_that_is_not_there_changes_nothing(self, client, acme):
+        saved = await _budget(client, acme, {'model': 'm', 'period': 'month', 'max_tokens': None, 'max_requests': None})
+
+        assert (saved.status_code, _limits(saved)) == (200, [])
+
+    async def test_other_models_and_the_other_period_are_left_alone(self, client, acme):
+        await _budget(
+            client,
+            acme,
+            {'model': 'm', 'period': 'day', 'max_requests': 1},
+            {'model': 'm', 'period': 'month', 'max_requests': 20},
+            {'model': 'other', 'period': 'day', 'max_tokens': 7},
+        )
+
+        saved = await _budget(client, acme, {'model': 'm', 'period': 'day', 'max_requests': 2})
+
+        assert _limits(saved) == [('m', 'day', None, 2), ('m', 'month', None, 20), ('other', 'day', 7, None)]
+
+    async def test_two_admins_changing_one_budget_at_once_keep_both_changes(self, client):
+        org = await CloudOrg(client, slug='beta').create()
+        other_id, _ = await org.person('ops@beta.com')
+        await TeamDB().update_role(org.org_id, user_id=other_id, role='admin')
+        other = auth_header(make_token(other_id, org_id=org.org_id))
+
+        await asyncio.gather(
+            _budget(client, org, {'model': 'm', 'period': 'day', 'max_tokens': 100}),
+            _budget(client, org, {'model': 'm', 'period': 'day', 'max_requests': 5}, headers=other),
+        )
+
+        listed = await client.get(f'/portal/orgs/{org.org_id}/model-budgets', headers=org.admin)
+        assert _limits(listed) == [('m', 'day', 100, 5)]
+
+    async def test_changes_to_one_budget_at_once_run_one_after_the_other(self, acme):
+        def tokens(n: int):
+            return lambda current: BudgetLimits(max_tokens=n, max_requests=current.max_requests)
+
+        def requests(n: int):
+            return lambda current: BudgetLimits(max_tokens=current.max_tokens, max_requests=n)
+
+        changes = [tokens(n) if n % 2 else requests(n) for n in range(1, 21)]
+        await asyncio.gather(
+            *(OrgModelBudgetDB().change(acme.org_id, 'm', BudgetPeriod.DAY, c, by_user_id=None) for c in changes)
+        )
+
+        [row] = await OrgModelBudgetDB().of(acme.org_id)
+        assert row.max_tokens is not None and row.max_requests is not None
+
+    @pytest.mark.parametrize(
+        'budget',
+        [
+            {'model': 'm', 'period': 'month'},
+            {'model': 'm', 'period': 'week', 'max_tokens': 5},
+            {'model': 'm', 'period': 'day', 'max_tokens': 0},
+            {'model': 'm', 'period': 'day', 'max_requests': 2_147_483_648},
+            {'model': 'm', 'period': 'day', 'max_tokens': 2**53},
+            {'model': '', 'period': 'day', 'max_tokens': 5},
+        ],
+        ids=['no-limit-sent', 'no-such-period', 'zero', 'too-many-requests', 'too-many-tokens', 'no-model'],
+    )
+    async def test_a_change_that_means_nothing_is_refused(self, client, acme, budget):
+        assert (await _budget(client, acme, budget)).status_code == 422
+
+    async def test_the_old_whole_list_replace_is_gone(self, client, acme):
+        response = await client.put(
+            f'/portal/orgs/{acme.org_id}/model-budgets',
+            json={'budgets': [{'model': 'm', 'period': 'day', 'max_requests': 1}]},
+            headers=acme.admin,
+        )
+
+        assert response.status_code == 405
 
 
 class TestASpentBudgetRefuses:
@@ -277,6 +405,20 @@ class TestTheAnthropicRoute:
 
 
 class TestTheCount:
+    async def test_only_the_organisations_own_use_counts_against_its_budget(self, client, acme, node, redis):
+        beta = await CloudOrg(client, slug='beta').create()
+        await _budget(client, acme, {'model': 'm', 'period': 'day', 'max_requests': 1})
+
+        by_beta = [(await _chat(client, beta.admin, node, model='m')).status_code for _ in range(2)]
+        first = await _chat(client, acme.admin, node, model='m')
+        second = await _chat(client, acme.admin, node, model='m')
+
+        assert by_beta == [200, 200], 'an organisation without a budget is not held back by another one'
+        assert (first.status_code, second.status_code) == (200, 403)
+        assert await _counters(redis, beta.org_id) == []
+        listed = (await client.get(f'/portal/orgs/{acme.org_id}/model-budgets', headers=acme.admin)).json()
+        assert listed['budgets'][0]['used_requests'] == 1
+
     async def test_an_organisation_without_a_budget_writes_no_counter(self, client, acme, node, redis):
         await _chat(client, acme.admin, node)
 
@@ -395,8 +537,8 @@ class TestTheBudgetsAreCached:
 
     async def test_a_change_from_another_worker_is_seen_after_the_ttl(self, client, acme, node, clock):
         await _chat(client, acme.admin, node)
-        await OrgModelBudgetDB().replace(
-            acme.org_id, [OrgModelBudget(org_id=acme.org_id, model='m', period='month', max_requests=1)]
+        await OrgModelBudgetDB().change(
+            acme.org_id, 'm', BudgetPeriod.MONTH, lambda _: BudgetLimits(max_requests=1), by_user_id=None
         )
 
         within = await _chat(client, acme.admin, node)

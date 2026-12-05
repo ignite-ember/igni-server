@@ -92,7 +92,7 @@ class MessagesUpstream:
                 break
         if resp.status_code != 200:
             logger.error('Upstream Messages error %s from %s: %s', resp.status_code, lease.backend_id, resp.text[:500])
-            raise UpstreamError(resp.status_code, resp.text)
+            raise UpstreamError(resp.status_code, resp.text, resp.headers)
         try:
             sent: dict[str, Any] = resp.json()
             return ProviderReply(message=ProviderMessage.model_validate(sent), sent=sent)
@@ -118,7 +118,7 @@ class MessagesUpstream:
                                 lease.backend_id,
                                 error_body[:500],
                             )
-                            raise UpstreamError(resp.status_code, error_body)
+                            raise UpstreamError(resp.status_code, error_body, resp.headers)
                         source = BedrockLines(resp) if lease.kind is BackendKind.BEDROCK else resp
                         async for event in events_of(lines_with_keepalive(source)):
                             yield event

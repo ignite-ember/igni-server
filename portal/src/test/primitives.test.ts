@@ -64,8 +64,10 @@ const CEILINGS: Record<string, number> = {
   // grid's 1px row track (each card spans its own height in them), the
   // refused build box's hairline, the build log's 320px height and the
   // profile page's 110px narrowest field (three to a row in its column).
-  'ui/kit.css': 103,
+  'ui/kit.css': 102,
   'pages/GroupsPage.css': 17,
+  // A usage budget's meter under its setting's label: 320px to read at, no wider than the row; no token sizes a meter.
+  'components/budgets/budgets.css': 1,
   // Component widths and fixed heights, kept deliberately: there is no
   // token for "how wide a filter dropdown should be", and a
   // spacing token used as a width is a token used for the wrong thing.
@@ -79,6 +81,10 @@ const CEILINGS: Record<string, number> = {
   // white icon ink on accent tiles, the working tile's 18px glow, the hover
   // card's 240px width (placeTip measures it) and the 560px phone breakpoint.
   'components/cloud/live/live.css': 6,
+  // Usage: the eight categorical chart hues for each theme (no token names a
+  // chart series), the 10px band swatch, and the capacity key's 14px dashed
+  // stroke, 2px like the line it stands for.
+  'components/cloud/usage/usage.css': 20,
 }
 
 function stylesheets(dir: string, found: string[] = []): string[] {

@@ -39,13 +39,11 @@ import redis.asyncio as aioredis
 
 from app.config import settings
 from app.db.redis.keys import key as redis_key
-from app.db.sql.schemas.available_to import AvailableTo
 from app.monitoring import CHAT_LEASES
 from app.services.ai.backend import BackendLease, InferenceBackend
 from app.services.ai.backend_provider import BackendConfigError, InferenceBackendProvider
 from app.services.ai.connection_scope import ConnectionScope
 from app.services.ai.connection_viewer import ConnectionViewer
-from app.services.ai.family_output_limits import family_max_output_tokens
 from app.services.ai.health import combine
 from app.services.ai.node_drain import NodeDrainRegistry
 from app.services.ai.providers.kinds import Wire
@@ -92,6 +90,7 @@ class InferenceBackendPool:
         # any script that calls ``asyncio.run``.
         self._redis_by_loop: dict[int, aioredis.Redis] = {}
         self._inflight_prefix = redis_key('backends', 'inflight') + ':'
+        self._model_inflight_prefix = redis_key('backends', 'model_inflight') + ':'
         self._sticky_prefix = redis_key('backends', 'sticky') + ':'
         self._routing_key = redis_key('backends', 'routing')
 
@@ -135,6 +134,7 @@ class InferenceBackendPool:
         model: str | None = None,
         exclude_backend_id: str | None = None,
         wire: Wire = Wire.OPENAI,
+        images: bool = False,
     ):
         """Hold a backend speaking *wire* for the duration of one request.
 
@@ -145,7 +145,9 @@ class InferenceBackendPool:
         up after each one would mean the gauge is wrong for as long as
         the lease timeout, which is exactly when scheduling matters.
         """
-        held = await self.acquire(user_id, org_id=org_id, model=model, exclude_backend_id=exclude_backend_id, wire=wire)
+        held = await self.acquire(
+            user_id, org_id=org_id, model=model, exclude_backend_id=exclude_backend_id, wire=wire, images=images
+        )
         try:
             yield held
         finally:
@@ -159,6 +161,7 @@ class InferenceBackendPool:
         model: str | None = None,
         exclude_backend_id: str | None = None,
         wire: Wire = Wire.OPENAI,
+        images: bool = False,
     ) -> BackendLease:
         """Claim a backend speaking *wire* that *org_id* may use: its own first, then a shared one.
 
@@ -174,12 +177,16 @@ class InferenceBackendPool:
 
         ``exclude_backend_id`` skips a node that just failed and bypasses
         stickiness, so a retry does not land back on the broken one.
+
+        A request carrying *images* goes only to a connection where its model
+        accepts them, while one does; when none does it is routed as any other.
+        A model's own requests-at-a-time limit counts as the connection's does:
+        at it, the next connection is tried, and with none the caller waits.
         """
         redis_client = await self._get_redis()
-        backends = await self._provider.load()
-        await self._flush_sticky_if_config_changed(redis_client, backends)
+        await self._flush_sticky_if_config_changed(redis_client, await self._provider.load())
 
-        visible = self._visible(backends, org_id)
+        visible = self._visible(await self._provider.for_org(org_id), org_id)
 
         # An operator's decision, applied at selection rather than by
         # hiding the node: a drained node still appears in the portal, or
@@ -205,12 +212,19 @@ class InferenceBackendPool:
             # and every adapter, and any of those names may be asked for.
             matching = [backend for backend in candidates if backend.serves(model)]
             if not matching:
-                available = [name for backend in candidates for name in backend.models]
+                available = [name for backend in candidates for name in backend.enabled_models]
                 elsewhere = next((backend.wire for backend in other if backend.serves(model)), None)
                 raise ModelNotAvailableError(model=model, available=available, served_on=elsewhere)
             candidates = matching
-        elif not candidates:
-            raise NoBackendForWireError(wire)
+        else:
+            # "Any model" still needs one switched on.
+            candidates = [backend for backend in candidates if backend.serves(None)]
+            if not candidates:
+                raise NoBackendForWireError(wire)
+
+        if images:
+            seeing = [backend for backend in candidates if backend.accepts_images_for(model or backend.primary_model)]
+            candidates = seeing or candidates
 
         if exclude_backend_id is not None:
             remaining = [backend for backend in candidates if backend.id != exclude_backend_id]
@@ -224,7 +238,7 @@ class InferenceBackendPool:
                 sticky = await self._sticky_pick(redis_client, tier, user_id=user_id, model=model)
                 if sticky is not None:
                     return await self._claim(redis_client, sticky, model=model)
-            chosen = await self._least_loaded(redis_client, tier)
+            chosen = await self._least_loaded(redis_client, tier, model=model)
             if chosen is None:
                 continue
             if exclude_backend_id is None:
@@ -235,42 +249,52 @@ class InferenceBackendPool:
     async def release(self, lease: BackendLease) -> None:
         """Give a backend's slot back. Safe to call twice."""
         redis_client = await self._get_redis()
-        await redis_client.zrem(f'{self._inflight_prefix}{lease.backend_id}', lease.lease_id)
+        gauge = lease.gauge_id or lease.backend_id
+        await redis_client.zrem(f'{self._inflight_prefix}{gauge}', lease.lease_id)
+        await redis_client.zrem(self._model_inflight_key(gauge, lease.model), lease.lease_id)
 
     async def served_models(self, *, org_id: str | None = None) -> list[ServedModel]:
         """Each model a backend *org_id* may use serves, once, in the order first named.
 
-        Its longest reply is the smallest maximum its connections set, else its family's default.
+        Its longest reply is the smallest of its connections' (`InferenceBackend.output_limit_for`), with
+        where that one came from; its context length the smallest its servers reported. It takes images
+        when it does on every connection serving it. A model switched off on a connection is not served there.
         """
-        backends = self._visible(await self._provider.load(), org_id)
+        backends = self._visible(await self._provider.for_org(org_id), org_id)
         drained = await self._drains.drained_ids()
         served: dict[str, ServedModel] = {}
         for backend in backends:
             if backend.id not in drained:
-                for name in backend.models:
+                for name in backend.enabled_models:
+                    sees = backend.accepts_images_for(name)
                     known = served.get(name)
                     if known is None:
-                        served[name] = known = ServedModel(id=name, wire=backend.wire, multimodal=backend.multimodal)
-                    elif not backend.multimodal:
+                        served[name] = known = ServedModel(id=name, wire=backend.wire, multimodal=sees)
+                    elif not sees:
                         known.multimodal = False
-                    if backend.max_output_tokens is not None:
-                        known.max_output_tokens = min(
-                            known.max_output_tokens or backend.max_output_tokens, backend.max_output_tokens
-                        )
-        for model in served.values():
-            if model.max_output_tokens is None:
-                model.max_output_tokens = family_max_output_tokens(model.id)
+                    self._hold_to(known, backend, name)
         return list(served.values())
+
+    @staticmethod
+    def _hold_to(known: ServedModel, backend: InferenceBackend, name: str) -> None:
+        """Fold *backend*'s limits for *name* into *known*: the smallest of each wins."""
+        limit = backend.output_limit_for(name)
+        if limit is not None and (known.max_output_tokens is None or limit.tokens < known.max_output_tokens):
+            known.max_output_tokens = limit.tokens
+            known.max_output_tokens_source = limit.source
+        context = backend.detected_for(name).context_length
+        if context is not None and (known.context_length is None or context < known.context_length):
+            known.context_length = context
 
     async def models_on(self, wire: Wire, *, org_id: str | None = None) -> set[str]:
         """Every model a backend *org_id* may use serves on `wire` — a model may be served on both."""
-        backends = self._visible(await self._provider.load(), org_id)
+        backends = self._visible(await self._provider.for_org(org_id), org_id)
         drained = await self._drains.drained_ids()
         return {
             name
             for backend in backends
             if backend.id not in drained and backend.wire == wire
-            for name in backend.models
+            for name in backend.enabled_models
         }
 
     async def list_available_models(self, *, org_id: str | None = None) -> list[tuple[str, str]]:
@@ -279,7 +303,7 @@ class InferenceBackendPool:
         The CLI asks so it can advertise which model identifiers this
         deployment accepts.
         """
-        backends = self._visible(await self._provider.load(), org_id)
+        backends = self._visible(await self._provider.for_org(org_id), org_id)
         # Drained nodes are not advertised: offering a model that only a
         # drained node serves produces a request that cannot be routed.
         drained = await self._drains.drained_ids()
@@ -288,12 +312,13 @@ class InferenceBackendPool:
             if backend.id not in drained:
                 # Every id the node answers to, so an adapter is
                 # advertised as its own selectable model.
-                for name in backend.models:
+                for name in backend.enabled_models:
                     pairs.setdefault((name, backend.base_url), None)
         return list(pairs.keys())
 
     async def backend_statuses(
         self,
+        backends: list[InferenceBackend],
         *,
         registered: dict[str, RegisteredNode],
         sources: dict[str, str],
@@ -308,7 +333,7 @@ class InferenceBackendPool:
         registry, look up sources and probe.
         """
         redis_client = await self._get_redis()
-        backends = [backend for backend in await self._provider.load() if viewer.sees(backend)]
+        backends = [backend for backend in backends if viewer.sees(backend)]
         drains = await self._drains.all()
         now = time.time()
 
@@ -345,8 +370,6 @@ class InferenceBackendPool:
                     registered_at=node.registered_at if node is not None else None,
                     drain=drains.get(backend.id),
                     owner_org_id=backend.owner_org_id,
-                    available_to=AvailableTo.ALL if backend.available_org_ids is None else AvailableTo.CHOSEN,
-                    available_org_ids=sorted(backend.available_org_ids or ()) if viewer.every_org else [],
                 )
             )
         return statuses
@@ -376,8 +399,10 @@ class InferenceBackendPool:
         visible = [backend for backend in backends if backend.visible_to(org_id)]
         if not visible:
             raise BackendConfigError(
-                'No inference backends are available to this organisation. A super admin can add a shared '
-                'one, or an organisation admin one of its own, from the portal.'
+                'No inference backends are available to this organisation. Its admins, or a super admin, add its '
+                'connections on its Models & limits page in the portal; the operator can also set '
+                'inference_backends_path (a JSON file) or inference_backends (the same JSON inline), or have '
+                'nodes register themselves against /v1/nodes.'
             )
         return visible
 
@@ -410,8 +435,8 @@ class InferenceBackendPool:
         backend = next((b for b in candidates if b.id == assigned), None)
         if backend is None:
             return None
-        if await self._in_flight(redis_client, backend) >= backend.max_concurrent:
-            # Pinned node is full. Fall through to least-loaded rather
+        if await self._load(redis_client, backend, model=model) >= 1.0:
+            # Pinned node is full, or the model is at its own limit there. Fall through to least-loaded rather
             # than queueing behind it — a warm cache is worth a lot, but
             # not worth waiting for a saturated GPU.
             return None
@@ -423,23 +448,44 @@ class InferenceBackendPool:
         The prune is what keeps a crashed worker from permanently
         inflating a node's load.
         """
-        key = f'{self._inflight_prefix}{backend.id}'
+        key = f'{self._inflight_prefix}{backend.gauge_id}'
         await redis_client.zremrangebyscore(key, '-inf', time.time() - self.lease_timeout)
         return int(await redis_client.zcard(key))
 
+    def _model_inflight_key(self, gauge_id: str, model: str) -> str:
+        # Neither a connection's id nor an organisation's has a colon, so the gauge and the model cannot run
+        # into each other.
+        return f'{self._model_inflight_prefix}{gauge_id}:{model}'
+
+    async def _model_in_flight(self, redis_client: aioredis.Redis, backend: InferenceBackend, model: str) -> int:
+        """Current concurrency for one model on a backend, pruning abandoned leases as `_in_flight` does."""
+        key = self._model_inflight_key(backend.gauge_id, model)
+        await redis_client.zremrangebyscore(key, '-inf', time.time() - self.lease_timeout)
+        return int(await redis_client.zcard(key))
+
+    async def _load(self, redis_client: aioredis.Redis, backend: InferenceBackend, *, model: str | None) -> float:
+        """How full *backend* is for *model*: the larger of its own ratio and the model's; 1.0 or more is full."""
+        ratio = await self._in_flight(redis_client, backend) / backend.max_concurrent
+        served = model or backend.primary_model
+        limit = backend.model_concurrency_limit(served)
+        if limit is not None:
+            ratio = max(ratio, await self._model_in_flight(redis_client, backend, served) / limit)
+        return ratio
+
     async def _least_loaded(
-        self, redis_client: aioredis.Redis, candidates: list[InferenceBackend]
+        self, redis_client: aioredis.Redis, candidates: list[InferenceBackend], *, model: str | None = None
     ) -> InferenceBackend | None:
-        """The candidate with the most headroom, or None if all are full.
+        """The candidate with the most headroom for *model*, or None if all are full.
 
         Compared by *ratio* rather than absolute count so a mixed cluster
         balances sensibly — an 8-slot node with 4 in flight is as loaded
-        as a 64-slot node with 32, and should be treated that way.
+        as a 64-slot node with 32, and should be treated that way. A model
+        with its own limit is as full as the fuller of it and its node.
         """
         best: InferenceBackend | None = None
         best_ratio = 1.0
         for backend in candidates:
-            ratio = await self._in_flight(redis_client, backend) / backend.max_concurrent
+            ratio = await self._load(redis_client, backend, model=model)
             if ratio < 1.0 and ratio < best_ratio:
                 best, best_ratio = backend, ratio
         return best
@@ -455,15 +501,18 @@ class InferenceBackendPool:
         weights.
         """
         lease_id = uuid.uuid4().hex
-        key = f'{self._inflight_prefix}{backend.id}'
+        served = model or backend.primary_model
+        now = time.time()
         pipe = redis_client.pipeline()
-        pipe.zadd(key, {lease_id: time.time()})
-        # The TTL is a backstop for a node removed from the config while
-        # leases are outstanding; pruning handles the normal case.
-        pipe.expire(key, self.lease_timeout * 2)
+        # Counted per model too, always: a limit set later then sees what is already running.
+        for key in (f'{self._inflight_prefix}{backend.gauge_id}', self._model_inflight_key(backend.gauge_id, served)):
+            pipe.zadd(key, {lease_id: now})
+            # The TTL is a backstop for a node removed from the config while
+            # leases are outstanding; pruning handles the normal case.
+            pipe.expire(key, self.lease_timeout * 2)
         await pipe.execute()
         CHAT_LEASES.labels(scope=backend.scope.value).inc()
-        return BackendLease.for_backend(backend, lease_id=lease_id, model=model or backend.primary_model)
+        return BackendLease.for_backend(backend, lease_id=lease_id, model=served)
 
     async def _flush_sticky_if_config_changed(
         self, redis_client: aioredis.Redis, backends: list[InferenceBackend]

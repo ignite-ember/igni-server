@@ -19,6 +19,7 @@ import json
 import pytest
 
 from app.services.ai.backend import InferenceBackend
+from app.services.ai.backend_pool import InferenceBackendPool
 from app.services.ai.backend_provider import BackendConfigError, InferenceBackendProvider
 from app.services.ai.providers.auth import AuthMethod
 from app.services.ai.providers.kinds import BackendKind, Wire
@@ -94,12 +95,16 @@ class TestConfiguration:
             InferenceBackendProvider(path=str(tmp_path / 'nope.json'))._read_static()
 
     async def test_nothing_configured_and_nothing_registered_explains_every_option(self):
-        """Static config is no longer required — the registry alone is a
-        valid deployment — so this fires only when both are empty, and it
-        has to name all three ways out."""
+        """Neither the static config nor the registry is required — an organisation may have its own
+        connections only — so the operator's list may be empty; a request with nothing to route to is
+        refused naming every way out."""
         provider = InferenceBackendProvider(path='', inline='', registry=FakeRegistry())
-        with pytest.raises(BackendConfigError, match='inference_backends_path'):
-            await provider.load()
+        assert await provider.load() == []
+        pool = InferenceBackendPool(provider=provider)
+        with pytest.raises(BackendConfigError) as caught:
+            await pool.served_models(org_id=None)
+        for way in ('Models & limits', 'inference_backends_path', 'inference_backends', '/v1/nodes'):
+            assert way in str(caught.value)
 
     async def test_registered_nodes_alone_are_enough(self):
         """A deployment whose GPUs all come and go configures no file at
@@ -293,6 +298,7 @@ class TestACloudBackendsLease:
             'model_ids': {'gemini-pro': 'google/gemini-2.5-pro'},
             'owner_org_id': None,
             'max_output_tokens': None,
+            'gauge_id': 'vertex-eu',
         }
         assert lease.upstream_model(lease.model) == 'google/gemini-2.5-pro'
 

@@ -15,7 +15,7 @@ from contextlib import aclosing
 import logging
 
 from app.api.base_v1.schema.messages import AnthropicErrorBody
-from app.services.ai.chat.errors import NoOtherNode
+from app.services.ai.chat.errors import NodeRateLimited, NoOtherNode
 from app.services.ai.chat.tails import TailRunner
 from app.services.ai.messages.context import MessagesContext
 from app.services.ai.messages.upstream import MessagesUpstream
@@ -77,7 +77,11 @@ class MessagesStream:
                 if closing:
                     raise
                 failed_backend_id = self._ctx.lease.backend_id
-                if started or self._retry.gives_up(attempt=attempt, failure=failure):
+                if (
+                    started
+                    or self._retry.gives_up(attempt=attempt, failure=failure)
+                    or not await self._fail_over(failed_backend_id=failed_backend_id, failure=failure)
+                ):
                     logger.error('Upstream %s on %s, ending the stream', failure.label, failed_backend_id)
                     reason = failure.reason
                     yield AnthropicErrorBody.sse_frame(
@@ -92,10 +96,17 @@ class MessagesStream:
                 self._tally.start_over()
                 await self._retry.pause(attempt)
                 attempt += 1
-                try:
-                    await self._ctx.fail_over(failed_backend_id=failed_backend_id)
-                except NoOtherNode as exc:
-                    logger.warning('No other backend after %s failed; retrying it: %s', failed_backend_id, exc)
+
+    async def _fail_over(self, *, failed_backend_id: str, failure: UpstreamFailure) -> bool:
+        """Move to another backend; with none to take, retry on this one. False when it is rate limited."""
+        try:
+            await self._ctx.fail_over(failed_backend_id=failed_backend_id, failure=failure)
+        except NodeRateLimited as exc:
+            logger.warning('Not retrying: %s', exc)
+            return False
+        except NoOtherNode as exc:
+            logger.warning('No other backend after %s failed; retrying it: %s', failed_backend_id, exc)
+        return True
 
     async def _finish(self, attempts: AsyncGenerator[str, None]) -> None:
         if self._tally.recorded:

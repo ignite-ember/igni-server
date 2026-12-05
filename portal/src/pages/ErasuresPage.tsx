@@ -10,20 +10,18 @@
 
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import type { Erasure, ErasureList, UserMe } from '../types'
-import { Banner } from '../ui/Banner'
 import { Button } from '../ui/Button'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { formatDay } from '../ui/dates'
 import { DetailSection } from '../ui/DetailSection'
-import { Dialog } from '../ui/Dialog'
 import { Field } from '../ui/Field'
 import { Icon } from '../ui/Icon'
-import { Textarea, TextInput } from '../ui/inputs'
+import { TextInput } from '../ui/inputs'
 import { Menu, type MenuEntry } from '../ui/Menu'
 import { PageEmpty } from '../ui/PageEmpty'
 import { SavedTick } from '../ui/SavedTick'
@@ -128,18 +126,14 @@ function RetentionPeriod({ orgId }: { orgId: string }) {
   )
 }
 
-type Pending =
-  | { kind: 'hold'; row: Erasure }
-  | { kind: 'release'; row: Erasure }
-  | { kind: 'delete'; row: Erasure }
+type Pending = { kind: 'release'; row: Erasure } | { kind: 'delete'; row: Erasure }
 
 export function ErasuresPage() {
   const queryClient = useQueryClient()
   const toast = useToast()
+  const navigate = useNavigate()
   const [params] = useSearchParams()
   const [pending, setPending] = useState<Pending | null>(null)
-  const [reason, setReason] = useState('')
-  const [reasonError, setReasonError] = useState<string | null>(null)
 
   const me = useQuery({
     queryKey: ['me'],
@@ -170,14 +164,6 @@ export function ErasuresPage() {
       toast({ title: 'Deleting now', body: 'Their workspace is being deleted in the background.' })
     },
   })
-  const hold = useMutation({
-    mutationFn: ({ row, why }: { row: Erasure; why: string }) => client.put(holdPath(row), { reason: why }),
-    onSuccess: () => {
-      refresh()
-      setPending(null)
-      toast({ title: 'On hold', body: 'Nothing is deleted while the hold stands.' })
-    },
-  })
   const release = useMutation({
     mutationFn: (row: Erasure) => client.delete(holdPath(row)),
     onSuccess: () => {
@@ -198,7 +184,10 @@ export function ErasuresPage() {
       items.push({ label: 'Release hold', icon: 'lock', onSelect: () => setPending({ kind: 'release', row }) })
     }
     if (row.producer.kind !== 'space' && row.state === 'scheduled') {
-      items.push({ label: 'Hold', icon: 'lock', onSelect: () => setPending({ kind: 'hold', row }) })
+      // Placing a hold asks why, on a page of its own.
+      const org = params.get('org')
+      const to = `/compliance/retention/hold/${row.producer.kind}/${encodeURIComponent(row.producer.id)}${org ? `?org=${encodeURIComponent(org)}` : ''}`
+      items.push({ label: 'Hold', icon: 'lock', onSelect: () => navigate(to) })
     }
     if (row.producer.kind === 'person' && row.state === 'scheduled') {
       items.push({ kind: 'divider' }, { label: 'Delete now', icon: 'trash', danger: true, onSelect: () => setPending({ kind: 'delete', row }) })
@@ -293,42 +282,6 @@ export function ErasuresPage() {
           onCancel={() => setPending(null)}
           onConfirm={() => release.mutate(pending.row)}
         />
-      )}
-
-      {pending?.kind === 'hold' && (
-        <Dialog
-          title={`Hold ${nameOf(pending.row)}?`}
-          onClose={() => setPending(null)}
-          busy={hold.isPending}
-          onSubmit={() => {
-            const why = reason.trim()
-            if (!why) return setReasonError('Say why, for the record.')
-            hold.mutate({ row: pending.row, why })
-          }}
-          footer={
-            <>
-              <Button onClick={() => setPending(null)} disabled={hold.isPending}>
-                Cancel
-              </Button>
-              <Button type="submit" variant="primary" busy={hold.isPending}>
-                Hold
-              </Button>
-            </>
-          }
-        >
-          <p>Nothing of theirs is deleted while the hold stands. Use it for litigation or an investigation.</p>
-          <Field label="Why" hint="Kept with the hold, e.g. a case number." error={reasonError}>
-            <Textarea
-              value={reason}
-              maxLength={2000}
-              onChange={(e) => {
-                setReason(e.target.value)
-                setReasonError(null)
-              }}
-            />
-          </Field>
-          {hold.isError && <Banner title="Not held">{refusalOf(hold.error)}</Banner>}
-        </Dialog>
       )}
     </div>
   )

@@ -81,6 +81,8 @@ class _FakeStreamResponse:
     def __init__(self, lines: list[str], status_code: int = 200):
         self.status_code = status_code
         self._lines = lines
+        # A real response always has headers; a refusal may carry Retry-After in them.
+        self.headers = httpx.Headers()
 
     async def aiter_lines(self):
         for line in self._lines:

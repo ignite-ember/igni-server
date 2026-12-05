@@ -1,14 +1,11 @@
-"""Usage budgets per organisation and model: the super admin sets them, the organisation's admins see them."""
+"""Usage budgets per organisation and model: its admins, or a super admin, see and set them."""
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Request
 
-from app.api.base_v1.schema.portal.model_budgets import ModelBudgetsBody, ModelBudgetsResponse
-from app.api.base_v1.schema.portal.user import PortalAccount
+from app.api.base_v1.schema.portal.model_budgets import ModelBudgetChange, ModelBudgetsResponse
 from app.middlewares.request_audit import RequestAudit
 from app.security.org_authority import OrgAuthority, require_org_authority
-from app.security.super_admin import require_super_admin
 from app.services.portal.model_budget_settings import ModelBudgetSettings
-from app.services.portal.org_errors import OrgNotFound
 
 router = APIRouter()
 
@@ -19,14 +16,13 @@ async def get_budgets(authority: OrgAuthority = Depends(require_org_authority)) 
     return await ModelBudgetSettings().of(authority.org_id)
 
 
-@router.put('/orgs/{org_id}/model-budgets', response_model=ModelBudgetsResponse)
-async def set_budgets(
-    request: Request, org_id: str, body: ModelBudgetsBody, admin: PortalAccount = Depends(require_super_admin)
+@router.patch('/orgs/{org_id}/model-budgets', response_model=ModelBudgetsResponse)
+async def change_budget(
+    request: Request, body: ModelBudgetChange, authority: OrgAuthority = Depends(require_org_authority)
 ) -> ModelBudgetsResponse:
-    """The organisation's budgets become exactly these; a request past one is refused with 403 until it resets."""
-    RequestAudit.of(request).set_target(target_type='organization', target_id=org_id)
-    RequestAudit.of(request).add_detail(ModelBudgetSettings.audit(body))
-    try:
-        return await ModelBudgetSettings().replace(org_id, body, by_user_id=admin.user_id)
-    except OrgNotFound as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    """Changes one model's budget for one period and leaves every other; a request past one is refused with 403."""
+    settings = ModelBudgetSettings()
+    audit = RequestAudit.of(request)
+    audit.set_target(target_type='organization', target_id=authority.org_id)
+    audit.add_detail(await settings.change(authority.org_id, body, by_user_id=authority.user_id))
+    return await settings.of(authority.org_id)

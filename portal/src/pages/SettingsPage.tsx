@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { useAuth } from '../auth/useAuth'
+import { SecretsSection } from '../components/secrets/SecretsSection'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { ApiKey, UserMe } from '../types'
 import { Banner } from '../ui/Banner'
@@ -205,7 +206,7 @@ export function SettingsPage() {
     <PageShell
       title={frame.title}
       tabs={frame.tabs}
-      subtitle="Your name, how you sign in, how the portal looks, and your sessions. Changes save as you make them."
+      subtitle="Your name, how you sign in, how the portal looks, your secrets and your sessions. Changes save as you make them."
     >
       {meQuery.isLoading && <PageLoading />}
       {!meQuery.isLoading && !meQuery.data && <Banner title="Failed to load profile" />}
@@ -213,6 +214,12 @@ export function SettingsPage() {
         <>
           <ProfileForm user={meQuery.data} />
           <AppearanceSection />
+          <SecretsSection
+            path="/portal/me/secrets"
+            pagesAt="/settings/secrets"
+            title="My secrets"
+            who="Only your own cloud igni's agents get these, as environment variables in their shell commands. They override group secrets of the same name."
+          />
           <SessionsSection />
         </>
       )}

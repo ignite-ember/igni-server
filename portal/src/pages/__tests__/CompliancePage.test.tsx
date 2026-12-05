@@ -50,7 +50,7 @@ describe('CompliancePage tabs', () => {
     renderAt('#erasure')
 
     // The old erasure anchor lands on Data requests, whose header action starts one.
-    expect(await screen.findByRole('button', { name: 'New request' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'New request' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Data requests' })).toHaveAttribute('aria-pressed', 'true')
   })
 
@@ -59,7 +59,7 @@ describe('CompliancePage tabs', () => {
 
     renderAt('?tab=data-requests')
 
-    expect(await screen.findByRole('button', { name: 'New request' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'New request' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Data requests' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Activity' })).toHaveAttribute('aria-pressed', 'false')
   })
@@ -82,9 +82,9 @@ describe('CompliancePage tabs', () => {
 
     renderAt()
 
-    expect(screen.queryByRole('button', { name: 'New request' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'New request' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Data requests' }))
-    expect(await screen.findByRole('button', { name: 'New request' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'New request' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Data requests' })).toHaveAttribute('aria-pressed', 'true')
   })
 

@@ -7,7 +7,6 @@
 
 import { useRef, useState } from 'react'
 
-import { useMediaQuery } from '../../hooks/useMediaQuery'
 import type { VmProfile, VmProfileSettings } from '../../types'
 import { Banner } from '../../ui/Banner'
 import { Button } from '../../ui/Button'
@@ -20,9 +19,9 @@ import { BuildApproval } from './BuildApproval'
 import { LastBuildSection } from './LastBuildSection'
 import { awaitingOf } from './privilegedAreas'
 import { gbText, mibOf } from './units'
+import { PROFILE_SETTINGS_TABS, type ProfileSettingsTab } from './settingsTabs'
 
 /** Two columns from this width up; one below it. */
-export const WIDE_LAYOUT = '(min-width: 1200px)'
 
 /** One package per line or separated by spaces — how people paste a list. */
 function packageList(text: string): string[] {
@@ -53,6 +52,21 @@ export interface ProfileFormProps {
   onApprove?: (paths: string[]) => Promise<VmProfile>
   approving?: boolean
   approveError?: string | null
+  /** The settings tab shown; the others stay mounted, so their edits survive a switch. */
+  tab?: ProfileSettingsTab
+  /** The whole form out of sight (another tab is showing), its edits kept. */
+  hidden?: boolean
+  /** Shows a tab: the first one holding a problem when Save finds one, or Packages for the build log. */
+  onShowTab?: (tab: ProfileSettingsTab) => void
+}
+
+/** Which tab each field with a problem is on. */
+const TAB_OF_PROBLEM: Record<string, ProfileSettingsTab> = {
+  name: 'general',
+  normal: 'general',
+  memory: 'general',
+  expected: 'general',
+  pause: 'behaviour',
 }
 
 export function ProfileForm({
@@ -68,8 +82,10 @@ export function ProfileForm({
   onApprove,
   approving = false,
   approveError = null,
+  tab = 'general',
+  hidden = false,
+  onShowTab,
 }: ProfileFormProps) {
-  const wide = useMediaQuery(WIDE_LAYOUT)
   const logRef = useRef<HTMLDetailsElement | null>(null)
   const [name, setName] = useState(initial.name)
   const [memory, setMemory] = useState(gbText(initial.memory_mib))
@@ -106,6 +122,8 @@ export function ProfileForm({
     if (pause.trim() && !(Number.isInteger(Number(pause)) && Number(pause) >= 0)) found.pause = 'Enter whole seconds, 0 or more, or leave it empty.'
     else if (pause.trim() && maxPauseS !== null && Number(pause) > maxPauseS) found.pause = `This server allows at most ${maxPauseS} seconds.`
     setProblems(found)
+    const first = PROFILE_SETTINGS_TABS.find((t) => Object.keys(found).some((key) => TAB_OF_PROBLEM[key] === t))
+    if (first) onShowTab?.(first)
     if (Object.keys(found).length > 0 || normalMib === null || memoryMib === null) return
     onSave({
       name: name.trim(),
@@ -126,10 +144,14 @@ export function ProfileForm({
   }
 
   const showLog = () => {
-    const log = logRef.current
-    if (!log) return
-    log.open = true
-    log.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+    onShowTab?.('packages')
+    // After the Packages tab is shown, or the log is not on screen to scroll to.
+    requestAnimationFrame(() => {
+      const log = logRef.current
+      if (!log) return
+      log.open = true
+      log.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+    })
   }
 
   const approve = (paths: string[]) => {
@@ -142,9 +164,9 @@ export function ProfileForm({
 
   return (
     <form
-      className={wide ? 'profile-layout profile-layout--wide' : 'profile-layout'}
-      data-layout={wide ? 'wide' : 'narrow'}
+      className="profile-layout"
       aria-label="Profile settings"
+      hidden={hidden}
       noValidate
       onSubmit={(e) => {
         e.preventDefault()
@@ -157,7 +179,7 @@ export function ProfileForm({
         </div>
       )}
 
-      <div className="profile-column" data-testid="profile-column-settings">
+      <div className="profile-tab" role="tabpanel" aria-label="General" hidden={tab !== 'general'}>
         <DetailSection title="Size">
           <Field label="Name" error={problems.name}>
             <TextInput value={name} onChange={(e) => setName(e.target.value)} />
@@ -185,7 +207,9 @@ export function ProfileForm({
             </Field>
           </div>
         </DetailSection>
+      </div>
 
+      <div className="profile-tab" role="tabpanel" aria-label="Behaviour" hidden={tab !== 'behaviour'}>
         <DetailSection title="Behaviour">
           <div className="form-row">
             <Field label="Sleep after (seconds idle)">
@@ -240,7 +264,7 @@ export function ProfileForm({
         </DetailSection>
       </div>
 
-      <div className="profile-column" data-testid="profile-column-layer">
+      <div className="profile-tab" role="tabpanel" aria-label="Packages" hidden={tab !== 'packages'}>
         <DetailSection title="Packages" description="Built into the profile's read-only layer, one per line or separated by spaces.">
           <div className="form-row">
             <Field label="apt packages">
@@ -258,6 +282,10 @@ export function ProfileForm({
           </Field>
         </DetailSection>
 
+        {profile && <LastBuildSection build={profile.last_build} packagesVersion={profile.packages_version} logRef={logRef} />}
+      </div>
+
+      <div className="profile-tab" role="tabpanel" aria-label="Privileged changes" hidden={tab !== 'privileged'}>
         <DetailSection title="Privileged changes">
           {profile?.last_build && waiting.length > 0 && (
             <BuildApproval
@@ -308,8 +336,6 @@ export function ProfileForm({
             paths and their packages, for a super admin to approve.
           </p>
         </DetailSection>
-
-        {profile && <LastBuildSection build={profile.last_build} packagesVersion={profile.packages_version} logRef={logRef} />}
       </div>
 
       <div className="form-actions profile-layout-full">

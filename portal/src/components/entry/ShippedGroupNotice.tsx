@@ -13,7 +13,6 @@ export function ShippedGroupNotice({ groupId, groupName = 'Default' }: { groupId
     <PageShell
       title="New entry"
       crumbs={[{ label: 'Groups', to: '/groups' }, { label: groupName, to: `/groups/${groupId}` }, { label: 'New entry' }]}
-      narrow
     >
       <PageEmpty
         icon="lock"

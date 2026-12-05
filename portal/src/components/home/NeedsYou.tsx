@@ -13,6 +13,7 @@ import type { NeedItem } from './homeData'
 const CATEGORY_ICON: Record<string, IconName> = {
   'Cloud workspaces': 'box',
   Extensions: 'puzzle',
+  Platform: 'stack',
   Models: 'sparkle',
   Licence: 'docCheck',
   'This server': 'building',

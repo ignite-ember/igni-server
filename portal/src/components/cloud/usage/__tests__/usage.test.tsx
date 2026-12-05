@@ -1,0 +1,533 @@
+/**
+ * Cloud workspaces · Usage: the Now grid, the Live range built from polls,
+ * a history range carried on to now, the Workspaces table and its
+ * highlight, and what an org admin and a super admin see.
+ */
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+
+import { renderWithProviders } from '../../../../test/render'
+import { server } from '../../../../test/server'
+import type { CloudLive, LiveNode, LiveProducer } from '../../live/types'
+import { appendSample, liveSample, mergeLive, type LiveSample } from '../liveSeries'
+import { StackedAreaChart } from '../StackedAreaChart'
+import type { CloudUsageHistory, VmUsageSeries } from '../types'
+import { THROUGHPUT_NOTE, UsageTab } from '../UsageTab'
+import { alignedValues, assignPalette, bandOpacity, consumers, endsNow, rangeBounds, stack, vmLayers } from '../usageModel'
+import { workspaceRows } from '../workspaceRows'
+
+const USAGE = '/v1/portal/orgs/org-1/cloud-usage'
+const LIVE = '/v1/portal/orgs/org-1/cloud-live'
+const T0 = Date.parse('2026-12-04T10:00:00Z')
+const TIMES = [0, 1, 2].map((i) => new Date(T0 + i * 300_000).toISOString())
+/** When poll `n` (from 0) was reported: after the history's last step. */
+const pollAt = (n: number) => new Date(T0 + 900_000 + n * 5_000).toISOString()
+const GB = 1024
+
+function vm(id: string, name: string, memory: number[], node = 'node-a'): VmUsageSeries {
+  return {
+    org_id: 'org-1',
+    kind: 'person',
+    producer_id: id,
+    name,
+    points: memory.map((m, i) => ({ at: TIMES[i], cpu_pct: m / 10, cpu_pct_peak: m / 5, memory_mib: m, memory_mib_peak: m + 100, node_id: node })),
+  }
+}
+
+function history(vms: VmUsageSeries[], nodes: CloudUsageHistory['nodes'] = []): CloudUsageHistory {
+  return { start: TIMES[0], end: new Date(T0 + 900_000).toISOString(), step_s: 300, resolution_s: 60, times: TIMES, figures: ['cpu', 'memory'], vms, nodes }
+}
+
+const NODES: CloudUsageHistory['nodes'] = [
+  { node_id: 'node-a', points: TIMES.map((at) => ({ at, vms: 2, memory_used_mib: 5000, memory_used_mib_peak: 5200, memory_capacity_mib: 16384 })) },
+]
+
+function producer(id: string, name: string, over: Partial<LiveProducer> = {}): LiveProducer {
+  return { producer_id: id, kind: 'person', name, user_id: null, state: 'asleep', awake_since: null, profile: 'Standard', node_id: null, cpu_pct: null, memory_used_mib: null, memory_ceiling_mib: 4096, ...over }
+}
+
+/** Poll `n`: Ada works on node-a using (n + 1) GB, Bea is paused there, Cy is asleep on disk. */
+function snapshot(n: number, nodes?: LiveNode[]): CloudLive {
+  return {
+    reported_at: pollAt(n),
+    stale: false,
+    interval_s: 5,
+    summary: { awake: 1, producers_total: 3, memory_used_mib: (n + 1) * GB + 512, memory_capacity_mib: null, awake_seconds_today: 600 },
+    producers: [
+      producer('a', 'Ada', { state: 'working', awake_since: pollAt(0), node_id: 'node-a', cpu_pct: 150, memory_used_mib: (n + 1) * GB }),
+      producer('b', 'Bea', { paused: true, node_id: 'node-a', memory_used_mib: 512 }),
+      producer('c', 'Cy'),
+    ],
+    ...(nodes ? { nodes } : {}),
+  }
+}
+
+/** Serves the live view, one later report per poll; says how many polls were answered. */
+function serveLive(nodes?: LiveNode[]): { polls: () => number } {
+  let n = 0
+  server.use(http.get(LIVE, () => HttpResponse.json(snapshot(n++, nodes))))
+  return { polls: () => n }
+}
+
+function serveUsage(answer: () => CloudUsageHistory): URLSearchParams[] {
+  const asked: URLSearchParams[] = []
+  server.use(
+    http.get(USAGE, ({ request }) => {
+      asked.push(new URL(request.url).searchParams)
+      return HttpResponse.json(answer())
+    }),
+  )
+  return asked
+}
+
+const memorySection = () => screen.getByRole('region', { name: 'Memory' })
+const cpuSection = () => screen.getByRole('region', { name: 'CPU' })
+const layersIn = (el: HTMLElement) => [...el.querySelectorAll('[data-layer]')].map((p) => p.getAttribute('data-layer'))
+const highlightIn = (el: HTMLElement) => [...el.querySelectorAll('[data-layer]')].map((p) => `${p.getAttribute('data-layer')}:${p.getAttribute('data-highlighted')}`)
+const table = () => screen.getByRole('table', { name: 'Workspaces now and over the range' })
+const rowOf = (name: string) => within(table()).getByRole('button', { name }).closest('tr') as HTMLElement
+const cells = (name: string) => within(rowOf(name)).getAllByRole('cell').map((c) => c.textContent)
+const firstCells = () => within(table()).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent)
+
+/** The memory chart's summary for assistive technology; reading it changes nothing, so it is safe inside `waitFor`. */
+const memorySummary = () => within(memorySection()).getByRole('img').getAttribute('aria-label') ?? ''
+
+/** What the memory chart's keyboard readout says Ada used, `back` points left of the right edge. It moves the readout: never inside `waitFor`. */
+function adaAt(back: number): string | null {
+  const chart = within(memorySection()).getByRole('img')
+  fireEvent.blur(chart)
+  for (let i = 0; i <= back; i++) fireEvent.keyDown(chart, { key: 'ArrowLeft' })
+  const tip = within(memorySection()).getByRole('status')
+  return within(tip).queryByText('Ada')?.nextSibling?.textContent ?? null
+}
+
+async function poll() {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(5100)
+  })
+}
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('UsageTab · Now', () => {
+  test('the live grid sits under Now, one tile per workspace, as the Live tab showed it', async () => {
+    serveLive()
+    serveUsage(() => history([]))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+
+    const now = await screen.findByRole('region', { name: 'Now' })
+    const grid = await within(now).findByRole('group', { name: 'Workspaces' })
+    expect(within(grid).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' — ')[0])).toEqual(['Ada', 'Bea', 'Cy'])
+    expect(within(now).getByText('Awake now')).toBeInTheDocument()
+  })
+
+  test('Now comes before the range, since it is live whatever range is picked', async () => {
+    serveLive()
+    serveUsage(() => history([]))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+
+    const now = await screen.findByRole('region', { name: 'Now' })
+    const ranges = screen.getByRole('group', { name: 'Range' })
+    expect(now.compareDocumentPosition(ranges) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+describe('UsageTab · the Live range', () => {
+  test('opens on Live, seeded from the last fifteen minutes of one-minute points', async () => {
+    serveLive()
+    const asked = serveUsage(() => history([vm('a', 'Ada', [100, 200, 300])]))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    await screen.findByRole('region', { name: 'Memory' })
+
+    expect(screen.getByRole('button', { name: 'Live' })).toHaveAttribute('aria-pressed', 'true')
+    const span = (Date.parse(asked[0].get('to') ?? '') - Date.parse(asked[0].get('from') ?? '')) / 60_000
+    expect([span, asked[0].get('step')]).toEqual([15, '60'])
+  })
+
+  test('each poll adds a point at the right edge, the earlier polls stay behind it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const live = serveLive()
+    serveUsage(() => history([vm('a', 'Ada', [100, 200, 300])]))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    await screen.findByRole('region', { name: 'Memory' })
+    await waitFor(() => expect(memorySummary()).toMatch(/highest together 1.5 GB/))
+    expect(adaAt(0)).toBe('1.0 GB')
+
+    await poll()
+    await waitFor(() => expect(live.polls()).toBe(2))
+    await waitFor(() => expect(memorySummary()).toMatch(/highest together 2.5 GB/))
+    expect(adaAt(0)).toBe('2.0 GB')
+    await poll()
+    await waitFor(() => expect(memorySummary()).toMatch(/highest together 3.5 GB/))
+    expect(adaAt(0)).toBe('3.0 GB')
+
+    expect([adaAt(1), adaAt(2), adaAt(3)]).toEqual(['2.0 GB', '1.0 GB', '300 MB'])
+  })
+
+  test('with no seed the polls alone draw the chart', async () => {
+    serveLive()
+    server.use(http.get(USAGE, () => HttpResponse.json({ detail: 'no history here' }, { status: 422 })))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    await screen.findByRole('region', { name: 'Memory' })
+    expect(adaAt(0)).toBe('1.0 GB')
+    expect(screen.queryByText('no history here')).not.toBeInTheDocument()
+  })
+})
+
+describe('UsageTab · a history range', () => {
+  test('choosing a range asks the history for it', async () => {
+    serveLive()
+    const asked = serveUsage(() => history([vm('a', 'Ada', [1, 2, 3])]))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    await screen.findByRole('region', { name: 'Memory' })
+
+    await userEvent.click(screen.getByRole('button', { name: '1 h' }))
+    await waitFor(() => expect(asked).toHaveLength(2))
+    await userEvent.click(screen.getByRole('button', { name: '7 days' }))
+    await waitFor(() => expect(asked).toHaveLength(3))
+
+    expect(asked.map((a) => (Date.parse(a.get('to') ?? '') - Date.parse(a.get('from') ?? '')) / 3_600_000)).toEqual([0.25, 1, 168])
+    expect(asked.slice(1).map((a) => a.get('step'))).toEqual([null, null])
+    expect(screen.getByRole('button', { name: '7 days' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('the history fills the chart and the live polls carry its right edge on to now', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    serveLive()
+    const asked = serveUsage(() => history([vm('a', 'Ada', [100, 200, 300])]))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    await screen.findByRole('region', { name: 'Memory' })
+    await userEvent.click(screen.getByRole('button', { name: '24 h' }))
+    await waitFor(() => expect(asked).toHaveLength(2))
+    await screen.findByRole('region', { name: 'Memory' })
+    expect([adaAt(3), adaAt(2), adaAt(1), adaAt(0)]).toEqual(['100 MB', '200 MB', '300 MB', '1.0 GB'])
+
+    await poll()
+    await waitFor(() => expect(memorySummary()).toMatch(/highest together 2.5 GB/))
+    expect([adaAt(0), adaAt(1), adaAt(2)]).toEqual(['2.0 GB', '1.0 GB', '300 MB'])
+  })
+
+  test('a past day is the history alone: nothing live is added to it', async () => {
+    serveLive()
+    serveUsage(() => history([vm('a', 'Ada', [100, 200, 300])]))
+    renderWithProviders(<UsageTab orgId="org-1" now={() => new Date(2026, 11, 4, 15)} />)
+    await screen.findByRole('region', { name: 'Memory' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'A day' }))
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-12-02' } })
+
+    await waitFor(() => expect(memorySummary()).toMatch(/highest together 300 MB/))
+    expect(adaAt(0)).toBe('300 MB')
+  })
+
+  test('a day asks from its local midnight to the next', async () => {
+    serveLive()
+    const asked = serveUsage(() => history([]))
+    renderWithProviders(<UsageTab orgId="org-1" now={() => new Date(2026, 11, 4, 15)} />)
+    await screen.findByRole('region', { name: 'Now' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'A day' }))
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-12-02' } })
+
+    await waitFor(() => expect([asked.at(-1)?.get('from'), asked.at(-1)?.get('to')]).toEqual([new Date(2026, 11, 2).toISOString(), new Date(2026, 11, 3).toISOString()]))
+  })
+
+  test('an empty range says so', async () => {
+    serveLive()
+    serveUsage(() => history([]))
+    renderWithProviders(<UsageTab orgId="org-1" now={() => new Date(2026, 11, 4, 15)} />)
+    await screen.findByRole('region', { name: 'Now' })
+    await userEvent.click(screen.getByRole('button', { name: 'A day' }))
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-12-02' } })
+    expect(await screen.findByText('No usage recorded in this range')).toBeInTheDocument()
+  })
+
+  test('a refused range shows the server’s reason', async () => {
+    serveLive()
+    server.use(http.get(USAGE, () => HttpResponse.json({ detail: 'at most 1440 points: ask for a longer step' }, { status: 422 })))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    await screen.findByRole('region', { name: 'Now' })
+    await userEvent.click(screen.getByRole('button', { name: '6 h' }))
+    expect(await screen.findByText('at most 1440 points: ask for a longer step')).toBeInTheDocument()
+  })
+
+  test('throughput says it is not reported yet', async () => {
+    serveLive()
+    serveUsage(() => history([vm('a', 'Ada', [1, 1, 1])]))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    expect(await screen.findByText(THROUGHPUT_NOTE)).toBeInTheDocument()
+  })
+})
+
+describe('UsageTab · the Workspaces table', () => {
+  test('each row has its state and figures now beside its average and peak over the range', async () => {
+    serveLive()
+    serveUsage(() => history([vm('a', 'Ada', [900, 900, 900]), vm('b', 'Bea', [300, 0, 0]), vm('z', 'Zoe', [600, 0, 0])]))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    await screen.findByRole('region', { name: 'Memory' })
+    await userEvent.click(screen.getByRole('button', { name: '24 h' }))
+    await waitFor(() => expect(within(table()).getAllByRole('row')).toHaveLength(5))
+
+    expect(firstCells()).toEqual(['Ada', 'Zoe', 'Bea', 'Cy'])
+    expect(cells('Ada').slice(1)).toEqual(['awake', 'node-a', '1.0 GB', '900 MB · 1000 MB', '1.5 vCPU', '0.9 vCPU · 1.8 vCPU'])
+    expect(cells('Bea').slice(1)).toEqual(['paused', 'node-a', '512 MB', '100 MB · 400 MB', '—', '0.1 vCPU · 0.6 vCPU'])
+    expect(cells('Cy').slice(1)).toEqual(['asleep', '—', '—', '—', '—', '—'])
+    expect(cells('Zoe').slice(1, 3)).toEqual(['gone', 'node-a'])
+  })
+
+  test('the dot is the band’s colour, and choosing the row highlights that band in every chart', async () => {
+    serveLive()
+    serveUsage(() => history([vm('a', 'Ada', [900, 900, 900]), vm('b', 'Bea', [300, 300, 300])]))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    await screen.findByRole('region', { name: 'Memory' })
+    await waitFor(() => expect(layersIn(memorySection())).toEqual(['person:a', 'person:b']))
+    const fill = memorySection().querySelector('[data-layer="person:b"]')?.getAttribute('fill')
+    expect((within(rowOf('Bea')).getByRole('button', { name: 'Show Bea on the charts' }).firstChild as HTMLElement).style.background).toBe(fill)
+    expect(highlightIn(memorySection())).toEqual(['person:a:null', 'person:b:null'])
+
+    await userEvent.click(within(rowOf('Bea')).getAllByRole('cell')[2])
+
+    expect(highlightIn(memorySection())).toEqual(['person:a:false', 'person:b:true'])
+    expect(highlightIn(cpuSection())).toEqual(['person:a:false', 'person:b:true'])
+    expect(within(table()).getByRole('button', { name: 'Bea' })).toHaveAttribute('aria-pressed', 'true')
+    expect(memorySection().querySelector('[data-layer="person:a"]')).toHaveAttribute('fill-opacity', '0.2')
+
+    within(table()).getByRole('button', { name: 'Ada' }).focus()
+    await userEvent.keyboard('{Enter}')
+    expect(highlightIn(memorySection())).toEqual(['person:a:true', 'person:b:false'])
+    await userEvent.keyboard('{Enter}')
+    expect(highlightIn(memorySection())).toEqual(['person:a:null', 'person:b:null'])
+  })
+
+  test('the dot shows or hides its band in every chart, without highlighting it', async () => {
+    serveLive()
+    serveUsage(() => history([vm('a', 'Ada', [1, 2, 3]), vm('b', 'Bea', [3, 3, 3])]))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    const dot = await screen.findByRole('button', { name: 'Show Ada on the charts' })
+
+    await userEvent.click(dot)
+
+    expect(dot).toHaveAttribute('aria-pressed', 'false')
+    expect(layersIn(memorySection())).toEqual(['person:b'])
+    expect(layersIn(cpuSection())).toEqual(['person:b'])
+    expect(within(table()).getByRole('button', { name: 'Ada' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('list', { name: 'Workspaces shown' })).not.toBeInTheDocument()
+  })
+
+  test('the node filter keeps only what ran on that node, in the charts and the table', async () => {
+    serveLive()
+    serveUsage(() => history([vm('a', 'Ada', [1, 1, 1], 'node-a'), vm('b', 'Bea', [2, 2, 2], 'node-b')]))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    await screen.findByRole('region', { name: 'Memory' })
+    await userEvent.click(screen.getByRole('button', { name: '1 h' }))
+    await screen.findByRole('region', { name: 'Memory' })
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Node' }))
+    await userEvent.click(screen.getByRole('option', { name: 'node-b' }))
+
+    await waitFor(() => expect(firstCells()).toEqual(['Bea']))
+    expect(adaAt(0)).toBeNull()
+  })
+})
+
+describe('UsageTab · who sees what', () => {
+  test('an organisation’s admin sees no node capacity and nothing of the rest of the node', async () => {
+    serveLive()
+    serveUsage(() => history([vm('a', 'Ada', [1000, 1000, 1000])]))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    await screen.findByRole('region', { name: 'Memory' })
+
+    expect(screen.queryByText('Node capacity')).not.toBeInTheDocument()
+    expect(memorySection().querySelector('[data-line]')).toBeNull()
+    expect(layersIn(memorySection())).toEqual(['person:a', 'person:b'])
+    expect(screen.queryByRole('switch', { name: 'By node' })).not.toBeInTheDocument()
+  })
+
+  test('a super admin sees the nodes’ capacity over the stack, the rest of the node, and the nodes now', async () => {
+    serveLive([{ node_id: 'node-a', vms: 2, memory_used_mib: 6000, memory_capacity_mib: 16384 }])
+    serveUsage(() => history([vm('a', 'Ada', [1000, 1000, 1000])], NODES))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    await screen.findByRole('region', { name: 'Memory' })
+
+    expect(within(memorySection()).getByText('Node capacity')).toBeInTheDocument()
+    expect(memorySection().querySelector('[data-line]')).toHaveAttribute('data-line', 'Node capacity')
+    await waitFor(() => expect(layersIn(memorySection())).toEqual(['person:a', 'person:b', 'elsewhere']))
+    expect(await screen.findByRole('switch', { name: 'By node' })).toBeInTheDocument()
+  })
+})
+
+describe('live samples', () => {
+  const sample = (secs: number, memory: number, nodes: LiveNode[] = []): LiveSample =>
+    liveSample({ ...snapshot(0, nodes), producers: [producer('a', 'Ada', { state: 'working', cpu_pct: 10, memory_used_mib: memory, node_id: 'node-a' })] }, new Date(T0 + secs * 1000).toISOString())
+
+  test('a poll is one sample; a repeated report adds nothing and old ones fall off', () => {
+    let buf = appendSample([], sample(0, 1))
+    buf = appendSample(buf, sample(5, 2))
+    buf = appendSample(buf, sample(5, 3))
+    expect(buf.map((s) => s.vms[0].memory_mib)).toEqual([1, 2])
+    buf = appendSample(buf, sample(65, 4), 60_000)
+    expect(buf.map((s) => s.vms[0].memory_mib)).toEqual([2, 4])
+  })
+
+  test('only VMs reporting a figure are sampled, and a super admin’s nodes with them', () => {
+    const s = liveSample(snapshot(0, [{ node_id: 'node-a', vms: 2, memory_used_mib: 9, memory_capacity_mib: 99 }]), pollAt(0))
+    expect(s.vms.map((v) => [v.producer_id, v.memory_mib, v.cpu_pct])).toEqual([
+      ['a', 1024, 150],
+      ['b', 512, 0],
+    ])
+    expect(s.nodes).toEqual([{ node_id: 'node-a', vms: 2, memory_used_mib: 9, memory_capacity_mib: 99 }])
+  })
+
+  test('Live keeps the seed only before the first sample, and the last fifteen minutes scroll', () => {
+    const seed = history([vm('a', 'Ada', [100, 200, 300])])
+    const samples = [sample(400, 7), sample(1000, 8), sample(1100, 9)]
+    const merged = mergeLive(seed, samples, 'live')
+    expect(merged.times.map((t) => (Date.parse(t) - T0) / 1000)).toEqual([300, 400, 1000, 1100])
+    expect(alignedValues(merged.times, merged.vms[0], 'memory_mib', null)).toEqual([200, 7, 8, 9])
+
+    const later = mergeLive(seed, [...samples, sample(1800, 10)], 'live')
+    expect(later.times.map((t) => (Date.parse(t) - T0) / 1000)).toEqual([1000, 1100, 1800])
+    expect(later.vms[0].points.map((p) => p.memory_mib)).toEqual([8, 9, 10])
+  })
+
+  test('Live with only a seed draws the seed', () => {
+    const merged = mergeLive(history([vm('a', 'Ada', [100, 200, 300])]), [], 'live')
+    expect(merged.times).toEqual(TIMES)
+  })
+
+  test('a history range keeps every step and adds only samples after its last', () => {
+    const merged = mergeLive(history([vm('a', 'Ada', [100, 200, 300])], NODES), [sample(500, 7), sample(700, 8, [{ node_id: 'node-a', vms: 1, memory_used_mib: 50, memory_capacity_mib: 100 }])], 'edge')
+    expect(merged.times.map((t) => (Date.parse(t) - T0) / 1000)).toEqual([0, 300, 600, 700])
+    expect(merged.vms[0].points.map((p) => p.memory_mib)).toEqual([100, 200, 300, 8])
+    expect(merged.nodes[0].points.map((p) => p.memory_capacity_mib)).toEqual([16384, 16384, 16384, 100])
+  })
+
+  test('a sample at the last step itself is that step, not a second point', () => {
+    const merged = mergeLive(history([vm('a', 'Ada', [100, 200, 300])]), [sample(600, 7)], 'edge')
+    expect(merged.times).toEqual(TIMES)
+    expect(merged.vms[0].points.map((p) => p.memory_mib)).toEqual([100, 200, 300])
+  })
+
+  test('a VM seen only live joins after the history’s own, with its own band', () => {
+    const live = liveSample({ ...snapshot(0), producers: [producer('n', 'New', { kind: 'app', state: 'working', cpu_pct: 5, memory_used_mib: 64 })] }, new Date(T0 + 700_000).toISOString())
+    const merged = mergeLive(history([vm('a', 'Ada', [1, 2, 3])]), [live], 'edge')
+    expect(merged.vms.map((v) => `${v.kind}:${v.producer_id}`)).toEqual(['person:a', 'app:n'])
+  })
+
+  test('only a range reaching today is carried on to now', () => {
+    const now = new Date(2026, 11, 4, 15)
+    expect([endsNow({ preset: 'live' }, now), endsNow({ preset: '7d' }, now), endsNow({ preset: 'day', day: '2026-12-04' }, now), endsNow({ preset: 'day', day: '2026-12-03' }, now)]).toEqual([true, true, true, false])
+  })
+})
+
+describe('the workspace rows', () => {
+  test('a row’s layer is its own band, or Other once folded; one with no band has none', () => {
+    const vms = Array.from({ length: 9 }, (_, i) => vm(`v${i}`, `V${i}`, [i * 100 + 1, 0, 0]))
+    const palette = assignPalette(vms)
+    const rows = workspaceRows({ live: snapshot(0), history: history(vms), palette, nodeId: null })
+    const byName = new Map(rows.map((r) => [r.name, r]))
+    expect([byName.get('V8')?.layer, byName.get('V0')?.layer, byName.get('Ada')?.layer]).toEqual(['person:v8', 'other', null])
+    expect(byName.get('V0')?.color).toBe('var(--usage-other)')
+  })
+
+  test('waking up and going to sleep are still awake; asleep is paused while held in memory', () => {
+    const live = { ...snapshot(0), producers: [producer('w', 'Wes', { state: 'waking' }), producer('s', 'Sam', { state: 'suspending' }), producer('i', 'Ivy', { state: 'idle' }), producer('p', 'Pia', { paused: true })] }
+    const rows = workspaceRows({ live, history: null, palette: assignPalette([]), nodeId: null })
+    expect(rows.map((r) => `${r.name}:${r.state}`)).toEqual(['Ivy:awake', 'Pia:paused', 'Sam:awake', 'Wes:awake'])
+  })
+
+  test('a node keeps the workspaces on it now or in the range', () => {
+    const usage = history([vm('a', 'Ada', [1, 1, 1], 'node-b')])
+    const rows = workspaceRows({ live: snapshot(0), history: usage, palette: assignPalette(usage.vms), nodeId: 'node-b' })
+    expect(rows.map((r) => r.name)).toEqual(['Ada'])
+  })
+
+  test('the highlighted band is full and the rest fade; none highlighted, all alike', () => {
+    expect([bandOpacity('a', null), bandOpacity('a', 'a'), bandOpacity('b', 'a')]).toEqual([0.85, 0.95, 0.2])
+  })
+})
+
+describe('the stacking model', () => {
+  test('each band starts where the one beneath ends', () => {
+    const bands = stack([
+      { key: 'a', label: 'A', color: 'x', values: [1, 2] },
+      { key: 'b', label: 'B', color: 'y', values: [3, 4] },
+    ])
+    expect(bands.map((b) => [b.y0, b.y1])).toEqual([
+      [
+        [0, 0],
+        [1, 2],
+      ],
+      [
+        [1, 2],
+        [4, 6],
+      ],
+    ])
+  })
+
+  test('a missing step is 0 and another node’s point is left out', () => {
+    const s = { ...vm('a', 'Ada', [5, 6]), points: [...vm('a', 'Ada', [5, 6]).points.slice(0, 1), { ...vm('a', 'Ada', [5, 6]).points[1], node_id: 'node-b' }] }
+    expect(alignedValues(TIMES, s, 'memory_mib', null)).toEqual([5, 6, 0])
+    expect(alignedValues(TIMES, s, 'memory_mib', 'node-a')).toEqual([5, 0, 0])
+  })
+
+  test('past eight, the seven largest keep their colour and the rest fold into Other', () => {
+    const vms = Array.from({ length: 10 }, (_, i) => vm(`v${i}`, `V${i}`, [i * 100, i * 100, i * 100]))
+    const palette = assignPalette(vms)
+    const layers = vmLayers(history(vms), 'memory_mib', { nodeId: null, hidden: new Set(), palette })
+
+    expect(layers.map((l) => l.key)).toEqual(['person:v3', 'person:v4', 'person:v5', 'person:v6', 'person:v7', 'person:v8', 'person:v9', 'other'])
+    expect(layers.at(-1)?.values).toEqual([300, 300, 300])
+    expect(palette.colors.get('person:v3')).toBe('var(--usage-series-1)')
+  })
+
+  test('a colour follows its workspace when another is hidden', () => {
+    const vms = [vm('a', 'Ada', [1, 1, 1]), vm('b', 'Bea', [1, 1, 1])]
+    const palette = assignPalette(vms)
+    const layers = vmLayers(history(vms), 'memory_mib', { nodeId: null, hidden: new Set(['person:a']), palette })
+    expect(layers.map((l) => l.color)).toEqual(['var(--usage-series-2)'])
+  })
+
+  test('averages are over every step of the range, asleep ones as nothing', () => {
+    const usage = history([{ ...vm('a', 'Ada', [900]) }])
+    const [ada] = consumers(usage, assignPalette(usage.vms), null)
+    expect([ada.memory_mib, ada.memory_mib_peak, ada.cpu_pct, ada.cpu_pct_peak]).toEqual([300, 1000, 30, 180])
+  })
+
+  test('a preset ends at the next whole minute; Live reaches fifteen minutes back; a day today ends then too', () => {
+    const now = new Date(2026, 11, 4, 15, 30, 20)
+    const hour = rangeBounds({ preset: '1h' }, now)
+    expect([hour.to.getTime() - hour.from.getTime(), hour.to.getSeconds()]).toEqual([3_600_000, 0])
+    const live = rangeBounds({ preset: 'live' }, now)
+    expect(live.to.getTime() - live.from.getTime()).toBe(900_000)
+    const today = rangeBounds({ preset: 'day', day: '2026-12-04' }, now)
+    expect([today.from, today.to]).toEqual([new Date(2026, 11, 4), new Date(2026, 11, 4, 15, 31)])
+  })
+})
+
+describe('StackedAreaChart', () => {
+  test('a pipe stacks inflow above the axis and outflow below it, and hover lists both', () => {
+    render(
+      <StackedAreaChart
+        title="Network"
+        summary="In and out"
+        times={TIMES}
+        layers={[{ key: 'in', label: 'Ada in', color: 'red', values: [1, 2, 3] }]}
+        below={[{ key: 'out', label: 'Ada out', color: 'blue', values: [3, 2, 1] }]}
+        format={(v) => `${v} MB/s`}
+      />,
+    )
+    const chart = screen.getByRole('img', { name: 'Network. In and out' })
+    expect(layersIn(chart.parentElement as HTMLElement)).toEqual(['in', 'out'])
+
+    fireEvent.keyDown(chart, { key: 'ArrowRight' })
+
+    const tip = screen.getByRole('status')
+    expect(within(tip).getByText('Ada in').nextSibling).toHaveTextContent('1 MB/s')
+    expect(within(tip).getByText('Ada out').nextSibling).toHaveTextContent('3 MB/s')
+  })
+})

@@ -18,5 +18,9 @@
   "GET /v1/portal/orgs/demo-org-001/extensions": {
     "status": 200,
     "body": "{\"org_id\": \"demo-org-001\", \"awaiting\": 0, \"extensions\": []}"
+  },
+  "GET /v1/portal/me/secrets": {
+    "status": 200,
+    "body": "{\"secrets\": []}"
   }
 }

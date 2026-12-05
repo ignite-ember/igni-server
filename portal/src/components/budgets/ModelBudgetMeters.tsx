@@ -1,59 +1,78 @@
-/** An organisation's use of each budgeted model this day or month, against its budget, on its Models page. */
+/**
+ * The organisation's usage budgets at a glance, on its Models page: each
+ * budget's use this day or month, linking to the model's page, where it is
+ * set. Nothing is changed here; nothing shows while there is no budget.
+ */
 
-import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 
-import client from '../../api/client'
-import type { ModelBudget, ModelBudgets } from '../../types'
-import { formatDay } from '../../ui/dates'
+import type { ModelBudget, NodeStatus } from '../../types'
 import { DetailSection } from '../../ui/DetailSection'
 import { Meter } from '../../ui/Meter'
-import { PERIOD_WORD } from './budgetText'
+import { modelPath } from '../inference/fleet'
+import { isSpent, resetSentence, resetWhen, shareUsed } from './budgetText'
+import { useModelBudgets } from './useModelBudgets'
 
-function meters(budget: ModelBudget) {
-  const label = `${budget.model}, ${PERIOD_WORD[budget.period].toLowerCase()}`
-  const caption = `Resets ${formatDay(budget.resets_at)} (UTC).`
+import './budgets.css'
+
+const PER: Record<ModelBudget['period'], string> = { day: 'Per day', month: 'Per month' }
+
+/** "6,200 of 10,000 tokens · 3 of 50 requests": each limit the budget has. */
+function readoutOf(budget: ModelBudget): string {
   return [
-    budget.max_tokens !== null && (
-      <Meter
-        key="tokens"
-        label={`${label}: tokens`}
-        readout={`${budget.used_tokens.toLocaleString()} of ${budget.max_tokens.toLocaleString()}`}
-        ratio={budget.max_tokens ? budget.used_tokens / budget.max_tokens : 1}
-        caption={caption}
-      />
-    ),
-    budget.max_requests !== null && (
-      <Meter
-        key="requests"
-        label={`${label}: requests`}
-        readout={`${budget.used_requests.toLocaleString()} of ${budget.max_requests.toLocaleString()}`}
-        ratio={budget.max_requests ? budget.used_requests / budget.max_requests : 1}
-        caption={caption}
-      />
-    ),
+    budget.max_tokens !== null ? `${budget.used_tokens.toLocaleString()} of ${budget.max_tokens.toLocaleString()} tokens` : null,
+    budget.max_requests !== null
+      ? `${budget.used_requests.toLocaleString()} of ${budget.max_requests.toLocaleString()} requests`
+      : null,
   ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
-export function ModelBudgetMeters({ orgId }: { orgId: string }) {
-  const budgets = useQuery({
-    queryKey: ['model-budgets', orgId],
-    queryFn: () => client.get<ModelBudgets>(`/portal/orgs/${orgId}/model-budgets`).then((r) => r.data),
-    enabled: !!orgId,
-    refetchInterval: 60_000,
-  })
+/** A connection serving *model* whose page sets it: one added in the portal first. */
+function servingOf(nodes: NodeStatus[], model: string): NodeStatus | undefined {
+  const serving = nodes.filter((n) => n.models.includes(model))
+  return serving.find((n) => n.source === 'pinned') ?? serving[0]
+}
+
+export function ModelBudgetMeters({ orgId, nodes }: { orgId: string; nodes: NodeStatus[] }) {
+  const budgets = useModelBudgets(orgId)
   if (!budgets.data || budgets.data.budgets.length === 0) return null
+  const models = [...new Set(budgets.data.budgets.map((b) => b.model))]
   return (
     <DetailSection
       title="Usage budgets"
-      footer={
-        <span className="help-line">
-          Set by the server&apos;s admins. Once a budget is used up, requests to that model are refused until it resets.
-        </span>
-      }
+      description="What this organisation has used of each budget. A spent budget refuses requests for its model until it resets; open the model to change it."
     >
-      {budgets.data.budgets.map((b) => (
-        <div key={`${b.model}:${b.period}`}>{meters(b)}</div>
-      ))}
+      <div className="meter-grid">
+        {models.map((model) => {
+          const node = servingOf(nodes, model)
+          return (
+            <div key={model} className="budget-summary">
+              {node ? (
+                <Link className="text-link budget-summary-model" to={modelPath(node.id, model)}>
+                  {model}
+                </Link>
+              ) : (
+                <span className="budget-summary-model">{model}</span>
+              )}
+              {budgets.data.budgets
+                .filter((b) => b.model === model)
+                .map((budget) => (
+                  <Meter
+                    key={budget.period}
+                    label={PER[budget.period]}
+                    spokenLabel={`${model}, ${PER[budget.period].toLowerCase()}`}
+                    readout={readoutOf(budget)}
+                    ratio={shareUsed(budget)}
+                    caption={isSpent(budget) ? `Spent: refused until ${resetWhen(budget)}.` : resetSentence(budget)}
+                  />
+                ))}
+              {!node && <span className="faint small">No connection serves it now.</span>}
+            </div>
+          )
+        })}
+      </div>
     </DetailSection>
   )
 }

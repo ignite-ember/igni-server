@@ -12,7 +12,7 @@ Part 1 is the spec. Part 2 is the design language it ports. Part 3 records what 
 
 1. **The portal looks like the igni app.** Warm greys, dark by default, filled surfaces with no borders, system fonts, 14px body. Someone who opens the desktop app and then the portal should see one product.
 2. **Orange means "on, live or waiting on you", never "click me".** The primary button is the inverse of the page (`--fg` fill, `--bg` text), and focus rings are `--accent-blue`. This settles the critics' split: the designer asked for an orange primary, the app's rule wins.
-3. **One page, one job, one primary action.** Title, one plain sentence saying what the page is for, and at most one primary button at the top right. Create-forms move into dialogs; lists are the page body.
+3. **One page, one job, one primary action.** Title, one plain sentence saying what the page is for, and at most one primary button at the top right. Creating, adding and changing settings happen on pages of their own, with breadcrumbs, Cancel beside the one action, refusals at the field and Escape back; lists are the page body. The only dialog is `ConfirmDialog`, asking before one action that cannot be undone (`portal/src/test/noDialogs.test.ts` holds this). Until 2026-12-05 create-forms were dialogs.
 4. **Plain words in labels, technical words in help.** No producer, microVM, node, inference, JWK, MiB, VM-seconds, unwoken, scope, route template or UUID as primary text. The technical term can appear in help text or behind a "Details" disclosure.
 5. **Every consequential change confirms and names its consequence.** That covers revoke, delete, remove, approve extension, add or remove super admin, change where igni runs, multi-computer commands and removing a domain. Instant-save controls show an inline "Saved" tick next to the control. Banners are for errors only.
 6. **Every empty state says whether it is normal, what will fill it, and the next step.** Hide controls (toggles, filters, search) until there is data for them to act on.
@@ -225,7 +225,7 @@ Each page lists its purpose, the user's first action, layout, copy, the debate v
 **Team `/team`**
 - Purpose: see and manage who is in the organisation. First action: Add people.
 - Layout: title "Team", subtitle "5 active · 2 invited", primary button "Add people". A `Table`: Person (initials, name, email muted below; email alone if no name) · Role (plain text, info icon in the header: "Admins manage people, groups, models and settings. Members use igni.") · Groups (read-only chips linking to the group, at most 2 then "+1") · Last active ("—" if none) · Joined · a "…" Menu. Invited rows show an "Invited" chip plus inline text buttons "Resend" and "Cancel". Deactivated rows get a faint chip. Search and a role/status filter appear above 10 rows.
-- "Add people" opens a Dialog with an "Invite by email" textarea (several addresses, comma or newline separated), Role, and the button "Send invite"/"Send invites". At the bottom, a quiet disclosure: "Can't receive email? Create an account with a temporary password", which reveals the create-account fields and the "Create account" button.
+- "Add people" opens the page `/team/add` (Team › Add people): one row per person (address, role, and a display name when the account is made now), "Add another person", then "How they get in" (an emailed invite, or a temporary password) and "Send invite"/"Send N invites" or "Create account"/"Create N accounts". Everyone added is named in a toast back on Team, which shows each temporary password and each unsent invite link once. (Until 2026-12-05 this was a Dialog.)
 - Verdict: A 4/3, D 3/3. D won: no inline group editing (it changes toolsets by accident); a multi-address paste box instead of CSV; only Resend needs to be on the row.
 - Changes: remove the 4 stat cards and the Requests/Tokens columns (show them only if any value is non-zero); no green "Active" pill; no "…" on your own row (MemberActions currently renders an empty menu for `isSelf`); a "Resend invite" action needs the existing invite endpoint to be called again (verify it exists; if not, Cancel + re-invite). Keep the button names `Send invite` and `Create account` (team-flows e2e).
 
@@ -273,7 +273,7 @@ Each page lists its purpose, the user's first action, layout, copy, the debate v
 
 **Apps `/apps`**
 - Purpose: register bots and automations built with the igni SDK. First action: read what an app is, then Register app.
-- Layout: title "Apps", subtitle "Bots and automations your developers build with the igni SDK, like a review bot or a nightly report. Each runs under its own identity, not a person's." Primary button "Register app" opens a Dialog: Name, Owner (`Combobox`, help "The person responsible for this app."), "App's public key (from the developer)" (empty placeholder; help "Paste the key the app printed. It starts with {"kty". The private half never leaves the app."; inline JSON/JWK validation). The list is a `CardGrid` of apps. `PageEmpty`: "No apps yet" / "A developer creates an app with the igni SDK, which gives them a key to paste here." with "Read the SDK guide ↗".
+- Layout: title "Apps", subtitle "Bots and automations your developers build with the igni SDK, like a review bot or a nightly report. Each runs under its own identity, not a person's." Primary button "Register app" opens the page `/apps/new` (Apps › Register app; a Dialog until 2026-12-05): Name, Owner (`Combobox`, help "The person responsible for this app."), "App's public key (from the developer)" (empty placeholder; help "Paste the key the app printed. It starts with {"kty". The private half never leaves the app."; inline JSON/JWK validation). The list is a `CardGrid` of apps. `PageEmpty`: "No apps yet" / "A developer creates an app with the igni SDK, which gives them a key to paste here." with "Read the SDK guide ↗".
 - Verdict: A 2/1, D 2/1. D won: don't invent `igni app init` (use the real SDK command only if it exists); don't promise owner duties.
 - Changes: after registering, go to `/apps/:appId` with the toast "Next, choose which extensions this app may use." Keep the approve button name pattern `Approve App {name}` on the detail page.
 
@@ -290,6 +290,7 @@ Each page lists its purpose, the user's first action, layout, copy, the debate v
 - Delete goes through `ConfirmDialog`: "Delete Data science? 2 groups use it and will move to Standard."
 - Verdict: A 1/2, D 1/2. D won: stacked sections with a conditional banner rather than tabs; 10 s is a real default, so explain it; Internet is amber, not neutral or red.
 - Changes: rename the seeded "Default" profile to "Open" and refuse the name "Default" at save; remove the Turn limits sentence (Agent limits is in the nav now).
+- Since 2026-12-05, (3) is set where each belongs: a group's profile on the group's General tab (Cloud workspace, after Where igni runs), a group-less app's on its Cloud tab, one picker for both. Cloud workspaces › Assignments (`?tab=assignments`) is the read-only overview: groups with their people, apps (an app in a group from its group), each chip linking to where it is changed; only another organisation's, whose pages a super admin cannot open, keeps pickers. The Groups and Apps cards name each one's profile.
 
 **Run commands `/vm-commands`**
 - Purpose: run a fix or install on cloud workspaces. First action: choose where.
@@ -315,7 +316,7 @@ Each page lists its purpose, the user's first action, layout, copy, the debate v
 - Layout: title "Compliance", subtitle "What auditors and GDPR requests ask for: who did what, who has access, a person's data, and how long it's kept." `Tabs`: Activity · Who has access · Data requests · Retention.
   - **Activity:** filters for date range (Today/7 days/30 days/Custom), person (`Combobox`), result (Any/Allowed/Refused/Failed), and a free-text search. Export is a Menu button: "Export CSV" (default) and "Export JSON Lines (for log tools)", keeping the streaming download. `Table` with 4 columns: When (relative, exact in a tooltip) · Who · What (a sentence: "Alex Chen created profile "Standard"") · Result (dot + word). Rows expand to show method, route, target id and status code. One line of help: "Every change an admin made, newest first. Check Refused weekly."
   - **Who has access:** reskin only.
-  - **Data requests:** a header action "New request" opens a dialog with the kind, each explained: a person's data export (Art. 15), erasing a former member's workspace now (Art. 17), redacting a person from stored records. Requests are cards, newest first, with a state chip and their own action at the card's top right (Download when ready, Cancel while a report is collecting). Erasure and redaction confirm and name who is affected; redaction wants the address typed again. Workspace exports and erasures come from the server; a report and a redaction are answered on the spot and listed for the visit.
+  - **Data requests:** a header action "New request" opens the page `/compliance/requests/new` (a dialog until 2026-12-05) with the kind, each explained: a person's data export (Art. 15), erasing a former member's workspace now (Art. 17), redacting a person from stored records. Requests are cards, newest first, with a state chip and their own action at the card's top right (Download when ready, Cancel while a report is collecting). Erasure and redaction confirm and name who is affected; redaction wants the address typed again. Workspace exports and erasures come from the server; a report and a redaction are answered on the spot and listed for the visit.
   - **Retention:** see Erasures below.
 - Verdict: A 2/2, D 2/2. D won: the Denied filter already exists, so rename the values in both places; CSV, not PDF; replace columns rather than reorder them.
 - **Server work needed:** the audit API returns a human sentence and resolved target names per event. Until then, the portal builds the sentence from a client-side route-template → phrase map, and falls back to the raw route in the detail.
@@ -329,13 +330,13 @@ Each page lists its purpose, the user's first action, layout, copy, the debate v
 
 **Organisations `/organisations`** (super admin)
 - Purpose: see every organisation on the server and which email domains join it. First action: Create organisation.
-- Layout: `ScopeStrip`, title "Organisations". An info Callout: "Each organisation owns one or more email domains. Anyone who signs in with an address at that domain joins it automatically." Primary button "Create organisation". A `Table`: Name · Members · Joins automatically (domain chips, read-only) · Cloud time this month (tracking only) · "…" Menu (Open — switches the org switcher; Add domain…; Remove domain…). Domain dialogs: Add (placeholder "yourcompany.com", plus a consequence line) and Remove ("Stop new @{domain} sign-ins from joining {Org}? Existing members stay.").
+- Layout: `ScopeStrip`, title "Organisations". An info Callout: "Each organisation owns one or more email domains. Anyone who signs in with an address at that domain joins it automatically." Primary button "Create organisation" opens the page `/organisations/new` (domains one row each). Each organisation opens on its own page, `/organisations/{id}`: its name, saved in place, and its domains, added inline (placeholder "yourcompany.com", plus a consequence line) and removed after a confirm ("Stop new @{domain} sign-ins from joining {Org}? Existing members stay."). The card's "…" Menu only switches the portal to it. (Until 2026-12-05 creating, renaming and adding a domain were dialogs.)
 - Verdict: A 3/2, D 3/2. D won: no admins column; no approval step for domains (by design); the green button was the one correct primary pattern.
 - Changes: one always-visible input per org goes; chip X buttons go; the slug is hidden (shown faint in the detail).
 
 **Super admins `/super-admins`** (super admin)
 - Purpose: see and change who manages this whole server. First action: read who has the role.
-- Layout: `ScopeStrip`, title "Super admins", subtitle "Super admins manage the whole igni server: every organisation, the licence and extensions. Organisation admins manage one organisation. Keep this to one or two people." Primary button "Add super admin" opens a Dialog: Email, hint "They need an igni account first.", and a danger confirm "Give {email} full control of this server?". A `Table` "People who manage this server": name, email, "Added {date}" (only if the field exists), a "You" chip, and Remove (confirm "Remove {name} as super admin? They keep their organisation role."), disabled with the tooltip "The last super admin can't be removed" when only one remains. An unknown email gives the inline error "No account uses {email}. Ask them to sign in once, then add them here." plus "Copy sign-in link".
+- Layout: `ScopeStrip`, title "Super admins", subtitle "Super admins manage the whole igni server: every organisation, the licence and extensions. Organisation admins manage one organisation. Keep this to one or two people." Primary button "Add super admin" opens the page `/super-admins/add` (a Dialog until 2026-12-05): Email, hint "They need an igni account first.", and a danger confirm "Give {email} full control of this server?". A `Table` "People who manage this server": name, email, "Added {date}" (only if the field exists), a "You" chip, and Remove (confirm "Remove {name} as super admin? They keep their organisation role."), disabled with the tooltip "The last super admin can't be removed" when only one remains. An unknown email gives the inline error "No account uses {email}. Ask them to sign in once, then add them here." plus "Copy sign-in link".
 - Verdict: A 3/2, D 3/2. D won: no invite path (invites are org-scoped); the list exists in code, so fix its order and **investigate why it rendered empty for the seeded super admin**; "Added by" only if stored.
 
 **Licence `/licence`** (super admin)
@@ -456,7 +457,8 @@ and a first-paint `@media (prefers-color-scheme: light) :root:not([data-theme="d
 | Token | Dark | Light | Role |
 |---|---|---|---|
 | `--bg` | `#262624` | `#faf9f5` | page canvas (also the sidebar — one continuous surface) |
-| `--bg-surface` | `#30302e` | `#ffffff` | cards, sections, dialogs, toasts |
+| `--bg-surface` | `#30302e` | `#ffffff` | sections, panels, dialogs, toasts, and cards on the page |
+| `--bg-nested` | `--bg-raised` (`#3a3a37`) | 60% `--bg-raised` in `--bg` (≈ `#f5f3ee`) | a card inside a section or panel (owner, 2026-12-05: "use different shades of gray for the card background and the group background"); hover `--bg-nested-hover` (5% `--fg` into `--bg-raised` / `--bg-raised`), icon tile `--bg-nested-tile` (`--bg-inset` / `--bg-surface`) |
 | `--bg-raised` | `#3a3a37` | `#f1efe9` | hover fill, active nav row, active tab, count pills |
 | `--bg-inset` | `#1f1f1d` | `#f1efe9` | inputs, selects, textareas |
 | `--fg` | `#f0efea` | `#1f1e1c` | text; also the **primary button fill** |
@@ -522,6 +524,11 @@ like Claude). The accent appears only where something is *live, on, or needs you
 ## 5. Elevation
 
 Flat by default. Surfaces separate by **fill step** (`--bg` → `--bg-surface` → `--bg-raised`), not by shadow or border.
+A card never shares its container's shade: on the page it is `--bg-surface`, inside a `DetailSection` or `Panel` it is
+`--bg-nested`, a step lighter in dark and, since the section is white in light, a step back towards the page there. Cards
+read `--card-bg`, `--card-bg-hover`, `--card-border-hover` and `--card-tile-bg`, which `kit.css` sets per context, so a
+new card kind gets this by using them instead of a surface token. A nested card's hover border is `--border`, since
+`--border-soft` is nearly its own fill in dark.
 `.entity-card` has a *transparent* border that becomes `--border-soft` only on hover (L9003, comment: "Soft filled cards, no border —
 the fill alone separates them … A border on every card … is what made the grid feel busy"). The single shadow `--shadow-pop`
 is reserved for things that float: dialogs, toasts, menus. Overlay scrim `rgba(0,0,0,.5)` (`.overlay` L5517).
@@ -739,6 +746,7 @@ This supersedes the navigation table in Part 1 §3.1. One kind of thing per page
 | Groups | `/groups` | yours / builtin / **limits** (Agent limits, admin) | everyone |
 | Models | `/models` | — | everyone |
 | Apps | `/apps` | — | org admin |
+| Extensions | `/extensions` | all / enabled / not-enabled | org admin (a super admin acting in the organisation too) |
 | Cloud workspaces | `/cloud-workspaces` | profiles (admin) / commands / access | everyone (members: commands, access) |
 | Activity & compliance | `/compliance` | activity / access / data-requests / retention | org admin |
 
@@ -746,7 +754,7 @@ This supersedes the navigation table in Part 1 §3.1. One kind of thing per page
 |---|---|---|
 | Organisations | `/organisations` | — |
 | Super admins | `/super-admins` | — |
-| Extensions | `/services` | installed / available / **licence** |
+| All extensions | `/services` | installed / available / **licence** |
 | Models & limits | `/inference` | connections / limits |
 
 Your account (`/settings`, account menu) has tabs account / keys (API keys) / everyone (Everyone's keys, admin).
@@ -754,6 +762,8 @@ Your account (`/settings`, account menu) has tabs account / keys (API keys) / ev
 **Agent limits** went to Groups: `org_run_quotas` is one row per organisation and reaches igni in each member's group pack (`RunLimitsEntry`), for local and cloud sessions alike, so Cloud workspaces would have implied it only limits the cloud.
 
 **Old addresses** redirect (`components/layout/MovedTo.tsx`, keeping the query and hash): `/vm-profiles` → `/cloud-workspaces?tab=profiles`, `/vm-commands` → `?tab=commands`, `/vm-credentials` → `?tab=access`, `/agent-limits` and `/run-limits` → `/groups?tab=limits`, `/api-keys` → `/settings?tab=keys`, `/erasures` → `/compliance?tab=retention`, `/licence` → `/services?tab=licence`, `/cloud-limits` → `/inference?tab=limits`.
+
+**Extensions are two pages, never mixed** (owner, 2026-12-04). The organisation's Extensions (`/extensions`, `/extensions/:clientId`) is strictly the organisation in the switcher, for its admin and for a super admin alike: what the server offers it, *New*, its own Enable / Disable, what an extension is and what enabling it allows. It shows nothing of the server or of other organisations — no registrations or thumbprints, licences, "Enabled in N organisations", revoking for every organisation, priority, or where the service runs — and asks for none of it. Server › All extensions (`/services`, `/services/:clientId`, super admin) is the deployment's side: registrations waiting for approval with their thumbprints, approved ones ("Approved for this server") with how many organisations enabled them, linking to which on an extension's page, each with its own **Disable** for that organisation alone (owner, 2026-12-05: "How can I revoke for a single organization then?"), revoking ("for the whole server") and removing, revoked ones, the priority order, the service's address and registration, and the Available and Licence tabs. Home's waiting registrations, held updates and licence warnings link there.
 
 ### What the final round did
 

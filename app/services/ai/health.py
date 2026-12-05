@@ -56,6 +56,8 @@ from app.config import settings
 from app.db.redis.keys import key as redis_key
 from app.services.ai import metrics as node_metrics
 from app.services.ai.backend import InferenceBackend
+from app.services.ai.lm_studio_listing import LmStudioListing
+from app.services.ai.model_listing import ModelListing
 from app.services.ai.providers.credentials import CloudCredentials
 from app.services.ai.providers.tokens import CredentialUnavailable
 from app.services.ai.schemas import HealthState, NodeHealth, NodeMetrics, ProbedNode
@@ -143,12 +145,18 @@ class NodeHealthProbe:
         discarded. A vLLM process started with ``--enable-lora`` lists its
         base model and every adapter here, which is the only practical
         way to learn adapter names: they are whatever the operator passed
-        to ``--lora-modules``.
+        to ``--lora-modules``. Each entry's limits are kept too; a listing
+        that reports none is followed by LM Studio's own (`LmStudioListing`).
         """
         health, payload = await self._request(base_url=base_url, api_key=api_key)
+        listing = ModelListing(payload)
+        detected = listing.limits
+        if listing.ids and not detected:
+            detected = await LmStudioListing(timeout=self._timeout).limits(base_url=base_url, api_key=api_key)
         return ProbedNode(
             health=health,
-            models=_model_ids(payload),
+            models=listing.ids,
+            detected=detected,
             needs_credentials=health.detail == _REJECTED_CREDENTIALS,
         )
 
@@ -174,7 +182,7 @@ class NodeHealthProbe:
         # configured for a model it does not have is never selected —
         # requests for that model report "not served by this deployment"
         # while the node sits on the page looking perfectly fine.
-        served = set(_model_ids(payload))
+        served = set(ModelListing(payload).ids)
         missing = [name for name in backend.models if name not in served]
         if served and missing:
             return health.model_copy(
@@ -352,20 +360,3 @@ def _short(exc: Exception) -> str:
     """One line an operator can read, not a stack of wrapped causes."""
     text = str(exc).strip().splitlines()
     return text[0][:120] if text else type(exc).__name__
-
-
-def _model_ids(payload: object) -> list[str]:
-    """The ids out of an OpenAI ``/models`` body.
-
-    ``{"data": [{"id": "..."}]}`` is the shape every compatible server
-    returns, and on a LoRA node the list holds the base model followed by
-    one entry per adapter. Anything unrecognised yields nothing rather
-    than raising: a node that answers oddly should cost its own model
-    list, not the page.
-    """
-    if not isinstance(payload, dict):
-        return []
-    entries = payload.get('data')
-    if not isinstance(entries, list):
-        return []
-    return [str(entry['id']) for entry in entries if isinstance(entry, dict) and entry.get('id')]

@@ -1,12 +1,12 @@
 /**
  * Who manages this whole server. Super admins create organisations, make
- * other super admins, and change server-wide settings. Adding and removing
- * one both confirm; the last one cannot be removed.
+ * other super admins, and change server-wide settings. Adding one is a page
+ * of its own; adding and removing both confirm; the last one cannot be removed.
  */
 
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { isAxiosError } from 'axios'
+import { Link } from 'react-router-dom'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
@@ -16,16 +16,12 @@ import { Banner } from '../ui/Banner'
 import { Button } from '../ui/Button'
 import { Chip } from '../ui/Chip'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
-import { Dialog } from '../ui/Dialog'
-import { Field } from '../ui/Field'
 import { Icon } from '../ui/Icon'
-import { TextInput } from '../ui/inputs'
 import { PageEmpty } from '../ui/PageEmpty'
 import { PageShell } from '../ui/PageShell'
 import { RankChip, RankPip } from '../components/people/Insignia'
 import { Card } from '../ui/Card'
 import { CardGrid } from '../ui/CardGrid'
-import { useToast } from '../ui/useToast'
 
 function nameOf(admin: SuperAdmin): string {
   return admin.full_name || admin.email || admin.user_id
@@ -34,12 +30,6 @@ function nameOf(admin: SuperAdmin): string {
 export function SuperAdminsPage() {
   useDocumentTitle('Super admins')
   const queryClient = useQueryClient()
-  const toast = useToast()
-  const addRef = useRef<HTMLButtonElement>(null)
-  const [adding, setAdding] = useState(false)
-  const [email, setEmail] = useState('')
-  const [emailError, setEmailError] = useState<string | null>(null)
-  const [confirmingAdd, setConfirmingAdd] = useState<string | null>(null)
   const [removing, setRemoving] = useState<SuperAdmin | null>(null)
 
   const me = useQuery({
@@ -51,25 +41,6 @@ export function SuperAdminsPage() {
     queryKey: ['super-admins'],
     queryFn: () => client.get<SuperAdmin[]>('/portal/super-admins').then((r) => r.data),
     enabled: me.data?.is_super_admin === true,
-  })
-  const make = useMutation({
-    mutationFn: (address: string) => client.post<SuperAdmin>('/portal/super-admins', { email: address }),
-    onSuccess: (_r, address) => {
-      queryClient.invalidateQueries({ queryKey: ['super-admins'] })
-      setConfirmingAdd(null)
-      setAdding(false)
-      setEmail('')
-      toast({ title: `${address} is now a super admin` })
-    },
-    onError: (err, address) => {
-      setConfirmingAdd(null)
-      // An unknown address is a 404 from the server: say what to do about it.
-      setEmailError(
-        isAxiosError(err) && err.response?.status === 404
-          ? `No account uses ${address}. Ask them to sign in once, then add them here.`
-          : refusalOf(err),
-      )
-    },
   })
   const unmake = useMutation({
     mutationFn: (userId: string) => client.delete(`/portal/super-admins/${userId}`),
@@ -122,9 +93,10 @@ export function SuperAdminsPage() {
       subtitle="They run the whole server: every organisation, the licence and extensions. Keep this to one or two people."
       serverScope
       actions={
-        <Button ref={addRef} variant="primary" icon={<Icon name="plus" />} onClick={() => setAdding(true)}>
+        <Link className="button button--primary button--md" to="/super-admins/add">
+          <Icon name="plus" />
           Add super admin
-        </Button>
+        </Link>
       }
     >
       {unmake.isError && (
@@ -142,44 +114,6 @@ export function SuperAdminsPage() {
           icon="crown"
           title="Nobody is listed"
           hint="This happens on a demo server signed in without an account (the auth bypass): its user is treated as a super admin but has no account row."
-        />
-      )}
-
-      {adding && (
-        <Dialog
-          title="Add super admin"
-          onClose={() => setAdding(false)}
-          returnFocusRef={addRef}
-          onSubmit={() => {
-            const address = email.trim()
-            if (!address) return setEmailError('Enter their email address')
-            setEmailError(null)
-            setConfirmingAdd(address)
-          }}
-          footer={
-            <>
-              <Button onClick={() => setAdding(false)}>Cancel</Button>
-              <Button type="submit" variant="primary">
-                Add
-              </Button>
-            </>
-          }
-        >
-          <Field label="Email" hint="They need an igni account first." error={emailError}>
-            <TextInput type="email" value={email} placeholder="name@company.com" onChange={(e) => setEmail(e.target.value)} />
-          </Field>
-        </Dialog>
-      )}
-
-      {confirmingAdd && (
-        <ConfirmDialog
-          title={`Give ${confirmingAdd} full control of this server?`}
-          consequence="They will manage every organisation, the licence and extensions, and can add or remove super admins."
-          confirmLabel="Make super admin"
-          danger
-          busy={make.isPending}
-          onCancel={() => setConfirmingAdd(null)}
-          onConfirm={() => make.mutate(confirmingAdd)}
         />
       )}
 

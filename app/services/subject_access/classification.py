@@ -42,6 +42,8 @@ _WITHHELD_WIRE_ORDER = (
     'audit_events.detail',
     'organisation_extension_approvals.decided_by_user_id',
     'org_model_budgets.updated_by_user_id',
+    'named_secrets.updated_by',
+    'named_secrets.value',
 )
 
 

@@ -1,8 +1,9 @@
-"""An organisation's own model connections, and the shared ones as its fallback.
+"""An organisation's own model connections, and the operator's backends as its fallback.
 
-A connection is shared (a super admin's, every organisation's) or owned by
-one organisation. The router picks among the connections the caller's
-organisation may use — its own and the shared — preferring its own, and
+A portal connection is owned by one organisation; the operator's backends
+(the static list, registered nodes) have no owner and serve everyone. The
+router picks among the connections the caller's organisation may use — its
+own and the operator's ("shared") — preferring its own, and
 never routes one organisation's traffic to another's connection.
 
 Every preference test runs with the shared connection listed *first*, and
@@ -52,18 +53,19 @@ def _backend(
 
 
 class _Pinned:
-    """The portal's table, as the provider reads it: rows in the order given."""
+    """Each organisation's own database, as the provider reads it: its rows in the order given."""
 
     def __init__(self, backends: list[InferenceBackend]) -> None:
         self._backends = backends
 
-    async def list_all(self):
-        return [SimpleNamespace(node_id=backend.id, enabled=True, backend=backend) for backend in self._backends]
+    async def list_all(self, org_id: str):
+        return [
+            SimpleNamespace(node_id=backend.id, enabled=True, backend=backend)
+            for backend in self._backends
+            if backend.owner_org_id == org_id
+        ]
 
-    async def all_chosen(self):
-        return []
-
-    def to_backend(self, row, chosen_org_ids=()) -> InferenceBackend:
+    def to_backend(self, row, org_id: str) -> InferenceBackend:
         return row.backend
 
 
@@ -79,7 +81,11 @@ class _Drains:
 
 
 def _pool(backends: list[InferenceBackend], *, drained: set[str] | None = None) -> InferenceBackendPool:
-    provider = InferenceBackendProvider(path='', inline='', registry=FakeRegistry(), pinned=_Pinned(backends))
+    # The operator's backends (no owner) come from the static list; each organisation's from its database.
+    shared = [backend.model_dump(mode='json') for backend in backends if backend.owner_org_id is None]
+    provider = InferenceBackendProvider(
+        path='', inline=json.dumps(shared) if shared else '', registry=FakeRegistry(), pinned=_Pinned(backends)
+    )
     pool = InferenceBackendPool(provider=provider, drains=_Drains(drained))  # type: ignore[arg-type]
     redis = FakeRedis()
 
@@ -351,11 +357,38 @@ class TestOnlyThePortalMakesAnOwnConnection:
 
         assert backend.owner_org_id is None
 
-    async def test_a_portal_row_keeps_its_owner(self):
+    async def test_a_portal_row_is_its_organisations_and_only_its(self):
         provider = InferenceBackendProvider(
             path='', inline='', registry=FakeRegistry(), pinned=_Pinned([_backend('mine', owner=ORG_A)])
         )
 
-        (backend,) = await provider.load()
+        (backend,) = await provider.for_org(ORG_A)
 
         assert backend.owner_org_id == ORG_A
+        assert await provider.for_org(ORG_B) == []
+        assert await provider.load() == [], "an organisation's connection is not one of the operator's backends"
+
+
+class TestTheRouterChecksTheOwnerItself:
+    """Storage keeps each organisation's connections apart; the router checks again, so a list that ever
+    carried another organisation's connection still could not route to it."""
+
+    async def test_a_leaked_connection_of_another_organisation_is_never_a_candidate(self):
+        class _Leaky(_Pinned):
+            async def list_all(self, org_id: str):
+                return [SimpleNamespace(node_id=b.id, enabled=True, backend=b) for b in self._backends]
+
+        leaked = [_backend('b-own', owner=ORG_B, model='b-model'), _backend('a-own', owner=ORG_A, model='m')]
+        provider = InferenceBackendProvider(path='', inline='', registry=FakeRegistry(), pinned=_Leaky(leaked))
+        pool = InferenceBackendPool(provider=provider, drains=_Drains())  # type: ignore[arg-type]
+        redis = FakeRedis()
+
+        async def _redis() -> FakeRedis:
+            return redis
+
+        pool._get_redis = _redis  # type: ignore[method-assign]
+
+        with pytest.raises(ModelNotAvailableError) as caught:
+            await pool.acquire('ada', org_id=ORG_A, model='b-model')
+        assert caught.value.available == ['m']
+        assert [m.id for m in await pool.served_models(org_id=ORG_A)] == ['m']

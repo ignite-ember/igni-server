@@ -709,8 +709,36 @@ describe('GroupDetailPage extensions tab', () => {
       { route: '/groups/g-1?tab=extensions' },
     )
 
-    expect(await screen.findByText(/once your organisation approves it under Allowed extensions/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Open Allowed extensions' })).toHaveAttribute('href', '/extensions')
+    expect(await screen.findByText(/once your organisation enables it under Extensions/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open Extensions' })).toHaveAttribute('href', '/extensions')
+  })
+
+  test('an enabled extension whose service has not sent it yet is named, not sent to Extensions to enable', async () => {
+    server.use(
+      http.get('/v1/portal/groups/:groupId', () => HttpResponse.json(GROUP_DATA)),
+      http.get('/v1/portal/groups/:groupId/extensions', () => HttpResponse.json({ extensions: [] })),
+      http.get('/v1/portal/orgs/:orgId/extensions', () =>
+        HttpResponse.json({
+          org_id: 'demo-org-001',
+          awaiting: 0,
+          new: 0,
+          extensions: [
+            { client_id: 'c-1', name: 'CodeIndex', service_url: 'http://codeindex.internal:8100', extension: null, service_grants: [], approved: true, decided_at: '2026-12-01T00:00:00Z', new: false },
+            { client_id: 'c-2', name: 'Artifacts', service_url: 'http://artifacts.internal:8200', extension: null, service_grants: [], approved: false, decided_at: null, new: true },
+          ],
+        }),
+      ),
+    )
+    renderWithProviders(
+      <Routes>
+        <Route path="/groups/:id" element={<GroupDetailPage />} />
+      </Routes>,
+      { route: '/groups/g-1?tab=extensions' },
+    )
+
+    expect(await screen.findByText('No extensions to give yet')).toBeInTheDocument()
+    expect(screen.getByText(/CodeIndex is enabled for .+ but has not sent its extension to this server yet/)).toBeInTheDocument()
+    expect(screen.queryByText(/Artifacts/)).not.toBeInTheDocument()
   })
 })
 
@@ -817,35 +845,6 @@ describe('moving people between groups', () => {
     expect(dialog).toHaveTextContent('Alice Smith goes from local + cloud to local only.')
   })
 
-  test('moving someone in from a group that runs elsewhere says so', async () => {
-    render()
-    server.use(
-      http.get('/v1/portal/groups', () =>
-        HttpResponse.json({
-          ...GROUPS,
-          groups: GROUPS.groups.map((g) => (g.is_default ? { ...g, mode: 'cloud' } : g)),
-        }),
-      ),
-    )
-
-    await screen.findByText('Alice Smith')
-    await userEvent.click(await screen.findByRole('button', { name: /move someone here/i }))
-    await userEvent.click(await screen.findByRole('option', { name: /Carol White/ }))
-
-    const dialog = await screen.findByRole('alertdialog', { name: 'Move Carol White to Engineering?' })
-    expect(dialog).toHaveTextContent('leaves Default and gets Engineering’s tools and agents instead, right away.')
-    expect(dialog).toHaveTextContent('Carol White goes from cloud only to local + cloud.')
-  })
-
-  test('the picker says which group each person is in now', async () => {
-    render()
-
-    await screen.findByText('Alice Smith')
-    await userEvent.click(await screen.findByRole('button', { name: /move someone here/i }))
-
-    expect(await screen.findByText(/currently in default/i)).toBeInTheDocument()
-  })
-
   test('removing says they go back to Default', async () => {
     render()
 
@@ -865,19 +864,12 @@ describe('moving people between groups', () => {
 })
 
 describe('copying a group', () => {
-  test('copies it under a new name and opens the copy', async () => {
-    let body: unknown = null
-    server.use(
-      http.get('/v1/portal/groups/:groupId', () => HttpResponse.json(GROUP_DATA)),
-      http.post('/v1/portal/groups/g-1/copy', async ({ request }) => {
-        body = await request.json()
-        return HttpResponse.json({ ...GROUP_DATA, id: 'g-copy', name: 'Platform' }, { status: 201 })
-      }),
-    )
+  test('Copy group opens its own page', async () => {
+    server.use(http.get('/v1/portal/groups/:groupId', () => HttpResponse.json(GROUP_DATA)))
     renderWithProviders(
       <Routes>
         <Route path="/groups/:id" element={<GroupDetailPage />} />
-        <Route path="/groups/g-copy" element={<p>The copy</p>} />
+        <Route path="/groups/:id/copy" element={<p>The copy page</p>} />
       </Routes>,
       { route: '/groups/g-1' },
     )
@@ -885,15 +877,9 @@ describe('copying a group', () => {
     await screen.findByRole('heading', { name: 'Engineering' })
     await userEvent.click(screen.getByRole('button', { name: 'Actions for Engineering' }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Copy group' }))
-    const dialog = await screen.findByRole('dialog')
-    const name = within(dialog).getByRole('textbox')
-    expect(name).toHaveValue('Engineering (copy)')
-    await userEvent.clear(name)
-    await userEvent.type(name, 'Platform')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Copy' }))
 
-    await waitFor(() => expect(body).toEqual({ name: 'Platform' }))
-    expect(await screen.findByText('The copy')).toBeInTheDocument()
+    expect(await screen.findByText('The copy page')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   test('only an admin is offered it', async () => {
@@ -1046,45 +1032,17 @@ describe('the group page in the app model', () => {
   test('the one primary belongs to the tab: who to move in on People, what to add on Configuration, none on General', async () => {
     renderAt('/groups/g-1')
     await screen.findByRole('region', { name: 'Where igni runs' })
-    expect(screen.queryByRole('button', { name: /move someone here/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /move someone here/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /new entry/i })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('link', { name: /^People/ }))
-    expect(await screen.findByRole('button', { name: /move someone here/i })).toBeInTheDocument()
+    // A page of its own, not a dialog over this one.
+    expect(await screen.findByRole('link', { name: /move someone here/i })).toHaveAttribute('href', '/groups/g-1/people/add')
     expect(screen.queryByRole('link', { name: /new entry/i })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('link', { name: /configuration/i }))
     expect(await screen.findByRole('link', { name: /new entry/i })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /move someone here/i })).not.toBeInTheDocument()
-  })
-
-  test('moving someone here asks first, names the group they leave, then moves them', async () => {
-    let posted: unknown = null
-    server.use(
-      http.post('/v1/portal/groups/:groupId/members', async ({ params, request }) => {
-        posted = { group: params.groupId, body: await request.json() }
-        return HttpResponse.json({})
-      }),
-    )
-    renderAt('/groups/g-1?tab=members')
-
-    await userEvent.click(await screen.findByRole('button', { name: /move someone here/i }))
-    await userEvent.click(await screen.findByRole('option', { name: /Carol White/ }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Move Carol White to Engineering?' })
-    expect(dialog).toHaveTextContent('leaves Legal')
-    expect(posted).toBeNull()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Move' }))
-
-    await waitFor(() => expect(posted).toEqual({ group: 'g-1', body: { user_id: 'u-3' } }))
-    expect(await screen.findByText('Carol White moved to Engineering')).toBeInTheDocument()
-  })
-
-  test('someone already here cannot be picked again', async () => {
-    renderAt('/groups/g-1?tab=members')
-
-    await userEvent.click(await screen.findByRole('button', { name: /move someone here/i }))
-    expect(await screen.findByRole('option', { name: /Alice Smith/ })).toBeDisabled()
-    expect(screen.getByRole('option', { name: /Alice Smith/ })).toHaveTextContent('Already here')
+    expect(screen.queryByRole('link', { name: /move someone here/i })).not.toBeInTheDocument()
   })
 
   test('removing someone confirms, then sends them back to Default', async () => {
@@ -1201,5 +1159,79 @@ describe('the group page in the app model', () => {
     renderAt('/groups/g-1?tab=extensions')
 
     expect(await screen.findByText(/only an organisation admin decides/i)).toBeInTheDocument()
+  })
+})
+
+describe("the group's secrets", () => {
+  const SECRET = { name: 'GITHUB_TOKEN', updated_at: '2026-01-15T00:00:00Z', updated_by: 'alex@ember.sh' }
+
+  test('General no longer holds them', async () => {
+    server.use(http.get('/v1/portal/groups/:groupId', () => HttpResponse.json(GROUP_DATA)))
+    renderWithProviders(
+      <Routes>
+        <Route path="/groups/:id" element={<GroupDetailPage />} />
+      </Routes>,
+      { route: '/groups/g-1' },
+    )
+
+    await screen.findByRole('heading', { name: 'Where igni runs' })
+    expect(screen.queryByRole('heading', { name: 'Secrets' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Secrets' })).toHaveAttribute('href', expect.stringContaining('tab=secrets'))
+  })
+
+  test('an admin sees them by name on their own tab, for this group', async () => {
+    server.use(
+      http.get('/v1/portal/groups/:groupId', () => HttpResponse.json(GROUP_DATA)),
+      http.get('/v1/portal/groups/g-1/secrets', () => HttpResponse.json({ secrets: [SECRET] })),
+    )
+    renderWithProviders(
+      <Routes>
+        <Route path="/groups/:id" element={<GroupDetailPage />} />
+      </Routes>,
+      { route: '/groups/g-1?tab=secrets' },
+    )
+
+    const section = (await screen.findByRole('heading', { name: 'Secrets' })).closest('section')!
+    expect(await within(section).findByText('GITHUB_TOKEN')).toBeInTheDocument()
+    expect(section).toHaveTextContent("Agents in this group's workspaces get these as environment variables")
+    expect(within(section).getByRole('link', { name: 'Add secret' })).toHaveAttribute('href', '/groups/g-1/secrets/new')
+  })
+
+  test('a member who is not an admin does not see them', async () => {
+    let asked = false
+    server.use(
+      http.get('/v1/portal/me', () =>
+        HttpResponse.json({
+          user_id: 'u-1',
+          email: 'alice@ember.sh',
+          full_name: 'Alice Smith',
+          created_at: '2026-01-01T00:00:00Z',
+          role: 'member',
+          pending_email: null,
+          auth_provider: 'email',
+          org_id: 'demo-org-001',
+          org_slug: 'demo',
+          org_display_name: 'Demo Org',
+          organizations: [{ id: 'demo-org-001', slug: 'demo', display_name: 'Demo Org', role: 'member' }],
+        }),
+      ),
+      http.get('/v1/portal/groups/:groupId', () => HttpResponse.json(GROUP_DATA)),
+      http.get('/v1/portal/groups/g-1/secrets', () => {
+        asked = true
+        return HttpResponse.json({ secrets: [SECRET] })
+      }),
+    )
+    renderWithProviders(
+      <Routes>
+        <Route path="/groups/:id" element={<GroupDetailPage />} />
+      </Routes>,
+      { route: '/groups/g-1?tab=secrets' },
+    )
+
+    await screen.findByRole('heading', { name: 'Engineering' })
+    await screen.findByRole('heading', { name: 'Where igni runs' })
+    expect(screen.queryByRole('heading', { name: 'Secrets' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Secrets' })).not.toBeInTheDocument()
+    expect(asked).toBe(false)
   })
 })

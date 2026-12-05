@@ -6,6 +6,8 @@ Services raise these and never `HTTPException`; `ChatRefusals`
 
 from __future__ import annotations
 
+import math
+
 from fastapi import status
 
 from app.services.ai.upstream import UpstreamFailure
@@ -94,12 +96,22 @@ class UpstreamRefusal(ChatRefused):
         super().__init__(
             status_code=answer,
             detail=failure.sentence,
-            retry_after=RETRY_AFTER_SECONDS if answer == status.HTTP_429_TOO_MANY_REQUESTS else None,
+            retry_after=_retry_after(failure) if answer == status.HTTP_429_TOO_MANY_REQUESTS else None,
             error_type=reason.type if reason else None,
             error_code=reason.code if reason else None,
         )
         self.failure = failure
 
 
+def _retry_after(failure: UpstreamFailure) -> int:
+    """The provider's own wait, rounded up, or ours when it named none."""
+    asked = failure.retry_after
+    return max(math.ceil(asked), 1) if asked is not None else RETRY_AFTER_SECONDS
+
+
 class NoOtherNode(Exception):
     """A failover could not take another node."""
+
+
+class NodeRateLimited(NoOtherNode):
+    """The only node left is the one that just answered 429: asking it again at once cannot help."""

@@ -9,11 +9,15 @@ from app.services.ai.backend import InferenceBackend
 
 
 class ConnectionViewer(BaseModel):
-    """An organisation admin sees its own and the shared connections; a super admin sees every one."""
+    """An organisation admin sees its own organisation's connections; a super admin sees every one.
+
+    A backend the operator defined outside the portal (the static list, a registered node) has no owner:
+    every admin sees it, and only a super admin may stop it serving.
+    """
 
     #: The organisation the user is acting in.
     org_id: str | None
-    #: A super admin: sees every organisation's connections, and manages them and the shared ones.
+    #: A super admin: sees and changes every organisation's connections.
     every_org: bool = False
 
     @classmethod
@@ -23,18 +27,10 @@ class ConnectionViewer(BaseModel):
 
     def sees(self, backend: InferenceBackend) -> bool:
         """Whether *backend* is listed for this viewer."""
-        return self.sees_reach(backend.owner_org_id, backend.available_org_ids)
-
-    def sees_reach(self, owner_org_id: str | None, available_org_ids: frozenset[str] | None) -> bool:
-        """Whether a connection is visible: a super admin sees all, others what their organisation may use."""
-        if not self.sees_owner(owner_org_id):
-            return False
-        if self.every_org or owner_org_id is not None or available_org_ids is None:
-            return True
-        return self.org_id in available_org_ids
+        return self.sees_owner(backend.owner_org_id)
 
     def sees_owner(self, owner_org_id: str | None) -> bool:
-        """Whether a connection owned by *owner_org_id* (None: shared) is visible."""
+        """Whether a connection owned by *owner_org_id* (None: the operator's) is visible."""
         return self.every_org or owner_org_id is None or owner_org_id == self.org_id
 
     def manages_owner(self, owner_org_id: str | None) -> bool:

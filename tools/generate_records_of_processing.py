@@ -170,9 +170,9 @@ ACTIVITIES: tuple[Activity, ...] = (
             'Attribute token and request counts to a person so an operator can '
             'see what the deployment is spending and on whose behalf. This is '
             'the data behind the dashboard and the per-member figures on the '
-            'team page. Beside it, counts that name nobody: the paid modules\' '
+            "team page. Beside it, counts that name nobody: the paid modules' "
             'reported number of people against their licence band, and the time '
-            'each organisation\'s cloud VMs spent awake per day.'
+            "each organisation's cloud VMs spent awake per day."
         ),
         subjects='Developers whose requests the deployment served.',
         tables=('chat_usage', 'licence_seat_reports', 'org_awake_days', 'awake_report_intervals'),
@@ -201,11 +201,11 @@ ACTIVITIES: tuple[Activity, ...] = (
         key='inference',
         name='Inference routing',
         purpose=(
-            'Route a completion to a GPU node the operator registered, and '
-            'record who registered it. The node addresses and credentials stay '
-            'server-side; a client never learns them.'
+            "Route a completion to one of the organisation's model connections, kept in "
+            "the organisation's own database, and record who added it. The addresses and "
+            'credentials stay server-side; a client never learns them.'
         ),
-        subjects='The operator or administrator who added a node.',
+        subjects='The administrator who added a connection.',
         tables=('inference_nodes',),
         retention='Until the node is removed from the deployment.',
     ),
@@ -231,7 +231,8 @@ ACTIVITIES: tuple[Activity, ...] = (
         ),
         subjects=(
             'Members of an organisation who own or registered an app, defined '
-            'a VM profile or decided a request for one, asked for or were the target of a command, were '
+            'a VM profile or decided a request for one, set a secret for the agents of a group, app, VM '
+            'profile or member or kept secrets for their own cloud VM, asked for or were the target of a command, were '
             'sent an event, or approved an MCP server; the super admin who set '
             "the platform's caps or an organisation's quota; and an app's own "
             'users, named only by the id the app gives each of their spaces.'
@@ -265,6 +266,7 @@ ACTIVITIES: tuple[Activity, ...] = (
             'platform_run_caps',
             'org_run_quotas',
             'org_model_budgets',
+            'named_secrets',
         ),
         retention=(
             'For the life of the organisation. Commands are the audit log of '
@@ -291,7 +293,8 @@ ACTIVITIES: tuple[Activity, ...] = (
             'A revocation telling the gateway and services to stop accepting '
             "a person's tokens is kept 31 days, past the longest a token lives. "
             'A mark naming a changed producer is '
-            "deleted at the gateway's next poll."
+            "deleted at the gateway's next poll. A person's own secrets are "
+            'deleted when they leave the organisation or delete their account.'
         ),
     ),
     Activity(
@@ -322,6 +325,23 @@ ACTIVITIES: tuple[Activity, ...] = (
             'from the account, never copied.'
         ),
     ),
+    Activity(
+        key='cloud_usage',
+        name='Cloud usage history',
+        purpose=(
+            "Show an organisation's admins, and a super admin, what each cloud VM used over time — "
+            'its CPU and memory, a minute or fifteen minutes at a time — so they can see how the VMs '
+            "fill the machines they share and size them. A person's VM is named by their user id; "
+            "an app's or a space's by its own."
+        ),
+        subjects='Members of an organisation with a cloud workspace.',
+        tables=('cloud_vm_usage',),
+        retention=(
+            'Minute points `CLOUD_USAGE_FINE_HOURS` (48), fifteen-minute points '
+            '`CLOUD_USAGE_RETENTION_DAYS` (30), deleted by `app/services/retention.py`; '
+            'removed with the organisation.'
+        ),
+    ),
 )
 
 
@@ -335,17 +355,14 @@ ACTIVITIES: tuple[Activity, ...] = (
 #: comparing it with the schema, as a record that had missed them.
 NO_PERSONAL_DATA: tuple[tuple[str, str], ...] = (
     (
-        'inference_node_orgs',
-        'The organisations a super admin let use a shared model connection, while '
-        'it is available to chosen organisations only: a connection and an '
-        'organisation per row. Infrastructure and organisations, not people. '
-        'Removed with either.',
+        'cloud_node_usage',
+        "Each cloud node's VMs and memory in use against its capacity, a minute or fifteen minutes "
+        'at a time: machines, not people. Kept as long as the usage history of the VMs.',
     ),
     (
-        'extension_availability',
-        'The organisations a super admin made an extension available to, while it '
-        'is available to chosen organisations only: a service and an organisation '
-        'per row. Software and organisations, not people. Removed with either.',
+        'cloud_usage_buckets',
+        "How many of the gateway's live snapshots the usage history sampled in each minute or "
+        'fifteen minutes. Counts of snapshots, naming nobody.',
     ),
     (
         'service_extensions',

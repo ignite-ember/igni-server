@@ -55,10 +55,10 @@ async def _two_orgs(db):
 # that matters: the org check must happen before the lookup, or a stranger
 # learns which identifiers are real from the difference between 403 and 404.
 CROSS_ORG_CALLS: list[tuple[str, str]] = [
-    # A model connection is shared or one organisation's own. Another
-    # organisation's answers exactly as one that does not exist (404), and
-    # a shared one is a super admin's to change (403).
+    # A model connection is one organisation's own, in its own database.
+    # Another organisation's answers exactly as one that does not exist (404).
     ('GET', '/portal/inference/nodes/{other}'),
+    ('POST', '/portal/inference/nodes/{other}/discover'),
     ('PATCH', '/portal/inference/nodes/{other}'),
     ('DELETE', '/portal/inference/nodes/{other}'),
     ('POST', '/portal/inference/nodes/{other}/drain'),
@@ -120,6 +120,7 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     ('PUT', '/portal/orgs/{org_b}/vm-quota'),
     ('GET', '/portal/orgs/{org_b}/awake-time'),
     ('GET', '/portal/orgs/{org_b}/cloud-live'),
+    ('GET', '/portal/orgs/{org_b}/cloud-usage'),
     # So do the limits on an app's spaces (§17.4).
     ('GET', '/portal/orgs/{org_b}/space-quota'),
     ('PUT', '/portal/orgs/{org_b}/space-quota'),
@@ -128,7 +129,7 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     ('PUT', '/portal/orgs/{org_b}/run-quota'),
     # And its usage budgets per model.
     ('GET', '/portal/orgs/{org_b}/model-budgets'),
-    ('PUT', '/portal/orgs/{org_b}/model-budgets'),
+    ('PATCH', '/portal/orgs/{org_b}/model-budgets'),
     # And one producer's volume (§12.1): the victim's, in their organisation.
     ('GET', '/portal/orgs/{org_b}/producers/{kind}/{victim}/volume'),
     ('POST', '/portal/orgs/{org_b}/producers/{kind}/{victim}/volume'),
@@ -152,6 +153,22 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     ('POST', '/portal/apps/{other}/vm-credential'),
     # So are API keys: another organisation's key is not found (§22).
     ('DELETE', '/portal/api-keys/{other}'),
+    # Named secrets: another organisation's group, app or profile is not found.
+    ('GET', '/portal/groups/{group}/secrets'),
+    ('PUT', '/portal/groups/{group}/secrets/{other}'),
+    ('DELETE', '/portal/groups/{group}/secrets/{other}'),
+    ('GET', '/portal/apps/{other}/secrets'),
+    ('PUT', '/portal/apps/{other}/secrets/{other}'),
+    ('DELETE', '/portal/apps/{other}/secrets/{other}'),
+    ('GET', '/portal/orgs/{org_b}/vm-profiles/{other}/secrets'),
+    ('PUT', '/portal/orgs/{org_b}/vm-profiles/{other}/secrets/{other}'),
+    ('DELETE', '/portal/orgs/{org_b}/vm-profiles/{other}/secrets/{other}'),
+    # Another organisation's member is not found; a person's own are only ever the caller's.
+    ('GET', '/portal/members/{victim}/secrets'),
+    ('PUT', '/portal/members/{victim}/secrets/{other}'),
+    ('DELETE', '/portal/members/{victim}/secrets/{other}'),
+    ('PUT', '/portal/me/secrets/{other}'),
+    ('DELETE', '/portal/me/secrets/{other}'),
 ]
 
 # Endpoints that answer 2xx to a foreign identifier *by design*, each with
@@ -293,7 +310,7 @@ class TestTheDeliberateExceptions:
 
     @pytest.mark.parametrize(
         'method,suffix',
-        [('GET', ''), ('POST', '/drain'), ('DELETE', '/drain'), ('PATCH', ''), ('DELETE', '')],
+        [('GET', ''), ('POST', '/drain'), ('DELETE', '/drain'), ('PATCH', ''), ('DELETE', ''), ('POST', '/discover')],
     )
     async def test_a_connection_an_org_admin_cannot_see_is_not_found(self, client, cross_org, method, suffix):
         """Another organisation's connection, or none at all, answers 404 to an

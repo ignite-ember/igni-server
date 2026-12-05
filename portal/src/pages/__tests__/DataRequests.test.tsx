@@ -1,8 +1,10 @@
 /**
  * Activity & compliance › Data requests in the page model: "New request" in
- * the header opens the three kinds, each explained; requests are cards with
- * a state chip and their own action at the top right; what cannot be undone
- * asks first and names who is affected.
+ * the header opens a page of its own with the three kinds, each explained,
+ * and lands back here; requests are cards with a state chip and their own
+ * action at the top right; what cannot be undone asks first and names who
+ * is affected. A report started on New request keeps collecting while the
+ * admin moves between the two pages.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
@@ -13,7 +15,9 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import client from '../../api/client'
 import { chooseOption } from '../../test/chooseOption'
 import type { Erasure, ProducerExport } from '../../types'
+import { forgetVisitRequests } from '../../components/compliance/visitRequests'
 import { CompliancePage } from '../CompliancePage'
+import { NewDataRequestPage } from '../NewDataRequestPage'
 
 const ME = { user_id: 'me', email: 'ada@x.io', full_name: 'Ada', role: 'admin', org_id: 'o1' }
 const SAM: Erasure = {
@@ -54,25 +58,34 @@ function serve({ exports = [] as ProducerExport[], erasures = [] as Erasure[] } 
   })
 }
 
-function renderTab() {
-  const router = createMemoryRouter([{ path: '/compliance', element: <CompliancePage /> }], {
-    initialEntries: ['/compliance?tab=data-requests'],
-  })
+function renderTab(at = '/compliance?tab=data-requests') {
+  const router = createMemoryRouter(
+    [
+      { path: '/compliance', element: <CompliancePage /> },
+      { path: '/compliance/requests/new', element: <NewDataRequestPage /> },
+    ],
+    { initialEntries: [at] },
+  )
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
+  return router
 }
 
+/** From the tab, New request's page, with `kind` chosen. */
 async function newRequest(kind?: RegExp) {
-  await userEvent.click(await screen.findByRole('button', { name: 'New request' }))
-  const dialog = screen.getByRole('dialog', { name: 'New data request' })
-  if (kind) await userEvent.click(within(dialog).getByRole('radio', { name: kind }))
-  return dialog
+  await userEvent.click(await screen.findByRole('link', { name: 'New request' }))
+  const page = await screen.findByRole('form', { name: 'New data request' })
+  if (kind) await userEvent.click(within(page).getByRole('radio', { name: kind }))
+  return page
 }
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  forgetVisitRequests()
+})
 
 describe('Data requests', () => {
   it('nothing yet is a calm empty state, and New request offers the three kinds, each explained', async () => {
@@ -178,7 +191,7 @@ describe('Data requests', () => {
     await userEvent.type(within(confirm).getByRole('textbox'), 'jane@example.com')
     await userEvent.click(within(confirm).getByRole('button', { name: 'Redact' }))
     expect(await within(confirm).findByText('That is not an email address.')).toBeInTheDocument()
-    expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
+    expect(screen.queryByRole('listitem', { name: 'jane@example.com' })).not.toBeInTheDocument()
   })
 
   it("erasing a former member's workspace names them before anything is deleted", async () => {
@@ -186,7 +199,7 @@ describe('Data requests', () => {
     const post = vi.spyOn(client, 'post').mockResolvedValue({ data: {} } as never)
     renderTab()
     const dialog = await newRequest(/Erase a former member/)
-    await chooseOption(within(dialog).getByRole('combobox', { name: 'Whose workspace' }), 'Sam Rivera')
+    await chooseOption(await within(dialog).findByRole('combobox', { name: 'Whose workspace' }), 'Sam Rivera')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Continue' }))
 
     const confirm = screen.getByRole('alertdialog', { name: "Erase Sam Rivera's workspace now?" })
@@ -194,13 +207,15 @@ describe('Data requests', () => {
     expect(post).not.toHaveBeenCalled()
     await userEvent.click(within(confirm).getByRole('button', { name: 'Erase now' }))
     await waitFor(() => expect(post).toHaveBeenCalledWith('/portal/orgs/o1/members/u-sam/discard', { incarnation: 'i1' }))
+    // Back on Data requests.
+    expect(await screen.findByRole('link', { name: 'New request' })).toBeInTheDocument()
   })
 
   it('with nobody waiting to be erased, the erase kind says so and cannot continue', async () => {
     serve()
     renderTab()
     const dialog = await newRequest(/Erase a former member/)
-    expect(within(dialog).getByTestId('nothing-to-erase')).toBeInTheDocument()
+    expect(await within(dialog).findByTestId('nothing-to-erase')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Continue' })).toBeDisabled()
   })
 
@@ -226,5 +241,41 @@ describe('Data requests', () => {
     URL.revokeObjectURL = vi.fn()
     await userEvent.click(download)
     await waitFor(() => expect(get).toHaveBeenCalledWith('/portal/orgs/o1/exports/e1/download', { responseType: 'blob' }))
+  })
+
+  it('New request is a page under Activity & compliance › Data requests, keeping the organisation viewed', async () => {
+    serve()
+    const router = renderTab('/compliance?tab=data-requests&org=o1')
+
+    await newRequest()
+    expect(screen.getByRole('heading', { level: 1, name: 'New data request' })).toBeInTheDocument()
+    const crumbs = within(screen.getByRole('navigation', { name: 'Breadcrumbs' }))
+    expect(crumbs.getByRole('link', { name: 'Activity & compliance' })).toHaveAttribute('href', '/compliance')
+    expect(crumbs.getByRole('link', { name: 'Data requests' })).toHaveAttribute('href', '/compliance?tab=data-requests&org=o1')
+    expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', '/compliance?tab=data-requests&org=o1')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await userEvent.click(document.body)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(router.state.location.search).toBe('?tab=data-requests&org=o1'))
+  })
+
+  it('?kind= opens on that kind', async () => {
+    serve()
+    renderTab('/compliance/requests/new?kind=redact')
+
+    expect(await screen.findByRole('radio', { name: /Redact a person/ })).toBeChecked()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument()
+  })
+
+  it('opens straight after Retention, which keeps the same list of erasures', async () => {
+    serve({ erasures: [SAM], exports: [READY] })
+    renderTab('/compliance?tab=retention')
+    await screen.findByRole('table', { name: 'Scheduled for deletion' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Data requests' }))
+
+    // The export's card is named from the erasures Retention already read.
+    expect(await screen.findByRole('listitem', { name: 'Sam Rivera' })).toBeInTheDocument()
   })
 })

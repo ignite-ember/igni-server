@@ -1,6 +1,7 @@
 /**
- * Super admins: who owns the install, making one by address, and the
- * server's refusal to remove the last one shown as it is.
+ * Super admins: who owns the install, the way to add one (a page of its
+ * own, AddSuperAdminPage.test.tsx), and the server's refusal to remove the
+ * last one shown as it is.
  */
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
@@ -39,37 +40,12 @@ describe('SuperAdminsPage', () => {
     expect(screen.getByText('Server settings · apply to every organisation')).toBeInTheDocument()
   })
 
-  test('adding asks first, then makes them one by address', async () => {
-    let sent: unknown = null
+  test('Add super admin opens its own page', async () => {
     serve([BOSS])
-    server.use(
-      http.post('/v1/portal/super-admins', async ({ request }) => {
-        sent = await request.json()
-        return HttpResponse.json(DEPUTY, { status: 201 })
-      }),
-    )
     renderWithProviders(<SuperAdminsPage />)
     await screen.findByText('The Boss')
-    await userEvent.click(screen.getByRole('button', { name: 'Add super admin' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Add super admin' })
-    await userEvent.type(within(dialog).getByLabelText('Email'), 'deputy@acmecorp.io')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
-    const confirm = await screen.findByRole('alertdialog', { name: 'Give deputy@acmecorp.io full control of this server?' })
-    expect(sent).toBeNull()
-    await userEvent.click(within(confirm).getByRole('button', { name: 'Make super admin' }))
-    await expect.poll(() => sent).toEqual({ email: 'deputy@acmecorp.io' })
-  })
-
-  test('an unknown address says what to do', async () => {
-    serve([BOSS])
-    server.use(http.post('/v1/portal/super-admins', () => HttpResponse.json({ detail: 'No such user' }, { status: 404 })))
-    renderWithProviders(<SuperAdminsPage />)
-    await screen.findByText('The Boss')
-    await userEvent.click(screen.getByRole('button', { name: 'Add super admin' }))
-    await userEvent.type(screen.getByLabelText('Email'), 'who@x.io')
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add' }))
-    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Make super admin' }))
-    expect(await screen.findByText('No account uses who@x.io. Ask them to sign in once, then add them here.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Add super admin' })).toHaveAttribute('href', '/super-admins/add')
+    expect(screen.queryByRole('button', { name: 'Add super admin' })).not.toBeInTheDocument()
   })
 
   test('the last one cannot be removed, and says why', async () => {

@@ -11,9 +11,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.db.sql.inference_nodes import InferenceNodeDB
 from app.services.ai.providers.auth import AuthMethod, METHODS
-from tests.portal_backends import AZURE, routed, VERTEX
+from tests.portal_backends import AZURE, routed, stored_node, VERTEX
 
 pytestmark = pytest.mark.usefixtures('no_probing', 'only_pinned_nodes')
 
@@ -39,7 +38,7 @@ class TestAuthMethods:
             'credential': 'CLIENT-SECRET-MATERIAL',
         }
         created = await client.post('/portal/inference/nodes', json=body, headers=headers)
-        read = await client.get(f"/portal/inference/nodes/{created.json()['node_id']}", headers=headers)
+        read = await client.get(f'/portal/inference/nodes/{created.json()["node_id"]}', headers=headers)
 
         assert created.status_code == 201, created.text
         for resp in (created, read):
@@ -59,7 +58,7 @@ class TestAuthMethods:
             "Node 'vertex-eu' was not added: Backend 'vertex-eu' (vertex_openai): auth 'client_secret' is not "
             'offered for this kind; it takes ambient, impersonate, service_account_key'
         )
-        assert await InferenceNodeDB().get_by_node_id('vertex-eu') is None
+        assert await stored_node('vertex-eu') is None
 
     async def test_switching_method_drops_the_old_methods_secret_and_settings(self, client, fleet_admin):
         headers, _org = fleet_admin

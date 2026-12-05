@@ -1,16 +1,15 @@
 /**
- * One model connection's page, in the app's detail layout: what it is doing
- * now, whether it serves, and — for one added here — its settings, which
- * save as you leave them with an inline "Saved".
+ * One of the organisation's model connections, in two tabs. Models: every
+ * model found on it, switched on or off, each opening its own page.
+ * Connection: the server itself (address, models, sign-in), the defaults
+ * its models take, serving, whether it is on, and removal.
  *
- * A connection is saved whole (`pinnedNodeUpdateOf`), so an address and its
- * key, or a method and its secret, never land half-applied: the settings
- * section saves when focus leaves it, and only once what it holds would be
- * accepted. A connection that registered itself, or one in the server's
- * config, cannot be changed from a browser — `GET /portal/inference/nodes/{id}`
- * answers 404 for them — so the page says where it is defined instead.
- * Stopping and resuming routing works for every connection however it
- * arrived (F117).
+ * The connection saves whole (`pinnedNodeUpdateOf`) when focus leaves a
+ * section, so an address and its key never land half-applied. A
+ * connection that registered itself, or one in the server's config, cannot
+ * be changed from a browser — `GET /portal/inference/nodes/{id}` answers
+ * 404 for them — so the page says where it is defined instead, and lists
+ * its models for the organisation's usage budget on each.
  */
 
 import { useRef, useState, type ReactNode } from 'react'
@@ -20,15 +19,20 @@ import { useNavigate, useParams } from 'react-router-dom'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
+import { ServedModelBudgets } from '../components/budgets/ServedModelBudgets'
 import { methodsOf, SECRET_STORED, useAuthMethods } from '../components/inference/auth'
 import { CloudBackendFields } from '../components/inference/CloudBackendFields'
 import { CONNECTION_STATE, formatAge, occupancy, problemOf, SOURCE_DETAIL } from '../components/inference/display'
-import { connectionName, INFERENCE_STATUS_KEY } from '../components/inference/fleet'
+import { connectionName, CONNECTIONS_BACK, INFERENCE_STATUS_KEY, SERVER_BACK } from '../components/inference/fleet'
+import { nodeKey } from '../components/inference/modelSettings'
+import { useOverviewOrgs } from '../components/inference/useOverviewOrgs'
+import { DefaultsSection } from '../components/inference/DefaultsSection'
 import { isCloud, KINDS } from '../components/inference/kinds'
-import { draftOf, draftProblem, MAX_OUTPUT_HINT, type NodeDraft, pinnedNodeUpdateOf } from '../components/inference/nodeDraft'
+import { ModelsTab } from '../components/inference/ModelsTab'
+import { useViewedOrg } from '../components/inference/useViewedOrg'
+import { draftOf, draftProblem, type NodeDraft, pinnedNodeUpdateOf } from '../components/inference/nodeDraft'
 import { RemoveConnectionDialog } from '../components/inference/RemoveConnectionDialog'
-import { ConnectionAvailabilitySection } from '../components/inference/ConnectionAvailabilitySection'
-import { managesConnection, scopeOf, SCOPE_WORD } from '../components/inference/scope'
+import { managesConnection, scopeOf } from '../components/inference/scope'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useMe } from '../hooks/useMe'
 import type { InferenceStatus, NodeStatus, PinnedNode } from '../types'
@@ -40,6 +44,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { formatExact, formatRelative } from '../ui/dates'
 import { DetailSection } from '../ui/DetailSection'
 import { Field } from '../ui/Field'
+import { HeaderTabs } from '../ui/HeaderTabs'
 import { PasswordInput, TextInput } from '../ui/inputs'
 import { Meter } from '../ui/Meter'
 import { PageLoading, PageShell } from '../ui/PageShell'
@@ -48,31 +53,35 @@ import { SettingRow } from '../ui/SettingRow'
 import { StatusChip } from '../ui/StatusChip'
 import { Switch } from '../ui/Switch'
 import { useSavedFlash } from '../ui/useSavedFlash'
+import { useTabParam } from '../ui/useTabParam'
 import { useToast } from '../ui/useToast'
 import { countOf } from '../utils/plural'
 
-/** Where a connection's page leads back to: the server's list, or the organisation's own Models page. */
-function backOf(own: boolean, superAdmin: boolean): { to: string; label: string } {
-  return own && !superAdmin ? { to: '/models', label: 'Models' } : { to: '/inference', label: 'Model connections' }
-}
+const TABS = ['models', 'connection'] as const
 
 export function EditNodePage() {
   const { nodeId = '' } = useParams<{ nodeId: string }>()
   const navigate = useNavigate()
   const me = useMe()
   const superAdmin = me.data?.is_super_admin === true
+  const [tab, setTab] = useTabParam(TABS, 'models')
+  const org = useViewedOrg()
+  const orgs = useOverviewOrgs(org.orgId)
 
   const live = useQuery({
-    queryKey: INFERENCE_STATUS_KEY,
-    queryFn: () => client.get<InferenceStatus>('/portal/inference').then((r) => r.data),
+    queryKey: org.statusKey,
+    queryFn: () => client.get<InferenceStatus>('/portal/inference', { params: org.params }).then((r) => r.data),
     refetchInterval: 10_000,
+    enabled: org.ready,
   })
   const node = live.data?.nodes.find((n) => n.id === nodeId)
 
   const stored = useQuery<PinnedNode>({
-    queryKey: ['inference-node', nodeId],
-    queryFn: () => client.get<PinnedNode>(`/portal/inference/nodes/${nodeId}`).then((r) => r.data),
+    queryKey: nodeKey(nodeId, org.orgId),
+    queryFn: () =>
+      client.get<PinnedNode>(`/portal/inference/nodes/${encodeURIComponent(nodeId)}`, { params: org.params }).then((r) => r.data),
     retry: false,
+    enabled: org.ready,
   })
   const definedElsewhere = isAxiosError(stored.error) && stored.error.response?.status === 404
 
@@ -81,10 +90,16 @@ export function EditNodePage() {
   const owner = stored.data ?? node
   const own = owner ? scopeOf(owner) === 'organization' : false
   const canManage = owner ? managesConnection(owner, me.data) : superAdmin
-  const back = backOf(own, superAdmin)
+  const back = org.orgId ? SERVER_BACK : CONNECTIONS_BACK
   // The name it was added under, never the id the server gave it — not even while it loads.
   const name = owner ? connectionName(owner) : live.isPending || stored.isPending ? 'Connection' : nodeId
   useDocumentTitle(name)
+  const orgName = org.orgId
+    ? (orgs.data?.find((o) => o.org_id === org.orgId)?.name ?? org.orgId)
+    : (me.data?.org_display_name ?? me.data?.organizations?.find((o) => o.id === me.data?.org_id)?.display_name)
+  const subtitle = [kind ? KINDS[kind].label : null, stored.data && orgName ? `In ${orgName}` : null]
+    .filter(Boolean)
+    .join(' · ')
 
   return (
     <PageShell
@@ -92,13 +107,25 @@ export function EditNodePage() {
       crumbs={[{ label: back.label, to: back.to }, { label: name }]}
       onEscape={() => navigate(back.to)}
       serverScope={!own}
-      subtitle={kind ? KINDS[kind].label : undefined}
+      subtitle={subtitle || undefined}
+      tabs={
+        stored.data && (
+          <HeaderTabs
+            label="Connection sections"
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { value: 'models', label: 'Models' },
+              { value: 'connection', label: 'Connection' },
+            ]}
+          />
+        )
+      }
       below={
         state && (
           <div className="chip-row">
             <StatusChip status={state.status}>{state.word}</StatusChip>
             {node?.drain && <Chip tone="faint">Not serving</Chip>}
-            {owner?.scope !== undefined && !superAdmin && <Chip tone="faint">{SCOPE_WORD[scopeOf(owner)]}</Chip>}
           </div>
         )
       }
@@ -107,26 +134,34 @@ export function EditNodePage() {
 
       {live.isError && <Banner title="Could not load what it is doing">{refusalOf(live.error)}</Banner>}
 
-      {node && <LiveSection node={node} />}
-      {node && <ServingSection node={node} canManage={canManage} own={own} />}
-
-      {stored.data && canManage && (
-        <NodeForm key={nodeId} node={stored.data} live={node} own={own} superAdmin={superAdmin} back={back.to} />
+      {stored.data && tab === 'models' && (
+        <ModelsTab node={stored.data} canManage={canManage} />
       )}
-      {stored.data && superAdmin && !own && <ConnectionAvailabilitySection key={`reach:${nodeId}`} node={stored.data} />}
-      {stored.data && !canManage && (
-        <Callout>
-          {stored.data.available_to === 'chosen'
-            ? 'Shared with your organisation and others the super admin chose, so only a super admin can change it.'
-            : 'Shared with every organisation on this server, so only a super admin can change it.'}
-        </Callout>
+
+      {stored.data && tab === 'connection' && (
+        <>
+          {node && <LiveSection node={node} />}
+          {canManage ? (
+            <NodeForm key={nodeId} node={stored.data} live={node} own={own} superAdmin={superAdmin} back={back.to} />
+          ) : (
+            <ServerFacts node={stored.data} />
+          )}
+          <DefaultsSection key={nodeId} node={stored.data} canEdit={canManage} />
+          {node && <ServingSection node={node} canManage={canManage} own={own} />}
+          {canManage && <RemoveSection node={stored.data} live={node} own={own} back={back.to} />}
+        </>
       )}
 
       {!stored.isPending && definedElsewhere && (
-        <Callout>
-          This connection cannot be changed here. {node ? SOURCE_DETAIL[node.source] : 'It was not added from the portal.'} You
-          can still stop it serving above.
-        </Callout>
+        <>
+          {node && <LiveSection node={node} />}
+          {node && <ServingSection node={node} canManage={canManage} own={own} />}
+          <Callout>
+            This connection cannot be changed here. {node ? SOURCE_DETAIL[node.source] : 'It was not added from the portal.'}{' '}
+            You can still stop it serving above.
+          </Callout>
+          {node && <ServedModelBudgets node={node} link={org.link} />}
+        </>
       )}
       {stored.isError && !definedElsewhere && (
         <Banner title="The connection could not be loaded">{refusalOf(stored.error, 'Reload to try again.')}</Banner>
@@ -135,6 +170,24 @@ export function EditNodePage() {
         <p className="help-line">There is no connection called {nodeId} on this server.</p>
       )}
     </PageShell>
+  )
+}
+
+/** What someone who may not change the connection is told of it. */
+function ServerFacts({ node }: { node: PinnedNode }) {
+  return (
+    <DetailSection title="Server">
+      <Callout>Only your organisation&apos;s admins can change this connection.</Callout>
+      <dl className="facts">
+        <Fact term="Name">{connectionName(node)}</Fact>
+        <Fact term="Kind">{KINDS[node.kind].label}</Fact>
+        {node.base_url && (
+          <Fact term="Address">
+            <span className="mono">{node.base_url}</span>
+          </Fact>
+        )}
+      </dl>
+    </DetailSection>
   )
 }
 
@@ -220,11 +273,14 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
  */
 function ServingSection({ node, canManage, own }: { node: NodeStatus; canManage: boolean; own: boolean }) {
   const queryClient = useQueryClient()
+  const org = useViewedOrg()
   const [asking, setAsking] = useState(false)
   const [saved, flash] = useSavedFlash()
   const setServing = useMutation({
     mutationFn: (serving: boolean) =>
-      serving ? client.delete(`/portal/inference/nodes/${node.id}/drain`) : client.post(`/portal/inference/nodes/${node.id}/drain`, {}),
+      serving
+        ? client.delete(`/portal/inference/nodes/${node.id}/drain`, { params: org.params })
+        : client.post(`/portal/inference/nodes/${node.id}/drain`, {}, { params: org.params }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: INFERENCE_STATUS_KEY })
       setAsking(false)
@@ -279,15 +335,15 @@ function ServingSection({ node, canManage, own }: { node: NodeStatus; canManage:
 }
 
 /**
- * The settings of a connection added here, initialised from props rather
- * than seeded by an effect, so a refetch never discards what is being typed.
+ * The connection itself, for its owner: where it is and what it serves
+ * (Server), how it signs in (Access), and whether it is on at all. Each
+ * section saves the whole connection when focus leaves it. Initialised from
+ * props rather than an effect, so a refetch never discards what is typed.
  */
 function NodeForm({
   node,
-  live,
   own,
   superAdmin,
-  back,
 }: {
   node: PinnedNode
   live: NodeStatus | undefined
@@ -296,17 +352,14 @@ function NodeForm({
   superAdmin: boolean
   back: string
 }) {
-  const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const toast = useToast()
+  const org = useViewedOrg()
   const table = useAuthMethods()
   const [draft, setDraft] = useState<NodeDraft>(() => draftOf(node))
   const [error, setError] = useState<string | null>(null)
-  const [where, setWhere] = useState<'connection' | 'capacity' | null>(null)
+  const [where, setWhere] = useState<Section | null>(null)
   const [saved, flash] = useSavedFlash()
   const [confirmOff, setConfirmOff] = useState(false)
-  const [removing, setRemoving] = useState(false)
-  const removeRef = useRef<HTMLButtonElement>(null)
   const lastSent = useRef<string | null>(null)
 
   const cloud = isCloud(node.kind)
@@ -320,14 +373,17 @@ function NodeForm({
   const secretStored = draft.auth.method === node.auth && (method?.secret === 'api_key' ? node.has_api_key : node.has_credential)
 
   const save = useMutation({
-    mutationFn: (next: NodeDraft) => client.patch(`/portal/inference/nodes/${node.node_id}`, pinnedNodeUpdateOf(next, method)),
+    mutationFn: (next: NodeDraft) =>
+      client.patch(`/portal/inference/nodes/${encodeURIComponent(node.node_id)}`, pinnedNodeUpdateOf(next, method), {
+        params: org.params,
+      }),
     onSuccess: async (_, sent) => {
       // A secret goes once; blank from now on keeps what was stored.
       lastSent.current = JSON.stringify(pinnedNodeUpdateOf(withoutSecrets(sent), method))
       setDraft(withoutSecrets)
       flash()
       await queryClient.invalidateQueries({ queryKey: INFERENCE_STATUS_KEY })
-      await queryClient.invalidateQueries({ queryKey: ['inference-node', node.node_id] })
+      await queryClient.invalidateQueries({ queryKey: nodeKey(node.node_id, org.orgId) })
     },
     onError: (err) => {
       lastSent.current = null
@@ -335,17 +391,8 @@ function NodeForm({
     },
   })
 
-  const remove = useMutation({
-    mutationFn: () => client.delete(`/portal/inference/nodes/${node.node_id}`),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: INFERENCE_STATUS_KEY })
-      toast({ title: `${connectionName(node)} removed`, body: 'No organisation sends requests to it any more.' })
-      navigate(back)
-    },
-  })
-
   /** Saves the whole connection when it differs from what is stored and would be accepted. */
-  function commit(next: NodeDraft, at: 'connection' | 'capacity') {
+  function commit(next: NodeDraft, at: Section) {
     if (cloud && !method) return
     const found = draftProblem(next, method, { adding: false, secretStored })
     setWhere(at)
@@ -359,17 +406,30 @@ function NodeForm({
   }
 
   const edit = (change: Partial<NodeDraft>) => setDraft((d) => ({ ...d, ...change }))
-  const editAndSave = (change: Partial<NodeDraft>) => {
+  const editAndSave = (change: Partial<NodeDraft>, at: Section) => {
     const next = { ...draft, ...change }
     setDraft(next)
-    commit(next, 'capacity')
+    commit(next, at)
   }
-  const errorAt = (at: 'connection' | 'capacity') =>
+  const errorAt = (at: Section) =>
     error && where === at ? (
       <p className="ui-error" role="alert">
         {error}
       </p>
     ) : null
+  const savesOnLeave = (at: Section, children: ReactNode) => (
+    <div
+      className="form-stack"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) commit(draft, at)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') commit(draft, at)
+      }}
+    >
+      {children}
+    </div>
+  )
 
   return (
     <>
@@ -379,57 +439,55 @@ function NodeForm({
         </Banner>
       )}
 
-      <DetailSection title="Connection" actions={<SavedTick shown={saved && where === 'connection'} />} description="Saves when you leave this section.">
-        <div
-          className="form-stack"
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) commit(draft, 'connection')
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') commit(draft, 'connection')
-          }}
-        >
-          {cloud ? (
-            <CloudBackendFields draft={draft} methods={methods} onChange={edit} secretStored={secretStored} />
+      <DetailSection title="Server" actions={<SavedTick shown={saved && where === 'server'} />} description="Where it is and which models it offers. Saves when you leave this section.">
+        <dl className="facts">
+          <Fact term="Name">{connectionName(node)}</Fact>
+          <Fact term="Kind">{KINDS[node.kind].label}</Fact>
+        </dl>
+        {savesOnLeave(
+          'server',
+          cloud ? (
+            <CloudBackendFields draft={draft} methods={methods} onChange={edit} secretStored={secretStored} part="server" />
           ) : (
-            <GpuNodeEditFields draft={draft} node={node} onChange={edit} />
-          )}
-        </div>
-        {errorAt('connection')}
+            <GpuNodeServerFields draft={draft} onChange={edit} />
+          ),
+        )}
+        {errorAt('server')}
       </DetailSection>
 
-      <DetailSection title="Capacity">
-        <CountRow initial={draft.maxConcurrent} saved={saved && where === 'capacity'} onCommit={(maxConcurrent) => editAndSave({ maxConcurrent })} />
-        <MaxOutputRow initial={draft.maxOutputTokens} onCommit={(maxOutputTokens) => editAndSave({ maxOutputTokens })} />
-        <SettingRow
-          label="Accepts images"
-          hint="Send it requests that include pictures."
-          control={<Switch label="Accepts images" checked={draft.multimodal} disabled={save.isPending} onChange={(multimodal) => editAndSave({ multimodal })} />}
-        />
+      <DetailSection title="Access" actions={<SavedTick shown={saved && where === 'access'} />} description="How igni signs in to it. Saves when you leave this section.">
+        {savesOnLeave(
+          'access',
+          cloud ? (
+            <CloudBackendFields draft={draft} methods={methods} onChange={edit} secretStored={secretStored} part="access" />
+          ) : (
+            <Field label="API key" hint="Sent as a bearer token. It is never shown again, so leaving this blank keeps whatever is stored.">
+              <PasswordInput
+                value={draft.apiKey}
+                onChange={(e) => edit({ apiKey: e.currentTarget.value })}
+                placeholder={node.has_api_key ? SECRET_STORED : 'None set'}
+              />
+            </Field>
+          ),
+        )}
+        {errorAt('access')}
+      </DetailSection>
+
+      <DetailSection title="Enabled">
         <SettingRow
           label="Enabled"
-          hint="Off takes it out of routing entirely. For a short stop, before maintenance say, use Serving above, which records who and when."
+          hint="Off takes it out of routing entirely. For a short stop, before maintenance say, use Serving, which records who and when."
+          saved={saved && where === 'enabled'}
           control={
             <Switch
               label="Enabled"
               checked={draft.enabled}
               disabled={save.isPending}
-              onChange={(enabled) => (enabled ? editAndSave({ enabled }) : setConfirmOff(true))}
+              onChange={(enabled) => (enabled ? editAndSave({ enabled }, 'enabled') : setConfirmOff(true))}
             />
           }
         />
-        {errorAt('capacity')}
-      </DetailSection>
-
-      <DetailSection
-        title="Remove connection"
-        description={`${own ? 'Your organisation stops' : 'Every organisation stops'} getting answers from it. The machine or service itself is untouched.`}
-      >
-        <div>
-          <Button ref={removeRef} variant="danger" onClick={() => setRemoving(true)}>
-            Remove {connectionName(node)}
-          </Button>
-        </div>
+        {errorAt('enabled')}
       </DetailSection>
 
       {confirmOff && (
@@ -439,7 +497,7 @@ function NodeForm({
           confirmLabel="Turn off"
           onConfirm={() => {
             setConfirmOff(false)
-            editAndSave({ enabled: false })
+            editAndSave({ enabled: false }, 'enabled')
           }}
           onCancel={() => setConfirmOff(false)}
           consequence={
@@ -450,6 +508,36 @@ function NodeForm({
           }
         />
       )}
+    </>
+  )
+}
+
+/** Removing the connection, for its owner. */
+function RemoveSection({ node, live, own, back }: { node: PinnedNode; live: NodeStatus | undefined; own: boolean; back: string }) {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const org = useViewedOrg()
+  const toast = useToast()
+  const [removing, setRemoving] = useState(false)
+  const removeRef = useRef<HTMLButtonElement>(null)
+  const remove = useMutation({
+    mutationFn: () => client.delete(`/portal/inference/nodes/${encodeURIComponent(node.node_id)}`, { params: org.params }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: INFERENCE_STATUS_KEY })
+      toast({ title: `${connectionName(node)} removed`, body: 'No organisation sends requests to it any more.' })
+      navigate(back)
+    },
+  })
+  return (
+    <DetailSection
+      title="Remove connection"
+      description={`${own ? 'Your organisation stops' : 'Every organisation stops'} getting answers from it. The machine or service itself is untouched.`}
+    >
+      <div>
+        <Button ref={removeRef} variant="danger" onClick={() => setRemoving(true)}>
+          Remove {connectionName(node)}
+        </Button>
+      </div>
       {removing && (
         <RemoveConnectionDialog
           name={connectionName(node)}
@@ -462,76 +550,19 @@ function NodeForm({
           returnFocusRef={removeRef}
         />
       )}
-    </>
+    </DetailSection>
   )
 }
+
+/** Where on the page a save started, so its tick and its error show there. */
+type Section = 'server' | 'access' | 'enabled'
 
 function withoutSecrets(d: NodeDraft): NodeDraft {
   return { ...d, apiKey: '', auth: { ...d.auth, secret: '' } }
 }
 
-function CountRow({ initial, saved, onCommit }: { initial: number; saved: boolean; onCommit: (value: number) => void }) {
-  const [value, setValue] = useState(String(initial))
-  const valid = Number.isInteger(Number(value)) && Number(value) > 0
-  const commit = () => {
-    if (valid && Number(value) !== initial) onCommit(Number(value))
-  }
-  return (
-    <SettingRow
-      label="Requests at a time"
-      hint="How many requests igni has running here at once. It cannot see other users of the same server."
-      saved={saved}
-      error={valid ? undefined : 'Enter a whole number of at least 1.'}
-      control={
-        <TextInput
-          type="number"
-          min={1}
-          aria-label="Requests at a time"
-          value={value}
-          style={{ width: 120 }}
-          onChange={(e) => setValue(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') commit()
-          }}
-        />
-      }
-    />
-  )
-}
-
-function MaxOutputRow({ initial, onCommit }: { initial: string; onCommit: (value: string) => void }) {
-  const [value, setValue] = useState(initial)
-  const text = value.trim()
-  const valid = !text || (Number.isInteger(Number(text)) && Number(text) > 0)
-  const commit = () => {
-    if (valid && text !== initial) onCommit(text)
-  }
-  return (
-    <SettingRow
-      label="Max output tokens"
-      hint={MAX_OUTPUT_HINT}
-      error={valid ? undefined : 'Enter a whole number of at least 1, or leave it blank.'}
-      control={
-        <TextInput
-          type="number"
-          min={1}
-          aria-label="Max output tokens"
-          value={value}
-          style={{ width: 120 }}
-          onChange={(e) => setValue(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') commit()
-          }}
-        />
-      }
-    />
-  )
-}
-
-/** Your own server's address, models and key: what a cloud's fields are to a cloud. */
-function GpuNodeEditFields({ draft, node, onChange }: { draft: NodeDraft; node: PinnedNode; onChange: (change: Partial<NodeDraft>) => void }) {
+/** Your own server's address and models: what a cloud's server fields are to a cloud. */
+function GpuNodeServerFields({ draft, onChange }: { draft: NodeDraft; onChange: (change: Partial<NodeDraft>) => void }) {
   return (
     <>
       <Field label="Address" hint="Where igni sends requests, including the /v1 path if the server serves one.">
@@ -539,16 +570,9 @@ function GpuNodeEditFields({ draft, node, onChange }: { draft: NodeDraft; node: 
       </Field>
       <Field
         label="Models"
-        hint="Comma-separated, each exactly as the server knows it: a mistyped one does not error, it simply never matches a request. On a LoRA server list the adapters too."
+        hint="Comma-separated, each exactly as the server knows it: a mistyped one does not error, it simply never matches a request. On a LoRA server list the adapters too. Each organisation switches on the ones it uses."
       >
         <TextInput value={draft.modelsText} onChange={(e) => onChange({ modelsText: e.currentTarget.value })} />
-      </Field>
-      <Field label="API key" hint="Sent as a bearer token. It is never shown again, so leaving this blank keeps whatever is stored.">
-        <PasswordInput
-          value={draft.apiKey}
-          onChange={(e) => onChange({ apiKey: e.currentTarget.value })}
-          placeholder={node.has_api_key ? SECRET_STORED : 'None set'}
-        />
       </Field>
     </>
   )

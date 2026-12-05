@@ -18,6 +18,7 @@ import json
 import pytest
 
 from app.services.ai.backend import InferenceBackend
+from app.services.ai.backend_pool import InferenceBackendPool
 from app.services.ai.backend_provider import BackendConfigError, InferenceBackendProvider
 from app.services.ai.node_registry import NodeRegistry
 from app.services.ai.schemas import RegisteredNode
@@ -217,18 +218,18 @@ class TestMergingWithStaticConfig:
         provider = InferenceBackendProvider(path=str(path), registry=BrokenRegistry())
         assert [b.id for b in await provider.load()] == ['gpu-fixed']
 
-    async def test_a_registry_outage_with_no_static_nodes_still_raises(self, tmp_path):
-        """Degrading to nothing is not degrading gracefully, and the
-        caller needs a config error rather than an empty list it would
-        misread as "no node serves this pool"."""
+    async def test_a_registry_outage_with_no_static_nodes_leaves_the_operator_list_empty(self, tmp_path):
+        """The operator's list degrades to empty — an organisation may still route to its own connections —
+        and a request with nothing to route to gets the config error, not a misleading "no node serves it"."""
 
         class BrokenRegistry:
             async def list_nodes(self):
                 raise ConnectionError('redis is down')
 
         provider = InferenceBackendProvider(path='', inline='', registry=BrokenRegistry())
+        assert await provider.load() == []
         with pytest.raises(BackendConfigError):
-            await provider.load()
+            await InferenceBackendPool(provider=provider).served_models(org_id=None)
 
     async def test_static_ids_are_readable_without_touching_the_registry(self, tmp_path):
         """The registration endpoint asks this on every call, and it must

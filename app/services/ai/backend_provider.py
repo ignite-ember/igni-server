@@ -66,7 +66,12 @@ class BackendConfigError(RuntimeError):
 
 
 class InferenceBackendProvider:
-    """Loads and caches the merged static + registered backend list."""
+    """Loads and caches the operator's backends (static + registered), and each organisation's own connections.
+
+    An organisation's connections live in its own database and are cached
+    per organisation for the same interval; a change made in this process
+    drops that organisation's entry at once (`invalidate`).
+    """
 
     def __init__(
         self,
@@ -82,9 +87,34 @@ class InferenceBackendProvider:
         self._pinned = pinned or InferenceNodeDB()
         self._cached: list[InferenceBackend] | None = None
         self._loaded_at: float = 0.0
+        self._by_org: dict[str, tuple[float, list[InferenceBackend]]] = {}
+
+    async def for_org(self, org_id: str | None) -> list[InferenceBackend]:
+        """What *org_id* may route to: the static list, its own connections, then registered nodes, as listed before.
+
+        None (no organisation) has only the operator's. Routing prefers the organisation's own whatever the order
+        (`InferenceBackendPool._tiers`); the order is what model lists keep.
+        """
+        shared = await self.load()
+        if org_id is None:
+            return shared
+        static = self.static_backend_ids()
+        first = [backend for backend in shared if backend.id in static]
+        rest = [backend for backend in shared if backend.id not in static]
+        return first + await self.org_connections(org_id) + rest
+
+    async def org_connections(self, org_id: str) -> list[InferenceBackend]:
+        """The organisation's own enabled connections, from its database, re-read when the cache is stale."""
+        now = time.monotonic()
+        held = self._by_org.get(org_id)
+        if held is not None and (now - held[0]) < _RELOAD_INTERVAL_SECONDS:
+            return held[1]
+        own = await self._read_org(org_id)
+        self._by_org[org_id] = (now, own)
+        return own
 
     async def load(self) -> list[InferenceBackend]:
-        """The current backend list, re-read when the cache is stale."""
+        """The operator's backends, static and registered, re-read when the cache is stale."""
         now = time.monotonic()
         if self._cached is not None and (now - self._loaded_at) < _RELOAD_INTERVAL_SECONDS:
             return self._cached
@@ -94,7 +124,7 @@ class InferenceBackendProvider:
         self._loaded_at = now
         return backends
 
-    def invalidate(self) -> None:
+    def invalidate(self, org_id: str | None = None) -> None:
         """Drop the cached list so the next load re-reads.
 
         For the process that *just changed the registry*. The reload
@@ -106,8 +136,13 @@ class InferenceBackendProvider:
 
         Other processes keep their own caches and catch up on their own
         interval, which is the behaviour the interval exists to define.
+        *org_id* drops that organisation's connections too; None drops every organisation's.
         """
         self._cached = None
+        if org_id is None:
+            self._by_org.clear()
+        else:
+            self._by_org.pop(org_id, None)
 
     async def source_of(self) -> dict[str, str]:
         """Where each backend came from, for the portal's node table.
@@ -119,12 +154,9 @@ class InferenceBackendProvider:
         """
         static_ids = {backend.id for backend in self._read_static()}
         sources = dict.fromkeys(static_ids, 'static')
-        try:
-            for row in await self._pinned.list_all():
-                if str(row.node_id) not in sources:
-                    sources[str(row.node_id)] = 'pinned'
-        except Exception as exc:  # noqa: BLE001 — the table is decoration, not routing
-            logger.warning('Could not read pinned nodes while labelling sources: %s', exc)
+        for org_id, (_, own) in self._by_org.items():
+            for backend in own:
+                sources.setdefault(backend.id, 'pinned')
         return sources
 
     def static_backend_ids(self) -> set[str]:
@@ -152,41 +184,29 @@ class InferenceBackendProvider:
 
     async def _read(self) -> list[InferenceBackend]:
         static = self._read_static()
-        taken = {backend.id for backend in static}
+        registered = await self._read_registered(static_ids={backend.id for backend in static})
+        return static + registered
 
-        pinned = await self._read_pinned(taken)
-        taken |= {backend.id for backend in pinned}
-
-        registered = await self._read_registered(static_ids=taken)
-
-        if not static and not pinned and not registered:
-            raise BackendConfigError(
-                'No inference backends are available. Set inference_backends_path to a JSON '
-                'file, or inference_backends to the same JSON inline, add one from the portal, '
-                'or have your nodes register themselves against /v1/nodes.'
-            )
-        return static + pinned + registered
-
-    async def _read_pinned(self, taken: set[str]) -> list[InferenceBackend]:
-        """Nodes an admin added, minus anything the static config names.
+    async def _read_org(self, org_id: str) -> list[InferenceBackend]:
+        """The organisation's enabled connections, minus any id the static config names.
 
         Best-effort like the registry: a database blip should cost the
-        pinned nodes rather than take routing down for the statically
-        configured ones.
+        organisation's connections rather than take routing down for the
+        operator's backends.
         """
         try:
-            rows = await self._pinned.list_all()
-            chosen = {row.subject_id: row.org_ids for row in await self._pinned.all_chosen()}
+            rows = await self._pinned.list_all(org_id)
         except Exception as exc:  # noqa: BLE001 — a stored node must not be able to break routing
-            logger.warning('Could not read pinned inference nodes, skipping them: %s', exc)
+            logger.warning('Could not read organisation %s inference connections, skipping them: %s', org_id, exc)
             return []
 
+        taken = self.static_backend_ids()
         backends: list[InferenceBackend] = []
         for row in rows:
             if not row.enabled or str(row.node_id) in taken:
                 continue
             try:
-                backends.append(self._pinned.to_backend(row, chosen.get(str(row.node_id), [])))
+                backends.append(self._pinned.to_backend(row, org_id))
             except (SecretDecryptError, SecretCipherUnavailable) as exc:
                 # Its key will not decrypt (rotated without keeping the
                 # old one, or no key configured): this node goes, the

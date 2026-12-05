@@ -45,7 +45,11 @@ tomorrow is covered without anybody remembering to add it.
 
 from __future__ import annotations
 
+import json
+import os
 import pathlib
+import shutil
+import subprocess
 
 import pytest
 import yaml
@@ -869,3 +873,53 @@ class TestASecondStackFitsOnTheHost:
         assert 'this file has no portal service' not in readme
         assert 'Both variables are required' not in readme
         assert '`IGNI_PORTAL_IMAGE`' in readme and 'IGNI_STACK=<name>' in readme
+
+
+class TestTheDecisionsOverlayScales:
+    """Laya's overlay runs as many replicas as asked, all on the one model volume."""
+
+    def test_no_fixed_name_holds_it_to_one_container(self):
+        decisions = _load('docker-compose.decisions.yml')['services']['decisions']
+
+        assert 'container_name' not in decisions
+
+    def test_the_replica_count_is_a_variable_defaulting_to_one(self):
+        decisions = _load('docker-compose.decisions.yml')['services']['decisions']
+
+        assert decisions['deploy']['replicas'] == '${IGNI_DECISIONS_REPLICAS:-1}'
+
+    def test_every_replica_shares_the_model_volume(self):
+        overlay = _load('docker-compose.decisions.yml')
+
+        assert overlay['services']['decisions']['volumes'] == ['laya_models:/models']
+        assert 'laya_models' in overlay['volumes']
+
+    @pytest.mark.skipif(shutil.which('docker') is None, reason='docker is not installed')
+    @pytest.mark.parametrize(('replicas', 'expected'), [(None, 1), ('3', 3)])
+    def test_compose_reads_it_with_the_server(self, replicas, expected):
+        env = {
+            **os.environ,
+            'IGNI_IMAGE': 'registry.example.com/igni-api:1',
+            'IGNI_PORTAL_IMAGE': 'registry.example.com/igni-portal:1',
+            'IGNI_DECISIONS_IMAGE': 'registry.example.com/igni-decisions:1',
+            'IGNI_ENV_FILE': os.devnull,
+        }
+        env.pop('IGNI_DECISIONS_REPLICAS', None)
+        if replicas is not None:
+            env['IGNI_DECISIONS_REPLICAS'] = replicas
+        result = subprocess.run(
+            ['docker', 'compose', '-f', 'docker-compose.prod.yml', '-f', 'docker-compose.decisions.yml']
+            + ['config', '--format', 'json'],
+            cwd=_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0 and 'is not a docker command' in result.stderr:
+            pytest.skip('docker compose is not installed')
+
+        assert result.returncode == 0, result.stderr
+        decisions = json.loads(result.stdout)['services']['decisions']
+        assert decisions['deploy']['replicas'] == expected
+        assert 'container_name' not in decisions

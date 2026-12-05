@@ -12,7 +12,8 @@ import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { NO_LICENCE } from '../../test/handlers'
 import { LicenceTab as LicencePage } from '../LicencePage'
-import { ServicesPage } from '../ServicesPage'
+import { ExtensionsPage } from '../ExtensionsPage'
+import { ServerExtensionsPage } from '../ServerExtensionsPage'
 
 const ME = {
   user_id: 'boss',
@@ -222,11 +223,37 @@ describe('Extensions › Licence', () => {
     expect(asked).toBe(false)
   })
 
-  test('is a tab of Extensions, and not for anybody but a super admin', async () => {
+  test('is a tab of Server › All extensions, and not for anybody but a super admin', async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json(ME)))
+
+    const { unmount } = renderWithProviders(<ServerExtensionsPage />, { route: '/services?tab=licence' })
+
+    expect(await screen.findByRole('button', { name: 'Licence' })).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByRole('button', { name: 'Install licence' })).toBeInTheDocument()
+    unmount()
+
     server.use(http.get('/v1/portal/me', () => HttpResponse.json({ ...ME, is_super_admin: false })))
-
-    renderWithProviders(<ServicesPage />, { route: '/services?tab=licence' })
-
+    renderWithProviders(<ServerExtensionsPage />, { route: '/services?tab=licence' })
     expect(await screen.findByText('Super admins only')).toBeInTheDocument()
+  })
+
+  test("is no tab of the organisation's Extensions, for a super admin either", async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json({ ...ME, role: 'admin', org_id: 'org-acme', org_display_name: 'Acme' })))
+
+    renderWithProviders(<ExtensionsPage />, { route: '/extensions?tab=licence' })
+
+    expect(await screen.findByTestId('org-extensions-scope')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Licence' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Install licence' })).not.toBeInTheDocument()
+  })
+
+  test('an organisation admin has no Licence tab, even when asked for it', async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json({ ...ME, is_super_admin: false, role: 'admin', org_id: 'org-acme', org_display_name: 'Acme' })))
+
+    renderWithProviders(<ExtensionsPage />, { route: '/extensions?tab=licence' })
+
+    expect(await screen.findByTestId('org-extensions-scope')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Licence' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Install licence' })).not.toBeInTheDocument()
   })
 })

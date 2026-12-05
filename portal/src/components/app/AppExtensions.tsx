@@ -1,54 +1,91 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
-import type { GroupExtension, GroupExtensionList } from '../../types'
-import { DetailSection } from '../../ui/DetailSection'
-import { SettingRow } from '../../ui/SettingRow'
+import type { GroupExtension } from '../../types'
+import { Banner } from '../../ui/Banner'
+import { Callout } from '../../ui/Callout'
+import { Card } from '../../ui/Card'
+import { CardGrid } from '../../ui/CardGrid'
+import { Icon } from '../../ui/Icon'
+import { PageLoading } from '../../ui/PageShell'
+import { NoExtensionsToGive } from '../extensions/NoExtensionsToGive'
 import { Switch } from '../../ui/Switch'
 import { useSavedFlash } from '../../ui/useSavedFlash'
 import type { OnFeedback } from './feedback'
 import { FromGroup, type AppGroupRef } from './FromGroup'
+import { useAppExtensions } from './useAppExtensions'
 
-/** The app's own extension switches: off until switched on here, whatever any group says — or, while the app is in a group, that group's, read-only. */
+/**
+ * The app's extensions, as the group page's cards: its own switches, off
+ * until switched on here whatever any group says — or, while the app is in
+ * a group, that group's, read-only.
+ */
 export function AppExtensions({ appId, group, onFeedback }: { appId: string; group: AppGroupRef | null; onFeedback: OnFeedback }) {
-  const path = group ? `/portal/groups/${group.id}/extensions` : `/portal/apps/${appId}/extensions`
-  const extensions = useQuery({
-    queryKey: group ? ['group-extensions', group.id] : ['app-extensions', appId],
-    queryFn: () => client.get<GroupExtensionList>(path).then((r) => r.data),
-  })
-  const list = extensions.data?.extensions ?? []
+  const extensions = useAppExtensions(appId, group)
+
+  if (extensions.isError) return <Banner title="Could not load the extensions">Try refreshing the page.</Banner>
+  if (extensions.isPending) return <PageLoading />
+
+  const list = extensions.data.extensions
   return (
-    <DetailSection
-      title="Extensions"
-      description={
-        group ? (
-          <>
-            From <FromGroup group={group} />: the group&apos;s switches apply to this app while it is in the group.
-          </>
-        ) : (
-          "An approved extension reaches this app only once you switch it on here. Groups' switches do not apply to apps."
-        )
-      }
-    >
-      {extensions.isSuccess && list.length === 0 && <p className="help-line">No extensions approved for your organisation yet. Approve them under Allowed extensions.</p>}
-      {list.map((extension) =>
-        group ? (
-          <SettingRow
-            key={extension.extension_id}
-            label={extension.name}
-            hint={extension.description || undefined}
-            control={<Switch label={extension.name} checked={extension.enabled} disabled onChange={() => {}} />}
-          />
-        ) : (
-          <ExtensionRow key={extension.extension_id} appId={appId} extension={extension} onFeedback={onFeedback} />
-        ),
+    <>
+      {group && (
+        <Callout>
+          From <FromGroup group={group} />: the group&apos;s switches apply to this app while it is in the group.
+        </Callout>
       )}
-    </DetailSection>
+      {list.length === 0 ? (
+        <NoExtensionsToGive />
+      ) : (
+        <>
+          <CardGrid label="Extensions">
+            {list.map((extension) =>
+              group ? (
+                <ExtensionCard
+                  key={extension.extension_id}
+                  extension={extension}
+                  whose={group.name}
+                  control={<Switch label={extension.name} checked={extension.enabled} disabled onChange={() => {}} />}
+                />
+              ) : (
+                <OwnExtensionCard key={extension.extension_id} appId={appId} extension={extension} onFeedback={onFeedback} />
+              ),
+            )}
+          </CardGrid>
+          {!group && (
+            <p className="help-line">
+              Only extensions your organisation approved are listed. An approved extension reaches this app only once you switch it on here. Groups&apos;
+              switches do not apply to apps.
+            </p>
+          )}
+        </>
+      )}
+    </>
   )
 }
 
-function ExtensionRow({ appId, extension, onFeedback }: { appId: string; extension: GroupExtension; onFeedback: OnFeedback }) {
+/** One extension as the group page's card, with whatever switch it gets. */
+function ExtensionCard({ extension, whose, control }: { extension: GroupExtension; whose: string; control: ReactNode }) {
+  return (
+    <Card
+      name={extension.name}
+      tile={<Icon name="puzzle" />}
+      description={extension.description || undefined}
+      actions={control}
+      meta={[
+        extension.enabled ? `On for ${whose}` : `Off for ${whose}`,
+        <a key="url" className="text-link" href={extension.service_url} target="_blank" rel="noopener noreferrer">
+          {extension.service_url}
+        </a>,
+      ]}
+    />
+  )
+}
+
+/** The app's own switch for one extension: saves as it changes, and a refusal goes to the page's banner. */
+function OwnExtensionCard({ appId, extension, onFeedback }: { appId: string; extension: GroupExtension; onFeedback: OnFeedback }) {
   const queryClient = useQueryClient()
   const [saved, flash] = useSavedFlash()
   const setEnabled = useMutation({
@@ -60,12 +97,11 @@ function ExtensionRow({ appId, extension, onFeedback }: { appId: string; extensi
     onError: (error) => onFeedback('critical', refusalOf(error)),
   })
   return (
-    <SettingRow
-      label={extension.name}
-      hint={extension.description || undefined}
-      saved={saved}
+    <ExtensionCard
+      extension={extension}
+      whose="this app"
       control={
-        <Switch label={extension.name} checked={extension.enabled} disabled={setEnabled.isPending} onChange={(on) => setEnabled.mutate(on)} />
+        <Switch label={extension.name} checked={extension.enabled} disabled={setEnabled.isPending} saved={saved} onChange={(on) => setEnabled.mutate(on)} />
       }
     />
   )

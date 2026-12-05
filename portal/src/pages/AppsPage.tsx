@@ -1,123 +1,35 @@
 /**
  * The organisation's apps: bots and automations that are not people. An
- * app acts only as itself, is in no group, and gets tokens with its own
- * key pair — the same mechanism an extension uses. Each is a card; Register
- * app opens a dialog, and a registered app opens on its own page.
+ * app acts only as itself and gets tokens with its own key pair — the same
+ * mechanism an extension uses. Each is a card naming its group, if any,
+ * and the cloud workspace profile it gets (its group's, while it is in
+ * one); Register app opens its own page, and a registered app opens on
+ * its own page.
  */
 
-import { useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { DOCS_URL } from '../components/layout/sidebarResources'
+import { cloudProfileOf } from '../components/profiles/assignments'
+import { ProfileChip } from '../components/profiles/ProfileChip'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-import { parsePublicJwks } from '../lib/publicJwks'
-import type { OrgApp, OrgAppList, TeamMemberList, UserMe } from '../types'
+import type { OrgAppList, UserMe, VmProfilesOverview } from '../types'
 import { Banner } from '../ui/Banner'
-import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { CardGrid } from '../ui/CardGrid'
 import { Chip } from '../ui/Chip'
 import { formatDay } from '../ui/dates'
-import { Dialog } from '../ui/Dialog'
-import { Field } from '../ui/Field'
 import { Icon } from '../ui/Icon'
-import { Select, Textarea, TextInput } from '../ui/inputs'
 import { PageEmpty } from '../ui/PageEmpty'
 import { PageShell } from '../ui/PageShell'
 import { SearchTool } from '../ui/SearchTool'
-import { useToast } from '../ui/useToast'
-
-function RegisterAppDialog({
-  onClose,
-  onRegistered,
-  returnFocusRef,
-}: {
-  onClose: () => void
-  onRegistered: (app: OrgApp) => void
-  returnFocusRef: React.RefObject<HTMLButtonElement | null>
-}) {
-  const [name, setName] = useState('')
-  const [owner, setOwner] = useState('')
-  const [jwk, setJwk] = useState('')
-  const [errors, setErrors] = useState<{ name?: string; owner?: string; jwk?: string }>({})
-  const team = useQuery({
-    queryKey: ['team'],
-    queryFn: () => client.get<TeamMemberList>('/portal/team').then((r) => r.data),
-  })
-  const register = useMutation({
-    mutationFn: (body: { name: string; owner_user_id: string; jwks: { keys: Record<string, unknown>[] } }) =>
-      client.post<OrgApp>('/portal/apps', body).then((r) => r.data),
-    onSuccess: onRegistered,
-  })
-  const members = (team.data?.members ?? []).filter((m) => m.status === 'active')
-
-  return (
-    <Dialog
-      title="Register app"
-      onClose={onClose}
-      busy={register.isPending}
-      returnFocusRef={returnFocusRef}
-      onSubmit={() => {
-        const jwks = parsePublicJwks(jwk)
-        const next = {
-          name: name.trim() ? undefined : 'Give it a name people will recognise.',
-          owner: owner ? undefined : 'Choose who is responsible for it.',
-          jwk: typeof jwks === 'string' ? jwks : undefined,
-        }
-        setErrors(next)
-        if (next.name || next.owner || typeof jwks === 'string') return
-        register.mutate({ name: name.trim(), owner_user_id: owner, jwks })
-      }}
-      footer={
-        <>
-          <Button onClick={onClose} disabled={register.isPending}>
-            Cancel
-          </Button>
-          <Button type="submit" variant="primary" busy={register.isPending}>
-            Register
-          </Button>
-        </>
-      }
-    >
-      <Field label="Name" error={errors.name}>
-        <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="Review bot" />
-      </Field>
-      <Field label="Owner" hint="The person responsible for this app." error={errors.owner}>
-        <Select value={owner} onChange={(e) => setOwner(e.target.value)}>
-          <option value="">Choose a member</option>
-          {members.map((m) => (
-            <option key={m.user_id} value={m.user_id}>
-              {m.full_name || m.email}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <Field
-        label="App's public key (from the developer)"
-        hint='Paste the key the app printed. It starts with {"kty". The private half never leaves the app.'
-        error={errors.jwk}
-      >
-        <Textarea mono value={jwk} onChange={(e) => setJwk(e.target.value)} rows={4} />
-      </Field>
-      {register.isError && (
-        <p className="ui-error" role="alert">
-          {refusalOf(register.error, 'The app was not registered.')}
-        </p>
-      )}
-    </Dialog>
-  )
-}
 
 export function AppsPage() {
   useDocumentTitle('Apps')
-  const queryClient = useQueryClient()
-  const navigate = useNavigate()
-  const toast = useToast()
-  const registerRef = useRef<HTMLButtonElement>(null)
-  const [registering, setRegistering] = useState(false)
   const [query, setQuery] = useState('')
 
   const me = useQuery({
@@ -130,6 +42,12 @@ export function AppsPage() {
     queryFn: () => client.get<OrgAppList>('/portal/apps').then((r) => r.data),
   })
   const isAdmin = me.data?.role === 'admin'
+  const orgId = me.data?.org_id ?? ''
+  const profiles = useQuery({
+    queryKey: ['vm-profiles', orgId],
+    queryFn: () => client.get<VmProfilesOverview>(`/portal/orgs/${orgId}/vm-profiles`).then((r) => r.data),
+    enabled: isAdmin && !!orgId,
+  })
 
   if (me.data && !isAdmin) {
     return (
@@ -149,9 +67,10 @@ export function AppsPage() {
       subtitle="Bots your developers build with the igni SDK. Each runs under its own identity, not a person's."
       tools={list.length > 0 && <SearchTool value={query} onChange={setQuery} placeholder="Search apps" />}
       actions={
-        <Button ref={registerRef} variant="primary" icon={<Icon name="plus" />} onClick={() => setRegistering(true)}>
+        <Link className="button button--primary button--md" to="/apps/new">
+          <Icon name="plus" />
           Register app
-        </Button>
+        </Link>
       }
     >
       {apps.isError && <Banner title="Could not load the apps">{refusalOf(apps.error)}</Banner>}
@@ -175,12 +94,19 @@ export function AppsPage() {
               to={`/apps/${app.app_id}`}
               description={`Owner: ${app.owner_email ?? 'nobody'}`}
               chips={
-                app.group_name ? (
-                  <Chip title={`Works in the ${app.group_name} group's setup`}>
-                    <Icon name="people" size={12} />
-                    {app.group_name}
-                  </Chip>
-                ) : undefined
+                (app.group_name || profiles.data) && (
+                  <>
+                    {app.group_name && (
+                      <Chip title={`Works in the ${app.group_name} group's setup`}>
+                        <Icon name="people" size={12} />
+                        {app.group_name}
+                      </Chip>
+                    )}
+                    {profiles.data && (
+                      <ProfileChip overview={profiles.data} profileId={cloudProfileOf(app, profiles.data)} fromGroup={app.group_name ?? undefined} />
+                    )}
+                  </>
+                )
               }
               meta={[
                 <span key="key" className="mono" title="Key thumbprint">
@@ -193,22 +119,6 @@ export function AppsPage() {
         </CardGrid>
       )}
       {q && shown.length === 0 && list.length > 0 && <p className="help-line">No app matches “{query}”.</p>}
-
-      {registering && (
-        <RegisterAppDialog
-          returnFocusRef={registerRef}
-          onClose={() => setRegistering(false)}
-          onRegistered={(app) => {
-            setRegistering(false)
-            void queryClient.invalidateQueries({ queryKey: ['apps'] })
-            toast({
-              title: `${app.name} is registered`,
-              body: `Compare the key thumbprint ${app.thumbprint} with the one the app printed. Next, choose which extensions this app may use.`,
-            })
-            navigate(`/apps/${app.app_id}`)
-          }}
-        />
-      )}
     </PageShell>
   )
 }

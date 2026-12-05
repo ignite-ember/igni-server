@@ -695,21 +695,24 @@ One group, not a list: `org_group_members` holds one row per person
 The super admin's approval makes a service **available**: it is the
 server's trust in its key and its extension, and the super admin keeps
 the thumbprint check, held updates (§8), the priority order and revocation
-for the whole server. Each organisation then **approves** it for itself,
-and only an organisation that has approved it is one it acts in. A new
-organisation starts with none approved; the portal invites its admin to
-look.
+for the whole server. Every organisation is then **offered** it — the super
+admin does not choose organisations — and each **approves** (enables) it for
+itself or leaves it off; only an organisation that has approved it is one it
+acts in. A new organisation starts with none approved; each offered service
+is `new` there until its admins approve or revoke it, and the portal's home
+page tells them.
 
 | Call (an admin of the organisation, or a super admin for any) | Does |
 |---|---|
-| `GET /v1/portal/orgs/{org_id}/extensions` | `{org_id, awaiting, extensions: [{client_id, name, service_url, extension, service_grants, approved, decided_at}]}` — every service approved for the server; `awaiting` counts those not approved here |
+| `GET /v1/portal/orgs/{org_id}/extensions` | `{org_id, awaiting, new, extensions: [{client_id, name, service_url, extension, service_grants, approved, decided_at, new}]}` — every service approved for the server; `awaiting` counts those not approved here, `new` those never decided on |
 | `POST /v1/portal/orgs/{org_id}/extensions/{client_id}/approve` | the entry, `approved: true`. 404 for a service not approved for the server |
-| `POST /v1/portal/orgs/{org_id}/extensions/{client_id}/revoke` | the entry, `approved: false`; revoking what was never approved writes nothing |
+| `POST /v1/portal/orgs/{org_id}/extensions/{client_id}/revoke` | the entry, `approved: false`; revoking what was never approved writes nothing. Works for a service the server withdrew too |
 
 Each decision is audited in the organisation's own trail, with the
 service, its extension and the organisation. An admin of another
 organisation gets 403. `GET /v1/portal/clients` shows each service's
-`approved_organisations`.
+`approved_organisations`, and `GET /v1/portal/clients/{client_id}` names them
+in `enabled_in` (`[{org_id, slug, display_name}]`).
 
 **What an organisation's approval governs**, each checked on every request,
 so a revocation is felt at once:
@@ -735,29 +738,28 @@ server at that moment in every organisation that exists at that moment, so
 nothing an organisation uses stops. Pending and revoked services, and
 organisations created afterwards, start with nothing approved.
 
-### 8.5 Available to every organisation, or to chosen ones
+### 8.5 Where the decisions live
 
-A service the super admin approved is available to **every organisation**
-until the super admin chooses some. Chosen, it is available only to them:
-everywhere the table above says "without the organisation's approval", an
-organisation that is not chosen is treated as one that has not approved it,
-and its own list (`GET /v1/portal/orgs/{org_id}/extensions`) no longer shows
-it; approving it there is a 404.
+An organisation's decisions are its own data, so they live in its own
+database (`organisation_extension_approvals` in `alembic_tenant/`, one row per
+service it decided on). The registry — each service's identity, URL, keys and
+the server's approval — stays in the shared plane. The gate
+(`OrganisationExtensionGate`) asks both on every request: the shared plane for
+the server's approval, the organisation's database for its own, so a
+revocation is felt at once on every worker.
 
-| Call (a super admin, or the break-glass key) | Does |
-|---|---|
-| `PUT /v1/portal/clients/{client_id}/availability` `{available_to: "all" \| "chosen", org_ids}` | the client's detail. 400 for a platform client or an app, 404 for no such client, 422 naming an organisation that does not exist. `org_ids` is ignored for `all` and forgotten |
+A question across organisations — who serves a service
+(`GET /v1/organisations/served`), how many organisations approve it — reads
+every active organisation's database in one sweep, held for 30 seconds in the
+worker; a decision made on that worker clears it at once, and other workers
+see it within the 30 seconds. Tokens are never issued from the sweep.
 
-`GET /v1/portal/clients` and `GET /v1/portal/clients/{client_id}` carry
-`available_to` and `available_org_ids`; `approved_organisations` counts only
-organisations it is available to. The change is audited
-(`registered_client`, with `mode` and `organisations` as `{from, to}`).
-
-Narrowing keeps decisions. An organisation that is no longer chosen keeps
-its approval, which counts again the moment it is chosen again or the
-service is made available to every organisation. Revoking always works,
-chosen or not. Erasure, export and an organisation's deletion still reach a
-service the organisation approved at some time.
+**Upgrading.** Shared migration `0046_extensions_offered` copies each active
+organisation's approvals into its database (creating the table that tenant
+revision `t0043_ext_approvals` describes), then drops the shared table and the
+super admin's former choice of organisations (`registered_clients.available_to`
+and `extension_availability`): a service narrowed to chosen organisations is
+offered to every one again, still approved only where it was.
 
 ## 9. An extension's token for its service
 
@@ -2068,6 +2070,55 @@ space's token is a 403 there.
 Declaring a space past the smaller of the two limits per app, or of the
 two per organisation, is a 409. Lowering a limit removes no space.
 
+### 17.5 Named secrets: what a producer's VM gets in its agents' shell
+
+A named secret is a name and a value — `GITHUB_TOKEN`, a deploy key — that
+igni in a cloud VM puts in the environment of its agents' shell commands.
+It is attached to one **scope**: a group, an app, a VM profile, a space or
+a person. Values are encrypted at rest and only ever come **in**: every
+answer but one carries names, with who set each and when.
+
+| Call | Who | Does |
+|---|---|---|
+| `GET` / `PUT {"value"}` / `DELETE /v1/portal/groups/{group_id}/secrets[/{name}]` | an org admin | a group's |
+| the same under `/v1/portal/apps/{app_id}/secrets` | an org admin | an app's |
+| the same under `/v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/secrets` | its org admins, super admin | a VM profile's |
+| the same under `/v1/portal/members/{user_id}/secrets` | an org admin | a member's own |
+| the same under `/v1/portal/me/secrets` | any member | the caller's own |
+| the same under `/v1/apps/{app_id}/spaces/{external_id}/secrets` | the app's own token, its own spaces only | a space's |
+| `GET /v1/me/secrets` | a producer's token: an app's, a space's, or a person's **from their cloud VM** | the merged values, `{"secrets": [{"name", "value"}]}`, by name, `Cache-Control: no-store`. A person's session on their own computer gets `[]` |
+
+A `PUT` answers 201 for a new name and 200 when it replaced a value. A
+name is an environment variable's (`[A-Z_][A-Z0-9_]{0,127}`), never one
+the VM keeps for itself (`PATH`, `HOME`, `USER`, `SHELL`, `PWD`, `TERM`,
+`LANG`, or `IGNI_`, `LD_`, `DYLD_` prefixed); a value is 1 byte to 32 KiB,
+with no NUL.
+
+**What each producer reads, and which value wins.** `GET /v1/me/secrets`
+merges the caller's scopes in this order, a later scope's value replacing
+an earlier one's of the same name:
+
+| Producer | Scopes, earliest first |
+|---|---|
+| a space | the VM profile it runs on (its app's, §17.3) → its app's group, if any → its app → the space |
+| an app | the VM profile it runs on (§11.4, §12) → its group, if any → the app |
+| a person, in their cloud VM | the VM profile they run on (their group's, else the default) → their group → their own |
+
+No producer reads another's: not another app's or space's, nor a group
+it is not in.
+
+**Audited.** Setting and removing are audited with the scope as the
+target and `{"scope", "scope_id", "name", "created"?}`. Every read of
+`GET /v1/me/secrets`, a GET though it is, is one row with the producer as
+the target and `{"producer", "producer_id", "names"}` — the names it got,
+never a value.
+
+**When the scope goes.** Deleting a group, an app, a VM profile or a
+space deletes its secrets; a person's go when they leave the
+organisation. An app discarded with `start_fresh` (§18.5) hands its own
+secrets to the fresh app; its spaces do not carry over, and their secrets
+go with them.
+
 ## 18. Retention: how long a removed member's VM is kept
 
 The organisation is the controller of its members' work in the cloud.
@@ -2214,7 +2265,8 @@ app (§18.2) keeps the data, not the app. `start_fresh` registers a new
 app at once with the old one's name, public key, owner (the admin, if
 the owner has left), VM profile, extensions and — if it had the cloud
 enabled — a new VM credential for the node agent: a fresh VM for the same
-app, which now signs in under its new client id. Audited as the portal
+app, which now signs in under its new client id. Its own named secrets
+move to the new app as they were (§17.5); its spaces, and theirs, do not. Audited as the portal
 request, with `{"why": "discarded", "erasure", "fresh_app"}`.
 
 **A removed member's VM**, before the retention runs out:

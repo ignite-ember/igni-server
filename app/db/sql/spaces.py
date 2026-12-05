@@ -9,7 +9,9 @@ from sqlalchemy import delete, func, select, text
 from app.db.sql import SQLAlchemySessionManager
 from app.db.sql.bind_chunks import chunks
 from app.db.sql.models.app_space import AppSpace
+from app.db.sql.models.named_secret import SPACE_SCOPE
 from app.db.sql.models.space_limits import OrgSpaceQuota, PlatformSpaceCaps
+from app.db.sql.named_secrets import NamedSecretsDB
 from app.db.sql.tenancy import TenantData
 from app.utils.singleton import SingletonMeta
 
@@ -80,8 +82,10 @@ class SpacesDB(TenantData):
             return list(rows.scalars().all())
 
     async def remove(self, org_id: str, space_ids: list[str]) -> None:
+        """Delete the spaces, and their secrets with them."""
         async with self.session_scope(org_id) as session:
             for part in chunks(space_ids):
+                await session.execute(NamedSecretsDB.forgetting(SPACE_SCOPE, part))
                 await session.execute(delete(AppSpace).where(AppSpace.id.in_(part)))
 
     async def count(self, org_id: str) -> int:

@@ -54,6 +54,7 @@ from tests.chat_proxy import (
     drain,
     NO_BACKOFF,
     on_transport,
+    request as chat_request,
     ScriptedStreams,
     SpyPool,
     sse,
@@ -191,6 +192,16 @@ class TestANodeThatDoesNotAnswer:
         assert result.id == 'x'
         # A second lease was taken, which is what "another node" means.
         assert pool.acquired == ['lease-1', 'lease-2'], pool.acquired
+
+    async def test_a_request_carrying_an_image_asks_for_another_node_that_takes_images(self):
+        _state, upstream = self._refusing(failures=1)
+        pool = SpyPool()
+        image = {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,AAAA'}}
+        seeing = chat_request([{'role': 'user', 'content': [image]}])
+
+        await completions(upstream).complete(context(pool, upstream_request=seeing))
+
+        assert pool.images == [True]
 
     async def test_the_dead_node_gets_its_slot_back_before_another_is_taken(self):
         _state, upstream = self._refusing(failures=1)

@@ -13,11 +13,13 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 
 from app.db.sql import SQLAlchemySessionManager
+from app.db.sql.models.named_secret import PROFILE_SCOPE
 from app.db.sql.models.org_app import OrgApp
 from app.db.sql.models.org_group import OrgGroup
 from app.db.sql.models.org_vm_quota import OrgVmQuota
 from app.db.sql.models.platform_vm_caps import PlatformVmCaps
 from app.db.sql.models.vm_profile import VmProfile
+from app.db.sql.named_secrets import NamedSecretsDB
 from app.db.sql.tenancy import TenantData
 from app.utils.singleton import SingletonMeta
 
@@ -126,10 +128,11 @@ class VmProfilesDB(TenantData):
         return found
 
     async def remove(self, org_id: str, profile_id: str) -> None:
-        """Delete it; the groups and apps that had it go back to the default (`SET NULL`)."""
+        """Delete it and its secrets; the groups and apps that had it go back to the default (`SET NULL`)."""
         async with self.session_scope(org_id) as session:
             profile = await session.get(VmProfile, profile_id)
             if profile is not None:
+                await session.execute(NamedSecretsDB.forgetting(PROFILE_SCOPE, [profile_id]))
                 await session.delete(profile)
 
     async def groups(self, org_id: str) -> list[OrgGroup]:

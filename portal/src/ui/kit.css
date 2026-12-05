@@ -526,11 +526,6 @@
   gap: var(--space-8);
 }
 
-/* A form page keeps the page's column and left edge; only its fields stop at a reading width. */
-.page-measure--narrow > * {
-  max-width: 596px;
-}
-
 .page-crumbs {
   display: flex;
   flex-wrap: nowrap;
@@ -1039,6 +1034,25 @@
   background: var(--bg-surface);
 }
 
+/* A card takes its shade from where it sits: --bg-surface on the page,
+ * --bg-nested inside a section or a panel, so a card and the section
+ * holding it never share one shade (theme.css has the three levels).
+ * Every card reads these rather than a surface token of its own. */
+:root {
+  --card-bg: var(--bg-surface);
+  --card-bg-hover: var(--bg-raised);
+  --card-border-hover: var(--border-soft);
+  --card-tile-bg: var(--bg-inset);
+}
+
+.detail-section,
+.panel-group {
+  --card-bg: var(--bg-nested);
+  --card-bg-hover: var(--bg-nested-hover);
+  --card-border-hover: var(--border);
+  --card-tile-bg: var(--bg-nested-tile);
+}
+
 .detail-section-head {
   display: flex;
   align-items: center;
@@ -1104,7 +1118,7 @@
   padding: var(--space-7);
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  background: var(--bg-surface);
+  background: var(--card-bg);
   color: var(--fg);
   text-decoration: none;
   text-align: left;
@@ -1114,8 +1128,8 @@
 
 a.entity-card:hover,
 button.entity-card:hover {
-  background: var(--bg-raised);
-  border-color: var(--border-soft);
+  background: var(--card-bg-hover);
+  border-color: var(--card-border-hover);
 }
 
 button.entity-card {
@@ -1430,53 +1444,53 @@ a.hero-chip:hover {
   --measure: var(--measure-wide);
 }
 
-/* A profile's page: one column, or settings beside the layer on a wide window. */
+/* A profile's page: one tab of its settings at a time, the actions under every one. */
 .profile-layout {
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
 }
 
-.profile-layout--wide {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  align-items: start;
-  gap: var(--space-8);
-}
-
-.profile-layout--wide > .profile-layout-full {
-  grid-column: 1 / -1;
-}
-
 .profile-layout .form-row {
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
 }
 
-.profile-column {
+.profile-tab {
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
   min-width: 0;
 }
 
-/* Adding a privileged path: the button beside the field, the hint under both. */
-.privileged-add {
+.profile-tab[hidden],
+.profile-layout[hidden] {
+  display: none;
+}
+
+/* Adding a privileged path, or an organisation's domain: the button beside the field, the hint under both. */
+.privileged-add,
+.field-with-button {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-3) var(--space-4);
 }
 
-.privileged-add > .ui-field {
+.privileged-add > .ui-field,
+.field-with-button > .ui-field {
   display: contents;
 }
 
 .privileged-add .field-label-row,
 .privileged-add .ui-hint,
-.privileged-add .ui-error {
+.privileged-add .ui-error,
+.field-with-button .field-label-row,
+.field-with-button .ui-hint,
+.field-with-button .ui-error {
   grid-column: 1 / -1;
 }
 
-.privileged-add > .button {
+.privileged-add > .button,
+.field-with-button > .button {
   grid-column: 2;
   grid-row: 2;
 }
@@ -2068,14 +2082,14 @@ a.hero-chip:hover {
   gap: var(--space-2);
   padding: var(--space-7);
   border-radius: var(--radius-lg);
-  background: var(--bg-surface);
+  background: var(--card-bg);
   color: var(--fg);
   text-decoration: none;
   transition: background var(--ease-quick);
 }
 
 a.tile:hover {
-  background: var(--bg-raised);
+  background: var(--card-bg-hover);
 }
 
 .tile-label {
@@ -2263,7 +2277,7 @@ a.checklist-title:hover {
   padding: var(--space-7) var(--space-7) var(--space-8);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--bg-surface) 55%, var(--bg));
+  background: var(--bg-surface);
 }
 
 .panel-group-head {
@@ -2334,12 +2348,12 @@ a.checklist-title:hover {
   padding: var(--space-7);
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  background: var(--bg-surface);
+  background: var(--card-bg);
   transition: background var(--ease-quick), border-color var(--ease-quick);
 }
 
 .card:hover {
-  border-color: var(--border-soft);
+  border-color: var(--card-border-hover);
 }
 
 .card-body {
@@ -2358,7 +2372,7 @@ a.checklist-title:hover {
   width: 36px;
   height: 36px;
   border-radius: var(--radius-sm);
-  background: var(--bg-inset);
+  background: var(--card-tile-bg);
   color: var(--fg-muted);
   font-size: var(--text-sm);
   font-weight: 700;
@@ -2474,6 +2488,20 @@ a.card-link:focus-visible {
   gap: 0 var(--space-5);
   font-size: var(--text-xs);
   color: var(--fg-faint);
+}
+
+/* A link in the meta line ("Enabled in 3 organisations") stays as quiet
+ * as its words, underlined so it still reads as one. */
+.card-meta a {
+  color: var(--fg-muted);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.card-meta a:hover {
+  color: var(--fg);
+  text-decoration-color: currentColor;
 }
 
 .header-tabs {
@@ -3012,4 +3040,59 @@ button.tab[aria-pressed="true"] .count-pill {
   .control-menu {
     animation: none;
   }
+}
+
+/* A batch job opened: each workspace it reached, how it ended, and its output. */
+.job-runs {
+  list-style: none;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.job-run-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+/* Rows to pick from on a page (Move someone here): no bullets, and a person's monogram beside their name. */
+.plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.person-line {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* One row per item written in (an organisation's domains), each with its own error, and Add another below. */
+.row-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.row-list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.row-list-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.row-list-cell > .ui-error {
+  margin: 0;
 }

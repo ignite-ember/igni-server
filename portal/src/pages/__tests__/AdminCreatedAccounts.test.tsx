@@ -1,8 +1,9 @@
 /**
- * The team page's admin-created accounts: "Create account" and a member's
- * "Reset password", each showing the temporary password once.
+ * The team page's admin-created accounts: who still holds a temporary
+ * password, and a member's "Reset password", showing the new one once.
+ * Creating an account is Team › Add people (AddPeoplePage.test.tsx).
  */
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
 import { screen, within } from '@testing-library/react'
@@ -66,71 +67,6 @@ async function openMenuFor(name: RegExp) {
   return screen.findByRole('menu')
 }
 
-/** The team has loaded; open the Add people dialog. */
-async function openAdd() {
-  await screen.findByText('Bob')
-  await userEvent.click(screen.getByRole('button', { name: 'Add people' }))
-  await screen.findByRole('dialog', { name: 'Add people' })
-}
-
-async function chooseTemporaryPassword() {
-  await userEvent.click(screen.getByLabelText('Set a temporary password'))
-}
-
-describe('Add team member: how they get in', () => {
-  test('an emailed invite is the default, with the display name left to sign-up', async () => {
-    serveTeam()
-
-    renderWithProviders(<TeamPage />)
-    await openAdd()
-
-    expect(screen.getByRole('form', { name: 'Add team member' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Email an invite')).toBeChecked()
-    expect(screen.getByRole('button', { name: /^Send invite$/ })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Create account$/ })).not.toBeInTheDocument()
-    expect(screen.getByPlaceholderText('Set when they sign up')).toBeDisabled()
-    expect(screen.getByText(/They sign up with a code sent to this address/)).toBeInTheDocument()
-    expect(screen.getByText(/they choose their own at first sign-in/)).toBeInTheDocument()
-  })
-
-  test('choosing a temporary password turns the button into Create account and opens the name', async () => {
-    serveTeam()
-
-    renderWithProviders(<TeamPage />)
-    await openAdd()
-    await chooseTemporaryPassword()
-
-    expect(screen.getByRole('button', { name: /^Create account$/ })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Send invite$/ })).not.toBeInTheDocument()
-    expect(screen.getByPlaceholderText('Optional')).toBeEnabled()
-  })
-
-  test('switching back to an invite sends an invite, not an account', async () => {
-    serveTeam()
-    const asked: string[] = []
-    server.use(
-      http.post('/v1/portal/team/invite', async ({ request }) => {
-        asked.push(`invite ${JSON.stringify(await request.json())}`)
-        return HttpResponse.json({ ...member('u-9', 'nia@acme.io', 'invited', null), invite_url: 'x', emailed: true })
-      }),
-      http.post('/v1/portal/team/accounts', () => {
-        asked.push('accounts')
-        return HttpResponse.json({}, { status: 201 })
-      }),
-    )
-
-    renderWithProviders(<TeamPage />)
-    await openAdd()
-    await chooseTemporaryPassword()
-    await userEvent.click(screen.getByLabelText('Email an invite'))
-    await userEvent.type(screen.getByPlaceholderText('colleague@company.com'), 'nia@acme.io')
-    await userEvent.click(screen.getByRole('button', { name: /^Send invite$/ }))
-
-    expect(await screen.findByText('Invite sent to nia@acme.io.')).toBeInTheDocument()
-    expect(asked).toEqual(['invite {"email":"nia@acme.io","role":"member"}'])
-  })
-})
-
 describe('The members list', () => {
   test('says who still holds a temporary password instead of calling them Active', async () => {
     server.use(
@@ -159,113 +95,15 @@ describe('The members list', () => {
   })
 })
 
-describe('Create account', () => {
-  test('an admin creates one and sees the temporary password once, with a copy button', async () => {
-    serveTeam()
-    let sent: unknown = null
-    server.use(
-      http.post('/v1/portal/team/accounts', async ({ request }) => {
-        sent = await request.json()
-        return HttpResponse.json(
-          { ...member('u-9', 'nia@acme.io', 'active', 'Nia'), temporary_password: TEMPORARY, invitation_converted: false },
-          { status: 201 },
-        )
-      }),
-    )
-    const writeText = vi.fn().mockResolvedValue(undefined)
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
-
-    renderWithProviders(<TeamPage />)
-    await openAdd()
-    await chooseTemporaryPassword()
-    await userEvent.type(screen.getByPlaceholderText('colleague@company.com'), ' nia@acme.io ')
-    await userEvent.type(screen.getByPlaceholderText('Optional'), ' Nia ')
-    await userEvent.click(screen.getByRole('button', { name: /^Create account$/ }))
-
-    expect(await screen.findByText('Account created for nia@acme.io')).toBeInTheDocument()
-    expect(sent).toEqual({ email: 'nia@acme.io', full_name: 'Nia', role: 'member' })
-    expect(screen.getByLabelText('Temporary password')).toHaveValue(TEMPORARY)
-    expect(screen.getByText(/You will not see this password again/)).toBeInTheDocument()
-
-    await userEvent.click(screen.getByRole('button', { name: /Copy password/ }))
-    expect(writeText).toHaveBeenCalledWith(TEMPORARY)
-    expect(await screen.findByRole('button', { name: /Copied/ })).toBeInTheDocument()
-  })
-
-  test('the password is gone once the notice is dismissed', async () => {
-    serveTeam()
-    server.use(
-      http.post('/v1/portal/team/accounts', () =>
-        HttpResponse.json(
-          { ...member('u-9', 'nia@acme.io', 'active', null), temporary_password: TEMPORARY, invitation_converted: false },
-          { status: 201 },
-        ),
-      ),
-    )
-
-    renderWithProviders(<TeamPage />)
-    await openAdd()
-    await chooseTemporaryPassword()
-    await userEvent.type(screen.getByPlaceholderText('colleague@company.com'), 'nia@acme.io')
-    await userEvent.click(screen.getByRole('button', { name: /^Create account$/ }))
-    expect(await screen.findByDisplayValue(TEMPORARY)).toBeInTheDocument()
-
-    await userEvent.click(screen.getByRole('button', { name: /Dismiss/i }))
-
-    expect(screen.queryByDisplayValue(TEMPORARY)).not.toBeInTheDocument()
-  })
-
-  test("the server's refusal is shown as it says it", async () => {
-    serveTeam()
-    server.use(
-      http.post('/v1/portal/team/accounts', () =>
-        HttpResponse.json(
-          { detail: 'bob@acme.io already has an account. Reset their password from their row instead.' },
-          { status: 409 },
-        ),
-      ),
-    )
-
-    renderWithProviders(<TeamPage />)
-    await openAdd()
-    await chooseTemporaryPassword()
-    await userEvent.type(screen.getByPlaceholderText('colleague@company.com'), 'bob@acme.io')
-    await userEvent.click(screen.getByRole('button', { name: /^Create account$/ }))
-
-    expect(
-      await screen.findByText('bob@acme.io already has an account. Reset their password from their row instead.'),
-    ).toBeInTheDocument()
-    expect(screen.queryByLabelText('Temporary password')).not.toBeInTheDocument()
-  })
-
-  test('an address that is not one is caught before anything is sent', async () => {
-    serveTeam()
-    let calls = 0
-    server.use(
-      http.post('/v1/portal/team/accounts', () => {
-        calls += 1
-        return HttpResponse.json({}, { status: 201 })
-      }),
-    )
-
-    renderWithProviders(<TeamPage />)
-    await openAdd()
-    await chooseTemporaryPassword()
-    await userEvent.type(screen.getByPlaceholderText('colleague@company.com'), 'not-an-address')
-    await userEvent.click(screen.getByRole('button', { name: /^Create account$/ }))
-
-    expect(await screen.findByText('Enter a valid email address')).toBeInTheDocument()
-    expect(calls).toBe(0)
-  })
-
-  test('a member sees no Add team member card', async () => {
+describe('Adding people', () => {
+  // Adding them, by invite or with a temporary password, is AddPeoplePage.test.tsx.
+  test('a member sees no Add people', async () => {
     serveTeam('member')
 
     renderWithProviders(<TeamPage />)
     await screen.findByText('Bob')
 
-    expect(screen.queryByRole('button', { name: 'Add people' })).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Set a temporary password')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Add people' })).not.toBeInTheDocument()
   })
 })
 

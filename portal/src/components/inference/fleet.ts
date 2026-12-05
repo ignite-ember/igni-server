@@ -16,3 +16,14 @@ export function nodesOf(status: InferenceStatus): NodeStatus[] {
 export function connectionPath(id: string): string {
   return `/inference/nodes/${encodeURIComponent(id)}/edit`
 }
+
+/** One served model's page under its connection; a model id may hold ':' and '/', so it is one encoded segment. */
+export function modelPath(id: string, model: string): string {
+  return `/inference/nodes/${encodeURIComponent(id)}/models/${encodeURIComponent(model)}`
+}
+
+/** Where a connection's pages lead back to: the organisation's Models & limits, where its connections are. */
+export const CONNECTIONS_BACK = { to: '/models', label: 'Models & limits' }
+
+/** Where a super admin viewing another organisation's connection goes back to: every organisation's. */
+export const SERVER_BACK = { to: '/inference', label: 'All models & limits' }

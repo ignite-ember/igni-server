@@ -8,14 +8,14 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from pydantic import BaseModel
-from sqlalchemy import delete, exists, literal, select, update
+from sqlalchemy import delete, literal, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.sql import SQLAlchemySessionManager
 from app.db.sql.models.organisation_deletion_notice import OrganisationDeletionNotice
-from app.db.sql.models.organisation_extension_approval import OrganisationExtensionApproval
 from app.db.sql.models.registered_client import APPROVED, RegisteredClient, SERVICE
+from app.db.sql.schemas.organisation_services import OrganisationServices
 from app.utils.singleton import SingletonMeta
 
 
@@ -31,21 +31,22 @@ class DueNotice(BaseModel):
 
 class OrganisationDeletionNoticeDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
     @staticmethod
-    async def owe(session: AsyncSession, org_ids: list[str], *, now: datetime) -> None:
-        """Owe every approved service each organisation ever approved the news that `org_ids` are deleted.
+    async def owe(session: AsyncSession, ever_approved: list[OrganisationServices], *, now: datetime) -> None:
+        """Owe every approved service each deleted organisation ever approved the news that it is deleted.
 
-        Called before the organisations' rows go, while their approvals are still there to read.
+        `ever_approved` is read from each organisation's own database before
+        its rows go (`OrganisationExtensionApprovalDB.ever_approved_by`).
 
         Takes the caller's session on purpose: written in the transaction
         that deletes the organisations, so a deletion that commits is a
         deletion every service will hear about, and one that rolls back
         tells nobody anything.
         """
-        if not org_ids:
-            return
-        for org_id in org_ids:
+        for approved in ever_approved:
+            if not approved.client_ids:
+                continue
             services = select(
-                literal(org_id),
+                literal(approved.org_id),
                 RegisteredClient.client_id,
                 literal(now),
                 literal(0),
@@ -55,10 +56,7 @@ class OrganisationDeletionNoticeDB(SQLAlchemySessionManager, metaclass=Singleton
                 RegisteredClient.state == APPROVED,
                 RegisteredClient.kind == SERVICE,
                 RegisteredClient.base_url != '',
-                exists().where(
-                    OrganisationExtensionApproval.org_id == org_id,
-                    OrganisationExtensionApproval.client_id == RegisteredClient.client_id,
-                ),
+                RegisteredClient.client_id.in_(sorted(approved.client_ids)),
             )
             await session.execute(
                 insert(OrganisationDeletionNotice)

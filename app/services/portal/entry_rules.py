@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.api.base_v1.schema.portal.group_entries import CreateEntryRequest
 from app.db.sql.schemas.group import EntryCreate
+from app.services.portal.agent_front_matter import AgentFrontMatter
 from app.services.portal.entry_kinds import (
     ALLOWED_CONTENT_TYPE,
     KINDS_WITH_MODEL,
@@ -17,12 +18,14 @@ from app.services.portal.entry_kinds import (
     VALID_KINDS,
 )
 from app.services.portal.group_errors import (
+    AgentPromptUnreadable,
     KindNeedsContentType,
     KindTakesNoModel,
     UnknownContentType,
     UnknownEntryKind,
     UnsupportedPluginSource,
 )
+from app.services.portal.prompt_markers import PromptMarkers
 
 
 class PluginSource(BaseModel):
@@ -80,13 +83,22 @@ class EntryRules:
         if kind not in KINDS_WITH_MODEL:
             raise KindTakesNoModel(kind)
 
+    def refuse_unreadable(self, kind: str, content: str, *, is_main: bool = False) -> None:
+        """Refuse an agent file igni-core would refuse: its front matter (not the main agent's) or its markers."""
+        if kind != 'agents':
+            return
+        problem = (None if is_main else AgentFrontMatter.problem(content)) or PromptMarkers.problem(content)
+        if problem is not None:
+            raise AgentPromptUnreadable(problem)
+
     def entry_from(self, body: CreateEntryRequest) -> EntryCreate:
-        """The entry to store, once its content type and plugin source pass."""
+        """The entry to store, once its content type, its markers and its plugin source pass."""
         if body.content_type not in VALID_CONTENT_TYPES:
             raise UnknownContentType(VALID_CONTENT_TYPES)
         expected = ALLOWED_CONTENT_TYPE.get(body.kind)
         if expected and body.content_type != expected:
             raise KindNeedsContentType(body.kind, expected)
+        self.refuse_unreadable(body.kind, body.content)
 
         source = PluginSource.from_request(url=body.source_url, ref=body.source_ref, subdir=body.source_subdir)
         return EntryCreate(
