@@ -37,7 +37,7 @@ class PinnedNodeCreate(BaseModel):
         # would let one node reach outside its own gauge.
         pattern=r'^[A-Za-z0-9._-]+$',
         description=(
-            "The connection's name, unique among the organisation's own connections or among the shared ones. "
+            "The connection's name, unique among the organisation's own connections. "
             'The server gives the connection its own id: this name plus a random suffix'
         ),
     )

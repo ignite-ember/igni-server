@@ -27,13 +27,13 @@ Without a relay, sign-in and password-reset codes are sent nowhere: the log reco
 
 ## Getting the images
 
-Two images, `igni-api` and `igni-portal`. Three ways to get them:
+Two images, `igni-api` and `igni-portal`, and a third that is optional: `igni-decisions`, the decision model (Laya) for cloud workspaces, published beside them for `linux/amd64` and `linux/arm64` — see [Running the decision model](/docs/server/running-the-decision-model). Three ways to get them:
 
-- **Pull a release** from `ghcr.io/ignite-ember/igni-api` and `ghcr.io/ignite-ember/igni-portal`. These images are **public**: anyone can pull them with no registry login (running the server still needs a licence). Both are tagged with the release version (`0.8.0`), with the commit they were built from, and with a moving `:latest` that points at `0.8.0`. Release tags are unprefixed — there are no `dev` or `stage` images, because 0.7.0 removed them. Mirror the images into your own registry if your cluster should not pull from the internet.
+- **Pull a release** from `ghcr.io/ignite-ember/igni-api` and `ghcr.io/ignite-ember/igni-portal`. These images are **public**: anyone can pull them with no registry login (running the server still needs a licence). Both are tagged with the release version (`0.12.3`), with the commit they were built from, and with a moving `:latest` that points at `0.12.3`. Release tags are unprefixed — there are no `dev` or `stage` images, because 0.7.0 removed them. Mirror the images into your own registry if your cluster should not pull from the internet.
 
   ```bash
-  docker pull ghcr.io/ignite-ember/igni-api:0.8.0
-  docker pull ghcr.io/ignite-ember/igni-portal:0.8.0   # :latest resolves to 0.8.0 too
+  docker pull ghcr.io/ignite-ember/igni-api:0.12.3
+  docker pull ghcr.io/ignite-ember/igni-portal:0.12.3   # :latest resolves to 0.12.3 too
   ```
 
 - **Import them from a release's signed offline bundle**, which carries them with their signatures and SBOMs — see [Offline updates](/docs/server/offline-updates). The bundle is private (it carries the paid modules' images); on a network with no route out, it is the only way.
@@ -43,8 +43,8 @@ Either way the chart has no default repository and `fail()`s rather than guessin
 
 ```bash
 # from the repository root
-docker build -f containers/be/Dockerfile  -t registry.example.com/igni/igni-api:0.8.0 .
-docker build -f portal/Dockerfile         -t registry.example.com/igni/igni-portal:0.8.0 portal/
+docker build -f containers/be/Dockerfile  -t registry.example.com/igni/igni-api:0.12.3 .
+docker build -f portal/Dockerfile         -t registry.example.com/igni/igni-portal:0.12.3 portal/
 ```
 
 Note the build contexts differ: the API builds from the repository root, the portal from its own directory.
@@ -55,7 +55,7 @@ The embedder that document search uses is not one of them. It belongs to the doc
 
 ## Deploying with Helm
 
-The chart is version 0.2.0 and deploys application 0.8.0. The two move independently: a customer taking a fixed chart template need not move the image.
+The chart is version 0.3.2 and deploys application 0.12.3. The two move independently: a customer taking a fixed chart template need not move the image.
 
 These have no default and the chart calls `fail()` naming each: the image repositories, `postgres.host`, `redis.host`, `secrets.secretEncryptionKey` (a Fernet key), and — outside `appEnv: dev` — an `https://` `urls.publicBase`, which the Ingress host supplies when the Ingress is on. Mirror the images into your own registry first — an unqualified repository name resolves to Docker Hub.
 
@@ -73,9 +73,9 @@ helm install igni ./charts/igni \
   --set secrets.secretEncryptionKey="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
 ```
 
-Tags default to `.Chart.AppVersion`, currently `0.8.0`. A tag of `latest` is refused outright — it cannot be rolled back to, and an unchanged tag gives Kubernetes no reason to roll pods.
+Tags default to `.Chart.AppVersion`, currently `0.12.3`. A tag of `latest` is refused outright — it cannot be rolled back to, and an unchanged tag gives Kubernetes no reason to roll pods.
 
-**Both images answer to the version the chart defaults to.** The release workflow pushes `igni-api` and `igni-portal` under the commit they were built from, under the release version (`0.8.0`) and under a moving `:latest`, so the default tags resolve in the registry without a `--set`. The offline bundle carries the same version tag, so an imported install needs nothing either.
+**Both images answer to the version the chart defaults to.** The release workflow pushes `igni-api` and `igni-portal` under the commit they were built from, under the release version (`0.12.3`) and under a moving `:latest`, so the default tags resolve in the registry without a `--set`. The offline bundle carries the same version tag, so an imported install needs nothing either.
 
 The values that matter:
 
@@ -136,7 +136,7 @@ Two defaults that bite. First, the pool: `poolSize + maxOverflow` is 20 per proc
 
 Secrets can come from the chart (`secrets.create: true`) or from one you created (`secrets.existingSecret`). The second is better — a value in a values file is also in the Helm release object and in whatever CI ran the install. The keys the chart writes are `SECRET_ENCRYPTION_KEY`, `SECRET_ENCRYPTION_KEYS_PREVIOUS`, `POSTGRES_PASSWORD`, `SMTP_PASSWORD`, `SUPER_ADMIN_PASSWORD_HASH`, `METRICS_TOKEN`, `OIDC_CLIENT_SECRET`, `OAUTH_GOOGLE_CLIENT_SECRET`, `SCIM_TOKEN`. Empty ones are omitted rather than written as `""`, because an unset `SECRET_ENCRYPTION_KEY` means "refuse to store provider credentials" while a present-but-empty one would be taken as a key.
 
-`SCIM_TOKEN` and `METRICS_TOKEN` both fail closed: without them every `/scim/v2` route answers 503, and `GET /metrics` answers 404. There is no secret for the documents service or any other service: each registers its own public key and is approved on the portal's *Services* page, so the Secret has nothing to hold for them.
+`SCIM_TOKEN` and `METRICS_TOKEN` both fail closed: without them every `/scim/v2` route answers 503, and `GET /metrics` answers 404. There is no secret for the documents service or any other service: each registers its own public key and is approved on the portal's **Server › All extensions** page, so the Secret has nothing to hold for them.
 
 ### Before you enable the NetworkPolicy
 
@@ -190,7 +190,7 @@ The API's CORS allowlist is empty and there is no setting for it. That works bec
 
 `PUBLIC_BASE_URL` (`urls.publicBase`) is the server's external address. Every token it signs carries it as `iss`, and a service such as CodeIndex or Artifacts is deployed with two addresses: that URL, and its own public URL. Nothing is configured on the server for the service at all. From the server's URL it reads `/.well-known/openid-configuration` and the public keys at `/.well-known/jwks.json`, so whatever fronts the server must route `/.well-known` to the API as well as `/v1` — the chart's Ingress and the shipped Caddyfile both do; a proxy of your own has to as well.
 
-Nothing secret is shared with a service. On first start it registers its own public key at `POST /v1/clients`, uploads the extension it ships to people's machines, and logs its key's thumbprint. A super admin opens the portal's *Services* page, compares the thumbprint, reads what the extension would install, and approves it. From then on the service gets organisation-scoped tokens from `/v1/oauth/token`, reads people from the directory, and its extension is offered to every signed-in machine. Revoking it on the same page stops all of that at once. The contract is `docs/service-identity.md` in the server repository.
+Nothing secret is shared with a service. On first start it registers its own public key at `POST /v1/clients`, uploads the extension it ships to people's machines, and logs its key's thumbprint. A super admin opens the portal's **Server › All extensions** page, compares the thumbprint, reads what the extension would install, and approves it; every organisation is then offered it. In each organisation that enables it (its admins, on the organisation's **Extensions** page) the service gets organisation-scoped tokens from `/v1/oauth/token` and reads people from the directory, and its extension reaches the groups and apps that switch it on. **Revoke for the whole server** on the same page stops all of that at once. The contract is `docs/service-identity.md` in the server repository.
 
 ### Every service has its own hostname
 
@@ -225,7 +225,7 @@ An upgrade is the same command with the new release's tag. The chart's own versi
 
 ```bash
 helm upgrade igni ./charts/igni --namespace igni --reuse-values \
-  --set image.tag=0.8.0 --set portalImage.tag=0.8.0
+  --set image.tag=0.12.3 --set portalImage.tag=0.12.3
 ```
 
 The migration hook runs **before** the new pods, at weight `-5`, and the release stops if it fails — so a bad migration leaves the old version running against an unmigrated database rather than a new version against a broken one.
@@ -274,8 +274,8 @@ A run counts only when every archive in it passed: each is listed with `pg_resto
 ```bash
 cd containers
 IGNI_ENV_FILE=.env.prod \
-IGNI_IMAGE=registry.example.com/igni/igni-api:0.8.0 \
-IGNI_PORTAL_IMAGE=registry.example.com/igni/igni-portal:0.8.0 \
+IGNI_IMAGE=registry.example.com/igni/igni-api:0.12.3 \
+IGNI_PORTAL_IMAGE=registry.example.com/igni/igni-portal:0.12.3 \
 docker compose -f docker-compose.prod.yml --profile bundled up -d
 ```
 

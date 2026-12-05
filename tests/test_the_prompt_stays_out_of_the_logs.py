@@ -204,7 +204,7 @@ class TestTheModelListingClaimsNothingItDoesNotDo:
 
         described = main.app.openapi()['paths']['/v1/chat/models']['get']['description']
 
-        assert "caller's organisation" in described and 'shared' in described, described
+        assert "caller's organisation" in described and "operator's backends" in described, described
 
     async def test_it_still_requires_an_active_member(self, client):
         """The org *filter* must not replace the org *check* —

@@ -88,8 +88,9 @@ model service, and igni server signs for it — clients keep their igni
 token and never hold cloud credentials. Each kind speaks one API:
 `/v1/chat/completions` for `openai`, `azure_openai` and `vertex_openai`;
 `/v1/messages` (Anthropic's API) for `anthropic`, `bedrock`,
-`vertex_anthropic` and `azure_anthropic`. Add one in the portal under
-Inference, or in the static backend list:
+`vertex_anthropic` and `azure_anthropic`. An organisation's admins add one in the
+portal under Models & limits (it is that organisation's alone), or the
+operator puts one in the static backend list:
 
 ```json
 {"id": "bedrock-eu", "kind": "bedrock", "region": "eu-central-1",
@@ -183,10 +184,12 @@ owns. Delete the dependency.
 ### Rotating the encryption key
 
 `SECRET_ENCRYPTION_KEY` encrypts what the deployment keeps in its own
-databases: the token-signing private key (`signing_keys`) and the API
-keys of GPU nodes added in the portal (`inference_nodes`), both in the
-shared plane, and every app's first VM credential awaiting pickup
-(`vm_credentials`, in each organisation's database). It can be rotated
+databases: the token-signing private key (`signing_keys`, in the shared
+plane), and in each organisation's own database the keys and credentials
+of the model connections added in the portal (`inference_nodes`), the
+named secrets of its groups, apps, VM profiles, spaces and people
+(`named_secrets`), and every app's first VM credential awaiting pickup
+(`vm_credentials`). It can be rotated
 without downtime:
 
 1. Mint a new key: `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
@@ -512,6 +515,6 @@ and CodeIndex, each deployed on its own — stands. It was designed around
 each service owning its own data and asking the other over HTTP, which is
 correct regardless of who runs the servers. Only the operator changes, and
 what the operator has to do is small: deploy each service with the
-server's URL and its own, then approve it once on the portal's *Services*
+server's URL and its own, then approve it once on the portal's *Server › All extensions*
 page. No secret is shared between them
 ([service-identity.md](service-identity.md)).

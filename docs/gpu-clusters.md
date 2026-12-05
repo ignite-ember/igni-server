@@ -137,7 +137,10 @@ defence.
 
 ## Watching it
 
-**Portal → Inference** (admin only) shows every node: where
+**Models & limits** in the portal (an organisation's admins; a super admin
+sees every organisation's on **Server › All models & limits**) shows every
+node the organisation's requests can go to — its own connections and the
+self-registered and static nodes every organisation shares: where
 it is, what it serves, how many requests are in flight against it, its
 capacity, and — for registered nodes — how long ago it last checked in.
 

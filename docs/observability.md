@@ -92,7 +92,7 @@ What is exposed, and why each one is there:
 | `igni_http_request_duration_seconds` | Latency by route. Buckets run to 120s, because a chat completion is not a page load |
 | `igni_retention_last_success_timestamp_seconds` | When retention last completed. `0` means never |
 | `igni_retention_failures_total` | Retention rounds that raised — running, but not pruning |
-| `igni_chat_leases_total` | Model requests given a slot, by the serving connection's `scope`: `shared`, or `organization` (an organisation's own). An organisation's own capacity running dry shows as its traffic moving to `shared` |
+| `igni_chat_leases_total` | Model requests given a slot, by the serving connection's `scope`: `organization` (one of the organisation's own connections, added in the portal), or `shared` (a backend the operator defined outside the portal: the static file or a self-registered node). An organisation's own capacity running dry shows as its traffic moving to `shared` |
 | `igni_build_info` | Always 1; the `version` label catches a stuck rollout |
 
 **No label carries an identifier.** Routes are templates
@@ -101,6 +101,14 @@ or email label anywhere. That is a deliberate constraint with a test
 behind it: a label value is a time series kept forever in a system that
 may be shared across your teams, so an identifier there is both a
 privacy problem and unbounded cardinality.
+
+Per-person and per-model numbers are not metrics, for that reason; they
+are the portal's usage API, behind Home's usage tab. `GET
+/v1/portal/usage?days=30&scope=personal|team` answers tokens and requests
+over the window, and `GET /v1/portal/usage/models?days=30&scope=personal|team&limit=10`
+the most-used models, busiest first (`days` 1–365, `limit` 1–50). `team` is
+the whole organisation and needs an org admin (403 otherwise);
+`personal`, the default, is the caller's own.
 
 ## 3. Alerts
 

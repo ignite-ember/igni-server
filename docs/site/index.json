@@ -374,6 +374,11 @@
         },
         {
           "level": 3,
+          "id": "named-secrets",
+          "title": "Named secrets"
+        },
+        {
+          "level": 3,
           "id": "mcp-approvals-and-events",
           "title": "MCP approvals and events"
         },
@@ -462,6 +467,11 @@
           "level": 2,
           "id": "the-address-the-vms-use-for-igni-server",
           "title": "The address the VMs use for igni server"
+        },
+        {
+          "level": 2,
+          "id": "optional-what-a-workspace-gets",
+          "title": "Optional: what a workspace gets"
         },
         {
           "level": 2,
@@ -674,8 +684,8 @@
         },
         {
           "level": 2,
-          "id": "the-band-is-not-enforced",
-          "title": "The band is not enforced"
+          "id": "the-band",
+          "title": "The band"
         },
         {
           "level": 2,
@@ -693,7 +703,7 @@
       "package": "server",
       "slug": "changelog",
       "title": "igni server: changes and upgrades",
-      "description": "The API, portal and migrations: the pools removal, the offline bundle's new shape, and the 0.7.1 and 0.8.0 releases.",
+      "description": "The API, portal and migrations: what each release from 0.7.0 to 0.12.3 changed, how to upgrade, and what the next release changes.",
       "category": "release-notes",
       "order": 9,
       "file": "server/0.12/changelog.md",
@@ -740,13 +750,8 @@
         },
         {
           "level": 2,
-          "id": "igni-server-0-12-0-controls-per-organisation",
-          "title": "igni server 0.12.0: controls per organisation"
-        },
-        {
-          "level": 2,
-          "id": "igni-server-0-12-1-the-bundle-takes-fleet-0-1-8",
-          "title": "igni server 0.12.1: the bundle takes Fleet 0.1.8"
+          "id": "igni-server-0-12-1-controls-per-organisation",
+          "title": "igni server 0.12.1: controls per organisation"
         },
         {
           "level": 2,
@@ -757,6 +762,11 @@
           "level": 2,
           "id": "igni-server-0-12-3-replies-as-long-as-the-model-allows",
           "title": "igni server 0.12.3: replies as long as the model allows"
+        },
+        {
+          "level": 2,
+          "id": "not-released-yet",
+          "title": "Not released yet"
         },
         {
           "level": 2,

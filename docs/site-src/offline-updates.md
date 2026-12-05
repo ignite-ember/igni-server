@@ -2,12 +2,12 @@ Each igni release ships as one signed file, `igni-bundle-<version>.tar`. You car
 
 ## Where images and bundles come from
 
-igni's release images are published to GitHub Container Registry, at `ghcr.io/ignite-ember/<name>` under the same names the bundle uses. A release is an unprefixed tag such as `0.8.0`, and the commit it was built from is tagged with that commit's SHA. There are no `dev` or `stage` images: 0.7.0 removed them, because nothing deployed them. The server images (`igni-api`, `igni-portal`) are **public** — anyone can pull them without a registry login — while the offline bundle is **private**, because it carries the paid modules' images. Each bundle is built from those release images, and Ignite Ember hands it to you. An air-gapped install never contacts the registry: everything it needs is in the bundle.
+igni's release images are published to GitHub Container Registry, at `ghcr.io/ignite-ember/<name>` under the same names the bundle uses. A release is an unprefixed tag such as `0.12.3`, and the commit it was built from is tagged with that commit's SHA. There are no `dev` or `stage` images: 0.7.0 removed them, because nothing deployed them. The server images (`igni-api`, `igni-portal`) are **public** — anyone can pull them without a registry login — while the offline bundle is **private**, because it carries the paid modules' images. Each bundle is built from those release images, and Ignite Ember hands it to you. An air-gapped install never contacts the registry: everything it needs is in the bundle.
 
 A bundle is also kept beside those images, as a private OCI artefact holding the tarball and its `.sha256`. With authorized access and a route out you can fetch it yourself (log in first, `oras login ghcr.io`); otherwise Ignite Ember hands it to you:
 
 ```bash
-oras pull ghcr.io/ignite-ember/igni-bundle:0.8.0    # igni-bundle-0.8.0.tar and .sha256
+oras pull ghcr.io/ignite-ember/igni-bundle:0.12.3    # igni-bundle-0.12.3.tar and .sha256
 ```
 
 Where it came from does not matter to `igni-import`: the signature does.
@@ -15,7 +15,7 @@ Where it came from does not matter to `igni-import`: the signature does.
 ## What is in a bundle
 
 ```
-igni-bundle-0.8.0/
+igni-bundle-0.12.3/
   MANIFEST            format, version, commit, and the sha256 of every other file
   MANIFEST.sig        cosign signature over MANIFEST, with the release key
   igni-import         the import tool, covered by the MANIFEST like everything else
@@ -32,13 +32,14 @@ igni-bundle-0.8.0/
 
 The images are `igni-api`, `igni-portal`, `igni-artifacts`, `igni-artifacts-embedder` and `igni-codeindex`, each tagged with its own version, plus the third-party images the chart runs — `postgres:17.6-alpine`, for the backup CronJob — pinned by digest and signed with the same key, so one key verifies every image the chart runs. The CodeIndex image carries what its extension needs on people's machines, including Neo4j, a Java runtime and the embedding model.
 
-**Artefacts** are the releases that ship as files rather than images. Fleet is one: its gateway, node agent and guest agent are binaries for the KVM hosts. A bundle carries an artefact only if it was signed with the release key when the bundle was made; `artefacts.tsv` and `artefacts/` are absent from a bundle that carries none. Artefacts are never pushed anywhere — `--keep` leaves them in the kept directory, to install as the module's own documentation says.
+**Artefacts** are the releases that ship as files rather than images. Fleet is one: its gateway, node agent and guest agent are binaries for the KVM hosts. A Fleet release also ships its public key as `cosign.pub` beside `SHA256SUMS.sig`; the bundle accepts it only when it is byte for byte the release key, and leaves it out, so the key you verify with is always your own copy (igni server 0.12.1 and later). A bundle carries an artefact only if it was signed with the release key when the bundle was made; `artefacts.tsv` and `artefacts/` are absent from a bundle that carries none. Artefacts are never pushed anywhere — `--keep` leaves them in the kept directory, to install as the module's own documentation says.
 
 **What a bundle does not carry:**
 
 - **The desktop app and the CLI.** See [Installing igni](/docs/app/installing-igni).
 - **Model weights.** Your inference nodes are yours to run. See [Models and the Factory](/docs/core/models-and-the-factory).
 - **The licence file.** It comes from Ignite Ember separately. See [Licensing and evaluations](/docs/server/licensing-and-evaluations).
+- **The decision model.** Neither the optional `igni-decisions` image nor its model (about 1.6 GB) is in the bundle: mirror the image as you do the others and pre-seed the model. See [Running the decision model](/docs/server/running-the-decision-model).
 
 ## The one key
 
@@ -60,13 +61,13 @@ The import host needs `tar`, `cosign` and `skopeo`. `tar` and `skopeo` are in th
 
 ```bash
 # Verify only: the signature and every hash. Nothing is pushed.
-./igni-import --bundle igni-bundle-0.8.0.tar --public-key cosign.pub \
-              --expect-version 0.8.0 --verify-only --keep ./igni-0.8.0
+./igni-import --bundle igni-bundle-0.12.3.tar --public-key cosign.pub \
+              --expect-version 0.12.3 --verify-only --keep ./igni-0.12.3
 
 # Import into your registry. Log in first: skopeo login registry.example.internal
-./igni-import --bundle igni-bundle-0.8.0.tar --public-key cosign.pub \
-              --registry registry.example.internal/igni --expect-version 0.8.0 \
-              --cosign-key cosign.pub --keep ./igni-0.8.0
+./igni-import --bundle igni-bundle-0.12.3.tar --public-key cosign.pub \
+              --registry registry.example.internal/igni --expect-version 0.12.3 \
+              --cosign-key cosign.pub --keep ./igni-0.12.3
 ```
 
 | Flag | What it does |
@@ -102,11 +103,11 @@ On success it prints `Verified igni <version>`, then each image as `registry/nam
 `igni-import` imports images only. It does not install anything. Install the chart from the kept directory and point it at your registry:
 
 ```bash
-helm upgrade --install igni ./igni-0.8.0/igni-bundle-0.8.0/charts/igni-0.2.0.tgz \
+helm upgrade --install igni ./igni-0.12.3/igni-bundle-0.12.3/charts/igni-0.3.2.tgz \
   --namespace igni \
   --set image.repository=registry.example.internal/igni/igni-api \
   --set portalImage.repository=registry.example.internal/igni/igni-portal \
-  --set image.tag=0.8.0 --set portalImage.tag=0.8.0 \
+  --set image.tag=0.12.3 --set portalImage.tag=0.12.3 \
   --reuse-values
 ```
 
@@ -119,7 +120,7 @@ Before upgrading, take a backup. A `helm rollback` moves the pods back but not t
 For a security team that would rather not run the script:
 
 ```bash
-tar -xf igni-bundle-0.8.0.tar && cd igni-bundle-0.8.0
+tar -xf igni-bundle-0.12.3.tar && cd igni-bundle-0.12.3
 cosign verify-blob --key cosign.pub --insecure-ignore-tlog=true \
   --signature MANIFEST.sig MANIFEST             # the signature
 head -n 4 MANIFEST                              # format, version, commit, date
@@ -172,7 +173,7 @@ The rule that makes this a policy: **nobody deletes a release tag or a release b
 
 ## What is not finished
 
-- **The server images are public; the bundle is not.** `v0.8.0` is a signed tag on the release commit, and the release workflow signs every image and the bundle it builds. The server images are publicly readable on GitHub Container Registry now — an anonymous `docker pull ghcr.io/ignite-ember/igni-api:0.8.0` works — but the offline bundle (`igni-bundle`) stays private, because it carries the paid modules' images. If you cannot reach it, ask Ignite Ember for the bundle and for the public key.
+- **The server images are public; the bundle is not.** `v0.12.3` is a signed tag on the release commit, and the release workflow signs every image and the bundle it builds. The server images are publicly readable on GitHub Container Registry now — an anonymous `docker pull ghcr.io/ignite-ember/igni-api:0.12.3` works — but the offline bundle (`igni-bundle`) stays private, because it carries the paid modules' images. If you cannot reach it, ask Ignite Ember for the bundle and for the public key.
 - **The release is built in private.** The workflow that builds and signs it, `.github/workflows/release.yml`, runs from a private repository, which holds the `release` environment and the signing key. The public repository holds the workflow's logic and its tests; the key is in Cloud KMS and is not exportable.
 - **The release key has not been published to customers yet.** Ask Ignite Ember for the fingerprint before your first import.
 - **The desktop app updates outside the bundle.** It can be pointed at a release mirror you host (`update_endpoint`), but the bundle does not carry the desktop builds or their update manifest, and only the macOS build is in that manifest today. On an air-gapped machine, the simplest course is to turn update checks off and install new versions by hand. See [Installing igni](/docs/app/installing-igni).

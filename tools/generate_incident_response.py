@@ -200,8 +200,8 @@ STEPS: tuple[Step, ...] = (
         'other, and each must be rotatable without taking the other down. Configuration change '
         'plus a restart; the startup checks refuse anything too short. No secret is shared with '
         'a service such as Artifacts or CodeIndex: one whose own key may be compromised is '
-        "revoked on the portal's Services page, which stops its tokens at once, and approved "
-        'again after it registers a new key.',
+        "revoked on the portal's Server › All extensions page (Revoke for the whole server), which "
+        'stops its tokens at once, and approved again after it registers a new key.',
         files=('docs/self-hosting.md',),
         rows=('CM-5',),
     ),

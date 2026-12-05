@@ -24,7 +24,8 @@ a file in one of those repositories states it.
 | Inference nodes (vLLM, OpenAI-compatible) | Customer GPUs, on-premises or rented | Customer-run | Not packaged by igni |
 | CodeIndex (paid module) | Customer servers | `igni__code-index` | Signed image in the release bundle; local-development compose only, no deployment manifest |
 | Artifacts, documents (paid module) | Customer servers | `igni__artifacts` | Signed images (API, embedder) in the release bundle. Not deployed by `charts/igni`; the chart only routes to it |
-| Fleet: gateway, node agents, microVMs | Customer bare-metal KVM hosts | `igni__cloudvm` | Not packaged (see Gaps) |
+| Fleet: gateway, node agents, microVMs | Customer bare-metal KVM hosts | `igni__cloudvm` | Signed release artefact in the release bundle: the binaries, plus `deploy.tar.gz` (the gateway's Helm chart, Compose file and image recipe, the node agent's systemd unit). Not deployed by `charts/igni` (see Gaps) |
+| Decisions service (Laya), optional | Customer servers or Kubernetes, beside the igni API | `igni-server` (`containers/decisions`) | The `igni-decisions` image, not in the release bundle; the chart's optional `decisions` Deployment and `containers/docker-compose.decisions.yml` |
 
 ## 1. Diagram
 
@@ -79,7 +80,7 @@ flowchart LR
       ART --> NEO_A
     end
 
-    subgraph FLEET["Fleet (optional, not packaged)"]
+    subgraph FLEET["Fleet (optional, its own deployment)"]
       GW["Gateway"]
       NA["Node agent per KVM host"]
       VM["microVM per person / app"]
@@ -178,7 +179,7 @@ Plain-text version of the same picture:
 |  Prometheus / SIEM (pull)          API --SMTP--> mail relay (optional)         |
 |  Container registry <-- release artefacts carried in by the customer           |
 |                                                                                |
-|  FLEET (optional, not packaged)                                                |
+|  FLEET (optional, its own deployment)                                          |
 |  Client --WSS--> Gateway --mTLS--> Node agent --vsock--> microVM               |
 |  Gateway -> own Postgres;  Node agent -> OpenBao/Vault, network storage        |
 |  Gateway, node agent --platform token--> igni API                              |
@@ -244,6 +245,8 @@ these settings.
 | P14 | Customer SIEM | igni API `/v1/portal/audit-events/export` | HTTPS via edge | Pull the audit trail (JSON Lines) | Optional |
 | P15 | Caddy | Let's Encrypt ACME | HTTPS 443 outbound, plus inbound 80 for the challenge | Certificate issue and renewal. Only with `docker-compose.tls.yml`; not usable air-gapped | Optional |
 | P16 | igni API | Customer OpenTelemetry collector | OTLP over HTTP(S) (`/v1/traces`) or gRPC, `OTEL_EXPORTER_OTLP_ENDPOINT` | Traces of requests, outgoing calls and SQL statements. **Off by default; no default endpoint**; set only from the environment. No request body, query string or caller address. Outgoing calls (P7, M2) carry `traceparent` | Optional |
+| P17 | igni API | Decisions service (Laya) | HTTP to `DECISIONS_URL`, and `DECISIONS_GUARD_URL` / `DECISIONS_EXTENSIONS_URL` when set (8730 by default; each may list several replicas), with the shared `DECISIONS_SECRET` | Relays a cloud workspace's Bypass check and an extension's `host.decide` (`/v1/decisions/*`). **Off unless configured**; without it `/v1/decisions` answers 503 | Optional |
+| P18 | Decisions service | `huggingface.co` | HTTPS 443 | Downloads the model (about 1.6 GB) on first use. None when the model is pre-seeded and `decisions.airGapped` / `IGNI_AIR_GAPPED=1` is set | Optional |
 
 `/docs` and `/openapi.json` are served only inside the network and are not
 routed by Caddy or the Ingress.
@@ -423,9 +426,11 @@ code differs from the description given to us.
    (`igni` `docs/CLOUD.md` §11, item 5, now decided). The switch does
    not cover hosts a user names themselves (model endpoints, MCP servers,
    git remotes).
-4. **Fleet is not packaged.** No Helm or compose definitions exist for the
-   gateway or node agents (`CLOUD.md` §11, item 7), and node agents
-   register with igni API by hand. A guest reaches igni API, its services
+4. **Fleet is deployed on its own.** `charts/igni` does not deploy it. Its
+   signed artefact in the release bundle carries `deploy.tar.gz` — the
+   gateway's Helm chart, Compose file and image recipe, and the node agent's
+   systemd unit — and the gateway and node agents register with igni API
+   themselves, waiting for a super admin's approval under Server › Platform. A guest reaches igni API, its services
    and PostgreSQL through `network.allow` in `node-agent.toml`
    (`igni__cloudvm` `docs/node-agent.md`, Isolation); which addresses to list
    is per deployment and not packaged.

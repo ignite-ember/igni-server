@@ -72,7 +72,7 @@ That array reaches the server by one of two settings, or neither:
 
 Settings are read from the environment case-insensitively (`INFERENCE_BACKENDS_PATH`), with `__` nesting — `AI__UPSTREAM_TIMEOUT` sets `ai.upstream_timeout`.
 
-Nodes can also come from two other places: an admin adding one by hand in the portal (stored in Postgres, never expires), and nodes that register themselves. Precedence runs **static, then pinned, then registered** — the further from the deployment's own configuration, the less a node gets to override. The merged list is re-read every 30 seconds, so adding a GPU does not need a restart.
+Nodes can also come from two other places: an organisation's admin adding one in the portal (stored in that organisation's own database, used by that organisation only, never expires), and nodes that register themselves. Precedence runs **static, then pinned, then registered** — the further from the deployment's own configuration, the less a node gets to override. The merged list is re-read every 30 seconds, so adding a GPU does not need a restart.
 
 ## Cloud model providers
 
@@ -179,7 +179,7 @@ Static secrets go in the same object. An Azure app registration:
 }
 ```
 
-A cloud node can come from any of the three sources below — the static file, the inline setting, or the portal (*Deployment → Inference*, where the secret is entered once and comes back only as "set"). The same precedence — static, then pinned, then registered — applies.
+A cloud node can come from any of the three sources below — the static file, the inline setting, or the portal (an organisation's **Models & limits**, where the secret is entered once and comes back only as "set"). The same precedence — static, then pinned, then registered — applies.
 
 ## Letting a cluster register itself
 
@@ -213,14 +213,14 @@ Per `acquire`, in order: keep the connections the caller's organisation may use 
 
 If the chat request named no model, the model pinned by the caller's group is used; if the group pins none either, the node's first model id is.
 
-When the first node fails, the request is attempted at most **3 times** — the first try plus two retries — with a `0.25s × attempt` pause, excluding the node that just failed; the failed node's slot is handed back first. On a deployment where the failed node is the only candidate, the retry falls back to it rather than failing outright. A 4xx that is not 408 or 429 is *not* retried — the request does not change between nodes.
+When the first node fails, the request is attempted at most **3 times** — the first try plus two retries — with a `0.25s × attempt` pause, excluding the node that just failed; the failed node's slot is handed back first. On a deployment where the failed node is the only candidate, the retry falls back to it rather than failing outright — except after a `429`: the only node that just said it is rate-limited is not asked again at once, and its answer goes back to the caller. A 4xx that is not 408 or 429 is *not* retried — the request does not change between nodes.
 
 | Condition | Answer |
 |---|---|
 | Requested model served by nobody | `404`, listing what is available |
 | Nothing configured at all, or nothing the organisation may use | `503` — a deployment problem, retrying will not help |
 | Every node at its concurrency limit | The request **waits its turn** in a queue, shared fairly between organisations and then between people and apps. After `CHAT_QUEUE_MAX_WAIT_SECONDS` (900) it gets `429` with `Retry-After: 30`; with `CHAT_QUEUE_MAX_LENGTH` (2000) already waiting in that replica, it gets the 429 at once |
-| Node answered 4xx | the node's own status, passed through — except `429`, which becomes `429` with `Retry-After: 30` |
+| Node answered 4xx | the node's own status, passed through. A `429` keeps the provider's own wait: its `retry-after-ms` or `Retry-After` header, else a wait its message names ("try again in 20s"), rounded up to whole seconds, becomes the caller's `Retry-After` and is named in the sentence ("Please wait 20 seconds before retrying."), streamed or not; with none named, `Retry-After: 30` |
 | Node answered 5xx, or a 200 with an unreadable body | `502` |
 | Node went silent partway through | `504` |
 
@@ -238,7 +238,9 @@ Each usage row records the connection that served the turn (`backend_id`) and it
 
 ## How the agent reaches a model
 
-The agent never talks to a GPU. On start it calls `GET /v1/chat/models`, which returns the model ids its organisation may use — its own connections' and the operator's backends' — and deliberately no upstream URL, and registers each one locally pointing at `{api_url}/v1` with the api key set to the sentinel `cloud_token`, swapped for the access token the agent already holds at call time. Entries you wrote yourself are never overwritten; if no default is set, the first entry in the local registry becomes it.
+The agent never talks to a GPU. On start it calls `GET /v1/chat/models`, which returns the model ids its organisation may use — its own connections' and the operator's backends' — and deliberately no upstream URL. igni registers each one locally with the api key set to the sentinel `cloud_token`, swapped for the access token the agent already holds at call time: a model the server serves on Anthropic's Messages API (the entry's `"api": "anthropic"`) at `{api_url}`, where igni calls `POST /v1/messages`, and any other at `{api_url}/v1`, as an OpenAI-compatible model. Each takes the entry's `max_output_tokens` as its output limit (igni-core 1.0.15 and later) and its `multimodal` flag as whether the model can see images: a model listed `multimodal` is sent attached images and can open image files with `read_document`, and one listed without it is text-only. Entries you wrote yourself are never overwritten. When you set no default model, igni picks one: your last `/model` choice while the server still serves it, else the model your group's main agent names (igni-core 1.0.16 and later), else the first entry listed.
+
+The list answers a person's session, an app's token and a space's token alike (an app in the cloud runs igni too); for an app in a group, and its spaces, the group's default model comes first, which igni takes as its default. A person's list is not reordered.
 
 Each entry also carries `max_output_tokens` and its `max_output_tokens_source`, which the agent uses as the model's `max_tokens`, and `context_length` when a server reported one; see [Output length](#output-length).
 

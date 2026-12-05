@@ -27,10 +27,10 @@ implements one in another language.
    own (below).
 2. On first start it generates a key pair, registers (§2), uploads its
    extension (§8) and logs its key's thumbprint.
-3. A super admin opens *Services* in the portal, compares the thumbprint,
+3. A super admin opens *Server › All extensions* in the portal (`/services`), compares the thumbprint,
    reads what the extension would put on people's machines, and approves.
    That makes it **available** on the server.
-4. Each organisation's admin approves it for their organisation (§8.4).
+4. Each organisation's admin enables (approves) it for their organisation on its *Extensions* page (§8.4).
    Only then does it act there: tokens, the directory, notifications, its
    extension on people's machines.
 
@@ -485,12 +485,12 @@ section. igni's prompts and their sections are listed in igni's
 `docs/prompt-targets.json` (copied here as
 `app/services/identity/impact/prompt_targets.json`); an upload naming a section
 of igni's own prompts that this igni does not have is shown on the
-Services page (`unknown_targets`). A plugin's agent is not igni's to know,
+All extensions page (`unknown_targets`). A plugin's agent is not igni's to know,
 and is not checked.
 
 igni reads the **impact** off the manifest at upload — those, plus its
 tools, pages, menu, indicators, settings, host and RPC grants, egress,
-secrets and workspace access — and shows it on the Services page.
+secrets and workspace access — and shows it on the All extensions page.
 
 **Every tool states its hints.** Each entry of `permissions.tools` is
 `{"name", "annotations": {"readOnlyHint", "destructiveHint",
@@ -499,7 +499,7 @@ required, a read-only tool never destructive — because igni's
 permission modes decide on them (igni's `docs/EXTENSIBILITY.md`, *What a
 tool says it is*). An upload that leaves one out, or names a tool twice,
 is refused with 400. The impact's `tools` carries each tool's name with
-its four hints, and the Services page shows them.
+its four hints, and the All extensions page shows them.
 
 **A claim** is something only one extension can have, spelled
 `<kind>:<name>`: `prompt:main` (overriding the main prompt),
@@ -522,13 +522,13 @@ asked, and its silence would block every fail-closed event — so an
 upload declaring both is refused with 400. The impact's `hooks` lists
 each event with `decides` (`PreToolUse`, `PostToolUse`,
 `UserPromptSubmit`, `Stop`, `PlanSubmit`: it may stop or change the
-event; any other it is only told), and the Services page shows them. A
+event; any other it is only told), and the All extensions page shows them. A
 `when` condition does not avoid a collision.
 
 **An override is the new starting point**, not a rival to other
 extensions' edits: their appends land on it, and their inserts and
 replacements land where it has the section they name. Where it does not,
-the edit is **dropped** — not a collision, but listed: the Services page
+the edit is **dropped** — not a collision, but listed: the All extensions page
 shows it on the extension whose edit is dropped (`review.dropped`, each
 with the overriding extension as `by`) and on the one whose override
 drops it (`review.drops_others`), and igni's extensions panel says so on
@@ -538,7 +538,7 @@ every machine.
 copy of igni's `docs/igni-commands.json`) are not anybody's: igni answers
 them before any extension, so an upload declaring one is refused with a
 400 naming it. A version stored before igni gained the command shows it
-on the Services page, and igni switches the claim off on every machine.
+on the All extensions page, and igni switches the claim off on every machine.
 
 **Who wins: the higher priority, every time.** A super admin keeps one
 priority order of extensions for the deployment, highest first:
@@ -573,7 +573,7 @@ Every loss says why, beginning `lower priority than <extension>`. The
 same order is the one several extensions' edits stack in and their
 hooks are asked in.
 
-**The Services page shows the outcome**: `review.collisions` lists each
+**The All extensions page shows the outcome**: `review.collisions` lists each
 collision the extension is in — `{claim, extensions, winner, losers}`,
 `winner` `null` only for an exclusive override switched off with no
 other override left — computed over every non-revoked service's upload,
@@ -1020,14 +1020,14 @@ authenticates.
 
 A registered client of kind `app` belongs to one organisation
 (`registered_clients.org_id`, a constraint makes the two go together);
-the Services page lists only services and platform clients. A deleted
+the server's pages list only services (*All extensions*) and platform clients (*Platform*). A deleted
 organisation takes its apps with it.
 
 ### 11.2 Platform clients
 
 The gateway and the node agent register like a service — `POST /v1/clients`
 with `"kind": "platform"` — and a super admin approves them on the
-Services page after comparing the thumbprint. A platform token
+portal's *Server › Platform* page (`/platform`) after comparing the thumbprint. A platform token
 (`client_credentials`, no `organisation`) has `token_use` = `platform`
 and no `org`; it is what every `/v1/platform/...` route below requires,
 and nothing else accepts it. Neither an app nor a platform client may
@@ -1257,12 +1257,13 @@ organisation per UTC day (`org_awake_days`), and the month is the sum of its day
 |---|---|---|
 | `GET /v1/portal/vm-caps` | anybody signed in | the caps |
 | `PUT /v1/portal/vm-caps` | super admin | set them |
-| `GET /v1/portal/orgs/{org_id}/vm-profiles` | that org's admins, super admin | `{org_id, caps, quota, default_profile_id, profiles: [{id, name, is_default, …fields, version, packages_version, within_caps}], groups: [{id, name, vm_profile_id}], apps: [{id, name, vm_profile_id}]}` |
+| `GET /v1/portal/orgs/{org_id}/vm-profiles` | that org's admins, super admin | `{org_id, caps, quota, default_profile_id, profiles: [{id, name, is_default, …fields, version, packages_version, within_caps}], groups: [{id, name, vm_profile_id, member_count}], apps: [{id, name, vm_profile_id, group_id}]}` — an app with a `group_id` runs on its group's profile, not its own (§11.4) |
 | `POST` / `PUT` / `DELETE /v1/portal/orgs/{org_id}/vm-profiles[/{profile_id}]` | the same | define (201), replace whole, delete (204; its groups and apps go back to the default) |
 | `PUT /v1/portal/orgs/{org_id}/groups/{group_id}/vm-profile`, `.../apps/{app_id}/vm-profile` `{"profile_id": id \| null}` | the same | assign; null is the default |
 | `GET` / `PUT /v1/portal/orgs/{org_id}/vm-quota` `{"awake_vm_seconds_per_month"}` | read: the same; write: super admin | the quota, with `enforced: false` |
 | `GET /v1/portal/orgs/{org_id}/awake-time[?month=YYYY-MM]` | that org's admins, super admin | `{org_id, month, used_vm_seconds, allowance_vm_seconds, enforced: false, today_vm_seconds, reported_at}` — the month (this one by default) against the quota |
 | `GET /v1/portal/orgs/{org_id}/cloud-live` | that org's admins, super admin | the live view: `{reported_at, stale, interval_s, summary, producers, nodes}` — every active person and app with a cloud workspace (and any awake space), awake or asleep, in an order that never depends on state; `nodes` only for a super admin |
+| `GET /v1/portal/orgs/{org_id}/cloud-usage[?from&to&step]` | that org's admins, super admin | the usage history: `{start, end, step_s, resolution_s, times, vms, nodes, figures}` — per step each VM's average CPU and memory (asleep minutes count as nothing) and peak; `nodes` only for a super admin. `from` defaults to 24 hours before `to`, `to` to now, `step` to about 360 points; a range is at most `CLOUD_USAGE_RETENTION_DAYS` long and 1,440 points, and a step under fifteen minutes reaches back only `CLOUD_USAGE_FINE_HOURS` |
 
 **The live view.** Every five seconds the gateway sends a snapshot of the
 VMs that are not asleep (`PUT /v1/platform/cloud-live`, a platform call:
@@ -1273,8 +1274,11 @@ memory_used_mib, memory_capacity_mib}]}`, `state` one of `working`, `idle`,
 a VM reported `paused` (or `suspending`, an older gateway's word for paused in place) is shown
 `asleep` with `paused: true`, its use not counted; `running` is shown `working` from 5 % CPU,
 `idle` below (§12.5). A newer snapshot replaces the last; an older or
-equal one is ignored (`recorded: false`). It is kept in Redis only, for 15
-minutes, never in Postgres. The portal lays it over the producers feed, so
+equal one is ignored (`recorded: false`). The live snapshot is kept in Redis, for 15
+minutes; the first snapshot of each minute is also summed into the usage
+history in Postgres (each VM's CPU and memory under its organisation, each
+node's VMs and memory against its capacity, as minute and fifteen-minute
+points), which `cloud-usage` reads and the retention round prunes. The portal lays it over the producers feed, so
 a producer the snapshot does not name is `asleep`; a snapshot older than
 three of its intervals, or none at all, is `stale`.
 

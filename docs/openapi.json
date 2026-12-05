@@ -10639,7 +10639,7 @@
             "type": "boolean"
           },
           "node_id": {
-            "description": "The connection's name, unique among the organisation's own connections or among the shared ones. The server gives the connection its own id: this name plus a random suffix",
+            "description": "The connection's name, unique among the organisation's own connections. The server gives the connection its own id: this name plus a random suffix",
             "maxLength": 128,
             "minLength": 1,
             "pattern": "^[A-Za-z0-9._-]+$",
@@ -11270,7 +11270,7 @@
         "type": "object"
       },
       "PriorityView": {
-        "description": "The order as the Services page shows it, highest first.",
+        "description": "The order as the All extensions page shows it, highest first.",
         "properties": {
           "entries": {
             "items": {
@@ -18665,7 +18665,7 @@
     },
     "/v1/chat/models": {
       "get": {
-        "description": "List the model identifiers the caller's organisation may use: its own connections and the shared ones. A person's session, an app's token or a space's; an app's group model, or its space's, is listed first.",
+        "description": "List the model identifiers the caller's organisation may use: its own connections and the operator's backends. A person's session, an app's token or a space's; an app's group model, or its space's, is listed first.",
         "operationId": "list_chat_models_v1_chat_models_get",
         "responses": {
           "200": {
@@ -24554,7 +24554,7 @@
     },
     "/v1/portal/inference/models": {
       "get": {
-        "description": "Model ids the organisation's own connections and the shared ones serve, for choosing a group default.",
+        "description": "Model ids the organisation's own connections and the operator's backends serve, for choosing a group default.",
         "operationId": "list_models_v1_portal_inference_models_get",
         "responses": {
           "200": {

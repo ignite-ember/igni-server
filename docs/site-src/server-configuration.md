@@ -79,7 +79,7 @@ This is the group that causes the most confusion, because a disabled feature is 
 
 There is no `EMBEDDER_URL` or `NEO4J_*` here. Documents, their graph and their embedder belong to the artifacts service, which has its own; this server never read either for anything but a readiness probe, and the settings and the probe are gone.
 
-There is no setting here for the documents service, or for any other service. Artifacts and CodeIndex are each deployed with this server's `PUBLIC_BASE_URL` and their own public URL, register themselves, and are approved by a super admin on the portal's *Services* page; the server learns where they are from that registration. A deployment with no approved service simply has none — a subject-access export has no sections from it and an erasure has nobody else to tell, and neither is an error.
+There is no setting here for the documents service, or for any other service. Artifacts and CodeIndex are each deployed with this server's `PUBLIC_BASE_URL` and their own public URL, register themselves, and are approved by a super admin on the portal's **Server › All extensions** page; the server learns where they are from that registration. A deployment with no approved service simply has none — a subject-access export has no sections from it and an erasure has nobody else to tell, and neither is an error.
 
 ## Inference backends
 
@@ -134,7 +134,7 @@ There is no SAML setting: SAML sign-in is not available yet. `OAUTH_PROVIDERS` d
 | `OAUTH_REDIRECT_BASE_URL` | `http://localhost:5173` |
 | `OAUTH_FRONTEND_BASE_URL` | `http://localhost:5173` |
 
-`PUBLIC_BASE_URL` is this server's own external address: the `iss` of every token it signs, and the URL a service such as CodeIndex or Artifacts is deployed with, beside its own — it fetches `/.well-known/openid-configuration` and `/.well-known/jwks.json` from there and finds every other endpoint in them. Whatever fronts the server must route `/.well-known` to the API alongside `/v1`; the chart's Ingress and the shipped Caddyfile do. With the chart's Ingress enabled it defaults to `https://<ingress.host>`. Outside `dev` anything but `https://` refuses to start. How a service registers, is approved on the portal's *Services* page, and gets tokens is in `docs/service-identity.md` in the server repository.
+`PUBLIC_BASE_URL` is this server's own external address: the `iss` of every token it signs, and the URL a service such as CodeIndex or Artifacts is deployed with, beside its own — it fetches `/.well-known/openid-configuration` and `/.well-known/jwks.json` from there and finds every other endpoint in them. Whatever fronts the server must route `/.well-known` to the API alongside `/v1`; the chart's Ingress and the shipped Caddyfile do. With the chart's Ingress enabled it defaults to `https://<ingress.host>`. Outside `dev` anything but `https://` refuses to start. How a service registers, is approved on the portal's **Server › All extensions** page, and gets tokens is in `docs/service-identity.md` in the server repository.
 
 The other three are wrong for every real install and only fail when somebody clicks an invite link, so the startup check warns about each one that still says `localhost`.
 
@@ -153,6 +153,8 @@ The other three are wrong for every real install and only fail when somebody cli
 | `IGNI_LICENCE_FILE` | `/etc/igni/licence/licence.json` | The paid modules' licence. The server only shows it on the portal, installs an uploaded one, and audits it daily; the base ignores a missing file. See [Licensing and evaluations](/docs/server/licensing-and-evaluations). |
 | `SERVICE_EVENTS_PER_MINUTE` | `600` | How many events one service may ask igni to deliver to producers per minute (`POST /v1/service-events`); past it, a 429 with `Retry-After`. `0` removes the limit. |
 | `SERVICE_EVENT_MAX_WAIT_SECONDS` | `1209600` (14 days) | The longest an undelivered event waits. An event without `expires_at` gets this; a later `expires_at` is cut to it. Then it expires: no longer handed out, and its service reads it as `expired`. |
+| `CLOUD_USAGE_FINE_HOURS` | `48` | Hours the cloud's usage history (Cloud workspaces › Usage) keeps one point a minute for each VM and node, 1–168; then the retention round deletes them and the fifteen-minute points remain. A range read with a step under fifteen minutes reaches back this far. |
+| `CLOUD_USAGE_RETENTION_DAYS` | `30` | Days the usage history keeps its fifteen-minute points, 1–400; also the longest range `GET /v1/portal/orgs/{org_id}/cloud-usage` answers. |
 | `SERVICE_EVENT_RETENTION_DAYS` | `30` | Days an event is kept after it was delivered, expired or dropped, so its service can read what became of it; then the daily retention round deletes it. `0` keeps them. |
 | `SUPER_ADMIN_PASSWORD_HASH` | `''` | Break-glass: a bcrypt hash, never a password — generate one with `python -c "import bcrypt,secrets; p=secrets.token_urlsafe(32); print(p, bcrypt.hashpw(p.encode(), bcrypt.gensalt()).decode())"`. Presented as `X-Super-Admin-Key`, it reaches the deployment-wide settings under `/v1/portal` when nobody can sign in — the registered clients and the extension priority order. The super-admin list and the organisation list need a signed-in super admin, and the break-glass key does not reach them. Super admins themselves are accounts (the first one created is one); this makes nobody a super admin. Unset, there is no break-glass. |
 
@@ -187,7 +189,7 @@ The chart omits empty optional secret values rather than writing `""`. It refuse
 python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
 ```
 
-To rotate it, put the old key in `SECRET_ENCRYPTION_KEYS_PREVIOUS` (comma-separated, decrypt-only), deploy, run `python tools/rotate_secret_key.py --apply`, then clear it. The server warns on every boot while it is set, because the old key is still a working key until you finish. The rotation re-encrypts every encrypted value, in the shared database and in every organisation's own database, including the stored signing key and inference nodes' API keys; it is safe to run again if it is interrupted, and it exits non-zero if any value cannot be read, in which case keep the old key. Values in Redis (pending sign-in codes, self-registered nodes' keys) are not re-encrypted but expire within minutes, so wait at least 10 minutes after deploying before you clear the old key.
+To rotate it, put the old key in `SECRET_ENCRYPTION_KEYS_PREVIOUS` (comma-separated, decrypt-only), deploy, run `python tools/rotate_secret_key.py --apply`, then clear it. The server warns on every boot while it is set, because the old key is still a working key until you finish. The rotation re-encrypts every encrypted value, in the shared database and in every organisation's own database, including the stored signing key, every organisation's model connections' keys and credentials, and the named secrets of groups, apps, VM profiles, spaces and people; it is safe to run again if it is interrupted, and it exits non-zero if any value cannot be read, in which case keep the old key. Values in Redis (pending sign-in codes, self-registered nodes' keys) are not re-encrypted but expire within minutes, so wait at least 10 minutes after deploying before you clear the old key.
 
 The signing key rotates separately, with no configuration change: `python tools/rotate_signing_key.py --stage`, run from a checkout of the server repository with the deployment's Postgres settings and `SECRET_ENCRYPTION_KEY` in its environment. The new key is published at once and signs ten minutes later, so every replica and every service has it first; the old one keeps verifying what it signed for 31 days. Without `--stage` it lists the keys and which one is signing.
 
@@ -197,7 +199,7 @@ The signing key rotates separately, with no configuration change: `python tools/
 
 Every pod template sets `enableServiceLinks: false`. Kubernetes injects an environment variable per Service in the namespace, so a Service named `redis` sets `REDIS_PORT=tcp://10.96.112.222:6379`, which fails validation against `Settings.redis_port: int` and kills the pod before it starts.
 
-A handful of settings have no named chart value and no entry in `dist.env` — `INFERENCE_BACKENDS`, `INFERENCE_BACKENDS_PATH`, `NODE_REGISTRATION_TOKEN`. Supply those through the chart's `extraEnv` or `extraEnvFrom`.
+A handful of settings have no named chart value and no entry in `dist.env` — `INFERENCE_BACKENDS`, `INFERENCE_BACKENDS_PATH`, `NODE_REGISTRATION_TOKEN`, and among the newer ones `DECISIONS_AUDIT`, `CLOUD_USAGE_FINE_HOURS` and `CLOUD_USAGE_RETENTION_DAYS`. Supply those through the chart's `extraEnv` or `extraEnvFrom`.
 
 ## Where to go next
 

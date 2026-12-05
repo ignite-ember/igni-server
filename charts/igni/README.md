@@ -74,7 +74,7 @@ There is no secret to share with a service, and so nothing for this
 chart to hold for one. A service is deployed with two addresses — this
 server's URL and its own public URL — registers itself on first start,
 and serves nobody until a super admin approves it on the portal's
-*Services* page.
+*Server › All extensions* page.
 
 This is deliberate. `docker-compose.prod.yml` used to default its image
 to `ember/ember-api:latest`, which is an unqualified name and therefore
@@ -111,6 +111,7 @@ The keys it looks for, all optional except the first:
 | `POSTGRES_PASSWORD` | Only needed if your Postgres wants one |
 | `SMTP_PASSWORD` | SMTP with authentication |
 | `SUPER_ADMIN_PASSWORD_HASH` | No break-glass into deployment-wide settings. Super admins are accounts; this is for an install where nobody can sign in. A bcrypt hash, never a password |
+| `DECISIONS_SECRET` | Needed only with `decisions.enabled` (or `decisions.url`): the secret the API sends the decisions service, which reads the same value as `IGNI_DECISIONS_SECRET`. When the chart makes the Secret, `decisions.enabled` refuses to render without `secrets.decisionsSecret`; the service refuses to start without one |
 
 **Rotating `SECRET_ENCRYPTION_KEY`.** Both keys work at once, so a
 rotation is an upgrade rather than an outage:
@@ -204,6 +205,27 @@ Changes to defaults that an upgrade picks up without a values change:
   credentials); it now renders `[]`. An explicit `socialSignIn.providers`
   still wins. The sign-up page, like the sign-in page, now shows only the
   buttons the server reports at `/v1/auth/methods`.
+
+## Cloud workspaces and the decision model
+
+Two optional pieces, both off by default:
+
+* **`fleetGatewayUrl`** — the Fleet gateway's public URL, which the chart
+  sets as `FLEET_GATEWAY_URL`. Empty, the server offers no cloud workspaces
+  and the desktop's *This computer · Cloud* switch stays disabled. What else
+  a cloud workspace needs is in the site docs, *Cloud workspaces: what has
+  to be set* (`docs/site-src/cloud-workspaces.md`).
+* **`decisions`** — Laya, the decision model cloud workspaces ask through
+  the API. `decisions.enabled: true` adds a Deployment, a Service
+  (`<release>-decisions:8730`) and a model cache, and sets the API's
+  `DECISIONS_URL` to it; `decisions.url` points at one run elsewhere.
+  `replicaCount`, `workers`, `approvalsOnly`, `guardUrl` / `extensionsUrl`,
+  `modelCache` (`pvc` or a per-pod `emptyDir` with `prefetch`),
+  `podDisruptionBudget` and `autoscaling` size it; the chart refuses several
+  replicas on one ReadWriteOnce claim, and an `emptyDir` with `airGapped`.
+  The image and the model (about 1.6 GB) are not in the offline bundle.
+  The site docs' *Running the decision model beside the server*
+  (`docs/site-src/running-the-decision-model.md`) has the sizing.
 
 ## What is exposed
 

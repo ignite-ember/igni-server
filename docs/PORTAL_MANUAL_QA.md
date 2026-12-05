@@ -79,29 +79,31 @@ portal any more: they moved to the public site's own repository
 ## 3. Team page — **stage required for invite email**
 
 **As admin**
-- [ ] Invite form: empty email → "Email is required"
+- [ ] Team › **Add people** opens its page (`/team/add`); a row with an empty email → "Email is required"
 - [ ] Malformed email (`not-an-email`) → "Enter a valid email address"
-- [ ] Valid invite → success toast
+- [ ] Valid invite (**Email an invite**) → back on Team, a toast names everyone added; with **Set a temporary password** each temporary password is shown once
   - **Local:** verify DB row created (status=`invited`); backend logs show SMTP warning
   - **Stage:** invitee receives email; invite link works end-to-end
-- [ ] Re-inviting existing member → 409 error surfaced
+- [ ] Re-inviting existing member → the row stays on Add people with the reason at the address
 - [ ] Member list shows: role, tier, status, last active
 
 **As member**
-- [ ] Invite form is hidden
+- [ ] No **Add people** on Team, and `/team/add` says organisation admins only
 
 ---
 
 ## 4. Inference — local
 
-Needs at least one vLLM node, pinned in the portal or registered.
+Needs at least one vLLM node, added on Models & limits or registered.
 
-- [ ] "Capacity in use" shows in-flight of capacity, and "no nodes" with none
-- [ ] Each row shows the node, its load, and its model (or "N models")
-- [ ] Expanding a row shows address, models, source and health
-- [ ] A pinned node offers Edit; a configured or registered one says where to change it
+- [ ] Models & limits says whether the organisation's models answer, and lists its own connections
+- [ ] **Add connection** adds one for this organisation only; a server-identity sign-in and an address on the server itself are refused for an org admin
+- [ ] A connection's **Models** tab shows a card per model with its switch; a card opens the model's page, whose fields save as edited and whose **Usage budget** saves as each field is left
+- [ ] **Refresh models** on an own server's connection lists its models again
+- [ ] A registered or static node is shown read-only and says where to change it
 - [ ] Stop serving takes a node out of rotation; Resume puts it back
-- [ ] Member: the page is not in the sidebar
+- [ ] Server › All models & limits (super admin) lists every organisation's connections read-only, and opens one to change it
+- [ ] Member: Models & limits shows only whether the models answer — no connections, no Add connection
 
 ---
 

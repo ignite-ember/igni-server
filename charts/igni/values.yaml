@@ -307,7 +307,7 @@ ai:
 # Laya, igni's decision model, beside the server. Cloud igni asks it
 # through `/v1/decisions` with the credential it already holds, so a VM
 # needs no setting of its own. Off: the endpoint answers 503 with
-# Retry-After and Bypass's last check is its rules alone. docs/decisions.md.
+# Retry-After and Bypass's last check is its rules alone. docs/site-src/running-the-decision-model.md.
 decisions:
   # Run the service in this release (a Deployment, a Service and a model
   # cache volume). Needs secrets.decisionsSecret, or DECISIONS_SECRET in

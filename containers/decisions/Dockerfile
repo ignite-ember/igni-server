@@ -5,7 +5,7 @@
 # (`/v1/decisions`, DECISIONS_URL + DECISIONS_SECRET). The model itself
 # (~1.6 GB) is not in the image: it downloads into HF_HOME on first use,
 # a volume, or is pre-seeded there for an air-gapped install
-# (docs/decisions.md).
+# (docs/site-src/running-the-decision-model.md).
 #
 # 3.12, because igni-core declares `>=3.12,<3.13`. CPU torch, installed
 # first from PyTorch's CPU index, so the CUDA wheels never land here; that

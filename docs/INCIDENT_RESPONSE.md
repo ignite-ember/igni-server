@@ -139,7 +139,7 @@ Drains it without deleting it, and the drain survives the cluster re-announcing 
 
 **Proven by:** `CM-5` (Verified)
 
-The node registration token and the super-admin key are separate values on purpose: the node token lives in Terraform and cloud-init, a much wider blast radius than the other, and each must be rotatable without taking the other down. Configuration change plus a restart; the startup checks refuse anything too short. No secret is shared with a service such as Artifacts or CodeIndex: one whose own key may be compromised is revoked on the portal's Services page, which stops its tokens at once, and approved again after it registers a new key.
+The node registration token and the super-admin key are separate values on purpose: the node token lives in Terraform and cloud-init, a much wider blast radius than the other, and each must be rotatable without taking the other down. Configuration change plus a restart; the startup checks refuse anything too short. No secret is shared with a service such as Artifacts or CodeIndex: one whose own key may be compromised is revoked on the portal's Server › All extensions page (Revoke for the whole server), which stops its tokens at once, and approved again after it registers a new key.
 
 ### C6 — Delete the account.
 
