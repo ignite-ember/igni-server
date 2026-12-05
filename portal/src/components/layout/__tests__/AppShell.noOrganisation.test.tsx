@@ -49,7 +49,7 @@ describe('AppShell with no organisation', () => {
     expect(await screen.findByText(/not in an organisation yet/i)).toBeInTheDocument()
     expect(screen.getByText(/Ask an admin of your organisation to invite you/i)).toBeInTheDocument()
     expect(screen.queryByText('the dashboard')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Create organisation' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Create organisation' })).not.toBeInTheDocument()
   })
 
   test('the bootstrap account on a fresh install is offered to create the organisation', async () => {
@@ -60,7 +60,8 @@ describe('AppShell with no organisation', () => {
 
     renderAt('/dashboard')
 
-    expect(await screen.findByRole('button', { name: 'Create organisation' })).toBeInTheDocument()
+    // A page of its own, which an account in no organisation can still open.
+    expect(await screen.findByRole('link', { name: 'Create organisation' })).toHaveAttribute('href', '/organisations/new')
   })
 
   test('once the organisation exists, it moves onto a company address', async () => {

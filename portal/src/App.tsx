@@ -29,6 +29,8 @@ import { CompliancePage } from "./pages/CompliancePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SuperAdminsPage } from "./pages/SuperAdminsPage";
 import { OrganisationsPage } from "./pages/OrganisationsPage";
+import { NewOrganisationPage } from "./pages/NewOrganisationPage";
+import { OrganisationPage } from "./pages/OrganisationPage";
 import { PlatformClientPage } from "./pages/PlatformClientPage";
 import { PlatformPage } from "./pages/PlatformPage";
 import { WelcomePage } from "./pages/WelcomePage";
@@ -142,6 +144,8 @@ export default function App() {
                       <Route path="settings" element={<SettingsPage />} />
                       <Route path="super-admins" element={<SuperAdminsPage />} />
                       <Route path="organisations" element={<OrganisationsPage />} />
+                      <Route path="organisations/new" element={<NewOrganisationPage />} />
+                      <Route path="organisations/:orgId" element={<OrganisationPage />} />
                       {/* Server › All extensions: registrations, approval for every organisation, priority and licence. */}
                       <Route path="services" element={<ServerExtensionsPage />} />
                       {/* A platform client opened here is sent on to platform/ by the page itself, once it knows the kind. */}

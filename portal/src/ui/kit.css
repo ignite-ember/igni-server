@@ -1448,24 +1448,30 @@ a.hero-chip:hover {
   display: none;
 }
 
-/* Adding a privileged path: the button beside the field, the hint under both. */
-.privileged-add {
+/* Adding a privileged path, or an organisation's domain: the button beside the field, the hint under both. */
+.privileged-add,
+.field-with-button {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-3) var(--space-4);
 }
 
-.privileged-add > .ui-field {
+.privileged-add > .ui-field,
+.field-with-button > .ui-field {
   display: contents;
 }
 
 .privileged-add .field-label-row,
 .privileged-add .ui-hint,
-.privileged-add .ui-error {
+.privileged-add .ui-error,
+.field-with-button .field-label-row,
+.field-with-button .ui-hint,
+.field-with-button .ui-error {
   grid-column: 1 / -1;
 }
 
-.privileged-add > .button {
+.privileged-add > .button,
+.field-with-button > .button {
   grid-column: 2;
   grid-row: 2;
 }
@@ -3031,4 +3037,29 @@ button.tab[aria-pressed="true"] .count-pill {
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
+}
+
+/* One row per item written in (an organisation's domains), each with its own error, and Add another below. */
+.row-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.row-list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.row-list-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.row-list-cell > .ui-error {
+  margin: 0;
 }

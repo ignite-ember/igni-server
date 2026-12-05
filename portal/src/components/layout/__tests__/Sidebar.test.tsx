@@ -179,6 +179,37 @@ describe('the org switcher', () => {
     expect(within(menu).queryByText(/Create organisation/i)).not.toBeInTheDocument()
   })
 
+  test("Rename opens the organisation's own page", async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('admin', true))))
+    renderWithProviders(
+      <Routes>
+        <Route path="/team" element={<Sidebar />} />
+        <Route path="/organisations/:orgId" element={<p>The organisation page</p>} />
+      </Routes>,
+      { route: '/team' },
+    )
+    await screen.findByText('Demo Org')
+    await userEvent.click(screen.getByRole('button', { name: /Switch organization/i }))
+    await userEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Rename' }))
+    expect(await screen.findByText('The organisation page')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  test('Create organisation opens its page', async () => {
+    server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('member', true))))
+    renderWithProviders(
+      <Routes>
+        <Route path="/team" element={<Sidebar />} />
+        <Route path="/organisations/new" element={<p>The create page</p>} />
+      </Routes>,
+      { route: '/team' },
+    )
+    await screen.findByText('Demo Org')
+    await userEvent.click(screen.getByRole('button', { name: /Switch organization/i }))
+    await userEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Create organisation' }))
+    expect(await screen.findByText('The create page')).toBeInTheDocument()
+  })
+
   test('a member gets neither', async () => {
     server.use(http.get('/v1/portal/me', () => HttpResponse.json(meResponse('member'))))
     renderWithProviders(<Sidebar />)

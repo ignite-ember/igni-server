@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 
@@ -11,7 +11,6 @@ import { DetailSection } from '../../ui/DetailSection'
 import { Field } from '../../ui/Field'
 import { TextInput } from '../../ui/inputs'
 import { PageShell } from '../../ui/PageShell'
-import { CreateOrgDialog } from '../org/CreateOrgDialog'
 
 /**
  * The bootstrap account's way onto its company's domain: prove an
@@ -84,8 +83,6 @@ function CompanyAddress() {
  * on its domain or makes a colleague super admin and deletes itself.
  */
 export function NoOrganisation({ isSuperAdmin }: { isSuperAdmin: boolean }) {
-  const [creating, setCreating] = useState(false)
-  const createRef = useRef<HTMLButtonElement>(null)
   const orgs = useQuery({
     queryKey: ['deployment-organizations'],
     queryFn: () => client.get<DeploymentOrg[]>('/portal/deployment/organizations').then((r) => r.data),
@@ -115,14 +112,13 @@ export function NoOrganisation({ isSuperAdmin }: { isSuperAdmin: boolean }) {
         isSuperAdmin &&
         !anyOrganisation &&
         orgs.isSuccess && (
-          <Button ref={createRef} variant="primary" onClick={() => setCreating(true)}>
+          <Link className="button button--primary button--md" to="/organisations/new">
             Create organisation
-          </Button>
+          </Link>
         )
       }
     >
       {isSuperAdmin && anyOrganisation && <CompanyAddress />}
-      {creating && <CreateOrgDialog onClose={() => setCreating(false)} returnFocusRef={createRef} />}
     </PageShell>
   )
 }

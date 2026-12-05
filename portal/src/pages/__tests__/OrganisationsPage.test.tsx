@@ -1,7 +1,7 @@
 /**
  * Every organisation on the install, for super admins: what each owns,
- * adding a domain, and the server's refusal to remove one in use shown
- * as it is.
+ * and the way to its own page, where its name and domains change
+ * (OrganisationPage.test.tsx).
  */
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
@@ -44,61 +44,27 @@ describe('OrganisationsPage', () => {
     expect(screen.getByText(/joins it automatically/)).toBeInTheDocument()
   })
 
-  test('adds a domain from a dialog that says what it does', async () => {
-    let sent: unknown = null
+  test('each organisation opens on its own page, and Create organisation is a page too', async () => {
     serve()
-    server.use(
-      http.post('/v1/portal/organizations/o1/domains', async ({ request }) => {
-        sent = await request.json()
-        return HttpResponse.json({}, { status: 201 })
-      }),
-    )
     renderWithProviders(<OrganisationsPage />)
-    await userEvent.click(within(await openMenu()).getByRole('menuitem', { name: 'Add domain…' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Add a domain to Acme' })
-    expect(dialog).toHaveTextContent(/joins Acme/)
-    await userEvent.type(within(dialog).getByLabelText('Domain'), 'Acme-UK.io')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Add domain' }))
-    await expect.poll(() => sent).toEqual({ domain: 'acme-uk.io' })
+
+    expect(await screen.findByRole('link', { name: 'Acme' })).toHaveAttribute('href', '/organisations/o1')
+    expect(screen.getByRole('link', { name: 'Create organisation' })).toHaveAttribute('href', '/organisations/new')
+    expect(screen.queryByRole('button', { name: 'Create organisation' })).not.toBeInTheDocument()
   })
 
-  test('removing a domain asks first and says members stay; Cancel removes nothing', async () => {
-    let removed = ''
+  test('the portal can be switched to an organisation you belong to, from its menu', async () => {
     serve()
-    server.use(
-      http.delete('/v1/portal/organizations/o1/domains/:d', ({ params }) => {
-        removed = String(params.d)
-        return new HttpResponse(null, { status: 204 })
-      }),
-    )
     renderWithProviders(<OrganisationsPage />)
-    await userEvent.click(within(await openMenu()).getByRole('menuitem', { name: 'Remove acmecorp.io from Acme' }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Stop new @acmecorp.io sign-ins from joining Acme?' })
-    expect(dialog).toHaveTextContent('Existing members stay.')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-    expect(removed).toBe('')
-    await userEvent.click(within(await openMenu()).getByRole('menuitem', { name: 'Remove acmecorp.io from Acme' }))
-    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove domain' }))
-    await expect.poll(() => removed).toBe('acmecorp.io')
+    expect(within(await openMenu()).getByRole('menuitem', { name: /Work in it/ })).toBeInTheDocument()
   })
 
-  test("shows why a domain in use cannot be removed", async () => {
+  test('one you do not belong to has no menu', async () => {
     serve()
-    server.use(
-      http.delete('/v1/portal/organizations/o1/domains/:d', () =>
-        HttpResponse.json({ detail: 'Members of this organisation use acmecorp.io. Remove them first.' }, { status: 409 }),
-      ),
-    )
+    server.use(http.get('/v1/portal/deployment/organizations', () => HttpResponse.json([ACME, { ...ACME, id: 'o2', slug: 'globex', display_name: 'Globex' }])))
     renderWithProviders(<OrganisationsPage />)
-    await userEvent.click(within(await openMenu()).getByRole('menuitem', { name: 'Remove acmecorp.io from Acme' }))
-    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove domain' }))
-    expect(await screen.findByText('Members of this organisation use acmecorp.io. Remove them first.')).toBeInTheDocument()
-  })
-
-  test('an organisation you belong to can be opened from its menu', async () => {
-    serve()
-    renderWithProviders(<OrganisationsPage />)
-    expect(within(await openMenu()).getByRole('menuitem', { name: /Open/ })).toBeInTheDocument()
+    await screen.findByRole('link', { name: 'Globex' })
+    expect(screen.queryByRole('button', { name: 'Actions for Globex' })).not.toBeInTheDocument()
   })
 
   test('is not for anybody else', async () => {
@@ -112,6 +78,5 @@ describe('OrganisationsPage', () => {
     renderWithProviders(<OrganisationsPage />)
     const menu = await openMenu()
     expect(within(menu).queryByRole('menuitem', { name: /budget/i })).toBeNull()
-    expect(within(menu).getByRole('menuitem', { name: /Add domain/ })).toBeInTheDocument()
   })
 })
