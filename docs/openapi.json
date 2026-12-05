@@ -2528,7 +2528,9 @@
             "items": {
               "enum": [
                 "cpu",
-                "memory"
+                "memory",
+                "network",
+                "disk"
               ],
               "type": "string"
             },
@@ -6913,8 +6915,32 @@
         "type": "object"
       },
       "LiveNode": {
-        "description": "One node: its VMs and its memory in use against its capacity.",
+        "description": "One node: its VMs, its memory in use against its capacity, and its CPU in use against its CPUs.",
         "properties": {
+          "cpu_pct": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu Pct"
+          },
+          "cpus": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpus"
+          },
           "memory_capacity_mib": {
             "anyOf": [
               {
@@ -6977,6 +7003,28 @@
             ],
             "title": "Cpu Pct"
           },
+          "disk_read_bytes_per_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Read Bytes Per S"
+          },
+          "disk_write_bytes_per_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Write Bytes Per S"
+          },
           "kind": {
             "enum": [
               "person",
@@ -7011,6 +7059,28 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "network_in_bytes_per_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network In Bytes Per S"
+          },
+          "network_out_bytes_per_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network Out Bytes Per S"
           },
           "node_id": {
             "anyOf": [
@@ -7109,6 +7179,30 @@
             ],
             "title": "Cpu Pct"
           },
+          "disk_read_bytes_per_s": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Read Bytes Per S"
+          },
+          "disk_write_bytes_per_s": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Write Bytes Per S"
+          },
           "kind": {
             "enum": [
               "person",
@@ -7141,6 +7235,30 @@
               }
             ],
             "title": "Memory Used Mib"
+          },
+          "network_in_bytes_per_s": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network In Bytes Per S"
+          },
+          "network_out_bytes_per_s": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network Out Bytes Per S"
           },
           "node_id": {
             "anyOf": [
@@ -8651,12 +8769,45 @@
         "type": "object"
       },
       "NodeUsagePoint": {
-        "description": "One node over one step: VMs and memory in use on average, its peak, and its capacity.",
+        "description": "One node over one step: VMs, memory and CPU in use on average, their peaks, and its capacity.",
         "properties": {
           "at": {
             "format": "date-time",
             "title": "At",
             "type": "string"
+          },
+          "cpu_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu Pct"
+          },
+          "cpu_pct_peak": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu Pct Peak"
+          },
+          "cpus": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpus"
           },
           "memory_capacity_mib": {
             "anyOf": [
@@ -9159,6 +9310,19 @@
       "OrgCloudLive": {
         "description": "An organisation's producers and what each VM is doing, as of the last snapshot.",
         "properties": {
+          "figures": {
+            "items": {
+              "enum": [
+                "cpu",
+                "memory",
+                "network",
+                "disk"
+              ],
+              "type": "string"
+            },
+            "title": "Figures",
+            "type": "array"
+          },
           "interval_s": {
             "title": "Interval S",
             "type": "integer"
@@ -9202,6 +9366,7 @@
           "stale",
           "interval_s",
           "summary",
+          "figures",
           "producers",
           "nodes"
         ],
@@ -17095,6 +17260,50 @@
             "title": "Cpu Pct Peak",
             "type": "number"
           },
+          "disk_read_bytes_per_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Read Bytes Per S"
+          },
+          "disk_read_bytes_per_s_peak": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Read Bytes Per S Peak"
+          },
+          "disk_write_bytes_per_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Write Bytes Per S"
+          },
+          "disk_write_bytes_per_s_peak": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Write Bytes Per S Peak"
+          },
           "memory_mib": {
             "title": "Memory Mib",
             "type": "number"
@@ -17102,6 +17311,50 @@
           "memory_mib_peak": {
             "title": "Memory Mib Peak",
             "type": "integer"
+          },
+          "network_in_bytes_per_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network In Bytes Per S"
+          },
+          "network_in_bytes_per_s_peak": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network In Bytes Per S Peak"
+          },
+          "network_out_bytes_per_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network Out Bytes Per S"
+          },
+          "network_out_bytes_per_s_peak": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network Out Bytes Per S Peak"
           },
           "node_id": {
             "anyOf": [
@@ -17142,6 +17395,50 @@
             "title": "Cpu Pct Sum",
             "type": "number"
           },
+          "disk_read_bytes_per_s_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Read Bytes Per S Max"
+          },
+          "disk_read_bytes_per_s_sum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Read Bytes Per S Sum"
+          },
+          "disk_write_bytes_per_s_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Write Bytes Per S Max"
+          },
+          "disk_write_bytes_per_s_sum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Write Bytes Per S Sum"
+          },
           "memory_limit_mib": {
             "anyOf": [
               {
@@ -17160,6 +17457,50 @@
           "memory_used_mib_sum": {
             "title": "Memory Used Mib Sum",
             "type": "integer"
+          },
+          "network_in_bytes_per_s_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network In Bytes Per S Max"
+          },
+          "network_in_bytes_per_s_sum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network In Bytes Per S Sum"
+          },
+          "network_out_bytes_per_s_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network Out Bytes Per S Max"
+          },
+          "network_out_bytes_per_s_sum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network Out Bytes Per S Sum"
           },
           "node_id": {
             "anyOf": [
@@ -17200,7 +17541,15 @@
           "cpu_pct_max",
           "memory_used_mib_sum",
           "memory_used_mib_max",
-          "memory_limit_mib"
+          "memory_limit_mib",
+          "network_in_bytes_per_s_sum",
+          "network_in_bytes_per_s_max",
+          "network_out_bytes_per_s_sum",
+          "network_out_bytes_per_s_max",
+          "disk_read_bytes_per_s_sum",
+          "disk_read_bytes_per_s_max",
+          "disk_write_bytes_per_s_sum",
+          "disk_write_bytes_per_s_max"
         ],
         "title": "VmUsageRow",
         "type": "object"

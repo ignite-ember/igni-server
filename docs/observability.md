@@ -260,7 +260,10 @@ over OTLP only:
 | `igni.decisions.relay.duration` | Calls relayed to the decision model (s, histogram): `predict` is the Bypass guard's approval check, `decide` an extension's | `igni.decisions.route`, `igni.producer.kind`, `http.response.status_code`, `igni.org.id` |
 | `igni.cloud.vms` | VMs the Fleet gateway reports, from its newest snapshot | `igni.org.id`, `igni.producer.kind`, `igni.vm.state` |
 | `igni.cloud.vm.memory.usage` | Memory those VMs use (bytes) | `igni.org.id`, `igni.producer.kind` |
+| `igni.cloud.vm.network.io.rate` | Network traffic of those VMs (bytes a second; `receive` is into the VMs), from a Fleet that reports it | `igni.org.id`, `igni.producer.kind`, `network.io.direction` (`receive`, `transmit`) |
+| `igni.cloud.vm.disk.io.rate` | Disk traffic of those VMs (bytes a second), from a Fleet that reports it | `igni.org.id`, `igni.producer.kind`, `disk.io.direction` (`read`, `write`) |
 | `igni.cloud.node.vms`, `igni.cloud.node.memory.usage`, `igni.cloud.node.memory.limit` | Each node's VMs and memory (bytes) | `igni.node.id` |
+| `igni.cloud.node.cpu.usage`, `igni.cloud.node.cpu.limit` | Each node's CPUs busy (its VMs' work and its own) and its CPUs, from a Fleet that reports them | `igni.node.id` |
 
 A person is a kind on a metric, never an id or an address: metric
 attributes are kept forever by whatever stores them. The cloud gauges are

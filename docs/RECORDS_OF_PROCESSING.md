@@ -19,7 +19,7 @@
 
 igni runs in the customer's own infrastructure and no data reaches the vendor, so the customer is the controller and there is no processor relationship to describe. What a controller cannot write without the vendor is the inventory: what the software stores, why, and for how long. That is what follows.
 
-It covers **252 classified personal-data columns across 50 tables**, plus one table whose personal data lives in a JSON payload, grouped into 9 processing activities.
+It covers **260 classified personal-data columns across 50 tables**, plus one table whose personal data lives in a JSON payload, grouped into 9 processing activities.
 
 ## Documents are processed by a paired service
 
@@ -224,7 +224,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 ### Cloud usage history
 
-**Purpose (30(1)(b)).** Show an organisation's admins, and a super admin, what each cloud VM used over time — its CPU and memory, a minute or fifteen minutes at a time — so they can see how the VMs fill the machines they share and size them. A person's VM is named by their user id; an app's or a space's by its own.
+**Purpose (30(1)(b)).** Show an organisation's admins, and a super admin, what each cloud VM used over time — its CPU and memory and its network and disk traffic (bytes a second, never what was sent), a minute or fifteen minutes at a time — so they can see how the VMs fill the machines they share and size them. A person's VM is named by their user id; an app's or a space's by its own.
 
 **Legal basis (30(1)(b)).** `__CONTROLLER_TO_COMPLETE__`
 
@@ -236,7 +236,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 | Table | Held | Returned on a subject-access request | Withheld | Not personal |
 |---|---|---|---|---|
-| `cloud_vm_usage` | 12 | `bucket_start`, `cpu_pct_max`, `cpu_pct_sum`, `memory_limit_mib`, `memory_used_mib_max`, `memory_used_mib_sum`, `node_id`, `org_id`, `producer_id`, `producer_kind`, `resolution_s`, `samples` | — | 0 |
+| `cloud_vm_usage` | 20 | `bucket_start`, `cpu_pct_max`, `cpu_pct_sum`, `disk_read_bytes_per_s_max`, `disk_read_bytes_per_s_sum`, `disk_write_bytes_per_s_max`, `disk_write_bytes_per_s_sum`, `memory_limit_mib`, `memory_used_mib_max`, `memory_used_mib_sum`, `network_in_bytes_per_s_max`, `network_in_bytes_per_s_sum`, `network_out_bytes_per_s_max`, `network_out_bytes_per_s_sum`, `node_id`, `org_id`, `producer_id`, `producer_kind`, `resolution_s`, `samples` | — | 0 |
 
 ## Tables that hold no personal data
 
@@ -244,7 +244,7 @@ The shared database holds these as well. None has a column that could name a per
 
 | Table | What it holds |
 |---|---|
-| `cloud_node_usage` | Each cloud node's VMs and memory in use against its capacity, a minute or fifteen minutes at a time: machines, not people. Kept as long as the usage history of the VMs. |
+| `cloud_node_usage` | Each cloud node's VMs, memory and CPU in use against its capacity, a minute or fifteen minutes at a time: machines, not people. Kept as long as the usage history of the VMs. |
 | `cloud_usage_buckets` | How many of the gateway's live snapshots the usage history sampled in each minute or fifteen minutes. Counts of snapshots, naming nobody. |
 | `service_extensions` | The extension each registered service ships to people's machines: the bundle archive itself (up to 400 MiB of wheels), its manifest, a summary of its plugin, its digest and the service's signature over it. Software, uploaded by a service and distributed to every signed-in machine once a super admin approves the service. Removed with the registration it belongs to. |
 | `extension_assets` | The files a registered service's extension runs that are not Python — a database distribution, a Java runtime, a model — one row per digest: the bytes (up to 1 GiB each), their size and the service's signature over them. Software, uploaded by a service beside its extension and distributed with it. Removed when no version the service holds declares it, or with the registration it belongs to. |

@@ -26,6 +26,15 @@ class VmStepRow(BaseModel):
     cpu_pct_max: float
     memory_used_mib_sum: int
     memory_used_mib_max: int
+    #: Bytes a second; null when no sample in the step reported them.
+    network_in_bytes_per_s_sum: float | None = None
+    network_in_bytes_per_s_max: float | None = None
+    network_out_bytes_per_s_sum: float | None = None
+    network_out_bytes_per_s_max: float | None = None
+    disk_read_bytes_per_s_sum: float | None = None
+    disk_read_bytes_per_s_max: float | None = None
+    disk_write_bytes_per_s_sum: float | None = None
+    disk_write_bytes_per_s_max: float | None = None
 
 
 class NodeStepRow(BaseModel):
@@ -37,6 +46,9 @@ class NodeStepRow(BaseModel):
     memory_used_mib_sum: int
     memory_used_mib_max: int
     memory_capacity_mib: int | None
+    cpu_pct_sum: float | None = None
+    cpu_pct_max: float | None = None
+    cpus: int | None = None
 
 
 class UsageWindow(BaseModel):
@@ -63,6 +75,15 @@ class VmPeriodRow(BaseModel):
     memory_used_mib_sum: int
     memory_used_mib_max: int
     memory_limit_mib: int | None
+    #: Bytes a second from this snapshot, as sum and peak alike; null when it did not report them.
+    network_in_bytes_per_s_sum: float | None = None
+    network_in_bytes_per_s_max: float | None = None
+    network_out_bytes_per_s_sum: float | None = None
+    network_out_bytes_per_s_max: float | None = None
+    disk_read_bytes_per_s_sum: float | None = None
+    disk_read_bytes_per_s_max: float | None = None
+    disk_write_bytes_per_s_sum: float | None = None
+    disk_write_bytes_per_s_max: float | None = None
 
 
 class NodePeriodRow(BaseModel):
@@ -77,3 +98,6 @@ class NodePeriodRow(BaseModel):
     memory_used_mib_sum: int
     memory_used_mib_max: int
     memory_capacity_mib: int | None
+    cpu_pct_sum: float | None = None
+    cpu_pct_max: float | None = None
+    cpus: int | None = None

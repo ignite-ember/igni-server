@@ -204,6 +204,60 @@ async def test_todays_awake_time_is_in_the_summary(client, acme) -> None:
     assert (await _live(client, acme)).json()['summary']['awake_seconds_today'] == 77
 
 
+class TestTraffic:
+    async def test_an_awake_vm_shows_its_traffic_and_the_figures_name_it(self, client, acme, gateway) -> None:
+        zoe, ada, _ = await _people(client, acme)
+        rates = {
+            'network_in_bytes_per_s': 2500.0,
+            'network_out_bytes_per_s': 125000.0,
+            'disk_read_bytes_per_s': 8192.0,
+            'disk_write_bytes_per_s': 0.0,
+        }
+        vms = [_vm(acme, ada, **rates), _vm(acme, zoe, 'paused', **rates)]
+        await client.put(_REPORT, json=_snapshot(vms), headers=gateway)
+
+        body = (await _live(client, acme)).json()
+
+        shown = {p['producer_id']: p for p in body['producers']}
+        assert {key: shown[ada][key] for key in rates} == rates
+        # Paused is asleep: no traffic shown, as no CPU or memory is.
+        assert {key: shown[zoe][key] for key in rates} == dict.fromkeys(rates)
+        assert body['figures'] == ['cpu', 'memory', 'network', 'disk']
+
+    async def test_a_snapshot_from_an_older_fleet_has_no_traffic_and_the_figures_say_so(
+        self, client, acme, gateway
+    ) -> None:
+        _, ada, _ = await _people(client, acme)
+        await client.put(_REPORT, json=_snapshot([_vm(acme, ada, cpu_pct=10.0)]), headers=gateway)
+
+        body = (await _live(client, acme)).json()
+
+        assert body['figures'] == ['cpu', 'memory']
+        assert next(p for p in body['producers'] if p['producer_id'] == ada)['network_in_bytes_per_s'] is None
+
+    async def test_a_snapshot_from_a_newer_fleet_with_figures_igni_does_not_know_yet_is_taken(
+        self, client, acme, gateway
+    ) -> None:
+        # What let traffic arrive before igni server read it: a field igni server does not know is ignored.
+        _, ada, _ = await _people(client, acme)
+        vms = [_vm(acme, ada, cpu_pct=10.0, gpu_pct=55.0)]
+        nodes = [{'node_id': 'n1', 'vms': 1, 'memory_used_mib': 1, 'gpus': 2}]
+
+        response = await client.put(_REPORT, json=_snapshot(vms, nodes=nodes), headers=gateway)
+
+        assert (response.status_code, response.json()['recorded']) == (200, True)
+
+    async def test_a_super_admin_sees_each_nodes_cpu_and_cpus(self, client, acme, gateway) -> None:
+        await make_super_admin(acme.admin_id)
+        nodes = [{'node_id': 'n1', 'vms': 0, 'memory_used_mib': 0, 'cpu_pct': 350.0, 'cpus': 16}]
+        await client.put(_REPORT, json=_snapshot([], nodes=nodes), headers=gateway)
+
+        body = (await _live(client, acme)).json()
+
+        assert (body['nodes'][0]['cpu_pct'], body['nodes'][0]['cpus']) == (350.0, 16)
+        assert body['figures'] == ['cpu', 'memory', 'network', 'disk']
+
+
 class TestWhoSeesIt:
     async def test_a_super_admin_sees_any_organisation_and_the_nodes(self, client, acme, gateway) -> None:
         globex = await CloudOrg(client, slug='globex').create()

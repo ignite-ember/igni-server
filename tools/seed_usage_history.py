@@ -3,8 +3,8 @@
 For a demo stack, so the portal's Cloud workspaces · Usage tab has
 something to show before a gateway has reported for a day. Every active
 person and app with a cloud workspace (the producers feed) gets a VM that
-wakes in working hours, with CPU and memory that rise and fall; the VMs are
-spread over two nodes of 32 GiB. Each minute goes through the same
+wakes in working hours, with CPU, memory and network and disk traffic that
+rise and fall; the VMs are spread over two nodes of 32 GiB and 16 CPUs. Each minute goes through the same
 `CloudUsageDB.record` the live report uses, so the minute and fifteen-minute
 points are what a real day would leave.
 
@@ -38,6 +38,9 @@ from app.db.sql.tenant_registry import TenantRegistryDB
 
 NODES = ('node-a', 'node-b')
 NODE_CAPACITY_MIB = 32 * 1024
+NODE_CPUS = 16
+#: The node's own work beside its VMs, in per cent of one CPU.
+NODE_OWN_CPU_PCT = 40.0
 
 
 class DemoVm:
@@ -53,6 +56,10 @@ class DemoVm:
         self.effort = rng.uniform(15.0, 140.0)
         self.base_memory = rng.uniform(0.25, 0.55) * self.ceiling
         self.phase = rng.uniform(0, math.tau)
+        #: Bytes a second at the top of its wave: most take in more than they send, a few serve.
+        self.inflow = rng.uniform(20_000, 2_000_000)
+        self.outflow = self.inflow * rng.choice((0.1, 0.3, 2.5))
+        self.disk = rng.uniform(50_000, 5_000_000)
 
     def at(self, moment: datetime, rng: random.Random) -> LiveVm | None:
         """Its figures at `moment`, or None while it is asleep."""
@@ -71,7 +78,15 @@ class DemoVm:
             cpu_pct=round(cpu, 1),
             memory_used_mib=int(max(memory, 128)),
             memory_limit_mib=self.ceiling,
+            network_in_bytes_per_s=self._rate(self.inflow, wave, rng),
+            network_out_bytes_per_s=self._rate(self.outflow, wave, rng),
+            disk_read_bytes_per_s=self._rate(self.disk, wave**2, rng),
+            disk_write_bytes_per_s=self._rate(self.disk * 0.4, wave, rng),
         )
+
+    @staticmethod
+    def _rate(top: float, wave: float, rng: random.Random) -> float:
+        return round(max(0.0, top * wave * rng.uniform(0.6, 1.4)), 1)
 
 
 class UsageSeeder:
@@ -107,6 +122,8 @@ class UsageSeeder:
                     vms=sum(1 for vm in live if vm.node_id == node_id),
                     memory_used_mib=sum(vm.memory_used_mib or 0 for vm in live if vm.node_id == node_id) + 1024,
                     memory_capacity_mib=NODE_CAPACITY_MIB,
+                    cpu_pct=round(sum(vm.cpu_pct or 0 for vm in live if vm.node_id == node_id) + NODE_OWN_CPU_PCT, 1),
+                    cpus=NODE_CPUS,
                 )
                 for node_id in NODES
             ]

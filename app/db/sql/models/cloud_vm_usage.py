@@ -44,3 +44,12 @@ class CloudVmUsage(Base):
     memory_used_mib_max: Mapped[int] = Column(Integer, nullable=False)
     #: The memory it could grow to, as last sampled.
     memory_limit_mib: Mapped[int | None] = Column(Integer, nullable=True)
+    #: Bytes a second, sums and peaks of the samples that reported them; null while none has (an older Fleet).
+    network_in_bytes_per_s_sum: Mapped[float | None] = Column(Float, nullable=True)
+    network_in_bytes_per_s_max: Mapped[float | None] = Column(Float, nullable=True)
+    network_out_bytes_per_s_sum: Mapped[float | None] = Column(Float, nullable=True)
+    network_out_bytes_per_s_max: Mapped[float | None] = Column(Float, nullable=True)
+    disk_read_bytes_per_s_sum: Mapped[float | None] = Column(Float, nullable=True)
+    disk_read_bytes_per_s_max: Mapped[float | None] = Column(Float, nullable=True)
+    disk_write_bytes_per_s_sum: Mapped[float | None] = Column(Float, nullable=True)
+    disk_write_bytes_per_s_max: Mapped[float | None] = Column(Float, nullable=True)

@@ -1,5 +1,8 @@
 """The cloud's usage history on the shared plane: sampled snapshots summed into minute and fifteen-minute periods.
 
+A figure an older Fleet does not report (a VM's traffic, a node's CPU) is
+stored as null, and stays null in a period until a sample reports it.
+
 Downsampled on write: each sampled snapshot is added to its minute period
 and to its fifteen-minute period at once, so the coarse points exist from
 the start and nothing has to fold the fine ones before they are deleted.
@@ -35,6 +38,10 @@ FINE_S = 60
 COARSE_S = 900
 #: Rows per INSERT, well inside Postgres's limit on bound parameters.
 _CHUNK = 1000
+#: Each VM's traffic, in bytes a second: a `<rate>_sum` and a `<rate>_max` column each.
+VM_RATES = ('network_in_bytes_per_s', 'network_out_bytes_per_s', 'disk_read_bytes_per_s', 'disk_write_bytes_per_s')
+_RATE_SUMS = tuple(f'{rate}_sum' for rate in VM_RATES)
+_RATE_PEAKS = tuple(f'{rate}_max' for rate in VM_RATES)
 
 
 def period_start(moment: datetime, resolution_s: int) -> datetime:
@@ -94,6 +101,14 @@ class CloudUsageDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
             memory_used_mib_sum=memory,
             memory_used_mib_max=memory,
             memory_limit_mib=vm.memory_limit_mib,
+            network_in_bytes_per_s_sum=vm.network_in_bytes_per_s,
+            network_in_bytes_per_s_max=vm.network_in_bytes_per_s,
+            network_out_bytes_per_s_sum=vm.network_out_bytes_per_s,
+            network_out_bytes_per_s_max=vm.network_out_bytes_per_s,
+            disk_read_bytes_per_s_sum=vm.disk_read_bytes_per_s,
+            disk_read_bytes_per_s_max=vm.disk_read_bytes_per_s,
+            disk_write_bytes_per_s_sum=vm.disk_write_bytes_per_s,
+            disk_write_bytes_per_s_max=vm.disk_write_bytes_per_s,
         )
 
     @staticmethod
@@ -110,8 +125,15 @@ class CloudUsageDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
                 'memory_used_mib_sum': CloudVmUsage.memory_used_mib_sum + new.memory_used_mib_sum,
                 'memory_used_mib_max': func.greatest(CloudVmUsage.memory_used_mib_max, new.memory_used_mib_max),
                 'memory_limit_mib': func.coalesce(new.memory_limit_mib, CloudVmUsage.memory_limit_mib),
+                **{column: CloudUsageDB._sum(getattr(CloudVmUsage, column), new[column]) for column in _RATE_SUMS},
+                **{column: func.greatest(getattr(CloudVmUsage, column), new[column]) for column in _RATE_PEAKS},
             },
         )
+
+    @staticmethod
+    def _sum(held: Any, new: Any) -> Any:
+        """A sum of the samples that reported a figure: null until one has, then never null again."""
+        return func.coalesce(held + new, held, new)
 
     @staticmethod
     def _node_row(node: LiveNode, *, resolution: int, start: datetime) -> NodePeriodRow:
@@ -124,6 +146,9 @@ class CloudUsageDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
             memory_used_mib_sum=node.memory_used_mib,
             memory_used_mib_max=node.memory_used_mib,
             memory_capacity_mib=node.memory_capacity_mib,
+            cpu_pct_sum=node.cpu_pct,
+            cpu_pct_max=node.cpu_pct,
+            cpus=node.cpus,
         )
 
     @staticmethod
@@ -139,6 +164,9 @@ class CloudUsageDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
                 'memory_used_mib_sum': CloudNodeUsage.memory_used_mib_sum + new.memory_used_mib_sum,
                 'memory_used_mib_max': func.greatest(CloudNodeUsage.memory_used_mib_max, new.memory_used_mib_max),
                 'memory_capacity_mib': func.greatest(CloudNodeUsage.memory_capacity_mib, new.memory_capacity_mib),
+                'cpu_pct_sum': CloudUsageDB._sum(CloudNodeUsage.cpu_pct_sum, new.cpu_pct_sum),
+                'cpu_pct_max': func.greatest(CloudNodeUsage.cpu_pct_max, new.cpu_pct_max),
+                'cpus': func.greatest(CloudNodeUsage.cpus, new.cpus),
             },
         )
 
@@ -178,6 +206,8 @@ class CloudUsageDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
                 func.max(CloudVmUsage.cpu_pct_max),
                 func.sum(CloudVmUsage.memory_used_mib_sum),
                 func.max(CloudVmUsage.memory_used_mib_max),
+                *[func.sum(getattr(CloudVmUsage, column)) for column in _RATE_SUMS],
+                *[func.max(getattr(CloudVmUsage, column)) for column in _RATE_PEAKS],
             )
             .where(
                 CloudVmUsage.org_id == org_id,
@@ -201,6 +231,7 @@ class CloudUsageDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
                 cpu_pct_max=float(row[5]),
                 memory_used_mib_sum=int(row[6]),
                 memory_used_mib_max=int(row[7]),
+                **dict(zip(_RATE_SUMS + _RATE_PEAKS, row[8:], strict=True)),
             )
             for row in rows
         ]
@@ -216,6 +247,9 @@ class CloudUsageDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
                 func.sum(CloudNodeUsage.memory_used_mib_sum),
                 func.max(CloudNodeUsage.memory_used_mib_max),
                 func.max(CloudNodeUsage.memory_capacity_mib),
+                func.sum(CloudNodeUsage.cpu_pct_sum),
+                func.max(CloudNodeUsage.cpu_pct_max),
+                func.max(CloudNodeUsage.cpus),
             )
             .where(
                 CloudNodeUsage.resolution_s == window.resolution_s,
@@ -235,6 +269,9 @@ class CloudUsageDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
                 memory_used_mib_sum=int(row[3]),
                 memory_used_mib_max=int(row[4]),
                 memory_capacity_mib=row[5],
+                cpu_pct_sum=row[6],
+                cpu_pct_max=row[7],
+                cpus=row[8],
             )
             for row in rows
         ]

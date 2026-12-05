@@ -225,7 +225,10 @@ class CreatedThingsDB(SubjectReads):
             vm_usage=await self._rows(
                 VmUsageRow,
                 'SELECT producer_kind, producer_id, resolution_s, bucket_start, node_id, samples, cpu_pct_sum, '
-                'cpu_pct_max, memory_used_mib_sum, memory_used_mib_max, memory_limit_mib FROM cloud_vm_usage '
+                'cpu_pct_max, memory_used_mib_sum, memory_used_mib_max, memory_limit_mib, '
+                'network_in_bytes_per_s_sum, network_in_bytes_per_s_max, network_out_bytes_per_s_sum, '
+                'network_out_bytes_per_s_max, disk_read_bytes_per_s_sum, disk_read_bytes_per_s_max, '
+                'disk_write_bytes_per_s_sum, disk_write_bytes_per_s_max FROM cloud_vm_usage '
                 "WHERE org_id = :o AND producer_kind = 'person' AND producer_id = :u "
                 'ORDER BY resolution_s, bucket_start',
                 SubjectBinds(org_id=org_id, user_id=user_id),

@@ -406,6 +406,41 @@ class TestWhatOnlyOtlpCarries:
         IgniMeters().cloud_snapshot(snapshot, fresh_for=timedelta(seconds=-1))
         assert 'igni.cloud.vms' not in sinks.points(), 'a stale snapshot is not reported as the cloud now'
 
+    def test_the_clouds_traffic_and_node_cpu_from_the_newest_snapshot(self, telemetry):
+        sinks = Sinks()
+        sinks.start(telemetry)
+        traffic = {'network_in_bytes_per_s': 1000.0, 'network_out_bytes_per_s': 50.0, 'disk_read_bytes_per_s': 8.0}
+        snapshot = CloudLiveReport(
+            taken_at=datetime.now(timezone.utc),
+            interval_s=5,
+            vms=[
+                LiveVm(org_id='org-1', kind='person', producer_id=PERSON_ID, state='running', **traffic),
+                LiveVm(org_id='org-1', kind='person', producer_id='p-2', state='running', **traffic),
+                # From an older Fleet: no traffic, so no point says it had none.
+                LiveVm(org_id='org-1', kind='app', producer_id='app-9', state='running'),
+            ],
+            nodes=[
+                LiveNode(node_id='node-a', vms=3, memory_used_mib=1024, cpu_pct=350.0, cpus=16),
+                LiveNode(node_id='node-old', vms=0, memory_used_mib=0),
+            ],
+        )
+
+        IgniMeters().cloud_snapshot(snapshot, fresh_for=timedelta(seconds=15))
+        points = sinks.points()
+
+        network = {
+            (p[0]['igni.producer.kind'], p[0]['network.io.direction']): p[1]
+            for p in points['igni.cloud.vm.network.io.rate']
+        }
+        assert network == {('person', 'receive'): 2000.0, ('person', 'transmit'): 100.0}
+        disk = {
+            (p[0]['igni.producer.kind'], p[0]['disk.io.direction']): p[1] for p in points['igni.cloud.vm.disk.io.rate']
+        }
+        assert disk == {('person', 'read'): 16.0}
+        assert points['igni.cloud.node.cpu.usage'] == [({'igni.node.id': 'node-a'}, 3.5)]
+        assert points['igni.cloud.node.cpu.limit'] == [({'igni.node.id': 'node-a'}, 16)]
+        assert PERSON_ID not in json.dumps(points, default=str)
+
     def test_a_relayed_decision_by_route_and_status(self, telemetry):
         sinks = Sinks()
         sinks.start(telemetry)

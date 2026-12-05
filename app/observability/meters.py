@@ -96,6 +96,18 @@ class IgniMeters(metaclass=SingletonMeta):
             ('igni.cloud.node.vms', '{vm}', 'VMs on each node.'),
             ('igni.cloud.node.memory.usage', 'By', 'Memory in use on each node.'),
             ('igni.cloud.node.memory.limit', 'By', 'Memory each node can give its VMs.'),
+            (
+                'igni.cloud.vm.network.io.rate',
+                'By/s',
+                'Network traffic of the reported VMs, by organisation, kind and direction (receive is into the VMs).',
+            ),
+            (
+                'igni.cloud.vm.disk.io.rate',
+                'By/s',
+                'Disk traffic of the reported VMs, by organisation, kind and direction.',
+            ),
+            ('igni.cloud.node.cpu.usage', '{cpu}', 'CPUs busy on each node, its VMs and its own work.'),
+            ('igni.cloud.node.cpu.limit', '{cpu}', 'CPUs each node has.'),
         ):
             meter.create_observable_gauge(
                 name, callbacks=[self.gauges.callback(name)], unit=unit, description=description
@@ -176,9 +188,20 @@ class IgniMeters(metaclass=SingletonMeta):
         expires = datetime.now(timezone.utc) + fresh_for
         vms: dict[tuple[str, str, str], int] = {}
         memory: dict[tuple[str, str], int] = {}
+        network: dict[tuple[str, str, str], float] = {}
+        disk: dict[tuple[str, str, str], float] = {}
         for vm in snapshot.vms:
             vms[(vm.org_id, vm.kind, vm.state)] = vms.get((vm.org_id, vm.kind, vm.state), 0) + 1
             memory[(vm.org_id, vm.kind)] = memory.get((vm.org_id, vm.kind), 0) + (vm.memory_used_mib or 0)
+            for totals, direction, rate in (
+                (network, 'receive', vm.network_in_bytes_per_s),
+                (network, 'transmit', vm.network_out_bytes_per_s),
+                (disk, 'read', vm.disk_read_bytes_per_s),
+                (disk, 'write', vm.disk_write_bytes_per_s),
+            ):
+                if rate is not None:
+                    key = (vm.org_id, vm.kind, direction)
+                    totals[key] = totals.get(key, 0.0) + rate
         self.gauges.replace(
             'igni.cloud.vms',
             [
@@ -193,6 +216,17 @@ class IgniMeters(metaclass=SingletonMeta):
                 for (o, k), mib in memory.items()
             ],
         )
+        for name, totals, attribute in (
+            ('igni.cloud.vm.network.io.rate', network, A.NETWORK_DIRECTION),
+            ('igni.cloud.vm.disk.io.rate', disk, A.DISK_DIRECTION),
+        ):
+            self.gauges.replace(
+                name,
+                [
+                    GaugePoint(attributes={A.ORG: o, A.PRODUCER_KIND: k, attribute: d}, value=rate, expires_at=expires)
+                    for (o, k, d), rate in totals.items()
+                ],
+            )
         for name, values in (
             ('igni.cloud.node.vms', [(node.node_id, node.vms) for node in snapshot.nodes]),
             ('igni.cloud.node.memory.usage', [(node.node_id, node.memory_used_mib * _MIB) for node in snapshot.nodes]),
@@ -204,6 +238,11 @@ class IgniMeters(metaclass=SingletonMeta):
                     if n.memory_capacity_mib is not None
                 ],
             ),
+            (
+                'igni.cloud.node.cpu.usage',
+                [(n.node_id, n.cpu_pct / 100) for n in snapshot.nodes if n.cpu_pct is not None],
+            ),
+            ('igni.cloud.node.cpu.limit', [(n.node_id, n.cpus) for n in snapshot.nodes if n.cpus is not None]),
         ):
             points = [GaugePoint(attributes={A.NODE: node}, value=value, expires_at=expires) for node, value in values]
             self.gauges.replace(name, points)
