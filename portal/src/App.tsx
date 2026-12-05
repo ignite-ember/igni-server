@@ -28,6 +28,7 @@ import { EditNodePage } from "./pages/EditNodePage";
 import { CompliancePage } from "./pages/CompliancePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SuperAdminsPage } from "./pages/SuperAdminsPage";
+import { AddSuperAdminPage } from "./pages/AddSuperAdminPage";
 import { OrganisationsPage } from "./pages/OrganisationsPage";
 import { NewOrganisationPage } from "./pages/NewOrganisationPage";
 import { OrganisationPage } from "./pages/OrganisationPage";
@@ -143,6 +144,7 @@ export default function App() {
                       />
                       <Route path="settings" element={<SettingsPage />} />
                       <Route path="super-admins" element={<SuperAdminsPage />} />
+                      <Route path="super-admins/add" element={<AddSuperAdminPage />} />
                       <Route path="organisations" element={<OrganisationsPage />} />
                       <Route path="organisations/new" element={<NewOrganisationPage />} />
                       <Route path="organisations/:orgId" element={<OrganisationPage />} />

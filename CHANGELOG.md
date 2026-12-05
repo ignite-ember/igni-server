@@ -124,7 +124,9 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   `/organisations/new`, its email domains one row each rather than a comma-separated list, and opens the new
   organisation's own page, `/organisations/{id}`: its name, changed in place (the organisation switcher's
   **Rename** opens it, and Escape goes back), and for a super admin its domains, added and removed there.
-  Server › Organisations' cards open that page; their menu only switches the portal to an organisation.
+  Server › Organisations' cards open that page; their menu only switches the portal to an organisation. **Add super admin** is
+  `/super-admins/add`, still confirming before it hands over the server, with an unknown address answered at the
+  field.
 
 - **An app's page has tabs, as a group's does.** The app's page was one long column of sections; now its tabs
   sit beside its name, kept in `?tab=` like the group page's: **General** (the app at a glance — its group, its
