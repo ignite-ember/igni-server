@@ -51,6 +51,8 @@ igni-bundle-0.6.0/
   sboms/<name>.cdx.json  CycloneDX SBOM per image, plus igni-portal-npm.cdx.json,
                          and <name>-<file>.cdx.json for each artefact's SBOMs
   charts/igni-<chart version>.tgz
+  observability/      the collector configuration, Grafana dashboards, alert rules
+                      and compose stack (observability/README.md)
 ```
 
 Images: `igni-api`, `igni-portal`, `igni-artifacts`, `igni-artifacts-embedder`
@@ -70,6 +72,13 @@ SHA256SUMS lists every file in its directory, and SHA256SUMS.sig signs
 SHA256SUMS. `artefacts.tsv` and `artefacts/` are absent from a bundle that
 carries none. Artefacts are not pushed anywhere: `--keep` leaves them in the
 kept directory, to install as the module's own documentation says.
+
+`observability/` is the repository's directory as it was at the release: the
+collector configuration, the Grafana dashboards and provisioning, the alert
+rules and the compose stack, under the MANIFEST like every other file.
+`igni-import` lists it and imports nothing from it; `--keep` leaves it in the
+kept directory. The five images its compose stack runs are not in the bundle:
+mirror them as `observability/README.md` lists them.
 
 One key signs a release, and you need its public half, `cosign.pub`:
 

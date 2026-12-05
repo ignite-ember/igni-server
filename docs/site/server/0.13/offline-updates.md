@@ -28,6 +28,8 @@ igni-bundle-0.13.0/
                          SHA256SUMS, and SHA256SUMS.sig (cosign, over SHA256SUMS)
   sboms/<name>.cdx.json  a CycloneDX SBOM per image, plus one for the portal's npm packages
   charts/igni-<chart version>.tgz
+  observability/      the collector configuration, Grafana dashboards, alert rules
+                      and compose stack (see Seeing igni in your own Grafana)
 ```
 
 The images are `igni-api`, `igni-portal`, `igni-artifacts`, `igni-artifacts-embedder` and `igni-codeindex`, each tagged with its own version, plus the third-party images the chart runs — `postgres:17.6-alpine`, for the backup CronJob — pinned by digest and signed with the same key, so one key verifies every image the chart runs. The CodeIndex image carries what its extension needs on people's machines, including Neo4j, a Java runtime and the embedding model.
@@ -40,6 +42,7 @@ The images are `igni-api`, `igni-portal`, `igni-artifacts`, `igni-artifacts-embe
 - **Model weights.** Your inference nodes are yours to run. See [Models and the Factory](/docs/core/models-and-the-factory).
 - **The licence file.** It comes from Ignite Ember separately. See [Licensing and evaluations](/docs/server/licensing-and-evaluations).
 - **The decision model.** Neither the optional `igni-decisions` image nor its model (about 1.6 GB) is in the bundle: mirror the image as you do the others and pre-seed the model. See [Running the decision model](/docs/server/running-the-decision-model).
+- **The observability images.** The bundle carries `observability/`, not the collector, Tempo, Loki, Prometheus and Grafana images its compose stack runs: mirror the five pinned images into your registry. See [Seeing igni in your own Grafana](/docs/server/grafana-dashboards).
 
 ## The one key
 

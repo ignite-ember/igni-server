@@ -192,6 +192,7 @@ OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=prod   # optional
 | `OTEL_METRIC_EXPORT_INTERVAL` | `60000` | Milliseconds between metric exports (at least 1000). |
 | `OTEL_RESOURCE_ATTRIBUTES` | empty | Added to every span, metric and log record; a `deployment.environment.name` here wins over `APP_ENV`. |
 | `OTEL_EXPORTER_OTLP_CERTIFICATE`, `…_CLIENT_KEY`, `…_CLIENT_CERTIFICATE`, `…_COMPRESSION`, `…_TIMEOUT` | — | Read by the exporters themselves, as the OpenTelemetry specification says. |
+| `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | `parentbased_always_on` | Read by the OpenTelemetry SDK: which traces are kept ("Sampling and volume" below). |
 
 These variables are the only source: not the `.env` file the other settings
 read, not the database, not an admin screen. Where the API runs is the
@@ -279,8 +280,8 @@ three intervals after the last one, so take the `max` across replicas.
 
 Through the collector's Prometheus exporter or remote write, names become
 Prometheus names (`igni.model.tokens` → `igni_model_tokens_total`,
-`igni.org.id` → `igni_org_id`; a unit becomes a suffix, `_seconds`, `_bytes`;
-a gauge in unit `1` gains `_ratio`, so `igni.budget.utilization` is
+`igni.org.id` → `igni_org_id`; a unit becomes a suffix, `_seconds`, `_bytes`,
+`_bytes_per_second`; a gauge in unit `1` gains `_ratio`, so `igni.budget.utilization` is
 `igni_budget_utilization_ratio`, `igni.dependency.up` `igni_dependency_up_ratio`
 and `igni.build.info` `igni_build_info_ratio`; and `igni.retention.last_success`
 is `igni_retention_last_success_seconds`). observability/README.md §4 has the
@@ -299,6 +300,8 @@ sum by (igni_connection_id) (rate(igni_upstream_request_duration_seconds_count{h
 histogram_quantile(0.95, sum by (le, igni_connection_id) (rate(igni_upstream_request_duration_seconds_bucket[5m])))
 # Budgets nearly spent
 max by (igni_org_id, gen_ai_request_model, igni_budget_period) (igni_budget_utilization_ratio) > 0.8
+# Each organisation's VM network traffic into the VMs, bytes a second
+sum by (igni_org_id) (max by (igni_org_id, igni_producer_kind) (igni_cloud_vm_network_io_rate_bytes_per_second{network_io_direction="receive"}))
 ```
 
 ### Logs
@@ -349,6 +352,63 @@ igni app window's spans, which the window hands to igni to export. Its spans
 carry no prompt, response, file content or tool argument unless the
 organisation sets `capture_content: true`. A turn igni traces continues
 through igni server and on to the inference nodes and the decision model.
+
+### One trace across the components
+
+A trace starts in the igni app's window or in igni and is carried on as a W3C
+`traceparent` at every hop:
+
+- the igni app's window → igni: the window's spans name igni's trace, and igni
+  exports them for it (only igni's own window may hand it spans);
+- igni → igni server: every httpx request igni makes carries the trace, and
+  igni server continues it;
+- igni server → a model connection, an inference node, the decision model or a
+  module: the outgoing httpx call carries it on;
+- igni → an extension: while igni exports, a tool call carries the trace to the
+  MCP server in the request's `_meta`, and an extension built on the SDK's
+  `otel` extra continues it;
+- Fleet: the gateway continues the trace of a request it is sent and passes it
+  to the node agent (Fleet's "OpenTelemetry" page).
+
+So a turn, the model calls and decisions it caused, and the tools it ran are
+one trace in Tempo, as long as each component exports to the same collector.
+
+### Sampling and volume
+
+igni server and the decision model keep every trace by default
+(`parentbased_always_on`): a trace that igni started and sampled is kept
+whole, and one it dropped is dropped here too. To keep fewer, sample in the
+collector rather than in each component. The connectors that make the
+request rates, the service map and the igni app's numbers read spans, so they
+should see all of them; sample only what goes to Tempo, in a second traces
+pipeline:
+
+```yaml
+processors:
+  probabilistic_sampler:
+    sampling_percentage: 10      # a tenth of the traces, each kept whole
+service:
+  pipelines:
+    traces:                      # every span, for the connectors
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [span_metrics, service_graph, signal_to_metrics]
+    traces/tempo:                # the sampled traces, for Tempo
+      receivers: [otlp]
+      processors: [memory_limiter, probabilistic_sampler, batch]
+      exporters: [otlp_grpc/tempo]
+```
+
+Sampling at the source instead (`OTEL_TRACES_SAMPLER=parentbased_traceidratio`,
+`OTEL_TRACES_SAMPLER_ARG=0.1` on the component that starts the trace) also
+scales down every number made from spans. igni server's own metrics are not
+made from spans and stay exact either way.
+
+Metrics grow with what they are about, not with traffic: series per
+organisation, model and connection on igni server, per VM and node from
+Fleet, per extension and tool. `OTEL_METRIC_EXPORT_INTERVAL` sets how often
+they go. Logs follow `LOG_LEVEL`; `OTEL_LOGS_EXPORTER=none` keeps them out of
+the collector while traces and metrics still go.
 
 ### Never exported
 
@@ -413,6 +473,59 @@ by whether igni server's numbers reach Prometheus over OTLP or by scraping
 The §3 overview (`monitoring.dashboard`) reads `/metrics` and is unchanged.
 The metric names every dashboard and rule may use are in
 `observability/catalog.yaml`, and a test refuses one that names anything else.
+
+### Explore and viewers
+
+A trace id on any igni dashboard, an exemplar on a latency graph and a log
+line's trace link open the Trace explorer's own trace view, so a Grafana
+Viewer can follow them. The service map's node menus (request rate, failed
+requests, the node's traces) are Grafana's own links into Explore, which needs
+the Explore permission: Viewers do not have it by default, and Grafana sends
+them to the home dashboard instead. Grant Explore to the people who should
+use those menus, or use the Trace explorer's search panels.
+
+### What each component needs
+
+| Component | Sends | Release |
+|---|---|---|
+| igni server | traces | 0.7.0 to 0.13.0 |
+| igni server | metrics, logs, organisation and connection names, the cloud gauges | the release after 0.13.0 |
+| igni | traces and metrics of runs, model calls and tool calls (Agents & tools) | 1.0.18 and earlier, with its `otel` extra |
+| igni | logs, the igni app window's spans, the extension hand-off | the release after 1.0.18 |
+| The decision model | spans, metrics and logs | an image with an igni-core after 1.0.18 |
+| The igni app | the window's spans (App sessions) | the release after 1.0.18, with igni after 1.0.18 |
+| Fleet gateway and node agents | traces and metrics (Cloud workspaces & Fleet) | the release after 0.1.13 |
+| Fleet gateway | each VM's network and disk traffic and each node's CPU, to igni server | the release after 0.1.13 |
+| Extensions | traces, metrics and logs | igni-service and igni-extension after 0.2.6, with the `otel` extra |
+
+A component that does not send yet leaves its panels empty and breaks
+nothing else. With an older Fleet, the Cloud workspaces & Fleet dashboard
+shows only the VM counts igni server reports (`igni_cloud_vms`);
+`igni.cloud.vm.network.io.rate`, `igni.cloud.vm.disk.io.rate` and the node CPU
+gauges are not exported, and the portal's Usage says traffic is not reported.
+An older igni server ignores the new fields a newer Fleet sends.
+
+### Sizing the bundled stack
+
+Measured on a local demo, not a deployment: the five containers of
+`observability/compose.yaml` at about 5–10 requests a second and about 4,700
+series used about 1 GiB of memory together, and well under one CPU core.
+
+| Container | Memory |
+|---|---|
+| Grafana | ~326 MiB |
+| Tempo | ~379 MiB |
+| Loki | ~124 MiB |
+| The collector | ~103 MiB |
+| Prometheus | ~94 MiB |
+
+The stack keeps metrics 15 days (`--storage.tsdb.retention.time=15d` in
+`compose.yaml`), and traces and logs 7 days (`block_retention: 168h` in
+`tempo/tempo.yaml`, `retention_period: 168h` in `loki/loki.yaml`). Traces take
+most of the disk. For a small or medium deployment, give the stack 2 vCPUs,
+2–4 GB of memory and 20–50 GB of disk; a busy one should sample its traces
+("Sampling and volume" in §5). Figures from a real deployment will replace
+these.
 
 ## What we do not collect
 

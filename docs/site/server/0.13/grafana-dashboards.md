@@ -16,7 +16,28 @@ Set `OTEL_EXPORTER_OTLP_ENDPOINT=http://<collector>:4318` for each component: on
 | igni · App sessions | The igni app's time to first event, run failures, calls to igni, page load, uncaught errors and desktop backend crashes |
 | igni · Trace explorer | Traces by service and duration, failed traces, the service map, and each trace's log lines |
 
-A latency point opens the trace of that request, a trace opens its log lines, and a log line opens its trace. Organisations appear as ids, never names, because a metric label is kept forever by whatever stores it; the portal maps an id to its organisation.
+A latency point opens the trace of that request, a trace opens its log lines, and a log line opens its trace. Organisations and model connections appear by name: igni server sends each organisation's display name beside its id (`igni_org_info`), and each named connection's that was called in the last day (`igni_connection_info`); one without a name yet appears by its id. These names go only to your collector. People are never named: a person is a kind (`person`, `app`, `space`).
+
+A trace id on any dashboard, an exemplar and a log line's trace link open the Trace explorer's own trace view, which a Grafana Viewer can use. The service map's node menus (request rate, failed requests, the node's traces) are Grafana's own links into Explore, which needs the Explore permission; Viewers do not have it by default, so grant it to the people who should use those menus.
+
+## One trace across the components
+
+A turn is one trace from the igni app's window to the tools it ran: the window's spans are exported by igni, igni carries the trace to igni server on every request, igni server carries it on to the model connection, the inference node and the decision model, a tool call carries it to the extension's MCP server in the request's `_meta`, and Fleet's gateway passes the trace it is sent on to the node agent. Each component has to export to the same collector for the trace to be whole.
+
+## What each component needs
+
+| Component | Sends | Release |
+|---|---|---|
+| igni server | traces | 0.7.0 to 0.13.0 |
+| igni server | metrics, logs, organisation and connection names, the cloud gauges | the release after 0.13.0 |
+| igni | traces and metrics of runs, model calls and tool calls | 1.0.18 and earlier, with its `otel` extra |
+| igni | logs, the igni app window's spans, the extension hand-off | the release after 1.0.18 |
+| Laya, the decision model | spans, metrics and logs | an image with an igni-core after 1.0.18 |
+| The igni app | the window's spans | the release after 1.0.18, with igni after 1.0.18 |
+| Fleet gateway and node agents | traces and metrics; each VM's traffic and each node's CPU, to igni server | the release after 0.1.13 |
+| Extensions | traces, metrics and logs | igni-service and igni-extension after 0.2.6, with the `otel` extra |
+
+A component that does not send yet leaves its panels empty and breaks nothing else. With an older Fleet, Cloud workspaces & Fleet shows only the VM counts igni server reports.
 
 ## In your own Grafana
 
@@ -37,6 +58,22 @@ docker compose -f observability/compose.yaml up -d
 ```
 
 A collector, Tempo, Prometheus, Loki and Grafana (on `http://localhost:3000`), with pinned images, ports on the loopback interface, and Grafana's update checks and usage reporting off. After one pull it needs no internet; the offline release bundle carries `observability/` beside the chart, and the five images are listed in its README for your registry.
+
+It keeps metrics 15 days, and traces and logs 7 days. Measured on a local demo, not a deployment, at about 5–10 requests a second and about 4,700 series, the five containers used about 1 GiB of memory together and well under one CPU core:
+
+| Container | Memory |
+|---|---|
+| Grafana | ~326 MiB |
+| Tempo | ~379 MiB |
+| Loki | ~124 MiB |
+| The collector | ~103 MiB |
+| Prometheus | ~94 MiB |
+
+Traces take most of the disk. For a small or medium deployment, give the stack 2 vCPUs, 2–4 GB of memory and 20–50 GB of disk; a busy one should sample its traces. Figures from a real deployment will replace these.
+
+## Sampling
+
+igni server, Laya, igni and Fleet keep every trace by default (`parentbased_always_on`). The request rates, the service map and the igni app's numbers are made from spans, so sample in the collector, on what goes to Tempo only: a second traces pipeline with a `probabilistic_sampler` that exports to Tempo, beside the one that feeds the connectors (`observability/README.md`, "Sampling"). Sampling in the components (`OTEL_TRACES_SAMPLER`) scales those numbers down too.
 
 ## Alerts
 

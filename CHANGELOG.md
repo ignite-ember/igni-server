@@ -41,7 +41,11 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   (`monitoring.otelRule.enabled`). Every metric a dashboard or rule queries is checked against
   `observability/catalog.yaml`, which is checked against the code. The offline release bundle carries
   `observability/`. The `/metrics` overview (`monitoring.dashboard`) and `alerts.yaml` are unchanged.
-  docs/observability.md §6 and observability/README.md.
+  Organisations and model connections show by name: igni server exports `igni.org.info` and
+  `igni.connection.info`, each display name beside its id, to your collector only. A trace id, an exemplar or a
+  log line opens the Trace explorer's own trace view, which a Grafana Viewer can use; the service map's node menus
+  open Explore, which needs the Explore permission. docs/observability.md §6 (with what each component's release
+  sends, and the bundled stack's measured size) and observability/README.md.
 - **Metrics and logs go to your own OpenTelemetry collector, beside the traces.** With
   `OTEL_EXPORTER_OTLP_ENDPOINT` set, every `/metrics` series is also exported over OTLP under its
   OpenTelemetry name (`/metrics` itself is unchanged), with what `/metrics` cannot carry: requests, tokens,

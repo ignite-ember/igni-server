@@ -2340,9 +2340,8 @@ def extensions() -> dict[str, Any]:
     g.add(
         timeseries(
             'Tool call time, mean',
-            'The average time a tool call took, by tool. A mean rather than a percentile: the tool '
-            'histogram uses the SDK\'s default buckets, which are sized for milliseconds, so a '
-            'percentile over seconds would be meaningless.',
+            'The average time a tool call took, by tool, from the histogram\'s sum and count. A tool '
+            'that slows down here is worth a look at its traces.',
             [
                 (
                     ratio(

@@ -231,8 +231,22 @@ class TestTheCatalogIsWhatIgniServerRecords:
                 CloudLiveReport(
                     taken_at=datetime.now(timezone.utc),
                     interval_s=30,
-                    vms=[LiveVm(org_id='o1', kind='person', producer_id='p', state='idle', memory_used_mib=10)],
-                    nodes=[LiveNode(node_id='n', vms=1, memory_used_mib=10, memory_capacity_mib=100)],
+                    vms=[
+                        LiveVm(
+                            org_id='o1',
+                            kind='person',
+                            producer_id='p',
+                            state='idle',
+                            memory_used_mib=10,
+                            network_in_bytes_per_s=1.0,
+                            network_out_bytes_per_s=2.0,
+                            disk_read_bytes_per_s=3.0,
+                            disk_write_bytes_per_s=4.0,
+                        )
+                    ],
+                    nodes=[
+                        LiveNode(node_id='n', vms=1, memory_used_mib=10, memory_capacity_mib=100, cpu_pct=50.0, cpus=4)
+                    ],
                 ),
                 fresh_for=timedelta(minutes=5),
             )

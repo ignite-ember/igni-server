@@ -100,6 +100,14 @@ loopback interface; set `OBSERVABILITY_BIND=0.0.0.0` to take OTLP from other
 machines, and put Grafana behind your own TLS and sign-in before you do.
 Prometheus keeps 15 days, Tempo and Loki 7; the data is in Docker volumes.
 
+**Sizing.** Measured on a local demo, not a deployment: about 1 GiB of memory
+for the five containers together (Grafana ~326 MiB, Tempo ~379 MiB, Loki
+~124 MiB, the collector ~103 MiB, Prometheus ~94 MiB) and well under one CPU
+core, at about 5–10 requests a second and about 4,700 series. Traces take most
+of the disk. For a small or medium deployment give it 2 vCPUs, 2–4 GB of
+memory and 20–50 GB of disk; sample traces on a busy one (§7). Figures from a
+real deployment will replace these.
+
 The images are pinned:
 
 | Image | |
@@ -133,11 +141,20 @@ every panel draws.
 Selectors: Environment everywhere; Organisation, Model, Connection and
 Asked-by on Models & cost; igni instance, Agent and Tool on Agents & tools;
 Node and Organisation on Fleet; Extension; Window (desktop, web); Service and
-Slower-than on the Trace explorer. Organisations show by name: igni server
-sends `igni_org_info` (one series per organisation, its id and display name)
-and the panels join it on `igni_org_id`; an organisation with no such series
-yet shows by its id. The Organisation selector lists names and filters by id.
-People are never named: a person is a kind (`person`, `app`, `space`).
+Slower-than on the Trace explorer. Organisations and model connections show by
+name: igni server sends `igni_org_info` (one series per organisation, its id
+and display name) and `igni_connection_info` (one per named connection called
+in the last day), and the panels join them on `igni_org_id` and
+`igni_connection_id`; one with no such series yet shows by its id. The
+Organisation and Connection selectors list names and filter by id. These names
+go only to your collector. People are never named: a person is a kind
+(`person`, `app`, `space`).
+
+**Links and Explore.** A trace id in any table, an exemplar on a latency graph
+and a log line's trace link open the Trace explorer's own trace view, so a
+Grafana Viewer can follow them. The service map's node menus are Grafana's own
+links into Explore, which needs the Explore permission; Viewers do not have it
+by default. Grant it to those who should use the menus.
 
 The overview `charts/igni/files/dashboard.json` (`monitoring.dashboard`) is
 the other path: it reads igni server's `/metrics` scrape and stays as it was.
@@ -153,8 +170,9 @@ into a Prometheus name like this, and the dashboards use exactly these names:
 
 - dots and other characters become `_`: `igni.org.id` → `igni_org_id`;
 - the unit becomes a suffix unless the name has it already: `s` → `_seconds`,
-  `ms` → `_milliseconds`, `By` → `_bytes`; a unit in braces (`{token}`) adds
-  nothing;
+  `ms` → `_milliseconds`, `By` → `_bytes`, `By/s` → `_bytes_per_second`
+  (`igni.cloud.vm.network.io.rate` → `igni_cloud_vm_network_io_rate_bytes_per_second`);
+  a unit in braces (`{token}`) adds nothing;
 - a gauge in unit `1` gains `_ratio`: `igni.budget.utilization` →
   `igni_budget_utilization_ratio`, `igni.dependency.up` →
   `igni_dependency_up_ratio`, Fleet's `igni_node_load1` → `igni_node_load1_ratio`;
@@ -213,11 +231,36 @@ parse; `--require-data` also fails on empty ones.
 python tools/observability_check.py --grafana http://localhost:3000 --from now-1h
 ```
 
+## 7. Sampling
+
+igni server, the decision model, igni and Fleet keep every trace by default
+(`parentbased_always_on`). The connectors read spans, so sample only what goes
+to Tempo, in a second traces pipeline, and keep the connectors on all of them:
+
+```yaml
+processors:
+  probabilistic_sampler:
+    sampling_percentage: 10      # a tenth of the traces, each kept whole
+service:
+  pipelines:
+    traces:                      # every span, for the connectors
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [span_metrics, service_graph, signal_to_metrics]
+    traces/tempo:                # the sampled traces, for Tempo
+      receivers: [otlp]
+      processors: [memory_limiter, probabilistic_sampler, batch]
+      exporters: [otlp_grpc/tempo]
+```
+
+Sampling in the components (`OTEL_TRACES_SAMPLER=parentbased_traceidratio`)
+also scales down the request rates, the service map and the App sessions
+numbers. Metrics a component records itself are not affected.
+
 ## Things to know
 
-- **The extension tool histogram** uses the OpenTelemetry SDK's default
-  buckets, which are sized for milliseconds while it records seconds, so the
-  Extensions dashboard shows a mean there, not a percentile.
+- **The extension tool time** is drawn as a mean per tool, from the
+  histogram's sum and count.
 - **Extensions' HTTP metrics** are OpenTelemetry's older names
   (`http.server.duration`, in ms) unless the extension sets
   `OTEL_SEMCONV_STABILITY_OPT_IN=http`; the panels read either.
@@ -227,3 +270,8 @@ python tools/observability_check.py --grafana http://localhost:3000 --from now-1
 - **The app's numbers** exist only where the connectors run: without
   `span_metrics` and `signal_to_metrics`, the App sessions dashboard is empty
   while the traces are in Tempo.
+- **Each component's release** decides what it sends: Fleet's OTLP, and the
+  VM traffic and node CPU igni server reports, need the Fleet release after
+  0.1.13; logs, the app's spans and extension telemetry need igni after 1.0.18.
+  docs/observability.md §6, "What each component needs", has the table. A
+  component that does not send yet leaves its panels empty.
