@@ -20,7 +20,7 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 Interfaces change, so this is a minor release: every model connection is one organisation's (`scope`,
 `available_to` and `org_ids` are gone from the connection API), every organisation is offered every extension
 (`PUT /v1/portal/clients/{client_id}/availability` is gone), and usage budgets are set one model and period at a
-time (`PATCH`, not `PUT`). The offline bundle keeps Fleet 0.1.10.
+time (`PATCH`, not `PUT`). Upgrade Fleet to 0.1.13 first, node agents before the gateway, then igni server.
 
 ### Added
 
@@ -270,6 +270,8 @@ time (`PATCH`, not `PUT`). The offline bundle keeps Fleet 0.1.10.
   enabled for Demo Org but has not sent its extension to this server yet" when the organisation enabled it and
   its service has not uploaded it, instead of asking the admin to enable it.
 
+- **The offline bundle carries Fleet 0.1.13** (was 0.1.10), whose guest image runs igni-core 1.0.18: a cloud
+  workspace's agents get its named secrets in their shell environment and read documents with `read_document`.
 - **The `igni-decisions` image installs igni-core 1.0.18** (was 1.0.16), which runs several Laya copies in one
   process (`IGNI_DECISIONS_WORKERS`) or the approval guard's checkpoint alone (`IGNI_DECISIONS_APPROVALS_ONLY`).
 - **The Default group is what igni-core 1.0.18 ships.** Its agents read PDF, Word, Excel, PowerPoint, CSV and TSV
