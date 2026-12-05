@@ -9,12 +9,14 @@ class TelemetryAttribute:
     """One name per attribute, semantic conventions' where one exists, igni's own under ``igni.``."""
 
     ORG: ClassVar[str] = 'igni.org.id'
+    ORG_NAME: ClassVar[str] = 'igni.org.name'
     PRODUCER_KIND: ClassVar[str] = 'igni.producer.kind'
     PRODUCER: ClassVar[str] = 'igni.producer.id'
     APP: ClassVar[str] = 'igni.app.id'
     API: ClassVar[str] = 'igni.api'
     STREAM: ClassVar[str] = 'igni.stream'
     CONNECTION: ClassVar[str] = 'igni.connection.id'
+    CONNECTION_NAME: ClassVar[str] = 'igni.connection.name'
     CONNECTION_KIND: ClassVar[str] = 'igni.connection.kind'
     CONNECTION_SCOPE: ClassVar[str] = 'igni.connection.scope'
     MODEL: ClassVar[str] = 'gen_ai.request.model'

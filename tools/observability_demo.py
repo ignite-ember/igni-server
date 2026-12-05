@@ -45,12 +45,20 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 CATALOG = ROOT / 'observability' / 'catalog.yaml'
 
 ORGS = ['0b6c1f2e-acme', '7d41aa90-globex', 'c3e8d5b1-initech']
-MODELS = ['claude-sonnet-4-5', 'gpt-5-mini', 'qwen3-coder-30b']
+#: What each organisation's admins called it (`igni.org.info`).
+ORG_NAMES = {
+    '0b6c1f2e-acme': 'Acme Corporation',
+    '7d41aa90-globex': 'Globex Engineering',
+    'c3e8d5b1-initech': 'Initech Platform Team',
+}
+MODELS = ['claude-sonnet-4-5', 'gpt-5-mini', 'qwen3-coder-30b', 'us.anthropic.claude-sonnet-4-5-20250929-v1:0']
 CONNECTIONS = [
     ('anthropic-prod', 'anthropic', 'organization'),
     ('azure-eu', 'azure', 'shared'),
     ('gpu-node-1', 'node', 'shared'),
 ]
+#: The portal names of the connections an organisation added; `gpu-node-1` is the operator's and has none.
+CONNECTION_NAMES = {'anthropic-prod': 'Anthropic (production)', 'azure-eu': 'Azure OpenAI EU West'}
 NODES = ['node-a', 'node-b']
 VMS = [f'person:sha256-{i:04x}' for i in range(6)] + ['app:reports', 'space:design']
 EXTENSIONS = ['acme.tickets', 'acme.crm']
@@ -78,6 +86,8 @@ EXAMPLES: dict[str, list[Any]] = {
     'igni.email.purpose': ['signin', 'reset'],
     'igni.email.reason': ['cooldown', 'per_address_hourly'],
     'igni.connection.scope': ['organization', 'shared'],
+    'igni.connection.id': [c[0] for c in CONNECTIONS],
+    'igni.connection.kind': [c[1] for c in CONNECTIONS],
     'service.version': ['0.13.0'],
     'igni.decisions.outcome': ['ok', 'ok', 'ok', 'ok', 'unavailable', 'error'],
     'igni.decisions.checkpoint': ['laya-1.2'],
@@ -167,6 +177,8 @@ GAUGES: dict[str, Any] = {
     'igni.budget.utilization': lambda: random.uniform(0.35, 0.97),
     'igni.dependency.up': lambda: 1,
     'igni.build.info': lambda: 1,
+    'igni.org.info': lambda: 1,
+    'igni.connection.info': lambda: 1,
     'igni.retention.last_success': lambda: time.time() - 3600,
     'igni.clock.skew': lambda: random.uniform(-0.05, 0.05),
     'db.client.connection.count': lambda: random.randint(2, 9),
@@ -308,6 +320,10 @@ def combinations(metric: dict[str, Any]) -> list[dict[str, Any]]:
             for org in ORGS
             for state in ('working', 'idle', 'paused')
         ]
+    if name == 'igni.org.info':
+        return [{'igni.org.id': org, 'igni.org.name': ORG_NAMES[org]} for org in ORGS]
+    if name == 'igni.connection.info':
+        return [{'igni.connection.id': c, 'igni.connection.name': n} for c, n in CONNECTION_NAMES.items()]
     if name == 'igni.dependency.up':
         return [{'igni.dependency.name': 'postgres'}, {'igni.dependency.name': 'redis'}]
     if not keys:
@@ -319,6 +335,10 @@ def combinations(metric: dict[str, Any]) -> list[dict[str, Any]]:
             value = random.choice(EXAMPLES.get(key, [f'{key}-x']))
             if value != '':
                 combo[key] = value
+        if 'igni.connection.id' in keys:
+            connection = random.choice(CONNECTIONS)
+            combo |= {'igni.connection.id': connection[0], 'igni.connection.kind': connection[1]}
+            combo['igni.connection.scope'] = connection[2]
         combos.append(combo)
     if 'http.response.status_code' in keys and name == 'igni.upstream.request.duration':
         combos += [

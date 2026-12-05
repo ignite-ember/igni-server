@@ -39,6 +39,8 @@ class ModelCallReading(BaseModel):
     connection_id: str
     connection_kind: str
     connection_scope: str
+    #: What the portal calls the connection; reported beside its id on ``igni.connection.info``, never on this.
+    connection_name: str | None = None
     stream: bool
     input_tokens: int = 0
     output_tokens: int = 0
@@ -54,6 +56,7 @@ class UpstreamReading(BaseModel):
     connection_id: str
     connection_kind: str
     connection_scope: str
+    connection_name: str | None = None
     model: str
     status: int | None = None
     #: The status for an answer that is not 2xx, else the exception's class; None when it went well.

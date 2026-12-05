@@ -39,6 +39,7 @@ import pytest
 import yaml
 
 from app.api.base_v1.schema.cloud_live import CloudLiveReport, LiveNode, LiveVm
+from app.db.sql.schemas.organisation_name import OrganisationName
 from app.observability.bridged_metrics import BRIDGED_METRICS
 from app.observability.meters import IgniMeters
 from app.observability.schemas import BudgetReading, DecisionRelayReading, ModelCallReading, UpstreamReading
@@ -203,7 +204,7 @@ class TestTheCatalogIsWhatIgniServerRecords:
             meters.model_call(
                 ModelCallReading(
                     api='chat', org_id='o1', producer_kind='app', producer_id='p', app_id='a', model='m',
-                    connection_id='c', connection_kind='k', connection_scope='shared', stream=True,
+                    connection_id='c', connection_kind='k', connection_scope='shared', connection_name='C', stream=True,
                     input_tokens=3, output_tokens=4, cache_read_tokens=1, cache_write_tokens=1, duration_s=1.0,
                 )
             )  # fmt: skip
@@ -220,6 +221,7 @@ class TestTheCatalogIsWhatIgniServerRecords:
                 )
             )
             meters.budget_refused(org_id='o1', model='m')
+            meters.organisation_names([OrganisationName(org_id='o1', name='Acme')], fresh_for=timedelta(minutes=5))
             meters.decision_relayed(
                 DecisionRelayReading(
                     org_id='o1', producer_kind='person', route='predict', status=200, attempts=1, duration_s=0.2

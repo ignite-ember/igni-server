@@ -36,6 +36,9 @@ components:
       - {name: igni.cloud.node.vms, type: gauge, unit: '{vm}', attributes: [igni.node.id]}
       - {name: igni.cloud.node.memory.usage, type: gauge, unit: By, attributes: [igni.node.id]}
       - {name: igni.cloud.node.memory.limit, type: gauge, unit: By, attributes: [igni.node.id]}
+      # Each organisation's and model connection's display name beside its id, for the dashboards to join (never a person's name).
+      - {name: igni.org.info, type: gauge, unit: '{organization}', attributes: [igni.org.id, igni.org.name]}
+      - {name: igni.connection.info, type: gauge, unit: '{connection}', attributes: [igni.connection.id, igni.connection.name]}
       # The /metrics registry, bridged (app/observability/bridged_metrics.py).
       - {name: igni.audit.write_failures, type: counter, unit: '{event}', attributes: []}
       - {name: igni.audit.events_written, type: counter, unit: '{event}', attributes: []}

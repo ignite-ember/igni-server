@@ -23,6 +23,14 @@ class GaugeStore:
         with self._lock:
             self._points.setdefault(name, {})[tuple(sorted(point.attributes.items()))] = point
 
+    def put_by(self, name: str, key: str, point: GaugePoint) -> None:
+        """``point`` in place of every point of ``name`` sharing its ``key`` attribute: a rename, not a new series."""
+        with self._lock:
+            held = self._points.setdefault(name, {})
+            for stale in [k for k, p in held.items() if p.attributes.get(key) == point.attributes.get(key)]:
+                del held[stale]
+            held[tuple(sorted(point.attributes.items()))] = point
+
     def replace(self, name: str, points: list[GaugePoint]) -> None:
         """Every point of ``name`` at once: one that is not here is gone."""
         with self._lock:

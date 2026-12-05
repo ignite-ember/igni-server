@@ -18,6 +18,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -39,10 +40,12 @@ import pytest
 
 from app.api.base_v1.schema.cloud_live import CloudLiveReport, LiveNode, LiveVm
 from app.config import OtelConfig, settings
+from app.db.sql.schemas.organisation_name import OrganisationName
 from app.middlewares.metrics import MetricsMiddleware
 from app.monitoring import AUDIT_EVENTS_WRITTEN, BUILD_INFO, CHAT_LEASES, REGISTRY, SERVER_ERRORS
 from app.observability.bridged_metrics import BRIDGED_METRICS, RECORDED_INSTEAD
 from app.observability.meters import IgniMeters
+from app.observability.organisation_names import OrganisationNames
 from app.observability.otel import ServerTelemetry
 from app.observability.otlp_log_handler import OtlpLogHandler
 from app.observability.schemas import BudgetReading, DecisionRelayReading
@@ -296,6 +299,53 @@ class TestWhatOnlyOtlpCarries:
         assert span.attributes['igni.org.id'] == 'org-1'
         assert span.attributes['gen_ai.usage.input_tokens'] == 1000
 
+    def test_a_named_connection_is_named_beside_its_id_and_the_name_is_on_nothing_else(self, telemetry):
+        sinks = Sinks()
+        sinks.start(telemetry)
+        named = lease(owner_org_id='org-1', name='Acme vLLM (Frankfurt)')
+
+        UsageTelemetry.record(
+            'chat',
+            caller=ChatCaller(user_id=PERSON_ID, org_id='org-1'),
+            lease=named,
+            model='qwen',
+            stream=False,
+            duration_s=1.0,
+            input_tokens=10,
+            output_tokens=5,
+        )
+        UsageTelemetry.record(
+            'chat',
+            caller=ChatCaller(user_id=PERSON_ID, org_id='org-1'),
+            lease=lease().model_copy(update={'backend_id': 'static-node'}),
+            model='qwen',
+            stream=False,
+            duration_s=1.0,
+            input_tokens=10,
+            output_tokens=5,
+        )
+        points = sinks.points()
+
+        assert points['igni.connection.info'] == [
+            ({'igni.connection.id': 'acme-vllm', 'igni.connection.name': 'Acme vLLM (Frankfurt)'}, 1)
+        ], 'a connection with no portal name is left to the id the dashboards fall back to'
+        others = {name: p for name, p in points.items() if name != 'igni.connection.info'}
+        assert 'Acme vLLM (Frankfurt)' not in json.dumps(others, default=str)
+
+        UsageTelemetry.record(
+            'chat',
+            caller=ChatCaller(user_id=PERSON_ID, org_id='org-1'),
+            lease=named.model_copy(update={'name': 'Acme vLLM (Berlin)'}),
+            model='qwen',
+            stream=False,
+            duration_s=1.0,
+            input_tokens=1,
+            output_tokens=1,
+        )
+        assert sinks.points()['igni.connection.info'] == [
+            ({'igni.connection.id': 'acme-vllm', 'igni.connection.name': 'Acme vLLM (Berlin)'}, 1)
+        ], 'a renamed connection is one series under its new name, not two'
+
     def test_an_app_is_counted_by_its_own_id(self, telemetry):
         sinks = Sinks()
         sinks.start(telemetry)
@@ -458,6 +508,88 @@ class TestWhatOnlyOtlpCarries:
             'http.response.status_code': 200,
             'igni.org.id': 'org-1',
         }
+
+
+class _Organisations:
+    """Stands in for the organisations table; counts how often it was read."""
+
+    def __init__(self, names: list[OrganisationName]) -> None:
+        self.rows = names
+        self.reads = 0
+
+    async def names(self) -> list[OrganisationName]:
+        self.reads += 1
+        return self.rows
+
+
+class TestOrganisationsAreNamedForTheOperatorsDashboards:
+    async def test_each_organisation_is_one_series_with_its_id_and_name(self, telemetry):
+        sinks = Sinks()
+        sinks.start(telemetry)
+        table = _Organisations(
+            [OrganisationName(org_id='org-1', name='Acme Corporation'), OrganisationName(org_id='org-2', name='Globex')]
+        )
+
+        assert await OrganisationNames(organisations=table).refresh()
+        points = sinks.points()
+
+        assert sorted(points['igni.org.info'], key=str) == [
+            ({'igni.org.id': 'org-1', 'igni.org.name': 'Acme Corporation'}, 1),
+            ({'igni.org.id': 'org-2', 'igni.org.name': 'Globex'}, 1),
+        ]
+
+    async def test_an_export_reads_the_cache_never_the_database(self, telemetry):
+        sinks = Sinks()
+        sinks.start(telemetry)
+        table = _Organisations([OrganisationName(org_id='org-1', name='Acme Corporation')])
+        await OrganisationNames(organisations=table).refresh()
+
+        for _ in range(3):
+            sinks.points()
+
+        assert table.reads == 1
+
+    async def test_a_rename_and_a_deletion_show_at_the_next_refresh(self, telemetry):
+        sinks = Sinks()
+        sinks.start(telemetry)
+        table = _Organisations(
+            [OrganisationName(org_id='org-1', name='Acme'), OrganisationName(org_id='org-2', name='Gone Ltd')]
+        )
+        names = OrganisationNames(organisations=table)
+        await names.refresh()
+
+        table.rows = [OrganisationName(org_id='org-1', name='Acme Corporation')]
+        await names.refresh()
+
+        assert sinks.points()['igni.org.info'] == [({'igni.org.id': 'org-1', 'igni.org.name': 'Acme Corporation'}, 1)]
+
+    async def test_with_metrics_off_the_table_is_not_read(self):
+        table = _Organisations([OrganisationName(org_id='org-1', name='Acme Corporation')])
+
+        assert not await OrganisationNames(organisations=table).refresh()
+        assert table.reads == 0
+
+    async def test_the_loop_keeps_going_after_a_failed_read(self, telemetry):
+        sinks = Sinks()
+        sinks.start(telemetry)
+
+        class Flaky(_Organisations):
+            async def names(self) -> list[OrganisationName]:
+                self.reads += 1
+                if self.reads == 1:
+                    raise RuntimeError('database away')
+                return self.rows
+
+        table = Flaky([OrganisationName(org_id='org-1', name='Acme Corporation')])
+        names = OrganisationNames(organisations=table, interval_seconds=0.01)
+        names.start()
+        for _ in range(200):
+            if table.reads >= 2:
+                break
+            await asyncio.sleep(0.01)
+        await names.stop()
+
+        assert sinks.points()['igni.org.info'] == [({'igni.org.id': 'org-1', 'igni.org.name': 'Acme Corporation'}, 1)]
 
 
 class TestLogs:

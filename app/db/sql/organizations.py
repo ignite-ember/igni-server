@@ -14,6 +14,7 @@ from app.db.sql.models.tenant import ACTIVE as TENANT_ACTIVE, Tenant
 from app.db.sql.org_domains import OrgDomainDB
 from app.db.sql.organisation_deletion_notices import OrganisationDeletionNoticeDB
 from app.db.sql.organisation_extension_approvals import OrganisationExtensionApprovalDB
+from app.db.sql.schemas.organisation_name import OrganisationName
 from app.db.sql.schemas.organization import SlugTaken
 from app.security.account_domains import email_domain
 from app.utils.singleton import SingletonMeta
@@ -121,6 +122,12 @@ class OrganizationDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
                 .order_by(Organization.created_at)
             )
             return [(row[0], int(row[1])) for row in result.all()]
+
+    async def names(self) -> list[OrganisationName]:
+        """Every organisation's id and display name; nothing about its people."""
+        async with self.session_scope() as session:
+            result = await session.execute(select(Organization.id, Organization.display_name))
+            return [OrganisationName(org_id=str(row[0]), name=str(row[1])) for row in result.all()]
 
     async def create(
         self,

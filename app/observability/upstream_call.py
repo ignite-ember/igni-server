@@ -31,6 +31,7 @@ class UpstreamCall:
             connection_id=lease.backend_id,
             connection_kind=lease.kind.value,
             connection_scope=lease.scope.value,
+            connection_name=lease.name,
             model=model,
             duration_s=0.0,
         )

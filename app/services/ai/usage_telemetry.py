@@ -38,6 +38,7 @@ class UsageTelemetry:
             connection_id=lease.backend_id,
             connection_kind=lease.kind.value,
             connection_scope=lease.scope.value,
+            connection_name=lease.name,
             stream=stream,
             input_tokens=input_tokens,
             output_tokens=output_tokens,

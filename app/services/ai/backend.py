@@ -400,6 +400,8 @@ class BackendLease(BaseModel):
     max_output_tokens: int | None = None
     #: What the request is counted under while it runs (`InferenceBackend.gauge_id`).
     gauge_id: str = ''
+    #: What the portal calls the connection; None for one that has only its id.
+    name: str | None = None
 
     @classmethod
     def for_backend(cls, backend: InferenceBackend, *, lease_id: str, model: str) -> BackendLease:
@@ -420,6 +422,7 @@ class BackendLease(BaseModel):
             owner_org_id=backend.owner_org_id,
             max_output_tokens=backend.max_output_tokens_for(model),
             gauge_id=backend.gauge_id,
+            name=backend.name,
         )
 
     @property

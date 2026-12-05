@@ -264,9 +264,16 @@ over OTLP only:
 | `igni.cloud.vm.disk.io.rate` | Disk traffic of those VMs (bytes a second), from a Fleet that reports it | `igni.org.id`, `igni.producer.kind`, `disk.io.direction` (`read`, `write`) |
 | `igni.cloud.node.vms`, `igni.cloud.node.memory.usage`, `igni.cloud.node.memory.limit` | Each node's VMs and memory (bytes) | `igni.node.id` |
 | `igni.cloud.node.cpu.usage`, `igni.cloud.node.cpu.limit` | Each node's CPUs busy (its VMs' work and its own) and its CPUs, from a Fleet that reports them | `igni.node.id` |
+| `igni.org.info` | Always 1 per organisation, so a dashboard can show the organisation's name where the other metrics carry only its id (`* on (igni_org_id) group_left (igni_org_name)`); read from the organisations table once a minute | `igni.org.id`, `igni.org.name` (the display name its admins gave it) |
+| `igni.connection.info` | Always 1 per model connection that has a portal name and was called in the last day, for the same join on `igni_connection_id`; a connection with no name (the static list, a registered node) shows by its id | `igni.connection.id`, `igni.connection.name` (what its admins called it) |
 
-A person is a kind on a metric, never an id or an address: metric
-attributes are kept forever by whatever stores them. The cloud gauges are
+A person is a kind on a metric, never an id, a name or an address: metric
+attributes are kept forever by whatever stores them. An organisation's
+and a model connection's display names are the only names exported, on
+`igni.org.info` and `igni.connection.info` only and only to your own
+collector, so your dashboards can say whose a number is; a renamed
+organisation shows under its new name within a minute, a renamed connection
+at its next call. The cloud gauges are
 reported by the replica that received the gateway's snapshot and go quiet
 three intervals after the last one, so take the `max` across replicas.
 
@@ -347,8 +354,8 @@ through igni server and on to the inference nodes and the decision model.
 
 Request and response bodies, headers, the query string and full URL (an
 OAuth callback's `code` is in one), the caller's address and user agent,
-prompts, completions, file content, credentials, and a person's email
-address. Span attributes are dropped before export whatever an
+prompts, completions, file content, credentials, and a person's name or
+email address. Span attributes are dropped before export whatever an
 instrumentation recorded (`app/observability/otel.py`), log messages are
 redacted (`app/observability/text_redactor.py`), and metrics carry only the
 attributes listed above.

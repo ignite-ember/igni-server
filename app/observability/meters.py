@@ -8,6 +8,7 @@ from typing import ClassVar
 from opentelemetry.metrics import Counter, Meter
 
 from app.api.base_v1.schema.cloud_live import CloudLiveReport
+from app.db.sql.schemas.organisation_name import OrganisationName
 from app.observability.attributes import TelemetryAttribute as A
 from app.observability.gauge_store import GaugeStore
 from app.observability.schemas import (
@@ -21,6 +22,8 @@ from app.observability.schemas import (
 from app.utils.singleton import SingletonMeta
 
 _MIB = 1024 * 1024
+#: How long a connection's name is observed after its last call.
+_CONNECTION_NAME_FRESH_FOR = timedelta(hours=24)
 
 
 class IgniMeters(metaclass=SingletonMeta):
@@ -108,6 +111,12 @@ class IgniMeters(metaclass=SingletonMeta):
             ),
             ('igni.cloud.node.cpu.usage', '{cpu}', 'CPUs busy on each node, its VMs and its own work.'),
             ('igni.cloud.node.cpu.limit', '{cpu}', 'CPUs each node has.'),
+            ('igni.org.info', '{organization}', 'Always 1 per organisation; its id and name are the payload.'),
+            (
+                'igni.connection.info',
+                '{connection}',
+                'Always 1 per named model connection called in the last day; its id and name are the payload.',
+            ),
         ):
             meter.create_observable_gauge(
                 name, callbacks=[self.gauges.callback(name)], unit=unit, description=description
@@ -136,6 +145,7 @@ class IgniMeters(metaclass=SingletonMeta):
         self._add(self._model_tokens, reading.output_tokens, attributes | {A.TOKEN_TYPE: 'output'})
         self._add(self._cache_tokens, reading.cache_read_tokens, attributes | {A.CACHE_OPERATION: 'read'})
         self._add(self._cache_tokens, reading.cache_write_tokens, attributes | {A.CACHE_OPERATION: 'write'})
+        self._connection_named(reading.connection_id, reading.connection_name)
 
     def upstream_answered(self, reading: UpstreamReading) -> None:
         if not self._bound:
@@ -152,6 +162,7 @@ class IgniMeters(metaclass=SingletonMeta):
         if reading.error_type is not None:
             attributes[A.ERROR] = reading.error_type
         self._upstream.record(reading.duration_s, attributes)
+        self._connection_named(reading.connection_id, reading.connection_name)
 
     def budget_checked(self, reading: BudgetReading) -> None:
         if not self._bound or reading.maximum <= 0:
@@ -247,6 +258,19 @@ class IgniMeters(metaclass=SingletonMeta):
             points = [GaugePoint(attributes={A.NODE: node}, value=value, expires_at=expires) for node, value in values]
             self.gauges.replace(name, points)
 
+    def organisation_names(self, names: list[OrganisationName], *, fresh_for: timedelta) -> None:
+        """Each organisation's name beside its id, observed until ``fresh_for`` passes without a refresh."""
+        if not self._bound:
+            return
+        expires = datetime.now(timezone.utc) + fresh_for
+        self.gauges.replace(
+            'igni.org.info',
+            [
+                GaugePoint(attributes={A.ORG: org.org_id, A.ORG_NAME: org.name}, value=1, expires_at=expires)
+                for org in names
+            ],
+        )
+
     @staticmethod
     def model_attributes(reading: ModelCallReading) -> dict[str, AttributeValue]:
         """Who asked, for which model, over which connection; a person by kind only, never by id."""
@@ -264,6 +288,14 @@ class IgniMeters(metaclass=SingletonMeta):
         if reading.app_id:
             attributes[A.APP] = reading.app_id
         return attributes
+
+    def _connection_named(self, connection_id: str, name: str | None) -> None:
+        if name:
+            expires = datetime.now(timezone.utc) + _CONNECTION_NAME_FRESH_FOR
+            attributes: dict[str, AttributeValue] = {A.CONNECTION: connection_id, A.CONNECTION_NAME: name}
+            self.gauges.put_by(
+                'igni.connection.info', A.CONNECTION, GaugePoint(attributes=attributes, value=1, expires_at=expires)
+            )
 
     @staticmethod
     def _add(counter: Counter, value: int, attributes: dict[str, AttributeValue]) -> None:
