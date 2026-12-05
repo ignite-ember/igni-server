@@ -290,6 +290,7 @@ Each page lists its purpose, the user's first action, layout, copy, the debate v
 - Delete goes through `ConfirmDialog`: "Delete Data science? 2 groups use it and will move to Standard."
 - Verdict: A 1/2, D 1/2. D won: stacked sections with a conditional banner rather than tabs; 10 s is a real default, so explain it; Internet is amber, not neutral or red.
 - Changes: rename the seeded "Default" profile to "Open" and refuse the name "Default" at save; remove the Turn limits sentence (Agent limits is in the nav now).
+- Since 2026-12-05, (3) is a tab of its own, Cloud workspaces › Assignments (`?tab=assignments`): groups with their people and pickers, and apps; an app in a group shows its group's profile read-only, from the group, since its own does nothing there. The Groups and Apps cards name each one's profile.
 
 **Run commands `/vm-commands`**
 - Purpose: run a fix or install on cloud workspaces. First action: choose where.

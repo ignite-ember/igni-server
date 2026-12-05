@@ -11,7 +11,7 @@ import { Link } from 'react-router-dom'
 import client from '../api/client'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { GROUPS_PAGE_SIZE, useGroups } from '../hooks/useGroups'
-import type { OrgGroupDetail, UserMe } from '../types'
+import type { OrgGroupDetail, UserMe, VmProfilesOverview } from '../types'
 import { Banner } from '../ui/Banner'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
@@ -23,6 +23,7 @@ import { CardGrid } from '../ui/CardGrid'
 import { HeaderTabs } from '../ui/HeaderTabs'
 import { useTabParam } from '../ui/useTabParam'
 import { RunQuotaSection } from '../components/limits/RunQuotaSection'
+import { ProfileChip } from '../components/profiles/ProfileChip'
 import { countOf } from '../utils/plural'
 
 const GROUP_TABS = ['yours', 'builtin', 'limits'] as const
@@ -33,8 +34,23 @@ const RUNS_ON: Record<string, string> = {
   local_and_cloud: 'Computer or cloud',
 }
 
-/** A group says what its members get: tools and agents, its model, where igni runs, and who is in it. */
-function GroupCard({ group, description, actions }: { group: OrgGroupDetail; description?: string; actions?: ReactNode }) {
+/** A group says what its members get: tools and agents, its model, its cloud workspace profile, where igni runs, and who is in it. */
+function GroupCard({
+  group,
+  description,
+  actions,
+  profiles,
+}: {
+  group: OrgGroupDetail
+  description?: string
+  actions?: ReactNode
+  /** The organisation's profiles, for an admin; a group whose people run igni only on their computers names none. */
+  profiles?: VmProfilesOverview
+}) {
+  const profile =
+    profiles && group.mode !== 'local' ? (
+      <ProfileChip overview={profiles} profileId={profiles.groups.find((g) => g.id === group.id)?.vm_profile_id ?? null} />
+    ) : null
   return (
     <Card
       name={group.name}
@@ -44,11 +60,15 @@ function GroupCard({ group, description, actions }: { group: OrgGroupDetail; des
       actions={actions}
       chips={
         group.entry_count === 0 ? (
-          <Chip tone="attention">Nothing yet: members get no tools</Chip>
+          <>
+            <Chip tone="attention">Nothing yet: members get no tools</Chip>
+            {profile}
+          </>
         ) : (
           <>
             <Chip>{countOf(group.entry_count, 'tool & agent', 'tools & agents')}</Chip>
             {group.default_model && <Chip>{group.default_model}</Chip>}
+            {profile}
           </>
         )
       }
@@ -76,6 +96,12 @@ export function GroupsPage() {
   // A new organisation lands on Default, with its Copy action; one with groups of its own on those.
   const [tab, setTab] = useTabParam(isAdmin || !meQuery.data ? GROUP_TABS : GROUP_TABS.slice(0, 2), others.length > 0 || !groupsQuery.data ? 'yours' : 'builtin')
   const orgId = meQuery.data?.org_id ?? ''
+  const profilesQuery = useQuery({
+    queryKey: ['vm-profiles', orgId],
+    queryFn: () => client.get<VmProfilesOverview>(`/portal/orgs/${orgId}/vm-profiles`).then((r) => r.data),
+    enabled: isAdmin && !!orgId,
+  })
+  const profiles = profilesQuery.data
 
   return (
     <PageShell
@@ -116,6 +142,7 @@ export function GroupsPage() {
         <CardGrid label="Built in">
           <GroupCard
             group={defaultGroup}
+            profiles={profiles}
             description="What igni ships. It can't be edited; copy it to make your own."
             actions={
               isAdmin && (
@@ -136,7 +163,7 @@ export function GroupsPage() {
       {tab === 'yours' && others.length > 0 && (
         <CardGrid label="Your groups">
           {others.map((group) => (
-            <GroupCard key={group.id} group={group} description={group.description ?? undefined} />
+            <GroupCard key={group.id} group={group} description={group.description ?? undefined} profiles={profiles} />
           ))}
         </CardGrid>
       )}

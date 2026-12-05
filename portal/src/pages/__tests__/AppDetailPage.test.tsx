@@ -9,7 +9,7 @@
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
@@ -94,6 +94,30 @@ describe('AppDetailPage', () => {
     expect(await screen.findByText('Saved')).toBeInTheDocument()
   })
 
+  test('giving the app a profile with internet asks first, as Assignments does', async () => {
+    let assigned: unknown = null
+    server.use(
+      http.get('/v1/portal/apps/app-1', () => HttpResponse.json(BOT)),
+      http.get('/v1/portal/apps/app-1/extensions', () => HttpResponse.json({ extensions: [] })),
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () =>
+        HttpResponse.json({ ...OVERVIEW, profiles: [OVERVIEW.profiles[0], { ...OVERVIEW.profiles[1], internet: true }] }),
+      ),
+      http.put('/v1/portal/orgs/demo-org-001/apps/app-1/vm-profile', async ({ request }) => {
+        assigned = await request.json()
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+
+    page('/apps/app-1?tab=cloud')
+    await offered('Browser')
+    await chooseOption(screen.getByRole('combobox', { name: 'Cloud workspace profile' }), 'p-browser')
+    const dialog = await screen.findByRole('alertdialog', { name: 'Give Review bot internet access?' })
+    expect(assigned).toBeNull()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Give internet access' }))
+
+    await expect.poll(() => assigned).toEqual({ profile_id: 'p-browser' })
+  })
+
   test('in a group, it shows the group\'s extensions and profile read-only, linking to the group', async () => {
     server.use(
       http.get('/v1/portal/apps/app-1', () => HttpResponse.json({ ...BOT, vm_profile_id: 'p-browser', group_id: 'g-legal', group_name: 'Legal' })),
@@ -121,10 +145,10 @@ describe('AppDetailPage', () => {
     unmount()
 
     page('/apps/app-1?tab=cloud')
-    const profile = await screen.findByRole('combobox', { name: 'Cloud workspace profile' })
-    await waitFor(() => expect(profile).toHaveTextContent('Org default (Standard)'))
-    expect(profile).toBeDisabled()
     // The group has no profile of its own: the app gets the org default, not its own Browser.
+    expect(await screen.findByLabelText('Cloud workspace profile: Org default (Standard), from Legal')).toBeInTheDocument()
+    // Read-only: no picker at all, not a disabled one.
+    expect(screen.queryByRole('combobox', { name: 'Cloud workspace profile' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Legal' })).toHaveAttribute('href', '/groups/g-legal')
   })
 

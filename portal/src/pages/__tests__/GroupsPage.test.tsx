@@ -8,6 +8,7 @@ import { screen, cleanup, within } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { GroupsPage } from '../GroupsPage'
+import { OVERVIEW } from '../../test/fixtures/vmProfiles'
 
 afterEach(() => {
   cleanup()
@@ -62,6 +63,59 @@ describe('GroupsPage', () => {
     expect(card).toHaveTextContent('3 people')
     expect(within(screen.getByRole('list', { name: 'Your groups' })).getAllByRole('listitem')).toHaveLength(2)
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+  })
+
+  describe('each card names the cloud workspace profile its people get', () => {
+    const PROFILES = {
+      ...OVERVIEW,
+      groups: [
+        { id: 'g-1', name: 'Engineering', vm_profile_id: 'p-browser', member_count: 3 },
+        { id: 'g-2', name: 'Contractors', vm_profile_id: null, member_count: 1 },
+      ],
+    }
+
+    test('its own, or the org default', async () => {
+      server.use(
+        http.get('/v1/portal/groups', () => HttpResponse.json(GROUPS_DATA)),
+        http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(PROFILES)),
+      )
+      renderWithProviders(<GroupsPage />, { route: '/groups' })
+
+      const engineering = await screen.findByRole('listitem', { name: 'Engineering' })
+      expect(await within(engineering).findByLabelText('Cloud workspace profile: Browser')).toBeInTheDocument()
+      // Even a group with nothing in it yet.
+      expect(within(screen.getByRole('listitem', { name: 'Contractors' })).getByLabelText('Cloud workspace profile: Org default (Standard)')).toBeInTheDocument()
+    })
+
+    test('none for a group whose people run igni only on their computers', async () => {
+      server.use(
+        http.get('/v1/portal/groups', () =>
+          HttpResponse.json({ ...GROUPS_DATA, groups: [{ ...GROUPS_DATA.groups[0], mode: 'local' }, GROUPS_DATA.groups[1]] }),
+        ),
+        http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(PROFILES)),
+      )
+      renderWithProviders(<GroupsPage />, { route: '/groups' })
+
+      expect(await screen.findByLabelText('Cloud workspace profile: Org default (Standard)')).toBeInTheDocument()
+      expect(within(screen.getByRole('listitem', { name: 'Engineering' })).queryByLabelText(/^Cloud workspace profile/)).not.toBeInTheDocument()
+    })
+
+    test('a member, who cannot read the profiles, is not asked for them', async () => {
+      const asked: string[] = []
+      server.use(
+        http.get('/v1/portal/me', () => HttpResponse.json({ user_id: 'm', email: 'm@x.io', full_name: null, created_at: null, role: 'member', org_id: 'demo-org-001' })),
+        http.get('/v1/portal/groups', () => HttpResponse.json(GROUPS_DATA)),
+        http.get('/v1/portal/orgs/demo-org-001/vm-profiles', ({ request }) => {
+          asked.push(request.url)
+          return HttpResponse.json(PROFILES)
+        }),
+      )
+      renderWithProviders(<GroupsPage />, { route: '/groups' })
+
+      expect(await screen.findByRole('listitem', { name: 'Engineering' })).toBeInTheDocument()
+      expect(screen.queryByLabelText(/^Cloud workspace profile/)).not.toBeInTheDocument()
+      expect(asked).toEqual([])
+    })
   })
 
   test('a group with nothing in it says its members get no tools', async () => {

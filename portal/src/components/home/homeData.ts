@@ -30,6 +30,7 @@ import { connectionName, connectionPath } from '../inference/fleet'
 import { DOCS_URL } from '../layout/sidebarResources'
 import { clientPath } from '../../lib/registeredClients'
 import { profilePath } from '../profiles/paths'
+import { cloudProfileOf } from '../profiles/assignments'
 import { awaitingOf, packagesOf } from '../profiles/privilegedAreas'
 import { rankOf, type Rank } from '../people/ranks'
 import type { TeamTab } from '../team/teamKinds'
@@ -452,7 +453,7 @@ export interface ProfileUse {
   apps: number
 }
 
-/** Each profile with the groups, people and apps that use it; a group or app without one uses the default. */
+/** Each profile with the groups, people and apps that use it; an app in a group uses its group's, and one without uses the default. */
 export function profileUse(overview: VmProfilesOverview, memberships: OrgGroupMembership[] | null): ProfileUse[] {
   const profileOf = (id: string | null) => id ?? overview.default_profile_id
   const peopleIn = new Map<string, number>()
@@ -466,7 +467,7 @@ export function profileUse(overview: VmProfilesOverview, memberships: OrgGroupMe
       withinCaps: p.within_caps,
       groups: groups.length,
       people: memberships ? groups.reduce((s, g) => s + (peopleIn.get(g.id) ?? 0), 0) : null,
-      apps: (overview.apps ?? []).filter((a) => profileOf(a.vm_profile_id) === p.id).length,
+      apps: (overview.apps ?? []).filter((a) => profileOf(cloudProfileOf(a, overview)) === p.id).length,
     }
   })
 }

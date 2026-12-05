@@ -1165,14 +1165,25 @@ export interface ProducerAssignment {
   vm_profile_id: string | null
 }
 
+/** A group's profile, which every person in it gets. */
+export interface GroupAssignment extends ProducerAssignment {
+  member_count: number
+}
+
+/** An app's own profile, which it gets only while it is in no group. */
+export interface AppAssignment extends ProducerAssignment {
+  /** The group whose profile the app gets in place of its own; null is none. */
+  group_id: string | null
+}
+
 export interface VmProfilesOverview {
   org_id: string
   caps: PlatformVmCaps
   quota: OrgVmQuota
   default_profile_id: string
   profiles: VmProfile[]
-  groups: ProducerAssignment[]
-  apps: ProducerAssignment[]
+  groups: GroupAssignment[]
+  apps: AppAssignment[]
 }
 
 /** What an app or an extension asked its VM to get: everything a profile says but its name. */

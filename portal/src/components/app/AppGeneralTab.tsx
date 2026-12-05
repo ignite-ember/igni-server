@@ -8,7 +8,8 @@ import { DetailSection } from '../../ui/DetailSection'
 import { countOf } from '../../utils/plural'
 import { AppGroup } from './AppGroup'
 import { AppLegalHold } from './AppLegalHold'
-import { cloudProfileOf, groupOf, orgDefaultLabel } from './appSetup'
+import { cloudProfileOf, profileLabel } from '../profiles/assignments'
+import { groupOf } from './appSetup'
 import type { OnFeedback } from './feedback'
 import { FromGroup } from './FromGroup'
 import { useAppExtensions } from './useAppExtensions'
@@ -40,11 +41,7 @@ export function AppGeneralTab({
   })
   const hold = useAppHold(orgId, app.app_id)
 
-  const profileId = profiles.data ? cloudProfileOf(app, profiles.data) : undefined
-  const profileName =
-    profileId === undefined
-      ? '…'
-      : (profiles.data?.profiles.find((p) => p.id === profileId)?.name ?? orgDefaultLabel(profiles.data))
+  const profileName = profiles.data ? profileLabel(profiles.data, cloudProfileOf(app, profiles.data)) : '…'
   const switchedOn = extensions.data?.extensions.filter((e) => e.enabled).length
 
   return (

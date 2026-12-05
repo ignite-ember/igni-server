@@ -4,12 +4,13 @@
  */
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { AppsPage } from '../AppsPage'
 import { parsePublicJwks } from '../../lib/publicJwks'
 import type { OrgApp } from '../../types'
+import { OVERVIEW } from '../../test/fixtures/vmProfiles'
 
 const BOT: OrgApp = {
   app_id: 'app-1',
@@ -44,12 +45,50 @@ describe('AppsPage', () => {
     renderWithProviders(<AppsPage />)
 
     const tagged = await screen.findByRole('listitem', { name: 'Triage bot' })
-    const tag = tagged.querySelector('.hero-chip')
+    const tag = tagged.querySelector('.hero-chip[title="Works in the Support group\'s setup"]')
     expect(tag).toHaveTextContent('Support')
     // The Groups icon says what the tag is.
     expect(tag?.querySelector('svg')).not.toBeNull()
-    expect(tag).toHaveAttribute('title', "Works in the Support group's setup")
-    expect(screen.getByRole('listitem', { name: 'Review bot' }).querySelector('.hero-chip')).toBeNull()
+    expect(screen.getByRole('listitem', { name: 'Review bot' }).querySelector('.hero-chip[title^="Works in"]')).toBeNull()
+  })
+
+  describe('each card names the cloud workspace profile the app gets', () => {
+    const OVERVIEW_WITH = {
+      ...OVERVIEW,
+      groups: [{ id: 'g-1', name: 'Support', vm_profile_id: 'p-browser', member_count: 4 }],
+      apps: [],
+    }
+
+    test("its own, the org default, or its group's while it is in one", async () => {
+      const own: OrgApp = { ...BOT, app_id: 'app-3', client_id: 'app-3', name: 'Browser bot', vm_profile_id: 'p-browser' }
+      // In Support, it gets Support's Browser, not its own default.
+      const inGroup: OrgApp = { ...BOT, app_id: 'app-2', client_id: 'app-2', name: 'Triage bot', group_id: 'g-1', group_name: 'Support' }
+      server.use(
+        http.get('/v1/portal/apps', () => HttpResponse.json({ apps: [BOT, own, inGroup] })),
+        http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(OVERVIEW_WITH)),
+      )
+
+      renderWithProviders(<AppsPage />)
+
+      const alone = await screen.findByRole('listitem', { name: 'Review bot' })
+      expect(await within(alone).findByLabelText('Cloud workspace profile: Org default (Standard)')).toBeInTheDocument()
+      expect(within(screen.getByRole('listitem', { name: 'Browser bot' })).getByLabelText('Cloud workspace profile: Browser')).toBeInTheDocument()
+      const grouped = within(screen.getByRole('listitem', { name: 'Triage bot' }))
+      expect(grouped.getByLabelText('Cloud workspace profile: Browser, from Support')).toBeInTheDocument()
+    })
+
+    test('the chip carries the icon profiles wear elsewhere', async () => {
+      server.use(
+        http.get('/v1/portal/apps', () => HttpResponse.json({ apps: [BOT] })),
+        http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(OVERVIEW_WITH)),
+      )
+
+      renderWithProviders(<AppsPage />)
+
+      const chip = (await screen.findByLabelText('Cloud workspace profile: Org default (Standard)')).closest('.hero-chip')
+      expect(chip?.querySelector('svg')).not.toBeNull()
+      expect(chip).toHaveAttribute('title', 'Cloud workspace profile: Org default (Standard)')
+    })
   })
 
   test('Register app opens its own page, not a dialog', async () => {

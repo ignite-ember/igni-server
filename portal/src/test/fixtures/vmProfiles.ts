@@ -62,7 +62,7 @@ export const OVERVIEW: VmProfilesOverview = {
   quota: { org_id: 'demo-org-001', awake_vm_seconds_per_month: null, enforced: false, updated_at: null },
   default_profile_id: 'p-default',
   profiles: [STANDARD, BROWSER],
-  groups: [{ id: 'g-legal', name: 'Legal', vm_profile_id: null }],
+  groups: [{ id: 'g-legal', name: 'Legal', vm_profile_id: null, member_count: 3 }],
   apps: [],
 }
 

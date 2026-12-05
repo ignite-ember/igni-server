@@ -1,6 +1,7 @@
 /**
- * Cloud workspaces: one page whose header tabs are Usage and Profiles (an
- * admin's), Commands, Background access and Limits, kept in `?tab=`.
+ * Cloud workspaces: one page whose header tabs are Usage, Profiles and
+ * Assignments (an admin's), Commands, Background access and Limits, kept
+ * in `?tab=`.
  */
 import { describe, expect, test, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
@@ -85,12 +86,12 @@ function Where() {
 }
 
 describe('CloudWorkspacesPage', () => {
-  test('an admin lands on Usage, first of five tabs, under one h1, and switches tabs', async () => {
+  test('an admin lands on Usage, first of six tabs, under one h1, and switches tabs', async () => {
     serve('admin')
     renderWithProviders(<CloudWorkspacesPage />, { route: '/cloud-workspaces' })
 
     const tabs = await screen.findByRole('group', { name: 'Cloud workspaces' })
-    expect(within(tabs).getAllByRole('button').map((b) => b.textContent?.replace(/\d+$/, ''))).toEqual(['Usage', 'Profiles', 'Commands', 'Background access', 'Limits'])
+    expect(within(tabs).getAllByRole('button').map((b) => b.textContent?.replace(/\d+$/, ''))).toEqual(['Usage', 'Profiles', 'Assignments', 'Commands', 'Background access', 'Limits'])
     expect(within(tabs).getByRole('button', { name: 'Usage' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Cloud workspaces')
@@ -123,6 +124,41 @@ describe('CloudWorkspacesPage', () => {
     expect(await screen.findByRole('region', { name: 'Now' })).toBeInTheDocument()
   })
 
+  test('who gets which profile is a tab of its own, kept in ?tab=, and no longer on Profiles', async () => {
+    serve('admin')
+    server.use(
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () =>
+        HttpResponse.json({ ...OVERVIEW, groups: [{ id: 'g1', name: 'Legal', vm_profile_id: null, member_count: 2 }] }),
+      ),
+    )
+    renderWithProviders(
+      <>
+        <CloudWorkspacesPage />
+        <Where />
+      </>,
+      { route: '/cloud-workspaces?tab=profiles' },
+    )
+
+    expect(await screen.findByRole('button', { name: 'New profile' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Profile of Legal' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Who gets which profile')).not.toBeInTheDocument()
+
+    await userEvent.click(within(screen.getByRole('group', { name: 'Cloud workspaces' })).getByRole('button', { name: 'Assignments' }))
+    expect(await screen.findByRole('combobox', { name: 'Profile of Legal' })).toBeInTheDocument()
+    expect(screen.getByTestId('where')).toHaveTextContent('?tab=assignments')
+    expect(screen.getByRole('button', { name: 'Assignments' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: 'New profile' })).not.toBeInTheDocument()
+  })
+
+  test('?tab=assignments opens Assignments', async () => {
+    serve('admin')
+    renderWithProviders(<CloudWorkspacesPage />, { route: '/cloud-workspaces?tab=assignments' })
+    const tabs = await screen.findByRole('group', { name: 'Cloud workspaces' })
+    expect(within(tabs).getByRole('button', { name: 'Assignments' })).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByRole('region', { name: /^Groups/ })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: /^Apps/ })).toBeInTheDocument()
+  })
+
   test('opens the tab named in ?tab=', async () => {
     serve('admin')
     renderWithProviders(<CloudWorkspacesPage />, { route: '/cloud-workspaces?tab=commands' })
@@ -131,7 +167,7 @@ describe('CloudWorkspacesPage', () => {
     expect(await screen.findByText('Run a command')).toBeInTheDocument()
   })
 
-  test.each(['profiles', 'usage', 'live'])('a member gets Commands and Background access, never ?tab=%s', async (asked) => {
+  test.each(['profiles', 'assignments', 'usage', 'live'])('a member gets Commands and Background access, never ?tab=%s', async (asked) => {
     serve('member')
     renderWithProviders(<CloudWorkspacesPage />, { route: `/cloud-workspaces?tab=${asked}` })
     const tabs = await screen.findByRole('group', { name: 'Cloud workspaces' })
