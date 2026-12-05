@@ -139,9 +139,9 @@
           "type": "prometheus",
           "uid": "${datasource}"
         },
-        "definition": "query_result((max by (igni_org_id) (last_over_time(igni_node_vm_memory_used_bytes{job=~\".*igni-node-agent\", deployment_environment_name=~\"$env\"}[$__range]))) * on (igni_org_id) group_left (igni_org_name) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(max by (igni_org_id) (last_over_time(igni_node_vm_memory_used_bytes{job=~\".*igni-node-agent\", deployment_environment_name=~\"$env\"}[$__range])), \"igni_org_name\", \"$1\", \"igni_org_id\", \"(.+)\") unless on (igni_org_id) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}))))",
+        "definition": "query_result((max by (igni_org_id) (last_over_time(igni_node_vm_memory_used_bytes{job=~\".*igni-node-agent\", deployment_environment_name=~\"$env\"}[$__range]) or last_over_time(igni_cloud_vms{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}[$__range]))) * on (igni_org_id) group_left (igni_org_name) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(max by (igni_org_id) (last_over_time(igni_node_vm_memory_used_bytes{job=~\".*igni-node-agent\", deployment_environment_name=~\"$env\"}[$__range]) or last_over_time(igni_cloud_vms{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}[$__range])), \"igni_org_name\", \"$1\", \"igni_org_id\", \"(.+)\") unless on (igni_org_id) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}))))",
         "query": {
-          "query": "query_result((max by (igni_org_id) (last_over_time(igni_node_vm_memory_used_bytes{job=~\".*igni-node-agent\", deployment_environment_name=~\"$env\"}[$__range]))) * on (igni_org_id) group_left (igni_org_name) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(max by (igni_org_id) (last_over_time(igni_node_vm_memory_used_bytes{job=~\".*igni-node-agent\", deployment_environment_name=~\"$env\"}[$__range])), \"igni_org_name\", \"$1\", \"igni_org_id\", \"(.+)\") unless on (igni_org_id) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}))))",
+          "query": "query_result((max by (igni_org_id) (last_over_time(igni_node_vm_memory_used_bytes{job=~\".*igni-node-agent\", deployment_environment_name=~\"$env\"}[$__range]) or last_over_time(igni_cloud_vms{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}[$__range]))) * on (igni_org_id) group_left (igni_org_name) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(max by (igni_org_id) (last_over_time(igni_node_vm_memory_used_bytes{job=~\".*igni-node-agent\", deployment_environment_name=~\"$env\"}[$__range]) or last_over_time(igni_cloud_vms{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}[$__range])), \"igni_org_name\", \"$1\", \"igni_org_id\", \"(.+)\") unless on (igni_org_id) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}))))",
           "refId": "PrometheusVariableQueryEditor-org",
           "qryType": 1
         },
@@ -1497,7 +1497,7 @@
     {
       "type": "timeseries",
       "title": "Node CPU busy",
-      "description": "The share of each node's CPU time not idle (user, system, iowait and steal together). Steal above a few percent on a cloud node means the hypervisor below is oversubscribed.",
+      "description": "The share of each node's CPU time not idle (user, system, iowait and steal together), from each node agent. Steal above a few percent on a cloud node means the hypervisor below is oversubscribed. igni server's CPUs in use against CPUs is in the last row.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2086,7 +2086,7 @@
     {
       "type": "timeseries",
       "title": "Disk I/O, busiest VMs",
-      "description": "Bytes per second the five busiest VMs read from and wrote to storage. A workspace writing heavily for a long time is building or indexing something large.",
+      "description": "Bytes per second the five busiest VMs read from and wrote to storage, from each node agent. A workspace writing heavily for a long time is building or indexing something large. igni server's per-organisation view is in the row below.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2172,7 +2172,7 @@
     {
       "type": "timeseries",
       "title": "Network, busiest VMs",
-      "description": "Bytes per second the five busiest VMs sent and received on their network interface: model calls through igni server, package downloads, git. Internet access refused is in the node events above.",
+      "description": "Bytes per second the five busiest VMs sent and received on their network interface: model calls through igni server, package downloads, git. From each node agent; igni server's per-organisation view is in the row below. Internet access refused is in the node events above.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2343,7 +2343,7 @@
     },
     {
       "type": "row",
-      "title": "Licence and background work",
+      "title": "Workspaces and nodes as igni server sees them",
       "id": 26,
       "collapsed": false,
       "panels": [],
@@ -2352,6 +2352,616 @@
         "w": 24,
         "x": 0,
         "y": 73
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Workspace network per organisation",
+      "description": "Bytes per second all of an organisation's workspaces receive and transmit, from the Fleet snapshot igni server reads for the portal's Cloud page (the maximum across igni server replicas). It arrives even when the node agents send nothing to your collector; the node agent's own per-VM view is \"Network, busiest VMs\" above.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "topk(8, (sum by (igni_org_id, network_io_direction) (max by (igni_org_id, igni_producer_kind, network_io_direction) (igni_cloud_vm_network_io_rate_bytes_per_second{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"}))) * on (igni_org_id) group_left (igni_org_name) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(sum by (igni_org_id, network_io_direction) (max by (igni_org_id, igni_producer_kind, network_io_direction) (igni_cloud_vm_network_io_rate_bytes_per_second{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"})), \"igni_org_name\", \"$1\", \"igni_org_id\", \"(.+)\") unless on (igni_org_id) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}))))",
+          "legendFormat": "{{igni_org_name}} {{network_io_direction}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 27,
+      "gridPos": {
+        "h": 11,
+        "w": 12,
+        "x": 0,
+        "y": 74
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Workspace disk per organisation",
+      "description": "Bytes per second all of an organisation's workspaces read from and write to storage, from the Fleet snapshot igni server reads for the portal's Cloud page (the maximum across igni server replicas). The node agent's own per-VM view is \"Disk I/O, busiest VMs\" above.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "topk(8, (sum by (igni_org_id, disk_io_direction) (max by (igni_org_id, igni_producer_kind, disk_io_direction) (igni_cloud_vm_disk_io_rate_bytes_per_second{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"}))) * on (igni_org_id) group_left (igni_org_name) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(sum by (igni_org_id, disk_io_direction) (max by (igni_org_id, igni_producer_kind, disk_io_direction) (igni_cloud_vm_disk_io_rate_bytes_per_second{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"})), \"igni_org_name\", \"$1\", \"igni_org_id\", \"(.+)\") unless on (igni_org_id) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}))))",
+          "legendFormat": "{{igni_org_name}} {{disk_io_direction}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 28,
+      "gridPos": {
+        "h": 11,
+        "w": 12,
+        "x": 12,
+        "y": 74
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Workspace memory per organisation",
+      "description": "Memory all of an organisation's workspaces use, from the Fleet snapshot igni server reads for the portal's Cloud page (the maximum across igni server replicas). The node agent's own per-VM view, with balloons and ceilings, is in the Per VM row above.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "topk(8, (sum by (igni_org_id) (max by (igni_org_id, igni_producer_kind) (igni_cloud_vm_memory_usage_bytes{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"}))) * on (igni_org_id) group_left (igni_org_name) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(sum by (igni_org_id) (max by (igni_org_id, igni_producer_kind) (igni_cloud_vm_memory_usage_bytes{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"})), \"igni_org_name\", \"$1\", \"igni_org_id\", \"(.+)\") unless on (igni_org_id) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}))))",
+          "legendFormat": "{{igni_org_name}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 29,
+      "gridPos": {
+        "h": 11,
+        "w": 12,
+        "x": 0,
+        "y": 85
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Traffic by kind of workspace",
+      "description": "Network and disk bytes per second by who the workspaces belong to: `person`, `app` or `space`, across the selected organisations, from the Fleet snapshot igni server reads. igni server reports traffic by organisation and kind, never by person.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (igni_producer_kind, network_io_direction) (max by (igni_org_id, igni_producer_kind, network_io_direction) (igni_cloud_vm_network_io_rate_bytes_per_second{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"}))",
+          "legendFormat": "{{igni_producer_kind}} network {{network_io_direction}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (igni_producer_kind, disk_io_direction) (max by (igni_org_id, igni_producer_kind, disk_io_direction) (igni_cloud_vm_disk_io_rate_bytes_per_second{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"}))",
+          "legendFormat": "{{igni_producer_kind}} disk {{disk_io_direction}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 30,
+      "gridPos": {
+        "h": 11,
+        "w": 12,
+        "x": 12,
+        "y": 85
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Node CPU in use against CPUs",
+      "description": "CPUs busy on each node (its VMs and its own work; 4 is four CPUs fully busy) as a solid line, and the CPUs it has as a dashed one, from the Fleet snapshot igni server reads. The node agent's own view, split by mode, is \"Node CPU busy\" above.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_node_id) (igni_cloud_node_cpu_usage{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_node_id=~\"$node\"})",
+          "legendFormat": "{{igni_node_id}} in use",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_node_id) (igni_cloud_node_cpu_limit{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_node_id=~\"$node\"})",
+          "legendFormat": "{{igni_node_id}} CPUs",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 31,
+      "gridPos": {
+        "h": 11,
+        "w": 12,
+        "x": 0,
+        "y": 96
+      }
+    },
+    {
+      "type": "table",
+      "title": "Nodes as igni server sees them",
+      "description": "Each node in the Fleet snapshot igni server reads: its VMs, the memory in use and the memory it can give VMs (its CPUs are in the graph beside). The same figures as the portal's Cloud page; the gateway's own view is \"Node states\" above.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_node_id) (igni_cloud_node_vms{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_node_id=~\"$node\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_node_id) (igni_cloud_node_memory_usage_bytes{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_node_id=~\"$node\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_node_id) (igni_cloud_node_memory_limit_bytes{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_node_id=~\"$node\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "igni_node_id",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "includeByName": {
+              "igni_node_id": true,
+              "Value #A": true,
+              "Value #B": true,
+              "Value #C": true
+            },
+            "indexByName": {
+              "igni_node_id": 0,
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 3
+            },
+            "renameByName": {
+              "igni_node_id": "Node",
+              "Value #A": "VMs",
+              "Value #B": "Memory in use",
+              "Value #C": "Memory"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": false,
+            "minWidth": 70
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "igni_node_id"
+            },
+            "properties": [
+              {
+                "id": "custom.wrapText",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "igni_node_id"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #A"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #A"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #B"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #C"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Node",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        }
+      },
+      "id": 32,
+      "gridPos": {
+        "h": 11,
+        "w": 12,
+        "x": 12,
+        "y": 96
+      }
+    },
+    {
+      "type": "row",
+      "title": "Licence and background work",
+      "id": 33,
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 107
       }
     },
     {
@@ -2458,12 +3068,12 @@
         "wideLayout": true,
         "showPercentChange": false
       },
-      "id": 27,
+      "id": 34,
       "gridPos": {
         "h": 4,
         "w": 8,
         "x": 0,
-        "y": 74
+        "y": 108
       }
     },
     {
@@ -2530,12 +3140,12 @@
         "wideLayout": true,
         "showPercentChange": false
       },
-      "id": 28,
+      "id": 35,
       "gridPos": {
         "h": 4,
         "w": 8,
         "x": 8,
-        "y": 74
+        "y": 108
       }
     },
     {
@@ -2599,12 +3209,12 @@
         "wideLayout": true,
         "showPercentChange": false
       },
-      "id": 29,
+      "id": 36,
       "gridPos": {
         "h": 4,
         "w": 8,
         "x": 16,
-        "y": 74
+        "y": 108
       }
     },
     {
@@ -2674,12 +3284,12 @@
           "sort": "desc"
         }
       },
-      "id": 30,
+      "id": 37,
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 78
+        "y": 112
       }
     },
     {
@@ -2749,12 +3359,12 @@
           "sort": "desc"
         }
       },
-      "id": 31,
+      "id": 38,
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 78
+        "y": 112
       }
     }
   ]

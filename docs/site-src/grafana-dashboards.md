@@ -10,8 +10,8 @@ Set `OTEL_EXPORTER_OTLP_ENDPOINT=http://<collector>:4318` for each component: on
 |---|---|
 | igni · Overview | Is every component reporting, and which version? Postgres and Redis, audit records lost, igni server's 5xx share, model traffic and connection errors, cloud workspaces awake, Laya's latency; every component's request and error rate; the busiest organisations and models; the newest errors in the logs |
 | igni · Models & cost | Requests and tokens by model, organisation, connection and who asked; the prompt cache's share; estimated spend at your prices; time to last token, connection latency, queueing; 429s and errors per connection; usage budgets |
-| igni · Agents & tools | Agent runs and their duration, tool calls by outcome, permission decisions and the newest denials, and Laya: its time, where it goes, its outcomes |
-| igni · Cloud workspaces & Fleet | VMs by state; wakes, their failures and times; suspends, snapshots, layer builds; node states, memory, CPU and load; per-VM CPU, memory, disk and network; the licence and overdue erasures |
+| igni · Agents & tools | Agent runs and their duration, tokens igni used (input, output, cache read and write) and its prompt-cache read share, tool calls by outcome, permission decisions and the newest denials, and Laya: its time, where it goes, its outcomes |
+| igni · Cloud workspaces & Fleet | VMs by state; wakes, their failures and times; suspends, snapshots, layer builds; node states, memory, CPU and load; per-VM CPU, memory, disk and network; as igni server sees them, each organisation's workspace network, disk and memory and each node's CPUs in use against its CPUs; the licence and overdue erasures |
 | igni · Extensions | Each extension's HTTP requests, errors and latency, tool calls, calls back to igni, MCP requests and logs |
 | igni · App sessions | The igni app's time to first event, run failures, calls to igni, page load, uncaught errors and desktop backend crashes |
 | igni · Trace explorer | Traces by service and duration, failed traces, the service map, and each trace's log lines |
@@ -38,6 +38,8 @@ A turn is one trace from the igni app's window to the tools it ran: the window's
 | Extensions | traces, metrics and logs | igni-service and igni-extension after 0.2.6, with the `otel` extra |
 
 A component that does not send yet leaves its panels empty and breaks nothing else. With an older Fleet, Cloud workspaces & Fleet shows only the VM counts igni server reports.
+
+Cloud workspaces & Fleet has two views of the same workspaces: the node agents' own, per VM and node, and in the row "Workspaces and nodes as igni server sees them" the figures igni server reads from Fleet for the portal's Cloud page, per organisation and kind of workspace and per node. igni server's view needs no node agent exporting to your collector; each panel's description says which it reads. On Agents & tools, igni's prompt-cache read share counts each provider's way: a Claude model (which reports cache writes and leaves the cache out of its input) as cache reads over input plus cache reads and writes, an OpenAI-compatible or Gemini model as cache reads over input.
 
 ## In your own Grafana
 

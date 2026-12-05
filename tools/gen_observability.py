@@ -1431,6 +1431,20 @@ IGNI = f'job=~".*/igni", instance=~"$instance", {ENV}'
 DECISIONS = f'job=~".*igni-decisions", {ENV}'
 
 
+def _cache_read_share() -> str:
+    """Each model's share of its prompt read from the cache, in the provider's own way of counting input.
+
+    A model with a `cache_write` series counts input apart from the cache (Anthropic); the left side of the
+    `or` only matches those. Every other model's input already holds its cache reads.
+    """
+
+    def tokens(direction: str) -> str:
+        return f'sum by (llm_model_name) (rate(igni_llm_tokens_total{{{IGNI}, igni_token_direction="{direction}"}}[{RATE}]))'
+
+    read = f'({tokens("cache_read")} or (0 * {tokens("input")}))'
+    return f'({read} / ({tokens("input")} + {read} + {tokens("cache_write")})) or ({read} / {tokens("input")})'
+
+
 def agents() -> dict[str, Any]:
     g = Layout()
     run_filter = f'{IGNI}, agent_name=~"$agent"'
@@ -1446,7 +1460,7 @@ def agents() -> dict[str, Any]:
             stack=True,
             overrides=[_color('error', 'red'), _color('ok', 'green')],
         ),
-        w=8,
+        w=12,
     )
     g.add(
         timeseries(
@@ -1459,23 +1473,47 @@ def agents() -> dict[str, Any]:
             ],
             unit='s',
         ),
-        w=8,
+        w=12,
     )
     g.add(
         timeseries(
             'Tokens igni used, by model',
-            'Tokens per second as igni counted them for its own model calls, input and output, by '
-            'model. This includes models igni reaches without igni server (a local model, a person\'s '
-            'own key); the Models & cost dashboard is igni server\'s billed view.',
+            'Tokens per second as igni counted them for its own model calls, by model and direction: '
+            '`input`, `output`, and the prompt cache\'s `cache_read` and `cache_write`, each as the '
+            'provider reported it. A Claude prompt is `input` + `cache_read` + `cache_write` (Anthropic '
+            'counts the cache apart); an OpenAI-compatible or Gemini model\'s `input` already holds its '
+            '`cache_read` and it reports no writes, so the lines are not stacked. This includes models '
+            'igni reaches without igni server (a local model, a person\'s own key); the Models & cost '
+            'dashboard is igni server\'s billed view.',
             [
                 (
                     f'sum by (llm_model_name, igni_token_direction) (rate(igni_llm_tokens_total{{{IGNI}}}[{RATE}]))',
                     '{{llm_model_name}} {{igni_token_direction}}',
                 )
             ],
-            stack=True,
+            legend_calcs=(),
         ),
-        w=8,
+        w=24,
+        h=LIST_H,
+    )
+    g.add(
+        timeseries(
+            "igni's prompt-cache read share by model",
+            'The share of each model\'s prompt that igni read from the provider\'s cache. A model that '
+            'reports `cache_write` (Claude) counts its input apart from the cache, so its share is '
+            '`cache_read` / (`input` + `cache_read` + `cache_write`); a model that reports no writes '
+            '(OpenAI-compatible, Gemini) counts its cache reads inside its input, so its share is '
+            '`cache_read` / `input`. Which kind a model is comes from whether it has a `cache_write` '
+            'series (from an igni\'s first cache write until that igni stops): a Claude model on igni '
+            'restarted since its last write counts the second way until it writes again. A model with no '
+            'cache shows 0. igni server\'s own view, for the models it serves, is "Cache read share by '
+            'model" on Models & cost.',
+            [(_cache_read_share(), '{{llm_model_name}}')],
+            unit='percentunit',
+            legend_calcs=(),
+        ),
+        w=24,
+        h=8,
     )
 
     g.row('Tool calls and permission decisions')
@@ -1709,6 +1747,8 @@ def _color(name: str, color: str) -> dict[str, Any]:
 GATEWAY = f'job=~".*igni-gateway", {ENV}'
 NODE = f'job=~".*igni-node-agent", igni_node_id=~"$node", {ENV}'
 NODE_VM = f'{NODE}, igni_org_id=~"$org"'
+CLOUD = f'{SERVER}, igni_org_id=~"$org"'
+CLOUD_NODE = f'{SERVER}, igni_node_id=~"$node"'
 WAKE_ERRORS = 'bad_request|not_found|conflict|fenced|insufficient_memory|stopping|internal'
 
 
@@ -1980,8 +2020,9 @@ def fleet() -> dict[str, Any]:
     g.add(
         timeseries(
             'Node CPU busy',
-            'The share of each node\'s CPU time not idle (user, system, iowait and steal together). '
-            'Steal above a few percent on a cloud node means the hypervisor below is oversubscribed.',
+            'The share of each node\'s CPU time not idle (user, system, iowait and steal together), from '
+            'each node agent. Steal above a few percent on a cloud node means the hypervisor below is '
+            'oversubscribed. igni server\'s CPUs in use against CPUs is in the last row.',
             [
                 (
                     '1 - '
@@ -2089,8 +2130,9 @@ def fleet() -> dict[str, Any]:
     g.add(
         timeseries(
             'Disk I/O, busiest VMs',
-            'Bytes per second the five busiest VMs read from and wrote to storage. A workspace writing '
-            'heavily for a long time is building or indexing something large.',
+            'Bytes per second the five busiest VMs read from and wrote to storage, from each node agent. '
+            'A workspace writing heavily for a long time is building or indexing something large. '
+            'igni server\'s per-organisation view is in the row below.',
             [
                 (
                     f'topk(5, sum by (igni_producer_id) (rate(igni_node_vm_disk_read_bytes_total{{{NODE_VM}}}[{RATE}])))',
@@ -2109,8 +2151,8 @@ def fleet() -> dict[str, Any]:
         timeseries(
             'Network, busiest VMs',
             'Bytes per second the five busiest VMs sent and received on their network interface: model '
-            'calls through igni server, package downloads, git. Internet access refused is in the node '
-            'events above.',
+            'calls through igni server, package downloads, git. From each node agent; igni server\'s '
+            'per-organisation view is in the row below. Internet access refused is in the node events above.',
             [
                 (
                     f'topk(5, sum by (igni_producer_id) (rate(igni_node_vm_network_transmit_bytes_total{{{NODE_VM}}}[{RATE}])))',
@@ -2136,6 +2178,147 @@ def fleet() -> dict[str, Any]:
             ],
         ),
         w=8,
+    )
+
+    g.row('Workspaces and nodes as igni server sees them')
+    g.add(
+        timeseries(
+            'Workspace network per organisation',
+            'Bytes per second all of an organisation\'s workspaces receive and transmit, from '
+            'the Fleet snapshot igni server reads for the portal\'s Cloud page (the maximum across igni '
+            'server replicas). It arrives even when the node agents send nothing to your collector; the '
+            'node agent\'s own per-VM view is "Network, busiest VMs" above.',
+            [
+                (
+                    f'topk({TOP}, '
+                    + org_named(
+                        f'sum by (igni_org_id, network_io_direction) (max by (igni_org_id, igni_producer_kind, network_io_direction) (igni_cloud_vm_network_io_rate_bytes_per_second{{{CLOUD}}}))'
+                    )
+                    + ')',
+                    '{{igni_org_name}} {{network_io_direction}}',
+                )
+            ],
+            unit='Bps',
+            legend_calcs=(),
+        ),
+        w=12,
+        h=LIST_H,
+    )
+    g.add(
+        timeseries(
+            'Workspace disk per organisation',
+            'Bytes per second all of an organisation\'s workspaces read from and write to storage, from '
+            'the Fleet snapshot igni server reads for the portal\'s Cloud page (the maximum across igni '
+            'server replicas). The node agent\'s own per-VM view is "Disk I/O, busiest VMs" above.',
+            [
+                (
+                    f'topk({TOP}, '
+                    + org_named(
+                        f'sum by (igni_org_id, disk_io_direction) (max by (igni_org_id, igni_producer_kind, disk_io_direction) (igni_cloud_vm_disk_io_rate_bytes_per_second{{{CLOUD}}}))'
+                    )
+                    + ')',
+                    '{{igni_org_name}} {{disk_io_direction}}',
+                )
+            ],
+            unit='Bps',
+            legend_calcs=(),
+        ),
+        w=12,
+        h=LIST_H,
+    )
+    g.add(
+        timeseries(
+            'Workspace memory per organisation',
+            'Memory all of an organisation\'s workspaces use, from the Fleet snapshot igni server reads '
+            'for the portal\'s Cloud page (the maximum across igni server replicas). The node agent\'s '
+            'own per-VM view, with balloons and ceilings, is in the Per VM row above.',
+            [
+                (
+                    f'topk({TOP}, '
+                    + org_named(
+                        f'sum by (igni_org_id) (max by (igni_org_id, igni_producer_kind) (igni_cloud_vm_memory_usage_bytes{{{CLOUD}}}))'
+                    )
+                    + ')',
+                    '{{igni_org_name}}',
+                )
+            ],
+            unit='bytes',
+            legend_calcs=(),
+        ),
+        w=12,
+        h=LIST_H,
+    )
+    g.add(
+        timeseries(
+            'Traffic by kind of workspace',
+            'Network and disk bytes per second by who the workspaces belong to: `person`, `app` or '
+            '`space`, across the selected organisations, from the Fleet snapshot igni server reads. '
+            'igni server reports traffic by organisation and kind, never by person.',
+            [
+                (
+                    f'sum by (igni_producer_kind, network_io_direction) (max by (igni_org_id, igni_producer_kind, network_io_direction) (igni_cloud_vm_network_io_rate_bytes_per_second{{{CLOUD}}}))',
+                    '{{igni_producer_kind}} network {{network_io_direction}}',
+                ),
+                (
+                    f'sum by (igni_producer_kind, disk_io_direction) (max by (igni_org_id, igni_producer_kind, disk_io_direction) (igni_cloud_vm_disk_io_rate_bytes_per_second{{{CLOUD}}}))',
+                    '{{igni_producer_kind}} disk {{disk_io_direction}}',
+                ),
+            ],
+            unit='Bps',
+            legend_calcs=(),
+        ),
+        w=12,
+        h=LIST_H,
+    )
+    g.add(
+        timeseries(
+            'Node CPU in use against CPUs',
+            'CPUs busy on each node (its VMs and its own work; 4 is four CPUs fully busy) as a solid '
+            'line, and the CPUs it has as a dashed one, from the Fleet snapshot igni server reads. The '
+            'node agent\'s own view, split by mode, is "Node CPU busy" above.',
+            [
+                (f'max by (igni_node_id) (igni_cloud_node_cpu_usage{{{CLOUD_NODE}}})', '{{igni_node_id}} in use'),
+                (f'max by (igni_node_id) (igni_cloud_node_cpu_limit{{{CLOUD_NODE}}})', '{{igni_node_id}} CPUs'),
+            ],
+            legend_calcs=(),
+            overrides=[
+                {
+                    'matcher': {'id': 'byFrameRefID', 'options': 'B'},
+                    'properties': [
+                        {'id': 'custom.lineStyle', 'value': {'fill': 'dash', 'dash': [10, 10]}},
+                        {'id': 'custom.fillOpacity', 'value': 0},
+                    ],
+                }
+            ],
+        ),
+        w=12,
+        h=LIST_H,
+    )
+    g.add(
+        table(
+            'Nodes as igni server sees them',
+            'Each node in the Fleet snapshot igni server reads: its VMs, the memory in use and the memory '
+            'it can give VMs (its CPUs are in the graph beside). The same figures as the portal\'s Cloud '
+            'page; the gateway\'s own view is "Node states" above.',
+            [
+                (f'max by (igni_node_id) (igni_cloud_node_vms{{{CLOUD_NODE}}})', ''),
+                (f'max by (igni_node_id) (igni_cloud_node_memory_usage_bytes{{{CLOUD_NODE}}})', ''),
+                (f'max by (igni_node_id) (igni_cloud_node_memory_limit_bytes{{{CLOUD_NODE}}})', ''),
+            ],
+            columns={
+                'igni_node_id': 'Node',
+                'Value #A': 'VMs',
+                'Value #B': 'Memory in use',
+                'Value #C': 'Memory',
+            },
+            units={'Value #A': 'short', 'Value #B': 'bytes', 'Value #C': 'bytes'},
+            widths={'igni_node_id': 110, 'Value #A': 70},
+            filterable=False,
+            sort_by='igni_node_id',
+            join_on='igni_node_id',
+        ),
+        w=12,
+        h=LIST_H,
     )
 
     g.row('Licence and background work')
@@ -2220,7 +2403,8 @@ def fleet() -> dict[str, Any]:
             'igni_org_id',
             'igni_org_name',
             org_named(
-                f'max by (igni_org_id) (last_over_time(igni_node_vm_memory_used_bytes{{job=~".*igni-node-agent", {ENV}}}[$__range]))'
+                f'max by (igni_org_id) (last_over_time(igni_node_vm_memory_used_bytes{{job=~".*igni-node-agent", {ENV}}}[$__range]) '
+                f'or last_over_time(igni_cloud_vms{{{SERVER}}}[$__range]))'
             ),
         ),
     )

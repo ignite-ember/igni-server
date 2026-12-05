@@ -325,7 +325,7 @@
       "id": 2,
       "gridPos": {
         "h": 9,
-        "w": 8,
+        "w": 12,
         "x": 0,
         "y": 1
       }
@@ -411,15 +411,15 @@
       "id": 3,
       "gridPos": {
         "h": 9,
-        "w": 8,
-        "x": 8,
+        "w": 12,
+        "x": 12,
         "y": 1
       }
     },
     {
       "type": "timeseries",
       "title": "Tokens igni used, by model",
-      "description": "Tokens per second as igni counted them for its own model calls, input and output, by model. This includes models igni reaches without igni server (a local model, a person's own key); the Models & cost dashboard is igni server's billed view.",
+      "description": "Tokens per second as igni counted them for its own model calls, by model and direction: `input`, `output`, and the prompt cache's `cache_read` and `cache_write`, each as the provider reported it. A Claude prompt is `input` + `cache_read` + `cache_write` (Anthropic counts the cache apart); an OpenAI-compatible or Gemini model's `input` already holds its `cache_read` and it reports no writes, so the lines are not stacked. This includes models igni reaches without igni server (a local model, a person's own key); the Models & cost dashboard is igni server's billed view.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -446,12 +446,12 @@
           "custom": {
             "drawStyle": "line",
             "lineWidth": 1,
-            "fillOpacity": 25,
+            "fillOpacity": 8,
             "gradientMode": "opacity",
             "showPoints": "never",
             "spanNulls": false,
             "stacking": {
-              "mode": "normal",
+              "mode": "none",
               "group": "A"
             },
             "axisSoftMin": 0
@@ -472,10 +472,7 @@
         "legend": {
           "displayMode": "list",
           "placement": "bottom",
-          "calcs": [
-            "mean",
-            "max"
-          ],
+          "calcs": [],
           "showLegend": true
         },
         "tooltip": {
@@ -485,23 +482,95 @@
       },
       "id": 4,
       "gridPos": {
-        "h": 9,
-        "w": 8,
-        "x": 16,
-        "y": 1
+        "h": 11,
+        "w": 24,
+        "x": 0,
+        "y": 10
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "igni's prompt-cache read share by model",
+      "description": "The share of each model's prompt that igni read from the provider's cache. A model that reports `cache_write` (Claude) counts its input apart from the cache, so its share is `cache_read` / (`input` + `cache_read` + `cache_write`); a model that reports no writes (OpenAI-compatible, Gemini) counts its cache reads inside its input, so its share is `cache_read` / `input`. Which kind a model is comes from whether it has a `cache_write` series (from an igni's first cache write until that igni stops): a Claude model on igni restarted since its last write counts the second way until it writes again. A model with no cache shows 0. igni server's own view, for the models it serves, is \"Cache read share by model\" on Models & cost.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "((sum by (llm_model_name) (rate(igni_llm_tokens_total{job=~\".*/igni\", instance=~\"$instance\", deployment_environment_name=~\"$env\", igni_token_direction=\"cache_read\"}[$__rate_interval])) or (0 * sum by (llm_model_name) (rate(igni_llm_tokens_total{job=~\".*/igni\", instance=~\"$instance\", deployment_environment_name=~\"$env\", igni_token_direction=\"input\"}[$__rate_interval])))) / (sum by (llm_model_name) (rate(igni_llm_tokens_total{job=~\".*/igni\", instance=~\"$instance\", deployment_environment_name=~\"$env\", igni_token_direction=\"input\"}[$__rate_interval])) + (sum by (llm_model_name) (rate(igni_llm_tokens_total{job=~\".*/igni\", instance=~\"$instance\", deployment_environment_name=~\"$env\", igni_token_direction=\"cache_read\"}[$__rate_interval])) or (0 * sum by (llm_model_name) (rate(igni_llm_tokens_total{job=~\".*/igni\", instance=~\"$instance\", deployment_environment_name=~\"$env\", igni_token_direction=\"input\"}[$__rate_interval])))) + sum by (llm_model_name) (rate(igni_llm_tokens_total{job=~\".*/igni\", instance=~\"$instance\", deployment_environment_name=~\"$env\", igni_token_direction=\"cache_write\"}[$__rate_interval])))) or ((sum by (llm_model_name) (rate(igni_llm_tokens_total{job=~\".*/igni\", instance=~\"$instance\", deployment_environment_name=~\"$env\", igni_token_direction=\"cache_read\"}[$__rate_interval])) or (0 * sum by (llm_model_name) (rate(igni_llm_tokens_total{job=~\".*/igni\", instance=~\"$instance\", deployment_environment_name=~\"$env\", igni_token_direction=\"input\"}[$__rate_interval])))) / sum by (llm_model_name) (rate(igni_llm_tokens_total{job=~\".*/igni\", instance=~\"$instance\", deployment_environment_name=~\"$env\", igni_token_direction=\"input\"}[$__rate_interval])))",
+          "legendFormat": "{{llm_model_name}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 5,
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 21
       }
     },
     {
       "type": "row",
       "title": "Tool calls and permission decisions",
-      "id": 5,
+      "id": 6,
       "collapsed": false,
       "panels": [],
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 10
+        "y": 29
       }
     },
     {
@@ -617,12 +686,12 @@
           "sort": "desc"
         }
       },
-      "id": 6,
+      "id": 7,
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 11
+        "y": 30
       }
     },
     {
@@ -723,12 +792,12 @@
           "sort": "desc"
         }
       },
-      "id": 7,
+      "id": 8,
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 11
+        "y": 30
       }
     },
     {
@@ -923,12 +992,12 @@
           "fields": ""
         }
       },
-      "id": 8,
+      "id": 9,
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 20
+        "y": 39
       }
     },
     {
@@ -1019,25 +1088,25 @@
           "fields": ""
         }
       },
-      "id": 9,
+      "id": 10,
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 20
+        "y": 39
       }
     },
     {
       "type": "row",
       "title": "Laya, the decision model",
-      "id": 10,
+      "id": 11,
       "collapsed": false,
       "panels": [],
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 29
+        "y": 48
       }
     },
     {
@@ -1120,12 +1189,12 @@
           "sort": "desc"
         }
       },
-      "id": 11,
+      "id": 12,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 0,
-        "y": 30
+        "y": 49
       }
     },
     {
@@ -1217,12 +1286,12 @@
           "sort": "desc"
         }
       },
-      "id": 12,
+      "id": 13,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 8,
-        "y": 30
+        "y": 49
       }
     },
     {
@@ -1338,12 +1407,12 @@
           "sort": "desc"
         }
       },
-      "id": 13,
+      "id": 14,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 16,
-        "y": 30
+        "y": 49
       }
     },
     {
@@ -1423,12 +1492,12 @@
         "wideLayout": true,
         "showPercentChange": false
       },
-      "id": 14,
+      "id": 15,
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 39
+        "y": 58
       }
     },
     {
@@ -1488,12 +1557,12 @@
         "wideLayout": true,
         "showPercentChange": false
       },
-      "id": 15,
+      "id": 16,
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 39
+        "y": 58
       }
     },
     {
@@ -1563,12 +1632,12 @@
           "sort": "desc"
         }
       },
-      "id": 16,
+      "id": 17,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 8,
-        "y": 39
+        "y": 58
       }
     },
     {
@@ -1670,12 +1739,12 @@
           "sort": "desc"
         }
       },
-      "id": 17,
+      "id": 18,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 16,
-        "y": 39
+        "y": 58
       }
     }
   ]

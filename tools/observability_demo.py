@@ -95,7 +95,7 @@ EXAMPLES: dict[str, list[Any]] = {
     'agent.name': ['coder', 'reviewer', 'planner'],
     'igni.outcome': ['ok', 'ok', 'ok', 'ok', 'error'],
     'llm.model_name': MODELS,
-    'igni.token.direction': ['input', 'output'],
+    'igni.token.direction': ['input', 'output', 'cache_read', 'cache_write'],
     'tool.name': ['read_file', 'write_file', 'shell', 'web_fetch', 'grep'],
     'igni.permission.decision': ['', '', 'allow', 'allow', 'deny'],
     'gen_ai.tool.name': ['lookup_ticket', 'create_ticket', 'search_accounts'],
@@ -129,6 +129,8 @@ EXAMPLES: dict[str, list[Any]] = {
     'igni.vm.how': ['running', 'resumed', 'resumed', 'restored_from_base', 'cold_boot', 'insufficient_memory'],
     'igni.vm.reason': ['idle', 'idle', 'api', 'shutdown'],
     'igni.layer.outcome': ['ready', 'ready', 'ready', 'failed'],
+    'network.io.direction': ['receive', 'transmit'],
+    'disk.io.direction': ['read', 'write'],
 }
 
 # A typical value for a histogram, by metric name; the spread is log-normal around it.
@@ -189,6 +191,8 @@ GAUGES: dict[str, Any] = {
     'igni.cloud.node.vms': lambda: random.randint(3, 8),
     'igni.cloud.node.memory.usage': lambda: random.randint(20, 40) * 1024**3,
     'igni.cloud.node.memory.limit': lambda: 64 * 1024**3,
+    'igni.cloud.node.cpu.usage': lambda: random.uniform(4, 26),
+    'igni.cloud.node.cpu.limit': lambda: 32,
     'igni.decisions.model.loaded': lambda: 1,
     'igni_node_vm_memory_used_bytes': lambda: random.uniform(1.5, 6) * 1024**3,
     'igni_node_vm_memory_limit_bytes': lambda: 8 * 1024**3,
@@ -320,6 +324,31 @@ def combinations(metric: dict[str, Any]) -> list[dict[str, Any]]:
             for org in ORGS
             for state in ('working', 'idle', 'paused')
         ]
+    if name == 'igni.llm.tokens':
+        # Claude reports cache writes and an input without the cache; an OpenAI model's input holds its cache
+        # reads and it reports no writes; the local model has no cache.
+        directions = {
+            'claude': ['input', 'output', 'cache_read', 'cache_write'],
+            'gpt': ['input', 'output', 'cache_read'],
+            'qwen': ['input', 'output'],
+        }
+        return [
+            {'llm.model_name': model, 'igni.token.direction': direction}
+            for model in MODELS
+            for family, listed in directions.items()
+            if family in model
+            for direction in listed
+        ]
+    if name.startswith('igni.cloud.node.'):
+        return [{'igni.node.id': node} for node in NODES]
+    if name in ('igni.cloud.vm.network.io.rate', 'igni.cloud.vm.disk.io.rate'):
+        key = 'network.io.direction' if 'network' in name else 'disk.io.direction'
+        return [
+            {'igni.org.id': org, 'igni.producer.kind': kind, key: direction}
+            for org in ORGS
+            for kind in ('person', 'app', 'space')
+            for direction in EXAMPLES[key]
+        ]
     if name == 'igni.org.info':
         return [{'igni.org.id': org, 'igni.org.name': ORG_NAMES[org]} for org in ORGS]
     if name == 'igni.connection.info':
@@ -387,6 +416,14 @@ def counter_step(metric: dict[str, Any], attributes: dict[str, Any]) -> float:
         base = 1800 if attributes.get('gen_ai.token.type', attributes.get('igni.token.direction')) != 'output' else 350
         if name == 'igni.model.cache.tokens':
             base = 1100 if attributes.get('igni.cache.operation') == 'read' else 150
+        if name == 'igni.llm.tokens':
+            claude = 'claude' in attributes['llm.model_name']
+            base = {
+                'input': 400 if claude else 1800,
+                'output': 350,
+                'cache_read': 3000 if claude else 900,
+                'cache_write': 300,
+            }[attributes['igni.token.direction']]
         return random.randint(base // 2, base * 2)
     if unit == 's':
         return random.uniform(0.5, 3.0) if 'idle' not in str(attributes) else random.uniform(10, 25)
@@ -415,6 +452,21 @@ def histogram_value(metric: dict[str, Any], attributes: dict[str, Any]) -> float
     return max(0.0001, random.lognormvariate(math.log(median), 0.6))
 
 
+#: Bytes a second per organisation and kind of workspace, by direction; people above apps and spaces.
+TRAFFIC = {
+    'igni.cloud.vm.network.io.rate': {'receive': 900_000, 'transmit': 250_000},
+    'igni.cloud.vm.disk.io.rate': {'read': 3_000_000, 'write': 1_800_000},
+}
+_ORG_WEIGHT = {ORGS[0]: 1.0, ORGS[1]: 0.55, ORGS[2]: 0.25}
+_KIND_WEIGHT = {'person': 1.0, 'app': 0.4, 'space': 0.2}
+
+
+def traffic(name: str, attributes: dict[str, Any]) -> float:
+    direction = attributes.get('network.io.direction') or attributes.get('disk.io.direction')
+    base = TRAFFIC[name][direction] * _ORG_WEIGHT[attributes['igni.org.id']]
+    return base * _KIND_WEIGHT[attributes['igni.producer.kind']] * random.uniform(0.4, 1.6)
+
+
 def gauge_callback(metric: dict[str, Any], combos: list[dict[str, Any]]):
     name = metric['name']
     make = GAUGES.get(name, lambda: random.randint(0, 5))
@@ -427,6 +479,8 @@ def gauge_callback(metric: dict[str, Any], combos: list[dict[str, Any]]):
                 value = 1 if attributes['state'] == 'valid' else 0
             if name == 'igni_gateway_node_state':
                 value = 1
+            if name in TRAFFIC:
+                value = traffic(name, attributes)
             observations.append(Observation(value, attributes))
         return observations
 

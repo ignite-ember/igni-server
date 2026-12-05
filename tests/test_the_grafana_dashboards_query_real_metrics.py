@@ -351,6 +351,32 @@ class TestTheDashboardsAreUsable:
                     continue
                 assert len(panel.get('description', '')) > 80, f'{dashboard["title"]} / {panel["title"]}'
 
+    def test_every_metric_igni_server_records_has_a_panel(self):
+        """A metric igni server sends that no panel draws is one a customer collects and never sees.
+
+        The series bridged from /metrics are read on the metrics overview (charts/igni/files/dashboard.json)
+        and by the alert rules, so they are not held to it.
+        """
+        bridged = {metric.otel for metric in BRIDGED_METRICS}
+        drawn = {
+            name
+            for dashboard in _dashboards()
+            for panel in _panels(dashboard)
+            for target in panel.get('targets', [])
+            if target.get('datasource', {}).get('type') == 'prometheus'
+            for name in _metric_names(target.get('expr', ''))
+        }
+        undrawn = []
+        for metric in _catalog()['igni-server']['metrics']:
+            if metric['name'] in bridged:
+                continue
+            base = gen.prometheus_name(metric['name'], metric['type'], metric.get('unit', ''))
+            names = {f'{base}_bucket', f'{base}_sum', f'{base}_count'} if metric['type'] == 'histogram' else {base}
+            if not names & drawn:
+                undrawn.append(base)
+
+        assert not undrawn, f'no dashboard panel queries these igni server metrics: {undrawn}'
+
     def test_every_datasource_is_a_variable(self):
         """A datasource uid written into a dashboard imports as "datasource not found" everywhere else."""
         for dashboard in _dashboards():

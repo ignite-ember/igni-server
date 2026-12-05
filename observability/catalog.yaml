@@ -78,6 +78,9 @@ components:
     metrics:
       - {name: igni.agent.runs, type: counter, unit: '{run}', attributes: [agent.name, igni.outcome]}
       - {name: igni.agent.run.duration, type: histogram, unit: s, attributes: [agent.name, igni.outcome]}
+      # igni.token.direction: input, output, cache_read, cache_write (igni-core after 1.0.18; before, input and
+      # output only). A Claude prompt is input + cache_read + cache_write; an OpenAI-compatible or Gemini input
+      # already holds cache_read, and such a model reports no cache_write.
       - {name: igni.llm.tokens, type: counter, unit: '{token}', attributes: [llm.model_name, igni.token.direction]}
       - {name: igni.tool.calls, type: counter, unit: '{call}', attributes: [tool.name, igni.outcome, igni.permission.decision]}
 

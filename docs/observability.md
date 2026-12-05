@@ -431,11 +431,24 @@ observability/README.md is the full guide; in short:
 |---|---|
 | igni · Overview | Is every component reporting, which version, are Postgres and Redis reachable, any audit record lost; error rates and request volume for every component; cloud workspaces awake; the busiest organisations and models; the newest errors in the logs |
 | igni · Models & cost | Requests and tokens per organisation, model and connection; the prompt cache's share; estimated spend at your prices; time to last token, connection latency, queueing; 429s and errors per connection; budgets |
-| igni · Agents & tools | Agent runs and durations; tool calls by outcome; permission decisions and denials; Laya's latency, where it goes, and its outcomes |
-| igni · Cloud workspaces & Fleet | VMs by state; wakes, their failures and times; suspends, snapshots, layer builds; node capacity, CPU and memory; per-VM CPU, memory, disk and network; the licence and erasures |
+| igni · Agents & tools | Agent runs and durations; tokens igni used by direction (input, output, cache read and write) and its prompt-cache read share; tool calls by outcome; permission decisions and denials; Laya's latency, where it goes, and its outcomes |
+| igni · Cloud workspaces & Fleet | VMs by state; wakes, their failures and times; suspends, snapshots, layer builds; node capacity, CPU and memory; per-VM CPU, memory, disk and network; as igni server sees them, each organisation's workspace network, disk and memory, traffic by kind of workspace, and each node's CPUs in use against its CPUs; the licence and erasures |
 | igni · Extensions | Each extension's requests, errors and latency, tool calls, calls back to igni, logs |
 | igni · App sessions | The igni app's time to first event, run failures, RPC latency, page load, uncaught errors, desktop backend crashes |
 | igni · Trace explorer | Tempo search by service and duration, failed traces, the service map, and each trace's log lines |
+
+**Two views of a cloud workspace.** Cloud workspaces & Fleet reads Fleet's
+node agents (per VM, by producer and node) and, in its row "Workspaces and
+nodes as igni server sees them", the gauges igni server makes from the Fleet
+snapshot it reads for the portal's Cloud page (per organisation and kind of
+workspace, per node). igni server's view arrives even when the node agents send
+nothing to your collector; each panel's description says which one it reads.
+
+**igni's prompt cache.** "igni's prompt-cache read share by model" on Agents &
+tools divides each provider's figures its own way: a model that reports
+`cache_write` (Claude) as `cache_read` / (`input` + `cache_read` +
+`cache_write`), any other (OpenAI-compatible, Gemini, whose `input` already
+holds the cache reads) as `cache_read` / `input`.
 
 **Your own Grafana.** Import `observability/grafana/dashboards/*.json`, or on
 Kubernetes let the Grafana sidecar import them as ConfigMaps:
@@ -491,7 +504,7 @@ use those menus, or use the Trace explorer's search panels.
 | igni server | traces | 0.7.0 to 0.13.0 |
 | igni server | metrics, logs, organisation and connection names, the cloud gauges | the release after 0.13.0 |
 | igni | traces and metrics of runs, model calls and tool calls (Agents & tools) | 1.0.18 and earlier, with its `otel` extra |
-| igni | logs, the igni app window's spans, the extension hand-off | the release after 1.0.18 |
+| igni | logs, the igni app window's spans, the extension hand-off, the prompt cache's `cache_read` and `cache_write` tokens | the release after 1.0.18 |
 | The decision model | spans, metrics and logs | an image with an igni-core after 1.0.18 |
 | The igni app | the window's spans (App sessions) | the release after 1.0.18, with igni after 1.0.18 |
 | Fleet gateway and node agents | traces and metrics (Cloud workspaces & Fleet) | the release after 0.1.13 |

@@ -132,8 +132,8 @@ every panel draws.
 |---|---|
 | **igni · Overview** | Is every component reporting, and which version? Are Postgres and Redis reachable? Any audit records lost? igni server's 5xx share, model traffic, connection errors, cloud workspaces awake, Laya's latency; every component's request and error rate; the busiest organisations and models; log volume and the newest errors |
 | **igni · Models & cost** | Requests and tokens by model, organisation, connection and who asked; how much of the prompt the provider's cache served; estimated spend at your prices; time to last token, connection answer time, queueing for a slot; 429s and other errors per connection; usage budgets and refusals |
-| **igni · Agents & tools** | Agent runs by outcome and duration; tokens igni used; tool calls by outcome; permission decisions (allow, deny) and the newest denied calls; Laya: time per route, where it goes (queue, inference, model load), outcomes, and the same calls as igni server relayed them |
-| **igni · Cloud workspaces & Fleet** | VMs by state; wakes by how, their failures, refusals and busy replies; wake, ensure-running, suspend and connect times; snapshot sizes; layer builds; node states, memory, room for new VMs, CPU and load; the busiest VMs by CPU, memory, disk and network; the licence, erasures overdue, background jobs |
+| **igni · Agents & tools** | Agent runs by outcome and duration; tokens igni used by direction (`input`, `output`, `cache_read`, `cache_write`) and its prompt-cache read share by model; tool calls by outcome; permission decisions (allow, deny) and the newest denied calls; Laya: time per route, where it goes (queue, inference, model load), outcomes, and the same calls as igni server relayed them |
+| **igni · Cloud workspaces & Fleet** | VMs by state; wakes by how, their failures, refusals and busy replies; wake, ensure-running, suspend and connect times; snapshot sizes; layer builds; node states, memory, room for new VMs, CPU and load; the busiest VMs by CPU, memory, disk and network; as igni server sees them: each organisation's workspace network, disk and memory, traffic by kind of workspace, each node's CPUs in use against its CPUs, VMs and memory per node; the licence, erasures overdue, background jobs |
 | **igni · Extensions** | Per extension: HTTP requests, 5xx share and latency; tool calls and their time; calls back to igni; outgoing HTTP; MCP requests; logs |
 | **igni · App sessions** | The igni app's time to first event, run outcomes and length, calls to igni and their failures, commands and approvals, page load, uncaught errors, desktop backend starts and crashes, the newest failed traces |
 | **igni · Trace explorer** | Traces by service and duration, failed traces, the service map, the slowest model requests, decisions and wakes, and each service's log lines |
@@ -266,7 +266,17 @@ numbers. Metrics a component records itself are not affected.
   `OTEL_SEMCONV_STABILITY_OPT_IN=http`; the panels read either.
 - **The cloud gauges** igni server reports come from the replica that got the
   Fleet gateway's newest snapshot; the dashboards take the maximum across
-  replicas.
+  replicas. Cloud workspaces & Fleet shows them in their own row, "Workspaces
+  and nodes as igni server sees them", beside the node agents' per-VM panels:
+  igni server's view is per organisation and kind of workspace (never per
+  person) and arrives without the node agents exporting; the node agents' is per
+  VM and node. Each panel's description names its source.
+- **igni's prompt-cache read share** counts each provider's way: a model that
+  reports `cache_write` (Claude, whose `input` leaves the cache out) is
+  `cache_read / (input + cache_read + cache_write)`; any other model
+  (OpenAI-compatible, Gemini, whose `input` holds its cache reads) is
+  `cache_read / input`. igni before the release after 1.0.18 reports only
+  `input` and `output`, and the share then reads 0.
 - **The app's numbers** exist only where the connectors run: without
   `span_metrics` and `signal_to_metrics`, the App sessions dashboard is empty
   while the traces are in Tempo.
