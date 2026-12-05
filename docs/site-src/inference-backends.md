@@ -240,6 +240,8 @@ Each usage row records the connection that served the turn (`backend_id`) and it
 
 The agent never talks to a GPU. On start it calls `GET /v1/chat/models`, which returns the model ids its organisation may use — its own connections' and the operator's backends' — and deliberately no upstream URL, and registers each one locally pointing at `{api_url}/v1` with the api key set to the sentinel `cloud_token`, swapped for the access token the agent already holds at call time. Entries you wrote yourself are never overwritten; if no default is set, the first entry in the local registry becomes it.
 
+The list answers a person's session, an app's token and a space's token alike (an app in the cloud runs igni too); for an app in a group, and its spaces, the group's default model comes first, which igni takes as its default. A person's list is not reordered.
+
 Each entry also carries `max_output_tokens` and its `max_output_tokens_source`, which the agent uses as the model's `max_tokens`, and `context_length` when a server reported one; see [Output length](#output-length).
 
 `api_url` defaults to empty, and discovery is skipped quietly until you set it in `~/.igni/config.yaml` — and again when no access token is stored, since the call is made with one. The fetch has a 3-second timeout and every failure is soft: the agent boots on whatever is already in local config.
