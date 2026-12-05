@@ -36,6 +36,7 @@ import { rankOf, type Rank } from '../people/ranks'
 import type { TeamTab } from '../team/teamKinds'
 import type { Status } from '../../ui/StatusDot'
 import { countOf } from '../../utils/plural'
+import { cacheShare } from './homeInsights'
 
 const DAY = 86_400_000
 
@@ -345,6 +346,8 @@ export interface PersonUsage {
   requests: number
   /** Their share of the busiest person's tokens, 0–1, for the bar. */
   share: number
+  /** The share of their input the prompt cache served; null when no provider reported its cache. */
+  cached: number | null
 }
 
 /** The people who used igni most in the last 30 days (the team list's own window), busiest first. */
@@ -358,6 +361,7 @@ export function busiestPeople(members: TeamMember[], limit = 5, superAdminId?: s
     tokens: m.total_tokens,
     requests: m.total_requests,
     share: top > 0 ? m.total_tokens / top : 0,
+    cached: cacheShare(m.cache_read_tokens, m.cache_reported_input_tokens),
   }))
 }
 
@@ -367,23 +371,39 @@ export interface GroupUsage {
   people: number
   tokens: number
   share: number
+  /** The share of its members' input the prompt cache served; null when no provider reported its cache. */
+  cached: number | null
 }
+
+interface GroupTally {
+  groupId: string
+  name: string
+  people: number
+  tokens: number
+  /** Summed over the members whose provider reported its cache; null while none has. */
+  cacheRead: number | null
+  cacheOf: number | null
+}
+
+const plus = (sum: number | null, n: number | null | undefined) => (n == null ? sum : (sum ?? 0) + n)
 
 /** Tokens per group, summed over its members; only groups whose people used igni. */
 export function usageByGroup(members: TeamMember[], memberships: OrgGroupMembership[]): GroupUsage[] {
   const groupOf = new Map(memberships.map((m) => [m.user_id, m]))
-  const totals = new Map<string, GroupUsage>()
+  const totals = new Map<string, GroupTally>()
   for (const m of members) {
     const g = groupOf.get(m.user_id)
     if (!g || m.total_tokens <= 0) continue
-    const row = totals.get(g.group_id) ?? { groupId: g.group_id, name: g.group_name, people: 0, tokens: 0, share: 0 }
+    const row = totals.get(g.group_id) ?? { groupId: g.group_id, name: g.group_name, people: 0, tokens: 0, cacheRead: null, cacheOf: null }
     row.people += 1
     row.tokens += m.total_tokens
+    row.cacheRead = plus(row.cacheRead, m.cache_read_tokens)
+    row.cacheOf = plus(row.cacheOf, m.cache_reported_input_tokens)
     totals.set(g.group_id, row)
   }
   const rows = [...totals.values()].sort((a, b) => b.tokens - a.tokens)
   const all = rows.reduce((s, r) => s + r.tokens, 0)
-  return rows.map((r) => ({ ...r, share: all > 0 ? r.tokens / all : 0 }))
+  return rows.map(({ cacheRead, cacheOf, ...r }) => ({ ...r, share: all > 0 ? r.tokens / all : 0, cached: cacheShare(cacheRead, cacheOf) }))
 }
 
 // ─── People ─────────────────────────────────────────────────────────

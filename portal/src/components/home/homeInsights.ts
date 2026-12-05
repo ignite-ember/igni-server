@@ -27,8 +27,11 @@ export interface ModelRow {
  * too old to say.
  */
 export function cacheShareOf(m: Pick<ModelUsage, 'cache_read_tokens' | 'cache_reported_input_tokens'>): number | null {
-  const read = m.cache_read_tokens
-  const of = m.cache_reported_input_tokens
+  return cacheShare(m.cache_read_tokens, m.cache_reported_input_tokens)
+}
+
+/** What the prompt cache read as a share of the input it is reported against; null when either is unknown or there is none. */
+export function cacheShare(read: number | null | undefined, of: number | null | undefined): number | null {
   if (read == null || of == null || of <= 0) return null
   return Math.min(Math.max(read / of, 0), 1)
 }
@@ -45,6 +48,11 @@ export function modelCacheLine(usage: ModelUsage | undefined): string {
   const share = usage ? cacheShareOf(usage) : null
   if (share === null) return 'No request for it reported its cache in the last 30 days.'
   return `${percentWords(share)} of your organisation's input to it in the last 30 days was read from the cache, on every connection that serves it.`
+}
+
+/** "1 request", "1,204 requests". */
+export function requestWords(n: number): string {
+  return n === 1 ? '1 request' : `${n.toLocaleString()} requests`
 }
 
 /** "88% from cache". */

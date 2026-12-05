@@ -24,12 +24,18 @@ time (`PATCH`, not `PUT`). Upgrade Fleet to 0.1.13 first, node agents before the
 
 ### Added
 
-- **How much of each model's input the prompt cache served.** `GET /v1/portal/usage/models` reports each
+- **How much of the input the prompt cache served.** `GET /v1/portal/usage/models` reports each
   model's `cache_read_tokens`, `cache_write_tokens` and `cache_reported_input_tokens` — the input of the requests
   whose provider reported its cache, so a node that says nothing does not dilute the share — and takes
   `model` to ask for one model alone. Home's **Most-used models** says it beside each model's requests
   ("30 requests · 88% from cache"), and a Claude model's page says it of the organisation's last 30 days for
-  its org admins.
+  its org admins. `GET /v1/portal/usage` reports the same of the whole window as `total_cache_read_tokens`,
+  `total_cache_write_tokens` and `total_cache_reported_input_tokens`, for the caller or, with `team`, the
+  organisation, and `GET /v1/portal/team` each member's 30 days as `cache_read_tokens`, `cache_write_tokens`
+  and `cache_reported_input_tokens`; each is null, not 0, when no provider reported its cache. Home's usage
+  totals gain **From the prompt cache** ("91%"), following the You / Team switch and absent when nothing
+  reported it, and **Busiest people** and **By group** say it beside each person's requests and each group's
+  people, a group's over its members whose provider reported it.
 
 - **A Claude model's prompt cache can be kept for an hour.** A model's own settings on a Claude connection
   (Anthropic, Foundry, Vertex AI, Bedrock) take `prompt_cache_ttl` (`5m` or `1h`; refused on any other

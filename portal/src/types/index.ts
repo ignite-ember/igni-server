@@ -737,6 +737,12 @@ export interface TeamMember {
   status: TeamMemberStatus
   total_requests: number
   total_tokens: number
+  /** Input the prompt cache served them over the 30 days; null when no provider reported its cache. Absent from an older server. */
+  cache_read_tokens?: number | null
+  /** Input the prompt cache stored for them over the 30 days; null when no provider reported a write. */
+  cache_write_tokens?: number | null
+  /** The input of their requests whose provider reported its cache: what `cache_read_tokens` is a share of. */
+  cache_reported_input_tokens?: number | null
   last_active: string | null
   joined_at: string
   /** Still holds a temporary password an admin issued: has not signed in and chosen their own. */

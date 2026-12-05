@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 
 import { server } from '../../../test/server'
 import type { LicenceModuleStatus, LicenceSeatReport, ModelUsage, OrgAwakeTime } from '../../../types'
-import { cacheShareOf, cacheWords, cloudTime, hours, modelCacheLine, modelRows, percentWords, reportedAgo, seatLine } from '../homeInsights'
+import { cacheShare, cacheShareOf, cacheWords, cloudTime, hours, modelCacheLine, modelRows, percentWords, reportedAgo, requestWords, seatLine } from '../homeInsights'
 import { getOptional, UNAVAILABLE } from '../homeQueries'
 
 const NOW = Date.parse('2026-12-01T12:00:00Z')
@@ -89,6 +89,21 @@ describe('how much of a model\'s input the prompt cache served', () => {
 
   test('a count past its input is held to all of it', () => {
     expect(cacheShareOf(cached(1200, 1000))).toBe(1)
+  })
+
+  test('any read and what it is a share of, as the totals and the team list send them', () => {
+    expect(cacheShare(1_650_000, 1_810_000)).toBeCloseTo(0.9116)
+    expect(cacheShare(0, 500)).toBe(0)
+    expect(cacheShare(null, 500)).toBeNull()
+    expect(cacheShare(500, null)).toBeNull()
+    expect(cacheShare(undefined, undefined)).toBeNull()
+    expect(cacheShare(0, 0)).toBeNull()
+  })
+
+  test('requests in words', () => {
+    expect(requestWords(1)).toBe('1 request')
+    expect(requestWords(0)).toBe('0 requests')
+    expect(requestWords(1204)).toBe('1,204 requests')
   })
 
   test('in words, never rounding a little to nothing or nearly all to all', () => {

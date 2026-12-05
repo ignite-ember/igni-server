@@ -38,7 +38,7 @@ function person(id: string, over: Record<string, unknown> = {}) {
 }
 
 const TEAM = [
-  person('u1', { full_name: 'Alex', role: 'admin', total_tokens: 900, total_requests: 9, last_active: ago(1) }),
+  person('u1', { full_name: 'Alex', role: 'admin', total_tokens: 900, total_requests: 9, last_active: ago(1), cache_read_tokens: 880, cache_reported_input_tokens: 1000 }),
   person('u2', { full_name: 'Bob', total_tokens: 300, total_requests: 3, last_active: ago(2) }),
   person('u3', { status: 'invited', joined_at: ago(10) }),
   person('u4', { full_name: 'Cara', must_change_password: true }),
@@ -48,6 +48,8 @@ interface Opts {
   role?: 'admin' | 'member'
   superAdmin?: boolean
   usage?: 'some' | 'none' | 'error'
+  /** What the usage totals say of the prompt cache: reported, reported by nobody (null), from an older server (absent), or a sliver. */
+  cache?: 'some' | 'unreported' | 'absent' | 'sliver'
   customGroups?: number
   nodes?: unknown[] | 'error'
   team?: unknown[] | 'error'
@@ -92,12 +94,19 @@ function useHome(opts: Opts = {}) {
       if (opts.usage === 'error') return fail()
       const scope = new URL(request.url).searchParams.get('scope')
       const none = opts.usage === 'none'
+      const cache = opts.cache ?? 'some'
+      const [read, of] = cache === 'sliver' ? [3, 1_000_000] : scope === 'team' ? [910_000, 1_000_000] : [300_000, 400_000]
       return HttpResponse.json({
         data: none ? [] : [{ date: today, input_tokens: 1000, output_tokens: 500, total_tokens: 1500, request_count: 7 }],
         total_tokens: none ? 0 : scope === 'team' ? 2_500_000 : 1_500_000,
         total_input_tokens: none ? 0 : 1_000_000,
         total_output_tokens: none ? 0 : 500_000,
         total_requests: none ? 0 : 42,
+        ...(cache === 'absent'
+          ? {}
+          : cache === 'unreported' || none
+            ? { total_cache_read_tokens: null, total_cache_write_tokens: null, total_cache_reported_input_tokens: null }
+            : { total_cache_read_tokens: read, total_cache_write_tokens: 20_000, total_cache_reported_input_tokens: of }),
       })
     }),
     http.get('/v1/portal/team', () => (opts.team === 'error' ? fail() : HttpResponse.json({ members: calm ? TEAM.slice(0, 2) : (opts.team ?? TEAM), total: 4 }))),
@@ -300,6 +309,52 @@ describe('Usage', () => {
     expect(within(people).getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringContaining('Alex'), expect.stringContaining('Bob')])
     const groups = await screen.findByRole('list', { name: 'Usage by group' })
     expect(within(groups).getByText('75%')).toBeInTheDocument()
+  })
+
+  test("the organisation's share of input from the prompt cache sits with the totals", async () => {
+    useHome()
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=usage' })
+    const stat = (await screen.findByText('From the prompt cache')).closest('.home-stat') as HTMLElement
+    expect(stat.textContent).toBe('91%From the prompt cacheShare of input, where the provider reports it')
+  })
+
+  test('switched to their own usage, the share is theirs', async () => {
+    useHome()
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=usage' })
+    expect(await screen.findByText('91%')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'You' }))
+    expect(await screen.findByText('75%')).toBeInTheDocument()
+    expect(screen.queryByText('91%')).not.toBeInTheDocument()
+    expect(screen.getByText('From the prompt cache')).toBeInTheDocument()
+  })
+
+  test.each(['unreported', 'absent'] as const)('a cache nobody reported (%s) is no figure, never 0%%', async (cache) => {
+    useHome({ cache })
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=usage' })
+    expect(await screen.findByText('2.5M')).toBeInTheDocument()
+    expect(screen.queryByText('From the prompt cache')).not.toBeInTheDocument()
+    expect(screen.queryByText('0%')).not.toBeInTheDocument()
+  })
+
+  test('a sliver from the cache is "under 1%", not a rounded 0%', async () => {
+    useHome({ cache: 'sliver' })
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=usage' })
+    expect(await screen.findByText('under 1%')).toBeInTheDocument()
+  })
+
+  test('each person and group says what the cache served them, only where a provider reported it', async () => {
+    useHome()
+    renderWithProviders(<DashboardPage />, { route: '/dashboard?tab=usage' })
+    const people = await screen.findByRole('list', { name: 'Busiest people' })
+    expect(within(people).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      expect.stringMatching(/^Alex9 requests · 88% from cache900$/),
+      expect.stringMatching(/^Bob3 requests300$/),
+    ])
+    const groups = await screen.findByRole('list', { name: 'Usage by group' })
+    expect(within(groups).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      expect.stringMatching(/^Default1 person · 88% from cache75%$/),
+      expect.stringMatching(/^Group 11 person25%$/),
+    ])
   })
 
   test('an admin starts on the team and can switch to their own usage, which has no people list', async () => {

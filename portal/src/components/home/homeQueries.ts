@@ -42,6 +42,12 @@ export interface UsageResponse {
   total_input_tokens: number
   total_output_tokens: number
   total_requests: number
+  /** Input the prompt cache served; null when no provider reported its cache. Absent from an older server. */
+  total_cache_read_tokens?: number | null
+  /** Input the prompt cache stored; null when no provider reported a write. */
+  total_cache_write_tokens?: number | null
+  /** The input of the requests whose provider reported its cache: what `total_cache_read_tokens` is a share of. */
+  total_cache_reported_input_tokens?: number | null
 }
 
 export type UsageScope = 'personal' | 'team'
