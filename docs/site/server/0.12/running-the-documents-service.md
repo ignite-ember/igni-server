@@ -3,8 +3,8 @@ igni runs as one service by default: `igni server`, its Postgres, and its Redis.
 **Nothing is configured on `igni server` for it.** There is no documents URL, no shared secret and no timeout to set on the server. The documents service is deployed from the Artifacts module's own repository, with its own manifests; igni server knows it only as a registered service. It is deployed with two addresses — `igni server`'s URL and its own public URL — and introduces itself:
 
 1. On first start it generates a key pair, seals it with `IGNI_KEY_ENCRYPTION_KEY`, registers with the server (`POST /v1/clients`), uploads the extension it ships to people's machines, and logs its key's thumbprint.
-2. A super admin opens **Services** in the portal, compares the thumbprint with the one in the log, reads what the extension would put on people's machines, and approves it.
-3. A super admin opens the service's own site — the root of its public URL, which the Services page links to — signs in through igni, and sets each organisation's document graph under **Settings**. Until an organisation has one, Artifacts is off for it.
+2. A super admin opens **Server › Extensions** in the portal, compares the thumbprint with the one in the log, reads what the extension would put on people's machines, and approves it.
+3. A super admin opens the service's own site — the root of its public URL, which Server › Extensions links to — signs in through igni, and sets each organisation's document graph under **Settings**. Until an organisation has one, Artifacts is off for it.
 
 Until that approval the service is registered but trusted with nothing: it cannot get a token, read the directory or write a notification, and its extension is not distributed. After it, an org admin still has to switch the extension on for each group that should have it. Revoking it on the same page stops all of that at once. The whole exchange — discovery, registration, tokens, the directory, the extension — is `docs/service-identity.md` in the server repository; this page is the operator's view of it.
 
@@ -18,7 +18,7 @@ It refuses to start without igni server's URL, its own public URL, a service nam
 |---|---|---|
 | `IGNI_SERVER_URL` | `''` | **Required.** igni server's URL — its `PUBLIC_BASE_URL`. `IGNI_SERVER_BASE_URL` also works. Discovery, the public signing keys, registration, the token endpoint and the directory are all found from it. |
 | `PUBLIC_BASE_URL` | `''` | **Required.** This service's own public URL, on a hostname of its own (see below), as people's machines and igni server reach it. It is what the service registers as, the audience every token presented to it must name, and where the server sends erasure and subject-access requests. |
-| `SERVICE_NAME` | `Artifacts` | What the registration is called on the portal's Services page. |
+| `SERVICE_NAME` | `Artifacts` | What the registration is called on the portal's Server › Extensions page. |
 | `IGNI_KEY_ENCRYPTION_KEY` | `''` | **Required.** A Fernet key sealing the key this service signs with towards igni. Changing it is a new identity, which a super admin approves again. |
 | `IGNI_KEY_DATABASE_URL` | `''` | Where that sealed key is kept. Empty means the shared Postgres. |
 | `POSTGRES_URL` | `''` | **Required.** A SQLAlchemy async URL for the shared database. Each organisation's documents go in a database of their own beside it, `<db>_t<n>`, which the service creates — so its role needs `CREATEDB`. |

@@ -73,6 +73,7 @@ The server has moved on three times since 0.7.0. **0.8.1 was the release before 
 
 **What else is in it:**
 
+- **Accounts an admin creates.** An organisation admin creates an account on one of the organisation's domains, or resets a member's password, and passes on a temporary password shown once; the person chooses their own at the next sign-in, and every other route answers `403 password_change_required` until they do.
 - **Limits on an agent's turn.** The super admin caps what one turn may spend on the platform (`PUT /v1/portal/run-caps`) and an org admin sets their organisation's own, never looser (`PUT /v1/portal/orgs/{org_id}/run-quota`): `max_tool_calls`, `max_turn_seconds`, `max_turn_tokens` and `detect_loops`. The effective limits reach igni in the signed group pack.
 - **A scheduled task binds the VM with a live sign-in.** The `vm-sign-in` grant takes `occasion=scheduled_task`, so a scheduled task may bind a person's VM with the person's own live session. It never undoes a revocation somebody chose, and every sign-in, granted or refused, is audited with its occasion.
 - **Waiting runs tell their person.** A scheduled run that waits for a sign-in notifies the person, and the gateway asks the server first whether it may bind.
@@ -128,6 +129,7 @@ The offline bundle carries Fleet 0.1.8, Artifacts 0.1.2 and CodeIndex 0.1.1. Upg
 - **A change to a person's group reaches their desktop at once.** Moving a person to another group, taking them out of one, deleting their group, and changing a group's mode each send that group's people a `policy` event on their notification stream, so igni fetches the group pack straight away and the desktop app switches between the computer and the cloud within seconds. The event travels between server processes through Postgres `LISTEN`/`NOTIFY`, so it reaches a stream held by any worker.
 - **The portal confirms every change of where igni runs, and says what it does now.** Each mode asks first: to the computer only, the people using igni in the cloud are moved back now; to the cloud only, the people on their computer move when their current run ends; to both, people can switch themselves. The group's page counts how many of its people use igni in the cloud (`cloud_member_count` on `GET /v1/portal/groups/{id}`) to say so. Moving a person, taking them out of a group and deleting a group add a line when that changes where igni runs for them, and say their tools and agents change right away.
 - **What cloud workspaces need, documented.** [Cloud workspaces: what has to be set](/docs/server/cloud-workspaces) lists every requirement for the desktop's *This computer · Cloud* switch in the order the server checks it, with the sentence the app shows when one is missing. The chart sets `FLEET_GATEWAY_URL` from its new `fleetGatewayUrl` value.
+- **Laya beside the server, for cloud workspaces.** `/v1/decisions` relays a cloud workspace's Bypass check, and an extension's `host.decide`, to a decisions service run beside igni server (`DECISIONS_URL`, `DECISIONS_SECRET`): the new optional `igni-decisions` image, the chart's `decisions` Deployment and `docker-compose.decisions.yml`. Neither the image nor the model is in the offline bundle. See [Running the decision model](/docs/server/running-the-decision-model).
 
 The offline bundle carries Fleet 0.1.9, Artifacts 0.1.2 and CodeIndex 0.1.1. Upgrade Fleet's node agents first, then the gateway, then igni server.
 
@@ -135,6 +137,14 @@ The offline bundle carries Fleet 0.1.9, Artifacts 0.1.2 and CodeIndex 0.1.1. Upg
 ## igni server 0.12.3: replies as long as the model allows
 
 A reply was cut off at 8,192 tokens, the model library's default, because igni asked for no limit. The model list now carries `max_output_tokens` for each model (a connection's own maximum, else the family default: 128,000 for current Claude models and GPT-5), and igni-core 1.0.15 asks for that much. A connection's set maximum is also a ceiling the chat proxy holds a request to. Upgrade Fleet to 0.1.10, then igni server, then the desktop app to 1.0.15.
+
+Also in 0.12.3:
+
+- **The main agent is one of a group's agents.** Every group lists igni's main agent first, as **igni (main)**: an admin edits its prompt, its default model and the specialists it may call, and **Reset to default** puts back what igni ships.
+- **A provider's refusal says why.** Both chat routes pass on the provider's own error type, code and message after igni server's sentence, with addresses and secrets struck out.
+- **A thinking block from another conversation no longer fails a Claude turn.** On `/v1/messages` the proxy asks Claude to drop such a block instead of refusing (`AI__THINKING_DROP_BLOCK_BACKENDS`, `anthropic` and `azure_anthropic` by default).
+
+The offline bundle carries Fleet 0.1.10 (igni-core 1.0.15 in its guest image), Artifacts 0.1.2 and CodeIndex 0.1.1; the `igni-decisions` image installs igni-core 1.0.16.
 
 ## Where the release notes live
 

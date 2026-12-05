@@ -179,7 +179,7 @@ Static secrets go in the same object. An Azure app registration:
 }
 ```
 
-A cloud node can come from any of the three sources below — the static file, the inline setting, or the portal (*Deployment → Inference*, where the secret is entered once and comes back only as "set"). The same precedence — static, then pinned, then registered — applies.
+A cloud node can come from any of the three sources below — the static file, the inline setting, or the portal (an organisation's **Models** page, or **Server › Models & limits** for a shared one, where the secret is entered once and comes back only as "set"). The same precedence — static, then pinned, then registered — applies.
 
 ## Letting a cluster register itself
 

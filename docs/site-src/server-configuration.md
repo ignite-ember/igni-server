@@ -79,7 +79,7 @@ This is the group that causes the most confusion, because a disabled feature is 
 
 There is no `EMBEDDER_URL` or `NEO4J_*` here. Documents, their graph and their embedder belong to the artifacts service, which has its own; this server never read either for anything but a readiness probe, and the settings and the probe are gone.
 
-There is no setting here for the documents service, or for any other service. Artifacts and CodeIndex are each deployed with this server's `PUBLIC_BASE_URL` and their own public URL, register themselves, and are approved by a super admin on the portal's *Services* page; the server learns where they are from that registration. A deployment with no approved service simply has none — a subject-access export has no sections from it and an erasure has nobody else to tell, and neither is an error.
+There is no setting here for the documents service, or for any other service. Artifacts and CodeIndex are each deployed with this server's `PUBLIC_BASE_URL` and their own public URL, register themselves, and are approved by a super admin on the portal's **Server › Extensions** page; the server learns where they are from that registration. A deployment with no approved service simply has none — a subject-access export has no sections from it and an erasure has nobody else to tell, and neither is an error.
 
 ## Inference backends
 
@@ -134,7 +134,7 @@ There is no SAML setting: SAML sign-in is not available yet. `OAUTH_PROVIDERS` d
 | `OAUTH_REDIRECT_BASE_URL` | `http://localhost:5173` |
 | `OAUTH_FRONTEND_BASE_URL` | `http://localhost:5173` |
 
-`PUBLIC_BASE_URL` is this server's own external address: the `iss` of every token it signs, and the URL a service such as CodeIndex or Artifacts is deployed with, beside its own — it fetches `/.well-known/openid-configuration` and `/.well-known/jwks.json` from there and finds every other endpoint in them. Whatever fronts the server must route `/.well-known` to the API alongside `/v1`; the chart's Ingress and the shipped Caddyfile do. With the chart's Ingress enabled it defaults to `https://<ingress.host>`. Outside `dev` anything but `https://` refuses to start. How a service registers, is approved on the portal's *Services* page, and gets tokens is in `docs/service-identity.md` in the server repository.
+`PUBLIC_BASE_URL` is this server's own external address: the `iss` of every token it signs, and the URL a service such as CodeIndex or Artifacts is deployed with, beside its own — it fetches `/.well-known/openid-configuration` and `/.well-known/jwks.json` from there and finds every other endpoint in them. Whatever fronts the server must route `/.well-known` to the API alongside `/v1`; the chart's Ingress and the shipped Caddyfile do. With the chart's Ingress enabled it defaults to `https://<ingress.host>`. Outside `dev` anything but `https://` refuses to start. How a service registers, is approved on the portal's **Server › Extensions** page, and gets tokens is in `docs/service-identity.md` in the server repository.
 
 The other three are wrong for every real install and only fail when somebody clicks an invite link, so the startup check warns about each one that still says `localhost`.
 
