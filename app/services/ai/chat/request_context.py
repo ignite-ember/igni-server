@@ -132,6 +132,7 @@ class ChatRequestContext:
             duration_s=duration,
             input_tokens=billed.input_tokens,
             output_tokens=billed.output_tokens,
+            cache_read_tokens=billed.cache_read_tokens or 0,
         )
         if self._budgets is not None:
             await self._budgets.record(self.org_id, self.model, tokens=billed.input_tokens + billed.output_tokens)
