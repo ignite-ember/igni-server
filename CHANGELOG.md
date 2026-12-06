@@ -88,8 +88,8 @@ first, then the gateway.
   `igni.budget.refusals`), relayed decisions (`igni.decisions.relay.duration`), the cloud's VMs and nodes
   (`igni.cloud.*`) and `http.server.request.duration` by status code. Every log line goes too, with the trace and
   span it was written in, its credentials and URL details redacted. Spans carry the organisation, producer, model,
-  connection and tokens of a model request, and a span per call to a model connection. A person is a kind on a
-  metric, never an id or an address. `OTEL_TRACES_EXPORTER`, `OTEL_METRICS_EXPORTER` and `OTEL_LOGS_EXPORTER`
+  connection and tokens of a model request, and a span per call to a model connection. On igni server's own
+  metrics a person is a kind, never an id or an address; spans carry the producer's opaque id. `OTEL_TRACES_EXPORTER`, `OTEL_METRICS_EXPORTER` and `OTEL_LOGS_EXPORTER`
   (`none`) turn one signal off; `OTEL_METRIC_EXPORT_INTERVAL` sets how often metrics go; every record carries
   `service.version`, `service.instance.id` and `deployment.environment.name` (`APP_ENV`, unless
   `OTEL_RESOURCE_ATTRIBUTES` names one). Every name and attribute is in `docs/observability.md` §5.

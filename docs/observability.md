@@ -268,8 +268,12 @@ over OTLP only:
 | `igni.org.info` | Always 1 per organisation, so a dashboard can show the organisation's name where the other metrics carry only its id (`* on (igni_org_id) group_left (igni_org_name)`); read from the organisations table once a minute | `igni.org.id`, `igni.org.name` (the display name its admins gave it) |
 | `igni.connection.info` | Always 1 per model connection that has a portal name and was called in the last day, for the same join on `igni_connection_id`; a connection with no name (the static list, a registered node) shows by its id | `igni.connection.id`, `igni.connection.name` (what its admins called it) |
 
-A person is a kind on a metric, never an id, a name or an address: metric
-attributes are kept forever by whatever stores them. An organisation's
+On igni server's own metrics a person is a kind, never an id, a name or an
+address: metric attributes are kept forever by whatever stores them. Spans
+carry the producer's opaque id (`igni.producer.id`; for a person, their user
+id), and so do Fleet's spans and its per-VM metrics, so you can tell whose
+workspace or turn a figure is; a person's name and email address are never
+exported. An organisation's
 and a model connection's display names are the only names exported, on
 `igni.org.info` and `igni.connection.info` only and only to your own
 collector, so your dashboards can say whose a number is; a renamed
@@ -415,7 +419,8 @@ the collector while traces and metrics still go.
 Request and response bodies, headers, the query string and full URL (an
 OAuth callback's `code` is in one), the caller's address and user agent,
 prompts, completions, file content, credentials, and a person's name or
-email address. Span attributes are dropped before export whatever an
+email address. (A person's opaque user id is exported, as `igni.producer.id`;
+see §5.) Span attributes are dropped before export whatever an
 instrumentation recorded (`app/observability/otel.py`), log messages are
 redacted (`app/observability/text_redactor.py`), and metrics carry only the
 attributes listed above.
