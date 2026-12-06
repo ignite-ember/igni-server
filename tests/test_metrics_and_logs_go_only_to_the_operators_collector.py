@@ -631,6 +631,29 @@ class TestLogs:
         assert failed.attributes['exception.type'] == 'ValueError'
         assert 'It failed' == failed.body
 
+    def test_no_persons_address_or_sign_in_code_is_exported(self, telemetry):
+        # Found on the KVM proof of 2026-12-06: both lines reached the operator's Loki with the address in them.
+        from app.services.email import delivery
+
+        sinks = Sinks()
+        sinks.start(telemetry)
+        delivery.logger.setLevel(logging.INFO)
+        delivery.logger.info('%s — skipped the %s message to %s', 'EMAIL DISABLED', 'welcome', 'ada@acme-otel.zzz')
+        delivery.logger.warning(
+            '%s — %s code for %s is %s. No relay', 'EMAIL DISABLED', 'sign-up', 'ada@acme-otel.zzz', '961084'
+        )
+        telemetry.flush()
+
+        bodies = [
+            str(r.log_record.body)
+            for r in sinks.logs.get_finished_logs()
+            if r.instrumentation_scope.name == delivery.logger.name
+        ]
+        assert len(bodies) == 2
+        for leaked in ('ada@acme-otel.zzz', 'acme-otel.zzz', '961084'):
+            assert not [b for b in bodies if leaked in b], f'{leaked!r} was exported'
+        assert 'skipped the welcome message to [redacted]' in bodies[0]
+
     def test_the_sdks_own_records_are_not_exported(self, telemetry):
         sinks = Sinks()
         sinks.start(telemetry)
@@ -659,6 +682,9 @@ class TestTheRedactor:
             ('client_secret=s3cr3t&x=1', 's3cr3t'),
             ('postgresql://myuser:pw@db:5432/ember?sslmode=disable', 'myuser:pw'),
             (f'https://idp.example.com/cb?code={QUERY_SECRET}', QUERY_SECRET),
+            ('EMAIL DISABLED — skipped the welcome message to ada@acme-otel.zzz', 'ada@acme-otel.zzz'),
+            ('invited Grace.Hopper+ops@navy.example.co.uk to Acme', 'Grace.Hopper+ops@navy.example.co.uk'),
+            ('EMAIL DISABLED — sign-up code for ada@acme-otel.zzz is 961084. No relay is configured', '961084'),
         ],
     )
     def test_a_credential_or_url_detail_is_taken_out(self, text, gone):

@@ -268,8 +268,12 @@ over OTLP only:
 | `igni.org.info` | Always 1 per organisation, so a dashboard can show the organisation's name where the other metrics carry only its id (`* on (igni_org_id) group_left (igni_org_name)`); read from the organisations table once a minute | `igni.org.id`, `igni.org.name` (the display name its admins gave it) |
 | `igni.connection.info` | Always 1 per model connection that has a portal name and was called in the last day, for the same join on `igni_connection_id`; a connection with no name (the static list, a registered node) shows by its id | `igni.connection.id`, `igni.connection.name` (what its admins called it) |
 
-A person is a kind on a metric, never an id, a name or an address: metric
-attributes are kept forever by whatever stores them. An organisation's
+On igni server's own metrics a person is a kind, never an id, a name or an
+address: metric attributes are kept forever by whatever stores them. Spans
+carry the producer's opaque id (`igni.producer.id`; for a person, their user
+id), and so do Fleet's spans and its per-VM metrics, so you can tell whose
+workspace or turn a figure is; a person's name and email address are never
+exported. An organisation's
 and a model connection's display names are the only names exported, on
 `igni.org.info` and `igni.connection.info` only and only to your own
 collector, so your dashboards can say whose a number is; a renamed
@@ -340,7 +344,7 @@ part of a context, the outcome (`ok`, `unavailable`, `unauthorized`,
 `igni.decisions.model.loaded`; and its WARNING-and-up log lines, redacted.
 The contexts and questions asked, and Laya's answers, are never exported.
 It needs an igni-core with the decisions service's telemetry in the image
-(`IGNI_CORE_VERSION`, the release after 1.0.18); the image installs the
+(`IGNI_CORE_VERSION` 1.0.19 or later, as 0.14.0's image has); the image installs the
 `otel` extra.
 
 ### igni and the igni app
@@ -415,7 +419,8 @@ the collector while traces and metrics still go.
 Request and response bodies, headers, the query string and full URL (an
 OAuth callback's `code` is in one), the caller's address and user agent,
 prompts, completions, file content, credentials, and a person's name or
-email address. Span attributes are dropped before export whatever an
+email address. (A person's opaque user id is exported, as `igni.producer.id`;
+see §5.) Span attributes are dropped before export whatever an
 instrumentation recorded (`app/observability/otel.py`), log messages are
 redacted (`app/observability/text_redactor.py`), and metrics carry only the
 attributes listed above.
@@ -502,14 +507,14 @@ use those menus, or use the Trace explorer's search panels.
 | Component | Sends | Release |
 |---|---|---|
 | igni server | traces | 0.7.0 to 0.13.0 |
-| igni server | metrics, logs, organisation and connection names, the cloud gauges | the release after 0.13.0 |
+| igni server | metrics, logs, organisation and connection names, the cloud gauges | 0.14.0 and later |
 | igni | traces and metrics of runs, model calls and tool calls (Agents & tools) | 1.0.18 and earlier, with its `otel` extra |
-| igni | logs, the igni app window's spans, the extension hand-off, the prompt cache's `cache_read` and `cache_write` tokens | the release after 1.0.18 |
-| The decision model | spans, metrics and logs | an image with an igni-core after 1.0.18 |
-| The igni app | the window's spans (App sessions) | the release after 1.0.18, with igni after 1.0.18 |
-| Fleet gateway and node agents | traces and metrics (Cloud workspaces & Fleet) | the release after 0.1.13 |
-| Fleet gateway | each VM's network and disk traffic and each node's CPU, to igni server | the release after 0.1.13 |
-| Extensions | traces, metrics and logs | igni-service and igni-extension after 0.2.6, with the `otel` extra |
+| igni | logs, the igni app window's spans, the extension hand-off, the prompt cache's `cache_read` and `cache_write` tokens | 1.0.19 and later |
+| The decision model | spans, metrics and logs | an image with igni-core 1.0.19 or later, as 0.14.0's is |
+| The igni app | the window's spans (App sessions) | 1.0.19 and later, with igni 1.0.19 or later |
+| Fleet gateway and node agents | traces and metrics (Cloud workspaces & Fleet) | 0.1.14 and later |
+| Fleet gateway | each VM's network and disk traffic and each node's CPU, to igni server | 0.1.14 and later |
+| Extensions | traces, metrics and logs | igni-service and igni-extension 0.3.0 and later, with the `otel` extra |
 
 A component that does not send yet leaves its panels empty and breaks
 nothing else. With an older Fleet, the Cloud workspaces & Fleet dashboard
@@ -520,25 +525,37 @@ An older igni server ignores the new fields a newer Fleet sends.
 
 ### Sizing the bundled stack
 
-Measured on a local demo, not a deployment: the five containers of
-`observability/compose.yaml` at about 5–10 requests a second and about 4,700
-series used about 1 GiB of memory together, and well under one CPU core.
+Measured on a real deployment on 2026-12-06 (a KVM host running igni server, the
+decision model, a Fleet gateway and node agent and one person's cloud workspace,
+all exporting to `observability/compose.yaml`): docker stats and the volumes'
+sizes every 30 seconds for 11 hours. The traffic was one window sending a turn
+about every 50 seconds (each turn several model requests through igni server,
+a decision-model call, tool calls, an extension's tool), plus the Fleet
+gateway's long poll of igni server, which never stops.
 
-| Container | Memory |
-|---|---|
-| Grafana | ~326 MiB |
-| Tempo | ~379 MiB |
-| Loki | ~124 MiB |
-| The collector | ~103 MiB |
-| Prometheus | ~94 MiB |
+| Container | Memory, median | Memory, peak | CPU, median | CPU, peak (30 s sample) |
+|---|---|---|---|---|
+| Grafana | 283 MiB | 374 MiB | 0.8% | 90% (dashboards loading) |
+| Tempo | 230 MiB | 1.2 GiB (a search over 2,000 traces) | 0.3% | 168% (the same search) |
+| Loki | 75 MiB | 117 MiB | 0.6% | 6% |
+| The collector | 100 MiB | 109 MiB | 0.1% | 7% |
+| Prometheus | 91 MiB | 116 MiB | 0.3% | 19% |
+
+Together about 800 MiB of memory and well under one CPU core in steady
+state; a trace search in Grafana briefly takes Tempo past a GiB. Disk over
+the four hours the components exported: Tempo grew about 22 MiB an hour,
+Prometheus about 6 MiB an hour, Loki under 1 MiB an hour and Grafana not at
+all. Most of Tempo's growth is igni server's own database spans under the
+gateway's long poll (about 190 spans every 25 seconds per gateway), not the
+people's turns: with no turns at all it still grew about 14 MiB an hour.
 
 The stack keeps metrics 15 days (`--storage.tsdb.retention.time=15d` in
 `compose.yaml`), and traces and logs 7 days (`block_retention: 168h` in
-`tempo/tempo.yaml`, `retention_period: 168h` in `loki/loki.yaml`). Traces take
-most of the disk. For a small or medium deployment, give the stack 2 vCPUs,
-2–4 GB of memory and 20–50 GB of disk; a busy one should sample its traces
-("Sampling and volume" in §5). Figures from a real deployment will replace
-these.
+`tempo/tempo.yaml`, `retention_period: 168h` in `loki/loki.yaml`). At these
+rates one gateway and a handful of busy people fill about 4 GB of traces and
+2 GB of metrics over the retention. For a small or medium deployment, give the
+stack 2 vCPUs, 2–4 GB of memory and 20–50 GB of disk; a busy one should sample
+its traces ("Sampling and volume" in §5).
 
 ## What we do not collect
 

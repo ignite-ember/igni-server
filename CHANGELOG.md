@@ -15,7 +15,40 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-06
+
+Additions only, nothing removed: metrics and logs go to the operator's own OpenTelemetry collector beside the
+traces, Grafana dashboards and alert rules read them, Cloud workspaces › Usage draws each workspace's network and
+disk traffic, and each model says how much of its input the prompt cache served. Shared-plane migration `0049`
+and tenant migration `t0047` add columns only. The offline bundle carries Fleet 0.1.14 (igni-core 1.0.19 in its
+guest image), Artifacts 0.1.2 and CodeIndex 0.1.1; the `igni-decisions` image installs igni-core 1.0.19. Fleet
+and igni server work at either age; the traffic pipes and node CPU need Fleet 0.1.14, upgraded node agents
+first, then the gateway.
+
 ### Added
+
+- **How much of the input the prompt cache served.** `GET /v1/portal/usage/models` reports each
+  model's `cache_read_tokens`, `cache_write_tokens` and `cache_reported_input_tokens` — the input of the requests
+  whose provider reported its cache, so a node that says nothing does not dilute the share — and takes
+  `model` to ask for one model alone. Home's **Most-used models** says it beside each model's requests
+  ("30 requests · 88% from cache"), and a Claude model's page says it of the organisation's last 30 days for
+  its org admins. `GET /v1/portal/usage` reports the same of the whole window as `total_cache_read_tokens`,
+  `total_cache_write_tokens` and `total_cache_reported_input_tokens`, for the caller or, with `team`, the
+  organisation, and `GET /v1/portal/team` each member's 30 days as `cache_read_tokens`, `cache_write_tokens`
+  and `cache_reported_input_tokens`; each is null, not 0, when no provider reported its cache. Home's usage
+  totals gain **From the prompt cache** ("91%"), following the You / Team switch and absent when nothing
+  reported it, and **Busiest people** and **By group** say it beside each person's requests and each group's
+  people, a group's over its members whose provider reported it.
+
+- **A Claude model's prompt cache can be kept for an hour.** A model's own settings on a Claude connection
+  (Anthropic, Foundry, Vertex AI, Bedrock) take `prompt_cache_ttl` (`5m` or `1h`; refused on any other
+  connection), and `GET /v1/chat/models` lists each model's `prompt_cache_ttl`: `1h` only when every connection
+  serving it to the organisation says so. igni-core 1.0.19 sends it as `cache_control`'s `ttl`. A Claude
+  connection also takes a connection-wide `prompt_cache_ttl` (tenant migration
+  `t0047_prompt_cache_ttl`), set by the **Keep the prompt cache for an hour** switch under the Connection tab's
+  defaults; a model's own setting wins over it, and with neither it is five minutes. An hour costs twice as much
+  to write and pays when replies come more than five minutes apart; the model page's switch of the same name says
+  which value it takes and offers the connection's back.
 
 - **Cloud workspaces › Usage draws each workspace's network and disk traffic as a pipe, and a super admin sees
   how busy the nodes' CPUs are.** Fleet's live snapshot now carries each VM's network in and out and disk read
@@ -55,14 +88,14 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   `igni.budget.refusals`), relayed decisions (`igni.decisions.relay.duration`), the cloud's VMs and nodes
   (`igni.cloud.*`) and `http.server.request.duration` by status code. Every log line goes too, with the trace and
   span it was written in, its credentials and URL details redacted. Spans carry the organisation, producer, model,
-  connection and tokens of a model request, and a span per call to a model connection. A person is a kind on a
-  metric, never an id or an address. `OTEL_TRACES_EXPORTER`, `OTEL_METRICS_EXPORTER` and `OTEL_LOGS_EXPORTER`
+  connection and tokens of a model request, and a span per call to a model connection. On igni server's own
+  metrics a person is a kind, never an id or an address; spans carry the producer's opaque id. `OTEL_TRACES_EXPORTER`, `OTEL_METRICS_EXPORTER` and `OTEL_LOGS_EXPORTER`
   (`none`) turn one signal off; `OTEL_METRIC_EXPORT_INTERVAL` sets how often metrics go; every record carries
   `service.version`, `service.instance.id` and `deployment.environment.name` (`APP_ENV`, unless
   `OTEL_RESOURCE_ATTRIBUTES` names one). Every name and attribute is in `docs/observability.md` §5.
 
 - **The decision model is in the same trace.** The decisions image installs `igni-core[decisions,otel]`, so with
-  an igni-core that carries the decisions service's telemetry (the release after 1.0.18) each predict and decide
+  igni-core 1.0.19, which it installs from this release, each predict and decide
   call is a span continuing the trace igni server's relay sends, with where its time went (queued, running, loading
   the model), and its metrics and logs go to the same collector as `igni-decisions`.
 
@@ -72,6 +105,32 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   `otel.serviceNames`. Every workload reports the same deployment environment. Empty `otel.endpoint`, the default,
   sets nothing. Compose's decisions overlay reports as `igni-decisions` too.
 
+### Changed
+
+- **The `igni-decisions` image installs igni-core 1.0.19** (was 1.0.18), whose decisions service exports its
+  spans, metrics and logs.
+- **The offline bundle carries Fleet 0.1.14** (was 0.1.13): its gateway and node agents export OpenTelemetry, its
+  live snapshot carries each VM's traffic and each node's CPU, and its guest image runs igni-core 1.0.19.
+- **The Helm chart is 0.5.0** (was 0.4.0), for the `otel` block, the dashboards' ConfigMaps and the
+  PrometheusRule it gained.
+
+### Fixed
+
+- **No person's email address or sign-in code reaches the operator's collector.** Two log lines went out over
+  OTLP with a person's email ("skipped the welcome message to …") and, with `LOG_SIGN_IN_CODES` on, a working
+  sign-up code; the log redactor now takes both out. Found by the real-KVM OpenTelemetry proof.
+- **The chat proxy exports what an OpenAI-compatible prompt cache served.** `igni.model.cache.tokens` was
+  never recorded on `/v1/chat/completions`, so the dashboards' cache panels showed 0% for every
+  OpenAI-compatible connection.
+- **An OpenAI-style answer's cached prompt tokens are recorded.** `/v1/chat/completions` read
+  `prompt_tokens` but not `prompt_tokens_details.cached_tokens` (OpenAI, Azure OpenAI, vLLM with prefix
+  caching), on a non-streamed answer or a stream's last chunk, so no such model ever showed a cache hit; the
+  row's `cache_read_tokens` now has it, held to the prompt, and the non-streamed answer passes the breakdown
+  back to the client as the streamed one did. A Claude answer whose provider reported no usage, and is
+  estimated, records no cache counts rather than zero. Tests pin that every `cache_control` breakpoint and its
+  TTL, the top-level automatic form included, reach Anthropic, Foundry, Vertex AI and Bedrock unchanged, and
+  that the same request goes as the same bytes.
+
 ## [0.13.0] - 2026-12-05
 
 Interfaces change, so this is a minor release: every model connection is one organisation's (`scope`,
@@ -80,29 +139,6 @@ Interfaces change, so this is a minor release: every model connection is one org
 time (`PATCH`, not `PUT`). Upgrade Fleet to 0.1.13 first, node agents before the gateway, then igni server.
 
 ### Added
-
-- **How much of the input the prompt cache served.** `GET /v1/portal/usage/models` reports each
-  model's `cache_read_tokens`, `cache_write_tokens` and `cache_reported_input_tokens` — the input of the requests
-  whose provider reported its cache, so a node that says nothing does not dilute the share — and takes
-  `model` to ask for one model alone. Home's **Most-used models** says it beside each model's requests
-  ("30 requests · 88% from cache"), and a Claude model's page says it of the organisation's last 30 days for
-  its org admins. `GET /v1/portal/usage` reports the same of the whole window as `total_cache_read_tokens`,
-  `total_cache_write_tokens` and `total_cache_reported_input_tokens`, for the caller or, with `team`, the
-  organisation, and `GET /v1/portal/team` each member's 30 days as `cache_read_tokens`, `cache_write_tokens`
-  and `cache_reported_input_tokens`; each is null, not 0, when no provider reported its cache. Home's usage
-  totals gain **From the prompt cache** ("91%"), following the You / Team switch and absent when nothing
-  reported it, and **Busiest people** and **By group** say it beside each person's requests and each group's
-  people, a group's over its members whose provider reported it.
-
-- **A Claude model's prompt cache can be kept for an hour.** A model's own settings on a Claude connection
-  (Anthropic, Foundry, Vertex AI, Bedrock) take `prompt_cache_ttl` (`5m` or `1h`; refused on any other
-  connection), and `GET /v1/chat/models` lists each model's `prompt_cache_ttl`: `1h` only when every connection
-  serving it to the organisation says so. igni-core 1.0.19 sends it as `cache_control`'s `ttl`. A Claude
-  connection also takes a connection-wide `prompt_cache_ttl` (tenant migration
-  `t0047_prompt_cache_ttl`), set by the **Keep the prompt cache for an hour** switch under the Connection tab's
-  defaults; a model's own setting wins over it, and with neither it is five minutes. An hour costs twice as much
-  to write and pays when replies come more than five minutes apart; the model page's switch of the same name says
-  which value it takes and offers the connection's back.
 
 - **A connection keeps the limits its own server reported.** Adding an own server, and **Refresh models**
   (`POST /v1/portal/inference/nodes/{node_id}/discover`), keep what its `/models` listing says of each model as
@@ -360,15 +396,6 @@ time (`PATCH`, not `PUT`). Upgrade Fleet to 0.1.13 first, node agents before the
   `tools:` is no longer warned about as a mistyped tool.
 
 ### Fixed
-
-- **An OpenAI-style answer's cached prompt tokens are recorded.** `/v1/chat/completions` read
-  `prompt_tokens` but not `prompt_tokens_details.cached_tokens` (OpenAI, Azure OpenAI, vLLM with prefix
-  caching), on a non-streamed answer or a stream's last chunk, so no such model ever showed a cache hit; the
-  row's `cache_read_tokens` now has it, held to the prompt, and the non-streamed answer passes the breakdown
-  back to the client as the streamed one did. A Claude answer whose provider reported no usage, and is
-  estimated, records no cache counts rather than zero. Tests pin that every `cache_control` breakpoint and its
-  TTL, the top-level automatic form included, reach Anthropic, Foundry, Vertex AI and Bedrock unchanged, and
-  that the same request goes as the same bytes.
 
 - **Data requests opens after Retention or Home.** The three read the same list of erasures under one cache key, but
   Data requests kept it in another shape, so opening it within half a minute of the others failed to render.
@@ -1417,7 +1444,8 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/ignite-ember/igni-server/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/ignite-ember/igni-server/compare/v0.12.3...v0.13.0
 [0.12.3]: https://github.com/ignite-ember/igni-server/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/ignite-ember/igni-server/compare/v0.12.1...v0.12.2

@@ -36,7 +36,7 @@ components:
       - {name: igni.cloud.node.vms, type: gauge, unit: '{vm}', attributes: [igni.node.id]}
       - {name: igni.cloud.node.memory.usage, type: gauge, unit: By, attributes: [igni.node.id]}
       - {name: igni.cloud.node.memory.limit, type: gauge, unit: By, attributes: [igni.node.id]}
-      # From a Fleet that reports traffic and node CPU (the release after 0.1.13).
+      # From a Fleet that reports traffic and node CPU (0.1.14 and later).
       - {name: igni.cloud.vm.network.io.rate, type: gauge, unit: By/s, attributes: [igni.org.id, igni.producer.kind, network.io.direction]}
       - {name: igni.cloud.vm.disk.io.rate, type: gauge, unit: By/s, attributes: [igni.org.id, igni.producer.kind, disk.io.direction]}
       - {name: igni.cloud.node.cpu.usage, type: gauge, unit: '{cpu}', attributes: [igni.node.id]}
@@ -78,7 +78,7 @@ components:
     metrics:
       - {name: igni.agent.runs, type: counter, unit: '{run}', attributes: [agent.name, igni.outcome]}
       - {name: igni.agent.run.duration, type: histogram, unit: s, attributes: [agent.name, igni.outcome]}
-      # igni.token.direction: input, output, cache_read, cache_write (igni-core after 1.0.18; before, input and
+      # igni.token.direction: input, output, cache_read, cache_write (igni-core 1.0.19 and later; before, input and
       # output only). A Claude prompt is input + cache_read + cache_write; an OpenAI-compatible or Gemini input
       # already holds cache_read, and such a model reports no cache_write.
       - {name: igni.llm.tokens, type: counter, unit: '{token}', attributes: [llm.model_name, igni.token.direction]}

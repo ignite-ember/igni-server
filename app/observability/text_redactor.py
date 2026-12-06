@@ -1,4 +1,4 @@
-"""Takes secrets and full URLs out of free text before it is exported."""
+"""Takes secrets, people's addresses and full URLs out of free text before it is exported."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from typing import ClassVar
 
 
 class TextRedactor:
-    """Credentials become ``[redacted]``; a URL keeps its scheme, host and port only."""
+    """Credentials, email addresses and sign-in codes become ``[redacted]``; a URL keeps scheme, host and port."""
 
     MARK: ClassVar[str] = '[redacted]'
     #: Longer text is cut here, so a log line cannot carry a whole file.
@@ -30,6 +30,12 @@ class TextRedactor:
         r'|private[_-]?key|access[_-]?key|cookie)["\']?\s*[:=]\s*)(?!\[redacted\])(?P<value>"[^"]*"|\'[^\']*\'|[^\s,;&}\]]+)'
     )
 
+    _EMAIL: ClassVar[re.Pattern[str]] = re.compile(
+        r'[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,8}'
+    )
+    #: A sign-in code written to the log (``LOG_SIGN_IN_CODES``): "… code for <address> is 123456".
+    _CODE: ClassVar[re.Pattern[str]] = re.compile(r'(?i)(?P<lead>\bcode for \S{1,300} is )[A-Za-z0-9]{4,32}\b')
+
     @classmethod
     def redact(cls, text: str) -> str:
         """``text`` with every credential and URL detail it carries taken out, and cut to :attr:`MAX_CHARS`."""
@@ -40,6 +46,8 @@ class TextRedactor:
         text = cls._JWT.sub(cls.MARK, text)
         text = cls._KEYS.sub(cls.MARK, text)
         text = cls._ASSIGNED.sub(lambda m: f'{m.group("key")}{cls.MARK}', text)
+        text = cls._EMAIL.sub(cls.MARK, text)
+        text = cls._CODE.sub(lambda m: f'{m.group("lead")}{cls.MARK}', text)
         return f'{text[: cls.MAX_CHARS]}… [cut at {cls.MAX_CHARS} characters]' if cut else text
 
     @staticmethod
