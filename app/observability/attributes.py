@@ -26,6 +26,7 @@ class TelemetryAttribute:
     BUDGET_LIMIT: ClassVar[str] = 'igni.budget.limit'
     DECISIONS_ROUTE: ClassVar[str] = 'igni.decisions.route'
     DECISIONS_ATTEMPTS: ClassVar[str] = 'igni.decisions.attempts'
+    LONG_POLL_RECHECKS: ClassVar[str] = 'igni.long_poll.rechecks'
     VM_STATE: ClassVar[str] = 'igni.vm.state'
     NODE: ClassVar[str] = 'igni.node.id'
     NETWORK_DIRECTION: ClassVar[str] = 'network.io.direction'

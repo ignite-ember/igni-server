@@ -15,6 +15,15 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Fixed
+
+- **An idle deployment's traces no longer grow by the minute.** A long poll — the Fleet gateway's
+  `GET /v1/platform/producers?wait=…`, `GET /v1/platform/revocations` and a service's `GET /v1/revocations` —
+  exported a span for every SQL statement of every once-a-second recheck while nothing changed, about 190 per
+  25-second poll, which was most of Tempo's growth with no one working (about 14 MiB an hour on the measured
+  deployment). Only the first read is traced now; the request's span carries `igni.long_poll.rechecks`, and the
+  rechecks stay in the request's trace, so their log lines still link to it.
+
 ## [0.14.0] - 2026-12-06
 
 Additions only, nothing removed: metrics and logs go to the operator's own OpenTelemetry collector beside the
