@@ -116,6 +116,12 @@ first, then the gateway.
 
 ### Fixed
 
+- **No person's email address or sign-in code reaches the operator's collector.** Two log lines went out over
+  OTLP with a person's email ("skipped the welcome message to …") and, with `LOG_SIGN_IN_CODES` on, a working
+  sign-up code; the log redactor now takes both out. Found by the real-KVM OpenTelemetry proof.
+- **The chat proxy exports what an OpenAI-compatible prompt cache served.** `igni.model.cache.tokens` was
+  never recorded on `/v1/chat/completions`, so the dashboards' cache panels showed 0% for every
+  OpenAI-compatible connection.
 - **An OpenAI-style answer's cached prompt tokens are recorded.** `/v1/chat/completions` read
   `prompt_tokens` but not `prompt_tokens_details.cached_tokens` (OpenAI, Azure OpenAI, vLLM with prefix
   caching), on a non-streamed answer or a stream's last chunk, so no such model ever showed a cache hit; the
