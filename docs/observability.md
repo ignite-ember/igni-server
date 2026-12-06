@@ -525,25 +525,37 @@ An older igni server ignores the new fields a newer Fleet sends.
 
 ### Sizing the bundled stack
 
-Measured on a local demo, not a deployment: the five containers of
-`observability/compose.yaml` at about 5–10 requests a second and about 4,700
-series used about 1 GiB of memory together, and well under one CPU core.
+Measured on a real deployment on 2026-12-06 (a KVM host running igni server, the
+decision model, a Fleet gateway and node agent and one person's cloud workspace,
+all exporting to `observability/compose.yaml`): docker stats and the volumes'
+sizes every 30 seconds for 11 hours. The traffic was one window sending a turn
+about every 50 seconds (each turn several model requests through igni server,
+a decision-model call, tool calls, an extension's tool), plus the Fleet
+gateway's long poll of igni server, which never stops.
 
-| Container | Memory |
-|---|---|
-| Grafana | ~326 MiB |
-| Tempo | ~379 MiB |
-| Loki | ~124 MiB |
-| The collector | ~103 MiB |
-| Prometheus | ~94 MiB |
+| Container | Memory, median | Memory, peak | CPU, median | CPU, peak (30 s sample) |
+|---|---|---|---|---|
+| Grafana | 283 MiB | 374 MiB | 0.8% | 90% (dashboards loading) |
+| Tempo | 230 MiB | 1.2 GiB (a search over 2,000 traces) | 0.3% | 168% (the same search) |
+| Loki | 75 MiB | 117 MiB | 0.6% | 6% |
+| The collector | 100 MiB | 109 MiB | 0.1% | 7% |
+| Prometheus | 91 MiB | 116 MiB | 0.3% | 19% |
+
+Together about 800 MiB of memory and well under one CPU core in steady
+state; a trace search in Grafana briefly takes Tempo past a GiB. Disk over
+the four hours the components exported: Tempo grew about 22 MiB an hour,
+Prometheus about 6 MiB an hour, Loki under 1 MiB an hour and Grafana not at
+all. Most of Tempo's growth is igni server's own database spans under the
+gateway's long poll (about 190 spans every 25 seconds per gateway), not the
+people's turns: with no turns at all it still grew about 14 MiB an hour.
 
 The stack keeps metrics 15 days (`--storage.tsdb.retention.time=15d` in
 `compose.yaml`), and traces and logs 7 days (`block_retention: 168h` in
-`tempo/tempo.yaml`, `retention_period: 168h` in `loki/loki.yaml`). Traces take
-most of the disk. For a small or medium deployment, give the stack 2 vCPUs,
-2–4 GB of memory and 20–50 GB of disk; a busy one should sample its traces
-("Sampling and volume" in §5). Figures from a real deployment will replace
-these.
+`tempo/tempo.yaml`, `retention_period: 168h` in `loki/loki.yaml`). At these
+rates one gateway and a handful of busy people fill about 4 GB of traces and
+2 GB of metrics over the retention. For a small or medium deployment, give the
+stack 2 vCPUs, 2–4 GB of memory and 20–50 GB of disk; a busy one should sample
+its traces ("Sampling and volume" in §5).
 
 ## What we do not collect
 
