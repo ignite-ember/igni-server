@@ -15,6 +15,13 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`GET /v1/portal/orgs/{org_id}/vm-profiles/{profile_id}` answers the profile** instead of `405 Method Not
+  Allowed` (`PUT` and `DELETE` already lived on that path). It returns the same object as the profile's entry in
+  `GET /v1/portal/orgs/{org_id}/vm-profiles`, `last_build` included, to the same people (the organisation's admins
+  and a super admin), and `404` for an id the organisation has no profile by, another organisation's among them.
+
 ## [0.14.1] - 2026-12-06
 
 Nothing to migrate and no interface changes. The offline bundle carries Fleet 0.1.15, whose guest image runs
