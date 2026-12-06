@@ -15,6 +15,20 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **A cloud VM lost without being saved is reported, with why and what it kept.** When Fleet's node agent was killed
+  (out of memory, a crash, the server restarting) or a VM's own process exited, the next wake booted the VM again and
+  nobody was told its running processes were gone. With a Fleet gateway that reports them, each loss arrives at
+  `POST /v1/platform/orgs/{org_id}/producers/{kind}/{producer_id}/vm-events` (a platform token; one record per event
+  id, a repeat answers 200), is kept in the organisation's database (tenant migration `t0048_vm_killed_events`) and
+  audited as `producer-vm/killed`. Each record carries the sentence shown for it: when and why the VM stopped, and
+  whether it starts again where it left off or from a clean boot that kept the workspace's files and lost its
+  running processes. The organisation's admins read the last 30 days with `GET /v1/portal/orgs/{org_id}/vm-events`
+  and see them on Cloud workspaces › Usage, under the selected workspace's card and as "Stopped unexpectedly";
+  a person's session or an app's token reads its own VM's with `GET /v1/vm/events`
+  (`docs/service-identity.md` §12.6).
+
 ### Fixed
 
 - **`GET /v1/portal/orgs/{org_id}/vm-profiles/{profile_id}` answers the profile** instead of `405 Method Not

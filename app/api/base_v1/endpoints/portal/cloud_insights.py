@@ -1,4 +1,4 @@
-"""An organisation's cloud as it is used: awake time this month, and what each VM is doing now.
+"""An organisation's cloud as it is used: awake time this month, what each VM is doing now, and the VMs lost.
 
 For that organisation's admins and super admins. Awake time is shown
 against the quota and never enforced.
@@ -12,10 +12,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.api.base_v1.schema.awake_time import OrgAwakeTime
 from app.api.base_v1.schema.cloud_live import OrgCloudLive
+from app.api.base_v1.schema.vm_events import VmKilledEventList
 from app.security.org_authority import OrgAuthority, require_org_authority
 from app.services.cloud.awake_time import AwakeTime
 from app.services.cloud.awake_time_errors import AwakeReportInvalid
 from app.services.cloud.cloud_live import CloudLive
+from app.services.cloud.vm_killed_events import VmKilledEvents
 
 router = APIRouter()
 
@@ -37,3 +39,10 @@ async def get_cloud_live(authority: OrgAuthority = Depends(require_org_authority
     return await CloudLive().for_org(
         authority.org_id, with_nodes=authority.is_super_admin, now=datetime.now(timezone.utc)
     )
+
+
+@router.get('/orgs/{org_id}/vm-events', response_model=VmKilledEventList)
+async def get_vm_events(authority: OrgAuthority = Depends(require_org_authority)) -> VmKilledEventList:
+    """The VMs Fleet lost without saving them in the last 30 days, newest first."""
+    events = await VmKilledEvents().for_org(authority.org_id, now=datetime.now(timezone.utc))
+    return VmKilledEventList(events=events)

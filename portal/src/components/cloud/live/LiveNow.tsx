@@ -11,7 +11,8 @@ import { LiveCard } from './LiveCard'
 import { LiveGrid } from './LiveGrid'
 import { formatDuration, formatMib, nextOrder } from './liveModel'
 import type { CloudLiveRead } from './useCloudLive'
-import type { LiveNode, LiveProducer } from './types'
+import type { LiveNode, LiveProducer, VmKilledEvent } from './types'
+import { latestFor } from './useVmEvents'
 import './live.css'
 
 export const SAMPLE_NOTE = 'Sample data — this server does not report live workspaces yet'
@@ -94,7 +95,24 @@ export interface LiveRead {
   isError: boolean
 }
 
-export function LiveNow({ query: q }: { query: LiveRead }) {
+/** The workspaces the cloud lost without saving them, newest first, each in its own sentence. */
+function Stopped({ events, producers }: { events: VmKilledEvent[]; producers: LiveProducer[] }) {
+  const name = (e: VmKilledEvent) => producers.find((p) => p.kind === e.producer.kind && p.producer_id === e.producer.id)?.name ?? e.producer.id
+  return (
+    <section className="live-stopped" aria-labelledby="live-stopped-head">
+      <h3 id="live-stopped-head">Stopped unexpectedly</h3>
+      <ul>
+        {events.map((e) => (
+          <li key={e.event_id}>
+            <strong>{name(e)}</strong> {e.summary}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+export function LiveNow({ query: q, killed }: { query: LiveRead; killed?: VmKilledEvent[] }) {
   const now = useNow()
   const producers = useStableProducers(q.data?.live.producers)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -143,8 +161,10 @@ export function LiveNow({ query: q }: { query: LiveRead }) {
       {selected && (
         <section className="live-detail" aria-label={`${selected.name} details`}>
           <LiveCard producer={selected} now={now} />
+          {latestFor(killed, selected) && <p className="live-detail-note">{latestFor(killed, selected)?.summary}</p>}
         </section>
       )}
+      {killed && killed.length > 0 && <Stopped events={killed} producers={producers} />}
     </div>
   )
 }

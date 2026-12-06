@@ -26,6 +26,18 @@ export interface LiveProducer {
   disk_write_bytes_per_s?: number | null
 }
 
+/** A VM the cloud lost without saving it (`GET /portal/orgs/{org_id}/vm-events`). */
+export interface VmKilledEvent {
+  event_id: string
+  producer: { kind: LiveKind; id: string }
+  at: string
+  reason: 'oom' | 'agent_restart' | 'agent_stop' | 'node_restart' | 'firecracker_exit'
+  next_start: 'snapshot' | 'clean_boot'
+  processes_lost: boolean
+  /** The plain sentence: when and why it stopped, and what its next start keeps. */
+  summary: string
+}
+
 export interface LiveNode {
   node_id: string
   vms: number

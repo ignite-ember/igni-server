@@ -214,6 +214,13 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'org_retention.updated_at',
         'producer_feed.volume_gib',
         'producer_volumes.incarnation',
+        # Fleet's id of a lost VM's event, the life and node it was on, and how its process ended.
+        'vm_killed_events.event_id',
+        'vm_killed_events.incarnation',
+        'vm_killed_events.exit_code',
+        'vm_killed_events.signal',
+        'vm_killed_events.node',
+        'vm_killed_events.message',
         'vm_profiles.volume_gib',
         'vm_profiles.volume_max_gib',
         # A secret's row id, and which kind of scope it belongs to. The

@@ -1559,6 +1559,48 @@ time and in the live view, so an organisation's awake hours are hours
 running. A snapshot may still name a paused VM (`state: "paused"`); the
 portal shows it asleep, dimmed, as "paused in memory".
 
+### 12.6 A VM lost without being saved
+
+Fleet loses a VM without saving it when its node agent dies (killed for
+memory, a crash, the server restarting; the service manager then kills
+every VM process of the agent) or when a VM's own process exits. Before,
+the next wake simply booted it again and nobody was told that its running
+processes were gone. Now the node reports each loss as a `killed` event and
+the gateway hands it here, once per event id (Fleet `docs/gateway.md`,
+"Killed VMs"):
+
+```
+POST /v1/platform/orgs/{org_id}/producers/{kind}/{producer_id}/vm-events    (platform token)
+{"event_id": "vmk-…", "kind": "killed", "incarnation", "at",
+ "reason": "oom" | "agent_restart" | "agent_stop" | "node_restart" | "firecracker_exit",
+ "oom": "node_agent" | "vm" | "vm_limit" | null, "exit_code", "signal",
+ "next_start": "clean_boot" | "snapshot", "processes_lost", "node", "message"}
+→ 201 the record (new), 200 the kept record (a repeat), 404 no such organisation, 422 malformed
+```
+
+Kept in the organisation's own database (`vm_killed_events`, tenant
+migration `t0048_vm_killed_events`) and audited (`producer-vm/killed`,
+target `{kind}_vm`). What survives is Fleet's word, `next_start`:
+- **`snapshot`**: the VM was paused since its current snapshot; it starts
+  again where it left off, nothing lost.
+- **`clean_boot`**: any other VM. It boots fresh: its volume, so the files
+  saved in the workspace, is kept; its memory and running processes are not.
+
+Each record carries `summary`, the sentence shown for it, e.g. "This
+workspace's VM was stopped at 21:14 UTC on 6 Dec 2026 because the server it
+runs on ran out of memory. It starts again from a clean boot: files saved in
+the workspace were kept, running processes were not."
+
+| Who | Route | Reads |
+|---|---|---|
+| The organisation's admins, a super admin | `GET /v1/portal/orgs/{org_id}/vm-events` | the last 30 days, newest first |
+| The producer itself (a person's session, an app's token) | `GET /v1/vm/events` | its own VM's, last 30 days, newest first |
+
+The portal shows them on Cloud workspaces › Usage: under a workspace's card
+when it is selected (its latest), and as "Stopped unexpectedly", one
+sentence per loss, below the workspaces. The gateway's `GET /v1/me` also
+shows the producer its latest (`vm.last_killed`).
+
 ## 13. Commands in a producer's VM
 
 A command runs as root in one producer's VM with `/bin/sh -c`. Who may
