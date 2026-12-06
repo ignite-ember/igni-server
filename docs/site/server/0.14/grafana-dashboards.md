@@ -29,13 +29,13 @@ A turn is one trace from the igni app's window to the tools it ran: the window's
 | Component | Sends | Release |
 |---|---|---|
 | igni server | traces | 0.7.0 to 0.13.0 |
-| igni server | metrics, logs, organisation and connection names, the cloud gauges | the release after 0.13.0 |
+| igni server | metrics, logs, organisation and connection names, the cloud gauges | 0.14.0 and later |
 | igni | traces and metrics of runs, model calls and tool calls | 1.0.18 and earlier, with its `otel` extra |
-| igni | logs, the igni app window's spans, the extension hand-off | the release after 1.0.18 |
-| Laya, the decision model | spans, metrics and logs | an image with an igni-core after 1.0.18 |
-| The igni app | the window's spans | the release after 1.0.18, with igni after 1.0.18 |
-| Fleet gateway and node agents | traces and metrics; each VM's traffic and each node's CPU, to igni server | the release after 0.1.13 |
-| Extensions | traces, metrics and logs | igni-service and igni-extension after 0.2.6, with the `otel` extra |
+| igni | logs, the igni app window's spans, the extension hand-off | 1.0.19 and later |
+| Laya, the decision model | spans, metrics and logs | an image with igni-core 1.0.19 or later, as 0.14.0's is |
+| The igni app | the window's spans | 1.0.19 and later, with igni 1.0.19 or later |
+| Fleet gateway and node agents | traces and metrics; each VM's traffic and each node's CPU, to igni server | 0.1.14 and later |
+| Extensions | traces, metrics and logs | igni-service and igni-extension 0.3.0 and later, with the `otel` extra |
 
 A component that does not send yet leaves its panels empty and breaks nothing else. With an older Fleet, Cloud workspaces & Fleet shows only the VM counts igni server reports.
 

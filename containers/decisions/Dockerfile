@@ -21,7 +21,7 @@
 # input (docs/site-src/running-the-decision-model.md, "Which igni-core the image runs").
 FROM python:3.12-slim-trixie
 
-ARG IGNI_CORE_VERSION=1.0.18
+ARG IGNI_CORE_VERSION=1.0.19
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends --only-upgrade zlib1g \

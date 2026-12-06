@@ -80,5 +80,5 @@ category = "operations"
 [[article]]
 slug = "changelog"
 title = "igni server: changes and upgrades"
-description = "The API, portal and migrations: what each release from 0.7.0 to 0.13.0 changed and how to upgrade."
+description = "The API, portal and migrations: what each release from 0.7.0 to 0.14.0 changed and how to upgrade."
 category = "release-notes"

@@ -6,19 +6,19 @@ igni server is the API, the portal and the migrations. It versions on its own ca
 
 | Package | What it is | Repository | Version now |
 |---|---|---|---|
-| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.13.0 |
+| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.14.0 |
 
-The **Helm chart** version (`0.4.0`) moves independently of the server app version. Keep the two separate.
+The **Helm chart** version (`0.5.0`) moves independently of the server app version. Keep the two separate.
 
 ## What is published
 
-As of 2026-12-05:
+As of 2026-12-06:
 
 | | Published |
 |---|---|
-| igni server | the git tags **v0.13.0** (and **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
+| igni server | the git tags **v0.14.0** (and **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
-**This documentation describes 0.13.0** — the current release, which is the version the rest of the server pages are written against.
+**This documentation describes 0.14.0** — the current release, which is the version the rest of the server pages are written against.
 
 ## igni server 0.7.0: the pools are gone
 
@@ -159,6 +159,19 @@ The offline bundle carries Fleet 0.1.10 (igni-core 1.0.15 in its guest image), A
 - **A provider's 429 keeps its own wait** as the caller's `Retry-After`, and the only connection that just answered 429 is not asked again at once.
 - **An agent file igni would not load is refused when it is saved**, a group's default model may be one only an Anthropic-API connection serves, and a cloud workspace's read of its secrets is audited.
 - **The Default group is what igni-core 1.0.18 ships**: its agents read PDF, Word, Excel, PowerPoint, CSV and TSV files with `read_document`.
+
+## igni server 0.14.0: igni in your own Grafana
+
+**0.14.0 adds and removes nothing.** Metrics and logs go to your own OpenTelemetry collector beside the traces, Grafana dashboards and alert rules read them, Cloud workspaces › Usage draws each workspace's network and disk traffic, and each model says how much of its input the prompt cache served. The offline bundle carries Fleet 0.1.14 (igni-core 1.0.19 in its guest image), Artifacts 0.1.2 and CodeIndex 0.1.1; the `igni-decisions` image installs igni-core 1.0.19, and the chart is 0.5.0. Fleet and igni server work at either age; the traffic pipes and node CPU need Fleet 0.1.14, its node agents upgraded first, then the gateway.
+
+- **Metrics and logs go to your own collector**, beside the traces: every `/metrics` series under its OpenTelemetry name, and what `/metrics` cannot carry — requests, tokens, prompt-cache tokens and duration per organisation, model and connection, each connection's latency, errors and 429s, budgets' use and refusals, relayed decisions and the cloud's VMs and nodes. Every log line goes too, redacted. Organisations and model connections are named beside their ids (`igni.org.info`, `igni.connection.info`), to your collector only. See [Grafana dashboards](/docs/server/grafana-dashboards).
+- **Grafana dashboards, alert rules and a collector** in `observability/`: seven dashboards with traces, logs and metrics linked to each other, alert rules (`igni-otel.yaml`), and a compose stack that runs all of it. The chart renders the dashboards for the Grafana sidecar (`grafanaDashboards.enabled`) and the rules as a PrometheusRule (`monitoring.otelRule.enabled`); the offline bundle carries `observability/`.
+- **The chart's `otel` block** sets the OpenTelemetry variables for the API and the decision model together; empty `otel.endpoint`, the default, sets nothing.
+- **The decision model is in the same trace**: the `igni-decisions` image installs `igni-core[decisions,otel]` 1.0.19, so each predict and decide call is a span continuing igni server's relay, with its metrics and logs beside it. See [Running the decision model](/docs/server/running-the-decision-model).
+- **Each workspace's network and disk traffic as pipes.** Cloud workspaces › Usage draws Network and Disk, in above the axis and out below, and a super admin's CPU chart gains the nodes' CPUs (shared-plane migration 0049). A Fleet before 0.1.14 sends no traffic, and the panel says so.
+- **How much of the input the prompt cache served**, per model, per person and per group, on Home and on each Claude model's page (`cache_read_tokens`, `cache_write_tokens`, `cache_reported_input_tokens`).
+- **A Claude model's prompt cache can be kept for an hour** (`prompt_cache_ttl`, per model or per connection; tenant migration t0047). igni-core 1.0.19 sends it as `cache_control`'s `ttl`.
+- **An OpenAI-style answer's cached prompt tokens are recorded**, so OpenAI, Azure OpenAI and vLLM models show their cache hits.
 
 ## Where the release notes live
 

@@ -275,13 +275,13 @@ numbers. Metrics a component records itself are not affected.
   reports `cache_write` (Claude, whose `input` leaves the cache out) is
   `cache_read / (input + cache_read + cache_write)`; any other model
   (OpenAI-compatible, Gemini, whose `input` holds its cache reads) is
-  `cache_read / input`. igni before the release after 1.0.18 reports only
+  `cache_read / input`. igni before 1.0.19 reports only
   `input` and `output`, and the share then reads 0.
 - **The app's numbers** exist only where the connectors run: without
   `span_metrics` and `signal_to_metrics`, the App sessions dashboard is empty
   while the traces are in Tempo.
 - **Each component's release** decides what it sends: Fleet's OTLP, and the
-  VM traffic and node CPU igni server reports, need the Fleet release after
-  0.1.13; logs, the app's spans and extension telemetry need igni after 1.0.18.
+  VM traffic and node CPU igni server reports, need Fleet 0.1.14 or
+  later; logs, the app's spans and extension telemetry need igni 1.0.19 or later.
   docs/observability.md §6, "What each component needs", has the table. A
   component that does not send yet leaves its panels empty.

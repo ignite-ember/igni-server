@@ -88,7 +88,7 @@ EXAMPLES: dict[str, list[Any]] = {
     'igni.connection.scope': ['organization', 'shared'],
     'igni.connection.id': [c[0] for c in CONNECTIONS],
     'igni.connection.kind': [c[1] for c in CONNECTIONS],
-    'service.version': ['0.13.0'],
+    'service.version': ['0.14.0'],
     'igni.decisions.outcome': ['ok', 'ok', 'ok', 'ok', 'unavailable', 'error'],
     'igni.decisions.checkpoint': ['laya-1.2'],
     'igni.decisions.priority': ['approval', 'extension'],
@@ -228,7 +228,7 @@ class Component:
         service = name if name != 'extension' else EXTENSIONS[0]
         attributes = {
             'service.name': service,
-            'service.version': '0.13.0',
+            'service.version': '0.14.0',
             'service.instance.id': f'{service}-demo',
             'deployment.environment.name': 'demo',
         }
