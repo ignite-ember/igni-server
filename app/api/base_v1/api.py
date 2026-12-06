@@ -21,6 +21,7 @@ from .endpoints.cloud import (
     space_secrets as cloud_space_secrets,
     spaces as cloud_spaces,
     vm_commands as cloud_vm_commands,
+    vm_events as cloud_vm_events,
 )
 from .endpoints.identity import (
     clients as identity_clients,
@@ -44,6 +45,7 @@ from .endpoints.platform import (
     sign_ins_wanted as platform_sign_ins_wanted,
     vm_commands as platform_vm_commands,
     vm_credentials as platform_vm_credentials,
+    vm_events as platform_vm_events,
     vm_resets as platform_vm_resets,
 )
 from .endpoints.portal import (
@@ -177,11 +179,14 @@ platform_router.include_router(platform_licence_seats.router, tags=['Platform - 
 platform_router.include_router(platform_awake_time.router, tags=['Platform - Cloud use'])
 platform_router.include_router(platform_cloud_live.router, tags=['Platform - Cloud use'])
 platform_router.include_router(platform_layer_builds.router, tags=['Platform - VM profiles'])
+platform_router.include_router(platform_vm_events.router, tags=['Platform - Cloud use'])
 router.include_router(platform_router)
 
 # Commands in producers' VMs, asked for by producers, org admins and the
 # super admin (docs/service-identity.md §13).
 router.include_router(cloud_vm_commands.router, tags=['VM commands'])
+# A producer's own VM lost without being saved (§12.6).
+router.include_router(cloud_vm_events.router, tags=['VM events'])
 # A person's MCP approvals, read by igni in their cloud VM (§14).
 router.include_router(cloud_mcp_approvals.router, tags=['MCP approvals'])
 # Laya for cloud igni, relayed to the decisions service beside this server.

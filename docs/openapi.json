@@ -15193,6 +15193,13 @@
             "title": "Vm Jobs",
             "type": "array"
           },
+          "vm_killed_events": {
+            "items": {
+              "$ref": "#/components/schemas/VmKilledEventRow"
+            },
+            "title": "Vm Killed Events",
+            "type": "array"
+          },
           "vm_profile_requests": {
             "items": {
               "$ref": "#/components/schemas/VmProfileRequestRow"
@@ -15230,6 +15237,7 @@
           "vm_credentials",
           "api_keys",
           "producer_volumes",
+          "vm_killed_events",
           "mcp_approvals",
           "events_owner",
           "notifications",
@@ -16435,6 +16443,325 @@
           "cancelled_at"
         ],
         "title": "VmJobRow",
+        "type": "object"
+      },
+      "VmKilledEventList": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/VmKilledEventRecord"
+            },
+            "title": "Events",
+            "type": "array"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "title": "VmKilledEventList",
+        "type": "object"
+      },
+      "VmKilledEventRecord": {
+        "description": "One VM lost without being saved, with the sentence the portal and the producer are shown.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "exit_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Code"
+          },
+          "incarnation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incarnation"
+          },
+          "next_start": {
+            "enum": [
+              "snapshot",
+              "clean_boot"
+            ],
+            "title": "Next Start",
+            "type": "string"
+          },
+          "oom": {
+            "anyOf": [
+              {
+                "enum": [
+                  "node_agent",
+                  "vm",
+                  "vm_limit"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oom"
+          },
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          },
+          "processes_lost": {
+            "title": "Processes Lost",
+            "type": "boolean"
+          },
+          "producer": {
+            "$ref": "#/components/schemas/ProducerRef"
+          },
+          "reason": {
+            "enum": [
+              "oom",
+              "agent_restart",
+              "agent_stop",
+              "node_restart",
+              "firecracker_exit"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "signal": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signal"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "org_id",
+          "producer",
+          "at",
+          "reason",
+          "next_start",
+          "processes_lost",
+          "summary",
+          "recorded_at"
+        ],
+        "title": "VmKilledEventRecord",
+        "type": "object"
+      },
+      "VmKilledEventRow": {
+        "additionalProperties": false,
+        "description": "`vm_killed_events`: their own VM lost without being saved, and what its next start kept.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "next_start": {
+            "title": "Next Start",
+            "type": "string"
+          },
+          "oom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oom"
+          },
+          "processes_lost": {
+            "title": "Processes Lost",
+            "type": "boolean"
+          },
+          "producer_id": {
+            "title": "Producer Id",
+            "type": "string"
+          },
+          "producer_kind": {
+            "title": "Producer Kind",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "producer_kind",
+          "producer_id",
+          "at",
+          "reason",
+          "oom",
+          "next_start",
+          "processes_lost",
+          "recorded_at"
+        ],
+        "title": "VmKilledEventRow",
+        "type": "object"
+      },
+      "VmKilledReport": {
+        "description": "What the gateway reports of one VM Fleet lost without saving it.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "event_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "exit_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Code"
+          },
+          "incarnation": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incarnation"
+          },
+          "kind": {
+            "const": "killed",
+            "default": "killed",
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "next_start": {
+            "default": "clean_boot",
+            "enum": [
+              "snapshot",
+              "clean_boot"
+            ],
+            "title": "Next Start",
+            "type": "string"
+          },
+          "node": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node"
+          },
+          "oom": {
+            "anyOf": [
+              {
+                "enum": [
+                  "node_agent",
+                  "vm",
+                  "vm_limit"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oom"
+          },
+          "processes_lost": {
+            "default": true,
+            "title": "Processes Lost",
+            "type": "boolean"
+          },
+          "reason": {
+            "enum": [
+              "oom",
+              "agent_restart",
+              "agent_stop",
+              "node_restart",
+              "firecracker_exit"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "signal": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signal"
+          }
+        },
+        "required": [
+          "event_id",
+          "at",
+          "reason"
+        ],
+        "title": "VmKilledReport",
         "type": "object"
       },
       "VmPackages": {
@@ -21804,6 +22131,86 @@
         "summary": "Pick Up",
         "tags": [
           "Platform - VM credentials"
+        ]
+      }
+    },
+    "/v1/platform/orgs/{org_id}/producers/{kind}/{producer_id}/vm-events": {
+      "post": {
+        "operationId": "report_v1_platform_orgs__org_id__producers__kind___producer_id__vm_events_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "person",
+                "app",
+                "space"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "producer_id",
+            "required": true,
+            "schema": {
+              "title": "Producer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VmKilledReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VmKilledEventRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Report",
+        "tags": [
+          "Platform - Cloud use"
         ]
       }
     },
@@ -28532,6 +28939,54 @@
         ]
       }
     },
+    "/v1/portal/orgs/{org_id}/vm-events": {
+      "get": {
+        "description": "The VMs Fleet lost without saving them in the last 30 days, newest first.",
+        "operationId": "get_vm_events_v1_portal_orgs__org_id__vm_events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VmKilledEventList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Vm Events",
+        "tags": [
+          "Portal - Cloud use"
+        ]
+      }
+    },
     "/v1/portal/orgs/{org_id}/vm-profile-requests": {
       "get": {
         "description": "What apps and extensions ask their VMs to get — exactly what would run — pending first (§12.3).",
@@ -31434,6 +31889,33 @@
         "summary": "Cancel Command",
         "tags": [
           "VM commands"
+        ]
+      }
+    },
+    "/v1/vm/events": {
+      "get": {
+        "description": "When the caller's own VM was stopped without being saved, why, and what its next start keeps.",
+        "operationId": "my_vm_events_v1_vm_events_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VmKilledEventList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "My Vm Events",
+        "tags": [
+          "VM events"
         ]
       }
     },

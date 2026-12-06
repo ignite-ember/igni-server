@@ -33,6 +33,7 @@ from app.db.sql.schemas.subject_access_created import (
     VmCommandRow,
     VmCredentialRow,
     VmJobRow,
+    VmKilledEventRow,
     VmProfileRequestRow,
     VmProfileRow,
     VmUsageRow,
@@ -156,6 +157,14 @@ class CreatedThingsDB(SubjectReads):
                 'SELECT producer_kind, producer_id, gib, grown_by_kind, grown_by_id, grown_as, grown_at '
                 "FROM producer_volumes WHERE (producer_kind = 'person' AND producer_id = :u) "
                 "OR (grown_by_kind = 'person' AND grown_by_id = :u)",
+                SubjectBinds(user_id=user_id),
+            ),
+            # Their own VM lost without being saved.
+            vm_killed_events=await self._org_rows(
+                org_id,
+                VmKilledEventRow,
+                'SELECT producer_kind, producer_id, at, reason, oom, next_start, processes_lost, recorded_at '
+                "FROM vm_killed_events WHERE producer_kind = 'person' AND producer_id = :u",
                 SubjectBinds(user_id=user_id),
             ),
             mcp_approvals=await self._org_rows(

@@ -153,3 +153,39 @@ describe('hover card placement', () => {
     expect(placeTip(rect(848, 320, 52, 52), panel, 1000).shift).toBe(-94)
   })
 })
+
+describe('a workspace stopped unexpectedly', () => {
+  const sentence = "This workspace's VM was stopped at 21:14 UTC on 6 Dec 2026 because the server it runs on ran out of memory. It starts again from a clean boot: files saved in the workspace were kept, running processes were not."
+  const killed = [
+    { event_id: 'vmk-1', producer: { kind: 'person' as const, id: 'b' }, at: '2026-12-06T21:14:05Z', reason: 'oom' as const, next_start: 'clean_boot' as const, processes_lost: true, summary: sentence },
+  ]
+
+  test('its sentence shows under its card when selected, and in the list by name', async () => {
+    server.use(http.get(URL, () => HttpResponse.json(snapshot([producer('a', 'Al'), producer('b', 'Bea')]))))
+    function WithKilled() {
+      return <LiveNow query={useCloudLive('org-1')} killed={killed} />
+    }
+    renderWithProviders(<WithKilled />)
+    const list = await screen.findByRole('region', { name: 'Stopped unexpectedly' })
+    expect(within(list).getByText('Bea')).toBeInTheDocument()
+    expect(within(list).getByText(sentence, { exact: false })).toBeInTheDocument()
+    // another workspace selected: no sentence under its card
+    const tiles = within(screen.getByRole('group', { name: 'Workspaces' })).getAllByRole('button')
+    act(() => tiles.find((t) => t.getAttribute('aria-label')?.startsWith('Al'))!.click())
+    const al = await screen.findByRole('region', { name: 'Al details' })
+    expect(within(al).queryByText(sentence)).not.toBeInTheDocument()
+    act(() => tiles.find((t) => t.getAttribute('aria-label')?.startsWith('Bea'))!.click())
+    const bea = await screen.findByRole('region', { name: 'Bea details' })
+    expect(within(bea).getByText(sentence)).toBeInTheDocument()
+  })
+
+  test('nothing lost: no list at all', async () => {
+    server.use(http.get(URL, () => HttpResponse.json(snapshot([producer('a', 'Al')]))))
+    function WithNone() {
+      return <LiveNow query={useCloudLive('org-1')} killed={[]} />
+    }
+    renderWithProviders(<WithNone />)
+    await screen.findByRole('group', { name: 'Workspaces' })
+    expect(screen.queryByRole('region', { name: 'Stopped unexpectedly' })).not.toBeInTheDocument()
+  })
+})

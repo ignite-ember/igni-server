@@ -182,6 +182,19 @@ class ProducerVolumeRow(SubjectRow):
     grown_at: datetime
 
 
+class VmKilledEventRow(SubjectRow):
+    """`vm_killed_events`: their own VM lost without being saved, and what its next start kept."""
+
+    producer_kind: str
+    producer_id: str
+    at: datetime
+    reason: str
+    oom: str | None
+    next_start: str
+    processes_lost: bool
+    recorded_at: datetime
+
+
 class McpApprovalRow(SubjectRow):
     """`person_mcp_approvals` they gave."""
 
@@ -328,6 +341,7 @@ class ThingsTheyCreated(BaseModel):
     vm_credentials: list[VmCredentialRow]
     api_keys: list[ApiKeyRow]
     producer_volumes: list[ProducerVolumeRow]
+    vm_killed_events: list[VmKilledEventRow]
     mcp_approvals: list[McpApprovalRow]
     events_owner: list[EventsOwnerRow]
     notifications: list[ReceivedNotificationRow]
