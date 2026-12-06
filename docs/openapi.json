@@ -2530,7 +2530,8 @@
                 "cpu",
                 "memory",
                 "network",
-                "disk"
+                "disk",
+                "disk_space"
               ],
               "type": "string"
             },
@@ -6941,6 +6942,21 @@
             ],
             "title": "Cpus"
           },
+          "disks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LiveNodeDisk"
+                },
+                "maxItems": 16,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disks"
+          },
           "memory_capacity_mib": {
             "anyOf": [
               {
@@ -6975,6 +6991,58 @@
           "memory_used_mib"
         ],
         "title": "LiveNode",
+        "type": "object"
+      },
+      "LiveNodeDisk": {
+        "description": "One of a node's filesystems: `data` (its data directory) or `volumes` (the volume storage).",
+        "properties": {
+          "available_bytes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available Bytes"
+          },
+          "disk": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Disk",
+            "type": "string"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Bytes"
+          },
+          "used_bytes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used Bytes"
+          }
+        },
+        "required": [
+          "disk"
+        ],
+        "title": "LiveNodeDisk",
         "type": "object"
       },
       "LiveProducer": {
@@ -7024,6 +7092,20 @@
               }
             ],
             "title": "Disk Write Bytes Per S"
+          },
+          "disks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LiveVmDisk"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disks"
           },
           "kind": {
             "enum": [
@@ -7203,6 +7285,21 @@
             ],
             "title": "Disk Write Bytes Per S"
           },
+          "disks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LiveVmDisk"
+                },
+                "maxItems": 16,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disks"
+          },
           "kind": {
             "enum": [
               "person",
@@ -7301,6 +7398,63 @@
           "state"
         ],
         "title": "LiveVm",
+        "type": "object"
+      },
+      "LiveVmDisk": {
+        "description": "One of a VM's disks as its node last measured it; a figure it could not measure is null.",
+        "properties": {
+          "allocated_bytes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allocated Bytes"
+          },
+          "disk": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Disk",
+            "type": "string"
+          },
+          "shared": {
+            "default": false,
+            "title": "Shared",
+            "type": "boolean"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Bytes"
+          },
+          "used_bytes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used Bytes"
+          }
+        },
+        "required": [
+          "disk"
+        ],
+        "title": "LiveVmDisk",
         "type": "object"
       },
       "LivenessReport": {
@@ -9316,7 +9470,8 @@
                 "cpu",
                 "memory",
                 "network",
-                "disk"
+                "disk",
+                "disk_space"
               ],
               "type": "string"
             },

@@ -10,10 +10,12 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { renderWithProviders } from '../../../../test/render'
 import { server } from '../../../../test/server'
-import type { CloudLive, LiveNode, LiveProducer } from '../../live/types'
+import type { CloudLive, LiveDisk, LiveNode, LiveProducer } from '../../live/types'
 import { appendSample, liveSample, mergeLive, type LiveSample } from '../liveSeries'
 import { StackedAreaChart } from '../StackedAreaChart'
 import type { CloudUsageHistory, VmUsageSeries } from '../types'
+import { DISK_SPACE_NOTE, NO_VOLUME_USE, NODE_DISK_NOTE } from '../DiskSpace'
+import { formatBytes, reportsDiskSpace } from '../diskModel'
 import { THROUGHPUT_NOTE, UsageTab } from '../UsageTab'
 import { alignedValues, assignPalette, bandOpacity, consumers, endsNow, formatRate, rangeBounds, stack, vmLayers } from '../usageModel'
 import { workspaceRows } from '../workspaceRows'
@@ -476,6 +478,147 @@ describe('UsageTab · who sees what', () => {
     expect(within(tip).getByText('Node CPUs').nextSibling).toHaveTextContent('16 vCPU')
     // the node's 4 vCPUs in use less Ada's 1: the rest of the node is 3
     expect(within(tip).getByText('Rest of the node').nextSibling).toHaveTextContent('3.0 vCPU')
+  })
+})
+
+const GIB = 1024 ** 3
+const VOLUME: LiveDisk = { disk: 'volume', size_bytes: 10 * GIB, used_bytes: 3 * GIB, allocated_bytes: 4 * GIB, shared: false }
+const MEMORY_STATE: LiveDisk = { disk: 'memory', size_bytes: 4 * GIB, used_bytes: GIB / 4, allocated_bytes: GIB / 4, shared: false }
+const IMAGE: LiveDisk = { disk: 'image', size_bytes: 2 * GIB, used_bytes: 1.5 * GIB, allocated_bytes: 1.5 * GIB, shared: true }
+const LAYER: LiveDisk = { disk: 'layer', size_bytes: GIB / 2, used_bytes: GIB / 2, allocated_bytes: GIB / 2, shared: true }
+
+/** Serves one live view whose producers and nodes are `over`'s, Ada working and Bea paused on node-a. */
+function serveDisks(over: { ada?: LiveDisk[] | null; bea?: LiveDisk[] | null; nodes?: LiveNode[]; figures?: CloudLive['figures'] }) {
+  const body = snapshot(0, over.nodes)
+  body.producers = [
+    { ...body.producers[0], disks: over.ada },
+    { ...body.producers[1], disks: over.bea },
+    body.producers[2],
+  ]
+  body.figures = over.figures ?? ['cpu', 'memory', 'disk_space']
+  server.use(http.get(LIVE, () => HttpResponse.json(body)))
+  serveUsage(() => history([vm('a', 'Ada', [1000, 1000, 1000])]))
+}
+
+const diskSection = () => screen.getByRole('region', { name: 'Disk used' })
+const meter = (name: string) => within(diskSection()).getByRole('progressbar', { name })
+
+describe('UsageTab · Disk used', () => {
+  test('each workspace on a node shows its own disks used against their size, paused too, and names the shared ones once', async () => {
+    serveDisks({ ada: [VOLUME, MEMORY_STATE, IMAGE, LAYER], bea: [{ ...VOLUME, used_bytes: 9 * GIB, allocated_bytes: 9 * GIB }] })
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    await screen.findByRole('progressbar', { name: 'Ada · Workspace volume: 3.0 GB of 10 GB' })
+
+    const list = within(diskSection()).getByRole('list', { name: 'Disk used by workspace' })
+    const rows = within(list).getAllByRole('listitem')
+    expect(rows.map((r) => within(r).getByText(/^(Ada|Bea)$/).textContent)).toEqual(['Ada', 'Bea'])
+    expect(meter('Ada · Workspace volume: 3.0 GB of 10 GB')).toHaveAttribute('aria-valuenow', '30')
+    expect(meter('Ada · Memory state: 256 MB of 4.0 GB')).toHaveAttribute('aria-valuenow', '6')
+    // the node holds more than the guest uses (freed blocks stay allocated): said beside the bar
+    expect(within(rows[0]).getByText('The node holds 4.0 GB for it.')).toBeInTheDocument()
+    // shared read-only disks: one plain line, no bar of their own, never added to the workspace
+    expect(within(rows[0]).getByText('Shared read-only with other workspaces: image 1.5 GB · packages layer 512 MB')).toBeInTheDocument()
+    expect(within(rows[0]).getAllByRole('progressbar')).toHaveLength(2)
+    // Bea is paused: her disks are as they were, and a nearly full volume reads as such
+    expect(meter('Bea · Workspace volume: 9.0 GB of 10 GB')).toHaveAttribute('aria-valuenow', '90')
+    // Cy is asleep on disk: not on a node, not listed
+    expect(within(list).queryByText('Cy')).not.toBeInTheDocument()
+    expect(screen.queryByText(DISK_SPACE_NOTE)).not.toBeInTheDocument()
+  })
+
+  test('a volume whose guest image does not report its use shows what the node holds, and says so', async () => {
+    serveDisks({ ada: [{ ...VOLUME, used_bytes: null, size_bytes: 20 * GIB }] })
+    renderWithProviders(<UsageTab orgId="org-1" />)
+
+    expect(await screen.findByRole('progressbar', { name: 'Ada · Workspace volume: 4.0 GB held of 20 GB' })).toHaveAttribute('aria-valuenow', '20')
+    expect(within(diskSection()).getByText(NO_VOLUME_USE)).toBeInTheDocument()
+  })
+
+  test('an older Fleet measures no disks: the section says which Fleet it needs', async () => {
+    serveDisks({ figures: ['cpu', 'memory', 'network', 'disk'] })
+    renderWithProviders(<UsageTab orgId="org-1" />)
+
+    expect(await screen.findByText(DISK_SPACE_NOTE)).toBeInTheDocument()
+    expect(within(diskSection()).queryByRole('progressbar')).not.toBeInTheDocument()
+  })
+
+  test('a Fleet that measures disks with no workspace on a node says so instead of the note', async () => {
+    serveDisks({ ada: null, bea: null })
+    renderWithProviders(<UsageTab orgId="org-1" />)
+
+    expect(await within(await screen.findByRole('region', { name: 'Disk used' })).findByText(/No workspace is on a node now/)).toBeInTheDocument()
+    expect(screen.queryByText(DISK_SPACE_NOTE)).not.toBeInTheDocument()
+  })
+
+  test('a super admin sees each node’s filesystems, and a node too old to measure them says so', async () => {
+    const nodes: LiveNode[] = [
+      { node_id: 'node-a', vms: 2, memory_used_mib: 6000, memory_capacity_mib: 16384, disks: [{ disk: 'data', size_bytes: 500 * GIB, used_bytes: 120 * GIB, available_bytes: 300 * GIB }, { disk: 'volumes', size_bytes: 2000 * GIB, used_bytes: 1500 * GIB, available_bytes: 500 * GIB }] },
+      { node_id: 'node-old', vms: 0, memory_used_mib: 0, memory_capacity_mib: 16384 },
+    ]
+    serveDisks({ ada: [VOLUME], nodes })
+    renderWithProviders(<UsageTab orgId="org-1" />)
+
+    const byNode = await screen.findByRole('list', { name: 'Disk used by node' })
+    expect(within(byNode).getByRole('progressbar', { name: 'node-a · Node data: 120 GB of 500 GB' })).toHaveAttribute('aria-valuenow', '24')
+    expect(within(byNode).getByRole('progressbar', { name: 'node-a · Volume storage: 1500 GB of 2000 GB' })).toHaveAttribute('aria-valuenow', '75')
+    expect(within(byNode).getByText('300 GB free')).toBeInTheDocument()
+    expect(within(byNode).getByText(NODE_DISK_NOTE)).toBeInTheDocument()
+  })
+
+  test('an organisation’s admin sees no node disks', async () => {
+    serveDisks({ ada: [VOLUME] })
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    await screen.findByRole('progressbar', { name: 'Ada · Workspace volume: 3.0 GB of 10 GB' })
+
+    expect(screen.queryByRole('list', { name: 'Disk used by node' })).not.toBeInTheDocument()
+  })
+
+  test('a workspace stopped unexpectedly is listed beside its disks', async () => {
+    const sentence = "This workspace's VM was stopped at 21:14 UTC on 6 Dec 2026 because the server it runs on ran out of memory."
+    serveDisks({ ada: [VOLUME] })
+    server.use(
+      http.get('/v1/portal/orgs/org-1/vm-events', () =>
+        HttpResponse.json({ events: [{ event_id: 'vmk-1', producer: { kind: 'person', id: 'b' }, at: '2026-12-06T21:14:05Z', reason: 'oom', next_start: 'clean_boot', processes_lost: true, summary: sentence }] }),
+      ),
+    )
+    renderWithProviders(<UsageTab orgId="org-1" />)
+
+    const stopped = await screen.findByRole('region', { name: 'Stopped unexpectedly' })
+    expect(within(stopped).getByText('Bea')).toBeInTheDocument()
+    expect(within(stopped).getByText(sentence, { exact: false })).toBeInTheDocument()
+    expect(meter('Ada · Workspace volume: 3.0 GB of 10 GB')).toHaveAttribute('aria-valuenow', '30')
+  })
+
+  test('the disks follow the chosen node', async () => {
+    const nodes: LiveNode[] = [
+      { node_id: 'node-a', vms: 2, memory_used_mib: 1, memory_capacity_mib: 16384 },
+      { node_id: 'node-b', vms: 0, memory_used_mib: 0, memory_capacity_mib: 16384 },
+    ]
+    serveDisks({ ada: [VOLUME], nodes })
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    await screen.findByRole('progressbar', { name: 'Ada · Workspace volume: 3.0 GB of 10 GB' })
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Node' }))
+    await userEvent.click(screen.getByRole('option', { name: 'node-b' }))
+
+    expect(within(diskSection()).getByText('No workspace is on node-b now.')).toBeInTheDocument()
+    expect(within(diskSection()).queryByRole('progressbar', { name: /Ada/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('the disk model', () => {
+  test('sizes read in the memory figures’ units', () => {
+    expect(formatBytes(10 * GIB)).toBe('10 GB')
+    expect(formatBytes(1.5 * GIB)).toBe('1.5 GB')
+    expect(formatBytes(256 * 1024 * 1024)).toBe('256 MB')
+  })
+
+  test('a snapshot reports disk space from its figures, a workspace’s disks or a node’s', () => {
+    const base = snapshot(0)
+    expect(reportsDiskSpace({ ...base, figures: ['cpu', 'memory'] })).toBe(false)
+    expect(reportsDiskSpace({ ...base, figures: ['cpu', 'memory', 'disk_space'] })).toBe(true)
+    expect(reportsDiskSpace({ ...base, producers: [{ ...base.producers[0], disks: [VOLUME] }] })).toBe(true)
+    expect(reportsDiskSpace({ ...base, nodes: [{ node_id: 'n', vms: 0, memory_used_mib: 0, memory_capacity_mib: null, disks: [] }] })).toBe(true)
   })
 })
 

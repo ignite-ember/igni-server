@@ -109,6 +109,19 @@ class IgniMeters(metaclass=SingletonMeta):
                 'By/s',
                 'Disk traffic of the reported VMs, by organisation, kind and direction.',
             ),
+            (
+                'igni.cloud.vm.disk.usage',
+                'By',
+                'Disk space the reported VMs use on their own disks, by organisation, kind and disk (volume: what the '
+                'guest filesystem uses; memory: the state the node holds). Shared read-only disks are not counted.',
+            ),
+            (
+                'igni.cloud.vm.disk.limit',
+                'By',
+                'The size of the reported VMs\' own disks, by organisation, kind and disk.',
+            ),
+            ('igni.cloud.node.disk.usage', 'By', 'Space used on each node\'s filesystems, by disk (data, volumes).'),
+            ('igni.cloud.node.disk.limit', 'By', 'The size of each node\'s filesystems, by disk.'),
             ('igni.cloud.node.cpu.usage', '{cpu}', 'CPUs busy on each node, its VMs and its own work.'),
             ('igni.cloud.node.cpu.limit', '{cpu}', 'CPUs each node has.'),
             ('igni.org.info', '{organization}', 'Always 1 per organisation; its id and name are the payload.'),
@@ -238,6 +251,7 @@ class IgniMeters(metaclass=SingletonMeta):
                     for (o, k, d), rate in totals.items()
                 ],
             )
+        self._disk_space(snapshot, expires)
         for name, values in (
             ('igni.cloud.node.vms', [(node.node_id, node.vms) for node in snapshot.nodes]),
             ('igni.cloud.node.memory.usage', [(node.node_id, node.memory_used_mib * _MIB) for node in snapshot.nodes]),
@@ -257,6 +271,40 @@ class IgniMeters(metaclass=SingletonMeta):
         ):
             points = [GaugePoint(attributes={A.NODE: node}, value=value, expires_at=expires) for node, value in values]
             self.gauges.replace(name, points)
+
+    def _disk_space(self, snapshot: CloudLiveReport, expires: datetime) -> None:
+        """Each organisation's own disks used and their size by kind and disk, and each node's filesystems."""
+        used: dict[tuple[str, str, str], int] = {}
+        size: dict[tuple[str, str, str], int] = {}
+        for vm in snapshot.vms:
+            for disk in vm.disks or []:
+                if disk.shared:
+                    continue
+                key = (vm.org_id, vm.kind, disk.disk)
+                for totals, value in ((used, disk.used_bytes), (size, disk.size_bytes)):
+                    if value is not None:
+                        totals[key] = totals.get(key, 0) + value
+        for name, totals in (('igni.cloud.vm.disk.usage', used), ('igni.cloud.vm.disk.limit', size)):
+            self.gauges.replace(
+                name,
+                [
+                    GaugePoint(attributes={A.ORG: o, A.PRODUCER_KIND: k, A.DISK: d}, value=v, expires_at=expires)
+                    for (o, k, d), v in totals.items()
+                ],
+            )
+        filesystems = [(node.node_id, disk) for node in snapshot.nodes for disk in node.disks or []]
+        for name, values in (
+            ('igni.cloud.node.disk.usage', [(n, d.disk, d.used_bytes) for n, d in filesystems]),
+            ('igni.cloud.node.disk.limit', [(n, d.disk, d.size_bytes) for n, d in filesystems]),
+        ):
+            self.gauges.replace(
+                name,
+                [
+                    GaugePoint(attributes={A.NODE: node, A.DISK: disk}, value=value, expires_at=expires)
+                    for node, disk, value in values
+                    if value is not None
+                ],
+            )
 
     def organisation_names(self, names: list[OrganisationName], *, fresh_for: timedelta) -> None:
         """Each organisation's name beside its id, observed until ``fresh_for`` passes without a refresh."""

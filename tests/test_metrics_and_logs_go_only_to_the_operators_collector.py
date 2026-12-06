@@ -38,7 +38,7 @@ from opentelemetry.sdk.metrics.export import InMemoryMetricReader, MetricsData
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 import pytest
 
-from app.api.base_v1.schema.cloud_live import CloudLiveReport, LiveNode, LiveVm
+from app.api.base_v1.schema.cloud_live import CloudLiveReport, LiveNode, LiveNodeDisk, LiveVm, LiveVmDisk
 from app.config import OtelConfig, settings
 from app.db.sql.schemas.organisation_name import OrganisationName
 from app.middlewares.metrics import MetricsMiddleware
@@ -489,6 +489,68 @@ class TestWhatOnlyOtlpCarries:
         assert disk == {('person', 'read'): 16.0}
         assert points['igni.cloud.node.cpu.usage'] == [({'igni.node.id': 'node-a'}, 3.5)]
         assert points['igni.cloud.node.cpu.limit'] == [({'igni.node.id': 'node-a'}, 16)]
+        assert PERSON_ID not in json.dumps(points, default=str)
+
+    def test_the_clouds_disk_space_by_organisation_kind_and_disk_and_each_nodes(self, telemetry):
+        sinks = Sinks()
+        sinks.start(telemetry)
+        gib = 1 << 30
+
+        def disks(used: int) -> list[LiveVmDisk]:
+            return [
+                LiveVmDisk(disk='volume', size_bytes=10 * gib, used_bytes=used, allocated_bytes=4 * gib),
+                LiveVmDisk(disk='memory', size_bytes=2 * gib, used_bytes=gib // 4, allocated_bytes=gib // 4),
+                # One copy on the node serves every VM: never counted as theirs.
+                LiveVmDisk(disk='image', size_bytes=gib, used_bytes=gib, allocated_bytes=gib, shared=True),
+            ]
+
+        snapshot = CloudLiveReport(
+            taken_at=datetime.now(timezone.utc),
+            interval_s=5,
+            vms=[
+                LiveVm(org_id='org-1', kind='person', producer_id=PERSON_ID, state='running', disks=disks(3 * gib)),
+                LiveVm(org_id='org-1', kind='person', producer_id='p-2', state='paused', disks=disks(gib)),
+                # Its guest does not report the volume's use yet: its size still counts, its use does not.
+                LiveVm(
+                    org_id='org-1',
+                    kind='app',
+                    producer_id='app-9',
+                    state='running',
+                    disks=[LiveVmDisk(disk='volume', size_bytes=5 * gib, allocated_bytes=gib)],
+                ),
+                # From an older Fleet: no disks, so no point.
+                LiveVm(org_id='org-2', kind='person', producer_id='p-3', state='running'),
+            ],
+            nodes=[
+                LiveNode(
+                    node_id='node-a',
+                    vms=3,
+                    memory_used_mib=1,
+                    disks=[
+                        LiveNodeDisk(disk='data', size_bytes=500 * gib, used_bytes=120 * gib, available_bytes=300 * gib)
+                    ],
+                ),
+                LiveNode(node_id='node-old', vms=0, memory_used_mib=0),
+            ],
+        )
+
+        IgniMeters().cloud_snapshot(snapshot, fresh_for=timedelta(seconds=15))
+        points = sinks.points()
+
+        def by_disk(name: str) -> dict[tuple[str, str, str], float]:
+            return {(a['igni.org.id'], a['igni.producer.kind'], a['igni.disk']): v for a, v in points[name]}
+
+        assert by_disk('igni.cloud.vm.disk.usage') == {
+            ('org-1', 'person', 'volume'): 4 * gib,
+            ('org-1', 'person', 'memory'): gib // 2,
+        }
+        assert by_disk('igni.cloud.vm.disk.limit') == {
+            ('org-1', 'person', 'volume'): 20 * gib,
+            ('org-1', 'person', 'memory'): 4 * gib,
+            ('org-1', 'app', 'volume'): 5 * gib,
+        }
+        assert points['igni.cloud.node.disk.usage'] == [({'igni.node.id': 'node-a', 'igni.disk': 'data'}, 120 * gib)]
+        assert points['igni.cloud.node.disk.limit'] == [({'igni.node.id': 'node-a', 'igni.disk': 'data'}, 500 * gib)]
         assert PERSON_ID not in json.dumps(points, default=str)
 
     def test_a_relayed_decision_by_route_and_status(self, telemetry):

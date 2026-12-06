@@ -258,6 +258,99 @@ class TestTraffic:
         assert body['figures'] == ['cpu', 'memory', 'network', 'disk']
 
 
+_GIB = 1 << 30
+_VOLUME = {
+    'disk': 'volume',
+    'size_bytes': 10 * _GIB,
+    'used_bytes': 3 * _GIB,
+    'allocated_bytes': 4 * _GIB,
+    'shared': False,
+}
+_IMAGE = {'disk': 'image', 'size_bytes': _GIB, 'used_bytes': _GIB, 'allocated_bytes': _GIB, 'shared': True}
+_DATA = {'disk': 'data', 'size_bytes': 500 * _GIB, 'used_bytes': 120 * _GIB, 'available_bytes': 300 * _GIB}
+
+
+class TestDiskSpace:
+    async def test_each_workspace_shows_its_disks_paused_too_and_the_figures_name_them(
+        self, client, acme, gateway
+    ) -> None:
+        zoe, ada, max_ = await _people(client, acme)
+        vms = [_vm(acme, ada, disks=[_VOLUME, _IMAGE]), _vm(acme, zoe, 'paused', disks=[_VOLUME])]
+        await client.put(_REPORT, json=_snapshot(vms), headers=gateway)
+
+        body = (await _live(client, acme)).json()
+
+        shown = {p['producer_id']: p for p in body['producers']}
+        assert shown[ada]['disks'] == [_VOLUME, _IMAGE]
+        # Paused is asleep, but its disks are as they were: still shown.
+        assert shown[zoe]['disks'] == [_VOLUME]
+        # Asleep on disk: not on a node, nothing measured.
+        assert shown[max_]['disks'] is None
+        assert body['figures'] == ['cpu', 'memory', 'disk_space']
+
+    async def test_a_disk_a_newer_fleet_names_is_taken_and_a_figure_it_could_not_measure_is_null(
+        self, client, acme, gateway
+    ) -> None:
+        _, ada, _ = await _people(client, acme)
+        disks = [{'disk': 'scratch', 'size_bytes': 5}, {'disk': 'volume', 'size_bytes': _GIB, 'used_bytes': None}]
+        await client.put(_REPORT, json=_snapshot([_vm(acme, ada, disks=disks)]), headers=gateway)
+
+        shown = next(p for p in (await _live(client, acme)).json()['producers'] if p['producer_id'] == ada)
+
+        assert [(d['disk'], d['size_bytes'], d['used_bytes'], d['shared']) for d in shown['disks']] == [
+            ('scratch', 5, None, False),
+            ('volume', _GIB, None, False),
+        ]
+
+    async def test_a_snapshot_from_an_older_fleet_has_no_disks_and_the_figures_say_so(
+        self, client, acme, gateway
+    ) -> None:
+        _, ada, _ = await _people(client, acme)
+        nodes = [{'node_id': 'n1', 'vms': 1, 'memory_used_mib': 1, 'cpu_pct': 10.0, 'cpus': 4}]
+        await client.put(_REPORT, json=_snapshot([_vm(acme, ada)], nodes=nodes), headers=gateway)
+
+        body = (await _live(client, acme)).json()
+
+        assert 'disk_space' not in body['figures']
+        assert next(p for p in body['producers'] if p['producer_id'] == ada)['disks'] is None
+
+    async def test_an_organisation_with_nothing_awake_learns_its_fleet_measures_disks_from_the_nodes(
+        self, client, acme, gateway
+    ) -> None:
+        nodes = [{'node_id': 'n1', 'vms': 0, 'memory_used_mib': 0, 'disks': [_DATA]}]
+        await client.put(_REPORT, json=_snapshot([], nodes=nodes), headers=gateway)
+
+        body = (await _live(client, acme)).json()
+
+        # An organisation's admin sees no nodes, yet knows the disks will be shown once a workspace wakes.
+        assert (body['nodes'], 'disk_space' in body['figures']) == ([], True)
+
+    async def test_a_super_admin_sees_each_nodes_filesystems(self, client, acme, gateway) -> None:
+        await make_super_admin(acme.admin_id)
+        nodes = [{'node_id': 'n1', 'vms': 0, 'memory_used_mib': 0, 'disks': [_DATA]}]
+        await client.put(_REPORT, json=_snapshot([], nodes=nodes), headers=gateway)
+
+        body = (await _live(client, acme)).json()
+
+        assert body['nodes'][0]['disks'] == [_DATA]
+
+    @pytest.mark.parametrize(
+        'disk',
+        [
+            {'disk': '', 'size_bytes': 1},
+            {'disk': 'x' * 33},
+            {'disk': 'volume', 'used_bytes': -1},
+            {'size_bytes': 1},
+        ],
+    )
+    async def test_a_disk_that_is_not_one_refuses_the_snapshot(self, client, acme, gateway, disk) -> None:
+        _, ada, _ = await _people(client, acme)
+
+        response = await client.put(_REPORT, json=_snapshot([_vm(acme, ada, disks=[disk])]), headers=gateway)
+
+        assert response.status_code == 422
+
+
 class TestWhoSeesIt:
     async def test_a_super_admin_sees_any_organisation_and_the_nodes(self, client, acme, gateway) -> None:
         globex = await CloudOrg(client, slug='globex').create()

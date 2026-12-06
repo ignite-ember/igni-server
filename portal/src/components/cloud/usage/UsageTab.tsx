@@ -3,7 +3,8 @@
  * over the chosen range — stacked on one time axis, memory and CPU against
  * the nodes' capacity for a super admin, and network and disk traffic as
  * pipes, in above the axis and out below — and the Workspaces table, the
- * same figures as text. The Live range is the last fifteen minutes, built
+ * same figures as text — and how full each workspace's disks are now
+ * (Disk used). The Live range is the last fifteen minutes, built
  * from the live view's polls; every other range is read from the history
  * and carried on to now by the same polls.
  */
@@ -19,6 +20,7 @@ import { PageEmpty } from '../../../ui/PageEmpty'
 import { PageLoading, PageShell, type PageFrame } from '../../../ui/PageShell'
 import { Select } from '../../../ui/Select'
 import { LiveNow } from '../live/LiveNow'
+import { DiskSpace } from './DiskSpace'
 import { formatMib } from '../live/liveModel'
 import type { CloudLive } from '../live/types'
 import { useCloudLive } from '../live/useCloudLive'
@@ -286,6 +288,7 @@ export function UsageTab({ frame, orgId, now = () => new Date() }: { frame?: Pag
           )}
         </div>
         {charts}
+        <DiskSpace live={live.data?.live} nodeId={node} />
         <section className="usage-side" aria-labelledby="usage-workspaces">
           <h2 id="usage-workspaces" className="usage-side-title">
             Workspaces

@@ -7,8 +7,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-#: What the usage figures cover: CPU and memory always, network and disk traffic once Fleet reports them.
-UsageFigure = Literal['cpu', 'memory', 'network', 'disk']
+#: What the usage figures cover: CPU and memory always, network and disk traffic once Fleet reports them, and
+#: (the live view only) how much of each disk is used, once Fleet measures it (0.1.16).
+UsageFigure = Literal['cpu', 'memory', 'network', 'disk', 'disk_space']
 
 #: A VM that is not asleep, as the gateway sees it: working, awake and idle, or on its way in or out.
 AwakeState = Literal['working', 'idle', 'suspending', 'waking']
@@ -16,6 +17,30 @@ AwakeState = Literal['working', 'idle', 'suspending', 'waking']
 #: asleep (`docs/service-identity.md` §12.5), and so is one an older gateway calls `suspending`.
 ReportedState = Literal['working', 'idle', 'suspending', 'waking', 'running', 'paused']
 ProducerKind = Literal['person', 'app', 'space']
+
+
+class LiveVmDisk(BaseModel):
+    """One of a VM's disks as its node last measured it; a figure it could not measure is null."""
+
+    #: `volume` (workspace and writable layer), `memory` (its memory state on the node), or a read-only
+    #: `image`, `layer` or `base`; a name a newer Fleet adds is kept as it is.
+    disk: str = Field(min_length=1, max_length=32)
+    size_bytes: int | None = Field(default=None, ge=0)
+    #: The volume: what the guest's own filesystem uses; the others: the blocks the node holds.
+    used_bytes: int | None = Field(default=None, ge=0)
+    #: The blocks the node's storage holds for it (a volume keeps blocks its guest freed).
+    allocated_bytes: int | None = Field(default=None, ge=0)
+    #: One copy on the node serves other VMs too: never added up as the VM's own.
+    shared: bool = False
+
+
+class LiveNodeDisk(BaseModel):
+    """One of a node's filesystems: `data` (its data directory) or `volumes` (the volume storage)."""
+
+    disk: str = Field(min_length=1, max_length=32)
+    size_bytes: int | None = Field(default=None, ge=0)
+    used_bytes: int | None = Field(default=None, ge=0)
+    available_bytes: int | None = Field(default=None, ge=0)
 
 
 class LiveVm(BaseModel):
@@ -36,6 +61,8 @@ class LiveVm(BaseModel):
     network_out_bytes_per_s: float | None = Field(default=None, ge=0)
     disk_read_bytes_per_s: float | None = Field(default=None, ge=0)
     disk_write_bytes_per_s: float | None = Field(default=None, ge=0)
+    #: Its disks, measured every 30 s; null from a Fleet before 0.1.16 or before its first measure.
+    disks: list[LiveVmDisk] | None = Field(default=None, max_length=16)
 
 
 class LiveNode(BaseModel):
@@ -48,6 +75,8 @@ class LiveNode(BaseModel):
     #: Its whole CPU in use, VMs' and its own, in per cent of one CPU; null from an older Fleet.
     cpu_pct: float | None = Field(default=None, ge=0)
     cpus: int | None = Field(default=None, ge=1)
+    #: Its filesystems' space; null from a Fleet before 0.1.16.
+    disks: list[LiveNodeDisk] | None = Field(default=None, max_length=16)
 
 
 class CloudLiveReport(BaseModel):
@@ -100,6 +129,9 @@ class LiveProducer(BaseModel):
     network_out_bytes_per_s: float | None = None
     disk_read_bytes_per_s: float | None = None
     disk_write_bytes_per_s: float | None = None
+    #: How much of each of its disks is used, as last measured while it was on a node (paused too); null while
+    #: asleep on disk or from a Fleet before 0.1.16.
+    disks: list[LiveVmDisk] | None = None
 
 
 class CloudLiveSummary(BaseModel):
@@ -124,7 +156,7 @@ class OrgCloudLive(BaseModel):
     stale: bool
     interval_s: int
     summary: CloudLiveSummary
-    #: What the snapshot reports: network and disk only from a Fleet that sends them.
+    #: What the snapshot reports: network and disk traffic, and disk space, only from a Fleet that sends them.
     figures: list[UsageFigure]
     #: Every producer with a cloud workspace, sorted by kind, then name, then id — never by state.
     producers: list[LiveProducer]
