@@ -211,3 +211,43 @@ somebody has to read logs to explain.
 {{- fail "ingress.host is required when ingress.enabled is true." -}}
 {{- end -}}
 {{- end -}}
+
+{{/*
+The OpenTelemetry variables for one workload, from `otel`; none at all
+while `otel.endpoint` is empty, so nothing is exported. Every workload
+reports the same deployment environment: `appEnv` unless
+`otel.resourceAttributes` names one. Call with
+(dict "root" . "service" "<service.name>").
+*/}}
+{{- define "igni.otelEnv" -}}
+{{- $otel := .root.Values.otel -}}
+{{- if $otel.endpoint }}
+- name: OTEL_EXPORTER_OTLP_ENDPOINT
+  value: {{ $otel.endpoint | quote }}
+- name: OTEL_EXPORTER_OTLP_PROTOCOL
+  value: {{ $otel.protocol | quote }}
+- name: OTEL_SERVICE_NAME
+  value: {{ .service | quote }}
+- name: OTEL_TRACES_EXPORTER
+  value: {{ ternary "otlp" "none" $otel.traces | quote }}
+- name: OTEL_METRICS_EXPORTER
+  value: {{ ternary "otlp" "none" $otel.metrics | quote }}
+- name: OTEL_LOGS_EXPORTER
+  value: {{ ternary "otlp" "none" $otel.logs | quote }}
+- name: OTEL_METRIC_EXPORT_INTERVAL
+  value: {{ $otel.metricExportInterval | quote }}
+{{- $resource := $otel.resourceAttributes | default "" }}
+{{- if not (contains "deployment.environment" $resource) }}
+{{- $resource = trimPrefix "," (printf "%s,deployment.environment.name=%s" $resource .root.Values.appEnv) }}
+{{- end }}
+- name: OTEL_RESOURCE_ATTRIBUTES
+  value: {{ $resource | quote }}
+{{- if $otel.headersSecret.name }}
+- name: OTEL_EXPORTER_OTLP_HEADERS
+  valueFrom:
+    secretKeyRef:
+      name: {{ $otel.headersSecret.name | quote }}
+      key: {{ $otel.headersSecret.key | quote }}
+{{- end }}
+{{- end }}
+{{- end -}}

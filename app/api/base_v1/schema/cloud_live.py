@@ -7,6 +7,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+#: What the usage figures cover: CPU and memory always, network and disk traffic once Fleet reports them.
+UsageFigure = Literal['cpu', 'memory', 'network', 'disk']
+
 #: A VM that is not asleep, as the gateway sees it: working, awake and idle, or on its way in or out.
 AwakeState = Literal['working', 'idle', 'suspending', 'waking']
 #: What a gateway may say of a VM: an awake state, or Fleet 0.1.8's `running` or `paused`. A paused VM is
@@ -28,15 +31,23 @@ class LiveVm(BaseModel):
     memory_used_mib: int | None = Field(default=None, ge=0)
     #: The memory the VM may grow to now, as the node set it.
     memory_limit_mib: int | None = Field(default=None, ge=0)
+    #: Bytes a second over the node's last interval, in and out as the VM sees them; null from an older Fleet.
+    network_in_bytes_per_s: float | None = Field(default=None, ge=0)
+    network_out_bytes_per_s: float | None = Field(default=None, ge=0)
+    disk_read_bytes_per_s: float | None = Field(default=None, ge=0)
+    disk_write_bytes_per_s: float | None = Field(default=None, ge=0)
 
 
 class LiveNode(BaseModel):
-    """One node: its VMs and its memory in use against its capacity."""
+    """One node: its VMs, its memory in use against its capacity, and its CPU in use against its CPUs."""
 
     node_id: str = Field(min_length=1)
     vms: int = Field(ge=0)
     memory_used_mib: int = Field(ge=0)
     memory_capacity_mib: int | None = Field(default=None, ge=0)
+    #: Its whole CPU in use, VMs' and its own, in per cent of one CPU; null from an older Fleet.
+    cpu_pct: float | None = Field(default=None, ge=0)
+    cpus: int | None = Field(default=None, ge=1)
 
 
 class CloudLiveReport(BaseModel):
@@ -84,6 +95,11 @@ class LiveProducer(BaseModel):
     memory_used_mib: int | None = None
     #: The memory its profile lets it grow to.
     memory_ceiling_mib: int | None = None
+    #: Bytes a second, in and out as the VM sees them; null while asleep or from an older Fleet.
+    network_in_bytes_per_s: float | None = None
+    network_out_bytes_per_s: float | None = None
+    disk_read_bytes_per_s: float | None = None
+    disk_write_bytes_per_s: float | None = None
 
 
 class CloudLiveSummary(BaseModel):
@@ -108,6 +124,8 @@ class OrgCloudLive(BaseModel):
     stale: bool
     interval_s: int
     summary: CloudLiveSummary
+    #: What the snapshot reports: network and disk only from a Fleet that sends them.
+    figures: list[UsageFigure]
     #: Every producer with a cloud workspace, sorted by kind, then name, then id — never by state.
     producers: list[LiveProducer]
     #: Every node; super admin only, empty otherwise.

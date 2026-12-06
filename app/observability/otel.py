@@ -1,28 +1,33 @@
-"""OpenTelemetry traces, to the customer's own collector and nowhere else.
+"""OpenTelemetry traces, metrics and logs, to the customer's own collector and nowhere else.
 
 Off unless ``OTEL_EXPORTER_OTLP_ENDPOINT`` names a collector
 (:class:`~app.config.OtelConfig`); there is no default endpoint, and with
-none :meth:`ServerTelemetry.start` builds nothing — no tracer provider, no
-instrumentation, no exporter. With one, three instrumentations feed it:
+none :meth:`ServerTelemetry.start` builds nothing — no provider, no
+instrumentation, no exporter. With one, each signal is on unless its
+``OTEL_*_EXPORTER`` is ``none``:
 
-* **FastAPI** — a span per request. An incoming ``traceparent`` is
-  accepted, so a turn the client traced continues here.
-* **httpx** — a span per outgoing request, carrying ``traceparent`` on to
-  the inference nodes, the modules and anything else igni server calls, so
-  one trace follows a request across the deployment.
-* **SQLAlchemy** — a span per statement, on every engine the database
-  layer reports through :meth:`ProcessTelemetry.watch_engine`. The
-  statement is the parameterised SQL; bound values are not recorded.
+* **Traces** — FastAPI (a span per request, continuing an incoming
+  ``traceparent``), httpx (a span per outgoing request, carrying
+  ``traceparent`` on to the inference nodes, the modules and the decisions
+  service) and SQLAlchemy (a span per parameterised statement, on every
+  engine the database layer reports through :meth:`ProcessTelemetry.watch_engine`).
+* **Metrics** — every ``/metrics`` series under its OpenTelemetry name
+  (:class:`~app.observability.prometheus_bridge.PrometheusBridge`), and the
+  ones recorded with more attributes than ``/metrics`` allows
+  (:class:`~app.observability.meters.IgniMeters`).
+* **Logs** — every record the root logger handles, its message redacted
+  (:class:`~app.observability.otlp_log_handler.OtlpLogHandler`), with the
+  trace and span it was written in.
 
-**Not exported:** request and response bodies (no instrumentation here
-records them), request headers, the query string and full URL (an OAuth
-callback's ``code`` is in one), and the caller's address and user agent.
-:class:`SpanScrubber` drops those attributes on the way out.
+**Not exported:** request and response bodies, request headers, the query
+string and full URL (an OAuth callback's ``code`` is in one), and the
+caller's address and user agent. :class:`SpanScrubber` drops those span
+attributes on the way out; a log message loses its credentials and keeps
+only a URL's host.
 
 The providers are not installed as OpenTelemetry's process-wide defaults:
 they are handed to the instrumentations, so stopping leaves the process as
-it was. Traces only — the metrics a deployment scrapes are ``/metrics``
-(docs/observability.md §2).
+it was.
 """
 
 from __future__ import annotations
@@ -33,21 +38,29 @@ from typing import ClassVar
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI
-from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter as GrpcSpanExporter
-from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter as HttpSpanExporter
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 from opentelemetry.instrumentation.sqlalchemy.engine import EngineTracer
 from opentelemetry.metrics import NoOpMeterProvider
+from opentelemetry.sdk._logs import LoggerProvider
+from opentelemetry.sdk._logs.export import BatchLogRecordProcessor, LogRecordExporter
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import MetricReader, PeriodicExportingMetricReader
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter, SpanExportResult
+from opentelemetry.trace import NoOpTracer, Tracer
 from opentelemetry.util.types import AttributeValue
 from pydantic import BaseModel
 from sqlalchemy.engine import Engine
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.config import OtelConfig
+from app.config import OtelConfig, settings
+from app.observability.meters import IgniMeters
+from app.observability.otlp_exporters import OtlpExporters
+from app.observability.otlp_log_handler import OtlpLogHandler
+from app.observability.prometheus_bridge import PrometheusBridge
+from app.observability.telemetry_resource import TelemetryResource
 from app.utils.singleton import SingletonMeta
 
 logger = logging.getLogger(__name__)
@@ -151,7 +164,7 @@ class TelemetryStart(BaseModel):
 
 
 class ServerTelemetry:
-    """One tracer provider and what it instruments, or none.
+    """The providers for each signal and what feeds them, or none.
 
     Plain instance state, so a test builds its own and stops it. The
     process's one is :class:`ProcessTelemetry`.
@@ -161,18 +174,37 @@ class ServerTelemetry:
     EXCLUDED_URLS: ClassVar[str] = '/metrics$,/health$,/ready$,/version$'
 
     def __init__(self) -> None:
-        self._provider: TracerProvider | None = None
+        self._tracer_provider: TracerProvider | None = None
+        self._meter_provider: MeterProvider | None = None
+        self._logger_provider: LoggerProvider | None = None
+        self._log_handler: OtlpLogHandler | None = None
         self._app: FastAPI | None = None
 
     @property
     def tracing(self) -> bool:
-        """Whether :meth:`start` built a provider that has not been stopped."""
-        return self._provider is not None
+        """Whether :meth:`start` built a tracer provider that has not been stopped."""
+        return self._tracer_provider is not None
 
-    def start(self, app: FastAPI, config: OtelConfig, *, span_exporter: SpanExporter | None = None) -> TelemetryStart:
-        """Trace ``app`` to ``config``'s collector, if one is named.
+    @property
+    def metering(self) -> bool:
+        return self._meter_provider is not None
 
-        ``span_exporter`` replaces the OTLP exporter, for tests.
+    @property
+    def shipping_logs(self) -> bool:
+        return self._logger_provider is not None
+
+    def start(
+        self,
+        app: FastAPI,
+        config: OtelConfig,
+        *,
+        span_exporter: SpanExporter | None = None,
+        metric_reader: MetricReader | None = None,
+        log_exporter: LogRecordExporter | None = None,
+    ) -> TelemetryStart:
+        """Export ``app``'s traces, metrics and logs to ``config``'s collector, if one is named.
+
+        ``span_exporter``, ``metric_reader`` and ``log_exporter`` replace the OTLP ones, for tests.
         """
         if not config.enabled:
             return TelemetryStart(ok=False)
@@ -180,66 +212,117 @@ class ServerTelemetry:
         if parts.scheme.lower() not in ('http', 'https') or not parts.hostname:
             reason = (
                 f'OTEL_EXPORTER_OTLP_ENDPOINT {config.endpoint!r} is not an http:// or https:// URL; '
-                'no traces are exported.'
+                'nothing is exported.'
             )
             logger.warning(reason)
             return TelemetryStart(ok=False, reason=reason)
         self.stop()
-        provider = TracerProvider(resource=Resource.create({'service.name': config.service_name}))
-        provider.add_span_processor(BatchSpanProcessor(ScrubbingExporter(span_exporter or self._otlp(config))))
+        resource = TelemetryResource.build(
+            service_name=config.service_name, version=settings.app_version, environment=settings.app_env
+        )
+        exporters = OtlpExporters(config)
+        signals = []
+        if config.traces_exporter == 'otlp':
+            self._trace(app, resource, span_exporter or exporters.spans())
+            signals.append('traces')
+        if config.metrics_exporter == 'otlp':
+            reader = metric_reader or PeriodicExportingMetricReader(
+                exporters.metrics(), export_interval_millis=config.metric_export_interval
+            )
+            self._meter(resource, reader)
+            signals.append('metrics')
+        if config.logs_exporter == 'otlp':
+            self._log(resource, log_exporter or exporters.logs())
+            signals.append('logs')
+        logger.info(
+            'Exporting OpenTelemetry %s to %s (%s).',
+            ', '.join(signals) or 'nothing',
+            config.endpoint,
+            config.exporter_otlp_protocol,
+        )
+        return TelemetryStart(ok=True)
+
+    def _trace(self, app: FastAPI, resource: Resource, exporter: SpanExporter) -> None:
+        provider = TracerProvider(resource=resource)
+        provider.add_span_processor(BatchSpanProcessor(ScrubbingExporter(exporter)))
         FastAPIInstrumentor.instrument_app(
             app,
             tracer_provider=provider,
+            meter_provider=NoOpMeterProvider(),
             excluded_urls=self.EXCLUDED_URLS,
             exclude_spans=['receive', 'send'],
         )
-        HTTPXClientInstrumentor().instrument(tracer_provider=provider)
-        self._provider, self._app = provider, app
-        logger.info('Exporting OpenTelemetry traces to %s (%s).', config.endpoint, config.exporter_otlp_protocol)
-        return TelemetryStart(ok=True)
+        HTTPXClientInstrumentor().instrument(tracer_provider=provider, meter_provider=NoOpMeterProvider())
+        self._tracer_provider, self._app = provider, app
 
-    @staticmethod
-    def _otlp(config: OtelConfig) -> SpanExporter:
-        base = config.endpoint.rstrip('/')
-        if config.exporter_otlp_protocol == 'grpc':
-            return GrpcSpanExporter(endpoint=base, headers=config.headers(), insecure=base.startswith('http://'))
-        return HttpSpanExporter(endpoint=f'{base}/v1/traces', headers=config.headers())
+    def _meter(self, resource: Resource, reader: MetricReader) -> None:
+        provider = MeterProvider(resource=resource, metric_readers=[reader])
+        meter = provider.get_meter('igni-server')
+        PrometheusBridge().observe(meter)
+        IgniMeters().bind(meter)
+        self._meter_provider = provider
+
+    def _log(self, resource: Resource, exporter: LogRecordExporter) -> None:
+        provider = LoggerProvider(resource=resource)
+        provider.add_log_record_processor(BatchLogRecordProcessor(exporter))
+        handler = OtlpLogHandler(provider)
+        logging.getLogger().addHandler(handler)
+        self._logger_provider, self._log_handler = provider, handler
+
+    def tracer(self, name: str) -> Tracer:
+        """A tracer on this process's provider; one that records nothing while traces are off."""
+        if self._tracer_provider is None:
+            return NoOpTracer()
+        return self._tracer_provider.get_tracer(name)
 
     def watch_engine(self, engine: AsyncEngine | Engine) -> None:
         """Trace ``engine``'s statements. The database layer calls this for every engine it makes."""
-        if self._provider is None:
+        if self._tracer_provider is None:
             return
         sync_engine = engine.sync_engine if isinstance(engine, AsyncEngine) else engine
         meter = NoOpMeterProvider().get_meter(__name__)
         EngineTracer(
-            self._provider.get_tracer('app.db'),
+            self._tracer_provider.get_tracer('app.db'),
             sync_engine,
             meter.create_up_down_counter('db.client.connections.usage'),
         )
 
     def flush(self) -> None:
-        if self._provider is not None:
-            self._provider.force_flush()
+        for provider in (self._tracer_provider, self._meter_provider, self._logger_provider):
+            if provider is not None:
+                provider.force_flush()
 
     def stop(self) -> None:
         """Export what is held and stop instrumenting. Safe when not started."""
-        provider, app = self._provider, self._app
-        self._provider, self._app = None, None
-        if provider is None:
-            return
-        if app is not None:
-            FastAPIInstrumentor.uninstrument_app(app)
-        HTTPXClientInstrumentor().uninstrument()
-        EngineTracer.remove_all_event_listeners()
-        provider.shutdown()
+        tracer_provider, meter_provider, logger_provider = (
+            self._tracer_provider,
+            self._meter_provider,
+            self._logger_provider,
+        )
+        handler, app = self._log_handler, self._app
+        self._tracer_provider, self._meter_provider, self._logger_provider = None, None, None
+        self._log_handler, self._app = None, None
+        if tracer_provider is not None:
+            if app is not None:
+                FastAPIInstrumentor.uninstrument_app(app)
+            HTTPXClientInstrumentor().uninstrument()
+            EngineTracer.remove_all_event_listeners()
+            tracer_provider.shutdown()
+        if meter_provider is not None:
+            IgniMeters().unbind()
+            meter_provider.shutdown()
+        if handler is not None:
+            logging.getLogger().removeHandler(handler)
+        if logger_provider is not None:
+            logger_provider.shutdown()
 
 
 class ProcessTelemetry(ServerTelemetry, metaclass=SingletonMeta):
     """The process's one :class:`ServerTelemetry`.
 
     A singleton, like the ``*DB`` classes and for the same reason: what it
-    instruments is process-wide (httpx's transports and the engines' event
-    listeners are patched once for the whole process), and the database
-    layer reports engines from wherever it makes them, with no request or
-    app in hand to carry an instance.
+    instruments is process-wide (httpx's transports, the engines' event
+    listeners and the root logger), and the database layer reports engines
+    from wherever it makes them, with no request or app in hand to carry an
+    instance.
     """

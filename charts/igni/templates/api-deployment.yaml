@@ -96,6 +96,7 @@ spec:
             - name: IGNI_STATE_DIR
               value: {{ .Values.state.mountPath | quote }}
             {{- end }}
+            {{- include "igni.otelEnv" (dict "root" . "service" .Values.otel.serviceNames.api) | nindent 12 }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

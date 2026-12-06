@@ -13,6 +13,7 @@ from app.services.ai.chat.schemas import BilledUsage, ChatCaller, UpstreamChatRe
 from app.services.ai.fair_queue import FairQueue
 from app.services.ai.model_budgets import ModelBudgets
 from app.services.ai.upstream import UpstreamFailure
+from app.services.ai.usage_telemetry import UsageTelemetry
 
 logger = logging.getLogger(__name__)
 
@@ -122,6 +123,16 @@ class ChatRequestContext:
             )
         except Exception as exc:  # noqa: BLE001 — usage is not the response
             logger.warning('Failed to log chat usage: %s', exc)
+        UsageTelemetry.record(
+            'chat',
+            caller=self._caller,
+            lease=self._lease,
+            model=self.model,
+            stream=stream,
+            duration_s=duration,
+            input_tokens=billed.input_tokens,
+            output_tokens=billed.output_tokens,
+        )
         if self._budgets is not None:
             await self._budgets.record(self.org_id, self.model, tokens=billed.input_tokens + billed.output_tokens)
 

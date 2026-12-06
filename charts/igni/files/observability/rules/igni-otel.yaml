@@ -1,0 +1,337 @@
+# Alert rules for igni's OpenTelemetry metrics, as the collector's Prometheus
+# exporter names them (observability/README.md, "Names in Prometheus").
+#
+# Load this OR charts/igni/files/alerts.yaml, by how igni server's numbers
+# reach your Prometheus: this file when they arrive over OTLP, alerts.yaml
+# when Prometheus scrapes igni server's /metrics. The rules both files have
+# carry the same names, so one deployment pages once.
+#
+# Every rule has a `for:` window, a severity, and a description that says
+# what to do. Thresholds assume one deployment; tune them, keep the reasoning.
+
+groups:
+  - name: igni-otel.server
+    rules:
+      - alert: IgniAuditWriteFailing
+        expr: increase(igni_audit_write_failures_total{job=~".*igni-server"}[15m]) > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: igni could not write an audit record
+          description: >-
+            {{ $value }} audit event(s) failed to write in the last 15 minutes on
+            {{ $labels.instance }}. Each is a privileged action that happened with
+            no record of it. The lost events are in the application log prefixed
+            `AUDIT WRITE FAILED`, with the actor and route; copy them out before log
+            retention removes them, then check /ready and Postgres.
+
+      - alert: IgniDependencyDown
+        expr: igni_dependency_up_ratio{job=~".*igni-server"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: igni server cannot reach {{ $labels.igni_dependency_name }}
+          description: >-
+            The last readiness check on {{ $labels.instance }} could not reach
+            {{ $labels.igni_dependency_name }}. The replica answers 503 from /ready,
+            so an orchestrator should already have drained it; if traffic still
+            arrives, whatever balances it reads /health, which checks nothing.
+
+      - alert: IgniServerErrors
+        expr: sum by (http_route) (rate(igni_http_server_errors_total{job=~".*igni-server"}[5m])) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: igni server is returning 5xx on {{ $labels.http_route }}
+          description: >-
+            More than 3 server errors a minute on {{ $labels.http_route }} for ten
+            minutes. A 5xx is a bug or an outage, never a client mistake. The route
+            is a template; the failing request's identifiers and traceback are in
+            its trace (Trace explorer, failed traces) and its log lines.
+
+      - alert: IgniRetentionFailing
+        expr: increase(igni_retention_failures_total{job=~".*igni-server"}[1h]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: igni retention rounds are raising
+          description: >-
+            {{ $value }} retention round(s) failed in the last hour, so audit events
+            are kept past their declared window. The traceback is in the API log at
+            `Retention round failed`; the loop retries daily and will not heal a
+            permission or schema problem by itself.
+
+      - alert: IgniRetentionNotRunning
+        expr: >-
+          igni_retention_last_success_seconds{job=~".*igni-server"} > 0
+          and time() - igni_retention_last_success_seconds{job=~".*igni-server"} > 172800
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: igni retention has not completed for two days
+          description: >-
+            The retention runner prunes daily and has not finished a round for over
+            48 hours, so audit events are kept past their declared window. It holds
+            a Postgres advisory lock while running: check whether another replica is
+            stuck holding it.
+
+      - alert: IgniDbPoolExhausted
+        expr: increase(db_client_connection_timeouts_total{job=~".*igni-server"}[10m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: igni server requests failed for want of a database connection
+          description: >-
+            {{ $value }} request(s) in ten minutes gave up waiting for a free
+            connection from {{ $labels.instance }}'s pool. Compare
+            `db_client_connection_count` with `db_client_connection_max`: pinned at
+            the maximum means raise DB_POOL_SIZE (with room in Postgres'
+            max_connections); spiky means one slow query holds connections.
+
+      - alert: IgniClockSkew
+        expr: abs(igni_clock_skew_seconds{job=~".*igni-server"}) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: An igni server replica's clock is {{ $value }}s from the database's
+          description: >-
+            Session revocation compares a token's issue time (this replica's clock)
+            with a withdrawal time (the database's), so a replica running ahead mints
+            tokens that survive a withdrawal; the audit trail and retention windows
+            skew too. Fix NTP on the host rather than tuning this threshold.
+
+      - alert: IgniServerSilent
+        expr: absent_over_time(target_info{job=~".*igni-server"}[15m])
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: No telemetry from igni server for 15 minutes
+          description: >-
+            The collector has not received anything from igni server for fifteen
+            minutes. Either every replica is down, or OTEL_EXPORTER_OTLP_ENDPOINT no
+            longer reaches this collector (a changed address, a network policy, the
+            collector itself). Check the API's health first, then its startup log
+            for the OpenTelemetry line.
+
+  - name: igni-otel.models
+    rules:
+      - alert: IgniUpstreamRateLimited
+        expr: >-
+          sum by (igni_connection_id) (rate(igni_upstream_request_duration_seconds_count{job=~".*igni-server", http_response_status_code="429"}[5m]))
+          / sum by (igni_connection_id) (rate(igni_upstream_request_duration_seconds_count{job=~".*igni-server"}[5m]))
+          > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Model connection {{ $labels.igni_connection_id }} is rate limiting ({{ $value | humanizePercentage }} 429s)
+          description: >-
+            More than 5% of calls to {{ $labels.igni_connection_id }} have answered
+            429 for ten minutes: the provider is refusing traffic over the account's
+            quota, and people see slow or failed answers. Raise the quota, add a
+            second connection for the model, or find the organisation using it all
+            (Models & cost dashboard, tokens by organisation).
+
+      - alert: IgniUpstreamFailing
+        expr: >-
+          sum by (igni_connection_id) (rate(igni_upstream_request_duration_seconds_count{job=~".*igni-server", http_response_status_code!~"2..|429"}[5m]))
+          / sum by (igni_connection_id) (rate(igni_upstream_request_duration_seconds_count{job=~".*igni-server"}[5m]))
+          > 0.1
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: Model connection {{ $labels.igni_connection_id }} is failing ({{ $value | humanizePercentage }})
+          description: >-
+            More than 10% of calls to {{ $labels.igni_connection_id }} have answered
+            with a 4xx or 5xx other than 429, or got no answer at all, for ten
+            minutes. 5xx and timeouts are the provider or node failing; 401 and 403
+            mean the connection's credential was revoked or expired (portal,
+            connections). The traces carry each failure's `error.type`.
+
+      - alert: IgniBudgetNearlySpent
+        expr: >-
+          max by (igni_org_id, gen_ai_request_model, igni_budget_period, igni_budget_limit)
+          (igni_budget_utilization_ratio{job=~".*igni-server"}) > 0.9
+        for: 15m
+        labels:
+          severity: info
+        annotations:
+          summary: A usage budget is {{ $value | humanizePercentage }} spent ({{ $labels.igni_org_id }}, {{ $labels.gen_ai_request_model }})
+          description: >-
+            Organisation {{ $labels.igni_org_id }} has used over 90% of its
+            {{ $labels.igni_budget_period }} {{ $labels.igni_budget_limit }} budget for
+            {{ $labels.gen_ai_request_model }}. When it reaches 100% requests are
+            refused until the window rolls over. Raise it in the portal if the use
+            is expected; otherwise this is the early warning.
+
+      - alert: IgniBudgetRefusing
+        expr: sum by (igni_org_id, gen_ai_request_model) (increase(igni_budget_refusals_total{job=~".*igni-server"}[15m])) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: Requests are being refused by a spent budget ({{ $labels.igni_org_id }}, {{ $labels.gen_ai_request_model }})
+          description: >-
+            {{ $value }} request(s) in fifteen minutes were refused because
+            organisation {{ $labels.igni_org_id }}'s budget for
+            {{ $labels.gen_ai_request_model }} is spent. Each is a person or app that
+            got an error instead of an answer. Raise the budget in the portal or
+            tell the organisation when its window rolls over.
+
+  - name: igni-otel.decisions
+    rules:
+      - alert: IgniDecisionsSlow
+        expr: >-
+          histogram_quantile(0.95, sum by (le, igni_decisions_route)
+          (rate(igni_decisions_relay_duration_seconds_bucket{job=~".*igni-server"}[10m]))) > 5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Laya's {{ $labels.igni_decisions_route }} calls are slow (p95 {{ $value | humanizeDuration }})
+          description: >-
+            The 95th percentile of calls relayed to the decision model has been over
+            five seconds for ten minutes. `predict` is the Bypass guard's approval
+            check, so people and agents wait on it. The Agents & tools dashboard
+            shows whether the time is queueing (more capacity), inference, or model
+            loads (the model is being evicted).
+
+      - alert: IgniDecisionsFailing
+        expr: >-
+          sum by (igni_decisions_route) (rate(igni_decisions_relay_duration_seconds_count{job=~".*igni-server", http_response_status_code!="200"}[10m]))
+          / sum by (igni_decisions_route) (rate(igni_decisions_relay_duration_seconds_count{job=~".*igni-server"}[10m]))
+          > 0.1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Laya's {{ $labels.igni_decisions_route }} calls are failing ({{ $value | humanizePercentage }})
+          description: >-
+            More than 10% of calls relayed to the decision model answered other than
+            200 for ten minutes. Approvals then fall back to asking a person, so
+            nothing is unsafe, but Bypass mode stops being hands-off. 503 means no
+            model is loaded; 401 a service token mismatch between igni server and
+            the decisions service.
+
+  - name: igni-otel.fleet
+    rules:
+      - alert: IgniVmWakesFailing
+        expr: >-
+          sum(rate(igni_gateway_wake_failures_total[15m]))
+          / (sum(rate(igni_gateway_wakes_total[15m])) + sum(rate(igni_gateway_wake_failures_total[15m])))
+          > 0.05
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: Cloud workspace wakes are failing ({{ $value | humanizePercentage }})
+          description: >-
+            More than 5% of wakes failed for ten minutes: people open their workspace
+            and it does not start. The gateway could not get any node to run the VM.
+            Check `igni_gateway_node_start_failures_total` by node and code (busy,
+            unreachable, fenced) and the node agents' wake failures on the Cloud
+            workspaces & Fleet dashboard.
+
+      - alert: IgniNodeWakeErrors
+        expr: >-
+          sum by (igni_node_id, igni_vm_how) (increase(igni_node_vm_wake_seconds_count{igni_vm_how=~"insufficient_memory|fenced|internal|conflict"}[15m])) > 3
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: Node {{ $labels.igni_node_id }} failed {{ $value }} wakes ({{ $labels.igni_vm_how }})
+          description: >-
+            The node agent on {{ $labels.igni_node_id }} could not get VMs running
+            more than three times in fifteen minutes. `insufficient_memory` means the
+            node is full (see its memory panels); `fenced` that another placement
+            holds a volume; `internal` is a node fault in its log.
+
+      - alert: IgniNodeMemoryPressure
+        expr: >-
+          igni_node_memory_available_bytes / igni_node_memory_total_bytes < 0.1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Node {{ $labels.igni_node_id }} has {{ $value | humanizePercentage }} memory available
+          description: >-
+            Less than 10% of the node's memory has been available for ten minutes.
+            The node reclaims balloons from idle guests and refuses new placements,
+            so wakes go elsewhere or queue. Move workspaces off (drain), add a node,
+            or lower the profiles' ceilings.
+
+      - alert: IgniNodeDead
+        expr: igni_gateway_node_state{state="dead"} == 1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Fleet node {{ $labels.node }} is dead
+          description: >-
+            The gateway declared {{ $labels.node }} dead: it stopped answering health
+            checks. Its VMs are placed on other nodes as they wake, from their last
+            snapshot. Find out why the node agent stopped (host down, network,
+            disk) before bringing it back.
+
+      - alert: IgniLayerBuildsFailing
+        expr: increase(igni_gateway_layers_failed_total[1h]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: A workspace layer failed to build
+          description: >-
+            {{ $value }} layer build(s) failed in the last hour. A group whose layer
+            failed cannot wake its workspaces (`wakes_refused{why="layer_failed"}`).
+            The build log is in the portal under the group's packages; usually a
+            package name that does not exist in your mirror.
+
+      - alert: IgniErasureOverdue
+        expr: igni_gateway_erasures_overdue > 0
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} workspace erasure(s) are overdue"
+          description: >-
+            Erasures you have promised (an offboarded person, a removed app) are past
+            their due time; the oldest is `igni_gateway_erasure_oldest_overdue_s`
+            seconds late. That is a data-protection commitment not being met: check
+            the gateway's erasure failures and the node holding the volume.
+
+      - alert: IgniLicenceOverBand
+        expr: igni_gateway_licence_band_exceeded == 1
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: The Fleet licence's people band is exceeded
+          description: >-
+            More people use Cloud workspaces than the licence's band allows, and new
+            workspaces are refused (`wakes_refused{why="band"}`). Existing ones keep
+            working. Remove people who left, or ask for a licence with a larger band.
+
+  - name: igni-otel.app
+    rules:
+      - alert: IgniDesktopBackendCrashing
+        expr: >-
+          sum(increase(traces_span_metrics_calls_total{service_name="igni-app", span_name="desktop backend start", igni_desktop_trigger="crash"}[1h])) > 3
+        for: 0m
+        labels:
+          severity: info
+        annotations:
+          summary: igni desktop backends are crashing ({{ $value }} in an hour)
+          description: >-
+            The igni desktop app restarted its local backend after a crash more than
+            three times in an hour, across your people. Each restart interrupts a
+            run. The App sessions dashboard and the failed app traces show which
+            version and what preceded it; the backend's own log is on the machine.

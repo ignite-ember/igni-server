@@ -330,7 +330,8 @@ ACTIVITIES: tuple[Activity, ...] = (
         name='Cloud usage history',
         purpose=(
             "Show an organisation's admins, and a super admin, what each cloud VM used over time — "
-            'its CPU and memory, a minute or fifteen minutes at a time — so they can see how the VMs '
+            'its CPU and memory and its network and disk traffic (bytes a second, never what was sent), '
+            'a minute or fifteen minutes at a time — so they can see how the VMs '
             "fill the machines they share and size them. A person's VM is named by their user id; "
             "an app's or a space's by its own."
         ),
@@ -356,7 +357,7 @@ ACTIVITIES: tuple[Activity, ...] = (
 NO_PERSONAL_DATA: tuple[tuple[str, str], ...] = (
     (
         'cloud_node_usage',
-        "Each cloud node's VMs and memory in use against its capacity, a minute or fifteen minutes "
+        "Each cloud node's VMs, memory and CPU in use against its capacity, a minute or fifteen minutes "
         'at a time: machines, not people. Kept as long as the usage history of the VMs.',
     ),
     (

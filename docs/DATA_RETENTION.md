@@ -28,7 +28,7 @@ the code, so where this page and that one differ, that one is right.
 | A removed member's VM state, volume and keys (Fleet) | 30 days after removal by default, then erased. Paused while a legal hold stands | The organisation's `removed_member_retention_days`, within the platform's maximum (`PUT /v1/portal/orgs/{org_id}/retention`); legal holds at `/v1/portal/orgs/{org_id}/legal-holds` |
 | An export of a removed member's data | 7 days, for the organisation to download | `PRODUCER_EXPORT_RETENTION_DAYS` |
 | The gateway's record of a producer that is gone | 30 days after the erasure | `PRODUCER_FEED_RETENTION_DAYS` |
-| The cloud's usage history: each VM's and node's CPU and memory over time | Minute points 48 hours, fifteen-minute points 30 days, then deleted; removed with the organisation | `CLOUD_USAGE_FINE_HOURS`, `CLOUD_USAGE_RETENTION_DAYS` |
+| The cloud's usage history: each VM's CPU, memory and network and disk traffic, and each node's CPU and memory, over time | Minute points 48 hours, fifteen-minute points 30 days, then deleted; removed with the organisation | `CLOUD_USAGE_FINE_HOURS`, `CLOUD_USAGE_RETENTION_DAYS` |
 | A revocation telling services to stop accepting a person's tokens | 31 days, longer than any token lives | Fixed in the code |
 | Backups | 14 days of runs, deleted only after a newer run is complete | `IGNI_BACKUP_RETAIN_DAYS` (compose) or `backup.retainDays` (Helm) ([BACKUP_AND_CONTINUITY.md](BACKUP_AND_CONTINUITY.md)) |
 | Logs | Whatever the customer's log store keeps. igni writes to stdout and keeps no log files | The customer's log pipeline |

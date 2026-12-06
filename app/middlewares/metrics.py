@@ -26,6 +26,7 @@ from starlette.types import ASGIApp
 
 from app.middlewares.route_template import full_route_template
 from app.monitoring import HTTP_DURATION, HTTP_REQUESTS, SERVER_ERRORS
+from app.observability.meters import IgniMeters
 
 
 def _route_label(request: Request) -> str:
@@ -66,5 +67,8 @@ class MetricsMiddleware(BaseHTTPMiddleware):
 
         if response.status_code >= 500:
             SERVER_ERRORS.labels(route=route).inc()
+
+        # Over OTLP the exact code, as the semantic conventions name it.
+        IgniMeters().http_request(method=request.method, route=route, status=response.status_code, seconds=elapsed)
 
         return response

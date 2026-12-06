@@ -19,6 +19,37 @@
       "enum": ["text", "json"],
       "description": "json emits one object per line for a log shipper."
     },
+    "otel": {
+      "type": "object",
+      "description": "OpenTelemetry export to your own collector; an empty endpoint exports nothing.",
+      "properties": {
+        "endpoint": {
+          "type": "string",
+          "pattern": "^(|https?://.+)$",
+          "description": "The collector's base URL, http:// or https://."
+        },
+        "protocol": { "type": "string", "enum": ["http/protobuf", "grpc"] },
+        "headersSecret": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "key": { "type": "string", "minLength": 1 }
+          }
+        },
+        "resourceAttributes": { "type": "string" },
+        "traces": { "type": "boolean" },
+        "metrics": { "type": "boolean" },
+        "logs": { "type": "boolean" },
+        "metricExportInterval": { "type": "integer", "minimum": 1000 },
+        "serviceNames": {
+          "type": "object",
+          "properties": {
+            "api": { "type": "string", "minLength": 1 },
+            "decisions": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
     "image": {
       "type": "object",
       "properties": {
@@ -180,6 +211,16 @@
         "type": { "type": "string", "enum": ["ClusterIP", "NodePort", "LoadBalancer"] },
         "apiPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
         "portalPort": { "type": "integer", "minimum": 1, "maximum": 65535 }
+      }
+    },
+    "grafanaDashboards": {
+      "type": "object",
+      "description": "The OpenTelemetry Grafana dashboards, as ConfigMaps for a Grafana sidecar.",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "labels": { "type": "object", "additionalProperties": { "type": "string" } },
+        "annotations": { "type": "object", "additionalProperties": { "type": "string" } },
+        "namespace": { "type": "string" }
       }
     }
   }

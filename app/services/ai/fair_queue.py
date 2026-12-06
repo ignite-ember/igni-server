@@ -30,6 +30,7 @@ import contextlib
 import time
 
 from app.monitoring import CHAT_QUEUE_DEPTH, CHAT_QUEUE_WAIT
+from app.observability.meters import IgniMeters
 from app.services.ai.backend import BackendLease
 from app.services.ai.schemas import ModelNotAvailableError, NoBackendAvailableError
 
@@ -157,7 +158,9 @@ class FairQueue:
             await waiter.abandon(release)
             raise
         finally:
-            CHAT_QUEUE_WAIT.labels(org=org).observe(time.monotonic() - waiter.queued_at)
+            waited = time.monotonic() - waiter.queued_at
+            CHAT_QUEUE_WAIT.labels(org=org).observe(waited)
+            IgniMeters().queue_wait(org=org, seconds=waited)
 
     def _join(self, waiter: Waiter) -> None:
         producers = self._orgs.setdefault(waiter.org, OrderedDict())

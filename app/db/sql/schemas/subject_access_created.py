@@ -285,6 +285,14 @@ class VmUsageRow(SubjectRow):
     memory_used_mib_sum: int
     memory_used_mib_max: int
     memory_limit_mib: int | None
+    network_in_bytes_per_s_sum: float | None
+    network_in_bytes_per_s_max: float | None
+    network_out_bytes_per_s_sum: float | None
+    network_out_bytes_per_s_max: float | None
+    disk_read_bytes_per_s_sum: float | None
+    disk_read_bytes_per_s_max: float | None
+    disk_write_bytes_per_s_sum: float | None
+    disk_write_bytes_per_s_max: float | None
 
 
 class InferenceNodeRow(SubjectRow):

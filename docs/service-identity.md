@@ -1262,23 +1262,25 @@ organisation per UTC day (`org_awake_days`), and the month is the sum of its day
 | `PUT /v1/portal/orgs/{org_id}/groups/{group_id}/vm-profile`, `.../apps/{app_id}/vm-profile` `{"profile_id": id \| null}` | the same | assign; null is the default |
 | `GET` / `PUT /v1/portal/orgs/{org_id}/vm-quota` `{"awake_vm_seconds_per_month"}` | read: the same; write: super admin | the quota, with `enforced: false` |
 | `GET /v1/portal/orgs/{org_id}/awake-time[?month=YYYY-MM]` | that org's admins, super admin | `{org_id, month, used_vm_seconds, allowance_vm_seconds, enforced: false, today_vm_seconds, reported_at}` — the month (this one by default) against the quota |
-| `GET /v1/portal/orgs/{org_id}/cloud-live` | that org's admins, super admin | the live view: `{reported_at, stale, interval_s, summary, producers, nodes}` — every active person and app with a cloud workspace (and any awake space), awake or asleep, in an order that never depends on state; `nodes` only for a super admin |
-| `GET /v1/portal/orgs/{org_id}/cloud-usage[?from&to&step]` | that org's admins, super admin | the usage history: `{start, end, step_s, resolution_s, times, vms, nodes, figures}` — per step each VM's average CPU and memory (asleep minutes count as nothing) and peak; `nodes` only for a super admin. `from` defaults to 24 hours before `to`, `to` to now, `step` to about 360 points; a range is at most `CLOUD_USAGE_RETENTION_DAYS` long and 1,440 points, and a step under fifteen minutes reaches back only `CLOUD_USAGE_FINE_HOURS` |
+| `GET /v1/portal/orgs/{org_id}/cloud-live` | that org's admins, super admin | the live view: `{reported_at, stale, interval_s, summary, figures, producers, nodes}` — every active person and app with a cloud workspace (and any awake space), awake or asleep, in an order that never depends on state; `nodes` only for a super admin |
+| `GET /v1/portal/orgs/{org_id}/cloud-usage[?from&to&step]` | that org's admins, super admin | the usage history: `{start, end, step_s, resolution_s, times, vms, nodes, figures}` — per step each VM's average CPU and memory and its network in and out and disk read and write in bytes a second (asleep minutes count as nothing) and peak; `nodes` only for a super admin, with their CPU in use and CPUs. `figures` is `cpu`, `memory`, and `network` and `disk` only when Fleet reported traffic in the range: an older Fleet leaves the traffic null. `from` defaults to 24 hours before `to`, `to` to now, `step` to about 360 points; a range is at most `CLOUD_USAGE_RETENTION_DAYS` long and 1,440 points, and a step under fifteen minutes reaches back only `CLOUD_USAGE_FINE_HOURS` |
 
 **The live view.** Every five seconds the gateway sends a snapshot of the
 VMs that are not asleep (`PUT /v1/platform/cloud-live`, a platform call:
 `{taken_at, interval_s, vms: [{org_id, kind, producer_id, state, awake_since,
-node_id, cpu_pct, memory_used_mib, memory_limit_mib}], nodes: [{node_id, vms,
-memory_used_mib, memory_capacity_mib}]}`, `state` one of `working`, `idle`,
+node_id, cpu_pct, memory_used_mib, memory_limit_mib, network_in_bytes_per_s,
+network_out_bytes_per_s, disk_read_bytes_per_s, disk_write_bytes_per_s}], nodes: [{node_id, vms,
+memory_used_mib, memory_capacity_mib, cpu_pct, cpus}]}`, `state` one of `working`, `idle`,
 `waking`, `suspending`, and from Fleet 0.1.8 `running` or `paused`). **Awake means running:**
 a VM reported `paused` (or `suspending`, an older gateway's word for paused in place) is shown
 `asleep` with `paused: true`, its use not counted; `running` is shown `working` from 5 % CPU,
 `idle` below (§12.5). A newer snapshot replaces the last; an older or
 equal one is ignored (`recorded: false`). The live snapshot is kept in Redis, for 15
 minutes; the first snapshot of each minute is also summed into the usage
-history in Postgres (each VM's CPU and memory under its organisation, each
-node's VMs and memory against its capacity, as minute and fifteen-minute
-points), which `cloud-usage` reads and the retention round prunes. The portal lays it over the producers feed, so
+history in Postgres (each VM's CPU, memory and traffic under its organisation,
+each node's VMs, memory and CPU against its capacity, as minute and fifteen-minute
+points; traffic and a node's CPU are null from a Fleet too old to send them, and an
+older igni server ignores them), which `cloud-usage` reads and the retention round prunes. The portal lays it over the producers feed, so
 a producer the snapshot does not name is `asleep`; a snapshot older than
 three of its intervals, or none at all, is `stale`.
 

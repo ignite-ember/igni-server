@@ -15,7 +15,7 @@ import { appendSample, liveSample, mergeLive, type LiveSample } from '../liveSer
 import { StackedAreaChart } from '../StackedAreaChart'
 import type { CloudUsageHistory, VmUsageSeries } from '../types'
 import { THROUGHPUT_NOTE, UsageTab } from '../UsageTab'
-import { alignedValues, assignPalette, bandOpacity, consumers, endsNow, rangeBounds, stack, vmLayers } from '../usageModel'
+import { alignedValues, assignPalette, bandOpacity, consumers, endsNow, formatRate, rangeBounds, stack, vmLayers } from '../usageModel'
 import { workspaceRows } from '../workspaceRows'
 
 const USAGE = '/v1/portal/orgs/org-1/cloud-usage'
@@ -38,6 +38,29 @@ function vm(id: string, name: string, memory: number[], node = 'node-a'): VmUsag
 
 function history(vms: VmUsageSeries[], nodes: CloudUsageHistory['nodes'] = []): CloudUsageHistory {
   return { start: TIMES[0], end: new Date(T0 + 900_000).toISOString(), step_s: 300, resolution_s: 60, times: TIMES, figures: ['cpu', 'memory'], vms, nodes }
+}
+
+/** A VM whose traffic is `rate` bytes a second in, a tenth of it out, and the same read and a half written, each step. */
+function trafficVm(id: string, name: string, rate: number): VmUsageSeries {
+  const series = vm(id, name, [500, 500, 500])
+  return {
+    ...series,
+    points: series.points.map((p) => ({
+      ...p,
+      network_in_bytes_per_s: rate,
+      network_in_bytes_per_s_peak: rate,
+      network_out_bytes_per_s: rate / 10,
+      network_out_bytes_per_s_peak: rate / 10,
+      disk_read_bytes_per_s: rate,
+      disk_read_bytes_per_s_peak: rate,
+      disk_write_bytes_per_s: rate / 2,
+      disk_write_bytes_per_s_peak: rate / 2,
+    })),
+  }
+}
+
+function trafficHistory(vms: VmUsageSeries[], nodes: CloudUsageHistory['nodes'] = []): CloudUsageHistory {
+  return { ...history(vms, nodes), figures: ['cpu', 'memory', 'network', 'disk'] }
 }
 
 const NODES: CloudUsageHistory['nodes'] = [
@@ -88,7 +111,8 @@ const layersIn = (el: HTMLElement) => [...el.querySelectorAll('[data-layer]')].m
 const highlightIn = (el: HTMLElement) => [...el.querySelectorAll('[data-layer]')].map((p) => `${p.getAttribute('data-layer')}:${p.getAttribute('data-highlighted')}`)
 const table = () => screen.getByRole('table', { name: 'Workspaces now and over the range' })
 const rowOf = (name: string) => within(table()).getByRole('button', { name }).closest('tr') as HTMLElement
-const cells = (name: string) => within(rowOf(name)).getAllByRole('cell').map((c) => c.textContent)
+/** A row's cells as read, the no-break spaces that keep each figure whole read as spaces. */
+const cells = (name: string) => within(rowOf(name)).getAllByRole('cell').map((c) => c.textContent?.replace(/\u00a0/g, ' '))
 const firstCells = () => within(table()).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent)
 
 /** The memory chart's summary for assistive technology; reading it changes nothing, so it is safe inside `waitFor`. */
@@ -260,6 +284,78 @@ describe('UsageTab · a history range', () => {
     serveUsage(() => history([vm('a', 'Ada', [1, 1, 1])]))
     renderWithProviders(<UsageTab orgId="org-1" />)
     expect(await screen.findByText(THROUGHPUT_NOTE)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Network' })).not.toBeInTheDocument()
+  })
+})
+
+describe('UsageTab · the throughput pipes', () => {
+  const network = () => screen.getByRole('region', { name: 'Network' })
+  const disk = () => screen.getByRole('region', { name: 'Disk' })
+
+  test('once Fleet reports traffic, each workspace flows in above the axis and out below, in network and disk', async () => {
+    serveLive()
+    serveUsage(() => trafficHistory([trafficVm('a', 'Ada', 3_000_000), trafficVm('z', 'Zoe', 1_000_000)]))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+
+    await screen.findByRole('region', { name: 'Network' })
+    expect(screen.queryByText(THROUGHPUT_NOTE)).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Throughput' })).not.toBeInTheDocument()
+    // the same palette as the memory and CPU charts: each workspace's band on both sides (Bea from the live polls)
+    const colours = (el: HTMLElement) => [...el.querySelectorAll('[data-layer]')].map((p) => `${p.getAttribute('data-layer')}=${p.getAttribute('fill')}`)
+    const side = ['person:a=var(--usage-series-1)', 'person:z=var(--usage-series-2)', 'person:b=var(--usage-series-3)']
+    expect(colours(network())).toEqual([...side, ...side])
+    expect(within(network()).getByText(/In above the line, out below/)).toBeInTheDocument()
+    expect(within(disk()).getByText(/Read above the line, written below/)).toBeInTheDocument()
+    expect(within(network()).getByRole('img').getAttribute('aria-label')).toMatch(/3 series; most in together 4\.0 MB\/s at .+; most out together 400 KB\/s at .+\./)
+  })
+
+  test('the readout lists each side under its heading with its total', async () => {
+    serveLive()
+    serveUsage(() => trafficHistory([trafficVm('a', 'Ada', 3_000_000), trafficVm('z', 'Zoe', 1_000_000)]))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    const chart = within(await screen.findByRole('region', { name: 'Network' })).getByRole('img')
+
+    fireEvent.keyDown(chart, { key: 'ArrowRight' })
+
+    const tip = within(network()).getByRole('status')
+    const rows = [...tip.querySelectorAll('.usage-tip-row')].map((r) => [...r.querySelectorAll('span')].map((x) => x.textContent).filter(Boolean).join(' '))
+    // in the order the bands are drawn, read down from the top: In's top band first, Out's nearest the axis first
+    expect(rows).toEqual(['In 4.0 MB/s', 'Zoe 1.0 MB/s', 'Ada 3.0 MB/s', 'Out 400 KB/s', 'Ada 300 KB/s', 'Zoe 100 KB/s'])
+  })
+
+  test('hiding or highlighting a workspace in the table does it in the pipes too', async () => {
+    serveLive()
+    serveUsage(() => trafficHistory([trafficVm('a', 'Ada', 3_000_000), trafficVm('z', 'Zoe', 1_000_000)]))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    await screen.findByRole('region', { name: 'Network' })
+
+    await userEvent.click(within(table()).getByRole('button', { name: 'Zoe' }))
+    const side = ['person:a:false', 'person:z:true', 'person:b:false']
+    expect(highlightIn(disk())).toEqual([...side, ...side])
+    await userEvent.click(within(table()).getByRole('button', { name: 'Show Ada on the charts' }))
+    expect(layersIn(network())).toEqual(['person:z', 'person:b', 'person:z', 'person:b'])
+  })
+
+  test('the table gives each workspace’s average traffic once it is reported, and only then', async () => {
+    serveLive()
+    serveUsage(() => trafficHistory([trafficVm('a', 'Ada', 3_000_000), vm('z', 'Zoe', [100, 100, 100])]))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    await screen.findByRole('region', { name: 'Network' })
+
+    const headers = within(table()).getAllByRole('columnheader').map((h) => h.textContent)
+    expect(headers.slice(-2)).toEqual(['Network avg in · out', 'Disk avg read · write'])
+    expect(cells('Ada').slice(-2)).toEqual(['3.0 MB/s · 300 KB/s', '3.0 MB/s · 1.5 MB/s'])
+    // a workspace its Fleet reported no traffic for
+    expect(cells('Zoe').slice(-2)).toEqual(['—', '—'])
+  })
+
+  test('an older Fleet’s table has no traffic columns', async () => {
+    serveLive()
+    serveUsage(() => history([vm('a', 'Ada', [1, 1, 1])]))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    await screen.findByText(THROUGHPUT_NOTE)
+
+    expect(within(table()).queryByRole('columnheader', { name: /Network/ })).not.toBeInTheDocument()
   })
 })
 
@@ -357,6 +453,29 @@ describe('UsageTab · who sees what', () => {
     expect(memorySection().querySelector('[data-line]')).toHaveAttribute('data-line', 'Node capacity')
     await waitFor(() => expect(layersIn(memorySection())).toEqual(['person:a', 'person:b', 'elsewhere']))
     expect(await screen.findByRole('switch', { name: 'By node' })).toBeInTheDocument()
+    // an older Fleet sends no node CPU: the CPU chart has no line and no rest of the node
+    expect(cpuSection().querySelector('[data-line]')).toBeNull()
+    expect(layersIn(cpuSection())).not.toContain('elsewhere')
+  })
+
+  test('a super admin sees the nodes’ CPUs over the CPU stack, topped by the rest of the node', async () => {
+    const nodes: CloudUsageHistory['nodes'] = [
+      { node_id: 'node-a', points: TIMES.map((at) => ({ at, vms: 2, memory_used_mib: 5000, memory_used_mib_peak: 5200, memory_capacity_mib: 16384, cpu_pct: 400, cpu_pct_peak: 500, cpus: 16 })) },
+    ]
+    serveLive([{ node_id: 'node-a', vms: 2, memory_used_mib: 6000, memory_capacity_mib: 16384, cpu_pct: 400, cpus: 16 }])
+    serveUsage(() => history([vm('a', 'Ada', [1000, 1000, 1000])], nodes))
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    await screen.findByRole('region', { name: 'CPU' })
+
+    expect(within(cpuSection()).getByText(/Node CPUs/)).toBeInTheDocument()
+    expect(cpuSection().querySelector('[data-line]')).toHaveAttribute('data-line', 'Node CPUs')
+    await waitFor(() => expect(layersIn(cpuSection())).toContain('elsewhere'))
+    const chart = within(cpuSection()).getByRole('img')
+    fireEvent.keyDown(chart, { key: 'ArrowRight' })
+    const tip = within(cpuSection()).getByRole('status')
+    expect(within(tip).getByText('Node CPUs').nextSibling).toHaveTextContent('16 vCPU')
+    // the node's 4 vCPUs in use less Ada's 1: the rest of the node is 3
+    expect(within(tip).getByText('Rest of the node').nextSibling).toHaveTextContent('3.0 vCPU')
   })
 })
 
@@ -379,7 +498,28 @@ describe('live samples', () => {
       ['a', 1024, 150],
       ['b', 512, 0],
     ])
-    expect(s.nodes).toEqual([{ node_id: 'node-a', vms: 2, memory_used_mib: 9, memory_capacity_mib: 99 }])
+    // an older Fleet: no node CPU, and no traffic but CPU and memory
+    expect(s.nodes).toEqual([{ node_id: 'node-a', vms: 2, memory_used_mib: 9, memory_capacity_mib: 99, cpu_pct: null, cpus: null }])
+    expect(s.figures).toEqual(['cpu', 'memory'])
+    expect(s.vms[0].network_in_bytes_per_s).toBeNull()
+  })
+
+  test('a poll from a Fleet that reports traffic carries it, and the Live range then shows the pipes', () => {
+    const live: CloudLive = {
+      ...snapshot(0, [{ node_id: 'node-a', vms: 2, memory_used_mib: 9, memory_capacity_mib: 99, cpu_pct: 250, cpus: 8 }]),
+      figures: ['cpu', 'memory', 'network', 'disk'],
+      producers: [producer('a', 'Ada', { state: 'working', cpu_pct: 10, memory_used_mib: 100, node_id: 'node-a', network_in_bytes_per_s: 2000, network_out_bytes_per_s: 50, disk_read_bytes_per_s: 0, disk_write_bytes_per_s: 7 })],
+    }
+    const s = liveSample(live, pollAt(0))
+    expect(s.vms[0]).toMatchObject({ network_in_bytes_per_s: 2000, network_out_bytes_per_s: 50, disk_read_bytes_per_s: 0, disk_write_bytes_per_s: 7 })
+    expect(s.nodes[0]).toMatchObject({ cpu_pct: 250, cpus: 8 })
+
+    const merged = mergeLive(history([vm('a', 'Ada', [1, 1, 1])]), [s], 'edge')
+    expect(merged.figures).toEqual(['cpu', 'memory', 'network', 'disk'])
+    expect(merged.vms[0].points.at(-1)).toMatchObject({ network_in_bytes_per_s: 2000, network_in_bytes_per_s_peak: 2000, disk_write_bytes_per_s: 7 })
+    expect(merged.nodes[0].points.at(-1)).toMatchObject({ cpu_pct: 250, cpus: 8 })
+    // a history that has no traffic and no poll that reports any: CPU and memory only
+    expect(mergeLive(history([]), [liveSample(snapshot(0), pollAt(0))], 'live').figures).toEqual(['cpu', 'memory'])
   })
 
   test('Live keeps the seed only before the first sample, and the last fifteen minutes scroll', () => {
@@ -506,6 +646,20 @@ describe('the stacking model', () => {
     expect(live.to.getTime() - live.from.getTime()).toBe(900_000)
     const today = rangeBounds({ preset: 'day', day: '2026-12-04' }, now)
     expect([today.from, today.to]).toEqual([new Date(2026, 11, 4), new Date(2026, 11, 4, 15, 31)])
+  })
+})
+
+describe('rates', () => {
+  test('bytes a second read in the largest unit under a thousand', () => {
+    expect([0, 999, 1000, 1500, 12_345, 999_999, 1_500_000, 2e9, 5e12].map(formatRate)).toEqual(['0 B/s', '999 B/s', '1.0 KB/s', '1.5 KB/s', '12 KB/s', '1000 KB/s', '1.5 MB/s', '2.0 GB/s', '5000 GB/s'])
+  })
+
+  test('a workspace’s average traffic is over every step, and none when it reported none', () => {
+    const usage = trafficHistory([trafficVm('a', 'Ada', 900), vm('z', 'Zoe', [1, 1, 1])])
+    usage.vms[0].points = usage.vms[0].points.slice(0, 1)
+    const [ada, zoe] = consumers(usage, assignPalette(usage.vms), null).sort((x, y) => x.name.localeCompare(y.name))
+    expect([ada.network_in, ada.network_out, ada.disk_write]).toEqual([300, 30, 150])
+    expect([zoe.network_in, zoe.disk_read]).toEqual([null, null])
   })
 })
 

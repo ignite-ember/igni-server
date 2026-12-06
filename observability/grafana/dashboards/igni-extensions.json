@@ -1,0 +1,889 @@
+{
+  "uid": "igni-otel-extensions",
+  "title": "igni · Extensions",
+  "description": "Every extension, by its id: HTTP requests, errors and latency, tool calls and their time, calls back to igni, outgoing HTTP, MCP requests and logs.",
+  "tags": [
+    "igni-otel",
+    "igni"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "1m",
+  "schemaVersion": 42,
+  "version": 1,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "fiscalYearStartMonth": 0,
+  "liveNow": false,
+  "weekStart": "",
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "igni-otel"
+      ],
+      "asDropdown": false,
+      "includeVars": true,
+      "keepTime": true,
+      "title": "igni",
+      "icon": "external link",
+      "targetBlank": false,
+      "tooltip": "",
+      "url": ""
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "datasource",
+        "name": "datasource",
+        "label": "Metrics",
+        "query": "prometheus",
+        "current": {},
+        "hide": 0,
+        "refresh": 1,
+        "regex": "",
+        "includeAll": false,
+        "multi": false,
+        "options": []
+      },
+      {
+        "type": "query",
+        "name": "env",
+        "label": "Environment",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "definition": "label_values(target_info, deployment_environment_name)",
+        "query": {
+          "query": "label_values(target_info, deployment_environment_name)",
+          "refId": "PrometheusVariableQueryEditor-env",
+          "qryType": 1
+        },
+        "refresh": 2,
+        "regex": "",
+        "sort": 1,
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 0,
+        "options": []
+      },
+      {
+        "type": "query",
+        "name": "extension",
+        "label": "Extension",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "definition": "label_values({igni_extension_id!=\"\", deployment_environment_name=~\"$env\"}, igni_extension_id)",
+        "query": {
+          "query": "label_values({igni_extension_id!=\"\", deployment_environment_name=~\"$env\"}, igni_extension_id)",
+          "refId": "PrometheusVariableQueryEditor-extension",
+          "qryType": 1
+        },
+        "refresh": 2,
+        "regex": "",
+        "sort": 1,
+        "includeAll": true,
+        "allValue": ".+",
+        "multi": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 0,
+        "options": []
+      },
+      {
+        "type": "datasource",
+        "name": "logs",
+        "label": "Logs",
+        "query": "loki",
+        "current": {},
+        "hide": 0,
+        "refresh": 1,
+        "regex": "",
+        "includeAll": false,
+        "multi": false,
+        "options": []
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "Requests",
+      "id": 1,
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "HTTP requests per extension",
+      "description": "Requests per second each extension's service answered. Extensions report the older HTTP metric (`http.server.duration`, ms) unless they set `OTEL_SEMCONV_STABILITY_OPT_IN=http`; the panel reads whichever is there.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(sum by (igni_extension_id) (rate(http_server_request_duration_seconds_count{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\"}[$__rate_interval]))) or (sum by (igni_extension_id) (rate(http_server_duration_milliseconds_count{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\"}[$__rate_interval])))",
+          "legendFormat": "{{igni_extension_id}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 2,
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 0,
+        "y": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "HTTP 5xx share per extension",
+      "description": "The share of each extension's responses that were 5xx: the extension failing. Its traces and log lines are below and in the Trace explorer.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(((sum by (igni_extension_id) (rate(http_server_request_duration_seconds_count{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\", http_response_status_code=~\"5..\"}[$__rate_interval]))) or (0 * (sum by (igni_extension_id) (rate(http_server_request_duration_seconds_count{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\"}[$__rate_interval]))))) / (sum by (igni_extension_id) (rate(http_server_request_duration_seconds_count{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\"}[$__rate_interval])))) or (((sum by (igni_extension_id) (rate(http_server_duration_milliseconds_count{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\", http_status_code=~\"5..\"}[$__rate_interval]))) or (0 * (sum by (igni_extension_id) (rate(http_server_duration_milliseconds_count{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\"}[$__rate_interval]))))) / (sum by (igni_extension_id) (rate(http_server_duration_milliseconds_count{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\"}[$__rate_interval]))))",
+          "legendFormat": "{{igni_extension_id}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 3,
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 8,
+        "y": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "HTTP latency per extension (p95)",
+      "description": "The 95th-percentile time each extension's service took to answer, in seconds whichever HTTP metric it reports.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(histogram_quantile(0.95, sum by (le, igni_extension_id) (rate(http_server_request_duration_seconds_bucket{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\"}[$__rate_interval])))) or (histogram_quantile(0.95, sum by (le, igni_extension_id) (rate(http_server_duration_milliseconds_bucket{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\"}[$__rate_interval]))) / 1000)",
+          "legendFormat": "{{igni_extension_id}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 4,
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 16,
+        "y": 1
+      }
+    },
+    {
+      "type": "row",
+      "title": "Tools and host calls",
+      "id": 5,
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 10
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Tool calls per minute, by tool and outcome",
+      "description": "Calls to each extension tool per minute; `error` is a call that raised (its class is the trace's `error.type`). Tools are named as in the extension's code.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (igni_extension_id, gen_ai_tool_name) (rate(igni_extension_tool_duration_seconds_count{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\", error_type=\"\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{igni_extension_id}} {{gen_ai_tool_name}} ok",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (igni_extension_id, gen_ai_tool_name) (rate(igni_extension_tool_duration_seconds_count{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\", error_type!=\"\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{igni_extension_id}} {{gen_ai_tool_name}} error",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* error"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 6,
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 0,
+        "y": 11
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Tool call time, mean",
+      "description": "The average time a tool call took, by tool, from the histogram's sum and count. A tool that slows down here is worth a look at its traces.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "((sum by (igni_extension_id, gen_ai_tool_name) (rate(igni_extension_tool_duration_seconds_sum{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\"}[$__rate_interval]))) or (0 * (sum by (igni_extension_id, gen_ai_tool_name) (rate(igni_extension_tool_duration_seconds_count{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\"}[$__rate_interval]))))) / (sum by (igni_extension_id, gen_ai_tool_name) (rate(igni_extension_tool_duration_seconds_count{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\"}[$__rate_interval])))",
+          "legendFormat": "{{igni_extension_id}} {{gen_ai_tool_name}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 7,
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 8,
+        "y": 11
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Calls to igni (host calls)",
+      "description": "Calls each extension made back to igni (`get`, `set`, `call` on a host path such as `notifications.notify`) per minute, with failures by error class.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (igni_extension_id, igni_host_op, igni_host_path) (rate(igni_extension_host_duration_seconds_count{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\", error_type=\"\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{igni_extension_id}} {{igni_host_op}} {{igni_host_path}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (igni_extension_id, igni_host_path, error_type) (rate(igni_extension_host_duration_seconds_count{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\", error_type!=\"\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{igni_extension_id}} {{igni_host_path}} failed {{error_type}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 8,
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 16,
+        "y": 11
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Outgoing HTTP per extension",
+      "description": "Requests the extensions made with httpx (their own APIs, igni server, third parties) per second, and the p95 time they took.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(sum by (igni_extension_id) (rate(http_client_request_duration_seconds_count{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\"}[$__rate_interval]))) or (sum by (igni_extension_id) (rate(http_client_duration_milliseconds_count{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\"}[$__rate_interval])))",
+          "legendFormat": "req/s {{igni_extension_id}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(histogram_quantile(0.95, sum by (le, igni_extension_id) (rate(http_client_request_duration_seconds_bucket{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\"}[$__rate_interval])))) or (histogram_quantile(0.95, sum by (le, igni_extension_id) (rate(http_client_duration_milliseconds_bucket{igni_extension_id=~\"$extension\", deployment_environment_name=~\"$env\"}[$__rate_interval]))) / 1000)",
+          "legendFormat": "p95 {{igni_extension_id}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 9,
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 20
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "MCP requests by method",
+      "description": "MCP requests igni sent each extension (`tools/call <tool>`, `tools/list`, ...), from the span metrics, with the error share. The MCP library names these spans; they carry the trace igni started.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (service_name, span_name) (rate(traces_span_metrics_calls_total{service_name=~\"$extension\", span_kind=\"SPAN_KIND_SERVER\", span_name=~\"tools/.*|prompts/.*|resources/.*\", deployment_environment_name=~\"$env\"}[$__rate_interval]))",
+          "legendFormat": "{{service_name}} {{span_name}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 10,
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 20
+      }
+    },
+    {
+      "type": "logs",
+      "title": "Extension logs",
+      "description": "Log lines from the selected extensions (`service.name` is the extension id). igni-service always exports its logs; igni-extension only with `IGNI_OTEL_CAPTURE_CONTENT=true`.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "{service_name=~\"$extension\"}",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "enableInfiniteScrolling": false,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending"
+      },
+      "id": 11,
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 29
+      }
+    }
+  ]
+}

@@ -30,6 +30,16 @@ class ChatCaller(BaseModel):
     #: An app or a space rather than a person: never given a group's model.
     is_machine: bool = False
 
+    @property
+    def producer_kind(self) -> str:
+        """``person``, ``app`` or ``space``."""
+        return self.user_id.partition(':')[0] if self.is_machine else 'person'
+
+    @property
+    def producer_id(self) -> str:
+        """The person's, app's or space's own id."""
+        return self.user_id.partition(':')[2] if self.is_machine else self.user_id
+
 
 class StreamOptions(BaseModel):
     """The `stream_options` this server asks for when the caller sent none."""

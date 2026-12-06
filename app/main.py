@@ -22,6 +22,7 @@ from app.monitoring import BUILD_INFO
 from app.monitoring.clock_skew import ClockSkew
 from app.monitoring.router import router as metrics_router
 from app.observability.log_format import configure as configure_logging
+from app.observability.organisation_names import OrganisationNames
 from app.observability.otel import ProcessTelemetry
 from app.security.database_checks import DatabaseChecks
 from app.security.startup_checks import SettingsChecks
@@ -112,6 +113,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await clock_skew.sample_once()
     clock_skew.start()
 
+    # Each organisation's name beside its id on the OTLP metrics, for the
+    # operator's own dashboards. Reads nothing while metrics are off.
+    organisation_names = OrganisationNames()
+    organisation_names.start()
+
     # The inference nodes chat is routed across. Best-effort: a pool that
     # cannot summarise itself degrades chat, not the whole server.
     try:
@@ -136,6 +142,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     key_reload.cancel()
     feed_started.cancel()
     await clock_skew.stop()
+    await organisation_names.stop()
     # The traces still held go to the collector before the process ends.
     ProcessTelemetry().flush()
 

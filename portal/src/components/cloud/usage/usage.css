@@ -175,6 +175,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+.usage-tip-group + .usage-tip-group {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-thin) solid var(--border-soft);
+}
+
+.usage-tip-heading {
+  color: var(--fg);
+  font-weight: 600;
+}
+
 .usage-tip-line {
   display: inline-block;
   width: 14px;
@@ -267,6 +278,14 @@ span.usage-dot-toggle {
 
 .usage-muted {
   color: var(--fg-muted);
+}
+
+/* With the traffic columns the table is nine wide: a header wraps rather than losing its last word. */
+.usage-side .ui-table th {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  vertical-align: bottom;
 }
 
 .usage-side tr:has(.usage-row-name[aria-pressed="true"]) {

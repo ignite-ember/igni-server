@@ -3,7 +3,9 @@
 An organisation's admins read their own VMs per step of a bounded range;
 a super admin reads the nodes too, as in the live view. A step's figure is
 the VM's average over it, the minutes it was asleep counting as nothing,
-beside the peak. The retention round deletes minute points after
+beside the peak. A VM's network and disk traffic and a node's CPU are kept
+the same way from a Fleet that reports them, and are null from one that
+does not. The retention round deletes minute points after
 `CLOUD_USAGE_FINE_HOURS` and the rest after `CLOUD_USAGE_RETENTION_DAYS`.
 """
 
@@ -28,6 +30,11 @@ from app.services.retention import Retention
 from tests.cloud_world import CloudOrg, make_super_admin, platform, shared_plane
 
 _REPORT = '/platform/cloud-live'
+_RATES = ('network_in_bytes_per_s', 'network_out_bytes_per_s', 'disk_read_bytes_per_s', 'disk_write_bytes_per_s')
+#: What a VM's point says of its traffic when Fleet did not report any.
+_NO_TRAFFIC = {key: None for rate in _RATES for key in (rate, f'{rate}_peak')}
+#: What a node's point says of its CPU when Fleet did not report it.
+_NO_NODE_CPU = {'cpu_pct': None, 'cpu_pct_peak': None, 'cpus': None}
 
 
 @pytest.fixture(autouse=True)
@@ -129,6 +136,7 @@ async def test_a_fifteen_minute_point_averages_over_every_minute_asleep_ones_as_
                     'memory_mib': 100.0,
                     'memory_mib_peak': 1500,
                     'node_id': 'n1',
+                    **_NO_TRAFFIC,
                 }
             ],
         }
@@ -163,6 +171,101 @@ async def test_a_series_is_named_like_the_live_view_and_sorted_by_kind_then_name
     body = (await _usage(client, acme, start, start + timedelta(minutes=1), step=60)).json()
 
     assert [(s['kind'], s['name']) for s in body['vms']] == [('person', 'Ada'), ('person', 'Zoe'), ('space', 'sp-1')]
+
+
+class TestTraffic:
+    async def test_a_vms_traffic_averages_over_every_minute_and_peaks_and_figures_name_it(
+        self, client, acme, gateway
+    ) -> None:
+        start = _quarter_ago()
+        rates = [
+            {'network_in_bytes_per_s': 3000.0, 'network_out_bytes_per_s': 600.0,
+             'disk_read_bytes_per_s': 1500.0, 'disk_write_bytes_per_s': 0.0},
+            {'network_in_bytes_per_s': 1500.0, 'network_out_bytes_per_s': 900.0,
+             'disk_read_bytes_per_s': 0.0, 'disk_write_bytes_per_s': 300.0},
+        ]  # fmt: skip
+        for minute in range(15):
+            vms = [_vm(acme, 'ada', memory_used_mib=100, **rates[minute])] if minute < 2 else []
+            await client.put(_REPORT, json=_snapshot(start + timedelta(minutes=minute), vms), headers=gateway)
+
+        body = (await _usage(client, acme, start, start + timedelta(minutes=15), step=900)).json()
+
+        (point,) = body['vms'][0]['points']
+        # Two awake minutes of fifteen: their sum over fifteen, asleep minutes counting as nothing.
+        assert {key: point[key] for key in _NO_TRAFFIC} == {
+            'network_in_bytes_per_s': 300.0,
+            'network_in_bytes_per_s_peak': 3000.0,
+            'network_out_bytes_per_s': 100.0,
+            'network_out_bytes_per_s_peak': 900.0,
+            'disk_read_bytes_per_s': 100.0,
+            'disk_read_bytes_per_s_peak': 1500.0,
+            'disk_write_bytes_per_s': 20.0,
+            'disk_write_bytes_per_s_peak': 300.0,
+        }
+        assert body['figures'] == ['cpu', 'memory', 'network', 'disk']
+
+    async def test_an_older_fleet_reports_no_traffic_and_the_figures_say_so(self, client, acme, gateway) -> None:
+        start = _quarter_ago()
+        await client.put(_REPORT, json=_snapshot(start, [_vm(acme, 'ada', memory_used_mib=100)]), headers=gateway)
+
+        body = (await _usage(client, acme, start, start + timedelta(minutes=1), step=60)).json()
+
+        assert body['figures'] == ['cpu', 'memory']
+        assert {key: body['vms'][0]['points'][0][key] for key in _NO_TRAFFIC} == _NO_TRAFFIC
+
+    async def test_a_minute_from_an_older_fleet_counts_as_nothing_beside_one_that_reports(
+        self, client, acme, gateway
+    ) -> None:
+        # Fleet upgraded mid-period: the minute before reported no traffic, the one after did.
+        start = _quarter_ago()
+        await client.put(_REPORT, json=_snapshot(start, [_vm(acme, 'ada')]), headers=gateway)
+        await client.put(
+            _REPORT,
+            json=_snapshot(start + timedelta(minutes=1), [_vm(acme, 'ada', network_in_bytes_per_s=900.0)]),
+            headers=gateway,
+        )
+
+        body = (await _usage(client, acme, start, start + timedelta(minutes=15), step=900)).json()
+
+        (point,) = body['vms'][0]['points']
+        assert (point['network_in_bytes_per_s'], point['network_in_bytes_per_s_peak']) == (450.0, 900.0)
+        assert point['disk_read_bytes_per_s'] is None
+        assert body['figures'] == ['cpu', 'memory', 'network']
+
+    async def test_a_super_admin_reads_each_nodes_cpu_against_its_cpus(self, client, acme, gateway) -> None:
+        await make_super_admin(acme.admin_id)
+        start = _quarter_ago()
+        for minute, cpu in ((0, 400.0), (1, 800.0), (2, None)):
+            node = {'node_id': 'n1', 'vms': 0, 'memory_used_mib': 1, 'memory_capacity_mib': 16384, 'cpus': 16}
+            if cpu is not None:
+                node['cpu_pct'] = cpu
+            await client.put(_REPORT, json=_snapshot(start + timedelta(minutes=minute), [], [node]), headers=gateway)
+
+        fine = (await _usage(client, acme, start, start + timedelta(minutes=3), step=60)).json()
+        coarse = (await _usage(client, acme, start, start + timedelta(minutes=15), step=900)).json()
+
+        cpu = [(p['cpu_pct'], p['cpu_pct_peak'], p['cpus']) for p in fine['nodes'][0]['points']]
+        assert cpu == [(400.0, 400.0, 16), (800.0, 800.0, 16), (None, None, 16)]
+        assert [(p['cpu_pct'], p['cpu_pct_peak']) for p in coarse['nodes'][0]['points']] == [(400.0, 800.0)]
+        # No VM of the organisation in the range, but the Fleet that sends the node's CPU sends traffic too.
+        assert fine['figures'] == ['cpu', 'memory', 'network', 'disk']
+
+    async def test_an_admin_never_reads_the_nodes_cpu_or_learns_of_it(self, client, acme, gateway) -> None:
+        start = _quarter_ago()
+        nodes = [{'node_id': 'n1', 'vms': 0, 'memory_used_mib': 1, 'cpu_pct': 100.0, 'cpus': 8}]
+        await client.put(_REPORT, json=_snapshot(start, [_vm(acme, 'ada')], nodes), headers=gateway)
+
+        body = (await _usage(client, acme, start, start + timedelta(minutes=1), step=60)).json()
+
+        assert (body['nodes'], body['figures']) == ([], ['cpu', 'memory'])
+
+    @pytest.mark.parametrize(
+        'bad', [{'network_in_bytes_per_s': -1.0}, {'disk_write_bytes_per_s': 'fast'}]
+    )
+    async def test_a_rate_that_is_not_one_is_refused(self, client, acme, gateway, bad) -> None:
+        response = await client.put(_REPORT, json=_snapshot(_quarter_ago(), [_vm(acme, 'ada', **bad)]), headers=gateway)
+
+        assert response.status_code == 422
 
 
 class TestWhoSeesWhat:
@@ -205,6 +308,7 @@ class TestWhoSeesWhat:
                         'memory_used_mib': 2000.0,
                         'memory_used_mib_peak': 2000,
                         'memory_capacity_mib': 16384,
+                        **_NO_NODE_CPU,
                     }
                 ],
             },
@@ -217,6 +321,7 @@ class TestWhoSeesWhat:
                         'memory_used_mib': 0.0,
                         'memory_used_mib_peak': 0,
                         'memory_capacity_mib': 8192,
+                        **_NO_NODE_CPU,
                     }
                 ],
             },
@@ -310,16 +415,25 @@ class TestRetention:
 async def test_a_person_gets_their_vms_history_in_a_subject_access_export(acme) -> None:
     now = datetime.now(timezone.utc)
     vms = [
-        LiveVm(org_id=acme.org_id, kind='person', producer_id='ada', state='running', memory_used_mib=512),
+        LiveVm(
+            org_id=acme.org_id,
+            kind='person',
+            producer_id='ada',
+            state='running',
+            memory_used_mib=512,
+            network_out_bytes_per_s=2048.0,
+        ),
         LiveVm(org_id=acme.org_id, kind='person', producer_id='zoe', state='running', memory_used_mib=256),
     ]
     await CloudUsageDB().record(taken_at=now, vms=vms, nodes=[])
 
     rows = (await CreatedThingsDB().things_they_created(org_id=acme.org_id, user_id='ada')).vm_usage
 
-    assert [(row.producer_id, row.resolution_s, row.memory_used_mib_max) for row in rows] == [
-        ('ada', 60, 512),
-        ('ada', 900, 512),
+    assert [
+        (row.producer_id, row.resolution_s, row.memory_used_mib_max, row.network_out_bytes_per_s_max) for row in rows
+    ] == [
+        ('ada', 60, 512, 2048.0),
+        ('ada', 900, 512, 2048.0),
     ]
 
 

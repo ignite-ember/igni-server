@@ -18,6 +18,7 @@ import httpx
 from pydantic import ValidationError
 
 from app.config import settings
+from app.observability.upstream_call import UpstreamCall
 from app.services.ai.backend import BackendLease
 from app.services.ai.chat.schemas import UpstreamChatRequest, UpstreamCompletion, UpstreamLine
 from app.services.ai.providers.calls import ProviderCalls
@@ -68,7 +69,9 @@ class UpstreamChatClient:
             call = await self._calls.prepare(lease, body=request.held_to(lease.max_output_tokens).wire())
             try:
                 async with self._client_factory(timeout=self.complete_timeout) as client:
-                    resp = await client.post(call.url, headers=call.headers, json=call.body)
+                    with UpstreamCall('chat', lease, model=request.model) as measured:
+                        resp = await client.post(call.url, headers=call.headers, json=call.body)
+                        measured.answered(resp.status_code)
             except httpx.RequestError as exc:
                 raise UpstreamFailure.from_transport(exc) from exc
             if not self._renew_token(lease, status=resp.status_code, attempt=attempt):
@@ -95,22 +98,24 @@ class UpstreamChatClient:
             for attempt in (1, 2):
                 call = await self._calls.prepare(lease, body=wire)
                 async with self._client_factory(timeout=self._stream_timeout) as client:
-                    async with client.stream('POST', call.url, headers=call.headers, json=call.body) as resp:
-                        if self._renew_token(lease, status=resp.status_code, attempt=attempt):
-                            continue
-                        if resp.status_code != 200:
-                            error_body = await resp.aread()
-                            logger.error('Upstream AI stream error %s: %s', resp.status_code, error_body[:500])
-                            if resp.status_code == 400:
-                                # The shape, never the prompt: it answers what a 400 is about.
-                                logger.error('Upstream 400 — request %s', describe_chat_request(wire))
-                            raise UpstreamError(resp.status_code, error_body, resp.headers)
+                    with UpstreamCall('chat', lease, model=request.model) as measured:
+                        async with client.stream('POST', call.url, headers=call.headers, json=call.body) as resp:
+                            measured.answered(resp.status_code)
+                            if self._renew_token(lease, status=resp.status_code, attempt=attempt):
+                                continue
+                            if resp.status_code != 200:
+                                error_body = await resp.aread()
+                                logger.error('Upstream AI stream error %s: %s', resp.status_code, error_body[:500])
+                                if resp.status_code == 400:
+                                    # The shape, never the prompt: it answers what a 400 is about.
+                                    logger.error('Upstream 400 — request %s', describe_chat_request(wire))
+                                raise UpstreamError(resp.status_code, error_body, resp.headers)
 
-                        async for line in lines_with_keepalive(resp):
-                            upstream_line = UpstreamLine.from_sse(line)
-                            if upstream_line is not None:
-                                yield upstream_line
-                        return
+                            async for line in lines_with_keepalive(resp):
+                                upstream_line = UpstreamLine.from_sse(line)
+                                if upstream_line is not None:
+                                    yield upstream_line
+                            return
         except httpx.RequestError as exc:
             raise UpstreamFailure.from_transport(exc) from exc
 

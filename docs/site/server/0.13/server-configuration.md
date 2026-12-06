@@ -162,20 +162,26 @@ The `CLOUD_VM__` group sets the default VM profile and the platform's caps for [
 
 The `AI__` group has three settings: `AI__UPSTREAM_TIMEOUT=300.0`, the seconds the API waits for a model to answer; `AI__THINKING_DROP_MISMATCHED_BLOCKS=true`, which asks Claude to drop a thinking block bound to a different conversation rather than refuse the request; and `AI__THINKING_DROP_BLOCK_BACKENDS=anthropic,azure_anthropic`, the backend kinds that are asked, Bedrock and Vertex being untested (see [Inference backends](/docs/server/inference-backends#thinking-blocks-from-another-conversation)). (The code-analysis settings that used to sit beside them, such as `AI__MAX_DEGRADED_RATIO`, belong to [CodeIndex](/docs/codeindex), which reads its own.)
 
-## Tracing (OpenTelemetry)
+## OpenTelemetry: traces, metrics and logs
 
-Off by default, with **no default endpoint**: unless `OTEL_EXPORTER_OTLP_ENDPOINT` names a collector, no tracer provider is built and nothing is exported. These are the standard OpenTelemetry variables, read from the process environment only — not a `.env` file, not the database, not an admin screen — so where traces go is decided where the server is started.
+Off by default, with **no default endpoint**: unless `OTEL_EXPORTER_OTLP_ENDPOINT` names a collector, no provider is built and nothing is exported. These are the standard OpenTelemetry variables, read from the process environment only — not a `.env` file, not the database, not an admin screen — so where telemetry goes is decided where the server is started.
 
 | Variable | Default | Notes |
 |---|---|---|
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | empty | Your collector's base URL (`http://otel-collector:4318`); `/v1/traces` is appended for `http/protobuf`. Must be `http://` or `https://`. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | empty | Your collector's base URL (`http://otel-collector:4318`); `/v1/traces`, `/v1/metrics` and `/v1/logs` are appended for `http/protobuf`. Must be `http://` or `https://`. |
 | `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` | Or `grpc`, when the endpoint is the collector's gRPC address (`:4317`). |
 | `OTEL_EXPORTER_OTLP_HEADERS` | empty | `key=value,key2=value2`, values URL-encoded — for the collector's authentication. |
-| `OTEL_SERVICE_NAME` | `igni-server` | |
+| `OTEL_SERVICE_NAME` | `igni-server` | The decision model reports as `igni-decisions`. |
+| `OTEL_TRACES_EXPORTER`, `OTEL_METRICS_EXPORTER`, `OTEL_LOGS_EXPORTER` | `otlp` | `none` turns one signal off. |
+| `OTEL_METRIC_EXPORT_INTERVAL` | `60000` | Milliseconds between metric exports. |
+| `OTEL_RESOURCE_ATTRIBUTES` | empty | On every span, metric and log record; `deployment.environment.name` here wins over `APP_ENV`. |
+| `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | `parentbased_always_on` | Read by the OpenTelemetry SDK. The default keeps a trace igni started and sampled whole; to keep fewer traces, sample in your collector ([Grafana dashboards](/docs/server/grafana-dashboards#sampling)). |
 
-Traced: each request (FastAPI; an incoming `traceparent` from the igni client is accepted, so the client's trace continues), each outgoing httpx call (to inference nodes, services, your identity provider; it carries `traceparent` on), and each SQL statement, parameterised, without bound values. `/metrics`, `/health`, `/ready` and `/version` are not traced. Never exported: request and response bodies, headers, the query string and full URL, and the caller's address and user agent.
+Traced: each request (FastAPI; an incoming `traceparent` from the igni client is accepted, so the client's trace continues), with the organisation, producer kind and id, model, connection and tokens on a model request; each call to a model connection (`igni.upstream <kind>`, its status or failure); each outgoing httpx call (to inference nodes, services, the decision model, your identity provider; it carries `traceparent` on); and each SQL statement, parameterised, without bound values. `/metrics`, `/health`, `/ready` and `/version` are not traced.
 
-With the NetworkPolicy on, add the collector to `networkPolicy.egress`. The igni client can export to the same collector; its settings are in its own configuration (`telemetry.otlp`, managed settings or group policy only).
+Metrics: every `/metrics` series under its OpenTelemetry name, and what `/metrics` cannot carry — requests, tokens, prompt-cache tokens and duration per organisation, model and connection; each connection's latency, errors and 429s; usage budgets' use and refusals; relayed decisions; the cloud's VMs, their traffic and the nodes; and each organisation's and model connection's display name beside its id, so dashboards can show names. A person is a kind on a metric, never an id or a name. Logs: every line the server logs, with its trace and span, its credentials and URL details redacted. Never exported: request and response bodies, headers, the query string and full URL, the caller's address and user agent, prompts, file content, credentials, and email addresses. Every name and attribute is listed in `docs/observability.md` §5.
+
+With the NetworkPolicy on, add the collector to `networkPolicy.egress` with `components: [api, decisions]`; the chart's `otel` block sets these variables for both. The igni client can export to the same collector; its settings are in its own configuration (`telemetry.otlp`, managed settings or group policy only).
 
 ## Secrets
 

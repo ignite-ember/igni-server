@@ -26,6 +26,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.api.base_v1.schema.messages import MessagesRequest
 from app.config import settings
+from app.observability.upstream_call import UpstreamCall
 from app.services.ai.backend import BackendLease
 from app.services.ai.messages.calls import CallerHeaders, MessagesCalls
 from app.services.ai.messages.events import ClaudeEvent, event_of, ProviderMessage, ProviderReply
@@ -85,7 +86,9 @@ class MessagesUpstream:
             call = await self._calls.prepare(lease, request=request, stream=False, asked=asked)
             try:
                 async with self._client_factory(timeout=timeout) as client:
-                    resp = await client.post(call.url, headers=call.headers, content=call.content)
+                    with UpstreamCall('messages', lease, model=request.model) as measured:
+                        resp = await client.post(call.url, headers=call.headers, content=call.content)
+                        measured.answered(resp.status_code)
             except httpx.RequestError as exc:
                 raise UpstreamFailure.from_transport(exc) from exc
             if not self._renew_token(lease, status=resp.status_code, attempt=attempt):
@@ -107,22 +110,24 @@ class MessagesUpstream:
             for attempt in (1, 2):
                 call = await self._calls.prepare(lease, request=request, stream=True, asked=asked)
                 async with self._client_factory(timeout=self._stream_timeout) as client:
-                    async with client.stream('POST', call.url, headers=call.headers, content=call.content) as resp:
-                        if self._renew_token(lease, status=resp.status_code, attempt=attempt):
-                            continue
-                        if resp.status_code != 200:
-                            error_body = await resp.aread()
-                            logger.error(
-                                'Upstream Messages stream error %s from %s: %s',
-                                resp.status_code,
-                                lease.backend_id,
-                                error_body[:500],
-                            )
-                            raise UpstreamError(resp.status_code, error_body, resp.headers)
-                        source = BedrockLines(resp) if lease.kind is BackendKind.BEDROCK else resp
-                        async for event in events_of(lines_with_keepalive(source)):
-                            yield event
-                        return
+                    with UpstreamCall('messages', lease, model=request.model) as measured:
+                        async with client.stream('POST', call.url, headers=call.headers, content=call.content) as resp:
+                            measured.answered(resp.status_code)
+                            if self._renew_token(lease, status=resp.status_code, attempt=attempt):
+                                continue
+                            if resp.status_code != 200:
+                                error_body = await resp.aread()
+                                logger.error(
+                                    'Upstream Messages stream error %s from %s: %s',
+                                    resp.status_code,
+                                    lease.backend_id,
+                                    error_body[:500],
+                                )
+                                raise UpstreamError(resp.status_code, error_body, resp.headers)
+                            source = BedrockLines(resp) if lease.kind is BackendKind.BEDROCK else resp
+                            async for event in events_of(lines_with_keepalive(source)):
+                                yield event
+                            return
         except httpx.RequestError as exc:
             raise UpstreamFailure.from_transport(exc) from exc
 

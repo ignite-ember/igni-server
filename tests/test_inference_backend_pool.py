@@ -269,10 +269,12 @@ class TestRetryPath:
 class TestACloudBackendsLease:
     async def test_it_carries_what_signing_the_call_needs(self, pool_and_redis):
         """The lease is all the chat client sees of the backend, so the kind,
-        the stored credential and the provider's model names travel on it."""
+        the stored credential, the provider's model names and the connection's
+        name travel on it."""
         credential = json.dumps({'type': 'service_account', 'private_key': 'k'})
         vertex = InferenceBackend(
             id='vertex-eu',
+            name='Vertex EU',
             kind='vertex_openai',
             project='p1',
             region='europe-west4',
@@ -299,6 +301,7 @@ class TestACloudBackendsLease:
             'owner_org_id': None,
             'max_output_tokens': None,
             'gauge_id': 'vertex-eu',
+            'name': 'Vertex EU',
         }
         assert lease.upstream_model(lease.model) == 'google/gemini-2.5-pro'
 

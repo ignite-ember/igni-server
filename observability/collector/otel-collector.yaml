@@ -1,0 +1,167 @@
+# The OpenTelemetry collector between igni and your Grafana stack.
+#
+# Every igni component sends OTLP here: igni server (`igni-server`), its
+# decision model (`igni-decisions`), igni itself (`igni`, with the igni app's
+# window spans as `igni-app`), the Fleet gateway and node agents, and every
+# extension (as its extension id). Nothing here reaches outside the network
+# you run it in.
+#
+#   traces  -> Tempo, over OTLP gRPC
+#   metrics -> a Prometheus endpoint on :8889 that Prometheus scrapes
+#   logs    -> Loki's native OTLP endpoint
+#
+# Three connectors turn traces into metrics, because the igni app's window
+# reports spans only: `span_metrics` (calls and duration per service and
+# span name), `service_graph` (who calls whom, for Grafana's service map)
+# and `signal_to_metrics` (the app's time to first event and page load).
+#
+# Running your own collector instead: copy the `transform/promote`
+# processor and the three connectors; the dashboards need nothing else.
+# Older collectors call them `spanmetrics`, `servicegraph` and
+# `signaltometrics`, and the exporters `otlp` and `otlphttp`.
+# observability/README.md says what each name becomes in Prometheus.
+#
+# The endpoints below are the service names in observability/compose.yaml.
+# Set them through the environment for another stack.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 20
+  batch:
+    send_batch_size: 8192
+    timeout: 5s
+  # The deployment environment as a label on every series, so one Grafana
+  # can tell production from staging. The Prometheus exporter otherwise keeps
+  # resource attributes in `target_info` only, beside `job`
+  # (`<service.namespace>/<service.name>`) and `instance`
+  # (`service.instance.id`), which every series carries.
+  transform/promote:
+    error_mode: ignore
+    metric_statements:
+      - context: datapoint
+        statements:
+          - set(datapoint.attributes["deployment.environment.name"], resource.attributes["deployment.environment.name"]) where resource.attributes["deployment.environment.name"] != nil
+          # Extensions report as their extension id with no service
+          # namespace; this label is how the Extensions dashboard finds them.
+          - set(datapoint.attributes["igni.extension.id"], resource.attributes["igni.extension.id"]) where resource.attributes["igni.extension.id"] != nil
+          # The igni app's window, desktop or web, on the metrics made from its spans.
+          - set(datapoint.attributes["igni.app.host"], resource.attributes["igni.app.host"]) where resource.attributes["igni.app.host"] != nil
+
+  # signal_to_metrics counts in deltas; the Prometheus exporter needs totals.
+  delta_to_cumulative:
+    max_stale: 15m
+
+connectors:
+  span_metrics:
+    namespace: traces.span.metrics
+    histogram:
+      unit: s
+      explicit:
+        buckets: [5ms, 10ms, 25ms, 50ms, 100ms, 250ms, 500ms, 1s, 2.5s, 5s, 10s, 30s, 60s, 120s]
+    # Span names are route templates, RPC methods and fixed operation
+    # names, never identifiers; these dimensions are closed sets too.
+    dimensions:
+      - name: error.type
+      - name: igni.app.host
+      - name: igni.command
+      - name: igni.desktop.trigger
+      - name: igni.error.source
+    exemplars:
+      enabled: true
+    metrics_flush_interval: 15s
+  service_graph:
+    latency_histogram_buckets: [10ms, 50ms, 100ms, 250ms, 500ms, 1s, 2.5s, 5s, 10s, 30s, 60s]
+    store:
+      ttl: 10s
+      max_items: 10000
+  # Two numbers the igni app's window records as span attributes rather
+  # than as span durations, made into histograms.
+  signal_to_metrics:
+    spans:
+      - name: igni.app.run.time_to_first_event
+        description: Time from sending a message to the first event of its answer.
+        unit: ms
+        conditions:
+          - resource.attributes["service.name"] == "igni-app" and name == "run" and attributes["igni.time_to_first_event_ms"] != nil
+        include_resource_attributes:
+          - key: service.name
+          - key: service.namespace
+          - key: service.instance.id
+          - key: igni.app.host
+          - key: deployment.environment.name
+        histogram:
+          buckets: [50, 100, 250, 500, 1000, 2000, 3000, 5000, 10000, 20000, 30000, 60000]
+          value: Double(attributes["igni.time_to_first_event_ms"])
+      - name: igni.app.page.load
+        description: Time for the igni app's window to load.
+        unit: ms
+        conditions:
+          - resource.attributes["service.name"] == "igni-app" and attributes["igni.page.load_ms"] != nil
+        include_resource_attributes:
+          - key: service.name
+          - key: service.namespace
+          - key: service.instance.id
+          - key: igni.app.host
+          - key: deployment.environment.name
+        attributes:
+          - key: igni.page.navigation
+        histogram:
+          buckets: [100, 250, 500, 1000, 2000, 3000, 5000, 10000, 20000]
+          value: Double(attributes["igni.page.load_ms"])
+
+exporters:
+  otlp_grpc/tempo:
+    endpoint: ${env:TEMPO_OTLP_ENDPOINT:-tempo:4317}
+    tls:
+      insecure: ${env:TEMPO_OTLP_INSECURE:-true}
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    # OpenMetrics, so a histogram's exemplars (the trace a slow request was
+    # in) reach Prometheus and Grafana links a point to its trace.
+    enable_open_metrics: true
+    # Counters end in `_total` and a unit becomes a suffix (`s` -> `_seconds`,
+    # `By` -> `_bytes`, `1` on a gauge -> `_ratio`); the dashboards are
+    # written against exactly these names.
+    add_metric_suffixes: true
+    metric_expiration: 10m
+  otlp_http/loki:
+    endpoint: ${env:LOKI_OTLP_ENDPOINT:-http://loki:3100/otlp}
+    tls:
+      insecure: true
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  telemetry:
+    logs:
+      level: info
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_grpc/tempo, span_metrics, service_graph, signal_to_metrics]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, transform/promote, batch]
+      exporters: [prometheus]
+    metrics/from-traces:
+      receivers: [span_metrics, service_graph, signal_to_metrics]
+      processors: [memory_limiter, delta_to_cumulative, transform/promote, batch]
+      exporters: [prometheus]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http/loki]

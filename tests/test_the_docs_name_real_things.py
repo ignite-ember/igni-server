@@ -130,9 +130,9 @@ def _settings_env_names() -> set[str]:
 
     Includes nested models: `Settings.ai` is an `AIConfig`, reached as
     `AI__UPSTREAM_TIMEOUT` through pydantic-settings' `__`
-    delimiter.
+    delimiter. `Settings.otel` reads its own prefix: `OTEL_EXPORTER_OTLP_ENDPOINT`.
     """
-    from app.config import Settings
+    from app.config import OtelConfig, Settings
 
     names: set[str] = set()
     for name, field in Settings.model_fields.items():
@@ -140,6 +140,8 @@ def _settings_env_names() -> set[str]:
         inner = getattr(field.annotation, 'model_fields', None)
         if inner:
             names |= {f'{name.upper()}__{sub.upper()}' for sub in inner}
+    prefix = str(OtelConfig.model_config.get('env_prefix', '')).upper()
+    names |= {f'{prefix}{field.upper()}' for field in OtelConfig.model_fields}
     return names
 
 
@@ -287,6 +289,8 @@ def test_every_setting_in_a_table_is_real(doc):
         'IGNI_AIRGAP_SUBNET',
         'IGNI_AIRGAP_WORK',
         'IGNI_CLI',
+        # Read by the OpenTelemetry SDK's resource detector, not by `Settings` (observability.md §5).
+        'OTEL_RESOURCE_ATTRIBUTES',
     }
     unknown = sorted(q for q in quoted - known - external if not q.startswith('F'))
 

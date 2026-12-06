@@ -10,7 +10,7 @@ history (`app/services/cloud/cloud_usage.py`).
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import logging
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -20,13 +20,16 @@ from app.api.base_v1.schema.cloud_live import (
     CloudLiveAck,
     CloudLiveReport,
     CloudLiveSummary,
+    LiveNode,
     LiveProducer,
     LiveVm,
     OrgCloudLive,
+    UsageFigure,
 )
 from app.db.redis.cloud_live import CloudLiveStore
 from app.db.sql.awake_time import AwakeTimeDB
 from app.db.sql.cloud_roster import CloudRosterDB, RosterProducer
+from app.observability.meters import IgniMeters
 from app.services.cloud.cloud_usage import CloudUsage
 
 logger = logging.getLogger(__name__)
@@ -62,6 +65,10 @@ class CloudLive:
     async def report(self, snapshot: CloudLiveReport) -> CloudLiveAck:
         """Keep the snapshot; the first of its minute also goes into the usage history."""
         replaced = await self._store.replace(snapshot)
+        if replaced.recorded:
+            IgniMeters().cloud_snapshot(
+                snapshot, fresh_for=timedelta(seconds=STALE_AFTER_INTERVALS * snapshot.interval_s)
+            )
         if replaced.new_minute:
             try:
                 await self._usage.record(snapshot)
@@ -92,9 +99,25 @@ class CloudLive:
                 memory_capacity_mib=sum(capacities) if with_nodes and capacities else None,
                 awake_seconds_today=seconds_today,
             ),
+            figures=self.figures(awake, snapshot.nodes if snapshot else []),
             producers=producers,
             nodes=nodes,
         )
+
+    @staticmethod
+    def figures(vms: list[LiveVm], nodes: list[LiveNode]) -> list[UsageFigure]:
+        """CPU and memory always; network and disk when the Fleet that sent the snapshot reports them.
+
+        A Fleet that reports a node's CPU reports traffic too: an organisation
+        with nothing awake still learns its Fleet reports traffic.
+        """
+        fleet_reports = any(node.cpu_pct is not None for node in nodes)
+        figures: list[UsageFigure] = ['cpu', 'memory']
+        if fleet_reports or any(vm.network_in_bytes_per_s is not None for vm in vms):
+            figures.append('network')
+        if fleet_reports or any(vm.disk_read_bytes_per_s is not None for vm in vms):
+            figures.append('disk')
+        return figures
 
     @staticmethod
     def laid_over(roster: list[RosterProducer], awake: list[LiveVm]) -> list[LiveProducer]:
@@ -135,4 +158,8 @@ class CloudLive:
             cpu_pct=live.cpu_pct if live else None,
             memory_used_mib=live.memory_used_mib if live else None,
             memory_ceiling_mib=producer.memory_ceiling_mib or (live.memory_limit_mib if live else None),
+            network_in_bytes_per_s=live.network_in_bytes_per_s if live else None,
+            network_out_bytes_per_s=live.network_out_bytes_per_s if live else None,
+            disk_read_bytes_per_s=live.disk_read_bytes_per_s if live else None,
+            disk_write_bytes_per_s=live.disk_write_bytes_per_s if live else None,
         )

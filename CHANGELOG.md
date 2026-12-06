@@ -15,6 +15,63 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **Cloud workspaces › Usage draws each workspace's network and disk traffic as a pipe, and a super admin sees
+  how busy the nodes' CPUs are.** Fleet's live snapshot now carries each VM's network in and out and disk read
+  and write in bytes a second, and each node's CPU in use and CPUs; the usage history keeps them beside CPU and
+  memory (shared-plane migration `0049`), `GET /portal/orgs/{org_id}/cloud-usage` and `cloud-live` return them,
+  and `figures` names `network` and `disk` only when Fleet reported traffic. The Throughput panel becomes two
+  pipes, Network and Disk, each workspace in its own colour with in (read) above the axis and out (written)
+  below, hidden and highlighted from the Workspaces table like the other charts; the table gains each
+  workspace's average traffic. A super admin's CPU chart gains the nodes' CPUs as a line and the rest of the
+  node's work as a band, as the memory chart shows capacity. With OpenTelemetry on, the same figures are
+  `igni.cloud.vm.network.io.rate`, `igni.cloud.vm.disk.io.rate`, `igni.cloud.node.cpu.usage` and
+  `igni.cloud.node.cpu.limit`. A Fleet that does not send them still works: its periods hold no traffic and the
+  panel still says it is not reported; an older igni server ignores the new fields from a newer Fleet.
+
+- **Grafana dashboards for everything igni sends to your collector.** `observability/` holds the collector
+  configuration (OTLP in; Tempo, Prometheus and Loki out, with span metrics, a service graph and the igni app's
+  time to first event made from traces), seven dashboards (Overview, Models & cost, Agents & tools, Cloud
+  workspaces & Fleet, Extensions, App sessions, Trace explorer) with traces, logs and metrics linked to each other,
+  alert rules (`igni-otel.yaml`: upstream 429s and failures, Laya slow or failing, workspace wakes failing, node
+  memory pressure, budgets nearly spent, and more), and a compose stack with pinned images that runs all of it
+  (`docker compose -f observability/compose.yaml up -d`). The chart renders the dashboards as ConfigMaps for the
+  Grafana sidecar (`grafanaDashboards.enabled`, off by default) and the rules as a PrometheusRule
+  (`monitoring.otelRule.enabled`). Every metric a dashboard or rule queries is checked against
+  `observability/catalog.yaml`, which is checked against the code. The offline release bundle carries
+  `observability/`. The `/metrics` overview (`monitoring.dashboard`) and `alerts.yaml` are unchanged.
+  Organisations and model connections show by name: igni server exports `igni.org.info` and
+  `igni.connection.info`, each display name beside its id, to your collector only. A trace id, an exemplar or a
+  log line opens the Trace explorer's own trace view, which a Grafana Viewer can use; the service map's node menus
+  open Explore, which needs the Explore permission. docs/observability.md §6 (with what each component's release
+  sends, and the bundled stack's measured size) and observability/README.md.
+- **Metrics and logs go to your own OpenTelemetry collector, beside the traces.** With
+  `OTEL_EXPORTER_OTLP_ENDPOINT` set, every `/metrics` series is also exported over OTLP under its
+  OpenTelemetry name (`/metrics` itself is unchanged), with what `/metrics` cannot carry: requests, tokens,
+  prompt-cache tokens and duration per organisation, model and connection (`igni.model.requests`,
+  `igni.model.tokens`, `igni.model.cache.tokens`, `igni.model.request.duration`), each connection's latency, errors
+  and 429s (`igni.upstream.request.duration`), usage budgets' use and refusals (`igni.budget.utilization`,
+  `igni.budget.refusals`), relayed decisions (`igni.decisions.relay.duration`), the cloud's VMs and nodes
+  (`igni.cloud.*`) and `http.server.request.duration` by status code. Every log line goes too, with the trace and
+  span it was written in, its credentials and URL details redacted. Spans carry the organisation, producer, model,
+  connection and tokens of a model request, and a span per call to a model connection. A person is a kind on a
+  metric, never an id or an address. `OTEL_TRACES_EXPORTER`, `OTEL_METRICS_EXPORTER` and `OTEL_LOGS_EXPORTER`
+  (`none`) turn one signal off; `OTEL_METRIC_EXPORT_INTERVAL` sets how often metrics go; every record carries
+  `service.version`, `service.instance.id` and `deployment.environment.name` (`APP_ENV`, unless
+  `OTEL_RESOURCE_ATTRIBUTES` names one). Every name and attribute is in `docs/observability.md` §5.
+
+- **The decision model is in the same trace.** The decisions image installs `igni-core[decisions,otel]`, so with
+  an igni-core that carries the decisions service's telemetry (the release after 1.0.18) each predict and decide
+  call is a span continuing the trace igni server's relay sends, with where its time went (queued, running, loading
+  the model), and its metrics and logs go to the same collector as `igni-decisions`.
+
+- **The chart's `otel` block** sets the OpenTelemetry variables for the API and the decision model together:
+  `otel.endpoint`, `otel.protocol`, `otel.headersSecret` (a Secret holding `OTEL_EXPORTER_OTLP_HEADERS`),
+  `otel.resourceAttributes`, `otel.traces` / `otel.metrics` / `otel.logs`, `otel.metricExportInterval` and
+  `otel.serviceNames`. Every workload reports the same deployment environment. Empty `otel.endpoint`, the default,
+  sets nothing. Compose's decisions overlay reports as `igni-decisions` too.
+
 ## [0.13.0] - 2026-12-05
 
 Interfaces change, so this is a minor release: every model connection is one organisation's (`scope`,

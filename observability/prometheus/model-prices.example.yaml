@@ -1,0 +1,17 @@
+# Your model prices, for the "Estimated spend by model" panel.
+#
+# igni does not know what you pay. Copy this file into the rules directory
+# your Prometheus loads (observability/prometheus/rules/ in the bundled
+# stack), keep one rule per model and token type you use, and set your
+# contracted price per million tokens. The model name is exactly what
+# requests ask for (`gen_ai_request_model` on the Models & cost dashboard).
+groups:
+  - name: igni-model-prices
+    interval: 5m
+    rules:
+      - record: igni_model_price_per_million_tokens
+        expr: vector(3.00)
+        labels: {gen_ai_request_model: claude-sonnet-4-5, gen_ai_token_type: input, currency: USD}
+      - record: igni_model_price_per_million_tokens
+        expr: vector(15.00)
+        labels: {gen_ai_request_model: claude-sonnet-4-5, gen_ai_token_type: output, currency: USD}

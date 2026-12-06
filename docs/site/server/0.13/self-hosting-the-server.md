@@ -170,7 +170,7 @@ The destinations people forget:
 - your **SMTP relay or SES endpoint**, or invitations stop sending silently;
 - the **inference nodes** themselves;
 - every **service you approve** — Artifacts, CodeIndex — at the URL it registered with. The server calls each one when an organisation admin runs an erasure or a subject-access export; blocked, the erasure answers 502 and the export comes back marked truncated;
-- your **OpenTelemetry collector**, if you set `OTEL_EXPORTER_OTLP_ENDPOINT` ([Server configuration](/docs/server/server-configuration)). Blocked, traces are dropped and nothing else breaks.
+- your **OpenTelemetry collector**, if you set `OTEL_EXPORTER_OTLP_ENDPOINT` ([Server configuration](/docs/server/server-configuration)). Blocked, traces, metrics and logs are dropped and nothing else breaks.
 
 Both failures land on your users rather than on you: a sign-in page whose SSO button does nothing, and invitations that report success and never arrive.
 
@@ -180,7 +180,7 @@ Both failures land on your users rather than on you: a sign-in page whose SSO bu
 
 Writing your own alerts for failures the chart already covers is the common outcome of not knowing these exist.
 
-Traces are a fourth, off by default and set outside the chart's values: `OTEL_EXPORTER_OTLP_ENDPOINT` (and the other standard `OTEL_*` variables) through `extraEnv`, pointing at your own collector. There is no default endpoint, and request bodies are never exported. See [Server configuration](/docs/server/server-configuration).
+OpenTelemetry is a fourth, off by default: the chart's `otel` block (`otel.endpoint`) sends traces, metrics and logs to your own collector. There is no default endpoint, and request bodies are never exported. See [Server configuration](/docs/server/server-configuration). Its dashboards are two more switches, `grafanaDashboards.enabled` and `monitoring.otelRule.enabled`: [Grafana dashboards](/docs/server/grafana-dashboards).
 
 ### One host, or the browser blocks you
 

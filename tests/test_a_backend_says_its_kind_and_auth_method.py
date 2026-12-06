@@ -245,6 +245,7 @@ class TestALeaseCarriesWhatSigningNeeds:
             'owner_org_id': None,
             'max_output_tokens': None,
             'gauge_id': 'b',
+            'name': None,
         }
         assert (
             lease.signer
