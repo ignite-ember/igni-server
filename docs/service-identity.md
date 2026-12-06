@@ -1258,6 +1258,7 @@ organisation per UTC day (`org_awake_days`), and the month is the sum of its day
 | `GET /v1/portal/vm-caps` | anybody signed in | the caps |
 | `PUT /v1/portal/vm-caps` | super admin | set them |
 | `GET /v1/portal/orgs/{org_id}/vm-profiles` | that org's admins, super admin | `{org_id, caps, quota, default_profile_id, profiles: [{id, name, is_default, …fields, version, packages_version, within_caps}], groups: [{id, name, vm_profile_id, member_count}], apps: [{id, name, vm_profile_id, group_id}]}` — an app with a `group_id` runs on its group's profile, not its own (§11.4) |
+| `GET /v1/portal/orgs/{org_id}/vm-profiles/{profile_id}` | the same | one profile, the same object as its entry in the list above, `last_build` included; 404 when the organisation has no profile by that id (another organisation's among them) |
 | `POST` / `PUT` / `DELETE /v1/portal/orgs/{org_id}/vm-profiles[/{profile_id}]` | the same | define (201), replace whole, delete (204; its groups and apps go back to the default) |
 | `PUT /v1/portal/orgs/{org_id}/groups/{group_id}/vm-profile`, `.../apps/{app_id}/vm-profile` `{"profile_id": id \| null}` | the same | assign; null is the default |
 | `GET` / `PUT /v1/portal/orgs/{org_id}/vm-quota` `{"awake_vm_seconds_per_month"}` | read: the same; write: super admin | the quota, with `enforced: false` |

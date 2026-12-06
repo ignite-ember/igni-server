@@ -104,6 +104,7 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     # refused (only the super admin acts in any organisation).
     ('GET', '/portal/orgs/{org_b}/vm-profiles'),
     ('POST', '/portal/orgs/{org_b}/vm-profiles'),
+    ('GET', '/portal/orgs/{org_b}/vm-profiles/{other}'),
     ('PUT', '/portal/orgs/{org_b}/vm-profiles/{other}'),
     ('DELETE', '/portal/orgs/{org_b}/vm-profiles/{other}'),
     ('POST', '/portal/orgs/{org_b}/vm-profiles/{other}/approve-build-paths'),

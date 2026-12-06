@@ -181,6 +181,44 @@ class TestDefining:
         assert assigned.status_code == 204
 
 
+class TestReadingOne:
+    """`GET .../vm-profiles/{id}` answers what the list holds for that profile (customer issue B4: it was a 405)."""
+
+    async def test_it_is_the_lists_entry(self, client, acme):
+        browser = await _create(client, acme, BROWSER)
+        listed = (await client.get(_profiles(acme), headers=acme.admin)).json()
+        default_id = listed['default_profile_id']
+
+        for profile_id in (browser['id'], default_id):
+            response = await client.get(f'{_profiles(acme)}/{profile_id}', headers=acme.admin)
+            assert response.status_code == 200, response.text
+            assert response.json() == next(p for p in listed['profiles'] if p['id'] == profile_id)
+        assert response.json()['is_default'] is True
+        assert 'last_build' in response.json()
+
+    async def test_a_missing_or_another_organisations_profile_is_not_found(self, client, acme):
+        browser = await _create(client, acme, BROWSER)
+        globex = await CloudOrg(client, slug='globex').create()
+
+        missing = await client.get(f'{_profiles(acme)}/no-such-profile', headers=acme.admin)
+        theirs = await client.get(f'{_profiles(globex)}/{browser["id"]}', headers=globex.admin)
+
+        assert missing.status_code == 404
+        assert theirs.status_code == 404
+
+    async def test_it_is_refused_to_whoever_the_list_refuses(self, client, acme):
+        browser = await _create(client, acme, BROWSER)
+        _, member = await acme.person('max@acme.com')
+        globex = await CloudOrg(client, slug='globex').create()
+        boss = await CloudOrg(client, slug='boss').create()
+        await make_super_admin(boss.admin_id)
+        one = f'{_profiles(acme)}/{browser["id"]}'
+
+        assert (await client.get(one, headers=member)).status_code == 403
+        assert (await client.get(one, headers=globex.admin)).status_code == 403
+        assert (await client.get(one, headers=boss.admin)).status_code == 200
+
+
 class TestCapsAndQuota:
     async def test_only_the_super_admin_sets_caps(self, client, acme):
         caps = {'max_memory_mib': 16384, 'max_vcpus': 8, 'max_idle_before_pause_s': None}

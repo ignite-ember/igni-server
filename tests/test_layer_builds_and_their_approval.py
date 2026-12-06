@@ -89,6 +89,17 @@ class TestTheReport:
         assert last['awaiting_approval'] == last['needs_privileged']
         assert last['reason'].startswith('R5:')
 
+    async def test_reading_the_one_profile_serves_the_same_last_build(self, client, acme) -> None:
+        profile = await _profile(client, acme)
+        await _send(client, await platform(client), _report(acme, profile['id']))
+
+        response = await client.get(f'/portal/orgs/{acme.org_id}/vm-profiles/{profile["id"]}', headers=acme.admin)
+
+        assert response.status_code == 200, response.text
+        last = response.json()['last_build']
+        assert last is not None and last['refused'] == 'R5'
+        assert last == await _last_build(client, acme, profile['id'])
+
     async def test_it_takes_what_fleet_sends(self, client, acme) -> None:
         """Milliseconds, no node, several packages owning a directory, and no reason for a ready build."""
         profile = await _profile(client, acme)

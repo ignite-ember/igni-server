@@ -28866,6 +28866,61 @@
           "Portal - VM profiles"
         ]
       },
+      "get": {
+        "description": "One profile, as the list gives it, with its last build; 404 when the organisation has none by that id.",
+        "operationId": "get_profile_v1_portal_orgs__org_id__vm_profiles__profile_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VmProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Profile",
+        "tags": [
+          "Portal - VM profiles"
+        ]
+      },
       "put": {
         "description": "Every setting. Privileged paths left out are kept; only a super admin adds one, an org admin may remove.",
         "operationId": "replace_profile_v1_portal_orgs__org_id__vm_profiles__profile_id__put",

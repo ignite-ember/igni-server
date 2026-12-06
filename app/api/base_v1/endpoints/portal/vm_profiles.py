@@ -68,6 +68,13 @@ async def overview(authority: OrgAuthority = Depends(require_org_authority)) -> 
     return await VmProfiles().overview(authority.org_id)
 
 
+@router.get('/orgs/{org_id}/vm-profiles/{profile_id}', response_model=VmProfileResponse)
+async def get_profile(profile_id: str, authority: OrgAuthority = Depends(require_org_authority)) -> VmProfileResponse:
+    """One profile, as the list gives it, with its last build; 404 when the organisation has none by that id."""
+    with VmProfileRefusals():
+        return await VmProfiles().one(authority.org_id, profile_id)
+
+
 def _audit_saved(request: Request, saved: VmProfileSaved) -> None:
     """The profile saved, and its privileged paths' change when they changed."""
     profile = saved.profile

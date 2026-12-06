@@ -216,6 +216,12 @@ class VmProfiles:
             ],
         )
 
+    async def one(self, org_id: str, profile_id: str) -> VmProfileResponse:
+        """One profile, as the overview lists it, with its last build."""
+        profile = await self._profile(org_id, profile_id)
+        build = await self._builds.of_profile(org_id, profile_id)
+        return self.response(profile, await self._caps.get(), build)
+
     async def create(
         self, org_id: str, settings: VmProfileSettings, *, by_user_id: str, may_grant: bool = False
     ) -> VmProfileSaved:
