@@ -249,7 +249,7 @@
     {
       "type": "timeseries",
       "title": "Runs per minute and how they failed",
-      "description": "Runs the window started per minute, and the ones that ended in error by `error.type`: `error` (an error frame), `timeout`, `disconnected` (the connection to igni dropped), `connection_moved` (another window took over).",
+      "description": "Runs the window started per minute, and the ones that ended in error by `error.type`: `error` (an error frame), `timeout`, `disconnected` (the connection to igni dropped), `connection_moved` (another window took over), `run_error` (the run failed: a 429, a dropped model connection; igni-app 1.0.20 and later).",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
