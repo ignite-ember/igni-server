@@ -218,7 +218,7 @@ the name many dashboards still filter on.
 | A request | FastAPI | Method, route template (`/v1/portal/groups/{group_id}`), status, duration. An incoming `traceparent` is accepted, so a turn the igni client traced continues here. On a model request: `igni.org.id`, `igni.producer.kind` (`person`, `app`, `space`), `igni.producer.id` (an id, never an address), `igni.app.id`, `gen_ai.request.model`, `igni.connection.id` / `.kind` / `.scope`, `igni.api` (`chat`, `messages`), `igni.stream`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`. On a relayed decision: `igni.decisions.route`, `igni.decisions.attempts`, the organisation and producer |
 | A call to a model connection | igni server | `igni.upstream <kind>`: the connection's id, kind and scope, the model, `http.response.status_code`, and `error.type` (the status, or the failure's class) when it went wrong. It ends when the connection answers with a status |
 | An outgoing call | httpx | Method, host, status, duration — to an inference node, a module, an identity provider, the decision model. It carries `traceparent` on, so the trace continues there |
-| A SQL statement | SQLAlchemy | The parameterised statement (`… WHERE id = $1`) and the database; bound values are not recorded |
+| A SQL statement | SQLAlchemy | The parameterised statement (`… WHERE id = $1`) and the database; bound values are not recorded. A long poll (the Fleet gateway's `GET /v1/platform/producers?wait=…`, `/v1/platform/revocations`, a service's `GET /v1/revocations`) traces only its first read: the once-a-second rechecks while nothing changes are not exported, and the request's span carries `igni.long_poll.rechecks`, how many there were |
 
 `/metrics`, `/health`, `/ready` and `/version` are not traced.
 
@@ -545,9 +545,13 @@ Together about 800 MiB of memory and well under one CPU core in steady
 state; a trace search in Grafana briefly takes Tempo past a GiB. Disk over
 the four hours the components exported: Tempo grew about 22 MiB an hour,
 Prometheus about 6 MiB an hour, Loki under 1 MiB an hour and Grafana not at
-all. Most of Tempo's growth is igni server's own database spans under the
+all. Most of Tempo's growth was igni server's own database spans under the
 gateway's long poll (about 190 spans every 25 seconds per gateway), not the
 people's turns: with no turns at all it still grew about 14 MiB an hour.
+Since then a long poll exports its request span and its first read's
+statements only, not each once-a-second recheck's (the Traces table in §5),
+so that idle share is gone; the figures above are from before the change
+and have not been measured again.
 
 The stack keeps metrics 15 days (`--storage.tsdb.retention.time=15d` in
 `compose.yaml`), and traces and logs 7 days (`block_retention: 168h` in
