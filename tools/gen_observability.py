@@ -2670,7 +2670,8 @@ def app() -> dict[str, Any]:
             'Runs per minute and how they failed',
             'Runs the window started per minute, and the ones that ended in error by `error.type`: '
             '`error` (an error frame), `timeout`, `disconnected` (the connection to igni dropped), '
-            '`connection_moved` (another window took over).',
+            '`connection_moved` (another window took over), `run_error` (the run failed: a 429, a dropped model '
+            'connection; igni-app 1.0.20 and later).',
             [
                 (f'sum(rate({SPAN_CALLS}{{{APP}, span_name="run"}}[{RATE}])) * 60', 'runs'),
                 (

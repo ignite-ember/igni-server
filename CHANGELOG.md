@@ -15,6 +15,23 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-06
+
+Nothing to migrate and no interface changes. The offline bundle carries Fleet 0.1.15, whose guest image runs
+igni-core 1.0.20, and the `igni-decisions` image installs igni-core 1.0.20. Upgrade Fleet's node agents first, then
+the gateway, then igni server.
+
+### Changed
+
+- **The offline bundle carries Fleet 0.1.15** (was 0.1.14), whose guest image runs igni-core 1.0.20: a long chat no
+  longer makes each turn read the whole chat again from the organisation's PostgreSQL (replayed for 100 turns with
+  the app's questions after each run, 30.5 MB instead of 869.5 MB), and a tool call the person refuses is counted
+  and traced as denied, so the dashboards' denial panels fill.
+- **The `igni-decisions` image installs igni-core 1.0.20** (was 1.0.19).
+- **The Helm chart is 0.5.1** (was 0.5.0), for the new `appVersion`; the **igni · App sessions** dashboard's
+  "Runs per minute and how they failed" lists `run_error`, which igni-app 1.0.20 marks a failed run with.
+- **The portal takes `@ignite-ember/ui-css` ^0.3.0** (was ^0.2.4); its contents are those of 0.2.4.
+
 ### Fixed
 
 - **An idle deployment's traces no longer grow by the minute.** A long poll — the Fleet gateway's
@@ -1453,7 +1470,8 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.14.1...HEAD
+[0.14.1]: https://github.com/ignite-ember/igni-server/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/ignite-ember/igni-server/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/ignite-ember/igni-server/compare/v0.12.3...v0.13.0
 [0.12.3]: https://github.com/ignite-ember/igni-server/compare/v0.12.2...v0.12.3
