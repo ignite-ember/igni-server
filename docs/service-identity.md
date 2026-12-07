@@ -1204,33 +1204,26 @@ to by nobody.
 An app's agents run in the app's own VMs, and by default every tool call
 that needs approval waits for a connected client, as a person's does. An
 org admin sets the app's **approvals policy** on the app's page
-(`PATCH /v1/portal/apps/{app_id}` `{"approvals", "approvals_guard_wait_seconds"}`,
-audited with what each was and became):
+(`PATCH /v1/portal/apps/{app_id}` `{"approvals"}`, audited with what it was
+and became). It holds for the app's VM and every space's:
 
 | `approvals` | igni's mode in the VM | A tool call |
 |---|---|---|
 | `ask` (default) | Ask | waits for a client when it needs approval |
 | `rules` | Strict | the group's rules decide: allowed runs, the rest is refused at once |
-| `sandbox` | Auto | runs: the VM is the boundary; igni's Bypass guard still stops a dangerous one |
+| `sandbox` | Auto | runs: the VM is the boundary; igni's Bypass guard still stops a dangerous one and, with no client to approve it within five minutes, declines it |
 
-`approvals_guard_wait_seconds` is how long a call the guard stops waits
-for a client before it is declined (300 by default; 0 declines at once;
-null waits for ever). The app reads its policy with its own token
-(`GET /v1/apps/{app_id}/approvals`) and may give each of its spaces its
-own (`GET`/`PUT /v1/apps/{app_id}/spaces/{external_id}/approvals`
-`{"approvals"}`, null following the app's), never looser than the app's
-(403). A space runs with the stricter of its own and its app's, read for
-every pack, so tightening the app tightens every space at once.
-
-igni gets the policy in effect as the pack's `approvals` claim
-(`{"mode", "set_on", "guard_wait_seconds"}`), signed with the rest; only a
-machine's pack carries it, only when it is not `ask`, so a person's pack,
-signature and ETag are unchanged. The pack exists only for an app in a
-group, so the policy applies while the app is in one. The group's own
-rules still hold: a group with `permissions.allow_bypass: false` keeps a
-`sandbox` VM in Ask. Deny rules, protected paths, secrets, the network
-policy and the VM's secrets are untouched. igni names the policy in the
-audit entry of every call it decided (igni-core
+The app reads its policy with its own token (`GET /v1/apps/{app_id}/approvals`).
+A workflow run may take a policy of its own, never looser than this one
+(igni refuses it). igni gets the policy as the pack's `approvals` claim
+(`{"mode", "set_on"}`), signed with the rest; only a machine's pack carries
+it, only when it is not `ask`, so a person's pack, signature and ETag are
+unchanged, and an igni from before it keeps asking. The pack exists only
+for an app in a group, so the policy applies while the app is in one. The
+group's own rules still hold: a group with `permissions.allow_bypass: false`
+keeps a `sandbox` VM in Ask. Deny rules, protected paths, secrets, the
+network policy and the VM's secrets are untouched. igni names the policy in
+the audit entry of every call it decided (igni-core
 `docs/design/sandbox-approvals.md`).
 
 ### 11.5 Running limits: how many workspaces run at once, and who waits

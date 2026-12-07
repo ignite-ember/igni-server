@@ -24,20 +24,19 @@ they take effect once it is upgraded.
 Migrations: platform `0051_layer_rebuild` (`producer_feed.layer_rebuild_at`) and tenant `t0050_layer_rebuild`
 (`vm_profiles.layer_rebuild_at`), both nullable, no backfill: no producer is listed again by the upgrade.
 
-Migration: tenant `t0051_approvals` (`org_apps.approvals`, default `ask`; `org_apps.approvals_guard_wait_s`,
-default 300; `app_spaces.approvals`, nullable). Every app keeps asking until an admin changes it.
+Migration: tenant `t0051_approvals` (`org_apps.approvals`, default `ask`). Every app keeps asking until an admin
+changes it.
 
 ### Added
 
 - **An app's VMs approve their own tool calls by policy** (customer request D-FR2). An org admin sets, on the app's
-  General tab, how the tool calls in the app's VMs are approved: **Ask** (a connected client, as before), **By the
-  group's rules** (Strict: allowed calls run, the rest are refused, nothing waits) or **Sandbox** (Auto: every call
-  runs, the VM is the boundary, igni's Bypass guard still stops a dangerous one), and how long a call the guard
-  stops waits for a client (5 minutes by default, at once, an hour, or for ever). The app reads it
-  (`GET /v1/apps/{app_id}/approvals`) and may make a space stricter, never looser
-  (`GET`/`PUT /v1/apps/{app_id}/spaces/{external_id}/approvals`, 403 for looser). The VM's igni (core with
-  sandbox approvals) gets the policy in effect as the signed pack's `approvals` claim; a person's pack is unchanged.
-  Every change is audited with what it was. See `docs/service-identity.md` §11.4.1.
+  General tab, how the tool calls in the app's VMs and its spaces' are approved: **Ask** (a connected client, as
+  before), **By the group's rules** (Strict: allowed calls run, the rest are refused, nothing waits) or **Approve
+  every call in its workspace** (Auto: the VM is the boundary; igni's Bypass guard still stops a dangerous call and
+  declines it when no client approves it within five minutes). The app reads it with `GET /v1/apps/{app_id}/approvals`.
+  The VM's igni (core with sandbox approvals) gets it as the signed pack's `approvals` claim; a person's pack is
+  unchanged and an older igni keeps asking. Every change is audited with what it was. See
+  `docs/service-identity.md` §11.4.1.
 
 - **Rebuild a profile's failed layer.** Fleet builds a profile's layer once per packages version, so a build that
   failed for a cause outside the profile (a full disk on the builder, a mirror that was down) stayed failed, and

@@ -1,7 +1,7 @@
 /**
  * Pictures of an app's approvals policy (D-FR2) on its General tab, light
- * and dark: asking (the default), approving every call with the safety
- * check's wait, by the group's rules, and an app in no group.
+ * and dark: asking (the default), approving every call, by the group's
+ * rules, and an app in no group.
  *
  *   PORTAL_E2E_SHOTS=1 SHOT_DIR=… npx playwright test approvals-shots
  *
@@ -60,7 +60,6 @@ const APP = {
   group_id: 'g-qa',
   group_name: 'QA',
   approvals: 'ask',
-  approvals_guard_wait_seconds: 300,
   created_at: '2026-11-20T10:00:00Z',
 }
 
@@ -95,8 +94,7 @@ const SHOTS: { name: string; app: Record<string, unknown> }[] = [
   { name: '01-asks', app: APP },
   { name: '02-sandbox', app: { ...APP, approvals: 'sandbox' } },
   { name: '03-rules', app: { ...APP, approvals: 'rules' } },
-  { name: '04-sandbox-waits-for-ever', app: { ...APP, approvals: 'sandbox', approvals_guard_wait_seconds: null } },
-  { name: '05-no-group', app: { ...APP, group_id: null, group_name: null, approvals: 'sandbox' } },
+  { name: '04-no-group', app: { ...APP, group_id: null, group_name: null, approvals: 'sandbox' } },
 ]
 
 for (const mode of ['light', 'dark'] as const) {

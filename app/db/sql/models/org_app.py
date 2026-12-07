@@ -25,9 +25,6 @@ SANDBOX: Final = 'sandbox'
 
 ApprovalsMode = Literal['ask', 'rules', 'sandbox']
 
-#: How long a call the guard stops waits for a client before it is declined, by default.
-DEFAULT_GUARD_WAIT_SECONDS: Final = 300
-
 
 class OrgApp(TenantBase):
     __tablename__ = 'org_apps'
@@ -35,7 +32,6 @@ class OrgApp(TenantBase):
         CheckConstraint('max_running BETWEEN 1 AND 100000', name='ck_org_apps_max_running'),
         CheckConstraint('priority BETWEEN 1 AND 9', name='ck_org_apps_priority'),
         CheckConstraint("approvals IN ('ask', 'rules', 'sandbox')", name='ck_org_apps_approvals'),
-        CheckConstraint('approvals_guard_wait_s BETWEEN 0 AND 86400', name='ck_org_apps_approvals_guard_wait_s'),
     )
 
     #: The registered client's id — a different database, so no foreign key.
@@ -54,12 +50,8 @@ class OrgApp(TenantBase):
     max_running: Mapped[int | None] = Column(Integer, nullable=True)
     """Its priority while it waits for room, within its organisation's range; null: the organisation's."""
     priority: Mapped[int | None] = Column(SmallInteger, nullable=True)
-    """How its VMs' tool calls are approved: `ask`, `rules` or `sandbox`; its spaces' at most as loose."""
+    """How the tool calls in its VMs, its spaces' included, are approved: `ask`, `rules` or `sandbox`."""
     approvals: Mapped[str] = Column(Text, nullable=False, default=ASK, server_default=ASK)
-    """Seconds a call igni's guard stops waits for a client under `rules`/`sandbox`; null: for ever."""
-    approvals_guard_wait_s: Mapped[int | None] = Column(
-        Integer, nullable=True, default=DEFAULT_GUARD_WAIT_SECONDS, server_default=str(DEFAULT_GUARD_WAIT_SECONDS)
-    )
     created_at: Mapped[datetime] = Column(
         TIMESTAMP(timezone=True),
         nullable=False,

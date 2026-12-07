@@ -1033,8 +1033,6 @@ export interface OrgApp {
   group_name?: string | null
   /** How the tool calls in its workspaces are approved. Optional: older servers leave it out (ask). */
   approvals?: AppApprovalsMode
-  /** Seconds a call the safety check stops waits for a client; null waits for ever. */
-  approvals_guard_wait_seconds?: number | null
   created_at: string
 }
 

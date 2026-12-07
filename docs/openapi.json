@@ -623,22 +623,10 @@
             ],
             "title": "Approvals",
             "type": "string"
-          },
-          "guard_wait_seconds": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Guard Wait Seconds"
           }
         },
         "required": [
-          "approvals",
-          "guard_wait_seconds"
+          "approvals"
         ],
         "title": "AppApprovals",
         "type": "object"
@@ -9999,18 +9987,6 @@
             "title": "Approvals",
             "type": "string"
           },
-          "approvals_guard_wait_seconds": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": 300,
-            "title": "Approvals Guard Wait Seconds"
-          },
           "client_id": {
             "title": "Client Id",
             "type": "string"
@@ -11931,19 +11907,8 @@
         "type": "object"
       },
       "PackApprovals": {
-        "description": "The `approvals` claim of the pack an app's or a space's VM gets: the policy in effect there.",
+        "description": "The `approvals` claim of the pack an app's or a space's VM gets.",
         "properties": {
-          "guard_wait_seconds": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Guard Wait Seconds"
-          },
           "mode": {
             "enum": [
               "ask",
@@ -11960,8 +11925,7 @@
         },
         "required": [
           "mode",
-          "set_on",
-          "guard_wait_seconds"
+          "set_on"
         ],
         "title": "PackApprovals",
         "type": "object"
@@ -16002,91 +15966,6 @@
         "title": "SignedOrgGroupPack",
         "type": "object"
       },
-      "SpaceApprovals": {
-        "description": "A space's approvals policy: its own, its app's, and the one in effect in its VM.",
-        "properties": {
-          "app_approvals": {
-            "enum": [
-              "ask",
-              "rules",
-              "sandbox"
-            ],
-            "title": "App Approvals",
-            "type": "string"
-          },
-          "approvals": {
-            "anyOf": [
-              {
-                "enum": [
-                  "ask",
-                  "rules",
-                  "sandbox"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Approvals"
-          },
-          "effective": {
-            "enum": [
-              "ask",
-              "rules",
-              "sandbox"
-            ],
-            "title": "Effective",
-            "type": "string"
-          },
-          "guard_wait_seconds": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Guard Wait Seconds"
-          }
-        },
-        "required": [
-          "approvals",
-          "app_approvals",
-          "effective",
-          "guard_wait_seconds"
-        ],
-        "title": "SpaceApprovals",
-        "type": "object"
-      },
-      "SpaceApprovalsRequest": {
-        "description": "The app setting one of its spaces' policy; null goes back to the app's.",
-        "properties": {
-          "approvals": {
-            "anyOf": [
-              {
-                "enum": [
-                  "ask",
-                  "rules",
-                  "sandbox"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "`ask`, `rules` or `sandbox`; null follows the app's policy",
-            "title": "Approvals"
-          }
-        },
-        "required": [
-          "approvals"
-        ],
-        "title": "SpaceApprovalsRequest",
-        "type": "object"
-      },
       "SpaceCapsBody": {
         "description": "The super admin's caps on spaces; null is none.",
         "properties": {
@@ -17192,19 +17071,6 @@
               }
             ],
             "title": "Approvals"
-          },
-          "approvals_guard_wait_seconds": {
-            "anyOf": [
-              {
-                "maximum": 86400.0,
-                "minimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Approvals Guard Wait Seconds"
           },
           "group_id": {
             "anyOf": [
@@ -20683,134 +20549,6 @@
         "summary": "Declare",
         "tags": [
           "Spaces"
-        ]
-      }
-    },
-    "/v1/apps/{app_id}/spaces/{external_id}/approvals": {
-      "get": {
-        "description": "The space's own policy, its app's, and the one its VM runs with.",
-        "operationId": "space_approvals_v1_apps__app_id__spaces__external_id__approvals_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "app_id",
-            "required": true,
-            "schema": {
-              "title": "App Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "The app's own name for its user",
-            "in": "path",
-            "name": "external_id",
-            "required": true,
-            "schema": {
-              "description": "The app's own name for its user",
-              "pattern": "^[^/]{1,200}$",
-              "title": "External Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SpaceApprovals"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Space Approvals",
-        "tags": [
-          "Approvals"
-        ]
-      },
-      "put": {
-        "description": "403 for a policy looser than the app's; null follows the app's again.",
-        "operationId": "set_space_approvals_v1_apps__app_id__spaces__external_id__approvals_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "app_id",
-            "required": true,
-            "schema": {
-              "title": "App Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "The app's own name for its user",
-            "in": "path",
-            "name": "external_id",
-            "required": true,
-            "schema": {
-              "description": "The app's own name for its user",
-              "pattern": "^[^/]{1,200}$",
-              "title": "External Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SpaceApprovalsRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SpaceApprovals"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Set Space Approvals",
-        "tags": [
-          "Approvals"
         ]
       }
     },

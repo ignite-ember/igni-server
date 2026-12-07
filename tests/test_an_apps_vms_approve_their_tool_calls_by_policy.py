@@ -2,11 +2,10 @@
 
 An app's workflow ran in its own workspace, and every tool call of its
 agents paused until a connected client approved it. An org admin now sets
-the app's approvals policy on its page — `ask` (as before), `rules` or
-`sandbox` — and how long a call igni's guard stops waits for a client. The
-app may make one of its spaces stricter, never looser. igni gets the policy
-in effect in the pack its VM polls, signed; a person's pack is as it was.
-Every change is audited (igni-core `docs/design/sandbox-approvals.md`).
+the app's approvals policy on its page — `ask` (as before, and what every
+app has until then), `rules` or `sandbox`. igni gets it in the pack the
+app's VM and its spaces' poll, signed; a person's pack is as it was. Every
+change is audited (igni-core `docs/design/sandbox-approvals.md`).
 """
 
 from __future__ import annotations
@@ -67,9 +66,6 @@ class QA:
         ).json()['access_token']
         return str(space['space_id']), auth_header(token)
 
-    def space_path(self, name: str) -> str:
-        return f'/apps/{self.app_id}/spaces/{name}/approvals'
-
     async def signed_policy(self, headers: dict[str, str]) -> dict:
         """The `policy` claim of the pack the VM holding *headers* gets, its signature verified."""
         response = await self.client.get('/portal/me/group/pack', headers=headers)
@@ -90,7 +86,7 @@ async def qa(client) -> QA:
 class TestTheAdminSetsItOnTheApp:
     async def test_an_app_asks_until_its_admin_changes_it(self, qa):
         app = (await qa.client.get(f'/portal/apps/{qa.app_id}', headers=qa.acme.admin)).json()
-        assert (app['approvals'], app['approvals_guard_wait_seconds']) == ('ask', 300)
+        assert app['approvals'] == 'ask'
         assert 'approvals' not in await qa.signed_policy(qa.app)
 
     async def test_the_app_and_its_spaces_get_the_policy_signed_into_their_pack(self, qa):
@@ -99,19 +95,20 @@ class TestTheAdminSetsItOnTheApp:
         assert response.json()['approvals'] == 'sandbox'
         space_id, space = await qa.space('commit-1a2b')
 
-        assert (await qa.signed_policy(qa.app))['approvals'] == {
-            'mode': 'sandbox',
-            'set_on': f'app {qa.app_id}',
-            'guard_wait_seconds': 300,
-        }
-        assert (await qa.signed_policy(space))['approvals']['mode'] == 'sandbox'
+        claim = {'mode': 'sandbox', 'set_on': f'app {qa.app_id}'}
+        assert (await qa.signed_policy(qa.app))['approvals'] == claim
+        assert (await qa.signed_policy(space))['approvals'] == claim, "a space runs in its app's policy"
 
-    async def test_the_guard_wait_is_set_with_it_and_null_waits_for_ever(self, qa):
-        await qa.set({'approvals': 'rules', 'approvals_guard_wait_seconds': 0})
-        assert (await qa.signed_policy(qa.app))['approvals']['guard_wait_seconds'] == 0
-        await qa.set({'approvals_guard_wait_seconds': None})
-        policy = (await qa.signed_policy(qa.app))['approvals']
-        assert (policy['mode'], policy['guard_wait_seconds']) == ('rules', None)
+    async def test_back_to_ask_is_a_pack_without_one(self, qa):
+        await qa.set({'approvals': 'rules'})
+        assert (await qa.signed_policy(qa.app))['approvals']['mode'] == 'rules'
+        await qa.set({'approvals': 'ask'})
+        assert 'approvals' not in await qa.signed_policy(qa.app)
+
+    async def test_a_patch_without_it_leaves_it(self, qa):
+        await qa.set({'approvals': 'sandbox'})
+        await qa.set({'name': 'abb-qa runner'})
+        assert (await qa.signed_policy(qa.app))['approvals']['mode'] == 'sandbox'
 
     async def test_a_changed_policy_is_a_new_pack(self, qa):
         before = (await qa.client.get('/portal/me/group/pack', headers=qa.app)).headers['ETag']
@@ -132,89 +129,28 @@ class TestTheAdminSetsItOnTheApp:
         assert bad.status_code == 422
 
     async def test_every_change_is_audited_with_what_it_was(self, qa):
-        await qa.set({'approvals': 'sandbox', 'approvals_guard_wait_seconds': 60})
+        await qa.set({'approvals': 'sandbox'})
 
         [row] = [
-            r
-            for r in audit_rows(target_type='app', target_id=qa.app_id)
-            if r['detail'] and 'approvals' in r['detail']
+            r for r in audit_rows(target_type='app', target_id=qa.app_id) if r['detail'] and 'approvals' in r['detail']
         ]
         assert row['detail']['approvals'] == {'from': 'ask', 'to': 'sandbox'}
-        assert row['detail']['guard_wait_seconds'] == {'from': '300', 'to': '60'}
         assert row['actor_user_id']
 
 
-class TestTheAppSetsASpacesOwn:
-    async def test_a_space_may_be_stricter_than_its_app(self, qa):
-        await qa.set({'approvals': 'sandbox'})
-        _, space = await qa.space('commit-1')
-
-        response = await qa.client.put(qa.space_path('commit-1'), json={'approvals': 'rules'}, headers=qa.app)
-
-        assert response.status_code == 200, response.text
-        assert response.json() == {
-            'approvals': 'rules',
-            'app_approvals': 'sandbox',
-            'effective': 'rules',
-            'guard_wait_seconds': 300,
-        }
-        assert (await qa.signed_policy(space))['approvals']['mode'] == 'rules'
-        assert (await qa.signed_policy(space))['approvals']['set_on'].startswith('space ')
-
-    async def test_never_looser_than_its_app(self, qa):
-        await qa.set({'approvals': 'rules'})
-        _, space = await qa.space('commit-2')
-
-        refused = await qa.client.put(qa.space_path('commit-2'), json={'approvals': 'sandbox'}, headers=qa.app)
-
-        assert refused.status_code == 403
-        assert "looser than its app's" in refused.json()['detail']
-        assert (await qa.signed_policy(space))['approvals']['mode'] == 'rules'
-
-    async def test_tightening_the_app_tightens_every_space_at_once(self, qa):
-        await qa.set({'approvals': 'sandbox'})
-        _, space = await qa.space('commit-3')
-        await qa.client.put(qa.space_path('commit-3'), json={'approvals': 'sandbox'}, headers=qa.app)
-
-        await qa.set({'approvals': 'ask'})
-
-        assert 'approvals' not in await qa.signed_policy(space)
-        view = (await qa.client.get(qa.space_path('commit-3'), headers=qa.app)).json()
-        assert (view['approvals'], view['effective']) == ('sandbox', 'ask')
-
-    async def test_null_follows_the_app_again(self, qa):
-        await qa.set({'approvals': 'sandbox'})
-        await qa.space('commit-4')
-        await qa.client.put(qa.space_path('commit-4'), json={'approvals': 'ask'}, headers=qa.app)
-
-        response = await qa.client.put(qa.space_path('commit-4'), json={'approvals': None}, headers=qa.app)
-
-        assert (response.json()['approvals'], response.json()['effective']) == (None, 'sandbox')
-
+class TestTheAppReadsIt:
     async def test_the_app_reads_its_own_policy(self, qa):
-        await qa.set({'approvals': 'sandbox', 'approvals_guard_wait_seconds': 30})
+        await qa.set({'approvals': 'sandbox'})
         response = await qa.client.get(f'/apps/{qa.app_id}/approvals', headers=qa.app)
-        assert response.json() == {'approvals': 'sandbox', 'guard_wait_seconds': 30}
+        assert response.json() == {'approvals': 'sandbox'}
 
     async def test_only_the_app_itself(self, client, qa):
-        await qa.space('commit-5')
         other = await qa.acme.app('Other')
         other_headers = await qa.acme.app_token(other)
         _, space = await qa.space('commit-6')
 
         assert (await client.get(f'/apps/{qa.app_id}/approvals', headers=other_headers)).status_code == 403
-        put = await client.put(qa.space_path('commit-5'), json={'approvals': 'rules'}, headers=space)
-        assert put.status_code == 403, 'a space cannot set its own policy'
-        assert (await client.get(qa.space_path('nobody'), headers=qa.app)).status_code == 404
-
-    async def test_a_space_change_is_audited(self, qa):
-        await qa.set({'approvals': 'sandbox'})
-        space_id, _ = await qa.space('commit-7')
-        await qa.client.put(qa.space_path('commit-7'), json={'approvals': 'rules'}, headers=qa.app)
-
-        [row] = [r for r in audit_rows(target_type='app', target_id=qa.app_id) if (r['detail'] or {}).get('space_id')]
-        assert row['detail'] == {'space_id': space_id, 'approvals': {'from': 'app', 'to': 'rules'}}
-        assert row['actor_user_id'] == f'app:{qa.app_id}'
+        assert (await client.get(f'/apps/{qa.app_id}/approvals', headers=space)).status_code == 403
 
 
 async def test_an_app_in_no_group_has_no_pack_to_carry_it(client):
