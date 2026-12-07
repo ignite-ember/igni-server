@@ -108,4 +108,5 @@ class ProducerProfiles:
             incarnation=incarnation,
             volume_gib=VolumeSizes.of(effective, grown, incarnation),
             legal_hold=legal_hold,
+            layer_rebuild_at=profile.layer_rebuild_at,
         )

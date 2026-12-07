@@ -69,6 +69,8 @@ class VmProfile(TenantBase):
     pause_max_s: Mapped[int | None] = Column(Integer, nullable=True)
     """How many workspaces of this profile may run at once; never part of the profile's version."""
     max_running: Mapped[int | None] = Column(Integer, nullable=True)
+    #: When someone last asked Fleet to build the profile's layer again; never part of its versions.
+    layer_rebuild_at: Mapped[datetime | None] = Column(TIMESTAMP(timezone=True), nullable=True)
     created_by_user_id: Mapped[str | None] = Column(Text, nullable=True)
     updated_by_user_id: Mapped[str | None] = Column(Text, nullable=True)
     created_at: Mapped[datetime] = Column(

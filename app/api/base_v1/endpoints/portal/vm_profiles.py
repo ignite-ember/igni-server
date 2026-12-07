@@ -137,6 +137,20 @@ async def approve_build_paths(
     return saved.profile
 
 
+@router.post(
+    '/orgs/{org_id}/vm-profiles/{profile_id}/layer-rebuild',
+    response_model=VmProfileResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def rebuild_layer(
+    request: Request, profile_id: str, authority: OrgAuthority = Depends(require_org_authority)
+) -> VmProfileResponse:
+    """Build the profile's failed layer again (Fleet hears of it on the producers feed); 409 unless it failed."""
+    RequestAudit.of(request).set_target(target_type='vm_profile', target_id=profile_id)
+    with VmProfileRefusals():
+        return await VmProfiles().rebuild_layer(authority.org_id, profile_id)
+
+
 @router.delete('/orgs/{org_id}/vm-profiles/{profile_id}', status_code=status.HTTP_204_NO_CONTENT)
 async def delete_profile(
     request: Request, profile_id: str, authority: OrgAuthority = Depends(require_org_authority)

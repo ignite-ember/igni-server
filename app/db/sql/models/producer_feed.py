@@ -106,6 +106,8 @@ class ProducerFeedEntry(Base):
     #: organisation, or on the app (which covers its spaces). The gateway
     #: erases nothing of the VM for inactivity while it does (§12.2, §18.2).
     legal_hold: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('false'), default=False)
+    #: When the producer's profile last asked for its layer to be built again, as last reported.
+    layer_rebuild_at: Mapped[datetime | None] = Column(TIMESTAMP(timezone=True), nullable=True)
     #: When the gateway reported this removed incarnation's erasure done:
     #: its node state, volume, keys, replicas and rows gone (§18.3).
     erasure_done_at: Mapped[datetime | None] = Column(TIMESTAMP(timezone=True), nullable=True)

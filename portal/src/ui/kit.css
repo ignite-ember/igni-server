@@ -1593,6 +1593,18 @@ a.hero-chip:hover {
   overflow-wrap: anywhere;
 }
 
+.build-rebuild {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+.build-rebuild .help-line {
+  flex: 1;
+  margin: 0;
+}
+
 .build-paths {
   margin: 0;
   padding-left: var(--space-6);

@@ -117,6 +117,14 @@ export function VmProfilePage() {
     },
   })
 
+  const rebuild = useMutation({
+    mutationFn: () => client.post<VmProfile>(`/portal/orgs/${orgId}/vm-profiles/${id}/layer-rebuild`).then((r) => r.data),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['vm-profiles', orgId] })
+      toast({ title: "Asked; the profile's layer will be built again" })
+    },
+  })
+
   const crumbs = [
     { label: 'Cloud workspaces', to: '/cloud-workspaces' },
     { label: 'Profiles', to: back },
@@ -171,6 +179,11 @@ export function VmProfilePage() {
         onApprove={(paths) => approve.mutateAsync(paths)}
         approving={approve.isPending}
         approveError={approve.isError ? refusalOf(approve.error) : null}
+        rebuild={{
+          onRebuild: () => rebuild.mutate(),
+          pending: rebuild.isPending,
+          error: rebuild.isError ? refusalOf(rebuild.error) : null,
+        }}
         tab={activeTab === 'secrets' ? undefined : activeTab}
         hidden={activeTab === 'secrets'}
         onShowTab={showTab}

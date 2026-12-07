@@ -16,6 +16,7 @@ from app.services.cloud.vm_profile_errors import (
     BuildPathsNotAwaiting,
     DefaultProfileKept,
     GroupNotFound,
+    LayerNotFailed,
     PrivilegedPathRefused,
     PrivilegedPathsSuperAdminOnly,
     ProducerNotInOrg,
@@ -46,5 +47,5 @@ class VmProfileRefusals:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
         if isinstance(exc, ProfileNotFound | GroupNotFound | AppNotFound | ProducerNotInOrg):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-        if isinstance(exc, ProfileNameTaken | DefaultProfileKept | BuildPathsNotAwaiting):
+        if isinstance(exc, ProfileNameTaken | DefaultProfileKept | BuildPathsNotAwaiting | LayerNotFailed):
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc

@@ -272,3 +272,101 @@ class TestCovered:
     )
     def test_equal_or_under_a_directory(self, path, listed, covered) -> None:
         assert PrivilegedPaths.covered(path, listed) is covered
+
+
+async def _assigned_app(client, acme: CloudOrg, profile_id: str) -> str:
+    """An app of acme that gets the profile: the feed lists it with that profile."""
+    app = await acme.app()
+    response = await client.put(
+        f'/portal/orgs/{acme.org_id}/apps/{app.client_id}/vm-profile',
+        json={'profile_id': profile_id},
+        headers=acme.admin,
+    )
+    assert response.status_code == 204, response.text
+    return str(app.client_id)
+
+
+async def _served(client, gateway: dict[str, str], app_id: str, since: str | None = None) -> tuple[list[dict], str]:
+    """The feed's rows of the app after *since*, and the cursor it ended at."""
+    params: dict[str, object] = {'limit': 1000}
+    if since is not None:
+        params['since'] = since
+    response = await client.get('/platform/producers', params=params, headers=gateway)
+    assert response.status_code == 200, response.text
+    page = response.json()
+    rows = [row for row in page['producers'] if row['producer'] == {'kind': 'app', 'id': app_id}]
+    return rows, page['cursor']
+
+
+def _failed(acme: CloudOrg, profile_id: str, **fields: object) -> dict:
+    """A build that failed for the builder's full disk, not refused."""
+    failed: dict[str, object] = {
+        'refused': None,
+        'needs_privileged': [],
+        'dropped': [],
+        'reason': "E: You don't have enough free space in /var/cache/apt/archives/.",
+    }
+    return _report(acme, profile_id, **{**failed, **fields})
+
+
+class TestARebuild:
+    """D-B5: Fleet builds a layer once per packages version; a build that failed for its node's cause is built
+    again only when asked (or by Fleet's own back-off). The request reaches the gateway on the feed."""
+
+    async def test_rebuild_of_a_failed_build_reaches_the_feed_and_moves_no_version(self, client, acme) -> None:
+        profile = await _profile(client, acme, packages={'apt': ['postgresql-client']})
+        app_id = await _assigned_app(client, acme, profile['id'])
+        gateway = await platform(client)
+        await _send(client, gateway, _failed(acme, profile['id']))
+        before, cursor = await _served(client, gateway, app_id)
+        assert before[-1]['layer_rebuild_at'] is None
+
+        response = await client.post(
+            f'/portal/orgs/{acme.org_id}/vm-profiles/{profile["id"]}/layer-rebuild', headers=acme.admin
+        )
+
+        assert response.status_code == 202, response.text
+        asked = response.json()
+        assert asked['layer_rebuild_at'] is not None
+        assert (asked['version'], asked['packages_version']) == (profile['version'], profile['packages_version'])
+        after, _ = await _served(client, gateway, app_id, since=cursor)
+        assert len(after) == 1, 'the producer is listed again'
+        assert after[0]['layer_rebuild_at'] is not None
+        assert after[0]['profile_version'] == before[-1]['profile_version']
+        assert after[0]['packages_version'] == before[-1]['packages_version']
+        rows = [r for r in audit_rows(target_type='vm_profile') if r['target_id'] == profile['id']]
+        assert any(r['method'] == 'POST' and r['route'].endswith('/layer-rebuild') for r in rows)
+
+    async def test_only_a_failed_build_is_built_again(self, client, acme) -> None:
+        profile = await _profile(client, acme)
+        url = f'/portal/orgs/{acme.org_id}/vm-profiles/{profile["id"]}/layer-rebuild'
+        assert (await client.post(url, headers=acme.admin)).status_code == 409, 'no build yet'
+        gateway = await platform(client)
+        await _send(client, gateway, _failed(acme, profile['id'], state='ready', reason=None))
+        assert (await client.post(url, headers=acme.admin)).status_code == 409, 'a ready build'
+        missing = f'/portal/orgs/{acme.org_id}/vm-profiles/no-such-profile/layer-rebuild'
+        assert (await client.post(missing, headers=acme.admin)).status_code == 404
+        other = await CloudOrg(client, slug='other').create()
+        assert (await client.post(url, headers=other.admin)).status_code in (403, 404)
+
+    async def test_saving_a_profile_whose_build_failed_asks_again_with_nothing_changed(self, client, acme) -> None:
+        body = {'name': 'Corp', 'packages': {'apt': ['postgresql-client']}}
+        profile = await _profile(client, acme, packages=body['packages'])
+        app_id = await _assigned_app(client, acme, profile['id'])
+        gateway = await platform(client)
+        _, cursor = await _served(client, gateway, app_id)
+        url = f'/portal/orgs/{acme.org_id}/vm-profiles/{profile["id"]}'
+
+        saved = await client.put(url, json=body, headers=acme.admin)
+        assert saved.status_code == 200, saved.text
+        assert saved.json()['layer_rebuild_at'] is None, 'no build has failed'
+        assert (await _served(client, gateway, app_id, since=cursor))[0] == []
+
+        await _send(client, gateway, _failed(acme, profile['id']))
+        saved = await client.put(url, json=body, headers=acme.admin)
+
+        assert saved.status_code == 200, saved.text
+        assert saved.json()['layer_rebuild_at'] is not None
+        assert saved.json()['packages_version'] == profile['packages_version']
+        rows, _ = await _served(client, gateway, app_id, since=cursor)
+        assert [row['layer_rebuild_at'] is not None for row in rows] == [True]

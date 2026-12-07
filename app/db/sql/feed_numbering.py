@@ -147,6 +147,7 @@ class FeedNumbering(FeedTransaction):
             row.packages_version,
             row.volume_gib,
             row.legal_hold,
+            row.layer_rebuild_at,
         ) != (
             state.active,
             state.inactive_reason,
@@ -154,6 +155,7 @@ class FeedNumbering(FeedTransaction):
             state.packages_version,
             state.volume_gib,
             state.legal_hold,
+            state.layer_rebuild_at,
         )
 
     @staticmethod
@@ -165,6 +167,7 @@ class FeedNumbering(FeedTransaction):
         row.vm_profile = state.profile.model_dump(mode='json')
         row.volume_gib = state.volume_gib
         row.legal_hold = state.legal_hold
+        row.layer_rebuild_at = state.layer_rebuild_at
 
     def _remove(self, row: ProducerFeedEntry, census: Census, now: datetime) -> Scheduled:
         """Removed now: its erasure scheduled after its retention, or not at all while held."""
@@ -200,6 +203,7 @@ class FeedNumbering(FeedTransaction):
                     'removed': False,
                     'erased': False,
                     'legal_hold': state.legal_hold,
+                    'layer_rebuild_at': state.layer_rebuild_at,
                 }
                 for state in fresh
             ],

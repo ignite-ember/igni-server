@@ -1050,7 +1050,7 @@ GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000,
                                   "packages": {"apt", "pip", "npm"}, "setup_script",
                                   "volume_max_gib", "erase_after_idle_days", "internet",
                                   "pause_max_s", "privileged_paths"} | null,
-                      "volume_gib", "legal_hold", "changed_at"}],
+                      "volume_gib", "legal_hold", "layer_rebuild_at", "changed_at"}],
        "cursor": "<opaque: pass it back as since>"}
 → 400 for a cursor the feed did not give
 ```
@@ -1644,6 +1644,22 @@ other is refused (400). The list is stored sorted, each path once.
   admin gets 403. The portal shows the refusal on the profile's page
   (Cloud workspaces › Profiles › the profile, "Privileged changes"), on its
   card, and in Home's "Needs you" for a super admin.
+- **A failed build is built again on request.** Fleet builds a layer once
+  per packages version, so a build that failed for a cause outside the
+  profile (a full disk on the builder, a mirror that was down) would stay
+  failed while the profile's content stays the same. An org admin asks for
+  it again with `POST /v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/layer-rebuild`
+  (202 with the profile; 409 unless `last_build` failed, 404 for an
+  unknown profile; audited on the profile's row) — the portal's **Rebuild**
+  in the profile's Packages tab, beside a failed (not refused) last build —
+  and saving a profile whose last build failed asks the same, even when
+  nothing in it changed. Either records `vm_profiles.layer_rebuild_at`
+  (served on the profile as `layer_rebuild_at`), which is never part of
+  `profile_version` or `packages_version`; the feed lists the profile's
+  producers again with it as `layer_rebuild_at`, and the gateway builds a
+  layer whose build failed before that moment again. Fleet also builds a
+  failure of its builder's own (disk, time, memory, network) again by itself
+  after a back-off (`[layers] retry_after_s`).
 
 **The pause in memory.** A VM idle for `idle_before_pause_s` is paused in
 place and keeps its memory for `pause_max_s` seconds (`null`: 300), then
