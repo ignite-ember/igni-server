@@ -1199,6 +1199,40 @@ still carries no `group`: the pack and the extension listing read the
 group live. The app's VM stays its own — separate, encrypted, signed in
 to by nobody.
 
+### 11.4.1 How an app's VMs approve tool calls
+
+An app's agents run in the app's own VMs, and by default every tool call
+that needs approval waits for a connected client, as a person's does. An
+org admin sets the app's **approvals policy** on the app's page
+(`PATCH /v1/portal/apps/{app_id}` `{"approvals", "approvals_guard_wait_seconds"}`,
+audited with what each was and became):
+
+| `approvals` | igni's mode in the VM | A tool call |
+|---|---|---|
+| `ask` (default) | Ask | waits for a client when it needs approval |
+| `rules` | Strict | the group's rules decide: allowed runs, the rest is refused at once |
+| `sandbox` | Auto | runs: the VM is the boundary; igni's Bypass guard still stops a dangerous one |
+
+`approvals_guard_wait_seconds` is how long a call the guard stops waits
+for a client before it is declined (300 by default; 0 declines at once;
+null waits for ever). The app reads its policy with its own token
+(`GET /v1/apps/{app_id}/approvals`) and may give each of its spaces its
+own (`GET`/`PUT /v1/apps/{app_id}/spaces/{external_id}/approvals`
+`{"approvals"}`, null following the app's), never looser than the app's
+(403). A space runs with the stricter of its own and its app's, read for
+every pack, so tightening the app tightens every space at once.
+
+igni gets the policy in effect as the pack's `approvals` claim
+(`{"mode", "set_on", "guard_wait_seconds"}`), signed with the rest; only a
+machine's pack carries it, only when it is not `ask`, so a person's pack,
+signature and ETag are unchanged. The pack exists only for an app in a
+group, so the policy applies while the app is in one. The group's own
+rules still hold: a group with `permissions.allow_bypass: false` keeps a
+`sandbox` VM in Ask. Deny rules, protected paths, secrets, the network
+policy and the VM's secrets are untouched. igni names the policy in the
+audit entry of every call it decided (igni-core
+`docs/design/sandbox-approvals.md`).
+
 ### 11.5 Running limits: how many workspaces run at once, and who waits
 
 igni server **stores** how many workspaces may run at once and the
