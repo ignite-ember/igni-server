@@ -216,6 +216,8 @@ export interface Consumer {
   key: string
   name: string
   kind: VmUsageSeries['kind']
+  /** The producer's id: what the server calls this workspace. */
+  producer_id: string
   color: string
   /** Averages over the whole range (asleep counts as 0) and the peaks. */
   cpu_pct: number
@@ -245,6 +247,7 @@ export function consumers(usage: CloudUsageHistory, palette: Palette, nodeId: st
         key: seriesKey(series),
         name: series.name,
         kind: series.kind,
+        producer_id: series.producer_id,
         color: palette.colors.get(seriesKey(series)) ?? 'var(--usage-other)',
         cpu_pct: points.reduce((sum, p) => sum + p.cpu_pct, 0) / steps,
         cpu_pct_peak: Math.max(0, ...points.map((p) => p.cpu_pct_peak)),
