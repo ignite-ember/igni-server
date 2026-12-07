@@ -1011,10 +1011,11 @@ class TestTheReleaseSignsWhatItShips:
         uploads = [s for s in job['steps'] if str(s.get('uses', '')).startswith('actions/upload-artifact')]
         assert uploads and 'igni-bundle-' in str(uploads[0]['with']['path'])
 
-    def test_only_a_commit_on_main_that_passed_the_tests_is_released(self):
+    def test_only_a_reviewed_commit_that_passed_the_tests_is_released(self):
         """The ref is a tag or a SHA a person types. A tag on a branch, or a
-        commit main never had, would be released unreviewed; one whose
-        tests never passed, untested (F74)."""
+        commit neither main nor its hotfix branch ever had, would be
+        released unreviewed; one whose tests never passed, untested (F74).
+        tests/test_a_hotfix_is_released_from_its_branch.py runs the guard."""
         release = self._release()
         resolve = release['jobs']['resolve']
         script = self._runs(resolve)
@@ -1027,10 +1028,11 @@ class TestTheReleaseSignsWhatItShips:
         assert checkout['with']['ref'] == '${{ inputs.ref }}'
         assert checkout['with']['fetch-depth'] == 0, 'without the history there is no origin/main to check against'
         assert 'git merge-base --is-ancestor "${sha}" origin/main' in script
+        assert 'git merge-base --is-ancestor "${sha}" "origin/${branch}"' in script
         assert 'exit 1' in script
         assert 'pyproject.toml' in script
-        assert 'actions/workflows/cd.yml/runs?head_sha=${SHA}&branch=main&event=push&status=success' in script
-        assert set(resolve['outputs']) == {'sha', 'version'}
+        assert 'actions/workflows/cd.yml/runs?head_sha=${SHA}&branch=${BRANCH}&event=push&status=success' in script
+        assert set(resolve['outputs']) == {'sha', 'version', 'branch', 'latest'}
 
     def test_every_checkout_is_the_resolved_commit_of_the_public_repository(self):
         """In a called workflow a bare checkout is the caller's repository,
@@ -1098,7 +1100,8 @@ class TestTheReleaseSignsWhatItShips:
             assert 'igni-server' not in condition and 'igni__server' not in condition, name
 
     def test_the_public_repositorys_cd_pushes_nothing(self):
-        """cd.yml runs in this public repository on every push to main. It
+        """cd.yml runs in this public repository on every push to main and
+        to a hotfix branch (release/<major>.<minor>.x). It
         runs the tests and nothing else: no image, no bundle, no artefact,
         no environment, no secret, and a token that cannot write a
         package."""
@@ -1124,7 +1127,7 @@ class TestTheReleaseSignsWhatItShips:
             assert marker not in text, f'cd.yml mentions {marker}'
         # PyYAML reads the `on:` key as True.
         triggers = cd.get('on', cd.get(True))
-        assert triggers == {'push': {'branches': ['main']}}, triggers
+        assert triggers == {'push': {'branches': ['main', 'release/*.x']}}, triggers
 
     def test_no_other_workflow_touches_the_paid_images(self):
         for workflow in sorted((_ROOT / '.github/workflows').glob('*.yml')):
