@@ -5,6 +5,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from app.api.base_v1.schema.retention import ErasureRecord
+from app.db.sql.models.org_app import ApprovalsMode
 from app.services.identity.jwk import SubmittedJwks
 
 
@@ -28,6 +29,11 @@ class UpdateAppRequest(BaseModel):
     #: The group whose environment the app gets in place of its own; null
     #: takes it out of its group. Left out, the group is not changed.
     group_id: str | None = Field(default=None, min_length=1)
+    #: How the tool calls in its VMs are approved: `ask`, `rules` or `sandbox`. Left out, unchanged.
+    approvals: ApprovalsMode | None = None
+    #: Seconds a call igni's guard stops waits for a client before it is declined; null waits for
+    #: ever. Left out, unchanged.
+    approvals_guard_wait_seconds: int | None = Field(default=None, ge=0, le=86400)
 
 
 class ReplaceAppKeysRequest(BaseModel):
@@ -53,6 +59,10 @@ class OrgAppResponse(BaseModel):
     #: place of its own; null is none.
     group_id: str | None = None
     group_name: str | None = None
+    #: How the tool calls in its VMs are approved; its spaces may be stricter, never looser.
+    approvals: ApprovalsMode = 'ask'
+    #: Seconds a call igni's guard stops waits for a client under `rules` or `sandbox`; null: for ever.
+    approvals_guard_wait_seconds: int | None = 300
     created_at: datetime
 
 

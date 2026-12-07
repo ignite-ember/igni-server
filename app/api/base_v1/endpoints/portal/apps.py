@@ -11,9 +11,11 @@ group, whose environment it then gets in place of its own
 from fastapi import APIRouter, Depends, Request, Response, status
 
 from app.api.base_v1.schema.audit_detail import (
+    AppApprovalsSetAudit,
     AppDiscardedAudit,
     AppGroupSetAudit,
     AppRegisteredAudit,
+    Change,
     GroupExtensionSetAudit,
     KeysReplacedAudit,
 )
@@ -65,11 +67,26 @@ async def update_app(
     request: Request, app_id: str, body: UpdateAppRequest, current_user: PortalUser = Depends(require_admin)
 ) -> OrgAppResponse:
     RequestAudit.of(request).set_target(target_type='app', target_id=app_id)
+    approvals_sent = bool({'approvals', 'approvals_guard_wait_seconds'} & body.model_fields_set)
     with AppRefusals():
+        before = await OrgApps().get(current_user.org_id, app_id) if approvals_sent else None
         app = await OrgApps().update(current_user.org_id, app_id, body=body)
     if 'group_id' in body.model_fields_set:
         RequestAudit.of(request).add_detail(AppGroupSetAudit(group_id=app.group_id))
+    if before is not None:
+        RequestAudit.of(request).add_detail(
+            AppApprovalsSetAudit(
+                approvals=Change(was=before.approvals, now=app.approvals),
+                guard_wait_seconds=Change(
+                    was=_wait(before.approvals_guard_wait_seconds), now=_wait(app.approvals_guard_wait_seconds)
+                ),
+            )
+        )
     return app
+
+
+def _wait(seconds: int | None) -> str:
+    return 'forever' if seconds is None else str(seconds)
 
 
 @router.put('/apps/{app_id}/keys', response_model=OrgAppResponse)

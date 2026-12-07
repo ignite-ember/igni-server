@@ -124,7 +124,19 @@ class OrgApps:
             await self._clients.rename(app_id, body.name.strip())
         if 'group_id' in body.model_fields_set:
             await self.set_group(org_id, app_id, body.group_id)
+        if {'approvals', 'approvals_guard_wait_seconds'} & body.model_fields_set:
+            await self._set_approvals(org_id, app_id, body)
         return await self.get(org_id, app_id)
+
+    async def _set_approvals(self, org_id: str, app_id: str, body: UpdateAppRequest) -> None:
+        """The app's approvals policy, and its guard wait, each changed only when sent."""
+        app = await self._apps.get(org_id, app_id)
+        if app is None:
+            return
+        approvals = body.approvals if body.approvals is not None else app.approvals
+        sent_wait = 'approvals_guard_wait_seconds' in body.model_fields_set
+        wait = body.approvals_guard_wait_seconds if sent_wait else app.approvals_guard_wait_s
+        await self._apps.set_approvals(org_id, app_id, approvals, wait)
 
     async def set_group(self, org_id: str, app_id: str, group_id: str | None) -> None:
         """Put the app in a group of the organisation, or in none; never one that runs igni only locally."""

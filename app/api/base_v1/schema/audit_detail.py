@@ -180,6 +180,21 @@ class ModelBudgetAudit(BaseModel):
     max_requests: int | None
 
 
+class AppApprovalsSetAudit(BaseModel):
+    """An app's approvals policy, changed: how its VMs' tool calls are approved, and the guard's wait."""
+
+    approvals: Change
+    #: Seconds, or `forever`.
+    guard_wait_seconds: Change
+
+
+class SpaceApprovalsSetAudit(BaseModel):
+    """A space's own approvals policy, set by its app; `app` is following the app's."""
+
+    space_id: str
+    approvals: Change
+
+
 class GroupModeChangedAudit(BaseModel):
     """Where igni runs for a group's people, changed (`local`, `cloud`, `local_and_cloud`)."""
 

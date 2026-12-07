@@ -174,7 +174,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 | Table | Held | Returned on a subject-access request | Withheld | Not personal |
 |---|---|---|---|---|
-| `org_apps` | 3 | `created_at`, `created_by_user_id`, `owner_user_id` | — | 5 |
+| `org_apps` | 3 | `created_at`, `created_by_user_id`, `owner_user_id` | — | 7 |
 | `org_app_extensions` | 4 | `app_id`, `enabled_at`, `enabled_by_user_id`, `extension_id` | — | 1 |
 | `vm_profiles` | 5 | `created_at`, `created_by_user_id`, `name`, `updated_at`, `updated_by_user_id` | — | 17 |
 | `vm_profile_requests` | 6 | `decided_at`, `decided_by_user_id`, `reason`, `state`, `subject_id`, `subject_kind` | — | 8 |
@@ -197,7 +197,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 | `person_event_owner` | 3 | `owner`, `updated_at`, `user_id` | — | 1 |
 | `platform_vm_caps` | 1 | — | `updated_by_user_id` | 8 |
 | `org_vm_quotas` | 1 | — | `updated_by_user_id` | 3 |
-| `app_spaces` | 1 | — | `external_id` | 3 |
+| `app_spaces` | 1 | — | `external_id` | 4 |
 | `platform_space_caps` | 1 | — | `updated_by_user_id` | 4 |
 | `org_space_quotas` | 1 | — | `updated_by_user_id` | 4 |
 | `platform_run_caps` | 1 | — | `updated_by_user_id` | 6 |

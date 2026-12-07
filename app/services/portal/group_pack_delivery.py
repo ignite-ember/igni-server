@@ -7,6 +7,7 @@ import hashlib
 
 from app.api.base_v1.schema.portal.group_pack import OrgGroupPack, SignedNoPack, SignedOrgGroupPack
 from app.security.producer import ProducerCaller
+from app.services.cloud.approvals_policy import ApprovalsPolicy
 from app.services.portal.group_pack_service import GroupPackService
 from app.services.portal.group_pack_signature import GroupPackSigner
 
@@ -28,9 +29,16 @@ class GroupPackDelivery:
     a 304 with no body and no signing.
     """
 
-    def __init__(self, *, packs: GroupPackService | None = None, signer: GroupPackSigner | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        packs: GroupPackService | None = None,
+        signer: GroupPackSigner | None = None,
+        approvals: ApprovalsPolicy | None = None,
+    ) -> None:
         self._packs = packs or GroupPackService()
         self._signer = signer or GroupPackSigner()
+        self._approvals = approvals or ApprovalsPolicy()
 
     async def answer(self, *, user_id: str, org_id: str | None, held_etag: str | None) -> PackAnswer:
         """The pack for the group `user_id` is in within `org_id`, revalidated against `held_etag`.
@@ -47,6 +55,9 @@ class GroupPackDelivery:
         """The pack of the group an app is in, signed for the app or for one of its spaces (`caller`)."""
         org_id = str(caller.org_id)
         pack = await self._packs.get_app_group_pack(app_id=caller.app_id or caller.id, org_id=org_id)
+        if pack is not None:
+            # The VM's approvals policy, signed with the rest: the app's, or the stricter one of its space.
+            pack = pack.model_copy(update={'approvals': await self._approvals.for_pack(caller)})
         return self._answer(pack, subject=caller.id, org_id=org_id, held_etag=held_etag)
 
     def _answer(

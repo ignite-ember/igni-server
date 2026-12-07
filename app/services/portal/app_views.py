@@ -5,7 +5,7 @@ from __future__ import annotations
 from app.api.base_v1.schema.portal.apps import OrgAppResponse
 from app.db.sql.apps import AppsDB
 from app.db.sql.groups import GroupsDB
-from app.db.sql.models.org_app import OrgApp
+from app.db.sql.models.org_app import ASK, DEFAULT_GUARD_WAIT_SECONDS, OrgApp
 from app.db.sql.models.registered_client import RegisteredClient
 from app.db.sql.models.user import User
 from app.db.sql.user import UserDB
@@ -57,5 +57,7 @@ class AppViews:
             vm_profile_id=app.vm_profile_id if app else None,
             group_id=group_id,
             group_name=groups.get(group_id) if group_id else None,
+            approvals=app.approvals if app else ASK,
+            approvals_guard_wait_seconds=app.approvals_guard_wait_s if app else DEFAULT_GUARD_WAIT_SECONDS,
             created_at=client.created_at,
         )

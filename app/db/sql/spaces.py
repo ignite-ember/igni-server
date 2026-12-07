@@ -73,6 +73,12 @@ class SpacesDB(TenantData):
             await session.flush()
             return space, True
 
+    async def set_approvals(self, org_id: str, space_id: str, approvals: str | None) -> None:
+        async with self.session_scope(org_id) as session:
+            space = await session.get(AppSpace, space_id)
+            if space is not None:
+                space.approvals = approvals
+
     async def page(self, org_id: str, app_id: str, *, after: str | None, limit: int) -> list[AppSpace]:
         query = select(AppSpace).where(AppSpace.app_id == app_id)
         if after is not None:
