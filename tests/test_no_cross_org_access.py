@@ -136,6 +136,10 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     # And one producer's volume (§12.1): the victim's, in their organisation.
     ('GET', '/portal/orgs/{org_b}/producers/{kind}/{victim}/volume'),
     ('POST', '/portal/orgs/{org_b}/producers/{kind}/{victim}/volume'),
+    # And the windows that hold the organisation's workspaces awake.
+    ('GET', '/portal/orgs/{org_b}/keep-awake'),
+    ('PUT', '/portal/orgs/{org_b}/producers/{kind}/{victim}/keep-awake'),
+    ('DELETE', '/portal/orgs/{org_b}/producers/{kind}/{victim}/keep-awake'),
     # Retention and legal holds (§18) are the organisation's own.
     ('GET', '/portal/orgs/{org_b}/retention'),
     ('PUT', '/portal/orgs/{org_b}/retention'),
