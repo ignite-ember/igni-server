@@ -110,7 +110,9 @@ class LiveWaiter(BaseModel):
     wake_class: str = Field(alias='class', max_length=64)
     reason: str = Field(max_length=64)
     blocked_by: list[str] = Field(default_factory=list, max_length=8)
-    position: int = Field(ge=0)
+    #: Its place in line, 1-based as the contract says (§C3.10). The gateway counts from 1 and never sends 0,
+    #: so a 0 is a producer's bug and is refused rather than quietly turned into 1.
+    position: int = Field(ge=1)
     limit: int | None = None
     running: int | None = None
     priority: int | None = None
