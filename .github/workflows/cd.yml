@@ -2,25 +2,27 @@ name: CD
 
 on:
   push:
-    branches: [main]
+    # main, and the hotfix branches a patch release is made from
+    # (release/0.14.x). docs/RELEASING.md, "A hotfix release".
+    branches: [main, "release/*.x"]
 
-# The tests, on the commit that reached main. Nothing is built, pushed,
-# signed or uploaded here, and no environment or secret is used: this is
-# a public repository, a CI artefact of a public repository is
-# downloadable by any signed-in GitHub user, and a release bundle carries
-# the paid module images (S27). Releases are built by
-# .github/workflows/release.yml, which runs only when the private
-# repository ignite-ember/igni__release calls it, and which refuses a
-# commit this workflow has not passed. docs/RELEASING.md.
+# The tests, on the commit that reached main or a hotfix branch. Nothing
+# is built, pushed, signed or uploaded here, no image tag moves, and no
+# environment or secret is used: this is a public repository, a CI
+# artefact of a public repository is downloadable by any signed-in GitHub
+# user, and a release bundle carries the paid module images (S27).
+# Releases are built by .github/workflows/release.yml, which runs only
+# when the private repository ignite-ember/igni__release calls it, and
+# which refuses a commit this workflow has not passed. docs/RELEASING.md.
 #
 # The dev and stage branches and their images are gone: nothing deployed
 # them once the Google Cloud projects went.
 permissions:
   contents: read
 
-# A newer push to main supersedes an older one's run. A commit whose run
-# was cancelled has not passed, so it cannot be released; release the
-# newer one.
+# A newer push to a branch supersedes an older one's run on that branch.
+# A commit whose run was cancelled has not passed, so it cannot be
+# released; release the newer one.
 concurrency:
   group: cd-${{ github.ref }}
   cancel-in-progress: true

@@ -17,7 +17,8 @@ on:
       ref:
         description: >-
           What to release from ignite-ember/igni-server: a tag such as
-          v0.6.0, or a full commit SHA. It must be on main.
+          v0.6.0, or a full commit SHA. It must be on main, or on the
+          release/<major>.<minor>.x hotfix branch of its version.
         required: true
         type: string
       decisions_igni_core_version:
@@ -60,7 +61,7 @@ concurrency:
 
 jobs:
   # ---------------------------------------------------------------------------
-  # Resolve the ref to a commit on main, and its version
+  # Resolve the ref to a commit on main or its hotfix branch, and its version
   # ---------------------------------------------------------------------------
   resolve:
     name: Resolve the release
@@ -75,6 +76,9 @@ jobs:
     #
     #   :<sha>, :<version> and the moving :latest
     #
+    # :latest moves only to the newest release: a hotfix of an older minor,
+    # released after a newer one, leaves it where it is (`latest` below).
+    #
     # The `dev-` and `stage-` prefixes are gone with the dev and stage
     # images: nothing deployed them once the Google Cloud projects went.
     # The tag is the naming; the release cosign key, held by
@@ -84,8 +88,11 @@ jobs:
     outputs:
       sha: ${{ steps.resolve.outputs.sha }}
       version: ${{ steps.resolve.outputs.version }}
+      branch: ${{ steps.resolve.outputs.branch }}
+      latest: ${{ steps.resolve.outputs.latest }}
     steps:
-      # The whole history, so origin/main is there to check against.
+      # The whole history, every branch and every tag, so origin/main, the
+      # hotfix branches and the release tags are there to check against.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ignite-ember/igni-server
@@ -94,18 +101,20 @@ jobs:
 
       # Every job after this checks out the SHA, not the ref: a tag can be
       # moved while a release is running, a commit cannot.
+      #
+      # A release is made from main, or from a hotfix branch
+      # release/<major>.<minor>.x: cut from a release tag of that minor,
+      # taking fixes by pull request, and never main's newer work. A tag
+      # on any other branch, or a commit of a pull request, has not been
+      # reviewed into either. docs/RELEASING.md, "A hotfix release".
+      # tests/test_a_hotfix_is_released_from_its_branch.py runs this step.
       - id: resolve
+        name: Resolve the ref
         env:
           REF: ${{ inputs.ref }}
         run: |
           set -euo pipefail
           sha="$(git rev-parse HEAD)"
-          # A release is made from main only. A tag on a branch, or a
-          # commit of a pull request, has not been reviewed into main.
-          if ! git merge-base --is-ancestor "${sha}" origin/main; then
-            echo "::error::${REF} (${sha}) is not on main of ignite-ember/igni-server. A release is built from main only."
-            exit 1
-          fi
           # Read from the source rather than written twice:
           # `tests/test_one_version_number.py` holds the three copies of
           # this number together.
@@ -121,29 +130,86 @@ jobs:
               fi
               ;;
           esac
+          # Whether <a> is a newer version than <b>; exits 2 on a malformed one.
+          newer() {
+            python3 - "$1" "$2" <<'EOF'
+          import re, sys
+          def key(v):
+              m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", v)
+              if not m:
+                  sys.exit(2)
+              return tuple(int(n) for n in m.groups())
+          sys.exit(0 if key(sys.argv[1]) > key(sys.argv[2]) else 1)
+          EOF
+          }
+          if git merge-base --is-ancestor "${sha}" origin/main; then
+            branch=main
+            latest=true
+          else
+            minor="${version%.*}"
+            branch="release/${minor}.x"
+            if ! git rev-parse --verify --quiet "refs/remotes/origin/${branch}^{commit}" > /dev/null; then
+              echo "::error::${REF} (${sha}) is not on main of ignite-ember/igni-server, and there is no ${branch} branch for version ${version}. A release is built from main, or from the release/<major>.<minor>.x branch of its version."
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor "${sha}" "origin/${branch}"; then
+              echo "::error::${REF} (${sha}) is on neither main nor ${branch}. A hotfix is released from its branch, after its pull request is merged there."
+              exit 1
+            fi
+            # The newest commit of main the hotfix holds is the release tag
+            # it was cut from: nothing of main's after it came along.
+            fork="$(git merge-base "${sha}" origin/main || true)"
+            base=""
+            if [ -n "${fork}" ]; then
+              base="$(git tag --points-at "${fork}" --list "v${minor}.*" | head -n 1)"
+            fi
+            if [ -z "${base}" ]; then
+              echo "::error::${branch} at ${sha} holds main up to ${fork:-nothing}, which is not a v${minor}.* release tag. A hotfix branch is cut from a release tag of its minor and takes main's later work only as cherry-picks."
+              exit 1
+            fi
+            if ! newer "${version}" "${base}"; then
+              echo "::error::${REF} carries version ${version}, not newer than ${base}, the release ${branch} was cut from. A hotfix bumps the patch version."
+              exit 1
+            fi
+            # :latest stays on a newer release than this one.
+            latest=true
+            while read -r tag; do
+              case "${tag}" in
+                v[0-9]*.[0-9]*.[0-9]*) ;;
+                *) continue ;;
+              esac
+              if newer "${tag}" "${version}"; then
+                latest=false
+              fi
+            done < <(git tag --list 'v*')
+          fi
           {
             echo "sha=${sha}"
             echo "version=${version}"
+            echo "branch=${branch}"
+            echo "latest=${latest}"
           } >> "$GITHUB_OUTPUT"
 
       # Nothing is built that the tests have not passed on (F74). This
       # workflow does not run them itself: ci.yml checks out the
       # repository that runs it, which here is igni__release. They ran
-      # when the commit reached main (cd.yml), and that run is public, so
-      # the caller's token can ask for it. A commit that was never the
-      # head of a push to main has no run of its own; release main's
-      # head after the merge, or tag that.
+      # when the commit reached its branch, main or the hotfix branch
+      # (cd.yml), and that run is public, so the caller's token can ask
+      # for it. A commit that was never the head of a push to its branch
+      # has no run of its own; release the branch's head after the merge,
+      # or tag that.
       - name: The tests passed on this commit
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ steps.resolve.outputs.sha }}
+          BRANCH: ${{ steps.resolve.outputs.branch }}
         run: |
           set -euo pipefail
           passed="$(gh api \
-            "repos/ignite-ember/igni-server/actions/workflows/cd.yml/runs?head_sha=${SHA}&branch=main&event=push&status=success" \
+            "repos/ignite-ember/igni-server/actions/workflows/cd.yml/runs?head_sha=${SHA}&branch=${BRANCH}&event=push&status=success" \
             --jq '.total_count')"
           if [ "${passed}" -lt 1 ]; then
-            echo "::error::No successful CD run on main for ${SHA}, so its tests have not passed. Nothing is released untested."
+            echo "::error::No successful CD run on ${BRANCH} for ${SHA}, so its tests have not passed. Nothing is released untested."
             exit 1
           fi
 
@@ -208,7 +274,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # The version tag is a release tag; this workflow alone writes it,
-      # from a commit on main.
+      # from a commit on main or on the version's hotfix branch.
       - name: Build and push
         run: |
           set -euo pipefail
@@ -218,8 +284,10 @@ jobs:
             echo "::error::The release version is empty; the image would be tagged with nothing. The meta step must write it."
             exit 1
           fi
-          TAGS=(-t "${IMAGE}:${{ steps.meta.outputs.tag }}" -t "${IMAGE}:latest"
-                -t "${IMAGE}:${VERSION}")
+          TAGS=(-t "${IMAGE}:${{ steps.meta.outputs.tag }}" -t "${IMAGE}:${VERSION}")
+          if [ "${{ needs.resolve.outputs.latest }}" = true ]; then
+            TAGS+=(-t "${IMAGE}:latest")
+          fi
           docker build "${TAGS[@]}" -f containers/be/Dockerfile .
           # Never pushed unless it trusts only Ignite Ember's release keys,
           # whatever its settings say (app/services/licence/keys.py). A ref
@@ -389,8 +457,10 @@ jobs:
             echo "::error::The release version is empty; the image would be tagged with nothing. The meta step must write it."
             exit 1
           fi
-          TAGS=(-t "${IMAGE}:${{ steps.meta.outputs.tag }}" -t "${IMAGE}:latest"
-                -t "${IMAGE}:${VERSION}")
+          TAGS=(-t "${IMAGE}:${{ steps.meta.outputs.tag }}" -t "${IMAGE}:${VERSION}")
+          if [ "${{ needs.resolve.outputs.latest }}" = true ]; then
+            TAGS+=(-t "${IMAGE}:latest")
+          fi
           docker build "${TAGS[@]}" -f portal/Dockerfile portal/
           docker push "${IMAGE}" --all-tags
 
@@ -551,8 +621,10 @@ jobs:
             echo "::error::The release version is empty; the image would be tagged with nothing. The meta step must write it."
             exit 1
           fi
-          TAGS=(-t "${IMAGE}:${{ steps.meta.outputs.tag }}" -t "${IMAGE}:latest"
-                -t "${IMAGE}:${VERSION}")
+          TAGS=(-t "${IMAGE}:${{ steps.meta.outputs.tag }}" -t "${IMAGE}:${VERSION}")
+          if [ "${{ needs.resolve.outputs.latest }}" = true ]; then
+            TAGS+=(-t "${IMAGE}:latest")
+          fi
           CORE=()
           if [ -n "${IGNI_CORE_VERSION}" ]; then
             CORE=(--build-arg "IGNI_CORE_VERSION=${IGNI_CORE_VERSION}")

@@ -209,7 +209,7 @@ update (Art. 13(9)).
 | What | Where | Kept |
 |---|---|---|
 | The offline bundle and its `.sha256` | `ghcr.io/ignite-ember/igni-bundle:<version>` | written once per version, never overwritten or deleted |
-| `igni-api` and `igni-portal` | `ghcr.io/ignite-ember/<name>:<commit>`, and `:<version>` | never deleted; the commit tag pins the exact image, since `:<version>` and `latest` move with later builds of `main` |
+| `igni-api` and `igni-portal` | `ghcr.io/ignite-ember/<name>:<commit>`, and `:<version>` | never deleted; the commit tag pins the exact image, since `:<version>` and `latest` move with later builds (`latest` only to the newest release) |
 | Their signatures and SBOM attestations | beside each image, at `sha256-<digest>.sig` and `.att` | as the image |
 | Module images | `ghcr.io/ignite-ember/<name>:<version>`, by their own CD | as the image |
 | Release notes and changelog | the git tag `v<version>`, its GitHub Release, `CHANGELOG.md` | as the repository |
@@ -273,9 +273,12 @@ signed push of the pinned version exists, and until that package grants
 `igni__release` read access ("Manage Actions access"), the bundle job
 fails at `oras pull` rather than ship a bundle without Fleet.
 
-**Releases only, from `main`.** Ignite Ember hosts nothing; it ships
-images. There are no dev or stage builds: igni server's images are built
-by `igni__release` from a commit on this repository's `main`, and each
+**Releases only, from `main` or a hotfix branch.** Ignite Ember hosts
+nothing; it ships images. There are no dev or stage builds: igni server's
+images are built by `igni__release` from a commit on this repository's
+`main`, or on the `release/<major>.<minor>.x` hotfix branch of the
+version, cut from a release tag of that minor ([RELEASING.md](RELEASING.md),
+"A hotfix release"), and each
 module repository builds and signs its images on a push to its default
 branch, in its own `release` environment. The `dev-` and `stage-` tags
 pushed before this remain on GHCR and are never signed with the release
@@ -284,8 +287,9 @@ key.
 | Built from | GitHub environment | Tags pushed |
 |---|---|---|
 | `main` (`master` in igni__cloudvm) | `release` | `<sha>`, `<version>`, `latest` (igni-fleet: `<version>`, written once) |
+| `release/<major>.<minor>.x` (igni-server only) | `release` | `<sha>`, `<version>`, and `latest` only when it is the newest release |
 
-So a release tag only ever comes from `main`, and the bundle copies only
+So a release tag only ever comes from `main` or a hotfix branch, and the bundle copies only
 release tags (the commit for igni-api and igni-portal, the pinned version
 for the modules). The naming is a convention; the guarantee is the key.
 `GITHUB_TOKEN` from any branch can write any tag of a package, and GHCR
@@ -294,7 +298,8 @@ customer is that only the `release` environments can sign with the
 release key — `igni__release`'s, and each module repository's for its own
 images (Artifacts, CodeIndex, Fleet) — each environment's deployment
 branch policy allows its default branch only (for `igni__release`, which
-runs the release from a commit on this repository's `main`), and the
+runs the release from a commit on this repository's `main` or a hotfix
+branch), and the
 bundle job refuses any image that key did not sign. The module
 repositories sign their own images in their own CD; the bundle takes a
 module image only if it carries this key's signature.
