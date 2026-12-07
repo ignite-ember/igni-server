@@ -105,6 +105,13 @@ changes it.
 - **`IgniNodeWakeErrors` no longer counts `insufficient_memory`.** `IgniNodeRefusingStarts` owns a node refusing for
   memory, so one refusal pages once.
 
+### Fixed
+
+- **A waiter's place in line starts at 1.** The gateway's cloud-live snapshot and its queue-timeout report now
+  refuse a `position` of 0, as the capacity contract says (§C3.10, §C3.11): the server took 0 and the portal hid
+  "Nth in line" below 1. A 0 is a gateway's bug (Fleet counts from 1), so it is refused with a 422 rather than
+  quietly read as first in line.
+
 ## [0.14.2] - 2026-12-07
 
 Additions only, nothing removed. A cloud VM lost without being saved is recorded and shown (tenant migration

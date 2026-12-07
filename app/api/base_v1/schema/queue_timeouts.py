@@ -17,7 +17,9 @@ class QueueTimeoutReport(BaseModel):
     wake_class: str = Field(alias='class', max_length=64)
     reason: str = Field(max_length=64)
     waited_s: int = Field(ge=0)
-    position: int = Field(ge=0)
+    #: Its place in line, 1-based as the contract says (§C3.11). The gateway counts from 1 and never sends 0,
+    #: so a 0 is a producer's bug and is refused rather than quietly turned into 1.
+    position: int = Field(ge=1)
 
 
 class QueueTimeoutAck(BaseModel):

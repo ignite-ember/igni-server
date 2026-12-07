@@ -1298,6 +1298,11 @@ from Fleet 0.1.17:
   `org_limit`, `profile_limit`, `app_limit` or `memory`; `class` and
   `reason` are kept as sent, known or not.
 
+A waiter's `position` is its place in line, counted from 1. The gateway
+counts from 1, so a `position` of 0 is a gateway's bug and the server
+refuses the snapshot (422) rather than read it as first in line; the same
+holds for the `position` of a queue-timeout report.
+
 The portal's `GET /v1/portal/orgs/{org_id}/cloud-live` lists the
 organisation's own waiters by name (`waiting`, oldest first),
 `summary.waiting` and `capacity_enforced`. `detail`, the node's own refusal,

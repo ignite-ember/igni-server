@@ -14,6 +14,7 @@ import hashlib
 import json
 import pathlib
 
+from pydantic import ValidationError
 import pytest
 from sqlalchemy import text
 
@@ -167,3 +168,47 @@ class TestWhatIgniServerReceives:
             'waited_s': 300,
             'position': 3,
         }
+
+
+class TestThePlacesInLine:
+    """A waiter's place is counted from 1 (§C3.10, §C3.11): the server refuses a 0, as the contract says.
+
+    The gateway counts from 1 and never sends 0, so a 0 is a producer's bug and is not turned into 1.
+    """
+
+    def test_a_waiter_at_position_zero_is_refused(self):
+        example = _json('cloud-live-capacity.example.json')
+        example['waiting'][0]['position'] = 0
+        with pytest.raises(ValidationError):
+            CloudLiveReport.model_validate(example)
+
+    def test_a_waiter_at_position_one_is_taken(self):
+        example = _json('cloud-live-capacity.example.json')
+        example['waiting'][0]['position'] = 1
+        report = CloudLiveReport.model_validate(example)
+        assert report.waiting[0].position == 1
+
+    async def test_a_snapshot_with_a_waiter_at_position_zero_is_refused(self, client, gateway):
+        example = _json('cloud-live-capacity.example.json')
+        example['waiting'][0]['position'] = 0
+        response = await client.put('/platform/cloud-live', json=example, headers=gateway)
+        assert response.status_code == 422, response.text
+
+    async def test_a_snapshot_with_a_waiter_at_position_one_is_taken(self, client, gateway):
+        example = _json('cloud-live-capacity.example.json')
+        example['waiting'][0]['position'] = 1
+        response = await client.put('/platform/cloud-live', json=example, headers=gateway)
+        assert response.status_code == 200, response.text
+        assert response.json()['recorded'] is True
+
+    async def test_a_timeout_report_at_position_zero_is_refused(self, client, gateway):
+        acme = await CloudOrg(client).create()
+        example = _json('queue-timeout-report.example.json')
+        example['position'] = 0
+        response = await client.post(
+            f'/platform/orgs/{acme.org_id}/producers/app/app_7/queue-timeouts',
+            json=example,
+            headers=gateway,
+        )
+        assert response.status_code == 422, response.text
+        assert audit_rows(route='producer-vm/queue-timeout') == []
