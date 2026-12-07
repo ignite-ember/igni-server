@@ -1,5 +1,6 @@
 /** The live cloud view (`GET /portal/orgs/{org_id}/cloud-live`). */
 
+import type { OrgWaiter } from '../../capacity/types'
 import type { UsageFigure } from '../usage/types'
 
 export type LiveState = 'working' | 'idle' | 'waking' | 'suspending' | 'asleep'
@@ -79,6 +80,8 @@ export interface LiveSummary {
   memory_used_mib: number
   memory_capacity_mib: number | null
   awake_seconds_today: number
+  /** Starts waiting for room; absent from a server before 0.15.0. */
+  waiting?: number
 }
 
 export interface CloudLive {
@@ -91,4 +94,8 @@ export interface CloudLive {
   producers: LiveProducer[]
   /** Super admin only. */
   nodes?: LiveNode[] | null
+  /** Starts waiting for room, oldest first; absent from a server before 0.15.0. */
+  waiting?: OrgWaiter[]
+  /** The cloud applies this organisation's running limits as saved. */
+  capacity_enforced?: boolean
 }

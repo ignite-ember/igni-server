@@ -26,6 +26,11 @@ import { CardGrid } from '../ui/CardGrid'
 import { SearchTool } from '../ui/SearchTool'
 import { countOf } from '../utils/plural'
 
+/** "3 waiting" for an organisation with starts waiting for room; nothing otherwise. */
+function waitingOf(org: DeploymentOrg): string | null {
+  return org.waiting ? `${org.waiting.toLocaleString()} waiting` : null
+}
+
 export function OrganisationsPage() {
   useDocumentTitle('Organisations')
   const { organizations, switchOrg } = useOrg()
@@ -72,7 +77,7 @@ export function OrganisationsPage() {
           </span>
         )
       }
-      meta={[countOf(org.members, 'member'), org.slug]}
+      meta={[countOf(org.members, 'member'), org.slug, waitingOf(org)]}
       actions={
         menuFor(org).length > 0 && (
           <Menu

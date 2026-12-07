@@ -44,6 +44,18 @@ they take effect once it is upgraded.
   have no room for a workspace of this size right now." The super admin's organisations list gains `waiting`. Every
   limit `GET` says whether the gateway enforces limits at all (`supported`) and has applied the last save
   (`enforced`); the organisation's also says what runs and waits now.
+- **The portal sets how many workspaces run at once, and shows who waits for room** (capacity plan §C6).
+  - Server limits gains a "Running at once" section: the default limit per organisation, whether people count, the
+    longest wait, an organisation's priority and how fast waiting work moves up.
+  - An organisation's Cloud workspaces › Limits tab gains its own limit (an org admin's, at most the super admin's
+    ceiling) and the super admin's values for it; an org admin reads them as sentences.
+  - An app's Cloud tab sets its own limit and, within the organisation's range, its priority. A profile's page sets its
+    limit outside the profile's form, so saving it never sets up the profile's workspaces again.
+  - Usage lists "Waiting for room": why each start waits, how long, its place in line and, once the cloud knows, about
+    when it starts. Super admins see the node's reason under Details. Server › Organisations shows each organisation's
+    count.
+  - A Fleet before 0.1.17 is named in every section, which stays editable. A save the cloud has not applied yet says
+    "Saved. Applying…".
 - **A wait that gave up is audited.** `POST /v1/platform/orgs/{org_id}/producers/{kind}/{producer_id}/queue-timeouts`
   (a platform token) answers 202 and writes one system audit record, `producer-vm/queue-timeout`, per event id. A wait
   itself is never audited.

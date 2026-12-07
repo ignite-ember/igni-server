@@ -1,6 +1,7 @@
 /**
  * Server limits: the workspace and space ceilings every organisation works
- * within, and the agent limits it gets until it sets its own. Each setting
+ * within, how much each may run at once, and the agent limits it gets until
+ * it sets its own. Each setting
  * saves on its own with an inline "Saved"; profiles over a new ceiling are
  * served clamped to it.
  */
@@ -10,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
+import { ServerRunningAtOnce } from '../components/capacity/ServerRunningAtOnce'
 import { CapRow } from '../components/limits/CapRow'
 import { RunCapsSection } from '../components/limits/RunCapsSection'
 import { SpaceCapsSection } from '../components/limits/SpaceCapsSection'
@@ -146,6 +148,7 @@ export function CloudLimitsPage({ frame }: { frame?: PageFrame }) {
       ) : (
         <>
           {caps.data && <WorkspaceLimits key={caps.data.updated_at ?? 'defaults'} caps={caps.data} />}
+          {isSuperAdmin && <ServerRunningAtOnce />}
           {isSuperAdmin && <SpaceCapsSection />}
           {isSuperAdmin && <RunCapsSection />}
         </>

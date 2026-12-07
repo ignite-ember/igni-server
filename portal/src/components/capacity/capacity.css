@@ -1,0 +1,21 @@
+/* Running at once: the capped note under a row's hint, the apps' range, and the counts' two lines. */
+
+.capacity-capped {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--fg);
+}
+
+.capacity-range {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+}
+
+.capacity-counts,
+.capacity-read {
+  display: grid;
+  gap: var(--space-1);
+}
