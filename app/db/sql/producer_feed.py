@@ -16,6 +16,7 @@ from sqlalchemy import and_, CompoundSelect, delete, or_, select, text, union, u
 from app.db.sql import SQLAlchemySessionManager
 from app.db.sql.bind_chunks import chunks
 from app.db.sql.feed_erasures import FeedErasures
+from app.db.sql.feed_keep_awake import FeedKeepAwake
 from app.db.sql.feed_lock import FeedLock
 from app.db.sql.feed_numbering import FeedNumbering
 from app.db.sql.feed_transaction import FeedTransaction
@@ -136,6 +137,12 @@ class ProducerFeedDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
             yield erasures
 
     @asynccontextmanager
+    async def keep_awake(self) -> AsyncIterator[FeedKeepAwake]:
+        """A transaction moving keep-awake windows: the feed's lock, waited for, held until it commits."""
+        async with self._locked(FeedKeepAwake) as keep_awake:
+            yield keep_awake
+
+    @asynccontextmanager
     async def _locked[T: FeedTransaction](self, kind: type[T]) -> AsyncIterator[T]:
         async with self.session_scope() as session:
             await FeedLock.take(session)
@@ -151,6 +158,35 @@ class ProducerFeedDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
                 .where(ProducerFeedEntry.seq > seq)
                 .order_by(ProducerFeedEntry.seq)
                 .limit(limit)
+            )
+            return list(rows.scalars().all())
+
+    async def keep_awake_of(self, org_id: str, kind: str, producer_id: str) -> ProducerFeedEntry | None:
+        """This producer's live row on the feed, with its window; None when it has no row."""
+        async with self.session_scope() as session:
+            rows = await session.execute(
+                select(ProducerFeedEntry)
+                .where(
+                    ProducerFeedEntry.org_id == org_id,
+                    ProducerFeedEntry.producer_kind == kind,
+                    ProducerFeedEntry.producer_id == producer_id,
+                    ProducerFeedEntry.removed.is_(False),
+                )
+                .limit(1)
+            )
+            return rows.scalars().first()
+
+    async def held_awake(self, org_id: str) -> list[ProducerFeedEntry]:
+        """Every row of the organisation whose window is still to come."""
+        async with self.session_scope() as session:
+            rows = await session.execute(
+                select(ProducerFeedEntry)
+                .where(
+                    ProducerFeedEntry.org_id == org_id,
+                    ProducerFeedEntry.keep_awake_until.is_not(None),
+                    ProducerFeedEntry.removed.is_(False),
+                )
+                .order_by(ProducerFeedEntry.keep_awake_until)
             )
             return list(rows.scalars().all())
 

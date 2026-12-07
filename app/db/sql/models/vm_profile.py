@@ -26,6 +26,9 @@ class VmProfile(TenantBase):
         CheckConstraint('erase_after_idle_days IS NULL OR erase_after_idle_days >= 1', name='ck_vm_profiles_idle_days'),
         CheckConstraint('pause_max_s IS NULL OR pause_max_s BETWEEN 0 AND 86400', name='ck_vm_profiles_pause_max_s'),
         CheckConstraint('max_running BETWEEN 1 AND 100000', name='ck_vm_profiles_max_running'),
+        CheckConstraint(
+            'keep_awake_max_s IS NULL OR keep_awake_max_s BETWEEN 1 AND 86400', name='ck_vm_profiles_keep_awake_max'
+        ),
     )
 
     id: Mapped[str] = Column(Text, primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -67,6 +70,8 @@ class VmProfile(TenantBase):
     )
     #: Seconds a paused VM stays in memory before it goes to disk; null: the default, 300.
     pause_max_s: Mapped[int | None] = Column(Integer, nullable=True)
+    #: Seconds a workspace of this profile may be held awake; null: the platform's cap.
+    keep_awake_max_s: Mapped[int | None] = Column(Integer, nullable=True)
     """How many workspaces of this profile may run at once; never part of the profile's version."""
     max_running: Mapped[int | None] = Column(Integer, nullable=True)
     #: When someone last asked Fleet to build the profile's layer again; never part of its versions.

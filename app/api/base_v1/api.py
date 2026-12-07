@@ -12,6 +12,7 @@ from .endpoints.client import (
     oidc,
 )
 from .endpoints.cloud import (
+    app_keep_awake as cloud_app_keep_awake,
     app_vm_profile as cloud_app_vm_profile,
     approvals as cloud_approvals,
     decisions as cloud_decisions,
@@ -70,6 +71,7 @@ from .endpoints.portal import (
     group_pack,
     groups,
     inference,
+    keep_awake as portal_keep_awake,
     licence,
     model_budgets,
     organisation_extensions,
@@ -138,6 +140,7 @@ portal_router.include_router(portal_vm_profiles.router, tags=['Portal - VM profi
 portal_router.include_router(portal_secrets.router, tags=['Portal - Secrets'])
 portal_router.include_router(portal_cloud_insights.router, tags=['Portal - Cloud use'])
 portal_router.include_router(portal_cloud_usage.router, tags=['Portal - Cloud use'])
+portal_router.include_router(portal_keep_awake.router, tags=['Portal - Cloud use'])
 portal_router.include_router(portal_vm_credentials.router, tags=['Portal - VM credentials'])
 portal_router.include_router(portal_api_keys.router, tags=['Portal - API keys'])
 portal_router.include_router(space_limits.router, tags=['Portal - Spaces'])
@@ -212,3 +215,5 @@ router.include_router(cloud_my_secrets.router, tags=['Secrets'])
 router.include_router(cloud_approvals.router, tags=['Approvals'])
 # An app asking for its VM's profile, and reading what it has (§12.3).
 router.include_router(cloud_app_vm_profile.router, tags=['VM profiles'])
+# An app holding its workspace awake for a window (§12.3).
+router.include_router(cloud_app_keep_awake.router, tags=['Keep awake'])
