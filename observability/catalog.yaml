@@ -151,6 +151,7 @@ components:
       - {name: igni_gateway_reconnects_total, type: counter, unit: '', attributes: []}
       - {name: igni_gateway_kicked_total, type: counter, unit: '', attributes: []}
       - {name: igni_gateway_token_expired_total, type: counter, unit: '', attributes: []}
+      - {name: igni_gateway_reauths_total, type: counter, unit: '', attributes: [result]}
       - {name: igni_gateway_auth_refused_total, type: counter, unit: '', attributes: []}
       - {name: igni_gateway_origin_refused_total, type: counter, unit: '', attributes: []}
       - {name: igni_gateway_vm_sign_ins_total, type: counter, unit: '', attributes: [state]}
@@ -194,6 +195,8 @@ components:
       - {name: igni_gateway_layers_failed_total, type: counter, unit: '', attributes: []}
       - {name: igni_gateway_layers_installed_total, type: counter, unit: '', attributes: []}
       - {name: igni_gateway_layer_reports_total, type: counter, unit: '', attributes: [outcome]}
+      - {name: igni_gateway_vms_killed_total, type: counter, unit: '', attributes: [reason]}
+      - {name: igni_gateway_vm_event_reports_total, type: counter, unit: '', attributes: [outcome]}
       - {name: igni_gateway_node_state, type: gauge, unit: '', attributes: [node, state]}
       - {name: igni_gateway_node_mem_total_mib, type: gauge, unit: '', attributes: [node]}
       - {name: igni_gateway_node_mem_available_mib, type: gauge, unit: '', attributes: [node]}
@@ -233,6 +236,14 @@ components:
       - {name: igni_node_memory_total_bytes, type: gauge, unit: 'By', attributes: [igni.node.id]}
       - {name: igni_node_memory_available_bytes, type: gauge, unit: 'By', attributes: [igni.node.id]}
       - {name: igni_node_placement_free_bytes, type: gauge, unit: 'By', attributes: [igni.node.id]}
+      - {name: igni_node_memory_committed_bytes, type: gauge, unit: 'By', attributes: [igni.node.id]}
+      - {name: igni_node_memory_granted_unbacked_bytes, type: gauge, unit: 'By', attributes: [igni.node.id]}
+      - {name: igni_node_memory_reserve_bytes, type: gauge, unit: 'By', attributes: [igni.node.id]}
+      - {name: igni_node_memory_pressure_some_ratio, type: gauge, unit: '1', attributes: [igni.node.id]}
+      - {name: igni_node_memory_pressure_full_ratio, type: gauge, unit: '1', attributes: [igni.node.id]}
+      - {name: igni_node_balloon_grows_refused_total, type: counter, unit: '{grow}', attributes: [igni.node.id]}
+      - {name: igni_node_balloon_grows_partial_total, type: counter, unit: '{grow}', attributes: [igni.node.id]}
+      - {name: igni_node_balloon_oom_deflates_below_reserve_total, type: counter, unit: '{deflate}', attributes: [igni.node.id]}
       - {name: igni_node_cpus, type: gauge, unit: '{cpu}', attributes: [igni.node.id]}
       - {name: igni_node_load1, type: gauge, unit: '1', attributes: [igni.node.id]}
       - {name: igni_node_cpu_seconds_total, type: counter, unit: 's', attributes: [igni.node.id, igni.cpu.mode]}

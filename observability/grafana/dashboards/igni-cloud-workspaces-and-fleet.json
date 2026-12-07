@@ -1098,16 +1098,235 @@
       }
     },
     {
+      "type": "timeseries",
+      "title": "VMs killed per hour by reason",
+      "description": "VMs a node lost without a suspend, as the nodes reported them to the gateway (Fleet 0.1.16 and later), by reason: `oom` (the kernel's OOM killer took the node agent or the VM, or the VM met its own limit), `node_restart`, `agent_stop`, `agent_restart`, `firecracker_exit`. Each is a workspace that lost its running processes unless it was paused since its last snapshot; its files are kept. `report refused` are events igni server dropped, `report failed` attempts to hand one over that will be retried.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (reason) (rate(igni_gateway_vms_killed_total{job=~\".*igni-gateway\", deployment_environment_name=~\"$env\"}[$__rate_interval])) * 3600",
+          "legendFormat": "{{reason}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (outcome) (rate(igni_gateway_vm_event_reports_total{job=~\".*igni-gateway\", deployment_environment_name=~\"$env\", outcome!=\"taken\"}[$__rate_interval])) * 3600",
+          "legendFormat": "report {{outcome}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "oom"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 11,
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 28
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Connection re-authentications per hour",
+      "description": "Open client connections that sent a fresh token before theirs ran out (Fleet 0.1.16 and later), by result: `renewed` moves the close to the new token's end, `refused` keeps the deadline the connection had, `halted` closed it (its producer may no longer run). \"token expired\" are connections closed at their token's end.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (result) (rate(igni_gateway_reauths_total{job=~\".*igni-gateway\", deployment_environment_name=~\"$env\"}[$__rate_interval])) * 3600",
+          "legendFormat": "{{result}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(rate(igni_gateway_token_expired_total{job=~\".*igni-gateway\", deployment_environment_name=~\"$env\"}[$__rate_interval])) * 3600",
+          "legendFormat": "token expired",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "renewed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "halted"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 12,
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 28
+      }
+    },
+    {
       "type": "row",
       "title": "Nodes",
-      "id": 11,
+      "id": 13,
       "collapsed": false,
       "panels": [],
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 28
+        "y": 37
       }
     },
     {
@@ -1323,12 +1542,12 @@
           "fields": ""
         }
       },
-      "id": 12,
+      "id": 14,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 0,
-        "y": 29
+        "y": 38
       }
     },
     {
@@ -1405,12 +1624,12 @@
           "sort": "desc"
         }
       },
-      "id": 13,
+      "id": 15,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 8,
-        "y": 29
+        "y": 38
       }
     },
     {
@@ -1486,12 +1705,12 @@
           "sort": "desc"
         }
       },
-      "id": 14,
+      "id": 16,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 16,
-        "y": 29
+        "y": 38
       }
     },
     {
@@ -1561,12 +1780,12 @@
           "sort": "desc"
         }
       },
-      "id": 15,
+      "id": 17,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 0,
-        "y": 38
+        "y": 47
       }
     },
     {
@@ -1643,12 +1862,12 @@
           "sort": "desc"
         }
       },
-      "id": 16,
+      "id": 18,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 8,
-        "y": 38
+        "y": 47
       }
     },
     {
@@ -1729,12 +1948,321 @@
           "sort": "desc"
         }
       },
-      "id": 17,
+      "id": 19,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 16,
-        "y": 38
+        "y": 47
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Node memory: committed against the reserve",
+      "description": "Per node (Fleet 0.1.16 and later): `committed` is what VMs back, what they were granted and do not back yet, the host's other anonymous memory (the node agent's included), shmem and kernel memory; `granted, not backed` the part of the grants the guests may still touch; `available` the kernel's MemAvailable; `reserve` the host reserve (`[memory] host_reserve_mib`), which no placement and no balloon grow may take. With committed close to total less the reserve, the node takes no more VMs and refuses grows.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_node_id) (igni_node_memory_total_bytes{job=~\".*igni-node-agent\", igni_node_id=~\"$node\", deployment_environment_name=~\"$env\"})",
+          "legendFormat": "{{igni_node_id}} total",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_node_id) (igni_node_memory_committed_bytes{job=~\".*igni-node-agent\", igni_node_id=~\"$node\", deployment_environment_name=~\"$env\"})",
+          "legendFormat": "{{igni_node_id}} committed",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_node_id) (igni_node_memory_granted_unbacked_bytes{job=~\".*igni-node-agent\", igni_node_id=~\"$node\", deployment_environment_name=~\"$env\"})",
+          "legendFormat": "{{igni_node_id}} granted, not backed",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_node_id) (igni_node_memory_available_bytes{job=~\".*igni-node-agent\", igni_node_id=~\"$node\", deployment_environment_name=~\"$env\"})",
+          "legendFormat": "{{igni_node_id}} available",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_node_id) (igni_node_memory_reserve_bytes{job=~\".*igni-node-agent\", igni_node_id=~\"$node\", deployment_environment_name=~\"$env\"})",
+          "legendFormat": "{{igni_node_id}} reserve",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 20,
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 0,
+        "y": 56
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Node memory pressure",
+      "description": "The host's memory pressure on each node (Fleet 0.1.16 and later, from /proc/pressure/memory, over the last 10 s): `some` is the share of time some task stalled waiting for memory, `full` the share every task did. Sustained `full` means the node is thrashing; worth an alert.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_node_id) (igni_node_memory_pressure_some_ratio{job=~\".*igni-node-agent\", igni_node_id=~\"$node\", deployment_environment_name=~\"$env\"})",
+          "legendFormat": "{{igni_node_id}} some",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_node_id) (igni_node_memory_pressure_full_ratio{job=~\".*igni-node-agent\", igni_node_id=~\"$node\", deployment_environment_name=~\"$env\"})",
+          "legendFormat": "{{igni_node_id}} full",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 21,
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 8,
+        "y": 56
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Balloon grows refused per hour",
+      "description": "Per node (Fleet 0.1.16 and later): balloon grows refused because the host had no room above its reserve and low watermark (the guest waits while paused and idle VMs make room), grows that got only part of what they asked, and guests' own out-of-memory deflates that took the host below its reserve (the host cannot refuse those).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (igni_node_id) (rate(igni_node_balloon_grows_refused_total{job=~\".*igni-node-agent\", igni_node_id=~\"$node\", deployment_environment_name=~\"$env\"}[$__rate_interval])) * 3600",
+          "legendFormat": "{{igni_node_id}} refused",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (igni_node_id) (rate(igni_node_balloon_grows_partial_total{job=~\".*igni-node-agent\", igni_node_id=~\"$node\", deployment_environment_name=~\"$env\"}[$__rate_interval])) * 3600",
+          "legendFormat": "{{igni_node_id}} partial",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (igni_node_id) (rate(igni_node_balloon_oom_deflates_below_reserve_total{job=~\".*igni-node-agent\", igni_node_id=~\"$node\", deployment_environment_name=~\"$env\"}[$__rate_interval])) * 3600",
+          "legendFormat": "{{igni_node_id}} deflated below reserve",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 22,
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 16,
+        "y": 56
       }
     },
     {
@@ -1815,12 +2343,12 @@
           "sort": "desc"
         }
       },
-      "id": 18,
+      "id": 23,
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 47
+        "y": 65
       }
     },
     {
@@ -1890,18 +2418,18 @@
           "sort": "desc"
         }
       },
-      "id": 19,
+      "id": 24,
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 47
+        "y": 65
       }
     },
     {
       "type": "timeseries",
       "title": "Node lifecycle events per hour",
-      "description": "What the node agents did: idle suspends, memory-pressure reclaims, pauses, hot and cold resumes, placements refused and more, per hour. Pressure reclaims and placements refused are the ones that mean a node is short of memory.",
+      "description": "What the node agents did: idle suspends, memory-pressure reclaims, pauses, hot and cold resumes, placements refused and more, per hour. Pressure reclaims and placements refused are the ones that mean a node is short of memory; from Fleet 0.1.16 also `grant_reclaims` (idle VMs shrunk back to their normal size to make room) and `deflate_off_starts` (VMs started with their balloon's deflate on OOM off).",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1965,25 +2493,25 @@
           "sort": "desc"
         }
       },
-      "id": 20,
+      "id": 25,
       "gridPos": {
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 56
+        "y": 74
       }
     },
     {
       "type": "row",
       "title": "Per VM",
-      "id": 21,
+      "id": 26,
       "collapsed": false,
       "panels": [],
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 63
+        "y": 81
       }
     },
     {
@@ -2053,12 +2581,12 @@
           "sort": "desc"
         }
       },
-      "id": 22,
+      "id": 27,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 0,
-        "y": 64
+        "y": 82
       }
     },
     {
@@ -2128,12 +2656,12 @@
           "sort": "desc"
         }
       },
-      "id": 23,
+      "id": 28,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 8,
-        "y": 64
+        "y": 82
       }
     },
     {
@@ -2236,12 +2764,12 @@
           "sort": "desc"
         }
       },
-      "id": 24,
+      "id": 29,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 16,
-        "y": 64
+        "y": 82
       }
     },
     {
@@ -2322,12 +2850,12 @@
           "sort": "desc"
         }
       },
-      "id": 25,
+      "id": 30,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 0,
-        "y": 73
+        "y": 91
       }
     },
     {
@@ -2408,12 +2936,12 @@
           "sort": "desc"
         }
       },
-      "id": 26,
+      "id": 31,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 8,
-        "y": 73
+        "y": 91
       }
     },
     {
@@ -2494,12 +3022,12 @@
           "sort": "desc"
         }
       },
-      "id": 27,
+      "id": 32,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 16,
-        "y": 73
+        "y": 91
       }
     },
     {
@@ -2579,12 +3107,12 @@
           "sort": "desc"
         }
       },
-      "id": 28,
+      "id": 33,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 0,
-        "y": 82
+        "y": 100
       }
     },
     {
@@ -2774,12 +3302,12 @@
           "fields": ""
         }
       },
-      "id": 29,
+      "id": 34,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 8,
-        "y": 82
+        "y": 100
       }
     },
     {
@@ -2849,25 +3377,25 @@
           "sort": "desc"
         }
       },
-      "id": 30,
+      "id": 35,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 16,
-        "y": 82
+        "y": 100
       }
     },
     {
       "type": "row",
       "title": "Workspaces and nodes as igni server sees them",
-      "id": 31,
+      "id": 36,
       "collapsed": false,
       "panels": [],
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 91
+        "y": 109
       }
     },
     {
@@ -2934,12 +3462,12 @@
           "sort": "desc"
         }
       },
-      "id": 32,
+      "id": 37,
       "gridPos": {
         "h": 11,
         "w": 12,
         "x": 0,
-        "y": 92
+        "y": 110
       }
     },
     {
@@ -3006,12 +3534,12 @@
           "sort": "desc"
         }
       },
-      "id": 33,
+      "id": 38,
       "gridPos": {
         "h": 11,
         "w": 12,
         "x": 12,
-        "y": 92
+        "y": 110
       }
     },
     {
@@ -3078,12 +3606,12 @@
           "sort": "desc"
         }
       },
-      "id": 34,
+      "id": 39,
       "gridPos": {
         "h": 11,
         "w": 12,
         "x": 0,
-        "y": 103
+        "y": 121
       }
     },
     {
@@ -3161,12 +3689,12 @@
           "sort": "desc"
         }
       },
-      "id": 35,
+      "id": 40,
       "gridPos": {
         "h": 11,
         "w": 12,
         "x": 12,
-        "y": 103
+        "y": 121
       }
     },
     {
@@ -3267,12 +3795,12 @@
           "sort": "desc"
         }
       },
-      "id": 36,
+      "id": 41,
       "gridPos": {
         "h": 11,
         "w": 12,
         "x": 0,
-        "y": 114
+        "y": 132
       }
     },
     {
@@ -3459,12 +3987,12 @@
           "fields": ""
         }
       },
-      "id": 37,
+      "id": 42,
       "gridPos": {
         "h": 11,
         "w": 12,
         "x": 12,
-        "y": 114
+        "y": 132
       }
     },
     {
@@ -3542,12 +4070,12 @@
           "sort": "desc"
         }
       },
-      "id": 38,
+      "id": 43,
       "gridPos": {
         "h": 11,
         "w": 12,
         "x": 0,
-        "y": 125
+        "y": 143
       }
     },
     {
@@ -3707,25 +4235,25 @@
           "fields": ""
         }
       },
-      "id": 39,
+      "id": 44,
       "gridPos": {
         "h": 11,
         "w": 12,
         "x": 12,
-        "y": 125
+        "y": 143
       }
     },
     {
       "type": "row",
       "title": "Licence and background work",
-      "id": 40,
+      "id": 45,
       "collapsed": false,
       "panels": [],
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 136
+        "y": 154
       }
     },
     {
@@ -3832,12 +4360,12 @@
         "wideLayout": true,
         "showPercentChange": false
       },
-      "id": 41,
+      "id": 46,
       "gridPos": {
         "h": 4,
         "w": 8,
         "x": 0,
-        "y": 137
+        "y": 155
       }
     },
     {
@@ -3904,12 +4432,12 @@
         "wideLayout": true,
         "showPercentChange": false
       },
-      "id": 42,
+      "id": 47,
       "gridPos": {
         "h": 4,
         "w": 8,
         "x": 8,
-        "y": 137
+        "y": 155
       }
     },
     {
@@ -3973,12 +4501,12 @@
         "wideLayout": true,
         "showPercentChange": false
       },
-      "id": 43,
+      "id": 48,
       "gridPos": {
         "h": 4,
         "w": 8,
         "x": 16,
-        "y": 137
+        "y": 155
       }
     },
     {
@@ -4048,12 +4576,12 @@
           "sort": "desc"
         }
       },
-      "id": 44,
+      "id": 49,
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 141
+        "y": 159
       }
     },
     {
@@ -4123,12 +4651,12 @@
           "sort": "desc"
         }
       },
-      "id": 45,
+      "id": 50,
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 141
+        "y": 159
       }
     }
   ]

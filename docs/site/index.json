@@ -764,7 +764,7 @@
       "package": "server",
       "slug": "changelog",
       "title": "igni server: changes and upgrades",
-      "description": "The API, portal and migrations: what each release from 0.7.0 to 0.14.1 changed and how to upgrade.",
+      "description": "The API, portal and migrations: what each release from 0.7.0 to 0.14.2 changed and how to upgrade.",
       "category": "release-notes",
       "order": 10,
       "file": "server/0.14/changelog.md",
@@ -838,6 +838,11 @@
           "level": 2,
           "id": "igni-server-0-14-1-a-long-chat-reads-a-fraction-of-what-it-read",
           "title": "igni server 0.14.1: a long chat reads a fraction of what it read"
+        },
+        {
+          "level": 2,
+          "id": "igni-server-0-14-2-one-vm-s-memory-no-longer-takes-a-node-down",
+          "title": "igni server 0.14.2: one VM's memory no longer takes a node down"
         },
         {
           "level": 2,

@@ -517,6 +517,7 @@ use those menus, or use the Trace explorer's search panels.
 | Fleet gateway and node agents | traces and metrics (Cloud workspaces & Fleet) | 0.1.14 and later |
 | Fleet gateway | each VM's network and disk traffic and each node's CPU, to igni server | 0.1.14 and later |
 | Fleet gateway and node agents | each VM's disk space used against its size (volume, memory state) and each node's filesystems, to igni server and over OTLP | 0.1.16 and later |
+| Fleet gateway and node agents | node memory committed against the host reserve, memory pressure, balloon grows refused, VMs killed by reason and connection re-authentications (Cloud workspaces & Fleet) | 0.1.16 and later |
 | Extensions | traces, metrics and logs | igni-service and igni-extension 0.3.0 and later, with the `otel` extra |
 
 A component that does not send yet leaves its panels empty and breaks
