@@ -1945,6 +1945,41 @@ def fleet() -> dict[str, Any]:
         ),
         w=8,
     )
+    g.add(
+        timeseries(
+            'VMs killed per hour by reason',
+            'VMs a node lost without a suspend, as the nodes reported them to the gateway (Fleet 0.1.16 and '
+            'later), by reason: `oom` (the kernel\'s OOM killer took the node agent or the VM, or the VM met '
+            'its own limit), `node_restart`, `agent_stop`, `agent_restart`, `firecracker_exit`. Each is a '
+            'workspace that lost its running processes unless it was paused since its last snapshot; its '
+            'files are kept. `report refused` are events igni server dropped, `report failed` attempts to '
+            'hand one over that will be retried.',
+            [
+                (f'sum by (reason) (rate(igni_gateway_vms_killed_total{{{GATEWAY}}}[{RATE}])) * 3600', '{{reason}}'),
+                (
+                    f'sum by (outcome) (rate(igni_gateway_vm_event_reports_total{{{GATEWAY}, outcome!="taken"}}[{RATE}])) * 3600',
+                    'report {{outcome}}',
+                ),
+            ],
+            overrides=[_color('oom', 'red')],
+        ),
+        w=12,
+    )
+    g.add(
+        timeseries(
+            'Connection re-authentications per hour',
+            'Open client connections that sent a fresh token before theirs ran out (Fleet 0.1.16 and later), '
+            'by result: `renewed` moves the close to the new token\'s end, `refused` keeps the deadline the '
+            'connection had, `halted` closed it (its producer may no longer run). "token expired" are '
+            'connections closed at their token\'s end.',
+            [
+                (f'sum by (result) (rate(igni_gateway_reauths_total{{{GATEWAY}}}[{RATE}])) * 3600', '{{result}}'),
+                (f'sum(rate(igni_gateway_token_expired_total{{{GATEWAY}}}[{RATE}])) * 3600', 'token expired'),
+            ],
+            overrides=[_color('renewed', 'green'), _color('halted', 'red')],
+        ),
+        w=12,
+    )
 
     g.row('Nodes')
     g.add(
@@ -2068,6 +2103,68 @@ def fleet() -> dict[str, Any]:
         ),
         w=8,
     )
+    g.add(
+        timeseries(
+            'Node memory: committed against the reserve',
+            'Per node (Fleet 0.1.16 and later): `committed` is what VMs back, what they were granted and do '
+            'not back yet, the host\'s other anonymous memory (the node agent\'s included), shmem and kernel '
+            'memory; `granted, not backed` the part of the grants the guests may still touch; `available` the '
+            'kernel\'s MemAvailable; `reserve` the host reserve (`[memory] host_reserve_mib`), which no '
+            'placement and no balloon grow may take. With committed close to total less the reserve, the '
+            'node takes no more VMs and refuses grows.',
+            [
+                (f'max by (igni_node_id) (igni_node_memory_total_bytes{{{NODE}}})', '{{igni_node_id}} total'),
+                (f'max by (igni_node_id) (igni_node_memory_committed_bytes{{{NODE}}})', '{{igni_node_id}} committed'),
+                (
+                    f'max by (igni_node_id) (igni_node_memory_granted_unbacked_bytes{{{NODE}}})',
+                    '{{igni_node_id}} granted, not backed',
+                ),
+                (f'max by (igni_node_id) (igni_node_memory_available_bytes{{{NODE}}})', '{{igni_node_id}} available'),
+                (f'max by (igni_node_id) (igni_node_memory_reserve_bytes{{{NODE}}})', '{{igni_node_id}} reserve'),
+            ],
+            unit='bytes',
+        ),
+        w=8,
+    )
+    g.add(
+        timeseries(
+            'Node memory pressure',
+            'The host\'s memory pressure on each node (Fleet 0.1.16 and later, from /proc/pressure/memory, '
+            'over the last 10 s): `some` is the share of time some task stalled waiting for memory, `full` '
+            'the share every task did. Sustained `full` means the node is thrashing; worth an alert.',
+            [
+                (f'max by (igni_node_id) (igni_node_memory_pressure_some_ratio{{{NODE}}})', '{{igni_node_id}} some'),
+                (f'max by (igni_node_id) (igni_node_memory_pressure_full_ratio{{{NODE}}})', '{{igni_node_id}} full'),
+            ],
+            unit='percentunit',
+            thresholds=[(None, 'transparent'), (0.1, 'red')],
+        ),
+        w=8,
+    )
+    g.add(
+        timeseries(
+            'Balloon grows refused per hour',
+            'Per node (Fleet 0.1.16 and later): balloon grows refused because the host had no room above its '
+            'reserve and low watermark (the guest waits while paused and idle VMs make room), grows that got '
+            'only part of what they asked, and guests\' own out-of-memory deflates that took the host below '
+            'its reserve (the host cannot refuse those).',
+            [
+                (
+                    f'sum by (igni_node_id) (rate(igni_node_balloon_grows_refused_total{{{NODE}}}[{RATE}])) * 3600',
+                    '{{igni_node_id}} refused',
+                ),
+                (
+                    f'sum by (igni_node_id) (rate(igni_node_balloon_grows_partial_total{{{NODE}}}[{RATE}])) * 3600',
+                    '{{igni_node_id}} partial',
+                ),
+                (
+                    f'sum by (igni_node_id) (rate(igni_node_balloon_oom_deflates_below_reserve_total{{{NODE}}}[{RATE}])) * 3600',
+                    '{{igni_node_id}} deflated below reserve',
+                ),
+            ],
+        ),
+        w=8,
+    )
 
     g.add(
         timeseries(
@@ -2108,7 +2205,9 @@ def fleet() -> dict[str, Any]:
             'Node lifecycle events per hour',
             'What the node agents did: idle suspends, memory-pressure reclaims, pauses, hot and cold '
             'resumes, placements refused and more, per hour. Pressure reclaims and placements refused '
-            'are the ones that mean a node is short of memory.',
+            'are the ones that mean a node is short of memory; from Fleet 0.1.16 also `grant_reclaims` (idle '
+            'VMs shrunk back to their normal size to make room) and `deflate_off_starts` (VMs started with '
+            'their balloon\'s deflate on OOM off).',
             [(f'sum by (igni_event) (rate(igni_node_events_total{{{NODE}}}[{RATE}])) * 3600', '{{igni_event}}')],
             stack=True,
         ),

@@ -15,6 +15,15 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-07
+
+Additions only, nothing removed. A cloud VM lost without being saved is recorded and shown (tenant migration
+`t0048_vm_killed_events` adds its table), Cloud workspaces › Usage shows each workspace's disk space, and
+`GET /v1/portal/orgs/{org_id}/vm-profiles/{profile_id}` answers. The offline bundle carries Fleet 0.1.16, whose node
+agents no longer let one VM's memory take a node down and whose guest image runs igni-core 1.0.21; the
+`igni-decisions` image installs igni-core 1.0.21. Upgrade Fleet's node agents first (with their new systemd unit),
+then the gateway, then igni server.
+
 ### Added
 
 - **A cloud VM lost without being saved is reported, with why and what it kept.** When Fleet's node agent was killed
@@ -40,6 +49,29 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   disk). The Cloud workspaces & Fleet dashboard draws them and Fleet's own `igni_node_vm_disk_*_bytes` and
   `igni_node_disk_*_bytes`: the fullest workspace volumes, disk used by each VM, what the VMs hold per node, how full
   and how free each node's disks are, and each organisation's disk used against its size.
+- **Fleet's memory safeguards and lost VMs in your Grafana.** The Cloud workspaces & Fleet dashboard draws Fleet
+  0.1.16's new metrics: each node's memory committed against its host reserve, with what is granted and not backed
+  and what is available (`igni_node_memory_*_bytes`), its memory pressure (`igni_node_memory_pressure_some_ratio`,
+  `_full_ratio`), balloon grows refused or cut short and guests' deflates below the reserve
+  (`igni_node_balloon_*_total`), VMs killed by reason (`igni_gateway_vms_killed_total`) with the events the gateway
+  could not hand to igni server, and connection re-authentications by result (`igni_gateway_reauths_total`).
+
+### Changed
+
+- **The offline bundle carries Fleet 0.1.16** (was 0.1.15): one VM's memory no longer takes a node down. The node
+  agent's own memory stays a few tens of MiB whatever its VMs hold, each VM runs in a cgroup of its own with its own
+  limit and the kernel takes a VM before the agent, each node keeps a host reserve that no placement or balloon grow
+  may take (`[memory] host_reserve_mib`, by default the larger of 1 GiB and a tenth of the host's memory, so nodes
+  may take fewer VMs), `[balloon] deflate_on_oom` defaults to `auto`, and a VM lost without a suspend is reported
+  with why. It also measures each VM's disks, lets a client's connection outlive its token by re-authenticating on
+  the open socket, and its guest image runs igni-core 1.0.21: a cloud turn reads only the runs that changed since
+  the last one (100 turns: 6.1 MB from PostgreSQL instead of 30.5 MB), a PII refusal names what it found and where
+  (never the value) and lets reserved example names pass, a cancel withdraws the run's approvals everywhere, and a
+  model switch made before igni server's model list arrived answers `not_ready` instead of calling the model
+  unknown.
+- **The `igni-decisions` image installs igni-core 1.0.21** (was 1.0.20).
+- **The Helm chart is 0.5.2** (was 0.5.1), for the new `appVersion` and the Cloud workspaces & Fleet dashboard's new
+  panels.
 
 ### Fixed
 
@@ -1503,7 +1535,8 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.14.1...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.14.2...HEAD
+[0.14.2]: https://github.com/ignite-ember/igni-server/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/ignite-ember/igni-server/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/ignite-ember/igni-server/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/ignite-ember/igni-server/compare/v0.12.3...v0.13.0

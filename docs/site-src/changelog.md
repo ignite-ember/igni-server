@@ -6,19 +6,19 @@ igni server is the API, the portal and the migrations. It versions on its own ca
 
 | Package | What it is | Repository | Version now |
 |---|---|---|---|
-| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.14.1 |
+| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.14.2 |
 
-The **Helm chart** version (`0.5.1`) moves independently of the server app version. Keep the two separate.
+The **Helm chart** version (`0.5.2`) moves independently of the server app version. Keep the two separate.
 
 ## What is published
 
-As of 2026-12-06:
+As of 2026-12-07:
 
 | | Published |
 |---|---|
-| igni server | the git tags **v0.14.1** (and **v0.14.0**, **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
+| igni server | the git tags **v0.14.2** (and **v0.14.1**, **v0.14.0**, **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
-**This documentation describes 0.14.1** — the current release, which is the version the rest of the server pages are written against.
+**This documentation describes 0.14.2** — the current release, which is the version the rest of the server pages are written against.
 
 ## igni server 0.7.0: the pools are gone
 
@@ -181,6 +181,17 @@ The offline bundle carries Fleet 0.1.10 (igni-core 1.0.15 in its guest image), A
 - **A tool call the person refuses is counted and traced as denied**, so the dashboards' denial panels fill.
 - **An idle deployment's traces no longer grow by the minute**: a long poll exports one request span, with `igni.long_poll.rechecks`, instead of a span for every SQL statement of every recheck.
 - **"Runs per minute and how they failed"** lists `run_error`, which igni-app 1.0.20 marks a failed run with.
+
+## igni server 0.14.2: one VM's memory no longer takes a node down
+
+**0.14.2 is additions only; tenant migration `t0048_vm_killed_events` adds a table.** The offline bundle carries Fleet 0.1.16, whose guest image runs igni-core 1.0.21, and the `igni-decisions` image installs igni-core 1.0.21; the chart is 0.5.2. Upgrade Fleet's node agents first, installing their new systemd unit (`OOMPolicy=continue`, `OOMScoreAdjust=-900`) before each restart, then the gateway, then igni server. Expect nodes to take fewer VMs: each keeps a host reserve (`[memory] host_reserve_mib`, by default the larger of 1 GiB and a tenth of the host's memory).
+
+- **One VM's memory no longer takes a node down** (Fleet 0.1.16): the node agent's own memory stays bounded, each VM runs in a cgroup of its own with its own limit, the kernel takes a VM before the agent, and no placement or balloon grow takes the host reserve.
+- **A cloud VM lost without being saved is reported**, with why and whether it starts where it left off or from a clean boot that kept its files: on Cloud workspaces › Usage as "Stopped unexpectedly", `GET /v1/portal/orgs/{org_id}/vm-events` for the organisation's admins and `GET /v1/vm/events` for the VM's owner.
+- **Cloud workspaces › Usage shows Disk used**: each workspace's volume against its size and its memory state on the node, and each node's disks for a super admin (Fleet 0.1.16).
+- **The Cloud workspaces & Fleet dashboard** draws disk space, each node's memory committed against its reserve, its memory pressure and refused balloon grows, VMs killed by reason and connection re-authentications.
+- **igni-core 1.0.21** in the guest image and the decision model image: a cloud turn reads only the runs that changed since the last one, a PII refusal names what it found and where, and a model switch made before the model list arrived answers `not_ready`.
+- `GET /v1/portal/orgs/{org_id}/vm-profiles/{profile_id}` answers the profile instead of `405`.
 
 ## Where the release notes live
 
