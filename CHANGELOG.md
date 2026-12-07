@@ -15,6 +15,17 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-07
+
+The capacity wave and the customer's D-items. How many workspaces run at once is set level by level (the
+server's default, an organisation's ceiling and its own limit, each app's and each profile's), with a priority,
+and a wake over a limit or with no room waits in Fleet's queue with its reason and its place in line, which the
+portal shows; a profile's failed layer can be rebuilt from the portal; fifteen new alert rules say when the cloud
+runs out of room and what to do; and an app's VMs approve their own tool calls by the policy its org admin sets
+(customer request D-FR2). The offline bundle carries Fleet 0.1.17 and the `igni-decisions` image installs
+igni-core 1.0.22; the chart is 0.6.0. Two alert rules change meaning (see Changed). Upgrade Fleet first (the node
+agents and the gateway), then igni server.
+
 Migrations: platform `0050` (`platform_capacity_caps`, one row inserted with the defaults, and
 `org_capacity_quotas`) and tenant `t0049_running_limits` (`org_apps.max_running`, `org_apps.priority`,
 `vm_profiles.max_running`). No backfill; every new value is null or a default, so nothing changes until someone
@@ -104,6 +115,19 @@ changes it.
   route keyed on the name keeps working; a threshold tuned for the old meaning does not.
 - **`IgniNodeWakeErrors` no longer counts `insufficient_memory`.** `IgniNodeRefusingStarts` owns a node refusing for
   memory, so one refusal pages once.
+- **The offline bundle carries Fleet 0.1.17** (was 0.1.16): running limits, priority and a visible queue enforced by
+  its gateway; a stopping node agent unmaps its volumes, so an upgrade no longer leaves VMs failing with
+  `dmsetup create …-prep failed: … Device or resource busy`; a layer whose build failed for the builder's own
+  reasons is built again after a back-off; a large guest's warm base is built in the background with the time its
+  size needs, and half-built bases are removed; builds and suspends are refused while the data disk is nearly full;
+  and the guest image's identity follows its contents. Its guest image runs igni-core 1.0.22. Fleet's own changelog
+  has the upgrade steps; the gateway applies its migration 22 at start.
+- **The `igni-decisions` image installs igni-core 1.0.22** (was 1.0.21).
+- **The Helm chart is 0.6.0** (was 0.5.2), for the new `appVersion`, the capacity alert rules and the Cloud
+  workspaces & Fleet dashboard's queue panels.
+- **A patch release can come from its hotfix branch** (`release/<major>.<minor>.x`), not only from main, when the
+  branch holds a release tag of that minor and CD passed on it. `docs/RELEASING.md` says how to cut, fix, tag and
+  release a hotfix. `:latest` moves only to the newest release.
 
 ## [0.14.2] - 2026-12-07
 
@@ -1625,7 +1649,8 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.14.2...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/ignite-ember/igni-server/compare/v0.14.2...v0.15.0
 [0.14.2]: https://github.com/ignite-ember/igni-server/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/ignite-ember/igni-server/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/ignite-ember/igni-server/compare/v0.13.0...v0.14.0

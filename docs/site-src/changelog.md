@@ -6,9 +6,9 @@ igni server is the API, the portal and the migrations. It versions on its own ca
 
 | Package | What it is | Repository | Version now |
 |---|---|---|---|
-| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.14.2 |
+| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.15.0 |
 
-The **Helm chart** version (`0.5.2`) moves independently of the server app version. Keep the two separate.
+The **Helm chart** version (`0.6.0`) moves independently of the server app version. Keep the two separate.
 
 ## What is published
 
@@ -16,9 +16,9 @@ As of 2026-12-07:
 
 | | Published |
 |---|---|
-| igni server | the git tags **v0.14.2** (and **v0.14.1**, **v0.14.0**, **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
+| igni server | the git tags **v0.15.0** (and **v0.14.2**, **v0.14.1**, **v0.14.0**, **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
-**This documentation describes 0.14.2** — the current release, which is the version the rest of the server pages are written against.
+**This documentation describes 0.15.0** — the current release, which is the version the rest of the server pages are written against.
 
 ## igni server 0.7.0: the pools are gone
 
@@ -192,6 +192,18 @@ The offline bundle carries Fleet 0.1.10 (igni-core 1.0.15 in its guest image), A
 - **The Cloud workspaces & Fleet dashboard** draws disk space, each node's memory committed against its reserve, its memory pressure and refused balloon grows, VMs killed by reason and connection re-authentications.
 - **igni-core 1.0.21** in the guest image and the decision model image: a cloud turn reads only the runs that changed since the last one, a PII refusal names what it found and where, and a model switch made before the model list arrived answers `not_ready`.
 - `GET /v1/portal/orgs/{org_id}/vm-profiles/{profile_id}` answers the profile instead of `405`.
+
+## igni server 0.15.0: how many workspaces run at once
+
+**0.15.0 is the capacity wave; shared-plane migrations `0050` and `0051_layer_rebuild` and tenant migrations `t0049_running_limits`, `t0050_layer_rebuild` and `t0051_approvals` add tables and nullable columns, with no backfill.** The offline bundle carries Fleet 0.1.17, whose guest image runs igni-core 1.0.22, and the `igni-decisions` image installs igni-core 1.0.22; the chart is 0.6.0. Upgrade Fleet first (the node agents and the gateway, in either order), then igni server. Until someone sets a limit, Fleet admits as it did before.
+
+- **How many workspaces run at once, set level by level**: the server's default and each organisation's ceiling (a super admin's), the organisation's own limit (its admins'), and each app's and each profile's. A priority 1–9, and the longest a start may wait for room (60–3600 s, 15 minutes by default). Lowering a limit stops nothing running.
+- **Who waits for room**, on Cloud workspaces › Usage: why each start waits, how long, its place in line and, once the cloud knows, about when it starts. A wait that gave up is audited.
+- **A profile's failed layer can be rebuilt** from its Packages tab, and Fleet builds such a layer again by itself after a back-off.
+- **An app's VMs approve their own tool calls by the policy its org admin sets** (Ask, By the group's rules, or Approve every call in its workspace), signed into the group's pack.
+- **Fifteen new alert rules** in `igni-otel.fleet` say when the cloud runs out of room and what to do, each with a runbook and a promtool test.
+- **Fleet 0.1.17** in the offline bundle: the limits and the queue; a stopping node agent unmaps its volumes, so an upgrade no longer leaves VMs failing with `dmsetup create …-prep failed: … Device or resource busy`; a large guest's warm base is built in the background; half-built bases are removed; and builds and suspends are refused while the data disk is nearly full.
+- **igni-core 1.0.22** in the guest image and the decision model image: sandbox approvals, and a workflow `agent()` call the provider refuses fails with the provider's reason.
 
 ## Where the release notes live
 
