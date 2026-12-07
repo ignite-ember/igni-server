@@ -53,7 +53,7 @@ const ORG_CAPACITY = {
   org_id: ORG,
   own: { max_running: 10, own_max_running: null, count_people: null, priority: 7, app_priority_min: 3, app_priority_max: 8, max_wait_s: null },
   effective: { ceiling: 10, max_running: 10, count_people: false, priority: 7, app_priority_min: 3, app_priority_max: 8, max_wait_s: 900 },
-  server: { max_running: 20, count_people: false, default_priority: 5, max_wait_s: 900 },
+  server: { max_running: 20, count_people: false, default_priority: 5, max_wait_s: 900, aging_step_s: 60 },
   capped_by: null,
   running: 7,
   waiting: 3,

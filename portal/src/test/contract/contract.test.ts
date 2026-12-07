@@ -30,7 +30,7 @@ function lock(): { commit: string | null; files: Map<string, string> } {
 describe('the capacity contract copies', () => {
   test('the lock names the SDK commit and every copied file', () => {
     const { commit, files } = lock()
-    expect(commit).toBeTruthy()
+    expect(commit).toMatch(/^[0-9a-f]{40}$/)
     const copies = readdirSync(CONTRACT_DIR).filter((f) => f.endsWith('.json'))
     expect(copies).toEqual(['cloud-live-capacity.example.json'])
     expect([...files.keys()].sort()).toEqual(copies)

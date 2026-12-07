@@ -21,6 +21,8 @@ export interface PlatformCapacityCaps extends CapacityApplied {
   default_priority: number
   max_wait_s: number
   aging_step_s: number
+  revision?: string
+  updated_by?: string | null
   updated_at?: string | null
 }
 
@@ -57,7 +59,7 @@ export interface OrgCapacity extends CapacityApplied {
   own: OrgCapacityOwn
   effective: OrgCapacityEffective
   /** The server's defaults, what an empty value here inherits. */
-  server: Pick<PlatformCapacityCaps, 'max_running' | 'count_people' | 'default_priority' | 'max_wait_s'>
+  server: PlatformCapacityCapsBody
   /** `server`: the own limit stored is above the ceiling and is served clamped to it. */
   capped_by: 'server' | null
   /** From the last snapshot; null while it is stale. */
@@ -100,7 +102,10 @@ export interface WaiterDetail {
  * `class` are kept as strings: a newer Fleet may send ones this does not know.
  */
 export interface OrgWaiter {
-  org_id?: string
+  org_id: string
+  user_id?: string | null
+  /** Its profile's name. */
+  profile?: string | null
   kind: 'person' | 'app' | 'space' | string
   producer_id: string
   app_id: string | null
@@ -111,12 +116,13 @@ export interface OrgWaiter {
   /** `org_limit`, `app_limit`, `profile_limit`, `memory`, or one this portal does not know. */
   reason: string
   blocked_by: string[]
-  /** 1 is next, within the queue it waits in. */
+  /** 1 is next, within the queue it waits in; below 1 is not shown. */
   position: number
   limit: number | null
   running: number | null
-  priority: number
-  level: number
+  /** Null from a gateway that does not say. */
+  priority: number | null
+  level: number | null
   since: string
   /** Only with enough history; null shows the position alone. */
   eta_s: number | null

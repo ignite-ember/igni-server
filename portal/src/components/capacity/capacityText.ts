@@ -48,7 +48,8 @@ export function whyWaiting(w: Pick<OrgWaiter, 'reason' | 'limit' | 'detail_text'
 
 /** The plain facts of a wait, each said on its own: how long so far, its place, and when it may start. */
 export function waitFacts(w: Pick<OrgWaiter, 'since' | 'position' | 'eta_s'>, now: number): string[] {
-  const facts = [`waiting ${formatDuration((now - Date.parse(w.since)) / 1000)}`, `${ordinal(w.position)} in line`]
+  const facts = [`waiting ${formatDuration((now - Date.parse(w.since)) / 1000)}`]
+  if (w.position >= 1) facts.push(`${ordinal(w.position)} in line`)
   if (w.eta_s !== null) facts.push(w.eta_s < 60 ? 'about a minute' : `about ${formatDuration(w.eta_s)}`)
   return facts
 }

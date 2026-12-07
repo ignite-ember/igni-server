@@ -83,6 +83,15 @@ describe('Waiting for room', () => {
     expect(row.textContent).not.toMatch(/MiB|insufficient/)
   })
 
+  test('a gateway that sends no priority or level is still listed', async () => {
+    const [w] = orgWaiters('org_a', false)
+    serve(liveWith([{ ...w, priority: null, level: null }]))
+    renderWithProviders(<Now />)
+    const [row] = (await list()).getAllByRole('listitem')
+    expect(within(row).getByText("Your organisation's limit of 10 is reached")).toBeInTheDocument()
+    expect(within(row).getByText('4th in line')).toBeInTheDocument()
+  })
+
   test("a profile's limit, and a reason this portal does not know", async () => {
     const [w] = orgWaiters('org_a', false)
     serve(liveWith([{ ...w, reason: 'profile_limit', limit: 3 }, { ...w, producer_id: 'x', name: 'Other', reason: 'gpu_limit', detail_text: null }]))

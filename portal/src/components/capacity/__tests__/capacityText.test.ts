@@ -43,6 +43,10 @@ describe('the facts of a wait', () => {
     expect(waitFacts({ since: '2026-12-07T09:59:50Z', position: 1, eta_s: 120 }, now)).toEqual(['waiting under a minute', '1st in line', 'about 2 min'])
     expect(waitFacts({ since: '2026-12-07T09:59:50Z', position: 2, eta_s: 30 }, now)).toEqual(['waiting under a minute', '2nd in line', 'about a minute'])
   })
+
+  test('a place below 1 is not said', () => {
+    expect(waitFacts({ since: '2026-12-07T09:57:00Z', position: 0, eta_s: null }, now)).toEqual(['waiting 3 min'])
+  })
 })
 
 describe('the applying note', () => {
