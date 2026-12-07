@@ -2447,6 +2447,46 @@ def fleet() -> dict[str, Any]:
     )
     g.add(
         timeseries(
+            'Waiting for room per organisation',
+            'Wakes waiting for room by organisation and reason, from the Fleet snapshot igni server reads '
+            'for the portal\'s Usage page (Fleet 0.1.17 and later). `org_limit`, `app_limit` and '
+            '`profile_limit` wait behind the organisation\'s own running limits; `memory` waits for a node '
+            'with room, which only more capacity fixes.',
+            [
+                (
+                    f'topk({TOP}, '
+                    + org_named(f'max by (igni_org_id, igni_queue_reason) (igni_cloud_queue_waiting{{{CLOUD}}})')
+                    + ')',
+                    '{{igni_org_name}} {{igni_queue_reason}}',
+                )
+            ],
+            legend_calcs=(),
+        ),
+        w=12,
+        h=LIST_H,
+    )
+    g.add(
+        timeseries(
+            'Longest wait for room per organisation',
+            'How long the oldest wake waiting for room has waited, by organisation and reason, from the '
+            'same snapshot. Thirty minutes behind an organisation\'s own limits raises IgniOrgQueueBacklog; '
+            'a long wait for memory is IgniQueueWaitLong, read from the gateway\'s own histogram.',
+            [
+                (
+                    f'topk({TOP}, '
+                    + org_named(f'max by (igni_org_id, igni_queue_reason) (igni_cloud_queue_oldest_seconds{{{CLOUD}}})')
+                    + ')',
+                    '{{igni_org_name}} {{igni_queue_reason}}',
+                )
+            ],
+            unit='s',
+            legend_calcs=(),
+        ),
+        w=12,
+        h=LIST_H,
+    )
+    g.add(
+        timeseries(
             'Traffic by kind of workspace',
             'Network and disk bytes per second by who the workspaces belong to: `person`, `app` or '
             '`space`, across the selected organisations, from the Fleet snapshot igni server reads. '

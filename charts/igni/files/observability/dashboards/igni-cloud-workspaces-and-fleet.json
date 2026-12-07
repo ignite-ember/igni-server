@@ -3616,6 +3616,150 @@
     },
     {
       "type": "timeseries",
+      "title": "Waiting for room per organisation",
+      "description": "Wakes waiting for room by organisation and reason, from the Fleet snapshot igni server reads for the portal's Usage page (Fleet 0.1.17 and later). `org_limit`, `app_limit` and `profile_limit` wait behind the organisation's own running limits; `memory` waits for a node with room, which only more capacity fixes.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "topk(8, (max by (igni_org_id, igni_queue_reason) (igni_cloud_queue_waiting{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"})) * on (igni_org_id) group_left (igni_org_name) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(max by (igni_org_id, igni_queue_reason) (igni_cloud_queue_waiting{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"}), \"igni_org_name\", \"$1\", \"igni_org_id\", \"(.+)\") unless on (igni_org_id) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}))))",
+          "legendFormat": "{{igni_org_name}} {{igni_queue_reason}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 40,
+      "gridPos": {
+        "h": 11,
+        "w": 12,
+        "x": 12,
+        "y": 121
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Longest wait for room per organisation",
+      "description": "How long the oldest wake waiting for room has waited, by organisation and reason, from the same snapshot. Thirty minutes behind an organisation's own limits raises IgniOrgQueueBacklog; a long wait for memory is IgniQueueWaitLong, read from the gateway's own histogram.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "topk(8, (max by (igni_org_id, igni_queue_reason) (igni_cloud_queue_oldest_seconds{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"})) * on (igni_org_id) group_left (igni_org_name) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(max by (igni_org_id, igni_queue_reason) (igni_cloud_queue_oldest_seconds{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"}), \"igni_org_name\", \"$1\", \"igni_org_id\", \"(.+)\") unless on (igni_org_id) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}))))",
+          "legendFormat": "{{igni_org_name}} {{igni_queue_reason}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 41,
+      "gridPos": {
+        "h": 11,
+        "w": 12,
+        "x": 0,
+        "y": 132
+      }
+    },
+    {
+      "type": "timeseries",
       "title": "Traffic by kind of workspace",
       "description": "Network and disk bytes per second by who the workspaces belong to: `person`, `app` or `space`, across the selected organisations, from the Fleet snapshot igni server reads. igni server reports traffic by organisation and kind, never by person.",
       "datasource": {
@@ -3689,12 +3833,12 @@
           "sort": "desc"
         }
       },
-      "id": 40,
+      "id": 42,
       "gridPos": {
         "h": 11,
         "w": 12,
         "x": 12,
-        "y": 121
+        "y": 132
       }
     },
     {
@@ -3795,12 +3939,12 @@
           "sort": "desc"
         }
       },
-      "id": 41,
+      "id": 43,
       "gridPos": {
         "h": 11,
         "w": 12,
         "x": 0,
-        "y": 132
+        "y": 143
       }
     },
     {
@@ -3987,12 +4131,12 @@
           "fields": ""
         }
       },
-      "id": 42,
+      "id": 44,
       "gridPos": {
         "h": 11,
         "w": 12,
         "x": 12,
-        "y": 132
+        "y": 143
       }
     },
     {
@@ -4070,12 +4214,12 @@
           "sort": "desc"
         }
       },
-      "id": 43,
+      "id": 45,
       "gridPos": {
         "h": 11,
         "w": 12,
         "x": 0,
-        "y": 143
+        "y": 154
       }
     },
     {
@@ -4235,25 +4379,25 @@
           "fields": ""
         }
       },
-      "id": 44,
+      "id": 46,
       "gridPos": {
         "h": 11,
         "w": 12,
         "x": 12,
-        "y": 143
+        "y": 154
       }
     },
     {
       "type": "row",
       "title": "Licence and background work",
-      "id": 45,
+      "id": 47,
       "collapsed": false,
       "panels": [],
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 154
+        "y": 165
       }
     },
     {
@@ -4360,12 +4504,12 @@
         "wideLayout": true,
         "showPercentChange": false
       },
-      "id": 46,
+      "id": 48,
       "gridPos": {
         "h": 4,
         "w": 8,
         "x": 0,
-        "y": 155
+        "y": 166
       }
     },
     {
@@ -4432,12 +4576,12 @@
         "wideLayout": true,
         "showPercentChange": false
       },
-      "id": 47,
+      "id": 49,
       "gridPos": {
         "h": 4,
         "w": 8,
         "x": 8,
-        "y": 155
+        "y": 166
       }
     },
     {
@@ -4501,12 +4645,12 @@
         "wideLayout": true,
         "showPercentChange": false
       },
-      "id": 48,
+      "id": 50,
       "gridPos": {
         "h": 4,
         "w": 8,
         "x": 16,
-        "y": 155
+        "y": 166
       }
     },
     {
@@ -4576,12 +4720,12 @@
           "sort": "desc"
         }
       },
-      "id": 49,
+      "id": 51,
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 159
+        "y": 170
       }
     },
     {
@@ -4651,12 +4795,12 @@
           "sort": "desc"
         }
       },
-      "id": 50,
+      "id": 52,
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 159
+        "y": 170
       }
     }
   ]

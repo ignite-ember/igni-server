@@ -1,0 +1,547 @@
+# promtool test rules: each capacity rule (docs/observability.md §6) with a series that fires it and a near miss.
+# `make observability-rules-test` runs it in the pinned Prometheus image.
+rule_files:
+- ../igni-otel.yaml
+evaluation_interval: 1m
+tests:
+- name: 1 IgniNodeRefusingStarts fires
+  interval: 1m
+  input_series:
+  - series: igni_node_events_total{igni_node_id="n1",igni_event="placements_refused"}
+    values: 0+1x60
+  alert_rule_test:
+  - eval_time: 40m
+    alertname: IgniNodeRefusingStarts
+    exp_alerts:
+    - exp_labels:
+        igni_node_id: n1
+        severity: warning
+      exp_annotations:
+        description: The node keeps answering 507 `insufficient_memory`, so wakes go elsewhere or wait. Check its placement-free, committed and reserve panels. Add a node, lower the profiles' ceiling or
+          normal size, or let idle VMs pause sooner.
+        summary: Node n1 refused 15 starts for memory
+- name: '1 near miss: a refusal now and then'
+  interval: 1m
+  input_series:
+  - series: igni_node_events_total{igni_node_id="n1",igni_event="placements_refused"}
+    values: 0+0.1x60
+  - series: igni_node_events_total{igni_node_id="n1",igni_event="wakes"}
+    values: 0+5x60
+  alert_rule_test:
+  - eval_time: 40m
+    alertname: IgniNodeRefusingStarts
+    exp_alerts: []
+- name: 2 IgniCloudOutOfRoom fires
+  interval: 1m
+  input_series:
+  - series: igni_gateway_node_busy_total{node="n1"}
+    values: 0+2x60
+  - series: igni_gateway_waiters{class="live",reason="memory"}
+    values: 1x60
+  alert_rule_test:
+  - eval_time: 40m
+    alertname: IgniCloudOutOfRoom
+    exp_alerts:
+    - exp_labels:
+        severity: critical
+      exp_annotations:
+        description: Every node is refusing new VMs and wakes are waiting for memory. Add a node now (compare `igni_gateway_autoscale_desired_nodes` with the serving nodes), then review the profiles' ceilings.
+        summary: Every node is refusing starts and wakes wait for memory
+- name: 2 fires against Fleet 0.1.16, whose waiters carry no reason
+  interval: 1m
+  input_series:
+  - series: igni_gateway_node_busy_total{node="n1"}
+    values: 0+2x60
+  - series: igni_gateway_waiters{class="live"}
+    values: 1x60
+  alert_rule_test:
+  - eval_time: 40m
+    alertname: IgniCloudOutOfRoom
+    exp_alerts:
+    - exp_labels:
+        severity: critical
+      exp_annotations:
+        description: Every node is refusing new VMs and wakes are waiting for memory. Add a node now (compare `igni_gateway_autoscale_desired_nodes` with the serving nodes), then review the profiles' ceilings.
+        summary: Every node is refusing starts and wakes wait for memory
+- name: '2 near miss: waiting only behind a limit'
+  interval: 1m
+  input_series:
+  - series: igni_gateway_node_busy_total{node="n1"}
+    values: 0+2x60
+  - series: igni_gateway_waiters{class="live",reason="org_limit"}
+    values: 3x60
+  alert_rule_test:
+  - eval_time: 40m
+    alertname: IgniCloudOutOfRoom
+    exp_alerts: []
+- name: '2 near miss: few refusals'
+  interval: 1m
+  input_series:
+  - series: igni_gateway_node_busy_total{node="n1"}
+    values: 0+0.5x60
+  - series: igni_gateway_waiters{class="live",reason="memory"}
+    values: 1x60
+  alert_rule_test:
+  - eval_time: 40m
+    alertname: IgniCloudOutOfRoom
+    exp_alerts: []
+- name: 3 IgniBalloonGrowsRefused fires
+  interval: 1m
+  input_series:
+  - series: igni_node_balloon_grows_refused_total{igni_node_id="n1"}
+    values: 0+6x60
+  alert_rule_test:
+  - eval_time: 40m
+    alertname: IgniBalloonGrowsRefused
+    exp_alerts:
+    - exp_labels:
+        igni_node_id: n1
+        severity: warning
+      exp_annotations:
+        description: Running workspaces ask for memory the host cannot give above its reserve, so they run short. Add a node, drain busy workspaces off this one, or lower the profiles' ceilings.
+        summary: Node n1 refuses running workspaces more memory
+- name: 3 near miss
+  interval: 1m
+  input_series:
+  - series: igni_node_balloon_grows_refused_total{igni_node_id="n1"}
+    values: 0+1x60
+  alert_rule_test:
+  - eval_time: 40m
+    alertname: IgniBalloonGrowsRefused
+    exp_alerts: []
+- name: 4 IgniBalloonGrowsPartial fires
+  interval: 1m
+  input_series:
+  - series: igni_node_balloon_grows_partial_total{igni_node_id="n1"}
+    values: 0+1x60
+  alert_rule_test:
+  - eval_time: 40m
+    alertname: IgniBalloonGrowsPartial
+    exp_alerts:
+    - exp_labels:
+        igni_node_id: n1
+        severity: info
+      exp_annotations:
+        description: 'Memory grows on the node get only part of what they ask for: an early sign of IgniBalloonGrowsRefused. Watch the trend and plan capacity before running workspaces start to run short.'
+        summary: Node n1 gives workspaces only part of the memory they ask for
+- name: 4 near miss
+  interval: 1m
+  input_series:
+  - series: igni_node_balloon_grows_partial_total{igni_node_id="n1"}
+    values: 0+0.1x60
+  alert_rule_test:
+  - eval_time: 40m
+    alertname: IgniBalloonGrowsPartial
+    exp_alerts: []
+- name: 5 IgniNodeMemoryPressure fires on pressure, not on free memory
+  interval: 1m
+  input_series:
+  - series: igni_node_memory_pressure_some_ratio{igni_node_id="n1"}
+    values: 0.2x60
+  - series: igni_node_memory_available_bytes{igni_node_id="n1"}
+    values: 50x60
+  - series: igni_node_memory_total_bytes{igni_node_id="n1"}
+    values: 100x60
+  alert_rule_test:
+  - eval_time: 20m
+    alertname: IgniNodeMemoryPressure
+    exp_alerts:
+    - exp_labels:
+        igni_node_id: n1
+        severity: warning
+      exp_annotations:
+        description: Tasks on the node spent over 10% of the time waiting for memory (Linux pressure stall, "some") for ten minutes, so wakes and resumes slow down. Add a node or lower the profiles' ceilings,
+          and check `[memory] host_reserve_mib` on the node agent.
+        summary: Node n1 spends 20% of its time waiting for memory
+- name: '5 near miss: little memory free but no stall (the old rule fired here)'
+  interval: 1m
+  input_series:
+  - series: igni_node_memory_pressure_some_ratio{igni_node_id="n1"}
+    values: 0.05x60
+  - series: igni_node_memory_available_bytes{igni_node_id="n1"}
+    values: 5x60
+  - series: igni_node_memory_total_bytes{igni_node_id="n1"}
+    values: 100x60
+  alert_rule_test:
+  - eval_time: 20m
+    alertname: IgniNodeMemoryPressure
+    exp_alerts: []
+- name: 6 IgniNodeMemoryThrashing fires
+  interval: 1m
+  input_series:
+  - series: igni_node_memory_pressure_full_ratio{igni_node_id="n1"}
+    values: 0.1x60
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: IgniNodeMemoryThrashing
+    exp_alerts:
+    - exp_labels:
+        igni_node_id: n1
+        severity: critical
+      exp_annotations:
+        description: 'Every task on the node was stalled on memory over 5% of the time: the host is thrashing and an out-of-memory kill is close. Drain the node or suspend workspaces now, then raise the
+          reserve or add capacity.'
+        summary: Node n1 is thrashing (10% fully stalled)
+- name: 6 near miss
+  interval: 1m
+  input_series:
+  - series: igni_node_memory_pressure_full_ratio{igni_node_id="n1"}
+    values: 0.02x60
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: IgniNodeMemoryThrashing
+    exp_alerts: []
+- name: 7 IgniNodeNearReserve fires
+  interval: 1m
+  input_series:
+  - series: igni_node_memory_available_bytes{igni_node_id="n1"}
+    values: 1200000000x60
+  - series: igni_node_memory_reserve_bytes{igni_node_id="n1"}
+    values: 1000000000x60
+  alert_rule_test:
+  - eval_time: 20m
+    alertname: IgniNodeNearReserve
+    exp_alerts:
+    - exp_labels:
+        igni_node_id: n1
+        severity: warning
+      exp_annotations:
+        description: The node's available memory is within half a reserve of the floor it keeps for itself. Add a node or lower the profiles' ceilings; consider `[balloon] deflate_on_oom = false` so guests
+          cannot take the reserve.
+        summary: Node n1 is within half a reserve of its memory floor
+- name: '7 near miss: a whole reserve to spare'
+  interval: 1m
+  input_series:
+  - series: igni_node_memory_available_bytes{igni_node_id="n1"}
+    values: 2000000000x60
+  - series: igni_node_memory_reserve_bytes{igni_node_id="n1"}
+    values: 1000000000x60
+  alert_rule_test:
+  - eval_time: 20m
+    alertname: IgniNodeNearReserve
+    exp_alerts: []
+- name: '7 near miss: below the reserve is IgniNodeBelowReserve'
+  interval: 1m
+  input_series:
+  - series: igni_node_memory_available_bytes{igni_node_id="n1"}
+    values: 900000000x60
+  - series: igni_node_memory_reserve_bytes{igni_node_id="n1"}
+    values: 1000000000x60
+  alert_rule_test:
+  - eval_time: 20m
+    alertname: IgniNodeNearReserve
+    exp_alerts: []
+- name: 8 IgniNodeBelowReserve fires below the reserve
+  interval: 1m
+  input_series:
+  - series: igni_node_memory_available_bytes{igni_node_id="n1"}
+    values: 900000000x60
+  - series: igni_node_memory_reserve_bytes{igni_node_id="n1"}
+    values: 1000000000x60
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: IgniNodeBelowReserve
+    exp_alerts:
+    - exp_labels:
+        igni_node_id: n1
+        severity: critical
+      exp_annotations:
+        description: The node is below its memory reserve, which only guests' own balloon deflates can cause, so the kernel's out-of-memory killer is next. Drain or suspend workspaces now; set `deflate_on_oom
+          = false` or lower ceilings.
+        summary: Node n1 is below its memory reserve
+- name: 8 fires on a guest deflating below the reserve
+  interval: 1m
+  input_series:
+  - series: igni_node_memory_available_bytes{igni_node_id="n1"}
+    values: 2000000000x60
+  - series: igni_node_memory_reserve_bytes{igni_node_id="n1"}
+    values: 1000000000x60
+  - series: igni_node_balloon_oom_deflates_below_reserve_total{igni_node_id="n1"}
+    values: 0 0 0 1 1 1 1 1 1 1 1 1
+  alert_rule_test:
+  - eval_time: 6m
+    alertname: IgniNodeBelowReserve
+    exp_alerts:
+    - exp_labels:
+        igni_node_id: n1
+        severity: critical
+      exp_annotations:
+        description: The node is below its memory reserve, which only guests' own balloon deflates can cause, so the kernel's out-of-memory killer is next. Drain or suspend workspaces now; set `deflate_on_oom
+          = false` or lower ceilings.
+        summary: Node n1 is below its memory reserve
+- name: 8 near miss
+  interval: 1m
+  input_series:
+  - series: igni_node_memory_available_bytes{igni_node_id="n1"}
+    values: 1100000000x60
+  - series: igni_node_memory_reserve_bytes{igni_node_id="n1"}
+    values: 1000000000x60
+  - series: igni_node_balloon_oom_deflates_below_reserve_total{igni_node_id="n1"}
+    values: '0x60'
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: IgniNodeBelowReserve
+    exp_alerts: []
+- name: 9 IgniNodeOvercommitted fires
+  interval: 1m
+  input_series:
+  - series: igni_node_placement_free_bytes{igni_node_id="n1"}
+    values: -1000000x60
+  alert_rule_test:
+  - eval_time: 20m
+    alertname: IgniNodeOvercommitted
+    exp_alerts:
+    - exp_labels:
+        igni_node_id: n1
+        severity: warning
+      exp_annotations:
+        description: The memory committed to the node's workspaces is beyond what it holds above its reserve, so growing workspaces will be refused. Lower the profiles' ceilings, drain workspaces off it,
+          or add a node.
+        summary: Node n1 has committed more memory than it holds
+- name: 9 near miss
+  interval: 1m
+  input_series:
+  - series: igni_node_placement_free_bytes{igni_node_id="n1"}
+    values: 1000000x60
+  alert_rule_test:
+  - eval_time: 20m
+    alertname: IgniNodeOvercommitted
+    exp_alerts: []
+- name: 10 IgniVmsKilledOom fires
+  interval: 1m
+  input_series:
+  - series: igni_gateway_vms_killed_total{reason="oom"}
+    values: 0 0 0 1 1 1 1 1 1 1
+  alert_rule_test:
+  - eval_time: 5m
+    alertname: IgniVmsKilledOom
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+      exp_annotations:
+        description: 'A VM was killed for memory and starts from a clean boot. If the portal says `vm_limit`, raise that profile''s ceiling. If it says `vm` or `node_agent`, the host ran out: drain or suspend
+          as for IgniNodeBelowReserve.'
+        summary: 1 cloud VM(s) were killed for memory
+- name: '10 near miss: killed for another reason'
+  interval: 1m
+  input_series:
+  - series: igni_gateway_vms_killed_total{reason="agent_restart"}
+    values: 0 0 0 1 1 1 1 1 1 1
+  - series: igni_gateway_vms_killed_total{reason="oom"}
+    values: '0x10'
+  alert_rule_test:
+  - eval_time: 5m
+    alertname: IgniVmsKilledOom
+    exp_alerts: []
+- name: 11 IgniVmsKilled fires
+  interval: 1m
+  input_series:
+  - series: igni_gateway_vms_killed_total{reason="node_restart"}
+    values: 0+1x60
+  alert_rule_test:
+  - eval_time: 30m
+    alertname: IgniVmsKilled
+    exp_alerts:
+    - exp_labels:
+        reason: node_restart
+        severity: warning
+      exp_annotations:
+        description: VMs lost their processes without a suspend and start from a clean boot. Read the node agent's journal, the host's uptime, or the node log for the exit code, then drain the node if it
+          keeps happening.
+        summary: 30 cloud VMs lost their processes (node_restart)
+- name: '11 near miss: one lost VM, and out-of-memory kills are rule 10'
+  interval: 1m
+  input_series:
+  - series: igni_gateway_vms_killed_total{reason="node_restart"}
+    values: 0 0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+  - series: igni_gateway_vms_killed_total{reason="oom"}
+    values: 0+1x60
+  alert_rule_test:
+  - eval_time: 30m
+    alertname: IgniVmsKilled
+    exp_alerts: []
+- name: 12 IgniWakesTurnedAway fires
+  interval: 1m
+  input_series:
+  - series: igni_gateway_busy_replies_total{class="live"}
+    values: 0+1x60
+  alert_rule_test:
+  - eval_time: 40m
+    alertname: IgniWakesTurnedAway
+    exp_alerts:
+    - exp_labels:
+        class: live
+        severity: warning
+      exp_annotations:
+        description: Wakes waited out their hold and were told "busy, retry". Check IgniCloudOutOfRoom first and add a node if it fires; otherwise raise the limits on each organisation's Usage page.
+        summary: 15 live wakes were told busy, retry
+- name: 12 near miss
+  interval: 1m
+  input_series:
+  - series: igni_gateway_busy_replies_total{class="live"}
+    values: 0+0.1x60
+  alert_rule_test:
+  - eval_time: 40m
+    alertname: IgniWakesTurnedAway
+    exp_alerts: []
+- name: 13 IgniWakesWaiting fires
+  interval: 1m
+  input_series:
+  - series: igni_gateway_waiters{class="event",reason="memory"}
+    values: 1x60
+  alert_rule_test:
+  - eval_time: 20m
+    alertname: IgniWakesWaiting
+    exp_alerts:
+    - exp_labels:
+        severity: info
+      exp_annotations:
+        description: 'Someone has waited for memory for fifteen minutes without a break: the nodes have no room for the workspaces that are starting. Plan a node, or lower the profiles'' normal size.'
+        summary: Wakes have waited for memory for fifteen minutes
+- name: 13 fires against Fleet 0.1.16, whose waiters carry no reason
+  interval: 1m
+  input_series:
+  - series: igni_gateway_waiters{class="live"}
+    values: 2x60
+  alert_rule_test:
+  - eval_time: 20m
+    alertname: IgniWakesWaiting
+    exp_alerts:
+    - exp_labels:
+        severity: info
+      exp_annotations:
+        description: 'Someone has waited for memory for fifteen minutes without a break: the nodes have no room for the workspaces that are starting. Plan a node, or lower the profiles'' normal size.'
+        summary: Wakes have waited for memory for fifteen minutes
+- name: '13 near miss: background work, or a wait behind a limit'
+  interval: 1m
+  input_series:
+  - series: igni_gateway_waiters{class="background",reason="memory"}
+    values: 4x60
+  - series: igni_gateway_waiters{class="live",reason="app_limit"}
+    values: 4x60
+  alert_rule_test:
+  - eval_time: 20m
+    alertname: IgniWakesWaiting
+    exp_alerts: []
+- name: 14 IgniQueueWaitLong fires
+  interval: 1m
+  input_series:
+  - series: igni_gateway_queue_wait_ms_bucket{class="live",reason="memory",le="30000"}
+    values: '0x60'
+  - series: igni_gateway_queue_wait_ms_bucket{class="live",reason="memory",le="60000"}
+    values: '0x60'
+  - series: igni_gateway_queue_wait_ms_bucket{class="live",reason="memory",le="120000"}
+    values: 0+10x60
+  - series: igni_gateway_queue_wait_ms_bucket{class="live",reason="memory",le="+Inf"}
+    values: 0+10x60
+  alert_rule_test:
+  - eval_time: 40m
+    alertname: IgniQueueWaitLong
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+      exp_annotations:
+        description: The 95th percentile wait for memory is over a minute. Add a node. A wait behind an organisation's own limit is that organisation's choice and is not paged; see IgniOrgQueueBacklog.
+        summary: The p95 wait for memory is 117k ms
+- name: '14 near miss: short waits for memory, long ones behind a limit'
+  interval: 1m
+  input_series:
+  - series: igni_gateway_queue_wait_ms_bucket{class="live",reason="memory",le="30000"}
+    values: 0+10x60
+  - series: igni_gateway_queue_wait_ms_bucket{class="live",reason="memory",le="60000"}
+    values: 0+10x60
+  - series: igni_gateway_queue_wait_ms_bucket{class="live",reason="memory",le="120000"}
+    values: 0+10x60
+  - series: igni_gateway_queue_wait_ms_bucket{class="live",reason="memory",le="+Inf"}
+    values: 0+10x60
+  - series: igni_gateway_queue_wait_ms_bucket{class="live",reason="org_limit",le="30000"}
+    values: '0x60'
+  - series: igni_gateway_queue_wait_ms_bucket{class="live",reason="org_limit",le="60000"}
+    values: '0x60'
+  - series: igni_gateway_queue_wait_ms_bucket{class="live",reason="org_limit",le="120000"}
+    values: '0x60'
+  - series: igni_gateway_queue_wait_ms_bucket{class="live",reason="org_limit",le="+Inf"}
+    values: 0+10x60
+  alert_rule_test:
+  - eval_time: 40m
+    alertname: IgniQueueWaitLong
+    exp_alerts: []
+- name: 15 IgniQueueTimeouts fires
+  interval: 1m
+  input_series:
+  - series: igni_gateway_queue_timeouts_total{class="live",reason="memory"}
+    values: 0 0 1 1 1 1 1 1 1 1 1
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: IgniQueueTimeouts
+    exp_alerts:
+    - exp_labels:
+        class: live
+        severity: warning
+      exp_annotations:
+        description: Work gave up after the longest wait because the servers had no room for it. Add capacity, or raise the longest wait for room under Server limits in the portal.
+        summary: 1 live wakes gave up waiting for memory
+- name: '15 near miss: a wait behind the organisation''s own limit'
+  interval: 1m
+  input_series:
+  - series: igni_gateway_queue_timeouts_total{class="live",reason="org_limit"}
+    values: 0 0 1 1 1 1 1 1 1 1 1
+  - series: igni_gateway_queue_timeouts_total{class="live",reason="memory"}
+    values: '0x10'
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: IgniQueueTimeouts
+    exp_alerts: []
+- name: 16 IgniOrgQueueBacklog fires
+  interval: 1m
+  input_series:
+  - series: igni_cloud_queue_oldest_seconds{igni_org_id="o1",igni_queue_reason="org_limit"}
+    values: 2000x10
+  alert_rule_test:
+  - eval_time: 5m
+    alertname: IgniOrgQueueBacklog
+    exp_alerts:
+    - exp_labels:
+        igni_org_id: o1
+        severity: info
+      exp_annotations:
+        description: An organisation's work has waited thirty minutes behind its own running limits. Raise its limit on its Cloud workspaces Limits tab, or ask it to stagger its starts.
+        summary: Organisation o1 has work waiting behind its own limits
+- name: '16 near miss: a long wait for memory is rule 14, a short one behind a limit is fine'
+  interval: 1m
+  input_series:
+  - series: igni_cloud_queue_oldest_seconds{igni_org_id="o1",igni_queue_reason="memory"}
+    values: 5000x10
+  - series: igni_cloud_queue_oldest_seconds{igni_org_id="o2",igni_queue_reason="app_limit"}
+    values: 1000x10
+  alert_rule_test:
+  - eval_time: 5m
+    alertname: IgniOrgQueueBacklog
+    exp_alerts: []
+- name: IgniNodeWakeErrors fires for a fenced volume
+  interval: 1m
+  input_series:
+  - series: igni_node_vm_wake_seconds_count{igni_node_id="n1",igni_vm_how="fenced"}
+    values: 0+1x60
+  alert_rule_test:
+  - eval_time: 30m
+    alertname: IgniNodeWakeErrors
+    exp_alerts:
+    - exp_labels:
+        igni_node_id: n1
+        igni_vm_how: fenced
+        severity: warning
+      exp_annotations:
+        description: The node agent on n1 could not get VMs running more than three times in fifteen minutes. `fenced` means another placement holds a volume; `conflict` a VM already starting; `internal`
+          is a node fault in its log. A node refusing for memory is IgniNodeRefusingStarts.
+        summary: Node n1 failed 15 wakes (fenced)
+- name: 'IgniNodeWakeErrors near miss: a memory refusal is IgniNodeRefusingStarts alone'
+  interval: 1m
+  input_series:
+  - series: igni_node_vm_wake_seconds_count{igni_node_id="n1",igni_vm_how="insufficient_memory"}
+    values: 0+1x60
+  alert_rule_test:
+  - eval_time: 30m
+    alertname: IgniNodeWakeErrors
+    exp_alerts: []
+

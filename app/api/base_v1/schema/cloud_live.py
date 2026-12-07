@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 #: What the usage figures cover: CPU and memory always, network and disk traffic once Fleet reports them, and
 #: (the live view only) how much of each disk is used, once Fleet measures it (0.1.16).
@@ -79,6 +79,48 @@ class LiveNode(BaseModel):
     disks: list[LiveNodeDisk] | None = Field(default=None, max_length=16)
 
 
+class CapacityApplied(BaseModel):
+    """Which running limits the gateway enforces: the server's document at a revision, or its own config."""
+
+    source: str
+    revision: str | None = None
+    fetched_at: datetime | None = None
+
+
+class LiveWaiterDetail(BaseModel):
+    """Why no node had room, from the node's refusal; shown to super admins only."""
+
+    node: str | None = None
+    message: str = Field(max_length=1000)
+    needs_mib: int | None = None
+    can_place_mib: int | None = None
+    bound: str | None = None
+
+
+class LiveWaiter(BaseModel):
+    """A wake waiting for room; `class` and `reason` are kept as sent, known or not."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    org_id: str = Field(min_length=1)
+    kind: ProducerKind
+    producer_id: str = Field(min_length=1)
+    app_id: str | None = None
+    profile_id: str | None = None
+    wake_class: str = Field(alias='class', max_length=64)
+    reason: str = Field(max_length=64)
+    blocked_by: list[str] = Field(default_factory=list, max_length=8)
+    position: int = Field(ge=0)
+    limit: int | None = None
+    running: int | None = None
+    priority: int | None = None
+    level: int | None = None
+    since: datetime
+    eta_s: int | None = None
+    interactive: bool = False
+    detail: LiveWaiterDetail | None = None
+
+
 class CloudLiveReport(BaseModel):
     """The gateway's whole snapshot; it replaces the previous one."""
 
@@ -87,6 +129,16 @@ class CloudLiveReport(BaseModel):
     interval_s: int = Field(ge=1, le=300)
     vms: list[LiveVm] = Field(default_factory=list, max_length=20_000)
     nodes: list[LiveNode] = Field(default_factory=list, max_length=1_000)
+    capabilities: list[str] = Field(default_factory=list, max_length=64)
+    capacity: CapacityApplied | None = None
+    """Its limits' source and revision; null from a Fleet before 0.1.17."""
+    waiting: list[LiveWaiter] = Field(default_factory=list, max_length=5000)
+    """The oldest 5000 wakes waiting for room."""
+
+    @property
+    def enforces_limits(self) -> bool:
+        """The Fleet that sent it enforces running limits (0.1.17 and later)."""
+        return 'capacity_limits' in self.capabilities
 
 
 class CloudLiveAck(BaseModel):
@@ -134,10 +186,41 @@ class LiveProducer(BaseModel):
     disks: list[LiveVmDisk] | None = None
 
 
+class OrgWaiter(BaseModel):
+    """One of the organisation's wakes waiting for room, as the portal lists it."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    org_id: str
+    producer_id: str
+    kind: ProducerKind
+    name: str
+    user_id: str | None = None
+    app_id: str | None = None
+    profile_id: str | None = None
+    profile: str | None = None
+    """Its profile's name; its id when the feed has none."""
+    wake_class: str = Field(alias='class')
+    reason: str
+    blocked_by: list[str]
+    position: int
+    limit: int | None = None
+    running: int | None = None
+    priority: int | None = None
+    level: int | None = None
+    since: datetime
+    eta_s: int | None = None
+    interactive: bool
+    detail_text: str | None = None
+    detail: LiveWaiterDetail | None = None
+    """The node's own refusal; super admins only, null otherwise."""
+
+
 class CloudLiveSummary(BaseModel):
     """The organisation's cloud in a line."""
 
     awake: int
+    waiting: int = 0
     producers_total: int
     #: Memory the organisation's awake VMs use now.
     memory_used_mib: int
@@ -162,3 +245,6 @@ class OrgCloudLive(BaseModel):
     producers: list[LiveProducer]
     #: Every node; super admin only, empty otherwise.
     nodes: list[LiveNode]
+    waiting: list[OrgWaiter] = Field(default_factory=list)
+    capacity_enforced: bool = False
+    """The gateway enforces running limits and has applied every saved change."""

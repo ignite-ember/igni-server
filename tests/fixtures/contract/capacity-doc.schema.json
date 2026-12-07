@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://igni.sh/contracts/fleet-queue/capacity-doc.schema.json",
+  "title": "CapacityDocument",
+  "description": "GET /v1/platform/capacity 200 body (schema 1). Every value is effective: resolved and clamped by igni server. Contract section C2.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "revision",
+    "server",
+    "orgs",
+    "apps",
+    "profiles"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,18}$",
+      "description": "Pass back as ?since=. Opaque to the gateway apart from equality."
+    },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_running",
+        "count_people",
+        "priority",
+        "max_wait_s",
+        "aging_step_s"
+      ],
+      "properties": {
+        "max_running": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "count_people": {
+          "type": "boolean"
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9
+        },
+        "max_wait_s": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 3600
+        },
+        "aging_step_s": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 600
+        }
+      }
+    },
+    "orgs": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "org_id",
+          "max_running",
+          "count_people",
+          "priority",
+          "max_wait_s"
+        ],
+        "properties": {
+          "org_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "max_running": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 100000,
+            "description": "min(org admin's own limit, super admin's ceiling); null: no limit."
+          },
+          "count_people": {
+            "type": "boolean"
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9
+          },
+          "max_wait_s": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 3600
+          }
+        }
+      }
+    },
+    "apps": {
+      "type": "array",
+      "maxItems": 100000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "org_id",
+          "app_id",
+          "max_running",
+          "priority"
+        ],
+        "properties": {
+          "org_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "app_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "max_running": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9
+          }
+        }
+      }
+    },
+    "profiles": {
+      "type": "array",
+      "maxItems": 100000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "org_id",
+          "profile_id",
+          "max_running"
+        ],
+        "properties": {
+          "org_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "profile_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "max_running": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          }
+        }
+      }
+    }
+  }
+}

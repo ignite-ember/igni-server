@@ -401,6 +401,11 @@ jobs:
       - name: Generated documents are current
         run: make check-docs
 
+      # The alert rules against their promtool unit tests: each capacity
+      # rule fires on its series and stays quiet on its near miss.
+      - name: Alert rule tests
+        run: make observability-rules-test
+
       # A second, blunter check on the same chart: lint it with the
       # values a customer would actually pass. `helm lint` sees things
       # `helm template` does not, such as a malformed Chart.yaml.

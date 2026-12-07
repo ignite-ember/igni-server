@@ -266,6 +266,8 @@ ACTIVITIES: tuple[Activity, ...] = (
             'org_space_quotas',
             'platform_run_caps',
             'org_run_quotas',
+            'platform_capacity_caps',
+            'org_capacity_quotas',
             'org_model_budgets',
             'named_secrets',
         ),

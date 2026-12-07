@@ -1,0 +1,10 @@
+# igni-sdk contracts/fleet-queue/ at sdk_commit; one sha256 per copied file. A copy that differs by one byte fails tests/test_the_capacity_contract.py.
+sdk_commit=00f3b16cdbc5c26ee6bcdd4bdb5f02aebd557e53
+fc1b7cda26256a4ef8e613f387a5beaf34741a0f7006d7c74bef4184361e3c01  capacity-doc.empty.example.json
+770c3284a867c09efd7c8e2e8815a052a26c4dc51c73dfee03dedf6361e2dfae  capacity-doc.example.json
+7350ee7de2524865b21e2002382f01fd66c2c842c89aa8392dbca03e41aa16a1  capacity-doc.schema.json
+6bd5381277be59411683ccf6bc7a41d684f0b0dcc780dc3c640161381cc45f75  cloud-live-capacity.config-mode.example.json
+0b053485e9c18fec7f2990691a92a9aba38ecb4e5c863a9ffa77563fd19ae45c  cloud-live-capacity.example.json
+e92bd18eddb2b46be51daf1505927ef56d7367bbc444f69d361e7509d426989a  cloud-live-capacity.schema.json
+ead6abbc127609ef6c35275fe6c35a0fc888e1c79fff1014f1ab5f706d17eb9e  queue-timeout-report.example.json
+528339da79bf69059ac3b06c6a9649c462dd36a356ad93d4fd0c2586e265f23a  queue-timeout-report.schema.json

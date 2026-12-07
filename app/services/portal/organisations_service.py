@@ -10,11 +10,13 @@ from __future__ import annotations
 
 from app.api.base_v1.schema.portal.organizations import CreateOrgResponse, DeploymentOrg, OrgDomains
 from app.api.base_v1.schema.portal.user import OrgSummary, PortalAccount
+from app.db.redis.cloud_live import CloudLiveStore
 from app.db.sql.models.organization import Organization
 from app.db.sql.org_domains import OrgDomainDB
 from app.db.sql.organizations import OrganizationDB
 from app.db.sql.team import TeamDB
 from app.db.sql.tenant_registry import TenantRegistryDB
+from app.services.cloud.capacity_settings import CapacitySettings
 from app.services.cloud.producer_feed import ProducerFeed
 from app.services.identity.organisation_deletion_wake import DeletionWake, ProcessDeletionWake
 from app.services.portal.company_domain import CompanyDomain
@@ -35,12 +37,14 @@ class OrganisationsService:
         tenants: TenantRegistryDB | None = None,
         feed: ProducerFeed | None = None,
         deletion_wake: DeletionWake | None = None,
+        live: CloudLiveStore | None = None,
     ) -> None:
         self._orgs = orgs or OrganizationDB()
         self._domains = domains or OrgDomainDB()
         self._team = team or TeamDB()
         self._tenants = tenants or TenantRegistryDB()
         self._feed = feed or ProducerFeed()
+        self._live = live or CloudLiveStore()
         self._deletion_wake = deletion_wake or ProcessDeletionWake()
 
     async def list_for(self, account: PortalAccount) -> list[OrgSummary]:
@@ -67,7 +71,9 @@ class OrganisationsService:
         return self._response(org)
 
     async def deployment_orgs(self) -> list[DeploymentOrg]:
-        """Every organisation on the install, with its domains and member count."""
+        """Every organisation on the install, with its domains, member count and what waits for room now."""
+        snapshot = await self._live.latest()
+        fresh = snapshot if snapshot is not None and not CapacitySettings.stale(snapshot) else None
         return [
             DeploymentOrg(
                 id=str(org.id),
@@ -75,6 +81,7 @@ class OrganisationsService:
                 display_name=str(org.display_name),
                 domains=await self._domains.domains_of(str(org.id)),
                 members=members,
+                waiting=sum(1 for waiter in fresh.waiting if waiter.org_id == str(org.id)) if fresh else None,
             )
             for org, members in await self._orgs.all_with_member_counts()
         ]

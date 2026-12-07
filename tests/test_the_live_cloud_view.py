@@ -119,6 +119,7 @@ async def test_every_producer_is_listed_asleep_or_awake_in_a_stable_order(client
         'memory_used_mib': 1500,
         'memory_capacity_mib': None,
         'awake_seconds_today': 0,
+        'waiting': 0,
     }
     assert after['stale'] is False
 

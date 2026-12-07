@@ -267,6 +267,8 @@ over OTLP only:
 | `igni.cloud.node.cpu.usage`, `igni.cloud.node.cpu.limit` | Each node's CPUs busy (its VMs' work and its own) and its CPUs, from a Fleet that reports them | `igni.node.id` |
 | `igni.cloud.vm.disk.usage`, `igni.cloud.vm.disk.limit` | Disk space those VMs use on their own disks and those disks' size (bytes), from a Fleet that measures it: `volume` is what the guests' filesystems use, `memory` the memory state their node holds; read-only disks one copy serves to many VMs (`image`, `layer`, `base`) are not counted | `igni.org.id`, `igni.producer.kind`, `igni.disk` |
 | `igni.cloud.node.disk.usage`, `igni.cloud.node.disk.limit` | Each node's filesystems used and their size (bytes), from a Fleet that measures them | `igni.node.id`, `igni.disk` (`data`, `volumes`) |
+| `igni.cloud.queue.waiting` | Wakes waiting for room, from a Fleet that enforces running limits (0.1.17 and later) | `igni.org.id`, `igni.queue.reason` (`org_limit`, `profile_limit`, `app_limit`, `memory`, or a newer Fleet's own) |
+| `igni.cloud.queue.oldest` | How long the oldest of those has waited (s) | `igni.org.id`, `igni.queue.reason` |
 | `igni.org.info` | Always 1 per organisation, so a dashboard can show the organisation's name where the other metrics carry only its id (`* on (igni_org_id) group_left (igni_org_name)`); read from the organisations table once a minute | `igni.org.id`, `igni.org.name` (the display name its admins gave it) |
 | `igni.connection.info` | Always 1 per model connection that has a portal name and was called in the last day, for the same join on `igni_connection_id`; a connection with no name (the static list, a registered node) shows by its id | `igni.connection.id`, `igni.connection.name` (what its admins called it) |
 
@@ -439,7 +441,7 @@ observability/README.md is the full guide; in short:
 | igni · Overview | Is every component reporting, which version, are Postgres and Redis reachable, any audit record lost; error rates and request volume for every component; cloud workspaces awake; the busiest organisations and models; the newest errors in the logs |
 | igni · Models & cost | Requests and tokens per organisation, model and connection; the prompt cache's share; estimated spend at your prices; time to last token, connection latency, queueing; 429s and errors per connection; budgets |
 | igni · Agents & tools | Agent runs and durations; tokens igni used by direction (input, output, cache read and write) and its prompt-cache read share; tool calls by outcome; permission decisions and denials; Laya's latency, where it goes, and its outcomes |
-| igni · Cloud workspaces & Fleet | VMs by state; wakes, their failures and times; suspends, snapshots, layer builds; node capacity, CPU and memory; per-VM CPU, memory, disk and network; as igni server sees them, each organisation's workspace network, disk and memory, traffic by kind of workspace, and each node's CPUs in use against its CPUs; the licence and erasures |
+| igni · Cloud workspaces & Fleet | VMs by state; wakes, their failures and times; suspends, snapshots, layer builds; node capacity, CPU and memory; per-VM CPU, memory, disk and network; as igni server sees them, each organisation's workspace network, disk and memory, what waits for room and for how long, traffic by kind of workspace, and each node's CPUs in use against its CPUs; the licence and erasures |
 | igni · Extensions | Each extension's requests, errors and latency, tool calls, calls back to igni, logs |
 | igni · App sessions | The igni app's time to first event, run failures, RPC latency, page load, uncaught errors, desktop backend crashes |
 | igni · Trace explorer | Tempo search by service and duration, failed traces, the service map, and each trace's log lines |
@@ -485,14 +487,48 @@ release bundle carries `observability/` beside the chart.
 **Alerts.** `observability/prometheus/rules/igni-otel.yaml` (or
 `--set monitoring.otelRule.enabled=true` for a PrometheusRule): upstream 429s
 and failures, Laya slow or failing, workspace wakes failing, node memory
-pressure and dead nodes, budgets nearly spent, layer builds failing, erasures
-overdue, and most of §3's rules in their OTLP names. Load it **or** §3's `alerts.yaml`,
+pressure and dead nodes, the capacity rules below, budgets nearly spent,
+layer builds failing, erasures overdue, and most of §3's rules in their OTLP
+names. Load it **or** §3's `alerts.yaml`,
 by whether igni server's numbers reach Prometheus over OTLP or by scraping
 `/metrics`; the rules both have carry the same names.
 
 The §3 overview (`monitoring.dashboard`) reads `/metrics` and is unchanged.
 The metric names every dashboard and rule may use are in
 `observability/catalog.yaml`, and a test refuses one that names anything else.
+
+### Capacity alerts
+
+Sixteen rules in group `igni-otel.fleet` say when the cloud runs out of room,
+and what to do. Rules 1–13 need only Fleet 0.1.16's metrics; 14–16 need Fleet
+0.1.17's queue metrics and running limits (`docs/service-identity.md` §11.5).
+Rules that read the waiters gauge match `reason=~"|memory"`, so they fire
+against a Fleet that sends no `reason` yet. Each rule has a promtool test that
+fires it and a near miss that does not
+(`observability/prometheus/rules/tests/capacity.test.yaml`,
+`make observability-rules-test`).
+
+| # | Alert | Severity | Fires when | Do this |
+|---|---|---|---|---|
+| 1 | `IgniNodeRefusingStarts` | warning | a node refused more than 3 placements for memory in 15 min, for 10 min | The node answers 507 `insufficient_memory`, so wakes go elsewhere or wait. Read its placement-free, committed and reserve panels. Add a node, lower the profiles' ceiling or normal size, or let idle VMs pause sooner (`idle_before_pause_s`). |
+| 2 | `IgniCloudOutOfRoom` | critical | more than 10 node refusals in 15 min while wakes wait for memory, for 10 min | Every node is refusing. Add a node now: compare `igni_gateway_autoscale_desired_nodes` with the serving nodes, then review the profiles' ceilings. |
+| 3 | `IgniBalloonGrowsRefused` | warning | a node refuses running guests' memory grows (> 0.05/s), for 15 min | Running workspaces ask for memory the host cannot give above its reserve and run short. Add a node, drain busy workspaces off it, or lower ceilings. |
+| 4 | `IgniBalloonGrowsPartial` | info | more than 5 partial grows in 30 min | An early sign of rule 3. Watch the trend and plan capacity. |
+| 5 | `IgniNodeMemoryPressure` | warning | tasks waited for memory over 10% of the time (PSI "some"), for 10 min | Wakes and resumes slow down. Add a node or lower ceilings, and check `[memory] host_reserve_mib`. **Changed in 0.15.0:** it read "less than 10% of memory available"; a full page cache tripped it with no pressure at all. |
+| 6 | `IgniNodeMemoryThrashing` | critical | every task stalled on memory over 5% of the time (PSI "full"), for 5 min | The host thrashes and an OOM kill is close. Drain the node or suspend workspaces now, then raise the reserve or add capacity. |
+| 7 | `IgniNodeNearReserve` | warning | available memory within half a reserve of the reserve, for 10 min | Add a node or lower ceilings; consider `[balloon] deflate_on_oom = false` so guests cannot eat into the reserve. |
+| 8 | `IgniNodeBelowReserve` | critical | available memory below the reserve, or a guest's OOM deflate below it, for 2 min | Only guests' own deflates get here, and the kernel OOM killer is next. Drain or suspend now; set `deflate_on_oom = false` or lower ceilings. |
+| 9 | `IgniNodeOvercommitted` | warning | the node's placement-free memory is negative, for 15 min | Committed memory is beyond what the node holds above its reserve. Lower ceilings, move workspaces off (drain), or add a node. |
+| 10 | `IgniVmsKilledOom` | warning | any VM killed for memory in 30 min | It starts from a clean boot. `vm_limit` (on the portal's "Stopped unexpectedly"): raise that profile's ceiling. `vm` or `node_agent`: the host ran out; treat as rule 8. |
+| 11 | `IgniVmsKilled` | warning | more than 2 VMs lost their processes in an hour, by reason | `agent_restart`: read the node agent's journal. `node_restart`: the host's uptime. `firecracker_exit`: the node log has the exit code. Drain a node that keeps doing it. |
+| 12 | `IgniWakesTurnedAway` | warning | more than 5 wakes of a class told "busy, retry" in 15 min, for 10 min | Wakes waited out their hold. Check rule 2 first; otherwise raise the organisations' limits on their Usage page. |
+| 13 | `IgniWakesWaiting` | info | a non-background wake waited for memory for 15 min without a break | Plan a node, or lower the profiles' normal size. |
+| 14 | `IgniQueueWaitLong` | warning | the p95 wait for memory is over a minute, for 15 min | Add a node. A wait behind an organisation's own limit is its choice and never pages. |
+| 15 | `IgniQueueTimeouts` | warning | any wake of a class gave up waiting for memory in an hour | The servers had no room within the longest wait. Add capacity, or raise the longest wait under Server › Models & limits › Server limits. |
+| 16 | `IgniOrgQueueBacklog` | info | an organisation's work waited 30 min behind its own limits | Raise its limit on its Cloud workspaces › Limits tab, or ask it to stagger its starts. |
+
+`IgniNodeWakeErrors` no longer counts `insufficient_memory`: rule 1 owns a
+node refusing for memory, so one refusal pages once.
 
 ### Explore and viewers
 

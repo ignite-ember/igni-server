@@ -261,9 +261,9 @@ class TestTheCoverageRule:
         with no account is exactly the one who loses the data.
         """
         statements = _export_statements()
-        assert len(statements) >= 12, (
-            f'only parsed {len(statements)} statements out of the export — has its SQL changed shape?'
-        )
+        assert (
+            len(statements) >= 12
+        ), f'only parsed {len(statements)} statements out of the export — has its SQL changed shape?'
 
         identity: dict[str, set[str]] = {}
         for table, _selected, matched in statements:
@@ -361,7 +361,7 @@ class TestTheCoverageRule:
         their columns must not lose or invent one."""
         reasons = ColumnRegistry().withheld_reasons()
 
-        assert len(reasons) == 24, sorted(reasons)
+        assert len(reasons) == 26, sorted(reasons)
         assert set(reasons) == ColumnRegistry().columns_with(ColumnVerdict.WITHHELD)
         assert reasons['users.hashed_password'].startswith('A password hash, excluded deliberately.')
 
@@ -1098,6 +1098,14 @@ _WITHHELD_AS_IT_ALWAYS_WENT_OUT = {
     'org_run_quotas.updated_by_user_id': (
         "Which admin set an organisation's limits on an agent's turn. The same change is in your own "
         'audit activity above.'
+    ),
+    'platform_capacity_caps.updated_by_user_id': (
+        "Which super admin set the server's limits on workspaces running at once. The same change is in "
+        'your own audit activity above.'
+    ),
+    'org_capacity_quotas.updated_by_user_id': (
+        "Which admin set an organisation's limits on workspaces running at once. The same change is in "
+        'your own audit activity above.'
     ),
     'app_spaces.external_id': (
         "An app's own name for one of its users. It never names an igni account, so nothing of "

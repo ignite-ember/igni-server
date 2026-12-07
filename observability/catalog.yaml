@@ -46,6 +46,9 @@ components:
       - {name: igni.cloud.vm.disk.limit, type: gauge, unit: By, attributes: [igni.org.id, igni.producer.kind, igni.disk]}
       - {name: igni.cloud.node.disk.usage, type: gauge, unit: By, attributes: [igni.node.id, igni.disk]}
       - {name: igni.cloud.node.disk.limit, type: gauge, unit: By, attributes: [igni.node.id, igni.disk]}
+      # From a Fleet that enforces running limits (0.1.17 and later): wakes waiting for room, by reason.
+      - {name: igni.cloud.queue.waiting, type: gauge, unit: '{wake}', attributes: [igni.org.id, igni.queue.reason]}
+      - {name: igni.cloud.queue.oldest, type: gauge, unit: s, attributes: [igni.org.id, igni.queue.reason]}
       # Each organisation's and model connection's display name beside its id, for the dashboards to join (never a person's name).
       - {name: igni.org.info, type: gauge, unit: '{organization}', attributes: [igni.org.id, igni.org.name]}
       - {name: igni.connection.info, type: gauge, unit: '{connection}', attributes: [igni.connection.id, igni.connection.name]}
@@ -168,7 +171,17 @@ components:
       - {name: igni_gateway_feed_rows_total, type: counter, unit: '', attributes: []}
       - {name: igni_gateway_jobs_total, type: counter, unit: '', attributes: [kind, outcome]}
       - {name: igni_gateway_queue_depth, type: gauge, unit: '', attributes: [kind, class]}
-      - {name: igni_gateway_waiters, type: gauge, unit: '', attributes: [class]}
+      # `reason` from Fleet 0.1.17; older gateways send none, which a rule reads as "".
+      - {name: igni_gateway_waiters, type: gauge, unit: '', attributes: [class, reason]}
+      - {name: igni_gateway_queue_wait_ms, type: histogram, unit: '', attributes: [class, reason]}
+      - {name: igni_gateway_queue_admitted_total, type: counter, unit: '', attributes: [class, reason]}
+      - {name: igni_gateway_queue_timeouts_total, type: counter, unit: '', attributes: [class, reason]}
+      - {name: igni_gateway_limit_waits_total, type: counter, unit: '', attributes: [scope]}
+      - {name: igni_gateway_queue_job_deferrals_total, type: counter, unit: '', attributes: [class]}
+      - {name: igni_gateway_queued_connections, type: gauge, unit: '', attributes: []}
+      - {name: igni_gateway_capacity_fetches_total, type: counter, unit: '', attributes: [outcome]}
+      - {name: igni_gateway_capacity_source, type: gauge, unit: '', attributes: [source]}
+      - {name: igni_gateway_capacity_doc_age_s, type: gauge, unit: '', attributes: []}
       - {name: igni_gateway_background_in_flight, type: gauge, unit: '', attributes: [budget, node]}
       - {name: igni_gateway_background_waits_total, type: counter, unit: '', attributes: [budget, node]}
       - {name: igni_gateway_node_background_busy_total, type: counter, unit: '', attributes: [node, work]}

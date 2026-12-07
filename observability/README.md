@@ -213,9 +213,20 @@ description of what to do.
 | `IgniBudgetNearlySpent` (info), `IgniBudgetRefusing` | a budget over 90% used; requests refused by a spent budget |
 | `IgniDecisionsSlow`, `IgniDecisionsFailing` | Laya's p95 over 5 s, or over 10% non-200, for 10 minutes |
 | `IgniVmWakesFailing` (critical) | over 5% of workspace wakes failing for 10 minutes |
-| `IgniNodeWakeErrors`, `IgniNodeMemoryPressure`, `IgniNodeDead` (critical) | a node failing wakes, under 10% memory available, or declared dead |
+| `IgniNodeWakeErrors`, `IgniNodeDead` (critical) | a node failing wakes (not for memory: that is `IgniNodeRefusingStarts`), or declared dead |
+| `IgniNodeRefusingStarts`, `IgniCloudOutOfRoom` (critical) | a node refusing starts for memory; every node refusing while wakes wait for memory |
+| `IgniNodeMemoryPressure`, `IgniNodeMemoryThrashing` (critical) | tasks waiting for memory over 10% of the time (PSI); every task stalled over 5% |
+| `IgniNodeNearReserve`, `IgniNodeBelowReserve` (critical), `IgniNodeOvercommitted` | memory within half a reserve of the floor; below it; committed beyond what the node holds |
+| `IgniBalloonGrowsRefused`, `IgniBalloonGrowsPartial` (info) | running workspaces refused memory; given only part |
+| `IgniVmsKilledOom`, `IgniVmsKilled` | a VM killed for memory; VMs losing their processes without a suspend |
+| `IgniWakesTurnedAway`, `IgniWakesWaiting` (info) | wakes told "busy, retry"; wakes waiting for memory for 15 minutes |
+| `IgniQueueWaitLong`, `IgniQueueTimeouts`, `IgniOrgQueueBacklog` (info) | the p95 wait for memory over a minute; wakes giving up waiting for memory; an organisation's work 30 minutes behind its own limits |
 | `IgniLayerBuildsFailing`, `IgniErasureOverdue`, `IgniLicenceOverBand` | a layer build failed; an erasure overdue for an hour; the licence band exceeded |
 | `IgniDesktopBackendCrashing` (info) | more than 3 desktop backend crashes an hour across your people |
+
+The capacity rules' runbooks are in docs/observability.md §6, and
+`prometheus/rules/tests/capacity.test.yaml` fires each and a near miss with
+`promtool test rules` (`make observability-rules-test`).
 
 Load this file **or** `charts/igni/files/alerts.yaml` (the `/metrics` scrape
 path); the rules both have carry the same names.

@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "revision": "42",
+  "server": {
+    "max_running": null,
+    "count_people": false,
+    "priority": 5,
+    "max_wait_s": 900,
+    "aging_step_s": 60
+  },
+  "orgs": [
+    {
+      "org_id": "org_a",
+      "max_running": 10,
+      "count_people": false,
+      "priority": 5,
+      "max_wait_s": 300
+    },
+    {
+      "org_id": "org_b",
+      "max_running": 4,
+      "count_people": true,
+      "priority": 7,
+      "max_wait_s": 900
+    }
+  ],
+  "apps": [
+    {
+      "org_id": "org_a",
+      "app_id": "app_1",
+      "max_running": 2,
+      "priority": 5
+    },
+    {
+      "org_id": "org_a",
+      "app_id": "app_8",
+      "max_running": null,
+      "priority": 8
+    }
+  ],
+  "profiles": [
+    {
+      "org_id": "org_a",
+      "profile_id": "p_big",
+      "max_running": 1
+    }
+  ]
+}

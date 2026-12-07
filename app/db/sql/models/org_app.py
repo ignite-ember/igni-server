@@ -9,7 +9,7 @@ acts only as itself, never on behalf of a person (`docs/service-identity.md` §1
 
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, ForeignKey, func, Text, TIMESTAMP
+from sqlalchemy import CheckConstraint, Column, ForeignKey, func, Integer, SmallInteger, Text, TIMESTAMP
 from sqlalchemy.orm import Mapped
 
 from app.db.sql.models import TenantBase
@@ -17,6 +17,10 @@ from app.db.sql.models import TenantBase
 
 class OrgApp(TenantBase):
     __tablename__ = 'org_apps'
+    __table_args__ = (
+        CheckConstraint('max_running BETWEEN 1 AND 100000', name='ck_org_apps_max_running'),
+        CheckConstraint('priority BETWEEN 1 AND 9', name='ck_org_apps_priority'),
+    )
 
     #: The registered client's id — a different database, so no foreign key.
     app_id: Mapped[str] = Column(Text, primary_key=True)
@@ -30,6 +34,10 @@ class OrgApp(TenantBase):
     #: place of its own; null is none, and so its own.
     group_id: Mapped[str | None] = Column(Text, ForeignKey('org_groups.id', ondelete='SET NULL'), nullable=True)
     created_by_user_id: Mapped[str | None] = Column(Text, nullable=True)
+    """How many of this app's workspaces, its spaces' included, may run at once; null: the organisation's."""
+    max_running: Mapped[int | None] = Column(Integer, nullable=True)
+    """Its priority while it waits for room, within its organisation's range; null: the organisation's."""
+    priority: Mapped[int | None] = Column(SmallInteger, nullable=True)
     created_at: Mapped[datetime] = Column(
         TIMESTAMP(timezone=True),
         nullable=False,

@@ -1,0 +1,84 @@
+{
+  "taken_at": "2026-12-07T10:00:05Z",
+  "interval_s": 5,
+  "vms": [],
+  "nodes": [],
+  "capabilities": [
+    "capacity_limits",
+    "queue_v1"
+  ],
+  "capacity": {
+    "source": "server",
+    "revision": "42",
+    "fetched_at": "2026-12-07T10:00:01Z"
+  },
+  "waiting": [
+    {
+      "org_id": "org_a",
+      "kind": "app",
+      "producer_id": "app_7",
+      "app_id": "app_7",
+      "profile_id": "p_normal",
+      "class": "live",
+      "reason": "org_limit",
+      "blocked_by": [
+        "org_limit"
+      ],
+      "position": 4,
+      "limit": 10,
+      "running": 10,
+      "priority": 5,
+      "level": 7,
+      "since": "2026-12-07T09:58:00Z",
+      "eta_s": null,
+      "interactive": true,
+      "detail": null
+    },
+    {
+      "org_id": "org_a",
+      "kind": "space",
+      "producer_id": "sp_2",
+      "app_id": "app_1",
+      "profile_id": "p_normal",
+      "class": "event",
+      "reason": "app_limit",
+      "blocked_by": [
+        "app_limit"
+      ],
+      "position": 1,
+      "limit": 2,
+      "running": 2,
+      "priority": 5,
+      "level": 5,
+      "since": "2026-12-07T09:59:50Z",
+      "eta_s": 40,
+      "interactive": false,
+      "detail": null
+    },
+    {
+      "org_id": "org_b",
+      "kind": "person",
+      "producer_id": "u_9",
+      "app_id": null,
+      "profile_id": "p_big",
+      "class": "live",
+      "reason": "memory",
+      "blocked_by": [],
+      "position": 1,
+      "limit": null,
+      "running": null,
+      "priority": 7,
+      "level": 7,
+      "since": "2026-12-07T09:59:40Z",
+      "eta_s": 30,
+      "interactive": true,
+      "detail": {
+        "node": "n-2",
+        "message": "insufficient host memory: the node can place 700 MiB more and this VM needs 2048 MiB (its normal size, or expected use if more); host 31890 MiB, committed 30100 MiB (of which granted and not yet backed 0 MiB), MemAvailable 4800 MiB, host reserve 3189 MiB; decided by MemAvailable",
+        "needs_mib": 2048,
+        "can_place_mib": 700,
+        "bound": "available"
+      }
+    }
+  ]
+}

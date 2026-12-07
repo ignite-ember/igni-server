@@ -25,6 +25,7 @@ class VmProfile(TenantBase):
         Index('uq_vm_profiles_one_default', 'is_default', unique=True, postgresql_where=text('is_default')),
         CheckConstraint('erase_after_idle_days IS NULL OR erase_after_idle_days >= 1', name='ck_vm_profiles_idle_days'),
         CheckConstraint('pause_max_s IS NULL OR pause_max_s BETWEEN 0 AND 86400', name='ck_vm_profiles_pause_max_s'),
+        CheckConstraint('max_running BETWEEN 1 AND 100000', name='ck_vm_profiles_max_running'),
     )
 
     id: Mapped[str] = Column(Text, primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -66,6 +67,8 @@ class VmProfile(TenantBase):
     )
     #: Seconds a paused VM stays in memory before it goes to disk; null: the default, 300.
     pause_max_s: Mapped[int | None] = Column(Integer, nullable=True)
+    """How many workspaces of this profile may run at once; never part of the profile's version."""
+    max_running: Mapped[int | None] = Column(Integer, nullable=True)
     created_by_user_id: Mapped[str | None] = Column(Text, nullable=True)
     updated_by_user_id: Mapped[str | None] = Column(Text, nullable=True)
     created_at: Mapped[datetime] = Column(
