@@ -1117,6 +1117,8 @@ export interface VmProfile extends VmProfileSettings {
   updated_at: string
   /** Null before the gateway reported a build. */
   last_build?: LastLayerBuild | null
+  /** When its layer was last asked to be built again; null when never. */
+  layer_rebuild_at?: string | null
 }
 
 export interface PlatformVmCaps {

@@ -53,6 +53,7 @@ from app.services.cloud.vm_profile_errors import (
     BuildPathsNotAwaiting,
     DefaultProfileKept,
     GroupNotFound,
+    LayerNotFailed,
     MemberNotInOrg,
     PrivilegedPathsSuperAdminOnly,
     ProfileBeyondCaps,
@@ -170,6 +171,7 @@ class VmProfiles:
             created_at=profile.created_at,
             updated_at=profile.updated_at,
             last_build=LayerBuilds.last(build, list(profile.privileged_paths or [])) if build else None,
+            layer_rebuild_at=profile.layer_rebuild_at,
         )
 
     async def default(self, org_id: str) -> VmProfile:
@@ -252,9 +254,27 @@ class VmProfiles:
         except VmProfileNameTaken as exc:
             raise ProfileNameTaken(settings.name) from exc
         build = await self._builds.of_profile(org_id, profile_id)
+        if build is not None and build.state == 'failed':
+            # saved again after its build failed: Fleet builds it again, even with the same content
+            profile = await self._requested_rebuild(org_id, profile_id)
         return VmProfileSaved(
             profile=self.response(profile, await self._caps.get(), build), privileged_paths_before=before
         )
+
+    async def _requested_rebuild(self, org_id: str, profile_id: str) -> VmProfile:
+        stored = await self._db.request_layer_rebuild(org_id, profile_id)
+        if stored is None:
+            raise ProfileNotFound()
+        return stored
+
+    async def rebuild_layer(self, org_id: str, profile_id: str) -> VmProfileResponse:
+        """Ask Fleet to build the profile's failed layer again (the feed carries the request)."""
+        await self._profile(org_id, profile_id)
+        build = await self._builds.of_profile(org_id, profile_id)
+        if build is None or build.state != 'failed':
+            raise LayerNotFailed()
+        profile = await self._requested_rebuild(org_id, profile_id)
+        return self.response(profile, await self._caps.get(), build)
 
     async def approve_build_paths(
         self, org_id: str, profile_id: str, paths: list[str], *, by_user_id: str

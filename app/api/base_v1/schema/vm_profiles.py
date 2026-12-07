@@ -126,6 +126,8 @@ class VmProfileResponse(VmProfileSettings):
     updated_at: datetime
     last_build: LastLayerBuild | None = None
     """The latest build of its layer the gateway reported; null before the first."""
+    layer_rebuild_at: datetime | None = None
+    """When its layer was last asked to be built again; null when never."""
 
 
 class PlatformVmCapsBody(BaseModel):

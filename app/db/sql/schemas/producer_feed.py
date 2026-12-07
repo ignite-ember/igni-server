@@ -40,6 +40,8 @@ class ProducerState(BaseModel):
     #: A legal hold stands on it: on the person here, or on the app (a
     #: space's too). Nothing of its VM is erased for inactivity (§12.2).
     legal_hold: bool = False
+    #: When its profile last asked for its layer to be built again (§12.5).
+    layer_rebuild_at: datetime | None = None
 
 
 class FeedMark(BaseModel, frozen=True):

@@ -210,6 +210,7 @@ class ProducerFeed:
             erase_at=row.erase_at,
             owner=ProducerRef(kind=APP, id=row.owner_app_id) if row.owner_app_id else None,
             legal_hold=row.legal_hold,
+            layer_rebuild_at=row.layer_rebuild_at,
             changed_at=row.changed_at,
         )
 

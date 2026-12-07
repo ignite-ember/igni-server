@@ -176,13 +176,13 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 |---|---|---|---|---|
 | `org_apps` | 3 | `created_at`, `created_by_user_id`, `owner_user_id` | — | 5 |
 | `org_app_extensions` | 4 | `app_id`, `enabled_at`, `enabled_by_user_id`, `extension_id` | — | 1 |
-| `vm_profiles` | 5 | `created_at`, `created_by_user_id`, `name`, `updated_at`, `updated_by_user_id` | — | 16 |
+| `vm_profiles` | 5 | `created_at`, `created_by_user_id`, `name`, `updated_at`, `updated_by_user_id` | — | 17 |
 | `vm_profile_requests` | 6 | `decided_at`, `decided_by_user_id`, `reason`, `state`, `subject_id`, `subject_kind` | — | 8 |
 | `vm_commands` | 13 | `command`, `created_at`, `error`, `exit_code`, `finished_at`, `output`, `producer_id`, `producer_kind`, `requested_as`, `requested_by_id`, `requested_by_kind`, `started_at`, `state` | — | 6 |
 | `vm_jobs` | 7 | `cancelled_at`, `cancelled_by_id`, `command`, `created_at`, `requested_as`, `requested_by_id`, `requested_by_kind` | — | 4 |
 | `producer_events` | 17 | `action`, `attachment_ids`, `created_at`, `delivered_at`, `event_type`, `extension_id`, `failed_reason`, `kind`, `not_handled_reason`, `payload`, `producer_id`, `producer_kind`, `start_run`, `state`, `text`, `thread`, `title` | — | 7 |
 | `service_attachments` | 8 | `content_type`, `created_at`, `event_id`, `expires_at`, `filename`, `sha256`, `size` | `content` | 2 |
-| `producer_feed` | 14 | `active`, `changed_at`, `discarded_at`, `discarded_by_user_id`, `erase_at`, `erased`, `erasure_done_at`, `inactive_reason`, `legal_hold`, `producer_id`, `producer_kind`, `removed`, `removed_at`, `seen_removed_at` | — | 10 |
+| `producer_feed` | 14 | `active`, `changed_at`, `discarded_at`, `discarded_by_user_id`, `erase_at`, `erased`, `erasure_done_at`, `inactive_reason`, `legal_hold`, `producer_id`, `producer_kind`, `removed`, `removed_at`, `seen_removed_at` | — | 11 |
 | `producer_feed_marks` | 1 | — | `producer_id` | 3 |
 | `producer_volumes` | 7 | `gib`, `grown_as`, `grown_at`, `grown_by_id`, `grown_by_kind`, `producer_id`, `producer_kind` | — | 1 |
 | `vm_killed_events` | 8 | `at`, `next_start`, `oom`, `processes_lost`, `producer_id`, `producer_kind`, `reason`, `recorded_at` | — | 6 |

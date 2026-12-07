@@ -21,7 +21,20 @@ Migrations: platform `0050` (`platform_capacity_caps`, one row inserted with the
 sets a limit. Limits are enforced by Fleet 0.1.17 and later; with an older Fleet they are stored and the portal says
 they take effect once it is upgraded.
 
+Migrations: platform `0051_layer_rebuild` (`producer_feed.layer_rebuild_at`) and tenant `t0050_layer_rebuild`
+(`vm_profiles.layer_rebuild_at`), both nullable, no backfill: no producer is listed again by the upgrade.
+
 ### Added
+
+- **Rebuild a profile's failed layer.** Fleet builds a profile's layer once per packages version, so a build that
+  failed for a cause outside the profile (a full disk on the builder, a mirror that was down) stayed failed, and
+  every wake was refused `layer_failed`, until the packages changed. The profile's Packages tab now offers
+  **Rebuild** beside a failed (not refused) last build (`POST /v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/layer-rebuild`,
+  202; 409 unless the last build failed; audited), and saving a profile whose last build failed asks the same, even
+  with nothing changed. The request is recorded as the profile's `layer_rebuild_at` (never part of its versions)
+  and reaches the gateway on the producers feed as `layer_rebuild_at`; Fleet's gateway from the release after
+  0.1.16 builds a layer that failed before it again (an older one ignores the field). See
+  `docs/service-identity.md` §12.5.
 
 - **How many workspaces run at once, set level by level.** A super admin sets the server's default and each
   organisation's ceiling, whether people's workspaces count (apps and spaces always do), a priority 1–9, the range

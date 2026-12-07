@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 
@@ -126,6 +126,14 @@ class VmProfilesDB(TenantData):
         found = await self.get(org_id, profile_id)
         assert found is not None
         return found
+
+    async def request_layer_rebuild(self, org_id: str, profile_id: str) -> VmProfile | None:
+        """Record now as when the profile's layer was asked to be built again; None when there is no such profile."""
+        async with self.session_scope(org_id) as session:
+            await session.execute(
+                update(VmProfile).where(VmProfile.id == profile_id).values(layer_rebuild_at=func.now())
+            )
+        return await self.get(org_id, profile_id)
 
     async def remove(self, org_id: str, profile_id: str) -> None:
         """Delete it and its secrets; the groups and apps that had it go back to the default (`SET NULL`)."""

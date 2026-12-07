@@ -545,4 +545,50 @@ describe('VmProfilePage', () => {
     expect(screen.queryByRole('heading', { name: 'Secrets' })).not.toBeInTheDocument()
     expect(asked).toBeNull()
   })
+  test('a failed build (not a refused one) offers Rebuild; once asked, the page says so until the next build is reported', async () => {
+    const FAILED = {
+      ...REFUSED_BUILD,
+      refused: null,
+      needs_privileged: [],
+      awaiting_approval: [],
+      dropped: [],
+      reason: "E: You don't have enough free space in /var/cache/apt/archives/.",
+    }
+    let profile = { ...BROWSER, last_build: FAILED, layer_rebuild_at: null as string | null }
+    let posted = 0
+    server.use(
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json({ ...OVERVIEW, profiles: [STANDARD, profile] })),
+      http.post('/v1/portal/orgs/demo-org-001/vm-profiles/p-browser/layer-rebuild', () => {
+        posted += 1
+        profile = { ...profile, layer_rebuild_at: '2026-12-02T22:00:00Z' }
+        return HttpResponse.json(profile, { status: 202 })
+      }),
+    )
+
+    renderPage('/cloud-workspaces/profiles/p-browser?tab=packages')
+    const last = within(await screen.findByRole('region', { name: 'Last build' }))
+    expect(last.getByText('Failed')).toBeInTheDocument()
+    await userEvent.click(last.getByRole('button', { name: 'Rebuild' }))
+    expect(await last.findByText(/Rebuild asked/)).toBeInTheDocument()
+    expect(posted).toBe(1)
+    expect(last.queryByRole('button', { name: 'Rebuild' })).not.toBeInTheDocument()
+  })
+
+  test('a refused or ready build offers no Rebuild', async () => {
+    server.use(
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () =>
+        HttpResponse.json({ ...OVERVIEW, profiles: [STANDARD, { ...BROWSER, last_build: REFUSED_BUILD }, { ...STANDARD, id: 'p-ok', name: 'Ok', is_default: false, last_build: { ...REFUSED_BUILD, state: 'ready', refused: null, awaiting_approval: [], reason: null } }] }),
+      ),
+    )
+
+    const { unmount } = renderPage('/cloud-workspaces/profiles/p-browser?tab=packages')
+    const refused = within(await screen.findByRole('region', { name: 'Last build' }))
+    expect(refused.getByText('Refused')).toBeInTheDocument()
+    expect(refused.queryByRole('button', { name: 'Rebuild' })).not.toBeInTheDocument()
+    unmount()
+    renderPage('/cloud-workspaces/profiles/p-ok?tab=packages')
+    const ready = within(await screen.findByRole('region', { name: 'Last build' }))
+    expect(ready.getByText('Ready')).toBeInTheDocument()
+    expect(ready.queryByRole('button', { name: 'Rebuild' })).not.toBeInTheDocument()
+  })
 })

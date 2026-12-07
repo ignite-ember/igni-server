@@ -16,7 +16,7 @@ import { Field } from '../../ui/Field'
 import { Icon } from '../../ui/Icon'
 import { Textarea, TextInput } from '../../ui/inputs'
 import { BuildApproval } from './BuildApproval'
-import { LastBuildSection } from './LastBuildSection'
+import { LastBuildSection, type RebuildAction } from './LastBuildSection'
 import { awaitingOf } from './privilegedAreas'
 import { gbText, mibOf } from './units'
 import { PROFILE_SETTINGS_TABS, type ProfileSettingsTab } from './settingsTabs'
@@ -52,6 +52,8 @@ export interface ProfileFormProps {
   onApprove?: (paths: string[]) => Promise<VmProfile>
   approving?: boolean
   approveError?: string | null
+  /** Builds the stored profile's failed layer again; absent where nobody may. */
+  rebuild?: Omit<RebuildAction, 'askedAt'>
   /** The settings tab shown; the others stay mounted, so their edits survive a switch. */
   tab?: ProfileSettingsTab
   /** The whole form out of sight (another tab is showing), its edits kept. */
@@ -81,6 +83,7 @@ export function ProfileForm({
   onCancel,
   onApprove,
   approving = false,
+  rebuild,
   approveError = null,
   tab = 'general',
   hidden = false,
@@ -282,7 +285,14 @@ export function ProfileForm({
           </Field>
         </DetailSection>
 
-        {profile && <LastBuildSection build={profile.last_build} packagesVersion={profile.packages_version} logRef={logRef} />}
+        {profile && (
+          <LastBuildSection
+            build={profile.last_build}
+            packagesVersion={profile.packages_version}
+            logRef={logRef}
+            rebuild={rebuild && { ...rebuild, askedAt: profile.layer_rebuild_at }}
+          />
+        )}
       </div>
 
       <div className="profile-tab" role="tabpanel" aria-label="Privileged changes" hidden={tab !== 'privileged'}>

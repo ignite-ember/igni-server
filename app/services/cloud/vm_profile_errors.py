@@ -76,3 +76,10 @@ class BuildPathsNotAwaiting(VmProfileRefused):
 
     def __init__(self) -> None:
         super().__init__("These are not the paths the profile's last build is waiting for; reload the page")
+
+
+class LayerNotFailed(VmProfileRefused):
+    """A rebuild asked of a profile whose last build did not fail."""
+
+    def __init__(self) -> None:
+        super().__init__("The profile's last build did not fail; there is nothing to build again")

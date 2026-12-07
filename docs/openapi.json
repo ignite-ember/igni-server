@@ -13321,6 +13321,18 @@
             "title": "Incarnation",
             "type": "string"
           },
+          "layer_rebuild_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layer Rebuild At"
+          },
           "legal_hold": {
             "default": false,
             "title": "Legal Hold",
@@ -18767,6 +18779,18 @@
                 "type": "null"
               }
             ]
+          },
+          "layer_rebuild_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layer Rebuild At"
           },
           "memory_mib": {
             "maximum": 1048576.0,
@@ -31753,6 +31777,63 @@
         "summary": "Set Profile",
         "tags": [
           "Portal - Running limits"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/layer-rebuild": {
+      "post": {
+        "description": "Build the profile's failed layer again (Fleet hears of it on the producers feed); 409 unless it failed.",
+        "operationId": "rebuild_layer_v1_portal_orgs__org_id__vm_profiles__profile_id__layer_rebuild_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VmProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Rebuild Layer",
+        "tags": [
+          "Portal - VM profiles"
         ]
       }
     },

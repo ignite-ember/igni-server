@@ -55,6 +55,11 @@ class ProducerFeedItem(BaseModel):
     #: nothing of their VM is erased for inactivity (§12.3) while it does.
     #: Always false for an app or a space.
     legal_hold: bool = False
+    #: When someone last asked for the profile's layer to be built again
+    #: (§12.5: the portal's Rebuild, or the profile saved while its last
+    #: build had failed); null when never. A layer whose build failed
+    #: before this is built again. Never part of `profile_version`.
+    layer_rebuild_at: datetime | None = None
     #: When igni server saw the change.
     changed_at: datetime
 
