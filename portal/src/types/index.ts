@@ -1031,8 +1031,15 @@ export interface OrgApp {
   /** The group whose setup the app gets in place of its own; null is none. Optional: older servers leave it out. */
   group_id?: string | null
   group_name?: string | null
+  /** How the tool calls in its workspaces are approved. Optional: older servers leave it out (ask). */
+  approvals?: AppApprovalsMode
+  /** Seconds a call the safety check stops waits for a client; null waits for ever. */
+  approvals_guard_wait_seconds?: number | null
   created_at: string
 }
+
+/** `ask` a connected client, decide by the group's `rules`, or approve every call in the `sandbox`. */
+export type AppApprovalsMode = 'ask' | 'rules' | 'sandbox'
 
 export interface OrgAppList {
   apps: OrgApp[]
