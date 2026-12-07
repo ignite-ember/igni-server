@@ -60,6 +60,9 @@ class ProducerFeedItem(BaseModel):
     #: build had failed); null when never. A layer whose build failed
     #: before this is built again. Never part of `profile_version`.
     layer_rebuild_at: datetime | None = None
+    #: When the producer's VM is held awake: the node agent does not pause
+    #: or suspend it before then. Null: no window.
+    keep_awake_until: datetime | None = None
     #: When igni server saw the change.
     changed_at: datetime
 

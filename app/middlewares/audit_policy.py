@@ -58,6 +58,9 @@ _AUDITED_SUFFIXES = (
     '/failed',
     # Packages and a script that would run as root once approved (§12.3).
     '/vm-profile-request',
+    # An app holding its workspace awake, and an operator doing the same:
+    # who held which VM, and until when (§12.1, §12.3).
+    '/keep-awake',
 )
 
 #: Reads audited for who took a copy: an export of a removed member's data.

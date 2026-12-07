@@ -108,6 +108,9 @@ class ProducerFeedEntry(Base):
     legal_hold: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('false'), default=False)
     #: When the producer's profile last asked for its layer to be built again, as last reported.
     layer_rebuild_at: Mapped[datetime | None] = Column(TIMESTAMP(timezone=True), nullable=True)
+    #: Until when the producer's VM is held awake: the node agent does not pause
+    #: or suspend it before then. Null: no window.
+    keep_awake_until: Mapped[datetime | None] = Column(TIMESTAMP(timezone=True), nullable=True)
     #: When the gateway reported this removed incarnation's erasure done:
     #: its node state, volume, keys, replicas and rows gone (§18.3).
     erasure_done_at: Mapped[datetime | None] = Column(TIMESTAMP(timezone=True), nullable=True)

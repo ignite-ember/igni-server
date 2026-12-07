@@ -47,9 +47,9 @@ export function awakeFor(p: LiveProducer, now: number): string | null {
   return formatDuration((now - Date.parse(p.awake_since)) / 1000)
 }
 
-export function tileLabel(p: LiveProducer, now: number): string {
+export function tileLabel(p: LiveProducer, now: number, heldUntil?: string | null): string {
   const awake = awakeFor(p, now)
-  return `${p.name} — ${STATE_WORD[p.state]}${p.paused ? ', paused in memory' : ''}${awake ? `, awake ${awake}` : ''}`
+  return `${p.name} — ${STATE_WORD[p.state]}${p.paused ? ', paused in memory' : ''}${awake ? `, awake ${awake}` : ''}${heldUntil ? `, held awake until ${heldUntil}` : ''}`
 }
 
 export function formatMib(mib: number): string {

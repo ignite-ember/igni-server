@@ -89,6 +89,7 @@
 
 .live-tile {
   --tile-accent: var(--igni-orange);
+  position: relative;
   display: grid;
   place-items: center;
   width: 100%;
@@ -120,6 +121,22 @@
 .live-tile--app,
 .live-tile--space {
   border-style: dashed;
+}
+
+/* The badge on a tile whose workspace the organisation holds awake. */
+.live-tile-held {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-5);
+  height: var(--space-5);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  border: var(--border-thin) solid var(--border);
+  color: var(--fg);
 }
 
 .live-tile--working {
@@ -213,6 +230,13 @@
   margin: 0;
   font-size: var(--text-sm);
   color: var(--fg-muted);
+}
+
+.live-card-hold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0;
 }
 
 .live-card-meters {

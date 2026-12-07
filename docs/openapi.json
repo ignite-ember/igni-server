@@ -6628,6 +6628,147 @@
         "title": "JwkSet",
         "type": "object"
       },
+      "KeepAwakeList": {
+        "description": "The organisation's workspaces that are held awake.",
+        "properties": {
+          "max_keep_awake_s": {
+            "description": "The longest window a workspace of this organisation may be held awake for.",
+            "title": "Max Keep Awake S",
+            "type": "integer"
+          },
+          "workspaces": {
+            "description": "Every producer whose window is still to come.",
+            "items": {
+              "$ref": "#/components/schemas/KeptAwake"
+            },
+            "title": "Workspaces",
+            "type": "array"
+          }
+        },
+        "required": [
+          "workspaces",
+          "max_keep_awake_s"
+        ],
+        "title": "KeepAwakeList",
+        "type": "object"
+      },
+      "KeepAwakeProducer": {
+        "description": "Whose VM the window is for.",
+        "properties": {
+          "id": {
+            "description": "The producer's id: the app's own, or the space's own — not the external id.",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "`app` for the app's own VM, `space` for one of its spaces'.",
+            "enum": [
+              "app",
+              "space"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "KeepAwakeProducer",
+        "type": "object"
+      },
+      "KeepAwakeRequest": {
+        "description": "What an app asks for: how long its VM stays awake.",
+        "properties": {
+          "seconds": {
+            "description": "How long the VM stays awake, in seconds.",
+            "minimum": 1.0,
+            "title": "Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seconds"
+        ],
+        "title": "KeepAwakeRequest",
+        "type": "object"
+      },
+      "KeepAwakeWindow": {
+        "description": "The window igni server holds: whose VM, and until when.",
+        "properties": {
+          "keep_awake_until": {
+            "description": "When the VM stays awake until.",
+            "format": "date-time",
+            "title": "Keep Awake Until",
+            "type": "string"
+          },
+          "producer": {
+            "$ref": "#/components/schemas/KeepAwakeProducer"
+          },
+          "seconds": {
+            "description": "The whole seconds the window has left.",
+            "title": "Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "producer",
+          "keep_awake_until",
+          "seconds"
+        ],
+        "title": "KeepAwakeWindow",
+        "type": "object"
+      },
+      "KeptAwake": {
+        "description": "One workspace of an organisation that is held awake.",
+        "properties": {
+          "id": {
+            "description": "The producer's id: the app's own, or the space's own.",
+            "title": "Id",
+            "type": "string"
+          },
+          "keep_awake_until": {
+            "description": "When the VM stays awake until.",
+            "format": "date-time",
+            "title": "Keep Awake Until",
+            "type": "string"
+          },
+          "kind": {
+            "description": "`app` for the app's own VM, `space` for one of its spaces'.",
+            "enum": [
+              "app",
+              "space"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the workspace is called, when igni server knows.",
+            "title": "Name"
+          },
+          "seconds": {
+            "description": "The whole seconds the window has left.",
+            "title": "Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "keep_awake_until",
+          "seconds"
+        ],
+        "title": "KeptAwake",
+        "type": "object"
+      },
       "LastLayerBuild": {
         "description": "The latest build the gateway reported for the profile, and the paths still waiting for a super admin.",
         "properties": {
@@ -13373,6 +13514,18 @@
           "incarnation": {
             "title": "Incarnation",
             "type": "string"
+          },
+          "keep_awake_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keep Awake Until"
           },
           "layer_rebuild_at": {
             "anyOf": [
@@ -20308,6 +20461,149 @@
         ]
       }
     },
+    "/v1/apps/{app_id}/keep-awake": {
+      "delete": {
+        "description": "Give the window up: the VM idles as it would without one.",
+        "operationId": "release_v1_apps__app_id__keep_awake_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Release",
+        "tags": [
+          "Keep awake"
+        ]
+      },
+      "get": {
+        "description": "The window this app's own VM holds now.",
+        "operationId": "read_v1_apps__app_id__keep_awake_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeepAwakeWindow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Read",
+        "tags": [
+          "Keep awake"
+        ]
+      },
+      "put": {
+        "description": "Hold this app's own VM awake for the seconds asked for.",
+        "operationId": "hold_v1_apps__app_id__keep_awake_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeepAwakeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeepAwakeWindow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Hold",
+        "tags": [
+          "Keep awake"
+        ]
+      }
+    },
     "/v1/apps/{app_id}/spaces": {
       "get": {
         "operationId": "page_v1_apps__app_id__spaces_get",
@@ -20549,6 +20845,176 @@
         "summary": "Declare",
         "tags": [
           "Spaces"
+        ]
+      }
+    },
+    "/v1/apps/{app_id}/spaces/{external_id}/keep-awake": {
+      "delete": {
+        "description": "Give one of the app's spaces' window up: its VM idles as it would without one.",
+        "operationId": "release_space_v1_apps__app_id__spaces__external_id__keep_awake_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "external_id",
+            "required": true,
+            "schema": {
+              "title": "External Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Release Space",
+        "tags": [
+          "Keep awake"
+        ]
+      },
+      "get": {
+        "description": "The window one of the app's spaces holds now.",
+        "operationId": "read_space_v1_apps__app_id__spaces__external_id__keep_awake_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "external_id",
+            "required": true,
+            "schema": {
+              "title": "External Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeepAwakeWindow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Read Space",
+        "tags": [
+          "Keep awake"
+        ]
+      },
+      "put": {
+        "description": "Hold the VM of one of the app's spaces awake for the seconds asked for.",
+        "operationId": "hold_space_v1_apps__app_id__spaces__external_id__keep_awake_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "external_id",
+            "required": true,
+            "schema": {
+              "title": "External Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeepAwakeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeepAwakeWindow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Hold Space",
+        "tags": [
+          "Keep awake"
         ]
       }
     },
@@ -30239,6 +30705,54 @@
         ]
       }
     },
+    "/v1/portal/orgs/{org_id}/keep-awake": {
+      "get": {
+        "description": "Every workspace of the organisation that is held awake, with its window.",
+        "operationId": "read_v1_portal_orgs__org_id__keep_awake_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeepAwakeList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Read",
+        "tags": [
+          "Portal - Cloud use"
+        ]
+      }
+    },
     "/v1/portal/orgs/{org_id}/legal-holds": {
       "get": {
         "operationId": "list_holds_v1_portal_orgs__org_id__legal_holds_get",
@@ -30755,6 +31269,149 @@
         "summary": "Request Export",
         "tags": [
           "Portal - Retention"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/producers/{kind}/{producer_id}/keep-awake": {
+      "delete": {
+        "description": "Give the window up: the workspace idles as it would without one.",
+        "operationId": "release_v1_portal_orgs__org_id__producers__kind___producer_id__keep_awake_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "person",
+                "app",
+                "space"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "producer_id",
+            "required": true,
+            "schema": {
+              "title": "Producer Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Release",
+        "tags": [
+          "Portal - Cloud use"
+        ]
+      },
+      "put": {
+        "description": "Hold this workspace awake for the seconds asked for.",
+        "operationId": "hold_v1_portal_orgs__org_id__producers__kind___producer_id__keep_awake_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "person",
+                "app",
+                "space"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "producer_id",
+            "required": true,
+            "schema": {
+              "title": "Producer Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeepAwakeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeepAwakeWindow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Hold",
+        "tags": [
+          "Portal - Cloud use"
         ]
       }
     },
