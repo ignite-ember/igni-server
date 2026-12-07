@@ -5,6 +5,27 @@ import type { UsageFigure } from '../usage/types'
 export type LiveState = 'working' | 'idle' | 'waking' | 'suspending' | 'asleep'
 export type LiveKind = 'person' | 'app' | 'space'
 
+/** One of a workspace's disks, as Fleet last measured it (0.1.16 on); a figure it could not measure is null. */
+export interface LiveDisk {
+  /** `volume` (workspace and writable layer), `memory` (its memory state on the node), or a shared `image`, `layer` or `base`. */
+  disk: string
+  size_bytes: number | null
+  /** The volume: what its own filesystem uses; the others: what the node holds. */
+  used_bytes: number | null
+  /** What the node's storage holds for it (a volume keeps blocks its guest freed). */
+  allocated_bytes: number | null
+  /** One copy on the node serves other workspaces too: never counted as this one's. */
+  shared: boolean
+}
+
+/** One of a node's filesystems: `data` (its data directory) or `volumes` (the volume storage). */
+export interface LiveNodeDisk {
+  disk: string
+  size_bytes: number | null
+  used_bytes: number | null
+  available_bytes: number | null
+}
+
 export interface LiveProducer {
   producer_id: string
   kind: LiveKind
@@ -24,6 +45,8 @@ export interface LiveProducer {
   network_out_bytes_per_s?: number | null
   disk_read_bytes_per_s?: number | null
   disk_write_bytes_per_s?: number | null
+  /** Its disks while it is on a node (awake or paused); null or absent asleep on disk or from an older Fleet. */
+  disks?: LiveDisk[] | null
 }
 
 /** A VM the cloud lost without saving it (`GET /portal/orgs/{org_id}/vm-events`). */
@@ -46,6 +69,8 @@ export interface LiveNode {
   /** Its whole CPU in use, in per cent of one CPU; null or absent from an older Fleet. */
   cpu_pct?: number | null
   cpus?: number | null
+  /** Its filesystems; null or absent from an older Fleet. */
+  disks?: LiveNodeDisk[] | null
 }
 
 export interface LiveSummary {
@@ -61,7 +86,7 @@ export interface CloudLive {
   stale: boolean
   interval_s: number
   summary: LiveSummary
-  /** What the snapshot reports: network and disk only from a Fleet that sends them. */
+  /** What the snapshot reports: network and disk traffic, and disk space, only from a Fleet that sends them. */
   figures?: UsageFigure[]
   producers: LiveProducer[]
   /** Super admin only. */

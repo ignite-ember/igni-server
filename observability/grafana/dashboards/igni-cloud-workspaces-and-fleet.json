@@ -1739,6 +1739,167 @@
     },
     {
       "type": "timeseries",
+      "title": "Node disks: share used",
+      "description": "How full each node's filesystems are, from each node agent every 30 s: `data` is its data directory (memory state, warm bases, layers, the journal unless it is elsewhere), `volumes` the volume storage when it is another filesystem. A node near full cannot suspend VMs to disk.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_node_id, igni_disk) (igni_node_disk_used_bytes{job=~\".*igni-node-agent\", igni_node_id=~\"$node\", deployment_environment_name=~\"$env\"}) / max by (igni_node_id, igni_disk) (igni_node_disk_size_bytes{job=~\".*igni-node-agent\", igni_node_id=~\"$node\", deployment_environment_name=~\"$env\"})",
+          "legendFormat": "{{igni_node_id}} {{igni_disk}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.8
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 18,
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 47
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Node disks: free",
+      "description": "Space still free to the node agent on each node's filesystems (`data`, `volumes`), from each node agent every 30 s. Compare with \"Disk the VMs hold per node\" below: what their own volumes and memory state take.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_node_id, igni_disk) (igni_node_disk_available_bytes{job=~\".*igni-node-agent\", igni_node_id=~\"$node\", deployment_environment_name=~\"$env\"})",
+          "legendFormat": "{{igni_node_id}} {{igni_disk}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 19,
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 47
+      }
+    },
+    {
+      "type": "timeseries",
       "title": "Node lifecycle events per hour",
       "description": "What the node agents did: idle suspends, memory-pressure reclaims, pauses, hot and cold resumes, placements refused and more, per hour. Pressure reclaims and placements refused are the ones that mean a node is short of memory.",
       "datasource": {
@@ -1804,25 +1965,25 @@
           "sort": "desc"
         }
       },
-      "id": 18,
+      "id": 20,
       "gridPos": {
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 47
+        "y": 56
       }
     },
     {
       "type": "row",
       "title": "Per VM",
-      "id": 19,
+      "id": 21,
       "collapsed": false,
       "panels": [],
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 54
+        "y": 63
       }
     },
     {
@@ -1892,12 +2053,12 @@
           "sort": "desc"
         }
       },
-      "id": 20,
+      "id": 22,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 0,
-        "y": 55
+        "y": 64
       }
     },
     {
@@ -1967,12 +2128,12 @@
           "sort": "desc"
         }
       },
-      "id": 21,
+      "id": 23,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 8,
-        "y": 55
+        "y": 64
       }
     },
     {
@@ -2075,12 +2236,12 @@
           "sort": "desc"
         }
       },
-      "id": 22,
+      "id": 24,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 16,
-        "y": 55
+        "y": 64
       }
     },
     {
@@ -2161,12 +2322,12 @@
           "sort": "desc"
         }
       },
-      "id": 23,
+      "id": 25,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 0,
-        "y": 64
+        "y": 73
       }
     },
     {
@@ -2247,12 +2408,12 @@
           "sort": "desc"
         }
       },
-      "id": 24,
+      "id": 26,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 8,
-        "y": 64
+        "y": 73
       }
     },
     {
@@ -2333,25 +2494,380 @@
           "sort": "desc"
         }
       },
-      "id": 25,
+      "id": 27,
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 16,
-        "y": 64
+        "y": 73
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Fullest workspace volumes",
+      "description": "The ten workspace volumes (their workspace and writable layer) with the largest share used, as the guest's own filesystem counts it, from each node agent every 30 s. A volume near full stops the workspace writing; grow it with the VM profile's volume size.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "topk(10, max by (igni_producer_id, igni_node_id) (igni_node_vm_disk_used_bytes{job=~\".*igni-node-agent\", igni_node_id=~\"$node\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", igni_disk=\"volume\"}) / max by (igni_producer_id, igni_node_id) (igni_node_vm_disk_size_bytes{job=~\".*igni-node-agent\", igni_node_id=~\"$node\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", igni_disk=\"volume\"}))",
+          "legendFormat": "{{igni_producer_id}} on {{igni_node_id}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.8
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 28,
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 0,
+        "y": 82
+      }
+    },
+    {
+      "type": "table",
+      "title": "Disk used by each VM",
+      "description": "Each running or paused VM's own disks now, from its node agent: its volume used and its size (as its guest's filesystem counts them), what the node holds for the volume (\"Held\": freed blocks stay allocated, as the volume is encrypted and discards do not reach the image), and its memory state on the node. A volume with no \"used\" is on a guest image too old to report it.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_producer_id) (igni_node_vm_disk_used_bytes{job=~\".*igni-node-agent\", igni_node_id=~\"$node\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", igni_disk=\"volume\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_producer_id) (igni_node_vm_disk_size_bytes{job=~\".*igni-node-agent\", igni_node_id=~\"$node\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", igni_disk=\"volume\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_producer_id) (igni_node_vm_disk_allocated_bytes{job=~\".*igni-node-agent\", igni_node_id=~\"$node\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", igni_disk=\"volume\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_producer_id) (igni_node_vm_disk_used_bytes{job=~\".*igni-node-agent\", igni_node_id=~\"$node\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", igni_disk=\"memory\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "igni_producer_id",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "includeByName": {
+              "igni_producer_id": true,
+              "Value #A": true,
+              "Value #B": true,
+              "Value #C": true,
+              "Value #D": true
+            },
+            "indexByName": {
+              "igni_producer_id": 0,
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 3,
+              "Value #D": 4
+            },
+            "renameByName": {
+              "igni_producer_id": "VM",
+              "Value #A": "Used",
+              "Value #B": "Size",
+              "Value #C": "Held",
+              "Value #D": "Memory"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": false,
+            "minWidth": 70
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "igni_producer_id"
+            },
+            "properties": [
+              {
+                "id": "custom.wrapText",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #A"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #B"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #C"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #D"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Used",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        }
+      },
+      "id": 29,
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 8,
+        "y": 82
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Disk the VMs hold per node",
+      "description": "What the selected VMs' own disks hold on each node, by disk: `volume` (the volume storage's blocks for their workspaces) and `memory` (their memory state). The read-only image, layers and warm bases are shared by every VM booted from them and are not counted here.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (igni_node_id, igni_disk) (igni_node_vm_disk_allocated_bytes{job=~\".*igni-node-agent\", igni_node_id=~\"$node\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\", igni_disk_shared=\"false\"})",
+          "legendFormat": "{{igni_node_id}} {{igni_disk}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 25,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 30,
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 16,
+        "y": 82
       }
     },
     {
       "type": "row",
       "title": "Workspaces and nodes as igni server sees them",
-      "id": 26,
+      "id": 31,
       "collapsed": false,
       "panels": [],
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 73
+        "y": 91
       }
     },
     {
@@ -2418,12 +2934,12 @@
           "sort": "desc"
         }
       },
-      "id": 27,
+      "id": 32,
       "gridPos": {
         "h": 11,
         "w": 12,
         "x": 0,
-        "y": 74
+        "y": 92
       }
     },
     {
@@ -2490,12 +3006,12 @@
           "sort": "desc"
         }
       },
-      "id": 28,
+      "id": 33,
       "gridPos": {
         "h": 11,
         "w": 12,
         "x": 12,
-        "y": 74
+        "y": 92
       }
     },
     {
@@ -2562,12 +3078,12 @@
           "sort": "desc"
         }
       },
-      "id": 29,
+      "id": 34,
       "gridPos": {
         "h": 11,
         "w": 12,
         "x": 0,
-        "y": 85
+        "y": 103
       }
     },
     {
@@ -2645,12 +3161,12 @@
           "sort": "desc"
         }
       },
-      "id": 30,
+      "id": 35,
       "gridPos": {
         "h": 11,
         "w": 12,
         "x": 12,
-        "y": 85
+        "y": 103
       }
     },
     {
@@ -2751,12 +3267,12 @@
           "sort": "desc"
         }
       },
-      "id": 31,
+      "id": 36,
       "gridPos": {
         "h": 11,
         "w": 12,
         "x": 0,
-        "y": 96
+        "y": 114
       }
     },
     {
@@ -2943,25 +3459,273 @@
           "fields": ""
         }
       },
-      "id": 32,
+      "id": 37,
       "gridPos": {
         "h": 11,
         "w": 12,
         "x": 12,
-        "y": 96
+        "y": 114
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Workspace disk used per organisation",
+      "description": "Disk space all of an organisation's workspaces use on their own disks (volume: what their guests' filesystems use; memory: their memory state on the node), from the Fleet snapshot igni server reads for the portal's Usage page (the maximum across igni server replicas). Shared read-only disks are not counted. Per VM, see \"Disk used by each VM\" above.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "topk(8, (sum by (igni_org_id, igni_disk) (max by (igni_org_id, igni_producer_kind, igni_disk) (igni_cloud_vm_disk_usage_bytes{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"}))) * on (igni_org_id) group_left (igni_org_name) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(sum by (igni_org_id, igni_disk) (max by (igni_org_id, igni_producer_kind, igni_disk) (igni_cloud_vm_disk_usage_bytes{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"})), \"igni_org_name\", \"$1\", \"igni_org_id\", \"(.+)\") unless on (igni_org_id) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}))))",
+          "legendFormat": "{{igni_org_name}} {{igni_disk}}",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "topk(8, (sum by (igni_org_id, igni_disk) (max by (igni_org_id, igni_producer_kind, igni_disk) (igni_cloud_vm_disk_limit_bytes{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"}))) * on (igni_org_id) group_left (igni_org_name) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"})) or (label_replace(sum by (igni_org_id, igni_disk) (max by (igni_org_id, igni_producer_kind, igni_disk) (igni_cloud_vm_disk_limit_bytes{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_org_id=~\"$org\"})), \"igni_org_name\", \"$1\", \"igni_org_id\", \"(.+)\") unless on (igni_org_id) topk by (igni_org_id) (1, max by (igni_org_id, igni_org_name) (igni_org_info{job=~\".*igni-server\", deployment_environment_name=~\"$env\"}))))",
+          "legendFormat": "{{igni_org_name}} {{igni_disk}} size",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 38,
+      "gridPos": {
+        "h": 11,
+        "w": 12,
+        "x": 0,
+        "y": 125
+      }
+    },
+    {
+      "type": "table",
+      "title": "Node disks as igni server sees them",
+      "description": "Each node's filesystems in the Fleet snapshot igni server reads: used against size, by disk (`data`, the data directory; `volumes`, the volume storage when it is another filesystem). The same figures a super admin sees under Usage; the node agent's own view is \"Node disks\" above.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_node_id, igni_disk) (igni_cloud_node_disk_usage_bytes{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_node_id=~\"$node\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (igni_node_id, igni_disk) (igni_cloud_node_disk_limit_bytes{job=~\".*igni-server\", deployment_environment_name=~\"$env\", igni_node_id=~\"$node\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "includeByName": {
+              "igni_node_id": true,
+              "igni_disk": true,
+              "Value #A": true,
+              "Value #B": true
+            },
+            "indexByName": {
+              "igni_node_id": 0,
+              "igni_disk": 1,
+              "Value #A": 2,
+              "Value #B": 3
+            },
+            "renameByName": {
+              "igni_node_id": "Node",
+              "igni_disk": "Disk",
+              "Value #A": "Used",
+              "Value #B": "Size"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": false,
+            "minWidth": 70
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "igni_node_id"
+            },
+            "properties": [
+              {
+                "id": "custom.wrapText",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "igni_node_id"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "igni_disk"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #A"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #B"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Node",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        }
+      },
+      "id": 39,
+      "gridPos": {
+        "h": 11,
+        "w": 12,
+        "x": 12,
+        "y": 125
       }
     },
     {
       "type": "row",
       "title": "Licence and background work",
-      "id": 33,
+      "id": 40,
       "collapsed": false,
       "panels": [],
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 107
+        "y": 136
       }
     },
     {
@@ -3068,12 +3832,12 @@
         "wideLayout": true,
         "showPercentChange": false
       },
-      "id": 34,
+      "id": 41,
       "gridPos": {
         "h": 4,
         "w": 8,
         "x": 0,
-        "y": 108
+        "y": 137
       }
     },
     {
@@ -3140,12 +3904,12 @@
         "wideLayout": true,
         "showPercentChange": false
       },
-      "id": 35,
+      "id": 42,
       "gridPos": {
         "h": 4,
         "w": 8,
         "x": 8,
-        "y": 108
+        "y": 137
       }
     },
     {
@@ -3209,12 +3973,12 @@
         "wideLayout": true,
         "showPercentChange": false
       },
-      "id": 36,
+      "id": 43,
       "gridPos": {
         "h": 4,
         "w": 8,
         "x": 16,
-        "y": 108
+        "y": 137
       }
     },
     {
@@ -3284,12 +4048,12 @@
           "sort": "desc"
         }
       },
-      "id": 37,
+      "id": 44,
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 112
+        "y": 141
       }
     },
     {
@@ -3359,12 +4123,12 @@
           "sort": "desc"
         }
       },
-      "id": 38,
+      "id": 45,
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 112
+        "y": 141
       }
     }
   ]

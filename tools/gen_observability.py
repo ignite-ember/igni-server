@@ -2071,6 +2071,40 @@ def fleet() -> dict[str, Any]:
 
     g.add(
         timeseries(
+            'Node disks: share used',
+            'How full each node\'s filesystems are, from each node agent every 30 s: `data` is its data '
+            'directory (memory state, warm bases, layers, the journal unless it is elsewhere), `volumes` '
+            'the volume storage when it is another filesystem. A node near full cannot suspend VMs to disk.',
+            [
+                (
+                    f'max by (igni_node_id, igni_disk) (igni_node_disk_used_bytes{{{NODE}}}) '
+                    f'/ max by (igni_node_id, igni_disk) (igni_node_disk_size_bytes{{{NODE}}})',
+                    '{{igni_node_id}} {{igni_disk}}',
+                )
+            ],
+            unit='percentunit',
+            thresholds=[(None, 'green'), (0.8, 'orange'), (0.9, 'red')],
+        ),
+        w=12,
+    )
+    g.add(
+        timeseries(
+            'Node disks: free',
+            'Space still free to the node agent on each node\'s filesystems (`data`, `volumes`), from each '
+            'node agent every 30 s. Compare with "Disk the VMs hold per node" below: what their own '
+            'volumes and memory state take.',
+            [
+                (
+                    f'max by (igni_node_id, igni_disk) (igni_node_disk_available_bytes{{{NODE}}})',
+                    '{{igni_node_id}} {{igni_disk}}',
+                )
+            ],
+            unit='bytes',
+        ),
+        w=12,
+    )
+    g.add(
+        timeseries(
             'Node lifecycle events per hour',
             'What the node agents did: idle suspends, memory-pressure reclaims, pauses, hot and cold '
             'resumes, placements refused and more, per hour. Pressure reclaims and placements refused '
@@ -2176,6 +2210,70 @@ def fleet() -> dict[str, Any]:
                 (f'sum(igni_node_vm_connections{{{NODE_VM}}})', 'connections'),
                 (f'sum(igni_node_vm_paused_ratio{{{NODE_VM}}})', 'paused VMs'),
             ],
+        ),
+        w=8,
+    )
+
+    g.add(
+        timeseries(
+            'Fullest workspace volumes',
+            'The ten workspace volumes (their workspace and writable layer) with the largest share used, '
+            'as the guest\'s own filesystem counts it, from each node agent every 30 s. A volume near '
+            'full stops the workspace writing; grow it with the VM profile\'s volume size.',
+            [
+                (
+                    f'topk(10, max by (igni_producer_id, igni_node_id) (igni_node_vm_disk_used_bytes{{{NODE_VM}, igni_disk="volume"}}) '
+                    f'/ max by (igni_producer_id, igni_node_id) (igni_node_vm_disk_size_bytes{{{NODE_VM}, igni_disk="volume"}}))',
+                    '{{igni_producer_id}} on {{igni_node_id}}',
+                )
+            ],
+            unit='percentunit',
+            thresholds=[(None, 'green'), (0.8, 'orange'), (0.9, 'red')],
+            legend_calcs=('lastNotNull',),
+        ),
+        w=8,
+    )
+    g.add(
+        table(
+            'Disk used by each VM',
+            'Each running or paused VM\'s own disks now, from its node agent: its volume used and its size '
+            '(as its guest\'s filesystem counts them), what the node holds for the volume ("Held": freed '
+            'blocks stay allocated, as the volume is encrypted and discards do not reach the image), and '
+            'its memory state on the node. A volume with no "used" is on a guest image too old to report it.',
+            [
+                (f'max by (igni_producer_id) (igni_node_vm_disk_used_bytes{{{NODE_VM}, igni_disk="volume"}})', ''),
+                (f'max by (igni_producer_id) (igni_node_vm_disk_size_bytes{{{NODE_VM}, igni_disk="volume"}})', ''),
+                (f'max by (igni_producer_id) (igni_node_vm_disk_allocated_bytes{{{NODE_VM}, igni_disk="volume"}})', ''),
+                (f'max by (igni_producer_id) (igni_node_vm_disk_used_bytes{{{NODE_VM}, igni_disk="memory"}})', ''),
+            ],
+            columns={
+                'igni_producer_id': 'VM',
+                'Value #A': 'Used',
+                'Value #B': 'Size',
+                'Value #C': 'Held',
+                'Value #D': 'Memory',
+            },
+            units={'Value #A': 'bytes', 'Value #B': 'bytes', 'Value #C': 'bytes', 'Value #D': 'bytes'},
+            sort_by='Value #A',
+            join_on='igni_producer_id',
+            filterable=False,
+        ),
+        w=8,
+    )
+    g.add(
+        timeseries(
+            'Disk the VMs hold per node',
+            'What the selected VMs\' own disks hold on each node, by disk: `volume` (the volume storage\'s '
+            'blocks for their workspaces) and `memory` (their memory state). The read-only image, layers '
+            'and warm bases are shared by every VM booted from them and are not counted here.',
+            [
+                (
+                    f'sum by (igni_node_id, igni_disk) (igni_node_vm_disk_allocated_bytes{{{NODE_VM}, igni_disk_shared="false"}})',
+                    '{{igni_node_id}} {{igni_disk}}',
+                )
+            ],
+            unit='bytes',
+            stack=True,
         ),
         w=8,
     )
@@ -2316,6 +2414,57 @@ def fleet() -> dict[str, Any]:
             filterable=False,
             sort_by='igni_node_id',
             join_on='igni_node_id',
+        ),
+        w=12,
+        h=LIST_H,
+    )
+
+    g.add(
+        timeseries(
+            'Workspace disk used per organisation',
+            'Disk space all of an organisation\'s workspaces use on their own disks (volume: what their '
+            'guests\' filesystems use; memory: their memory state on the node), from the Fleet snapshot '
+            'igni server reads for the portal\'s Usage page (the maximum across igni server replicas). '
+            'Shared read-only disks are not counted. Per VM, see "Disk used by each VM" above.',
+            [
+                (
+                    f'topk({TOP}, '
+                    + org_named(
+                        f'sum by (igni_org_id, igni_disk) (max by (igni_org_id, igni_producer_kind, igni_disk) (igni_cloud_vm_disk_usage_bytes{{{CLOUD}}}))'
+                    )
+                    + ')',
+                    '{{igni_org_name}} {{igni_disk}}',
+                ),
+                (
+                    f'topk({TOP}, '
+                    + org_named(
+                        f'sum by (igni_org_id, igni_disk) (max by (igni_org_id, igni_producer_kind, igni_disk) (igni_cloud_vm_disk_limit_bytes{{{CLOUD}}}))'
+                    )
+                    + ')',
+                    '{{igni_org_name}} {{igni_disk}} size',
+                ),
+            ],
+            unit='bytes',
+            legend_calcs=(),
+        ),
+        w=12,
+        h=LIST_H,
+    )
+    g.add(
+        table(
+            'Node disks as igni server sees them',
+            'Each node\'s filesystems in the Fleet snapshot igni server reads: used against size, by disk '
+            '(`data`, the data directory; `volumes`, the volume storage when it is another filesystem). The '
+            'same figures a super admin sees under Usage; the node agent\'s own view is "Node disks" above.',
+            [
+                (f'max by (igni_node_id, igni_disk) (igni_cloud_node_disk_usage_bytes{{{CLOUD_NODE}}})', ''),
+                (f'max by (igni_node_id, igni_disk) (igni_cloud_node_disk_limit_bytes{{{CLOUD_NODE}}})', ''),
+            ],
+            columns={'igni_node_id': 'Node', 'igni_disk': 'Disk', 'Value #A': 'Used', 'Value #B': 'Size'},
+            units={'Value #A': 'bytes', 'Value #B': 'bytes'},
+            widths={'igni_node_id': 110, 'igni_disk': 90},
+            filterable=False,
+            sort_by='igni_node_id',
         ),
         w=12,
         h=LIST_H,

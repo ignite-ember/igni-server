@@ -106,10 +106,11 @@ class CloudLive:
 
     @staticmethod
     def figures(vms: list[LiveVm], nodes: list[LiveNode]) -> list[UsageFigure]:
-        """CPU and memory always; network and disk when the Fleet that sent the snapshot reports them.
+        """CPU and memory always; traffic and disk space when the Fleet that sent the snapshot reports them.
 
-        A Fleet that reports a node's CPU reports traffic too: an organisation
-        with nothing awake still learns its Fleet reports traffic.
+        A Fleet that reports a node's CPU reports traffic too, and one that
+        reports a node's disks measures its VMs' disks: an organisation with
+        nothing awake still learns what its Fleet reports.
         """
         fleet_reports = any(node.cpu_pct is not None for node in nodes)
         figures: list[UsageFigure] = ['cpu', 'memory']
@@ -117,6 +118,8 @@ class CloudLive:
             figures.append('network')
         if fleet_reports or any(vm.disk_read_bytes_per_s is not None for vm in vms):
             figures.append('disk')
+        if any(node.disks is not None for node in nodes) or any(vm.disks is not None for vm in vms):
+            figures.append('disk_space')
         return figures
 
     @staticmethod
@@ -162,4 +165,6 @@ class CloudLive:
             network_out_bytes_per_s=live.network_out_bytes_per_s if live else None,
             disk_read_bytes_per_s=live.disk_read_bytes_per_s if live else None,
             disk_write_bytes_per_s=live.disk_write_bytes_per_s if live else None,
+            # Disk space does not move while paused: the last measure stands.
+            disks=vm.disks if vm else None,
         )

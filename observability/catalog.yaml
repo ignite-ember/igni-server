@@ -41,6 +41,11 @@ components:
       - {name: igni.cloud.vm.disk.io.rate, type: gauge, unit: By/s, attributes: [igni.org.id, igni.producer.kind, disk.io.direction]}
       - {name: igni.cloud.node.cpu.usage, type: gauge, unit: '{cpu}', attributes: [igni.node.id]}
       - {name: igni.cloud.node.cpu.limit, type: gauge, unit: '{cpu}', attributes: [igni.node.id]}
+      # From a Fleet that measures disk space (0.1.16 and later).
+      - {name: igni.cloud.vm.disk.usage, type: gauge, unit: By, attributes: [igni.org.id, igni.producer.kind, igni.disk]}
+      - {name: igni.cloud.vm.disk.limit, type: gauge, unit: By, attributes: [igni.org.id, igni.producer.kind, igni.disk]}
+      - {name: igni.cloud.node.disk.usage, type: gauge, unit: By, attributes: [igni.node.id, igni.disk]}
+      - {name: igni.cloud.node.disk.limit, type: gauge, unit: By, attributes: [igni.node.id, igni.disk]}
       # Each organisation's and model connection's display name beside its id, for the dashboards to join (never a person's name).
       - {name: igni.org.info, type: gauge, unit: '{organization}', attributes: [igni.org.id, igni.org.name]}
       - {name: igni.connection.info, type: gauge, unit: '{connection}', attributes: [igni.connection.id, igni.connection.name]}
@@ -221,6 +226,9 @@ components:
       - {name: igni_node_vm_network_receive_bytes_total, type: counter, unit: 'By', attributes: [igni.node.id, igni.producer.id, igni.org.id, igni.vm.profile]}
       - {name: igni_node_vm_connections, type: gauge, unit: '{connection}', attributes: [igni.node.id, igni.producer.id, igni.org.id, igni.vm.profile]}
       - {name: igni_node_vm_paused, type: gauge, unit: '1', attributes: [igni.node.id, igni.producer.id, igni.org.id, igni.vm.profile]}
+      - {name: igni_node_vm_disk_used_bytes, type: gauge, unit: 'By', attributes: [igni.node.id, igni.producer.id, igni.org.id, igni.vm.profile, igni.disk, igni.disk.shared]}
+      - {name: igni_node_vm_disk_size_bytes, type: gauge, unit: 'By', attributes: [igni.node.id, igni.producer.id, igni.org.id, igni.vm.profile, igni.disk, igni.disk.shared]}
+      - {name: igni_node_vm_disk_allocated_bytes, type: gauge, unit: 'By', attributes: [igni.node.id, igni.producer.id, igni.org.id, igni.vm.profile, igni.disk, igni.disk.shared]}
       - {name: igni_node_vms, type: gauge, unit: '{vm}', attributes: [igni.node.id, igni.vm.state]}
       - {name: igni_node_memory_total_bytes, type: gauge, unit: 'By', attributes: [igni.node.id]}
       - {name: igni_node_memory_available_bytes, type: gauge, unit: 'By', attributes: [igni.node.id]}
@@ -228,6 +236,9 @@ components:
       - {name: igni_node_cpus, type: gauge, unit: '{cpu}', attributes: [igni.node.id]}
       - {name: igni_node_load1, type: gauge, unit: '1', attributes: [igni.node.id]}
       - {name: igni_node_cpu_seconds_total, type: counter, unit: 's', attributes: [igni.node.id, igni.cpu.mode]}
+      - {name: igni_node_disk_size_bytes, type: gauge, unit: 'By', attributes: [igni.node.id, igni.disk]}
+      - {name: igni_node_disk_used_bytes, type: gauge, unit: 'By', attributes: [igni.node.id, igni.disk]}
+      - {name: igni_node_disk_available_bytes, type: gauge, unit: 'By', attributes: [igni.node.id, igni.disk]}
       - {name: igni_node_events_total, type: counter, unit: '{event}', attributes: [igni.node.id, igni.event]}
       - {name: igni_node_vm_wake_seconds, type: histogram, unit: 's', attributes: [igni.node.id, igni.vm.how, igni.vm.profile]}
       - {name: igni_node_vm_suspend_seconds, type: histogram, unit: 's', attributes: [igni.node.id, igni.vm.reason]}

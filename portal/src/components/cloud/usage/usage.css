@@ -291,3 +291,67 @@ span.usage-dot-toggle {
 .usage-side tr:has(.usage-row-name[aria-pressed="true"]) {
   background: var(--bg-inset);
 }
+
+/* Disk used: one row per workspace (its name, then a meter per disk of its own), then the nodes' filesystems. */
+.usage-disk-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usage-disk-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr);
+  gap: var(--space-4) var(--space-7);
+  padding: var(--space-5) 0;
+  border-top: var(--border-thin) solid var(--border-soft);
+}
+
+.usage-disk-row:first-child {
+  border-top: none;
+}
+
+.usage-disk-who {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
+.usage-disk-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.usage-disk-meters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-5) var(--space-8);
+  min-width: 0;
+}
+
+.usage-disk-shared {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+}
+
+.usage-disk-subtitle {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--fg);
+}
+
+@media (max-width: 640px) {
+  .usage-disk-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -28,6 +28,18 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   and see them on Cloud workspaces › Usage, under the selected workspace's card and as "Stopped unexpectedly";
   a person's session or an app's token reads its own VM's with `GET /v1/vm/events`
   (`docs/service-identity.md` §12.6).
+- **Disk used, per workspace and per node.** Cloud workspaces › Usage gains **Disk used**: each workspace on a node
+  (awake or paused) shows a bar per disk of its own, its workspace volume used against its size (as its own
+  filesystem counts it, with what the node holds for it when that is more) and its memory state on the node; the
+  read-only image, packages layer and warm base it shares are named once and never counted as its own. A super admin
+  also sees each node's disks with what is free. From Fleet 0.1.16, which measures them every 30 seconds and sends
+  them in the live view (`disks` on a VM and on a node, new optional fields: an older Fleet sends none and the
+  section says it needs Fleet 0.1.16; an older igni server ignores them). Not kept in the usage history.
+- **Disk space in your Grafana.** igni server exports `igni.cloud.vm.disk.usage` and `igni.cloud.vm.disk.limit`
+  (by organisation, kind and disk) and `igni.cloud.node.disk.usage` and `igni.cloud.node.disk.limit` (by node and
+  disk). The Cloud workspaces & Fleet dashboard draws them and Fleet's own `igni_node_vm_disk_*_bytes` and
+  `igni_node_disk_*_bytes`: the fullest workspace volumes, disk used by each VM, what the VMs hold per node, how full
+  and how free each node's disks are, and each organisation's disk used against its size.
 
 ### Fixed
 

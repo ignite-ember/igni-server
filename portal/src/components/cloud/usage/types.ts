@@ -2,8 +2,8 @@
 
 import type { LiveKind } from '../live/types'
 
-/** What the history holds a series of: network and disk only once Fleet reports a VM's traffic. */
-export type UsageFigure = 'cpu' | 'memory' | 'network' | 'disk'
+/** What the history holds a series of: network and disk only once Fleet reports a VM's traffic; disk space (the live view only) once Fleet measures it. */
+export type UsageFigure = 'cpu' | 'memory' | 'network' | 'disk' | 'disk_space'
 
 export interface VmUsagePoint {
   at: string

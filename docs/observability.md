@@ -265,6 +265,8 @@ over OTLP only:
 | `igni.cloud.vm.disk.io.rate` | Disk traffic of those VMs (bytes a second), from a Fleet that reports it | `igni.org.id`, `igni.producer.kind`, `disk.io.direction` (`read`, `write`) |
 | `igni.cloud.node.vms`, `igni.cloud.node.memory.usage`, `igni.cloud.node.memory.limit` | Each node's VMs and memory (bytes) | `igni.node.id` |
 | `igni.cloud.node.cpu.usage`, `igni.cloud.node.cpu.limit` | Each node's CPUs busy (its VMs' work and its own) and its CPUs, from a Fleet that reports them | `igni.node.id` |
+| `igni.cloud.vm.disk.usage`, `igni.cloud.vm.disk.limit` | Disk space those VMs use on their own disks and those disks' size (bytes), from a Fleet that measures it: `volume` is what the guests' filesystems use, `memory` the memory state their node holds; read-only disks one copy serves to many VMs (`image`, `layer`, `base`) are not counted | `igni.org.id`, `igni.producer.kind`, `igni.disk` |
+| `igni.cloud.node.disk.usage`, `igni.cloud.node.disk.limit` | Each node's filesystems used and their size (bytes), from a Fleet that measures them | `igni.node.id`, `igni.disk` (`data`, `volumes`) |
 | `igni.org.info` | Always 1 per organisation, so a dashboard can show the organisation's name where the other metrics carry only its id (`* on (igni_org_id) group_left (igni_org_name)`); read from the organisations table once a minute | `igni.org.id`, `igni.org.name` (the display name its admins gave it) |
 | `igni.connection.info` | Always 1 per model connection that has a portal name and was called in the last day, for the same join on `igni_connection_id`; a connection with no name (the static list, a registered node) shows by its id | `igni.connection.id`, `igni.connection.name` (what its admins called it) |
 
@@ -514,6 +516,7 @@ use those menus, or use the Trace explorer's search panels.
 | The igni app | the window's spans (App sessions) | 1.0.19 and later, with igni 1.0.19 or later |
 | Fleet gateway and node agents | traces and metrics (Cloud workspaces & Fleet) | 0.1.14 and later |
 | Fleet gateway | each VM's network and disk traffic and each node's CPU, to igni server | 0.1.14 and later |
+| Fleet gateway and node agents | each VM's disk space used against its size (volume, memory state) and each node's filesystems, to igni server and over OTLP | 0.1.16 and later |
 | Extensions | traces, metrics and logs | igni-service and igni-extension 0.3.0 and later, with the `otel` extra |
 
 A component that does not send yet leaves its panels empty and breaks
@@ -521,6 +524,10 @@ nothing else. With an older Fleet, the Cloud workspaces & Fleet dashboard
 shows only the VM counts igni server reports (`igni_cloud_vms`);
 `igni.cloud.vm.network.io.rate`, `igni.cloud.vm.disk.io.rate` and the node CPU
 gauges are not exported, and the portal's Usage says traffic is not reported.
+Before Fleet 0.1.16 the disk space gauges (`igni.cloud.vm.disk.*`,
+`igni.cloud.node.disk.*`, and the node agents' `igni_node_vm_disk_*_bytes`
+and `igni_node_disk_*_bytes`) are not exported either, and Usage's **Disk
+used** says it needs Fleet 0.1.16.
 An older igni server ignores the new fields a newer Fleet sends.
 
 ### Sizing the bundled stack

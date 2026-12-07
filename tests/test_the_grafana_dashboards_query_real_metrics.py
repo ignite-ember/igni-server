@@ -38,7 +38,7 @@ from opentelemetry.sdk.metrics.export import (
 import pytest
 import yaml
 
-from app.api.base_v1.schema.cloud_live import CloudLiveReport, LiveNode, LiveVm
+from app.api.base_v1.schema.cloud_live import CloudLiveReport, LiveNode, LiveNodeDisk, LiveVm, LiveVmDisk
 from app.db.sql.schemas.organisation_name import OrganisationName
 from app.observability.bridged_metrics import BRIDGED_METRICS
 from app.observability.meters import IgniMeters
@@ -242,10 +242,19 @@ class TestTheCatalogIsWhatIgniServerRecords:
                             network_out_bytes_per_s=2.0,
                             disk_read_bytes_per_s=3.0,
                             disk_write_bytes_per_s=4.0,
+                            disks=[LiveVmDisk(disk='volume', size_bytes=100, used_bytes=40, allocated_bytes=60)],
                         )
                     ],
                     nodes=[
-                        LiveNode(node_id='n', vms=1, memory_used_mib=10, memory_capacity_mib=100, cpu_pct=50.0, cpus=4)
+                        LiveNode(
+                            node_id='n',
+                            vms=1,
+                            memory_used_mib=10,
+                            memory_capacity_mib=100,
+                            cpu_pct=50.0,
+                            cpus=4,
+                            disks=[LiveNodeDisk(disk='data', size_bytes=1000, used_bytes=400, available_bytes=500)],
+                        )
                     ],
                 ),
                 fresh_for=timedelta(minutes=5),

@@ -83,8 +83,9 @@ const CEILINGS: Record<string, number> = {
   'components/cloud/live/live.css': 6,
   // Usage: the eight categorical chart hues for each theme (no token names a
   // chart series), the 10px band swatch, and the capacity key's 14px dashed
-  // stroke, 2px like the line it stands for.
-  'components/cloud/usage/usage.css': 20,
+  // stroke, 2px like the line it stands for; Disk used's 640px phone
+  // breakpoint, below which a workspace's meters go under its name.
+  'components/cloud/usage/usage.css': 21,
 }
 
 function stylesheets(dir: string, found: string[] = []): string[] {
