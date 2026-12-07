@@ -654,6 +654,186 @@
         "title": "AppAssignment",
         "type": "object"
       },
+      "AppCapacityBody": {
+        "description": "An app's own limit (with its spaces) and priority; null is the organisation's.",
+        "properties": {
+          "max_running": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Running"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "maximum": 9.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          }
+        },
+        "title": "AppCapacityBody",
+        "type": "object"
+      },
+      "AppCapacityEffective": {
+        "properties": {
+          "max_running": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Running"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_running",
+          "priority"
+        ],
+        "title": "AppCapacityEffective",
+        "type": "object"
+      },
+      "AppCapacityEntry": {
+        "description": "An app with a limit or a priority of its own; null `max_running` is no app limit.",
+        "properties": {
+          "app_id": {
+            "title": "App Id",
+            "type": "string"
+          },
+          "max_running": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Running"
+          },
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "org_id",
+          "app_id",
+          "max_running",
+          "priority"
+        ],
+        "title": "AppCapacityEntry",
+        "type": "object"
+      },
+      "AppCapacityParent": {
+        "description": "The organisation's limit, its priority and the range of priorities its apps may choose from.",
+        "properties": {
+          "app_priority_max": {
+            "title": "App Priority Max",
+            "type": "integer"
+          },
+          "app_priority_min": {
+            "title": "App Priority Min",
+            "type": "integer"
+          },
+          "max_running": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Running"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_running",
+          "priority",
+          "app_priority_min",
+          "app_priority_max"
+        ],
+        "title": "AppCapacityParent",
+        "type": "object"
+      },
+      "AppCapacityResponse": {
+        "properties": {
+          "app_id": {
+            "title": "App Id",
+            "type": "string"
+          },
+          "capped_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "server",
+                  "organisation"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capped By"
+          },
+          "effective": {
+            "$ref": "#/components/schemas/AppCapacityEffective"
+          },
+          "enforced": {
+            "default": false,
+            "title": "Enforced",
+            "type": "boolean"
+          },
+          "organisation": {
+            "$ref": "#/components/schemas/AppCapacityParent"
+          },
+          "own": {
+            "$ref": "#/components/schemas/AppCapacityBody"
+          },
+          "supported": {
+            "default": false,
+            "title": "Supported",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "app_id",
+          "own",
+          "effective",
+          "organisation"
+        ],
+        "title": "AppCapacityResponse",
+        "type": "object"
+      },
       "AppExtensionRow": {
         "additionalProperties": false,
         "description": "`org_app_extensions`: an extension they switched on for an app.",
@@ -1566,6 +1746,231 @@
         "title": "CLITokenResponse",
         "type": "object"
       },
+      "CapacityApplied": {
+        "description": "Which running limits the gateway enforces: the server's document at a revision, or its own config.",
+        "properties": {
+          "fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetched At"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "CapacityApplied",
+        "type": "object"
+      },
+      "CapacityCapsBody": {
+        "description": "The server's defaults, as a super admin sets them.",
+        "properties": {
+          "aging_step_s": {
+            "default": 60,
+            "maximum": 600.0,
+            "minimum": 10.0,
+            "title": "Aging Step S",
+            "type": "integer"
+          },
+          "count_people": {
+            "default": false,
+            "title": "Count People",
+            "type": "boolean"
+          },
+          "default_priority": {
+            "default": 5,
+            "maximum": 9.0,
+            "minimum": 1.0,
+            "title": "Default Priority",
+            "type": "integer"
+          },
+          "max_running": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Running"
+          },
+          "max_wait_s": {
+            "default": 900,
+            "maximum": 3600.0,
+            "minimum": 60.0,
+            "title": "Max Wait S",
+            "type": "integer"
+          }
+        },
+        "title": "CapacityCapsBody",
+        "type": "object"
+      },
+      "CapacityCapsResponse": {
+        "description": "The stored values flat, as the body takes them, and again as `own` beside what they come to.",
+        "properties": {
+          "aging_step_s": {
+            "default": 60,
+            "maximum": 600.0,
+            "minimum": 10.0,
+            "title": "Aging Step S",
+            "type": "integer"
+          },
+          "count_people": {
+            "default": false,
+            "title": "Count People",
+            "type": "boolean"
+          },
+          "default_priority": {
+            "default": 5,
+            "maximum": 9.0,
+            "minimum": 1.0,
+            "title": "Default Priority",
+            "type": "integer"
+          },
+          "effective": {
+            "$ref": "#/components/schemas/ServerCapacity"
+          },
+          "enforced": {
+            "default": false,
+            "title": "Enforced",
+            "type": "boolean"
+          },
+          "max_running": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Running"
+          },
+          "max_wait_s": {
+            "default": 900,
+            "maximum": 3600.0,
+            "minimum": 60.0,
+            "title": "Max Wait S",
+            "type": "integer"
+          },
+          "own": {
+            "$ref": "#/components/schemas/CapacityCapsBody"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "supported": {
+            "default": false,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "required": [
+          "own",
+          "effective",
+          "revision"
+        ],
+        "title": "CapacityCapsResponse",
+        "type": "object"
+      },
+      "CapacityDocument": {
+        "description": "The whole document, schema 1; `revision` is passed back as `?since=`.",
+        "properties": {
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/AppCapacityEntry"
+            },
+            "maxItems": 100000,
+            "title": "Apps",
+            "type": "array"
+          },
+          "orgs": {
+            "items": {
+              "$ref": "#/components/schemas/OrgCapacityEntry"
+            },
+            "maxItems": 10000,
+            "title": "Orgs",
+            "type": "array"
+          },
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileCapacityEntry"
+            },
+            "maxItems": 100000,
+            "title": "Profiles",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "schema": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema",
+            "type": "integer"
+          },
+          "server": {
+            "$ref": "#/components/schemas/ServerCapacity"
+          }
+        },
+        "required": [
+          "revision",
+          "server"
+        ],
+        "title": "CapacityDocument",
+        "type": "object"
+      },
       "CentralMark": {
         "description": "The deployment's high-water mark. `seen` is None before the first time is recorded.",
         "properties": {
@@ -2440,6 +2845,24 @@
       "CloudLiveReport": {
         "description": "The gateway's whole snapshot; it replaces the previous one.",
         "properties": {
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "title": "Capabilities",
+            "type": "array"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapacityApplied"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "interval_s": {
             "maximum": 300.0,
             "minimum": 1.0,
@@ -2465,6 +2888,14 @@
             },
             "maxItems": 20000,
             "title": "Vms",
+            "type": "array"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/LiveWaiter"
+            },
+            "maxItems": 5000,
+            "title": "Waiting",
             "type": "array"
           }
         },
@@ -2503,6 +2934,11 @@
           },
           "producers_total": {
             "title": "Producers Total",
+            "type": "integer"
+          },
+          "waiting": {
+            "default": 0,
+            "title": "Waiting",
             "type": "integer"
           }
         },
@@ -3638,6 +4074,17 @@
           "slug": {
             "title": "Slug",
             "type": "string"
+          },
+          "waiting": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting"
           }
         },
         "required": [
@@ -7457,6 +7904,220 @@
         "title": "LiveVmDisk",
         "type": "object"
       },
+      "LiveWaiter": {
+        "description": "A wake waiting for room; `class` and `reason` are kept as sent, known or not.",
+        "properties": {
+          "app_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Id"
+          },
+          "blocked_by": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Blocked By",
+            "type": "array"
+          },
+          "class": {
+            "maxLength": 64,
+            "title": "Class",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveWaiterDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eta_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta S"
+          },
+          "interactive": {
+            "default": false,
+            "title": "Interactive",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "person",
+              "app",
+              "space"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "org_id": {
+            "minLength": 1,
+            "title": "Org Id",
+            "type": "string"
+          },
+          "position": {
+            "minimum": 0.0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "producer_id": {
+            "minLength": 1,
+            "title": "Producer Id",
+            "type": "string"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          },
+          "reason": {
+            "maxLength": 64,
+            "title": "Reason",
+            "type": "string"
+          },
+          "running": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "kind",
+          "producer_id",
+          "class",
+          "reason",
+          "position",
+          "since"
+        ],
+        "title": "LiveWaiter",
+        "type": "object"
+      },
+      "LiveWaiterDetail": {
+        "description": "Why no node had room, from the node's refusal; shown to super admins only.",
+        "properties": {
+          "bound": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bound"
+          },
+          "can_place_mib": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Can Place Mib"
+          },
+          "message": {
+            "maxLength": 1000,
+            "title": "Message",
+            "type": "string"
+          },
+          "needs_mib": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs Mib"
+          },
+          "node": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "LiveWaiterDetail",
+        "type": "object"
+      },
       "LivenessReport": {
         "description": "The `/health` body. Says nothing about dependencies, on purpose.",
         "properties": {
@@ -9461,9 +10122,407 @@
         "title": "OrgAwakeTime",
         "type": "object"
       },
+      "OrgCapacityBody": {
+        "description": "What a super admin sets for one organisation; null inherits the server's.",
+        "properties": {
+          "app_priority_max": {
+            "anyOf": [
+              {
+                "maximum": 9.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Priority Max"
+          },
+          "app_priority_min": {
+            "anyOf": [
+              {
+                "maximum": 9.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Priority Min"
+          },
+          "count_people": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count People"
+          },
+          "max_running": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Running"
+          },
+          "max_wait_s": {
+            "anyOf": [
+              {
+                "maximum": 3600.0,
+                "minimum": 60.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Wait S"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "maximum": 9.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          }
+        },
+        "title": "OrgCapacityBody",
+        "type": "object"
+      },
+      "OrgCapacityEffective": {
+        "description": "What the organisation gets.",
+        "properties": {
+          "app_priority_max": {
+            "title": "App Priority Max",
+            "type": "integer"
+          },
+          "app_priority_min": {
+            "title": "App Priority Min",
+            "type": "integer"
+          },
+          "ceiling": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ceiling"
+          },
+          "count_people": {
+            "title": "Count People",
+            "type": "boolean"
+          },
+          "max_running": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Running"
+          },
+          "max_wait_s": {
+            "title": "Max Wait S",
+            "type": "integer"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ceiling",
+          "max_running",
+          "count_people",
+          "priority",
+          "app_priority_min",
+          "app_priority_max",
+          "max_wait_s"
+        ],
+        "title": "OrgCapacityEffective",
+        "type": "object"
+      },
+      "OrgCapacityEntry": {
+        "description": "One organisation's effective values: its limit is the smaller of its own and its ceiling.",
+        "properties": {
+          "count_people": {
+            "title": "Count People",
+            "type": "boolean"
+          },
+          "max_running": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Running"
+          },
+          "max_wait_s": {
+            "title": "Max Wait S",
+            "type": "integer"
+          },
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "org_id",
+          "max_running",
+          "count_people",
+          "priority",
+          "max_wait_s"
+        ],
+        "title": "OrgCapacityEntry",
+        "type": "object"
+      },
+      "OrgCapacityOwnBody": {
+        "description": "The organisation's own limit, set by its admins at most at the ceiling; null is the ceiling.",
+        "properties": {
+          "own_max_running": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Max Running"
+          }
+        },
+        "title": "OrgCapacityOwnBody",
+        "type": "object"
+      },
+      "OrgCapacityResponse": {
+        "properties": {
+          "capped_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "server",
+                  "organisation"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capped By"
+          },
+          "effective": {
+            "$ref": "#/components/schemas/OrgCapacityEffective"
+          },
+          "enforced": {
+            "default": false,
+            "title": "Enforced",
+            "type": "boolean"
+          },
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          },
+          "own": {
+            "$ref": "#/components/schemas/OrgCapacityStored"
+          },
+          "running": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running"
+          },
+          "server": {
+            "$ref": "#/components/schemas/CapacityCapsBody"
+          },
+          "supported": {
+            "default": false,
+            "title": "Supported",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "waiting": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting"
+          }
+        },
+        "required": [
+          "org_id",
+          "own",
+          "effective",
+          "server"
+        ],
+        "title": "OrgCapacityResponse",
+        "type": "object"
+      },
+      "OrgCapacityStored": {
+        "description": "Every value stored for the organisation, as set.",
+        "properties": {
+          "app_priority_max": {
+            "anyOf": [
+              {
+                "maximum": 9.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Priority Max"
+          },
+          "app_priority_min": {
+            "anyOf": [
+              {
+                "maximum": 9.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Priority Min"
+          },
+          "count_people": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count People"
+          },
+          "max_running": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Running"
+          },
+          "max_wait_s": {
+            "anyOf": [
+              {
+                "maximum": 3600.0,
+                "minimum": 60.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Wait S"
+          },
+          "own_max_running": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Max Running"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "maximum": 9.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          }
+        },
+        "title": "OrgCapacityStored",
+        "type": "object"
+      },
       "OrgCloudLive": {
         "description": "An organisation's producers and what each VM is doing, as of the last snapshot.",
         "properties": {
+          "capacity_enforced": {
+            "default": false,
+            "title": "Capacity Enforced",
+            "type": "boolean"
+          },
           "figures": {
             "items": {
               "enum": [
@@ -9514,6 +10573,13 @@
           },
           "summary": {
             "$ref": "#/components/schemas/CloudLiveSummary"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/OrgWaiter"
+            },
+            "title": "Waiting",
+            "type": "array"
           }
         },
         "required": [
@@ -10324,6 +11390,194 @@
           "org_id"
         ],
         "title": "OrgVmQuotaResponse",
+        "type": "object"
+      },
+      "OrgWaiter": {
+        "description": "One of the organisation's wakes waiting for room, as the portal lists it.",
+        "properties": {
+          "app_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Id"
+          },
+          "blocked_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocked By",
+            "type": "array"
+          },
+          "class": {
+            "title": "Class",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveWaiterDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail Text"
+          },
+          "eta_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta S"
+          },
+          "interactive": {
+            "title": "Interactive",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "person",
+              "app",
+              "space"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "producer_id": {
+            "title": "Producer Id",
+            "type": "string"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "running": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "org_id",
+          "producer_id",
+          "kind",
+          "name",
+          "class",
+          "reason",
+          "blocked_by",
+          "position",
+          "since",
+          "interactive"
+        ],
+        "title": "OrgWaiter",
         "type": "object"
       },
       "Organisation": {
@@ -12524,6 +13778,125 @@
         "title": "ProducerVolumeRow",
         "type": "object"
       },
+      "ProfileCapacityBody": {
+        "description": "How many workspaces of the profile may run at once; null is no limit of its own.",
+        "properties": {
+          "max_running": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Running"
+          }
+        },
+        "title": "ProfileCapacityBody",
+        "type": "object"
+      },
+      "ProfileCapacityEntry": {
+        "description": "A profile with a limit of its own.",
+        "properties": {
+          "max_running": {
+            "title": "Max Running",
+            "type": "integer"
+          },
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          },
+          "profile_id": {
+            "title": "Profile Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "profile_id",
+          "max_running"
+        ],
+        "title": "ProfileCapacityEntry",
+        "type": "object"
+      },
+      "ProfileCapacityParent": {
+        "properties": {
+          "count_people": {
+            "title": "Count People",
+            "type": "boolean"
+          },
+          "max_running": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Running"
+          }
+        },
+        "required": [
+          "max_running",
+          "count_people"
+        ],
+        "title": "ProfileCapacityParent",
+        "type": "object"
+      },
+      "ProfileCapacityResponse": {
+        "properties": {
+          "capped_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "server",
+                  "organisation"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capped By"
+          },
+          "effective": {
+            "$ref": "#/components/schemas/ProfileCapacityBody"
+          },
+          "enforced": {
+            "default": false,
+            "title": "Enforced",
+            "type": "boolean"
+          },
+          "organisation": {
+            "$ref": "#/components/schemas/ProfileCapacityParent"
+          },
+          "own": {
+            "$ref": "#/components/schemas/ProfileCapacityBody"
+          },
+          "profile_id": {
+            "title": "Profile Id",
+            "type": "string"
+          },
+          "supported": {
+            "default": false,
+            "title": "Supported",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "profile_id",
+          "own",
+          "effective",
+          "organisation"
+        ],
+        "title": "ProfileCapacityResponse",
+        "type": "object"
+      },
       "PromptTokensDetails": {
         "additionalProperties": true,
         "description": "How the provider breaks the prompt down. Passed back whole, fields this server does not read included.",
@@ -12759,6 +14132,71 @@
           "command"
         ],
         "title": "QueueJobRequest",
+        "type": "object"
+      },
+      "QueueTimeoutAck": {
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "recorded": {
+            "title": "Recorded",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "event_id",
+          "recorded"
+        ],
+        "title": "QueueTimeoutAck",
+        "type": "object"
+      },
+      "QueueTimeoutReport": {
+        "description": "`class` and `reason` are kept as sent, known or not.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "class": {
+            "maxLength": 64,
+            "title": "Class",
+            "type": "string"
+          },
+          "event_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "position": {
+            "minimum": 0.0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 64,
+            "title": "Reason",
+            "type": "string"
+          },
+          "waited_s": {
+            "minimum": 0.0,
+            "title": "Waited S",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_id",
+          "at",
+          "class",
+          "reason",
+          "waited_s",
+          "position"
+        ],
+        "title": "QueueTimeoutReport",
         "type": "object"
       },
       "QueuedJobs": {
@@ -13821,6 +15259,47 @@
           "organisations"
         ],
         "title": "ServedOrganisations",
+        "type": "object"
+      },
+      "ServerCapacity": {
+        "description": "The server's defaults: what an organisation without its own row gets.",
+        "properties": {
+          "aging_step_s": {
+            "title": "Aging Step S",
+            "type": "integer"
+          },
+          "count_people": {
+            "title": "Count People",
+            "type": "boolean"
+          },
+          "max_running": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Running"
+          },
+          "max_wait_s": {
+            "title": "Max Wait S",
+            "type": "integer"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_running",
+          "count_people",
+          "priority",
+          "max_wait_s",
+          "aging_step_s"
+        ],
+        "title": "ServerCapacity",
         "type": "object"
       },
       "ServerMetadata": {
@@ -21443,6 +22922,83 @@
         ]
       }
     },
+    "/v1/platform/capacity": {
+      "get": {
+        "operationId": "capacity_v1_platform_capacity_get",
+        "parameters": [
+          {
+            "description": "The revision held",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 19,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision held",
+              "title": "Since"
+            }
+          },
+          {
+            "description": "Seconds to wait for a change when there is none",
+            "in": "query",
+            "name": "wait",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Seconds to wait for a change when there is none",
+              "maximum": 30,
+              "minimum": 0,
+              "title": "Wait",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapacityDocument"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "The revision is still `since`"
+          },
+          "400": {
+            "description": "`since` is not digits"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Capacity",
+        "tags": [
+          "Platform - Running limits"
+        ]
+      }
+    },
     "/v1/platform/cloud-live": {
       "put": {
         "description": "Keep the snapshot unless the one held is as new or newer (`recorded: false`).",
@@ -22215,6 +23771,86 @@
         "summary": "Pull",
         "tags": [
           "Platform - Events"
+        ]
+      }
+    },
+    "/v1/platform/orgs/{org_id}/producers/{kind}/{producer_id}/queue-timeouts": {
+      "post": {
+        "operationId": "report_v1_platform_orgs__org_id__producers__kind___producer_id__queue_timeouts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "person",
+                "app",
+                "space"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "producer_id",
+            "required": true,
+            "schema": {
+              "title": "Producer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueTimeoutReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueTimeoutAck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Report",
+        "tags": [
+          "Platform - Running limits"
         ]
       }
     },
@@ -23233,6 +24869,109 @@
         ]
       }
     },
+    "/v1/portal/apps/{app_id}/capacity": {
+      "get": {
+        "operationId": "get_app_v1_portal_apps__app_id__capacity_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppCapacityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get App",
+        "tags": [
+          "Portal - Running limits"
+        ]
+      },
+      "put": {
+        "description": "The app's own limit, its spaces included, at most the organisation's; its priority within the range.",
+        "operationId": "set_app_v1_portal_apps__app_id__capacity_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppCapacityBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppCapacityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set App",
+        "tags": [
+          "Portal - Running limits"
+        ]
+      }
+    },
     "/v1/portal/apps/{app_id}/discard": {
       "post": {
         "description": "Removed at once — never woken again, its place under the licence free — and its VM erased in the background.",
@@ -23871,6 +25610,76 @@
         "summary": "Export Audit Events",
         "tags": [
           "Portal - Audit"
+        ]
+      }
+    },
+    "/v1/portal/capacity-caps": {
+      "get": {
+        "operationId": "get_caps_v1_portal_capacity_caps_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapacityCapsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Caps",
+        "tags": [
+          "Portal - Running limits"
+        ]
+      },
+      "put": {
+        "operationId": "set_caps_v1_portal_capacity_caps_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapacityCapsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapacityCapsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Caps",
+        "tags": [
+          "Portal - Running limits"
         ]
       }
     },
@@ -27539,6 +29348,168 @@
         ]
       }
     },
+    "/v1/portal/orgs/{org_id}/capacity": {
+      "get": {
+        "description": "The organisation's values as stored and in effect, the server's under them, and what runs and waits now.",
+        "operationId": "get_org_v1_portal_orgs__org_id__capacity_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgCapacityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Org",
+        "tags": [
+          "Portal - Running limits"
+        ]
+      },
+      "put": {
+        "description": "A super admin's values for the organisation: its ceiling, people, priority, apps' range and longest wait.",
+        "operationId": "set_org_v1_portal_orgs__org_id__capacity_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrgCapacityBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgCapacityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Org",
+        "tags": [
+          "Portal - Running limits"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/capacity/own": {
+      "put": {
+        "description": "The organisation's own limit, at most the ceiling its server's administrator set.",
+        "operationId": "set_own_v1_portal_orgs__org_id__capacity_own_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrgCapacityOwnBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgCapacityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Own",
+        "tags": [
+          "Portal - Running limits"
+        ]
+      }
+    },
     "/v1/portal/orgs/{org_id}/cloud-live": {
       "get": {
         "description": "Every producer, awake or asleep; the nodes only for a super admin.",
@@ -29661,6 +31632,127 @@
         "summary": "Approve Build Paths",
         "tags": [
           "Portal - VM profiles"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/capacity": {
+      "get": {
+        "operationId": "get_profile_v1_portal_orgs__org_id__vm_profiles__profile_id__capacity_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileCapacityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Profile",
+        "tags": [
+          "Portal - Running limits"
+        ]
+      },
+      "put": {
+        "description": "The profile's own limit, at most the organisation's; saved alone, never re-saving the profile.",
+        "operationId": "set_profile_v1_portal_orgs__org_id__vm_profiles__profile_id__capacity_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileCapacityBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileCapacityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Profile",
+        "tags": [
+          "Portal - Running limits"
         ]
       }
     },

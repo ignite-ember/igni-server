@@ -15,6 +15,59 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+Migrations: platform `0050` (`platform_capacity_caps`, one row inserted with the defaults, and
+`org_capacity_quotas`) and tenant `t0049_running_limits` (`org_apps.max_running`, `org_apps.priority`,
+`vm_profiles.max_running`). No backfill; every new value is null or a default, so nothing changes until someone
+sets a limit. Limits are enforced by Fleet 0.1.17 and later; with an older Fleet they are stored and the portal says
+they take effect once it is upgraded.
+
+### Added
+
+- **How many workspaces run at once, set level by level.** A super admin sets the server's default and each
+  organisation's ceiling, whether people's workspaces count (apps and spaces always do), a priority 1–9, the range
+  an organisation's apps may choose from and the longest wait for room (60–3600 s, 15 minutes by default). An
+  organisation's admins set its own limit at most at the ceiling, and each app's (with its spaces) and each
+  profile's at most the organisation's. Null always inherits. Routes: `GET`/`PUT /v1/portal/capacity-caps`,
+  `GET /v1/portal/orgs/{org_id}/capacity`, `PUT …/capacity/own`, `PUT …/capacity` (super admin only),
+  `GET`/`PUT /v1/portal/apps/{app_id}/capacity`, `GET`/`PUT /v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/capacity`.
+  A refusal is a 422 with one sentence ("At most 10, the limit your server's administrator set."). Lowering a limit
+  rewrites nothing below it and stops nothing running: a stored value above it is kept and served clamped
+  (`capped_by`). Each save is audited with the values it replaced. The app and profile limits are no part of a
+  producer's profile or its version, so saving one re-provisions no VM (`docs/service-identity.md` §11.5).
+- **The gateway reads the limits by long poll.** `GET /v1/platform/capacity?since=<revision>&wait=<s>` (a platform
+  token) answers the whole resolved document (`schema: 1`) when the revision moved and 304 when it did not; every
+  save, and deleting an app or a limited profile, moves the revision and wakes the poll. Cached in Redis by revision.
+- **Who waits for room.** Fleet 0.1.17's live snapshot adds `capabilities`, `capacity` and `waiting` (optional; an
+  older Fleet's snapshot is taken as before, and an unknown reason or class is kept). `GET
+  /v1/portal/orgs/{org_id}/cloud-live` lists the organisation's waiters by name with `summary.waiting` and
+  `capacity_enforced`; the node's own words are for super admins only, an organisation's admins read "The servers
+  have no room for a workspace of this size right now." The super admin's organisations list gains `waiting`. Every
+  limit `GET` says whether the gateway enforces limits at all (`supported`) and has applied the last save
+  (`enforced`); the organisation's also says what runs and waits now.
+- **A wait that gave up is audited.** `POST /v1/platform/orgs/{org_id}/producers/{kind}/{producer_id}/queue-timeouts`
+  (a platform token) answers 202 and writes one system audit record, `producer-vm/queue-timeout`, per event id. A wait
+  itself is never audited.
+- **Capacity metrics and alerts.** igni server records `igni.cloud.queue.waiting` and `igni.cloud.queue.oldest` per
+  organisation and reason (new attribute `igni.queue.reason`), drawn on Cloud workspaces & Fleet. The catalog lists
+  Fleet 0.1.17's queue families (`igni_gateway_queue_wait_ms`, `…_queue_admitted_total`, `…_queue_timeouts_total`,
+  `…_limit_waits_total`, `…_queue_job_deferrals_total`, `…_queued_connections`, `…_capacity_fetches_total`,
+  `…_capacity_source`, `…_capacity_doc_age_s`, and `reason` on `igni_gateway_waiters`). Fifteen new alert rules in
+  `igni-otel.fleet` say when the cloud runs out of room and what to do: `IgniNodeRefusingStarts`,
+  `IgniCloudOutOfRoom`, `IgniBalloonGrowsRefused`, `IgniBalloonGrowsPartial`, `IgniNodeMemoryThrashing`,
+  `IgniNodeNearReserve`, `IgniNodeBelowReserve`, `IgniNodeOvercommitted`, `IgniVmsKilledOom`, `IgniVmsKilled`,
+  `IgniWakesTurnedAway`, `IgniWakesWaiting`, `IgniQueueWaitLong`, `IgniQueueTimeouts` and `IgniOrgQueueBacklog`, each
+  with a runbook in `docs/observability.md` §6 and a promtool test that fires it and a near miss
+  (`make observability-rules-test`, run by CI).
+
+### Changed
+
+- **`IgniNodeMemoryPressure` keeps its name and means something else.** It fired when less than 10% of a node's
+  memory was available, which a full page cache trips with no pressure at all. It now fires when tasks spent over 10%
+  of the time waiting for memory (`igni_node_memory_pressure_some_ratio`, Linux PSI) for ten minutes. A silence or a
+  route keyed on the name keeps working; a threshold tuned for the old meaning does not.
+- **`IgniNodeWakeErrors` no longer counts `insufficient_memory`.** `IgniNodeRefusingStarts` owns a node refusing for
+  memory, so one refusal pages once.
+
 ## [0.14.2] - 2026-12-07
 
 Additions only, nothing removed. A cloud VM lost without being saved is recorded and shown (tenant migration

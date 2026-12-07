@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "revision": "1",
+  "server": {
+    "max_running": null,
+    "count_people": false,
+    "priority": 5,
+    "max_wait_s": 900,
+    "aging_step_s": 60
+  },
+  "orgs": [],
+  "apps": [],
+  "profiles": []
+}

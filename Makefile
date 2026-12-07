@@ -33,7 +33,7 @@ SRC_FMT := app
         portal-dev portal-build portal-lint portal-test portal-test-watch \
         portal-e2e portal-e2e-update check-configs docs check-docs \
         docs-site check-docs-site docs-check-siblings dev-env \
-        observability-check-siblings observability-demo
+        observability-check-siblings observability-demo observability-rules-test
 
 # Run the API locally against whatever .env points at. --reload because
 # this is the development entry point; the container's CMD is the one
@@ -276,6 +276,14 @@ observability-check-siblings:
 	IGNI_CORE_DIR=$${IGNI_CORE_DIR:-../igni-core} IGNI_CLOUDVM_DIR=$${IGNI_CLOUDVM_DIR:-../igni-cloudvm} \
 	IGNI_SDK_DIR=$${IGNI_SDK_DIR:-../igni-sdk} \
 	$(PYTHON) -m pytest -q tests/test_the_grafana_dashboards_query_real_metrics.py -k sibling -rs
+
+# The alert rules against their promtool unit tests
+# (observability/prometheus/rules/tests), with promtool from the Prometheus
+# image observability/compose.yaml pins.
+PROMETHEUS_IMAGE := prom/prometheus:v3.16.0
+observability-rules-test:
+	docker run --rm -v "$(CURDIR)/observability/prometheus/rules:/rules:ro" --entrypoint promtool \
+	  $(PROMETHEUS_IMAGE) test rules $(addprefix /rules/tests/,$(notdir $(wildcard observability/prometheus/rules/tests/*.test.yaml)))
 
 # The local observability stack with synthetic telemetry from every
 # component, to look at the dashboards without a deployment.

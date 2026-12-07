@@ -1,0 +1,8 @@
+{
+  "event_id": "qt_01JF7Z3K9Q2M",
+  "at": "2026-12-07T10:15:00Z",
+  "class": "live",
+  "reason": "org_limit",
+  "waited_s": 300,
+  "position": 3
+}

@@ -38,7 +38,7 @@ from opentelemetry.sdk.metrics.export import (
 import pytest
 import yaml
 
-from app.api.base_v1.schema.cloud_live import CloudLiveReport, LiveNode, LiveNodeDisk, LiveVm, LiveVmDisk
+from app.api.base_v1.schema.cloud_live import CloudLiveReport, LiveNode, LiveNodeDisk, LiveVm, LiveVmDisk, LiveWaiter
 from app.db.sql.schemas.organisation_name import OrganisationName
 from app.observability.bridged_metrics import BRIDGED_METRICS
 from app.observability.meters import IgniMeters
@@ -254,6 +254,17 @@ class TestTheCatalogIsWhatIgniServerRecords:
                             cpu_pct=50.0,
                             cpus=4,
                             disks=[LiveNodeDisk(disk='data', size_bytes=1000, used_bytes=400, available_bytes=500)],
+                        )
+                    ],
+                    waiting=[
+                        LiveWaiter(
+                            org_id='o1',
+                            kind='app',
+                            producer_id='a',
+                            wake_class='live',
+                            reason='org_limit',
+                            position=1,
+                            since=datetime.now(timezone.utc) - timedelta(minutes=2),
                         )
                     ],
                 ),
@@ -481,6 +492,30 @@ class TestTheDashboardsAreUsable:
             assert any(link.get('tags') == [gen.TAG] for link in dashboard['links']), dashboard['title']
 
 
+#: The capacity rules that page for room running out (docs/observability.md §6).
+_CAPACITY_RULES = {
+    'IgniNodeRefusingStarts',
+    'IgniCloudOutOfRoom',
+    'IgniBalloonGrowsRefused',
+    'IgniNodeMemoryThrashing',
+    'IgniNodeNearReserve',
+    'IgniNodeBelowReserve',
+    'IgniVmsKilledOom',
+    'IgniWakesTurnedAway',
+    'IgniQueueWaitLong',
+    'IgniQueueTimeouts',
+}
+#: All sixteen, each with a promtool test (observability/prometheus/rules/tests/capacity.test.yaml).
+_EVERY_CAPACITY_RULE = _CAPACITY_RULES | {
+    'IgniBalloonGrowsPartial',
+    'IgniNodeMemoryPressure',
+    'IgniNodeOvercommitted',
+    'IgniVmsKilled',
+    'IgniWakesWaiting',
+    'IgniOrgQueueBacklog',
+}
+
+
 class TestTheAlertRules:
     def _rules(self) -> list[dict]:
         return [
@@ -499,6 +534,28 @@ class TestTheAlertRules:
             'IgniBudgetNearlySpent',
             'IgniAuditWriteFailing',
         } <= names, names
+        assert _CAPACITY_RULES <= names, _CAPACITY_RULES - names
+
+    def test_each_capacity_rule_has_a_promtool_test_that_fires_it(self):
+        tests = yaml.safe_load((_ROOT / 'observability/prometheus/rules/tests/capacity.test.yaml').read_text())
+        firing = {
+            check['alertname'] for test in tests['tests'] for check in test['alert_rule_test'] if check['exp_alerts']
+        }
+        quiet = {
+            check['alertname']
+            for test in tests['tests']
+            for check in test['alert_rule_test']
+            if not check['exp_alerts']
+        }
+        assert _EVERY_CAPACITY_RULE <= firing, _EVERY_CAPACITY_RULE - firing
+        assert _EVERY_CAPACITY_RULE <= quiet, _EVERY_CAPACITY_RULE - quiet
+
+    def test_each_capacity_rule_says_what_to_do(self):
+        """A capacity page names an action: add, lower, raise, drain, suspend or plan."""
+        for rule in self._rules():
+            if rule['alert'] in _EVERY_CAPACITY_RULE:
+                words = set(re.findall(r'[a-z]+', rule['annotations']['description'].lower()))
+                assert words & {'add', 'lower', 'raise', 'drain', 'suspend', 'plan'}, rule['alert']
 
     def test_every_alert_can_be_acted_on(self):
         for rule in self._rules():

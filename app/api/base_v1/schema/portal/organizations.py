@@ -44,6 +44,8 @@ class DeploymentOrg(BaseModel):
     display_name: str
     domains: list[str]
     members: int
+    waiting: int | None = None
+    """Its wakes waiting for room in the gateway's last snapshot; null when there is none or it is stale."""
 
 
 class DeleteOrgResponse(BaseModel):

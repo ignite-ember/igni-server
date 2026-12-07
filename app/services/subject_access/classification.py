@@ -38,6 +38,8 @@ _WITHHELD_WIRE_ORDER = (
     'org_space_quotas.updated_by_user_id',
     'platform_run_caps.updated_by_user_id',
     'org_run_quotas.updated_by_user_id',
+    'platform_capacity_caps.updated_by_user_id',
+    'org_capacity_quotas.updated_by_user_id',
     'app_spaces.external_id',
     'audit_events.detail',
     'organisation_extension_approvals.decided_by_user_id',

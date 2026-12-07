@@ -1,0 +1,243 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://igni.sh/contracts/fleet-queue/cloud-live-capacity.schema.json",
+  "title": "CloudLiveCapacityFields",
+  "description": "The three fields Fleet 0.1.17 adds to PUT /v1/platform/cloud-live. The rest of the snapshot is CloudLiveReport as today and is not constrained here. Contract section C3.10.",
+  "type": "object",
+  "required": [
+    "taken_at",
+    "interval_s",
+    "capabilities",
+    "capacity",
+    "waiting"
+  ],
+  "properties": {
+    "taken_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "interval_s": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 300
+    },
+    "vms": {
+      "type": "array"
+    },
+    "nodes": {
+      "type": "array"
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true,
+      "contains": {
+        "const": "capacity_limits"
+      }
+    },
+    "capacity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "revision",
+        "fetched_at"
+      ],
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": [
+            "server",
+            "config"
+          ]
+        },
+        "revision": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "null in config mode"
+        },
+        "fetched_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+        }
+      }
+    },
+    "waiting": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "org_id",
+          "kind",
+          "producer_id",
+          "app_id",
+          "profile_id",
+          "class",
+          "reason",
+          "blocked_by",
+          "position",
+          "limit",
+          "running",
+          "priority",
+          "level",
+          "since",
+          "eta_s",
+          "interactive",
+          "detail"
+        ],
+        "properties": {
+          "org_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "person",
+              "app",
+              "space"
+            ]
+          },
+          "producer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "app_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The app itself, a space's app; null for a person."
+          },
+          "profile_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "class": {
+            "type": "string",
+            "enum": [
+              "live",
+              "event",
+              "timed",
+              "command",
+              "background"
+            ],
+            "description": "Receivers keep an unknown class."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "org_limit",
+              "profile_limit",
+              "app_limit",
+              "memory"
+            ],
+            "description": "Version 1 values. Receivers keep an unknown reason and show it as 'other'."
+          },
+          "blocked_by": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "org_limit",
+                "profile_limit",
+                "app_limit"
+              ]
+            },
+            "uniqueItems": true,
+            "maxItems": 3,
+            "description": "Every blocking scope, broadest first (org, profile, app). Empty for memory."
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "running": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "priority plus aging steps; may exceed 9"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+          },
+          "eta_s": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 86400,
+            "description": "Seconds, a multiple of 10; null without enough history (>= 5 admissions in 15 min spanning >= 120 s)."
+          },
+          "interactive": {
+            "type": "boolean"
+          },
+          "detail": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "message"
+            ],
+            "description": "memory only, from the node's 507; super admins only on the portal.",
+            "properties": {
+              "node": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "needs_mib": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "can_place_mib": {
+                "type": "integer"
+              },
+              "bound": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

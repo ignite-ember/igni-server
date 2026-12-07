@@ -32,6 +32,7 @@ class TelemetryAttribute:
     NETWORK_DIRECTION: ClassVar[str] = 'network.io.direction'
     DISK_DIRECTION: ClassVar[str] = 'disk.io.direction'
     DISK: ClassVar[str] = 'igni.disk'
+    QUEUE_REASON: ClassVar[str] = 'igni.queue.reason'
     INPUT_TOKENS: ClassVar[str] = 'gen_ai.usage.input_tokens'
     OUTPUT_TOKENS: ClassVar[str] = 'gen_ai.usage.output_tokens'
     METHOD: ClassVar[str] = 'http.request.method'

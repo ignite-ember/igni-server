@@ -108,6 +108,8 @@ Before starting: `docker compose -f observability/compose.yaml up -d`, every com
 | Workspace network per organisation | igni server receiving the Fleet gateway's snapshot from Fleet 0.1.14 or later: Cloud mode on, VMs awake in two organisations (a person's and an app's), one doing network and disk work | `igni_cloud_vm_network_io_rate_bytes_per_second`, `igni_org_info` | Bytes per second each organisation's workspaces receive and transmit, by organisation name, from the Fleet snapshot igni server reads (not the node agents). |
 | Workspace disk per organisation | igni server receiving the Fleet gateway's snapshot from Fleet 0.1.14 or later: Cloud mode on, VMs awake in two organisations (a person's and an app's), one doing network and disk work | `igni_cloud_vm_disk_io_rate_bytes_per_second`, `igni_org_info` | Bytes per second each organisation's workspaces read and write, by organisation name, from igni server's view. |
 | Workspace memory per organisation | igni server receiving the Fleet gateway's snapshot from Fleet 0.1.14 or later: Cloud mode on, VMs awake in two organisations (a person's and an app's), one doing network and disk work | `igni_cloud_vm_memory_usage_bytes`, `igni_org_info` | Memory each organisation's workspaces use, by organisation name, from igni server's view. |
+| Waiting for room per organisation | igni server receiving the Fleet gateway's snapshot from Fleet 0.1.17 or later: an organisation at its running limit (Cloud workspaces › Limits, "Your organisation's limit" 1) with two apps waking at once | `igni_cloud_queue_waiting`, `igni_org_info` | One series per organisation and reason: `org_limit` 1 while the second app waits, gone once it is admitted. |
+| Longest wait for room per organisation | The same | `igni_cloud_queue_oldest_seconds`, `igni_org_info` | The waiting app's wait in seconds, climbing until it is admitted. |
 | Traffic by kind of workspace | igni server receiving the Fleet gateway's snapshot from Fleet 0.1.14 or later: Cloud mode on, VMs awake in two organisations (a person's and an app's), one doing network and disk work | `igni_cloud_vm_disk_io_rate_bytes_per_second`, `igni_cloud_vm_network_io_rate_bytes_per_second` | Network and disk bytes per second by `person`, `app` and `space`, from igni server's view. |
 | Node CPU in use against CPUs | igni server receiving the Fleet gateway's snapshot from Fleet 0.1.14 or later: Cloud mode on, VMs awake in two organisations (a person's and an app's), one doing network and disk work | `igni_cloud_node_cpu_limit`, `igni_cloud_node_cpu_usage` | Each node's CPUs busy (solid) under its CPUs (dashed), from igni server's view. |
 | Nodes as igni server sees them | igni server receiving the Fleet gateway's snapshot from Fleet 0.1.14 or later: Cloud mode on, VMs awake in two organisations (a person's and an app's), one doing network and disk work | `igni_cloud_node_memory_limit_bytes`, `igni_cloud_node_memory_usage_bytes`, `igni_cloud_node_vms` | One row per node: VMs, memory in use, memory it can give VMs; the portal's Cloud page shows the same. |
@@ -176,4 +178,21 @@ Before starting: `docker compose -f observability/compose.yaml up -d`, every com
 
 ## Alert rules
 
-Fire each once and see it in Prometheus (Alerts): `IgniUpstreamRateLimited` (a connection answering 429 to >5% for 10 min), `IgniUpstreamFailing` (a connection to a closed port), `IgniBudgetNearlySpent` and `IgniBudgetRefusing` (a small budget), `IgniDecisionsSlow`/`IgniDecisionsFailing` (Laya stopped: 503s), `IgniVmWakesFailing` and `IgniNodeWakeErrors` (a node out of memory), `IgniNodeMemoryPressure`, `IgniNodeDead` (stop a node agent), `IgniLayerBuildsFailing` (a layer naming a package that does not exist), `IgniServerSilent` (stop igni server 15 min), `IgniDependencyDown` (stop Redis 5 min). `promtool check rules` already passes on the file; this checks that each can fire on real data.
+Fire each once and see it in Prometheus (Alerts): `IgniUpstreamRateLimited` (a connection answering 429 to >5% for 10 min), `IgniUpstreamFailing` (a connection to a closed port), `IgniBudgetNearlySpent` and `IgniBudgetRefusing` (a small budget), `IgniDecisionsSlow`/`IgniDecisionsFailing` (Laya stopped: 503s), `IgniVmWakesFailing` (a node out of memory) and `IgniNodeWakeErrors` (a fenced volume: a VM still placed on a dead node), `IgniNodeMemoryPressure`, `IgniNodeDead` (stop a node agent), `IgniLayerBuildsFailing` (a layer naming a package that does not exist), `IgniServerSilent` (stop igni server 15 min), `IgniDependencyDown` (stop Redis 5 min). `promtool check rules` already passes on the file; this checks that each can fire on real data.
+
+### Capacity rules (docs/observability.md §6)
+
+`make observability-rules-test` proves each fires on a synthetic series and stays quiet on its near miss. On the rig, with a node of about 10 VMs of profile `normal`:
+
+| Rule | Fire it with |
+|---|---|
+| `IgniNodeRefusingStarts`, `IgniCloudOutOfRoom`, `IgniWakesWaiting`, `IgniQueueWaitLong` | Fill the host (the hugepages trick) with the organisations' limits open, then wake a dozen apps: the node answers 507 and the wakes wait as `memory` |
+| `IgniQueueTimeouts` | The same, with the organisation's longest wait at 60 s and an SDK 0.4.0 client waiting |
+| `IgniWakesTurnedAway` | The same with SDK 0.3.1 clients: each is told "busy, retry" after 20 s |
+| `IgniBalloonGrowsRefused`, `IgniBalloonGrowsPartial` | A memory-heavy job in three VMs whose ceilings together pass what the node holds above its reserve |
+| `IgniNodeMemoryPressure`, `IgniNodeMemoryThrashing` | `stress-ng --vm 2 --vm-bytes 90%` on the host |
+| `IgniNodeNearReserve`, `IgniNodeBelowReserve` | Hugepages up to within half a reserve, then below it |
+| `IgniNodeOvercommitted` | Raise the running and paused profiles' normal size until what they commit passes what the node holds above its reserve |
+| `IgniVmsKilledOom` | A VM filling its own ceiling (`vm_limit`) |
+| `IgniVmsKilled` | `kill -9` three VMs' Firecracker processes within an hour |
+| `IgniOrgQueueBacklog` | An organisation with a limit of 1 and a second app kept waking for 30 minutes |

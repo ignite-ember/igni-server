@@ -1,0 +1,16 @@
+{
+  "taken_at": "2026-12-07T10:00:05Z",
+  "interval_s": 5,
+  "vms": [],
+  "nodes": [],
+  "capabilities": [
+    "capacity_limits",
+    "queue_v1"
+  ],
+  "capacity": {
+    "source": "config",
+    "revision": null,
+    "fetched_at": "2026-12-07T09:55:00Z"
+  },
+  "waiting": []
+}

@@ -35,6 +35,7 @@ from .endpoints.identity import (
 )
 from .endpoints.platform import (
     awake_time as platform_awake_time,
+    capacity as platform_capacity,
     cloud_live as platform_cloud_live,
     layer_builds as platform_layer_builds,
     licence_clock as platform_licence_clock,
@@ -42,6 +43,7 @@ from .endpoints.platform import (
     producer_events as platform_producer_events,
     producer_exports as platform_producer_exports,
     producers as platform_producers,
+    queue_timeouts as platform_queue_timeouts,
     sign_ins_wanted as platform_sign_ins_wanted,
     vm_commands as platform_vm_commands,
     vm_credentials as platform_vm_credentials,
@@ -54,6 +56,7 @@ from .endpoints.portal import (
     apps as portal_apps,
     audit,
     authorize as portal_authorize,
+    capacity_limits,
     clients as portal_clients,
     cloud_insights as portal_cloud_insights,
     cloud_usage as portal_cloud_usage,
@@ -138,6 +141,7 @@ portal_router.include_router(portal_vm_credentials.router, tags=['Portal - VM cr
 portal_router.include_router(portal_api_keys.router, tags=['Portal - API keys'])
 portal_router.include_router(space_limits.router, tags=['Portal - Spaces'])
 portal_router.include_router(run_limits.router, tags=['Portal - Run limits'])
+portal_router.include_router(capacity_limits.router, tags=['Portal - Running limits'])
 portal_router.include_router(model_budgets.router, tags=['Portal - Model budgets'])
 portal_router.include_router(producer_volumes.router, tags=['Portal - VM profiles'])
 portal_router.include_router(portal_retention.router, tags=['Portal - Retention'])
@@ -180,6 +184,8 @@ platform_router.include_router(platform_awake_time.router, tags=['Platform - Clo
 platform_router.include_router(platform_cloud_live.router, tags=['Platform - Cloud use'])
 platform_router.include_router(platform_layer_builds.router, tags=['Platform - VM profiles'])
 platform_router.include_router(platform_vm_events.router, tags=['Platform - Cloud use'])
+platform_router.include_router(platform_capacity.router, tags=['Platform - Running limits'])
+platform_router.include_router(platform_queue_timeouts.router, tags=['Platform - Running limits'])
 router.include_router(platform_router)
 
 # Commands in producers' VMs, asked for by producers, org admins and the

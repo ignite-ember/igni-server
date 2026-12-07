@@ -42,6 +42,7 @@ from app.db.sql.spaces import SpacesDB
 from app.db.sql.team import TeamDB
 from app.db.sql.vm_profiles import VmProfileNameTaken, VmProfilesDB
 from app.security.producer import ProducerRef
+from app.services.cloud.capacity_revision import CapacityRevision
 from app.services.cloud.layer_builds import LayerBuilds
 from app.services.cloud.privileged_paths import PrivilegedPaths
 from app.services.cloud.vm_caps import VmCaps
@@ -81,6 +82,7 @@ class VmProfiles:
         apps: AppsDB | None = None,
         builds: LayerBuilds | None = None,
         group_rows: GroupsDB | None = None,
+        capacity: CapacityRevision | None = None,
     ) -> None:
         self._db = db or VmProfilesDB()
         self._caps = caps or VmCaps()
@@ -92,6 +94,7 @@ class VmProfiles:
         self._apps = apps or AppsDB()
         self._builds = builds or LayerBuilds()
         self._group_rows = group_rows or GroupsDB()
+        self._capacity = capacity or CapacityRevision()
 
     @staticmethod
     def settings_of(profile: VmProfile) -> VmProfileSettings:
@@ -275,6 +278,8 @@ class VmProfiles:
         if profile.is_default:
             raise DefaultProfileKept()
         await self._db.remove(org_id, profile_id)
+        if profile.max_running is not None:
+            await self._capacity.bump()
 
     async def _assignable(self, org_id: str, profile_id: str | None) -> None:
         if profile_id is not None:

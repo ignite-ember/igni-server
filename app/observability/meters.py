@@ -124,6 +124,12 @@ class IgniMeters(metaclass=SingletonMeta):
             ('igni.cloud.node.disk.limit', 'By', 'The size of each node\'s filesystems, by disk.'),
             ('igni.cloud.node.cpu.usage', '{cpu}', 'CPUs busy on each node, its VMs and its own work.'),
             ('igni.cloud.node.cpu.limit', '{cpu}', 'CPUs each node has.'),
+            ('igni.cloud.queue.waiting', '{wake}', 'Wakes waiting for room, by organisation and reason.'),
+            (
+                'igni.cloud.queue.oldest',
+                's',
+                'How long the oldest wake waiting for room has waited, by organisation and reason.',
+            ),
             ('igni.org.info', '{organization}', 'Always 1 per organisation; its id and name are the payload.'),
             (
                 'igni.connection.info',
@@ -252,6 +258,7 @@ class IgniMeters(metaclass=SingletonMeta):
                 ],
             )
         self._disk_space(snapshot, expires)
+        self._queue(snapshot, expires)
         for name, values in (
             ('igni.cloud.node.vms', [(node.node_id, node.vms) for node in snapshot.nodes]),
             ('igni.cloud.node.memory.usage', [(node.node_id, node.memory_used_mib * _MIB) for node in snapshot.nodes]),
@@ -271,6 +278,24 @@ class IgniMeters(metaclass=SingletonMeta):
         ):
             points = [GaugePoint(attributes={A.NODE: node}, value=value, expires_at=expires) for node, value in values]
             self.gauges.replace(name, points)
+
+    def _queue(self, snapshot: CloudLiveReport, expires: datetime) -> None:
+        """Each organisation's wakes waiting for room and how long the oldest has waited, by reason."""
+        waiting: dict[tuple[str, str], int] = {}
+        oldest: dict[tuple[str, str], float] = {}
+        for waiter in snapshot.waiting:
+            key = (waiter.org_id, waiter.reason)
+            waiting[key] = waiting.get(key, 0) + 1
+            waited = max((snapshot.taken_at - waiter.since).total_seconds(), 0.0)
+            oldest[key] = max(oldest.get(key, 0.0), waited)
+        for name, values in (('igni.cloud.queue.waiting', waiting), ('igni.cloud.queue.oldest', oldest)):
+            self.gauges.replace(
+                name,
+                [
+                    GaugePoint(attributes={A.ORG: o, A.QUEUE_REASON: r}, value=v, expires_at=expires)
+                    for (o, r), v in values.items()
+                ],
+            )
 
     def _disk_space(self, snapshot: CloudLiveReport, expires: datetime) -> None:
         """Each organisation's own disks used and their size by kind and disk, and each node's filesystems."""

@@ -23,13 +23,17 @@ from app.api.base_v1.schema.cloud_live import (
     LiveNode,
     LiveProducer,
     LiveVm,
+    LiveWaiter,
     OrgCloudLive,
+    OrgWaiter,
     UsageFigure,
 )
 from app.db.redis.cloud_live import CloudLiveStore
 from app.db.sql.awake_time import AwakeTimeDB
+from app.db.sql.capacity_limits import CapacityLimitsDB
 from app.db.sql.cloud_roster import CloudRosterDB, RosterProducer
 from app.observability.meters import IgniMeters
+from app.services.cloud.capacity_enforcement import CapacityEnforcementCheck
 from app.services.cloud.cloud_usage import CloudUsage
 
 logger = logging.getLogger(__name__)
@@ -44,6 +48,8 @@ WORKING_CPU_PCT = 5.0
 _PAUSED = ('paused', 'suspending')
 
 _KIND_ORDER = {'person': 0, 'app': 1, 'space': 2}
+#: What a wake waiting for memory is told; never a node or a figure.
+MEMORY_DETAIL = 'The servers have no room for a workspace of this size right now.'
 
 
 class CloudLive:
@@ -56,11 +62,13 @@ class CloudLive:
         roster: CloudRosterDB | None = None,
         awake_time: AwakeTimeDB | None = None,
         usage: CloudUsage | None = None,
+        capacity: CapacityLimitsDB | None = None,
     ) -> None:
         self._store = store or CloudLiveStore()
         self._roster = roster or CloudRosterDB()
         self._awake_time = awake_time or AwakeTimeDB()
         self._usage = usage or CloudUsage(roster=self._roster)
+        self._capacity = capacity or CapacityLimitsDB()
 
     async def report(self, snapshot: CloudLiveReport) -> CloudLiveAck:
         """Keep the snapshot; the first of its minute also goes into the usage history."""
@@ -80,8 +88,12 @@ class CloudLive:
     async def for_org(self, org_id: str, *, with_nodes: bool, now: datetime) -> OrgCloudLive:
         snapshot = await self._store.latest()
         awake = [vm for vm in snapshot.vms if vm.org_id == org_id] if snapshot else []
+        waiters = [waiter for waiter in snapshot.waiting if waiter.org_id == org_id] if snapshot else []
         spaces = [vm.producer_id for vm in awake if vm.kind == 'space']
-        producers = self.laid_over(await self._roster.producers(org_id, spaces=spaces), awake)
+        spaces += [waiter.producer_id for waiter in waiters if waiter.kind == 'space']
+        roster = await self._roster.producers(org_id, spaces=spaces)
+        producers = self.laid_over(roster, awake)
+        waiting = self.waiting(roster, waiters, with_detail=with_nodes)
         today: date = now.date()
         seconds_today = (await self._awake_time.total(org_id=org_id, first=today, last=today)).seconds
         interval = snapshot.interval_s if snapshot else DEFAULT_INTERVAL_S
@@ -98,11 +110,48 @@ class CloudLive:
                 memory_used_mib=sum(producer.memory_used_mib or 0 for producer in producers),
                 memory_capacity_mib=sum(capacities) if with_nodes and capacities else None,
                 awake_seconds_today=seconds_today,
+                waiting=len(waiting),
             ),
             figures=self.figures(awake, snapshot.nodes if snapshot else []),
             producers=producers,
             nodes=nodes,
+            waiting=waiting,
+            capacity_enforced=CapacityEnforcementCheck.of(snapshot, revision=await self._capacity.revision()).enforced,
         )
+
+    @staticmethod
+    def waiting(roster: list[RosterProducer], waiters: list[LiveWaiter], *, with_detail: bool) -> list[OrgWaiter]:
+        """Each wake waiting for room, oldest first, named as the producers are; the node's words for super admins."""
+        named = {(producer.producer_kind, producer.producer_id): producer for producer in roster}
+        shown: list[OrgWaiter] = []
+        for waiter in sorted(waiters, key=lambda w: (w.since, w.producer_id)):
+            producer = named.get((waiter.kind, waiter.producer_id))
+            shown.append(
+                OrgWaiter(
+                    org_id=waiter.org_id,
+                    producer_id=waiter.producer_id,
+                    kind=waiter.kind,
+                    name=producer.name if producer else waiter.producer_id,
+                    user_id=waiter.producer_id if waiter.kind == 'person' else None,
+                    app_id=waiter.app_id,
+                    profile_id=waiter.profile_id,
+                    profile=producer.profile_name if producer and producer.profile_name else waiter.profile_id,
+                    wake_class=waiter.wake_class,
+                    reason=waiter.reason,
+                    blocked_by=waiter.blocked_by,
+                    position=waiter.position,
+                    limit=waiter.limit,
+                    running=waiter.running,
+                    priority=waiter.priority,
+                    level=waiter.level,
+                    since=waiter.since,
+                    eta_s=waiter.eta_s,
+                    interactive=waiter.interactive,
+                    detail_text=MEMORY_DETAIL if waiter.reason == 'memory' else None,
+                    detail=waiter.detail if with_detail else None,
+                )
+            )
+        return shown
 
     @staticmethod
     def figures(vms: list[LiveVm], nodes: list[LiveNode]) -> list[UsageFigure]:

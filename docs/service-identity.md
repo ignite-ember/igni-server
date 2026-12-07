@@ -1199,6 +1199,103 @@ still carries no `group`: the pack and the extension listing read the
 group live. The app's VM stays its own — separate, encrypted, signed in
 to by nobody.
 
+### 11.5 Running limits: how many workspaces run at once, and who waits
+
+igni server **stores** how many workspaces may run at once and the
+priority each waits with; Fleet's gateway (0.1.17 and later) **enforces**
+them, because only it sees every wake. The unit is an awake VM: running
+or waking counts, paused, suspended and offloaded do not. Apps and their
+spaces always count; people's workspaces count only where `count_people`
+is on. Background work (provisioning, moves, erasures) never waits for a
+limit.
+
+**Who sets what.** Null always inherits the level above.
+
+| Level | Values | Set by | Route |
+|---|---|---|---|
+| Server (`platform_capacity_caps`, one row) | `max_running`, `count_people`, `default_priority` 1–9, `max_wait_s` 60–3600, `aging_step_s` 10–600 | a super admin | `GET`/`PUT /v1/portal/capacity-caps` |
+| Organisation, ceiling (`org_capacity_quotas`) | `max_running`, `count_people`, `priority`, `app_priority_min`/`max`, `max_wait_s` | a super admin only (403 otherwise) | `PUT /v1/portal/orgs/{org_id}/capacity` |
+| Organisation, its own limit | `own_max_running`, at most the ceiling when written | its admins or a super admin | `PUT /v1/portal/orgs/{org_id}/capacity/own` |
+| App (`org_apps`, with its spaces) | `max_running` at most the organisation's, `priority` within its range | its organisation's admins | `GET`/`PUT /v1/portal/apps/{app_id}/capacity` |
+| Profile (`vm_profiles`) | `max_running` at most the organisation's | its organisation's admins, a super admin | `GET`/`PUT /v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/capacity` |
+
+The organisation's limit is the smaller of its own and its ceiling
+(`org.max_running ?? server.max_running`). An app's range defaults to the
+organisation's priority alone. A refusal is a 422 with one sentence, e.g.
+"At most 10, the limit your server's administrator set." or "Apps' range
+must include the organisation's priority, 5." Lowering a limit rewrites
+nothing below it: a stored value above it is kept, served clamped, and the
+`GET` says `capped_by: "server"` or `"organisation"`. Running workspaces
+keep running. Every `GET` also answers `supported` (the gateway's
+last snapshot says `capacity_limits`) and `enforced` (it has applied the
+current revision); the organisation's adds `running` and `waiting` from
+that snapshot, null when it is stale. Each save is audited with the values
+it replaced (`before`), targets `platform_capacity_caps`,
+`org_capacity_quota`, `org_capacity_own`, `org_app_capacity` and
+`vm_profile_capacity`.
+
+The app and profile columns are **no part of a producer's profile or its
+version** (§11.3, §12): saving one numbers no producer on the feed and
+re-provisions nothing.
+
+**The gateway's document.** Every save, and deleting an app or a profile
+with a limit, adds one to `platform_capacity_caps.revision` and wakes the
+long polls:
+
+```
+GET /v1/platform/capacity?since=<revision>&wait=<0..30>      (platform token)
+→ 200 {"schema": 1, "revision": "42",
+       "server":   {"max_running", "count_people", "priority", "max_wait_s", "aging_step_s"},
+       "orgs":     [{"org_id", "max_running", "count_people", "priority", "max_wait_s"}],
+       "apps":     [{"org_id", "app_id", "max_running", "priority"}],
+       "profiles": [{"org_id", "profile_id", "max_running"}]}
+→ 304 the revision is still `since` after `wait`; 400 `since` is not digits; 401 not a platform token
+```
+
+Every value is resolved: the gateway never inherits anything itself. An
+organisation without a row takes `server`; an app or profile is listed only
+with a value of its own (an app's `max_running: null` is no app limit).
+The document is cached in Redis by revision for 300 s, under the gateway's
+600 s full refetch, which heals a revision bump that failed. An older
+gateway never asks; a gateway that meets an older server (404) runs on its
+own `[queue]` config.
+
+**What the gateway reports back.** Its cloud-live snapshot (§12.5) gains,
+from Fleet 0.1.17:
+
+- `capabilities`, with `capacity_limits` and `queue_v1`;
+- `capacity`: `{"source": "server" | "config", "revision", "fetched_at"}`;
+- `waiting`: its oldest 5000 waiters, each `{org_id, kind, producer_id,
+  app_id, profile_id, class, reason, blocked_by, position, limit, running,
+  priority, level, since, eta_s, interactive, detail}`. `reason` is
+  `org_limit`, `profile_limit`, `app_limit` or `memory`; `class` and
+  `reason` are kept as sent, known or not.
+
+The portal's `GET /v1/portal/orgs/{org_id}/cloud-live` lists the
+organisation's own waiters by name (`waiting`, oldest first),
+`summary.waiting` and `capacity_enforced`. `detail`, the node's own refusal,
+is shown to super admins only; an organisation's admins get `detail_text`,
+"The servers have no room for a workspace of this size right now." for a
+wait for memory. The super admin's organisations list carries `waiting`.
+Each snapshot also records `igni.cloud.queue.waiting` and
+`igni.cloud.queue.oldest` per organisation and reason
+(`docs/observability.md` §5).
+
+**A wait that gave up.** A queue-capable live connection that waited its
+organisation's `max_wait_s` is closed by the gateway, which reports it once:
+
+```
+POST /v1/platform/orgs/{org_id}/producers/{kind}/{producer_id}/queue-timeouts    (platform token)
+{"event_id": "qt_…", "at", "class", "reason", "waited_s", "position"}
+→ 202 {"event_id", "recorded"}; 404 no such organisation
+```
+
+It becomes one system audit record (`method='SYSTEM'`, route
+`producer-vm/queue-timeout`, target `{kind}_vm`, detail `{event_id, reason,
+class, waited_s, position}`); a retried report is recorded once
+(`recorded: false`). A wait itself is never audited: waits are metrics,
+logs and the portal's list. Jobs never time out: they wait as `later`.
+
 ## 12. VM profiles
 
 An org admin defines named **profiles** and assigns one to each group
@@ -1603,6 +1700,9 @@ The portal shows them on Cloud workspaces › Usage: under a workspace's card
 when it is selected (its latest), and as "Stopped unexpectedly", one
 sentence per loss, below the workspaces. The gateway's `GET /v1/me` also
 shows the producer its latest (`vm.last_killed`).
+
+A wake that waited for room and gave up is not a loss: it is reported and
+audited as a queue timeout (§11.5).
 
 ## 13. Commands in a producer's VM
 

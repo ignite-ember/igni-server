@@ -195,6 +195,14 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
             "Which admin set an organisation's limits on an agent's turn. The same "
             'change is in your own audit activity above.'
         ),
+        'platform_capacity_caps.updated_by_user_id': ColumnClassification.withheld(
+            "Which super admin set the server's limits on workspaces running at once. The same "
+            'change is in your own audit activity above.'
+        ),
+        'org_capacity_quotas.updated_by_user_id': ColumnClassification.withheld(
+            "Which admin set an organisation's limits on workspaces running at once. The same "
+            'change is in your own audit activity above.'
+        ),
         'org_model_budgets.updated_by_user_id': ColumnClassification.withheld(
             "Which super admin set an organisation's usage budget on a model. The same "
             'change is in your own audit activity above.'

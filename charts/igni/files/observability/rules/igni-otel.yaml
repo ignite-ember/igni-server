@@ -243,7 +243,7 @@ groups:
 
       - alert: IgniNodeWakeErrors
         expr: >-
-          sum by (igni_node_id, igni_vm_how) (increase(igni_node_vm_wake_seconds_count{igni_vm_how=~"insufficient_memory|fenced|internal|conflict"}[15m])) > 3
+          sum by (igni_node_id, igni_vm_how) (increase(igni_node_vm_wake_seconds_count{igni_vm_how=~"fenced|internal|conflict"}[15m])) > 3
         for: 0m
         labels:
           severity: warning
@@ -251,23 +251,23 @@ groups:
           summary: Node {{ $labels.igni_node_id }} failed {{ $value }} wakes ({{ $labels.igni_vm_how }})
           description: >-
             The node agent on {{ $labels.igni_node_id }} could not get VMs running
-            more than three times in fifteen minutes. `insufficient_memory` means the
-            node is full (see its memory panels); `fenced` that another placement
-            holds a volume; `internal` is a node fault in its log.
+            more than three times in fifteen minutes. `fenced` means another placement
+            holds a volume; `conflict` a VM already starting; `internal` is a node
+            fault in its log. A node refusing for memory is IgniNodeRefusingStarts.
 
       - alert: IgniNodeMemoryPressure
         expr: >-
-          igni_node_memory_available_bytes / igni_node_memory_total_bytes < 0.1
+          max by (igni_node_id) (igni_node_memory_pressure_some_ratio) > 0.10
         for: 10m
         labels:
           severity: warning
         annotations:
-          summary: Node {{ $labels.igni_node_id }} has {{ $value | humanizePercentage }} memory available
+          summary: Node {{ $labels.igni_node_id }} spends {{ $value | humanizePercentage }} of its time waiting for memory
           description: >-
-            Less than 10% of the node's memory has been available for ten minutes.
-            The node reclaims balloons from idle guests and refuses new placements,
-            so wakes go elsewhere or queue. Move workspaces off (drain), add a node,
-            or lower the profiles' ceilings.
+            Tasks on the node spent over 10% of the time waiting for memory (Linux
+            pressure stall, "some") for ten minutes, so wakes and resumes slow down.
+            Add a node or lower the profiles' ceilings, and check `[memory]
+            host_reserve_mib` on the node agent.
 
       - alert: IgniNodeDead
         expr: igni_gateway_node_state{state="dead"} == 1
@@ -319,6 +319,209 @@ groups:
             More people use Cloud workspaces than the licence's band allows, and new
             workspaces are refused (`wakes_refused{why="band"}`). Existing ones keep
             working. Remove people who left, or ask for a licence with a larger band.
+
+      # Capacity (N2): nodes refusing starts, memory pressure and the reserve, VMs
+      # killed, and wakes waiting for room. Rules that read the waiters gauge's
+      # `reason` match it as "" too, so they fire against a Fleet before 0.1.17.
+      - alert: IgniNodeRefusingStarts
+        expr: >-
+          sum by (igni_node_id) (increase(igni_node_events_total{igni_event="placements_refused"}[15m])) > 3
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Node {{ $labels.igni_node_id }} refused {{ $value }} starts for memory
+          description: >-
+            The node keeps answering 507 `insufficient_memory`, so wakes go elsewhere
+            or wait. Check its placement-free, committed and reserve panels. Add a
+            node, lower the profiles' ceiling or normal size, or let idle VMs pause
+            sooner.
+
+      - alert: IgniCloudOutOfRoom
+        expr: >-
+          sum(increase(igni_gateway_node_busy_total[15m])) > 10
+          and on() sum(igni_gateway_waiters{reason=~"|memory"}) > 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: Every node is refusing starts and wakes wait for memory
+          description: >-
+            Every node is refusing new VMs and wakes are waiting for memory. Add a
+            node now (compare `igni_gateway_autoscale_desired_nodes` with the serving
+            nodes), then review the profiles' ceilings.
+
+      - alert: IgniBalloonGrowsRefused
+        expr: >-
+          sum by (igni_node_id) (rate(igni_node_balloon_grows_refused_total[10m])) > 0.05
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Node {{ $labels.igni_node_id }} refuses running workspaces more memory
+          description: >-
+            Running workspaces ask for memory the host cannot give above its reserve,
+            so they run short. Add a node, drain busy workspaces off this one, or
+            lower the profiles' ceilings.
+
+      - alert: IgniBalloonGrowsPartial
+        expr: >-
+          sum by (igni_node_id) (increase(igni_node_balloon_grows_partial_total[30m])) > 5
+        for: 0m
+        labels:
+          severity: info
+        annotations:
+          summary: Node {{ $labels.igni_node_id }} gives workspaces only part of the memory they ask for
+          description: >-
+            Memory grows on the node get only part of what they ask for: an early sign
+            of IgniBalloonGrowsRefused. Watch the trend and plan capacity before
+            running workspaces start to run short.
+
+      - alert: IgniNodeMemoryThrashing
+        expr: >-
+          max by (igni_node_id) (igni_node_memory_pressure_full_ratio) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Node {{ $labels.igni_node_id }} is thrashing ({{ $value | humanizePercentage }} fully stalled)
+          description: >-
+            Every task on the node was stalled on memory over 5% of the time: the host
+            is thrashing and an out-of-memory kill is close. Drain the node or suspend
+            workspaces now, then raise the reserve or add capacity.
+
+      - alert: IgniNodeNearReserve
+        expr: >-
+          (igni_node_memory_available_bytes - igni_node_memory_reserve_bytes) < 0.5 * igni_node_memory_reserve_bytes
+          and igni_node_memory_available_bytes >= igni_node_memory_reserve_bytes
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Node {{ $labels.igni_node_id }} is within half a reserve of its memory floor
+          description: >-
+            The node's available memory is within half a reserve of the floor it keeps
+            for itself. Add a node or lower the profiles' ceilings; consider
+            `[balloon] deflate_on_oom = false` so guests cannot take the reserve.
+
+      - alert: IgniNodeBelowReserve
+        expr: >-
+          igni_node_memory_available_bytes < igni_node_memory_reserve_bytes
+          or increase(igni_node_balloon_oom_deflates_below_reserve_total[15m]) > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Node {{ $labels.igni_node_id }} is below its memory reserve
+          description: >-
+            The node is below its memory reserve, which only guests' own balloon
+            deflates can cause, so the kernel's out-of-memory killer is next. Drain or
+            suspend workspaces now; set `deflate_on_oom = false` or lower ceilings.
+
+      - alert: IgniNodeOvercommitted
+        expr: >-
+          igni_node_placement_free_bytes < 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Node {{ $labels.igni_node_id }} has committed more memory than it holds
+          description: >-
+            The memory committed to the node's workspaces is beyond what it holds
+            above its reserve, so growing workspaces will be refused. Lower the
+            profiles' ceilings, drain workspaces off it, or add a node.
+
+      - alert: IgniVmsKilledOom
+        expr: >-
+          sum(increase(igni_gateway_vms_killed_total{reason="oom"}[30m])) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} cloud VM(s) were killed for memory"
+          description: >-
+            A VM was killed for memory and starts from a clean boot. If the portal
+            says `vm_limit`, raise that profile's ceiling. If it says `vm` or
+            `node_agent`, the host ran out: drain or suspend as for
+            IgniNodeBelowReserve.
+
+      - alert: IgniVmsKilled
+        expr: >-
+          sum by (reason) (increase(igni_gateway_vms_killed_total{reason=~"agent_restart|node_restart|firecracker_exit"}[1h])) > 2
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} cloud VMs lost their processes ({{ $labels.reason }})"
+          description: >-
+            VMs lost their processes without a suspend and start from a clean boot.
+            Read the node agent's journal, the host's uptime, or the node log for the
+            exit code, then drain the node if it keeps happening.
+
+      - alert: IgniWakesTurnedAway
+        expr: >-
+          sum by (class) (increase(igni_gateway_busy_replies_total[15m])) > 5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} {{ $labels.class }} wakes were told busy, retry"
+          description: >-
+            Wakes waited out their hold and were told "busy, retry". Check
+            IgniCloudOutOfRoom first and add a node if it fires; otherwise raise the
+            limits on each organisation's Usage page.
+
+      - alert: IgniWakesWaiting
+        expr: >-
+          sum(igni_gateway_waiters{class=~"live|event|timed|command", reason=~"|memory"}) > 0
+        for: 15m
+        labels:
+          severity: info
+        annotations:
+          summary: Wakes have waited for memory for fifteen minutes
+          description: >-
+            Someone has waited for memory for fifteen minutes without a break: the
+            nodes have no room for the workspaces that are starting. Plan a node, or
+            lower the profiles' normal size.
+
+      - alert: IgniQueueWaitLong
+        expr: >-
+          histogram_quantile(0.95, sum by (le) (rate(igni_gateway_queue_wait_ms_bucket{reason="memory"}[15m]))) > 60000
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: The p95 wait for memory is {{ $value | humanize }} ms
+          description: >-
+            The 95th percentile wait for memory is over a minute. Add a node. A wait
+            behind an organisation's own limit is that organisation's choice and is
+            not paged; see IgniOrgQueueBacklog.
+
+      - alert: IgniQueueTimeouts
+        expr: >-
+          sum by (class) (increase(igni_gateway_queue_timeouts_total{reason="memory"}[1h])) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} {{ $labels.class }} wakes gave up waiting for memory"
+          description: >-
+            Work gave up after the longest wait because the servers had no room for
+            it. Add capacity, or raise the longest wait for room under Server limits
+            in the portal.
+
+      - alert: IgniOrgQueueBacklog
+        expr: >-
+          max by (igni_org_id) (igni_cloud_queue_oldest_seconds{igni_queue_reason=~"org_limit|app_limit|profile_limit"}) > 1800
+        for: 0m
+        labels:
+          severity: info
+        annotations:
+          summary: Organisation {{ $labels.igni_org_id }} has work waiting behind its own limits
+          description: >-
+            An organisation's work has waited thirty minutes behind its own running
+            limits. Raise its limit on its Cloud workspaces Limits tab, or ask it to
+            stagger its starts.
 
   - name: igni-otel.app
     rules:
