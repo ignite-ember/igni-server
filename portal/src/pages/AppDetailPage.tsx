@@ -2,7 +2,7 @@
  * One app's own page, laid out like a group's: the name and who owns it in
  * the header, the tabs beside the title (kept in `?tab=`), and each tab's
  * sections below — General (at a glance, its group, a legal hold), Cloud
- * (its workspace profile and background access), Extensions (its own
+ * (its workspace profile, how many may run at once, and background access), Extensions (its own
  * switches, or its group's read-only while it is in one), Identity (its
  * client ID and key) and, for admins, Secrets. Discarding it is in the
  * actions menu. Settings save as they change; successes are toasts and a
@@ -19,6 +19,7 @@ import { AppExtensions } from '../components/app/AppExtensions'
 import { AppGeneralTab } from '../components/app/AppGeneralTab'
 import { groupOf } from '../components/app/appSetup'
 import { AppVmProfile } from '../components/app/AppVmProfile'
+import { AppRunningAtOnce } from '../components/capacity/AppRunningAtOnce'
 import { DiscardAppDialog } from '../components/app/DiscardAppDialog'
 import type { FeedbackVariant } from '../components/app/feedback'
 import { ReplaceAppKeys } from '../components/app/ReplaceAppKeys'
@@ -136,6 +137,7 @@ export function AppDetailPage() {
       {activeTab === 'cloud' && (
         <DetailSection title="Cloud workspace">
           <AppVmProfile app={a} orgId={orgId} onFeedback={onFeedback} />
+          <AppRunningAtOnce appId={appId} canEdit={isAdmin || me.data?.is_super_admin === true} />
           <AppCloudCredential appId={appId} appName={a.name} onFeedback={onFeedback} />
         </DetailSection>
       )}

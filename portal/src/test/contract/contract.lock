@@ -1,0 +1,4 @@
+# igni-sdk contracts/fleet-queue/ at the commit these copies were taken from, and each copy's sha256.
+# The coordinator commits the canonical directory on day 0; sdk_commit names it once it is there.
+sdk_commit=pending-day-0
+0b053485e9c18fec7f2990691a92a9aba38ecb4e5c863a9ffa77563fd19ae45c  cloud-live-capacity.example.json

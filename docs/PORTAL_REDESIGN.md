@@ -309,6 +309,27 @@ Each page lists its purpose, the user's first action, layout, copy, the debate v
 - Also here: "App spaces (server maximum)" (`/space-caps`). The server caps (`/vm-caps`, `/run-caps`, `/space-caps`) live only on this page; each organisation's own limits are on its pages: agent limits on Groups › Agent limits (`/orgs/{id}/run-quota`), spaces and monthly awake time on Cloud workspaces › Limits (`/orgs/{id}/space-quota`, `/vm-quota`), with the server's cap shown read-only beside each. The awake time is a super admin's to set (the server refuses an org admin), so an org admin reads it.
 - Changes: remove the per-organisation turn-limit forms (N forms for N orgs) and the quota input; quota usage becomes a read-only column on Organisations, "Cloud time this month: 12 h (tracking only)". "Not changed yet." goes.
 
+**Running at once** (capacity plan §C6, server 0.15.0): how many workspaces may run at once, and the order in which the rest wait for room. The server stores the limits and Fleet 0.1.17 enforces them. Every section saves row by row with an inline "Saved", and has no dialog and no comma list.
+- *Server limits*, section "Running at once" (super admin): "Apps running at once in each organisation" (empty: "No limit"), "Count people's workspaces too" (switch), "Longest wait for room" (minutes, 1–60), "Priority of an organisation" (1–9), "Waiting work moves up one priority every" (minutes).
+- *Cloud workspaces › Limits*, section "Running at once":
+  - The first row is the organisation's own limit, "Your organisation's limit" (empty: "The server's limit, {ceiling}"; at most the ceiling). An org admin or a super admin sets it.
+  - Then the super admin's rows: "Limit set by the server's administrator" (empty: "Server's default, {n}"), "Count people's workspaces" (Server's setting / Yes / No), "Priority", "Apps may choose a priority from {min} to {max}" and "Longest wait for room".
+  - An org admin reads those as one sentence each.
+  - The footer reads "Running now: 7 of 10." with "Waiting: 3." on its own line.
+- *App › Cloud* (org admin): "Running at once (this app and its spaces)" (empty: "Organisation's limit"; at most it). "Priority" is a field only when the organisation's range has more than one value; otherwise it reads "Priority 5, set by your organisation".
+- *Profile*, General tab, below the form and saved apart from it, so the profile is never saved again: "Workspaces with this profile running at once" (empty: "No limit"). It notes "People's workspaces are not counted in this organisation." when people get the profile and the organisation does not count them.
+- *Cloud workspaces › Usage › Now*: a "Waiting for room" list beside "Stopped unexpectedly", plus a "Waiting" figure in the summary.
+  - Each row has the name, why (the organisation's, the app's or the profile's limit of {n}, or "The servers are full right now"), "waiting 3 min", "4th in line", and "about 2 min" only when the cloud knows it.
+  - Super admins also get the node's sentence under "Details".
+  - The empty state reads "Nothing is waiting. When more start than your limits allow, they wait here in order."
+- *Server › Organisations*: "3 waiting" on the card of an organisation whose starts wait.
+- States:
+  - A Fleet before 0.1.17: "These limits take effect once this server runs Fleet 0.1.17 or later.", with the fields still editable.
+  - Saved but not yet applied: "Saved. Applying…", read again every 5 s until it is applied.
+  - A stale snapshot: the counts read "—".
+  - A stored value above a lowered ceiling is kept, and the row says the ceiling applies.
+  - A server without the routes (404): the sections are left out.
+
 ### 5.4 Server and governance
 
 **Compliance `/compliance`** (org admin)

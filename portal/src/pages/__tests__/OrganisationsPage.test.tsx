@@ -44,6 +44,22 @@ describe('OrganisationsPage', () => {
     expect(screen.getByText(/joins it automatically/)).toBeInTheDocument()
   })
 
+  test('an organisation with starts waiting for room says how many; none waiting, or an older server, says nothing', async () => {
+    server.use(
+      http.get('/v1/portal/me', () => HttpResponse.json(ME)),
+      http.get('/v1/portal/deployment/organizations', () =>
+        HttpResponse.json([
+          { ...ACME, waiting: 3 },
+          { ...ACME, id: 'o2', slug: 'beta', display_name: 'Beta', waiting: 0 },
+          { ...ACME, id: 'o3', slug: 'gamma', display_name: 'Gamma' },
+        ]),
+      ),
+    )
+    renderWithProviders(<OrganisationsPage />)
+    expect(await screen.findByText('3 waiting')).toBeInTheDocument()
+    expect(screen.getAllByText(/waiting/)).toHaveLength(1)
+  })
+
   test('each organisation opens on its own page, and Create organisation is a page too', async () => {
     serve()
     renderWithProviders(<OrganisationsPage />)

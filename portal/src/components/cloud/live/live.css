@@ -370,3 +370,48 @@
   gap: var(--space-3);
   max-width: 80ch;
 }
+
+/* Waiting for room: beside Stopped unexpectedly, one row per start that waits. */
+.live-waiting {
+  margin-top: var(--space-8);
+}
+.live-waiting h3 {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-sm);
+}
+.live-waiting ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-4);
+  max-width: 80ch;
+}
+.live-waiting li {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+.live-waiting-why {
+  color: var(--fg-muted);
+}
+.live-waiting-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  color: var(--fg-faint);
+}
+.live-waiting-facts span + span::before {
+  content: "·";
+  margin-right: var(--space-3);
+}
+.live-waiting-empty {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+}
+.live-waiting .disclosure pre {
+  margin: var(--space-2) 0 0;
+  white-space: pre-wrap;
+  font-size: var(--text-sm);
+}

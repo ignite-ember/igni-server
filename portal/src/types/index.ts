@@ -371,6 +371,8 @@ export interface DeploymentOrg {
   display_name: string
   domains: string[]
   members: number
+  /** Starts waiting for room now, from the last snapshot; null while it is stale, absent from a server before 0.15.0. */
+  waiting?: number | null
 }
 
 export interface SuperAdmin {

@@ -3,6 +3,10 @@
  * server's. The server's ceilings are shown read-only beside each one;
  * they are set under Server › Models & limits.
  *
+ * How many may run at once: the organisation's own limit is an org admin's,
+ * within the ceiling a super admin sets, with the rest of the super admin's
+ * values (priority, the longest wait) read as sentences by an org admin.
+ *
  * Spaces are an org admin's to set, each at most the server's cap. The
  * monthly awake time is the server's super admins' to set for an
  * organisation (the server refuses anyone else), so an org admin reads it.
@@ -18,6 +22,7 @@ import { DetailSection } from '../../../ui/DetailSection'
 import { PageShell, type PageFrame } from '../../../ui/PageShell'
 import { SettingRow } from '../../../ui/SettingRow'
 import { countOf } from '../../../utils/plural'
+import { OrgRunningAtOnce } from '../../capacity/OrgRunningAtOnce'
 import { CapRow } from '../../limits/CapRow'
 
 const HOUR = 3600
@@ -133,6 +138,7 @@ export function OrgLimitsTab({ frame, orgId, isSuperAdmin }: { frame: PageFrame;
   useDocumentTitle(frame.title)
   return (
     <PageShell title={frame.title} tabs={frame.tabs} subtitle="This organisation's own limits, within what the server allows.">
+      {orgId && <OrgRunningAtOnce orgId={orgId} isSuperAdmin={isSuperAdmin} />}
       {orgId && <Spaces orgId={orgId} />}
       {orgId && <AwakeTime orgId={orgId} canEdit={isSuperAdmin} />}
     </PageShell>

@@ -193,4 +193,10 @@ export const defaultHandlers = [
   ),
   // The server's own table of each kind's auth methods (`providers/auth.py`).
   http.get('/v1/portal/inference/auth-methods', () => HttpResponse.json(AUTH_METHODS)),
+
+  // A server before running limits (0.15.0): every "Running at once" section is left out.
+  http.get('/v1/portal/capacity-caps', () => new HttpResponse(null, { status: 404 })),
+  http.get('/v1/portal/orgs/:orgId/capacity', () => new HttpResponse(null, { status: 404 })),
+  http.get('/v1/portal/apps/:appId/capacity', () => new HttpResponse(null, { status: 404 })),
+  http.get('/v1/portal/orgs/:orgId/vm-profiles/:profileId/capacity', () => new HttpResponse(null, { status: 404 })),
 ]

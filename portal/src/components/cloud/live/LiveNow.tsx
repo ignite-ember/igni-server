@@ -1,4 +1,4 @@
-/** Cloud workspaces · Usage · Now: who is awake right now, one tile per producer, polled while visible. */
+/** Cloud workspaces · Usage · Now: who is awake right now, one tile per producer, and who waits for room; polled while visible. */
 
 import { useEffect, useMemo, useState } from 'react'
 
@@ -13,6 +13,7 @@ import { formatDuration, formatMib, nextOrder } from './liveModel'
 import type { CloudLiveRead } from './useCloudLive'
 import type { LiveNode, LiveProducer, VmKilledEvent } from './types'
 import { latestFor } from './useVmEvents'
+import { Waiting } from './Waiting'
 import './live.css'
 
 export const SAMPLE_NOTE = 'Sample data — this server does not report live workspaces yet'
@@ -142,6 +143,7 @@ export function LiveNow({ query: q, killed }: { query: LiveRead; killed?: VmKill
           label="Memory in use"
         />
         <Stat value={formatDuration(s.awake_seconds_today)} label="Awake time today" />
+        {live.waiting && <Stat value={live.stale ? '—' : String(s.waiting ?? live.waiting.length)} label="Waiting" />}
         {live.stale && live.reported_at && <Stat value={`${formatDuration((now - Date.parse(live.reported_at)) / 1000)} ago`} label="Last seen" hint="The cloud has not reported since" />}
       </div>
       <section className="live-board" aria-label="Workspaces now">
@@ -164,6 +166,7 @@ export function LiveNow({ query: q, killed }: { query: LiveRead; killed?: VmKill
           {latestFor(killed, selected) && <p className="live-detail-note">{latestFor(killed, selected)?.summary}</p>}
         </section>
       )}
+      {live.waiting && <Waiting waiting={live.waiting} now={now} />}
       {killed && killed.length > 0 && <Stopped events={killed} producers={producers} />}
     </div>
   )

@@ -3,7 +3,8 @@
  * Profiles, in tabs kept in `?tab=`: General (name and size), Behaviour,
  * Packages (with the last layer build), Privileged changes (with a refused
  * build's paths for a super admin to approve) and Secrets. `profiles/new` is
- * the same page, empty, without Secrets. A super admin may open any
+ * the same page, empty, without Secrets. Below General's form, and saved
+ * apart from it, is how many with this profile may run at once. A super admin may open any
  * organisation's with `?org=`.
  */
 
@@ -12,6 +13,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
+import { ProfileRunningAtOnce } from '../components/capacity/ProfileRunningAtOnce'
 import { profilesPath } from '../components/profiles/paths'
 import { awaitingOf } from '../components/profiles/privilegedAreas'
 import { ProfileForm } from '../components/profiles/ProfileForm'
@@ -54,6 +56,11 @@ const BLANK_PROFILE: VmProfileSettings = {
   internet: false,
   pause_max_s: null,
   privileged_paths: [],
+}
+
+/** Whether people get this profile: the default, or a group with people in it names it. */
+function usedByPeople(overview: VmProfilesOverview, profile: VmProfile): boolean {
+  return profile.is_default || overview.groups.some((g) => g.member_count > 0 && (g.vm_profile_id ?? overview.default_profile_id) === profile.id)
 }
 
 export function VmProfilePage() {
@@ -168,6 +175,7 @@ export function VmProfilePage() {
         hidden={activeTab === 'secrets'}
         onShowTab={showTab}
       />
+      {profile && activeTab === 'general' && <ProfileRunningAtOnce orgId={orgId} profileId={profile.id} usedByPeople={usedByPeople(overview.data, profile)} />}
       {profile && activeTab === 'secrets' && (
         <SecretsSection
           path={`/portal/orgs/${orgId}/vm-profiles/${profile.id}/secrets`}

@@ -4,7 +4,7 @@ import { TextInput } from '../../ui/inputs'
 import { SettingRow } from '../../ui/SettingRow'
 import { useSavedFlash } from '../../ui/useSavedFlash'
 
-/** A number setting that commits when the field is left; empty commits null when `optional`; above `max` is refused with the server's ceiling. */
+/** A number setting that commits when the field is left; empty commits null when `optional`, shown as `emptyLabel` (the field widens to fit a long one); above `max` is refused with the server's ceiling. */
 export function CapRow({
   label,
   hint,
@@ -16,6 +16,8 @@ export function CapRow({
   emptyLabel = 'None',
   extra,
   disabled,
+  aboveMessage,
+  belowMessage,
   onCommit,
 }: {
   label: string
@@ -29,6 +31,10 @@ export function CapRow({
   emptyLabel?: string
   extra?: ReactNode
   disabled?: boolean
+  /** Said when a value above `max` is typed; the server's ceiling by default. */
+  aboveMessage?: string
+  /** Said when a value below `min` is typed. */
+  belowMessage?: string
   onCommit: (value: number | null) => Promise<void>
 }) {
   const start = initial === null ? '' : String(initial)
@@ -40,8 +46,8 @@ export function CapRow({
     if (value === committed) return
     if (value.trim() === '' && !optional) return setError('This one needs a value.')
     const next = value.trim() === '' ? null : Number(value)
-    if (next !== null && (Number.isNaN(next) || next < min)) return setError(`At least ${min}.`)
-    if (next !== null && max !== null && next > max) return setError(`The server allows at most ${max}.`)
+    if (next !== null && (Number.isNaN(next) || next < min)) return setError(belowMessage ?? `At least ${min}.`)
+    if (next !== null && max !== null && next > max) return setError(aboveMessage ?? `The server allows at most ${max}.`)
     setError(null)
     try {
       await onCommit(next)
@@ -69,7 +75,7 @@ export function CapRow({
             value={value}
             disabled={disabled}
             placeholder={optional ? emptyLabel : undefined}
-            style={{ width: 120 }}
+            style={{ width: optional && emptyLabel.length > 14 ? `${emptyLabel.length + 5}ch` : 120 }}
             onChange={(e) => setValue(e.target.value)}
             onBlur={() => void commit()}
             onKeyDown={(e) => {

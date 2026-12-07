@@ -53,7 +53,19 @@ _PORTAL = _ROOT / 'portal/src'
 #: Calls the portal makes ahead of the server, each handled on the page (a
 #: 404 falls back to built-in sample data) and named with the change that
 #: serves it. An entry the API serves is ignored and warned about: delete it.
-_AHEAD_OF_THE_SERVER: dict[tuple[str, str], str] = {}
+_AHEAD_OF_THE_SERVER: dict[tuple[str, str], str] = {
+    # Running limits (capacity plan §C1.4): served by feat/capacity-limits-api. Each section is left
+    # out on a 404, so the portal works against a server without them.
+    ('GET', '/v1/portal/capacity-caps'): 'feat/capacity-limits-api',
+    ('PUT', '/v1/portal/capacity-caps'): 'feat/capacity-limits-api',
+    ('GET', '/v1/portal/orgs/{}/capacity'): 'feat/capacity-limits-api',
+    ('PUT', '/v1/portal/orgs/{}/capacity'): 'feat/capacity-limits-api',
+    ('PUT', '/v1/portal/orgs/{}/capacity/own'): 'feat/capacity-limits-api',
+    ('GET', '/v1/portal/apps/{}/capacity'): 'feat/capacity-limits-api',
+    ('PUT', '/v1/portal/apps/{}/capacity'): 'feat/capacity-limits-api',
+    ('GET', '/v1/portal/orgs/{}/vm-profiles/{}/capacity'): 'feat/capacity-limits-api',
+    ('PUT', '/v1/portal/orgs/{}/vm-profiles/{}/capacity'): 'feat/capacity-limits-api',
+}
 
 #: `client.get<Type>('/path')` and friends. The method is captured
 #: because calling a GET-only route with POST is a 405 the portal
