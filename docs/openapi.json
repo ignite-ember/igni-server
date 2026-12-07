@@ -612,6 +612,25 @@
         "title": "ApiKeyRow",
         "type": "object"
       },
+      "AppApprovals": {
+        "description": "An app's approvals policy, as its org admin set it.",
+        "properties": {
+          "approvals": {
+            "enum": [
+              "ask",
+              "rules",
+              "sandbox"
+            ],
+            "title": "Approvals",
+            "type": "string"
+          }
+        },
+        "required": [
+          "approvals"
+        ],
+        "title": "AppApprovals",
+        "type": "object"
+      },
       "AppAssignment": {
         "description": "An app's own profile, which it gets only while it is in no group.",
         "properties": {
@@ -9958,6 +9977,16 @@
             "title": "App Id",
             "type": "string"
           },
+          "approvals": {
+            "default": "ask",
+            "enum": [
+              "ask",
+              "rules",
+              "sandbox"
+            ],
+            "title": "Approvals",
+            "type": "string"
+          },
           "client_id": {
             "title": "Client Id",
             "type": "string"
@@ -11875,6 +11904,30 @@
           "updated_at"
         ],
         "title": "OwnSecretRow",
+        "type": "object"
+      },
+      "PackApprovals": {
+        "description": "The `approvals` claim of the pack an app's or a space's VM gets.",
+        "properties": {
+          "mode": {
+            "enum": [
+              "ask",
+              "rules",
+              "sandbox"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "set_on": {
+            "title": "Set On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "set_on"
+        ],
+        "title": "PackApprovals",
         "type": "object"
       },
       "PasswordResetResponse": {
@@ -15837,6 +15890,16 @@
       "SignedOrgGroupPack": {
         "description": "What `GET /v1/portal/me/group/pack` serves: the pack, and the pack signed.\n\nEvery field of `OrgGroupPack` is still here, unchanged, for clients\nthat read them. `signed_pack` is the same content as a compact JWS\n(`app.services.portal.group_pack_signature`); igni applies only that.",
         "properties": {
+          "approvals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PackApprovals"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "default_model": {
             "anyOf": [
               {
@@ -16993,6 +17056,22 @@
       },
       "UpdateAppRequest": {
         "properties": {
+          "approvals": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ask",
+                  "rules",
+                  "sandbox"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approvals"
+          },
           "group_id": {
             "anyOf": [
               {
@@ -20178,6 +20257,54 @@
         "summary": "Replace User",
         "tags": [
           "SCIM"
+        ]
+      }
+    },
+    "/v1/apps/{app_id}/approvals": {
+      "get": {
+        "description": "The app's approvals policy, which its org admin sets on the app's page.",
+        "operationId": "app_approvals_v1_apps__app_id__approvals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppApprovals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "App Approvals",
+        "tags": [
+          "Approvals"
         ]
       }
     },

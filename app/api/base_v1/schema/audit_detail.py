@@ -180,6 +180,12 @@ class ModelBudgetAudit(BaseModel):
     max_requests: int | None
 
 
+class AppApprovalsSetAudit(BaseModel):
+    """An app's approvals policy, changed: how its VMs' tool calls are approved (`ask`, `rules`, `sandbox`)."""
+
+    approvals: Change
+
+
 class GroupModeChangedAudit(BaseModel):
     """Where igni runs for a group's people, changed (`local`, `cloud`, `local_and_cloud`)."""
 

@@ -13,6 +13,7 @@ from .endpoints.client import (
 )
 from .endpoints.cloud import (
     app_vm_profile as cloud_app_vm_profile,
+    approvals as cloud_approvals,
     decisions as cloud_decisions,
     mcp_approvals as cloud_mcp_approvals,
     my_cloud as cloud_my_cloud,
@@ -207,5 +208,7 @@ router.include_router(cloud_spaces.router, tags=['Spaces'])
 # Named secrets: an app's for its spaces, and the merged set a cloud VM's igni reads.
 router.include_router(cloud_space_secrets.router, tags=['Secrets'])
 router.include_router(cloud_my_secrets.router, tags=['Secrets'])
+# How the tool calls in an app's VMs are approved: the app's policy, and each space's.
+router.include_router(cloud_approvals.router, tags=['Approvals'])
 # An app asking for its VM's profile, and reading what it has (§12.3).
 router.include_router(cloud_app_vm_profile.router, tags=['VM profiles'])

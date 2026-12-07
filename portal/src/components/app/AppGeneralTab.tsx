@@ -6,6 +6,7 @@ import type { OrgApp, VmProfilesOverview } from '../../types'
 import { formatDay } from '../../ui/dates'
 import { DetailSection } from '../../ui/DetailSection'
 import { countOf } from '../../utils/plural'
+import { AppApprovals } from './AppApprovals'
 import { AppGroup } from './AppGroup'
 import { AppLegalHold } from './AppLegalHold'
 import { cloudProfileOf, profileLabel } from '../profiles/assignments'
@@ -69,6 +70,10 @@ export function AppGeneralTab({
 
       <DetailSection title="Group">
         <AppGroup app={app} onFeedback={onFeedback} />
+      </DetailSection>
+
+      <DetailSection title="Approvals">
+        <AppApprovals app={app} onFeedback={onFeedback} />
       </DetailSection>
 
       <AppLegalHold appId={app.app_id} appName={app.name} orgId={orgId} onFeedback={onFeedback} />

@@ -124,6 +124,8 @@ class OrgApps:
             await self._clients.rename(app_id, body.name.strip())
         if 'group_id' in body.model_fields_set:
             await self.set_group(org_id, app_id, body.group_id)
+        if body.approvals is not None:
+            await self._apps.set_approvals(org_id, app_id, body.approvals)
         return await self.get(org_id, app_id)
 
     async def set_group(self, org_id: str, app_id: str, group_id: str | None) -> None:
