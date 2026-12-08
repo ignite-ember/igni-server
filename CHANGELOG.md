@@ -135,13 +135,20 @@ Migrations: platform `0052_keep_awake` (`producer_feed.keep_awake_until`) and te
   reasons is built again after a back-off; a large guest's warm base is built in the background with the time its
   size needs, and half-built bases are removed; builds and suspends are refused while the data disk is nearly full;
   and the guest image's identity follows its contents. Its guest image runs igni-core 1.0.22. Fleet's own changelog
-  has the upgrade steps; the gateway applies its migration 22 at start.
+  has the upgrade steps; the gateway applies its migrations 22 and 23 at start.
 - **The `igni-decisions` image installs igni-core 1.0.22** (was 1.0.21).
 - **The Helm chart is 0.6.0** (was 0.5.2), for the new `appVersion`, the capacity alert rules and the Cloud
   workspaces & Fleet dashboard's queue panels.
 - **A patch release can come from its hotfix branch** (`release/<major>.<minor>.x`), not only from main, when the
   branch holds a release tag of that minor and CD passed on it. `docs/RELEASING.md` says how to cut, fix, tag and
   release a hotfix. `:latest` moves only to the newest release.
+- **A VM whose write of its new credential was lost keeps its family.** The credential one generation behind the
+  current one, presented while the current one has never been presented, is taken once as a retry of that rotation:
+  the current one is invalidated, a new one is issued, and the retry is audited as its own event (route
+  `vm-credential/retried`, detail `vm_credential_retried` with the generations). This replaces the 60-second retry
+  that answered with the same successor, so a suspend that outlasts a minute no longer revokes an app. A second
+  retry, the invalidated credential, the one behind once the current has been presented, and anything older still
+  revoke the family. Every successor is now drawn at random (`docs/service-identity.md` §16). No migration.
 
 ### Fixed
 
