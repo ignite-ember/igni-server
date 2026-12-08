@@ -134,7 +134,7 @@ Migrations: platform `0052_keep_awake` (`producer_feed.keep_awake_until`) and te
   `dmsetup create …-prep failed: … Device or resource busy`; a layer whose build failed for the builder's own
   reasons is built again after a back-off; a large guest's warm base is built in the background with the time its
   size needs, and half-built bases are removed; builds and suspends are refused while the data disk is nearly full;
-  and the guest image's identity follows its contents. Its guest image runs igni-core 1.0.23. Fleet's own changelog
+  and the guest image's identity follows its contents. Its guest image runs igni-core 1.0.24. Fleet's own changelog
   has the upgrade steps; the gateway applies its migrations 22 and 23 at start.
 - **The `igni-decisions` image installs igni-core 1.0.22** (was 1.0.21).
 - **The Helm chart is 0.6.0** (was 0.5.2), for the new `appVersion`, the capacity alert rules and the Cloud
