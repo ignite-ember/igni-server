@@ -51,6 +51,12 @@ class CloudVmConfig(BaseModel):
     cap_max_pause_s: int = Field(
         default=3600, ge=0, le=86400, description='The longest a paused VM stays in memory before it goes to disk'
     )
+    max_keep_awake_s: int = Field(
+        default=3600,
+        ge=1,
+        le=86400,
+        description='The longest a VM may be held awake, in seconds, when no profile says otherwise',
+    )
 
 
 class AIConfig(BaseModel):

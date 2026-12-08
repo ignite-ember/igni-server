@@ -211,6 +211,7 @@ class ProducerFeed:
             owner=ProducerRef(kind=APP, id=row.owner_app_id) if row.owner_app_id else None,
             legal_hold=row.legal_hold,
             layer_rebuild_at=row.layer_rebuild_at,
+            keep_awake_until=row.keep_awake_until,
             changed_at=row.changed_at,
         )
 

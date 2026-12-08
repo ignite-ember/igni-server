@@ -25,6 +25,7 @@ import { formatMib } from '../live/liveModel'
 import type { CloudLive } from '../live/types'
 import { useCloudLive } from '../live/useCloudLive'
 import { useVmEvents } from '../live/useVmEvents'
+import { useKeepAwake } from '../keepawake/useKeepAwake'
 import { mergeLive } from './liveSeries'
 import { StackedAreaChart } from './StackedAreaChart'
 import type { CloudUsageHistory } from './types'
@@ -213,6 +214,7 @@ export function UsageTab({ frame, orgId, now = () => new Date() }: { frame?: Pag
   const [hidden, setHidden] = useState<Set<string>>(() => new Set())
   const [highlighted, setHighlighted] = useState<string | null>(null)
   const live = useCloudLive(orgId)
+  const keepAwake = useKeepAwake(orgId)
   const killed = useVmEvents(orgId)
   const samples = useLiveSamples(live.data, live.dataUpdatedAt)
   const history = useCloudUsage(orgId, range)
@@ -228,7 +230,7 @@ export function UsageTab({ frame, orgId, now = () => new Date() }: { frame?: Pag
   const palette = useMemo(() => assignPalette(usage?.vms ?? []), [usage])
   const nodes = allNodes(usage, live.data?.live)
   const node = nodeId && nodes.includes(nodeId) ? nodeId : null
-  const rows = useMemo(() => workspaceRows({ live: live.data?.live, history: history.data, palette, nodeId: node }), [live.data, history.data, palette, node])
+  const rows = useMemo(() => workspaceRows({ live: live.data?.live, history: history.data, palette, nodeId: node, held: keepAwake.windows }), [live.data, history.data, palette, node, keepAwake.windows])
   const highlightRow = rows.find((r) => r.key === highlighted) ?? null
   const highlight = highlightRow && !hidden.has(highlightRow.key) ? highlightRow.layer : null
 
@@ -256,7 +258,7 @@ export function UsageTab({ frame, orgId, now = () => new Date() }: { frame?: Pag
             <h2 id="usage-now">Now</h2>
             <span className="usage-chart-key">Who is awake in the cloud right now. Updates every few seconds.</span>
           </header>
-          <LiveNow query={live} killed={killed.data} />
+          <LiveNow query={live} killed={killed.data} keepAwake={keepAwake} />
         </section>
         <div className="usage-tools">
           <div className="segmented usage-ranges" role="group" aria-label="Range">
@@ -294,7 +296,7 @@ export function UsageTab({ frame, orgId, now = () => new Date() }: { frame?: Pag
             Workspaces
           </h2>
           {rows.length > 0 ? (
-            <WorkspacesTable rows={rows} figures={usage?.figures ?? []} hidden={hidden} highlighted={highlightRow?.key ?? null} onToggle={toggle} onHighlight={choose} />
+            <WorkspacesTable rows={rows} figures={usage?.figures ?? []} hidden={hidden} highlighted={highlightRow?.key ?? null} onToggle={toggle} onHighlight={choose} keepAwake={keepAwake} />
           ) : (
             <p className="usage-side-empty">{node ? `No workspace on ${node}.` : 'No workspace yet.'}</p>
           )}

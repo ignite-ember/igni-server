@@ -6,6 +6,7 @@ dict literal and whoever reads the row. Never a request body (F83): only
 small, deliberate facts.
 """
 
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -215,6 +216,17 @@ class VmProfileAskedAudit(BaseModel):
     internet: bool
     changed: bool
     state: str
+
+
+class KeepAwakeAudit(BaseModel):
+    """A keep-awake window was held or given up: whose VM, and until when."""
+
+    producer_kind: Literal['app', 'space']
+    producer_id: str
+    #: When the window ends; null when it was given up.
+    until: datetime | None = None
+    #: True when the window was held, false when it was given up.
+    held: bool
 
 
 class TokenGrantAudit(BaseModel):

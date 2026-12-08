@@ -21,8 +21,8 @@ The capacity wave and the customer's D-items. How many workspaces run at once is
 server's default, an organisation's ceiling and its own limit, each app's and each profile's), with a priority,
 and a wake over a limit or with no room waits in Fleet's queue with its reason and its place in line, which the
 portal shows; a profile's failed layer can be rebuilt from the portal; fifteen new alert rules say when the cloud
-runs out of room and what to do; and an app's VMs approve their own tool calls by the policy its org admin sets
-(customer request D-FR2). The offline bundle carries Fleet 0.1.17 and the `igni-decisions` image installs
+runs out of room and what to do; an app's VMs approve their own tool calls by the policy its org admin sets
+(customer request D-FR2); and an app can hold its workspace awake for a bounded window. The offline bundle carries Fleet 0.1.17 and the `igni-decisions` image installs
 igni-core 1.0.22; the chart is 0.6.0. Two alert rules change meaning (see Changed). Upgrade Fleet first (the node
 agents and the gateway), then igni server.
 
@@ -37,6 +37,9 @@ Migrations: platform `0051_layer_rebuild` (`producer_feed.layer_rebuild_at`) and
 
 Migration: tenant `t0051_approvals` (`org_apps.approvals`, default `ask`). Every app keeps asking until an admin
 changes it.
+
+Migrations: platform `0052_keep_awake` (`producer_feed.keep_awake_until`) and tenant `t0052_keep_awake_max`
+(`vm_profiles.keep_awake_max_s`), both nullable, no backfill: no workspace is held awake by the upgrade.
 
 ### Added
 
@@ -107,6 +110,17 @@ changes it.
   with a runbook in `docs/observability.md` §6 and a promtool test that fires it and a near miss
   (`make observability-rules-test`, run by CI).
 
+- **An app holds its workspace awake for a window.** A long build on a workspace's VM was cut short when Fleet
+  suspended the idle VM. `PUT /v1/apps/{app_id}/keep-awake` with `{"seconds": N}` holds the app's own VM awake,
+  and the same under `/spaces/{external_id}` one of its spaces'; asking again extends the window, `DELETE` gives
+  it up. A window is bounded by the platform's cap (`cloud.max_keep_awake_s`, an hour by default) and the
+  profile's own `keep_awake_max_s` where it sets one; asking for more is refused, not shortened. The deadline is
+  on the producer's feed row, so Fleet 0.1.17's gateway carries it to the node agent, which neither pauses nor
+  suspends that VM before it. A held VM still counts as running for the organisation's limits. The portal's Cloud
+  workspaces page has a "Held awake until" column, and an org admin can hold a workspace awake or let it go
+  (`GET /portal/orgs/{org_id}/keep-awake`, `PUT`/`DELETE
+  /portal/orgs/{org_id}/producers/{kind}/{producer_id}/keep-awake`). igni-sdk exposes it to apps.
+
 ### Changed
 
 - **`IgniNodeMemoryPressure` keeps its name and means something else.** It fired when less than 10% of a node's
@@ -128,6 +142,13 @@ changes it.
 - **A patch release can come from its hotfix branch** (`release/<major>.<minor>.x`), not only from main, when the
   branch holds a release tag of that minor and CD passed on it. `docs/RELEASING.md` says how to cut, fix, tag and
   release a hotfix. `:latest` moves only to the newest release.
+
+### Fixed
+
+- **A waiter's place in line starts at 1.** The gateway's cloud-live snapshot and its queue-timeout report now
+  refuse a `position` of 0, as the capacity contract says (§C3.10, §C3.11): the server took 0 and the portal hid
+  "Nth in line" below 1. A 0 is a gateway's bug (Fleet counts from 1), so it is refused with a 422 rather than
+  quietly read as first in line.
 
 ## [0.14.2] - 2026-12-07
 

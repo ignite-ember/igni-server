@@ -1050,7 +1050,7 @@ GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000,
                                   "packages": {"apt", "pip", "npm"}, "setup_script",
                                   "volume_max_gib", "erase_after_idle_days", "internet",
                                   "pause_max_s", "privileged_paths"} | null,
-                      "volume_gib", "legal_hold", "layer_rebuild_at", "changed_at"}],
+                      "volume_gib", "legal_hold", "layer_rebuild_at", "keep_awake_until", "changed_at"}],
        "cursor": "<opaque: pass it back as since>"}
 → 400 for a cursor the feed did not give
 ```
@@ -1298,6 +1298,11 @@ from Fleet 0.1.17:
   `org_limit`, `profile_limit`, `app_limit` or `memory`; `class` and
   `reason` are kept as sent, known or not.
 
+A waiter's `position` is its place in line, counted from 1. The gateway
+counts from 1, so a `position` of 0 is a gateway's bug and the server
+refuses the snapshot (422) rather than read it as first in line; the same
+holds for the `position` of a queue-timeout report.
+
 The portal's `GET /v1/portal/orgs/{org_id}/cloud-live` lists the
 organisation's own waiters by name (`waiting`, oldest first),
 `summary.waiting` and `capacity_enforced`. `detail`, the node's own refusal,
@@ -1542,6 +1547,13 @@ request over the platform's caps is refused at once (400, saying which).
 | `PUT /v1/apps/{app_id}/vm-profile-request` | the app | ask. 201 with the request when it is new or differs from the last — **pending**, its decision cleared; 200 when it is the same as the last, which keeps its state (a rejected request sent again stays rejected) |
 | `GET /v1/apps/{app_id}/vm-profile-request` | the app | its request; 404 for none |
 | `GET /v1/apps/{app_id}/vm-profile` | the app | what its VM gets **now**, whatever is pending: `{profile_id, profile_name, memory_mib, normal_memory_mib, expected_memory_mib, vcpus, idle_before_pause_s, packages, setup_script, volume_max_gib, erase_after_idle_days, internet, volume_gib}` — effective, clamped to the caps |
+| `PUT /v1/apps/{app_id}/keep-awake` `{"seconds"}` | the app | hold its own VM awake for that many seconds: `{producer: {kind, id}, keep_awake_until, seconds}`. Asking again extends the window; 422 when the seconds are over the cap, 404 when the workspace has no VM |
+| `GET /v1/apps/{app_id}/keep-awake` | the app | its own window; 404 for none |
+| `DELETE /v1/apps/{app_id}/keep-awake` | the app | give the window up: the VM idles as it would without one |
+| `PUT /v1/apps/{app_id}/spaces/{external_id}/keep-awake` `{"seconds"}` | the app | the same for one of its spaces' VMs |
+| `GET`/`DELETE /v1/apps/{app_id}/spaces/{external_id}/keep-awake` | the app | that space's window, and giving it up |
+| `GET /v1/portal/orgs/{org_id}/keep-awake` | that org's admins, super admin | `{"workspaces": [{kind, id, name, keep_awake_until, seconds}]}`: every workspace held awake |
+| `PUT`/`DELETE /v1/portal/orgs/{org_id}/producers/{kind}/{producer_id}/keep-awake` `{"seconds"}` | the same | hold a workspace awake, and give the window up. Every set and every clear is in the audit trail: who, which VM, until when |
 | `GET /v1/service-vm-profile` | a service (its token, §3) | `{org_id, extension_id, request, profile, assigned: {groups, apps}}` for its extension in the token's organisation: `request` null while the manifest asks nothing; `profile` what an approval made (effective), null before one; how many groups and apps the admin gave it |
 | `GET /v1/portal/orgs/{org_id}/vm-profile-requests` | that org's admins, super admin | `{"requests": [...]}`, pending first, then the newest |
 | `POST .../vm-profile-requests/{request_id}/approve` `{"version"}` | the same | approve **the version read**: 409 when the request changed since, or is approved already; 400 when it no longer fits the caps (a cap lowered since). The request becomes a profile named `App: <name>` or `Extension: <name>` (a number added when the name is taken) — or, approved before, the profile that approval made is **replaced in place**, keeping its name and everybody it was given to. An app's is given to the app |
@@ -1687,6 +1699,19 @@ other is refused (400). The list is stored sorted, each path once.
   layer whose build failed before that moment again. Fleet also builds a
   failure of its builder's own (disk, time, memory, network) again by itself
   after a back-off (`[layers] retry_after_s`).
+
+**The keep-awake window.** A producer's VM may be held awake for a
+window: the node agent does not pause or suspend it before the deadline.
+The window is asked for explicitly — an app for its own VM or one of its
+spaces', or an operator through the portal — and it is bounded: the
+platform's `max_keep_awake_s` (3600 by default) and the profile's own
+`keep_awake_max_s` (when it names one). Asking again extends it (the
+later deadline is kept); giving it up lets the VM idle again. The
+deadline is on the producer's feed row (`keep_awake_until`), so the
+gateway carries it to the node: a producer that is running is told at
+once, and one that is asleep gets it in its next wake. A window is not a
+reservation: the held VM's memory is counted as every running VM's is,
+and the node's reserve still holds.
 
 **The pause in memory.** A VM idle for `idle_before_pause_s` is paused in
 place and keeps its memory for `pause_max_s` seconds (`null`: 300), then

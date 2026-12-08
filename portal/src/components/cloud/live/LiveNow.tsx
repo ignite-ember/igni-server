@@ -7,6 +7,7 @@ import { Icon } from '../../../ui/Icon'
 import { Meter } from '../../../ui/Meter'
 import { PageLoading } from '../../../ui/PageShell'
 import { Switch } from '../../../ui/Switch'
+import type { KeepAwakeView } from '../keepawake/types'
 import { LiveCard } from './LiveCard'
 import { LiveGrid } from './LiveGrid'
 import { formatDuration, formatMib, nextOrder } from './liveModel'
@@ -113,7 +114,7 @@ function Stopped({ events, producers }: { events: VmKilledEvent[]; producers: Li
   )
 }
 
-export function LiveNow({ query: q, killed }: { query: LiveRead; killed?: VmKilledEvent[] }) {
+export function LiveNow({ query: q, killed, keepAwake }: { query: LiveRead; killed?: VmKilledEvent[]; keepAwake?: KeepAwakeView }) {
   const now = useNow()
   const producers = useStableProducers(q.data?.live.producers)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -155,14 +156,14 @@ export function LiveNow({ query: q, killed }: { query: LiveRead; killed?: VmKill
         {groups.map((g) => (
           <div className="live-group" key={g.node?.node_id ?? 'all'}>
             {byNode && <NodeHead node={g.node} count={g.items.length} />}
-            <LiveGrid producers={g.items} label={g.node ? `Workspaces on ${g.node.node_id}` : 'Workspaces'} now={now} selectedId={selectedId} onSelect={(id) => setSelectedId((cur) => (cur === id ? null : id))} />
+            <LiveGrid producers={g.items} label={g.node ? `Workspaces on ${g.node.node_id}` : 'Workspaces'} now={now} selectedId={selectedId} onSelect={(id) => setSelectedId((cur) => (cur === id ? null : id))} keepAwake={keepAwake} />
           </div>
         ))}
         <Legend />
       </section>
       {selected && (
         <section className="live-detail" aria-label={`${selected.name} details`}>
-          <LiveCard producer={selected} now={now} />
+          <LiveCard producer={selected} now={now} keepAwake={keepAwake} />
           {latestFor(killed, selected) && <p className="live-detail-note">{latestFor(killed, selected)?.summary}</p>}
         </section>
       )}

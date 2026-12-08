@@ -3,6 +3,8 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 
 import { Icon } from '../../../ui/Icon'
+import { formatUntil } from '../keepawake/keepAwakeModel'
+import type { KeepAwakeView } from '../keepawake/types'
 import { LiveCard } from './LiveCard'
 import { placeTip, tileClass, tileLabel, type TipPlace } from './liveModel'
 import type { LiveProducer } from './types'
@@ -13,6 +15,8 @@ interface LiveGridProps {
   now: number
   selectedId: string | null
   onSelect: (id: string) => void
+  /** The windows the organisation holds awake, so a tile can say so. */
+  keepAwake?: KeepAwakeView
 }
 
 /** How many tiles share the first row, read from the layout. */
@@ -28,7 +32,7 @@ interface Tip extends TipPlace {
   id: string
 }
 
-export function LiveGrid({ producers, label, now, selectedId, onSelect }: LiveGridProps) {
+export function LiveGrid({ producers, label, now, selectedId, onSelect, keepAwake }: LiveGridProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [focusIdx, setFocusIdx] = useState(0)
   const [tip, setTip] = useState<Tip | null>(null)
@@ -60,6 +64,7 @@ export function LiveGrid({ producers, label, now, selectedId, onSelect }: LiveGr
     <div className="live-grid" role="group" aria-label={label} ref={ref} onKeyDown={move}>
       {producers.map((p, i) => {
         const tipId = `live-tip-${p.producer_id}`
+        const held = keepAwake?.held(p.kind, p.producer_id)
         return (
           <div className="live-cell" key={p.producer_id}>
             <button
@@ -67,7 +72,7 @@ export function LiveGrid({ producers, label, now, selectedId, onSelect }: LiveGr
               className={`${tileClass(p.state)} live-tile--${p.kind}${selectedId === p.producer_id ? ' is-selected' : ''}`}
               data-state={p.state}
               data-kind={p.kind}
-              aria-label={tileLabel(p, now)}
+              aria-label={tileLabel(p, now, held ? formatUntil(held.keep_awake_until) : null)}
               aria-pressed={selectedId === p.producer_id}
               aria-describedby={shown === p.producer_id ? tipId : undefined}
               tabIndex={i === active ? 0 : -1}
@@ -81,10 +86,15 @@ export function LiveGrid({ producers, label, now, selectedId, onSelect }: LiveGr
               onMouseLeave={() => hide(p.producer_id)}
             >
               <Icon name={p.kind === 'person' ? 'person' : p.kind === 'app' ? 'grid' : 'box'} size={16} />
+              {held && (
+                <span className="live-tile-held" aria-hidden="true">
+                  <Icon name="clockSync" size={10} />
+                </span>
+              )}
             </button>
             {tip && tip.id === p.producer_id && (
               <div className={`live-tip${tip.above ? ' live-tip--above' : ''}`} role="tooltip" id={tipId} style={{ '--tip-shift': `${tip.shift}px` } as CSSProperties}>
-                <LiveCard producer={p} now={now} compact />
+                <LiveCard producer={p} now={now} compact keepAwake={keepAwake} />
               </div>
             )}
           </div>

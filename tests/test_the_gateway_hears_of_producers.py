@@ -141,6 +141,7 @@ async def test_the_first_poll_lists_every_producer_with_its_profile(client, acme
         'owner': None,
         'legal_hold': False,
         'layer_rebuild_at': None,
+        'keep_awake_until': None,
         'changed_at': row['changed_at'],
     }
     assert await feed.poll() == []
