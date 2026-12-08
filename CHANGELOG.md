@@ -104,6 +104,13 @@ changes it.
   route keyed on the name keeps working; a threshold tuned for the old meaning does not.
 - **`IgniNodeWakeErrors` no longer counts `insufficient_memory`.** `IgniNodeRefusingStarts` owns a node refusing for
   memory, so one refusal pages once.
+- **A VM whose write of its new credential was lost keeps its family.** The credential one generation behind the
+  current one, presented while the current one has never been presented, is taken once as a retry of that rotation:
+  the current one is invalidated, a new one is issued, and the retry is audited as its own event (route
+  `vm-credential/retried`, detail `vm_credential_retried` with the generations). This replaces the 60-second retry
+  that answered with the same successor, so a suspend that outlasts a minute no longer revokes an app. A second
+  retry, the invalidated credential, the one behind once the current has been presented, and anything older still
+  revoke the family. Every successor is now drawn at random (`docs/service-identity.md` §16). No migration.
 
 ### Fixed
 
