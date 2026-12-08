@@ -15,6 +15,17 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-07
+
+The capacity wave and the customer's D-items. How many workspaces run at once is set level by level (the
+server's default, an organisation's ceiling and its own limit, each app's and each profile's), with a priority,
+and a wake over a limit or with no room waits in Fleet's queue with its reason and its place in line, which the
+portal shows; a profile's failed layer can be rebuilt from the portal; fifteen new alert rules say when the cloud
+runs out of room and what to do; an app's VMs approve their own tool calls by the policy its org admin sets
+(customer request D-FR2); and an app can hold its workspace awake for a bounded window. The offline bundle carries Fleet 0.1.17 and the `igni-decisions` image installs
+igni-core 1.0.22; the chart is 0.6.0. Two alert rules change meaning (see Changed). Upgrade Fleet first (the node
+agents and the gateway), then igni server.
+
 Migrations: platform `0050` (`platform_capacity_caps`, one row inserted with the defaults, and
 `org_capacity_quotas`) and tenant `t0049_running_limits` (`org_apps.max_running`, `org_apps.priority`,
 `vm_profiles.max_running`). No backfill; every new value is null or a default, so nothing changes until someone
@@ -26,6 +37,9 @@ Migrations: platform `0051_layer_rebuild` (`producer_feed.layer_rebuild_at`) and
 
 Migration: tenant `t0051_approvals` (`org_apps.approvals`, default `ask`). Every app keeps asking until an admin
 changes it.
+
+Migrations: platform `0052_keep_awake` (`producer_feed.keep_awake_until`) and tenant `t0052_keep_awake_max`
+(`vm_profiles.keep_awake_max_s`), both nullable, no backfill: no workspace is held awake by the upgrade.
 
 ### Added
 
@@ -96,6 +110,17 @@ changes it.
   with a runbook in `docs/observability.md` §6 and a promtool test that fires it and a near miss
   (`make observability-rules-test`, run by CI).
 
+- **An app holds its workspace awake for a window.** A long build on a workspace's VM was cut short when Fleet
+  suspended the idle VM. `PUT /v1/apps/{app_id}/keep-awake` with `{"seconds": N}` holds the app's own VM awake,
+  and the same under `/spaces/{external_id}` one of its spaces'; asking again extends the window, `DELETE` gives
+  it up. A window is bounded by the platform's cap (`cloud.max_keep_awake_s`, an hour by default) and the
+  profile's own `keep_awake_max_s` where it sets one; asking for more is refused, not shortened. The deadline is
+  on the producer's feed row, so Fleet 0.1.17's gateway carries it to the node agent, which neither pauses nor
+  suspends that VM before it. A held VM still counts as running for the organisation's limits. The portal's Cloud
+  workspaces page has a "Held awake until" column, and an org admin can hold a workspace awake or let it go
+  (`GET /portal/orgs/{org_id}/keep-awake`, `PUT`/`DELETE
+  /portal/orgs/{org_id}/producers/{kind}/{producer_id}/keep-awake`). igni-sdk exposes it to apps.
+
 ### Changed
 
 - **`IgniNodeMemoryPressure` keeps its name and means something else.** It fired when less than 10% of a node's
@@ -104,6 +129,19 @@ changes it.
   route keyed on the name keeps working; a threshold tuned for the old meaning does not.
 - **`IgniNodeWakeErrors` no longer counts `insufficient_memory`.** `IgniNodeRefusingStarts` owns a node refusing for
   memory, so one refusal pages once.
+- **The offline bundle carries Fleet 0.1.17** (was 0.1.16): running limits, priority and a visible queue enforced by
+  its gateway; a stopping node agent unmaps its volumes, so an upgrade no longer leaves VMs failing with
+  `dmsetup create …-prep failed: … Device or resource busy`; a layer whose build failed for the builder's own
+  reasons is built again after a back-off; a large guest's warm base is built in the background with the time its
+  size needs, and half-built bases are removed; builds and suspends are refused while the data disk is nearly full;
+  and the guest image's identity follows its contents. Its guest image runs igni-core 1.0.24. Fleet's own changelog
+  has the upgrade steps; the gateway applies its migrations 22 and 23 at start.
+- **The `igni-decisions` image installs igni-core 1.0.22** (was 1.0.21).
+- **The Helm chart is 0.6.0** (was 0.5.2), for the new `appVersion`, the capacity alert rules and the Cloud
+  workspaces & Fleet dashboard's queue panels.
+- **A patch release can come from its hotfix branch** (`release/<major>.<minor>.x`), not only from main, when the
+  branch holds a release tag of that minor and CD passed on it. `docs/RELEASING.md` says how to cut, fix, tag and
+  release a hotfix. `:latest` moves only to the newest release.
 - **A VM whose write of its new credential was lost keeps its family.** The credential one generation behind the
   current one, presented while the current one has never been presented, is taken once as a retry of that rotation:
   the current one is invalidated, a new one is issued, and the retry is audited as its own event (route
@@ -1639,7 +1677,8 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.14.2...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/ignite-ember/igni-server/compare/v0.14.2...v0.15.0
 [0.14.2]: https://github.com/ignite-ember/igni-server/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/ignite-ember/igni-server/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/ignite-ember/igni-server/compare/v0.13.0...v0.14.0

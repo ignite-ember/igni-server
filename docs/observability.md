@@ -548,12 +548,13 @@ use those menus, or use the Trace explorer's search panels.
 | igni server | metrics, logs, organisation and connection names, the cloud gauges | 0.14.0 and later |
 | igni | traces and metrics of runs, model calls and tool calls (Agents & tools) | 1.0.18 and earlier, with its `otel` extra |
 | igni | logs, the igni app window's spans, the extension hand-off, the prompt cache's `cache_read` and `cache_write` tokens | 1.0.19 and later |
-| The decision model | spans, metrics and logs | an image with igni-core 1.0.19 or later, as 0.14.0's is |
+| The decision model | spans, metrics and logs | an image with igni-core 1.0.19 or later, as 0.15.0's is |
 | The igni app | the window's spans (App sessions) | 1.0.19 and later, with igni 1.0.19 or later |
 | Fleet gateway and node agents | traces and metrics (Cloud workspaces & Fleet) | 0.1.14 and later |
 | Fleet gateway | each VM's network and disk traffic and each node's CPU, to igni server | 0.1.14 and later |
 | Fleet gateway and node agents | each VM's disk space used against its size (volume, memory state) and each node's filesystems, to igni server and over OTLP | 0.1.16 and later |
 | Fleet gateway and node agents | node memory committed against the host reserve, memory pressure, balloon grows refused, VMs killed by reason and connection re-authentications (Cloud workspaces & Fleet) | 0.1.16 and later |
+| Fleet gateway and node agents | the queue: who waits for room, how long, what was admitted, timeouts and deferred jobs (Cloud workspaces & Fleet) | 0.1.17 and later |
 | Extensions | traces, metrics and logs | igni-service and igni-extension 0.3.0 and later, with the `otel` extra |
 
 A component that does not send yet leaves its panels empty and breaks
