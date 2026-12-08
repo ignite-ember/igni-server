@@ -1,8 +1,10 @@
 """The token endpoint's two VM grants: a person's sign-in for their VM's credential, and a VM's exchange.
 
-Every exchange rotates the credential; a lost reply may be retried once
-within 60 seconds; anything else rotated-away presented again revokes
-the family (`app.services.cloud.vm_credentials`, `docs/service-identity.md` §16).
+Every exchange rotates the credential; the credential just before the
+current one may be presented once while the current has never been — a
+lost write, retried: the current is invalidated, a new one issued and the
+retry audited; anything else rotated-away presented again revokes the
+family (`app.services.cloud.vm_credentials`, `docs/service-identity.md` §16).
 
 A sign-in may name its `occasion`: `scheduled_task` is the gateway
 binding the VM with the person's live session because a scheduled task
@@ -23,6 +25,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import logging
 
+from app.db.sql.audit_events import AuditEventDB, AuditRecord
 from app.db.sql.cloud_standing import CloudStandingDB
 from app.db.sql.models.org_group import LOCAL
 from app.db.sql.models.producer_feed import GROUP_LOCAL_ONLY
@@ -50,6 +53,8 @@ VM_SIGN_IN = 'urn:igni:params:oauth:grant-type:vm-sign-in'
 #: A VM credential, exchanged for a short-lived token and its successor.
 VM_CREDENTIAL = 'urn:igni:params:oauth:grant-type:vm-credential'
 VM_GRANTS = (VM_SIGN_IN, VM_CREDENTIAL)
+#: The audit route of a retried exchange: its own event in the organisation's trail.
+RETRIED_ROUTE = 'vm-credential/retried'
 
 
 class VmCredentialGrants:
@@ -131,31 +136,69 @@ class VmCredentialGrants:
         if credential.producer.kind == PERSON:
             await self._cloud_allowed(org_id, credential.producer.id)
         counts = use is None or use.counts or credential.producer.kind != PERSON
-        successor = await self._rotate(org_id, presented, counts_as_use=counts)
+        successor = await self._rotate(org_id, credential, presented, counts_as_use=counts)
         return await self._tokens_for(org_id, credential, vm_credential=successor.render())
 
-    async def _rotate(self, org_id: str, presented: VmCredentialString, *, counts_as_use: bool) -> VmCredentialString:
+    async def _rotate(
+        self, org_id: str, credential: VmCredentialRecord, presented: VmCredentialString, *, counts_as_use: bool
+    ) -> VmCredentialString:
         """The presented credential's successor, now the only one that works — or refused, as reuse or unknown."""
-        successors = presented.successors()
+        successor = presented.successor()
+        # A retry is answered two generations on: the one it was issued is invalidated.
+        retried = successor.successor()
         outcome = await self._db.rotate(
             org_id,
             presented.family_id,
             generation=presented.generation,
             presented_hash=presented.secret_hash,
-            successor_hashes=[candidate.secret_hash for candidate in successors],
+            successor_hash=successor.secret_hash,
+            retry_hash=retried.secret_hash,
             counts_as_use=counts_as_use,
         )
         if outcome == Rotation.ROTATED:
-            return successors[0]
+            return successor
         if outcome == Rotation.RETRIED:
-            # The one retry of a lost reply: the successor it was issued,
-            # under whichever key issued it, and a fresh token.
-            current = await self._db.get(org_id, presented.family_id)
-            return next(c for c in successors if current is not None and c.secret_hash == current.secret_hash)
+            logger.warning(
+                'VM credential %s generation %d presented again before %d was: retried as %d',
+                presented.family_id,
+                presented.generation,
+                successor.generation,
+                retried.generation,
+            )
+            await self._audit_retry(org_id, credential, presented, successor, retried)
+            return retried
         if outcome == Rotation.REUSED:
             logger.warning('VM credential %s was presented again after rotating: family revoked', presented.family_id)
             raise OAuthError.invalid_grant('this VM credential was already used; its family is revoked')
         raise OAuthError.invalid_grant('this VM credential is not valid')
+
+    @staticmethod
+    async def _audit_retry(
+        org_id: str,
+        credential: VmCredentialRecord,
+        presented: VmCredentialString,
+        invalidated: VmCredentialString,
+        issued: VmCredentialString,
+    ) -> None:
+        """One `vm_credential_retried` event, with the generations, for an admin to see."""
+        await AuditEventDB().record(
+            AuditRecord(
+                method='SYSTEM',
+                route=RETRIED_ROUTE,
+                status_code=200,
+                org_id=org_id,
+                target_type='vm_credential',
+                target_id=presented.family_id,
+                detail={
+                    'event': 'vm_credential_retried',
+                    'producer_kind': credential.producer.kind,
+                    'producer_id': credential.producer.id,
+                    'presented_generation': presented.generation,
+                    'invalidated_generation': invalidated.generation,
+                    'issued_generation': issued.generation,
+                },
+            )
+        )
 
     async def _still_allowed(self, org_id: str, credential: VmCredentialRecord) -> None:
         """The holder may still act: revoke the family, and refuse, if not."""

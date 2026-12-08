@@ -60,8 +60,8 @@ class VmCredential(TenantBase):
     #: `[[generation, hash], ...]` of the last rotated-away secrets: one of
     #: them presented again is reuse, and revokes the family.
     previous_hashes: Mapped[list[list[object]]] = Column(JSONB, nullable=False, default=list)
-    #: When it last rotated, and whether the one retry of that rotation
-    #: (a lost reply, within 60 s) has been spent.
+    #: When it last rotated, and whether the current secret was issued by
+    #: the one retry of a lost reply (its predecessor then gets no grace).
     rotated_at: Mapped[datetime | None] = Column(TIMESTAMP(timezone=True), nullable=True)
     retry_used: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('false'), default=False)
     #: An app's first credential, encrypted, until the node agent picks it up.

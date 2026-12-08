@@ -20,7 +20,9 @@ from sqlalchemy import select, text
 from app.config import settings
 from app.db.sql.models.vm_credential import SIGNED_OUT, VmCredential
 from app.db.sql.tenancy import TenantSessions
+from app.db.sql.vm_credentials import Rotation, VmCredentialsDB
 from app.services.cloud.vm_credential_grants import VM_CREDENTIAL, VM_SIGN_IN
+from app.services.cloud.vm_credential_string import VmCredentialString
 from tests.cloud_world import CloudOrg, platform, shared_plane
 from tests.conftest import add_member, audit_rows, auth_header, make_token
 
@@ -106,66 +108,182 @@ class TestAPersonsVm:
         assert after.json()['error'] == 'invalid_grant'
 
 
-class TestALostReply:
-    """For 60 s after a rotation the credential it replaced may be presented
-    once more, and gets the same successor — an idempotent retry."""
+def _generation(credential: str) -> int:
+    return int(credential.split('.')[3])
 
-    async def test_a_retry_gets_the_same_successor_once(self, client, acme):
+
+class TestALostWrite:
+    """The credential just before the current one, presented while the current one
+    has never been, is a retry of that rotation, once: the current is invalidated
+    and a new one issued. Anything else rotated-away revokes the family."""
+
+    async def test_the_one_before_is_retried_while_the_current_was_never_presented(self, client, acme):
         _, _, credential = await _person(client, acme)
-        first = (await _exchange(client, credential)).json()
+        lost = (await _exchange(client, credential)).json()['vm_credential']
 
         retry = await _exchange(client, credential)
 
         assert retry.status_code == 200, retry.text
-        assert retry.json()['vm_credential'] == first['vm_credential']
+        issued = retry.json()['vm_credential']
         assert retry.json()['access_token']
-        assert (await _exchange(client, first['vm_credential'])).status_code == 200
+        assert issued != lost
+        assert (_generation(lost), _generation(issued)) == (1, 2)
+        assert (await _exchange(client, issued)).status_code == 200
 
-    async def test_a_second_retry_revokes_the_family(self, client, acme):
+    async def test_the_retry_has_no_time_limit(self, client, acme, monkeypatch):
         _, _, credential = await _person(client, acme)
-        successor = (await _exchange(client, credential)).json()['vm_credential']
         await _exchange(client, credential)
-
-        again = await _exchange(client, credential)
-
-        assert again.json()['error'] == 'invalid_grant'
-        assert (await _exchange(client, successor)).json()['error'] == 'invalid_grant'
-
-    async def test_a_retry_after_sixty_seconds_revokes_the_family(self, client, acme, monkeypatch):
-        _, _, credential = await _person(client, acme)
-        successor = (await _exchange(client, credential)).json()['vm_credential']
-        later = datetime.now(timezone.utc) + timedelta(seconds=61)
+        later = datetime.now(timezone.utc) + timedelta(days=1)
         monkeypatch.setattr(
             'app.db.sql.vm_credentials.datetime',
             type('Later', (), {'now': staticmethod(lambda tz=None: later)}),
         )
 
-        late = await _exchange(client, credential)
+        retry = await _exchange(client, credential)
 
-        assert late.json()['error'] == 'invalid_grant'
-        assert (await _exchange(client, successor)).json()['error'] == 'invalid_grant'
+        assert retry.status_code == 200, retry.text
 
-    async def test_two_exchanges_at_once_get_one_successor(self, client, acme):
+    async def test_the_one_before_once_the_current_was_presented_revokes_the_family(self, client, acme):
+        _, _, credential = await _person(client, acme)
+        presented = (await _exchange(client, credential)).json()['vm_credential']
+        current = (await _exchange(client, presented)).json()['vm_credential']
+
+        replay = await _exchange(client, credential)
+
+        assert 'already used' in replay.json()['error_description']
+        assert (await _exchange(client, current)).json()['error'] == 'invalid_grant'
+
+    async def test_anything_older_than_the_one_before_revokes_the_family(self, client, acme):
+        _, _, credential = await _person(client, acme)
+        older = (await _exchange(client, credential)).json()['vm_credential']
+        before = (await _exchange(client, older)).json()['vm_credential']
+        current = (await _exchange(client, before)).json()['vm_credential']
+
+        replay = await _exchange(client, older)
+
+        assert 'already used' in replay.json()['error_description']
+        assert (await _exchange(client, current)).json()['error'] == 'invalid_grant'
+
+    async def test_a_second_retry_revokes_the_family(self, client, acme):
+        _, _, credential = await _person(client, acme)
+        await _exchange(client, credential)
+        issued = (await _exchange(client, credential)).json()['vm_credential']
+
+        again = await _exchange(client, credential)
+
+        assert again.json()['error'] == 'invalid_grant'
+        assert (await _exchange(client, issued)).json()['error'] == 'invalid_grant'
+
+    async def test_the_invalidated_one_presented_after_a_retry_revokes_the_family(self, client, acme):
+        _, _, credential = await _person(client, acme)
+        invalidated = (await _exchange(client, credential)).json()['vm_credential']
+        issued = (await _exchange(client, credential)).json()['vm_credential']
+
+        late = await _exchange(client, invalidated)
+
+        assert 'already used' in late.json()['error_description']
+        assert (await _exchange(client, issued)).json()['error'] == 'invalid_grant'
+
+    async def test_the_retried_one_rotates_and_its_own_predecessor_gets_the_grace(self, client, acme):
+        _, _, credential = await _person(client, acme)
+        await _exchange(client, credential)
+        issued = (await _exchange(client, credential)).json()['vm_credential']
+        await _exchange(client, issued)
+
+        retry = await _exchange(client, issued)
+
+        assert retry.status_code == 200, retry.text
+
+    async def test_retries_at_once_cannot_both_succeed(self, client, acme):
+        _, _, credential = await _person(client, acme)
+        await _exchange(client, credential)
+
+        answers = await asyncio.gather(*(_exchange(client, credential) for _ in range(8)))
+
+        assert sorted(answer.status_code for answer in answers) == [200] + [400] * 7
+        (won,) = [answer for answer in answers if answer.status_code == 200]
+        assert (await _exchange(client, won.json()['vm_credential'])).json()['error'] == 'invalid_grant'
+
+    async def test_a_retry_waits_for_a_retry_in_flight_and_then_is_reuse(self, client, acme):
+        _, _, issued = await _person(client, acme)
+        credential = VmCredentialString.parse(issued)
+        await _exchange(client, issued)
+
+        async with TenantSessions().session_scope(acme.org_id) as session:
+            # The other retry, holding the row: it invalidates the current one.
+            row = (
+                await session.execute(
+                    select(VmCredential).where(VmCredential.id == credential.family_id).with_for_update()
+                )
+            ).scalar_one()
+            late = asyncio.create_task(
+                VmCredentialsDB().rotate(
+                    acme.org_id,
+                    credential.family_id,
+                    generation=credential.generation,
+                    presented_hash=credential.secret_hash,
+                    successor_hash='successor',
+                    retry_hash='retry',
+                )
+            )
+            await asyncio.sleep(0.5)
+            row.previous_hashes = [[row.generation, row.secret_hash], *row.previous_hashes]
+            row.generation += 1
+            row.secret_hash = 'the other retry'
+            row.retry_used = True
+
+        assert await late == Rotation.REUSED
+
+    async def test_two_exchanges_at_once_are_a_rotation_and_its_retry(self, client, acme):
         _, _, credential = await _person(client, acme)
 
         one, two = await asyncio.gather(_exchange(client, credential), _exchange(client, credential))
-        third = await _exchange(client, credential)
 
         assert (one.status_code, two.status_code) == (200, 200)
-        assert one.json()['vm_credential'] == two.json()['vm_credential']
-        assert third.json()['error'] == 'invalid_grant'
+        latest = max([one.json()['vm_credential'], two.json()['vm_credential']], key=_generation)
+        assert sorted(_generation(r.json()['vm_credential']) for r in (one, two)) == [1, 2]
+        assert (await _exchange(client, latest)).status_code == 200
 
-    async def test_a_retry_survives_a_key_rotation(self, client, acme, monkeypatch):
-        _, _, credential = await _person(client, acme)
-        old_key = settings.secret_encryption_key
-        successor = (await _exchange(client, credential)).json()['vm_credential']
-        monkeypatch.setattr(settings, 'secret_encryption_key', Fernet.generate_key().decode())
-        monkeypatch.setattr(settings, 'secret_encryption_keys_previous', old_key)
+    async def test_a_retry_is_its_own_audit_event_with_the_generations(self, client, acme):
+        user_id, _, credential = await _person(client, acme)
+        await _exchange(client, credential)
+        assert audit_rows(route='vm-credential/retried') == []
+
+        await _exchange(client, credential)
+
+        (row,) = audit_rows(route='vm-credential/retried')
+        assert (row['method'], row['org_id'], row['target_type'], row['target_id']) == (
+            'SYSTEM',
+            acme.org_id,
+            'vm_credential',
+            credential.split('.')[2],
+        )
+        assert row['detail'] == {
+            'event': 'vm_credential_retried',
+            'producer_kind': 'person',
+            'producer_id': user_id,
+            'presented_generation': 0,
+            'invalidated_generation': 1,
+            'issued_generation': 2,
+        }
+
+    async def test_an_apps_vm_is_retried_too(self, client, acme):
+        app = await acme.app()
+        gateway = await platform(client)
+        await client.post(f'/portal/apps/{app.client_id}/vm-credential', headers=acme.admin)
+        picked = await client.post(
+            f'/platform/orgs/{acme.org_id}/producers/app/{app.client_id}/vm-credential/pickup', headers=gateway
+        )
+        credential = picked.json()['vm_credential']
+        await _exchange(client, credential)
 
         retry = await _exchange(client, credential)
 
-        assert retry.json()['vm_credential'] == successor
+        assert retry.status_code == 200, retry.text
+        assert _generation(retry.json()['vm_credential']) == 2
 
+
+class TestSigningInAndOut:
     async def test_signing_in_again_replaces_the_old_family(self, client, acme):
         _, session, old = await _person(client, acme)
 

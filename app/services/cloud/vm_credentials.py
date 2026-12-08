@@ -7,9 +7,10 @@ its family and its generation:
 
 The VM exchanges it at the token endpoint for a short-lived igni token
 (15 minutes, the claims a session carries) and a **rotated** credential;
-the one presented stops working. A VM whose reply was lost may present
-the one it had again, once, within 60 seconds, and is answered with the
-same successor; anything else rotated-away presented again is reuse: the
+the one presented stops working. A VM whose write of the reply was lost
+may present the one it had again, once, while the successor has never
+been presented: the successor is invalidated, a new one issued and the
+retry audited; anything else rotated-away presented again is reuse: the
 whole family is revoked. A family unused for 90 days expires.
 
 * **People**: the person's cloud igni gets one when they sign in through

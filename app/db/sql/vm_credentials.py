@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from enum import StrEnum
 
 from sqlalchemy import select, update
@@ -16,17 +16,13 @@ from app.db.sql.tenancy import TenantData
 #: How many rotated-away secrets are remembered for reuse detection.
 REMEMBERED = 20
 
-#: How long after a rotation the credential it replaced may be presented
-#: once more — a VM whose reply was lost retrying.
-RETRY_GRACE = timedelta(seconds=60)
-
 
 class Rotation(StrEnum):
     """What presenting a credential came to."""
 
     ROTATED = 'rotated'
-    #: The one retry of the last rotation, within the grace: the same
-    #: successor again.
+    #: The one retry of the last rotation, its successor never presented:
+    #: that successor invalidated, a new one issued.
     RETRIED = 'retried'
     #: An older generation of a working family: it has been revoked.
     REUSED = 'reused'
@@ -94,16 +90,18 @@ class VmCredentialsDB(TenantData):
         *,
         generation: int,
         presented_hash: str,
-        successor_hashes: list[str],
+        successor_hash: str,
+        retry_hash: str,
         counts_as_use: bool = True,
     ) -> Rotation:
-        """Swap the presented secret for its successor — once — or recognise one retry of that swap.
+        """Swap the presented secret for its successor — once — or take one retry of the last swap.
 
-        `successor_hashes` are the hashes of the successor derived from the
-        presented secret under each key this deployment holds, current
-        first: the current one becomes the new secret; any of them equal to
-        the stored secret proves a retry derives what was issued. Only an
-        exchange that `counts_as_use` moves the idle clock (`last_used_at`).
+        The current secret becomes `successor_hash`. The one before it, presented
+        while the current has never been, is a VM whose write of the reply was
+        lost: the current is invalidated and `retry_hash` becomes the secret,
+        once. Anything else rotated-away revokes the family. The row lock makes
+        two exchanges of one secret at once take turns. Only an exchange that
+        `counts_as_use` moves the idle clock (`last_used_at`).
         """
         now = datetime.now(timezone.utc)
         async with self.session_scope(org_id) as session:
@@ -114,34 +112,27 @@ class VmCredentialsDB(TenantData):
                 return Rotation.UNKNOWN
             if row.revoked_at is not None:
                 return Rotation.REVOKED
-            if generation == row.generation and presented_hash == row.secret_hash:
-                row.previous_hashes = [[row.generation, row.secret_hash], *row.previous_hashes][:REMEMBERED]
-                row.generation += 1
-                row.secret_hash = successor_hashes[0]
-                if counts_as_use:
-                    row.last_used_at = now
-                row.rotated_at = now
-                row.retry_used = False
-                return Rotation.ROTATED
             just_before = row.previous_hashes[0] if row.previous_hashes else None
-            if (
-                just_before is not None
-                and [generation, presented_hash] == list(just_before)
-                and generation == row.generation - 1
-                and not row.retry_used
-                and row.rotated_at is not None
-                and now - row.rotated_at <= RETRY_GRACE
-                and row.secret_hash in successor_hashes
-            ):
-                row.retry_used = True
-                if counts_as_use:
-                    row.last_used_at = now
-                return Rotation.RETRIED
-            if [generation, presented_hash] in [list(pair) for pair in row.previous_hashes]:
+            if generation == row.generation and presented_hash == row.secret_hash:
+                outcome, new_hash = Rotation.ROTATED, successor_hash
+            elif just_before is not None and [generation, presented_hash] == list(just_before) and not row.retry_used:
+                # The current generation can never have been presented: an
+                # exchange of it would have rotated it away.
+                outcome, new_hash = Rotation.RETRIED, retry_hash
+            elif [generation, presented_hash] in [list(pair) for pair in row.previous_hashes]:
                 row.revoked_at = now
                 row.revoked_reason = 'reused'
                 return Rotation.REUSED
-            return Rotation.UNKNOWN
+            else:
+                return Rotation.UNKNOWN
+            row.previous_hashes = [[row.generation, row.secret_hash], *row.previous_hashes][:REMEMBERED]
+            row.generation += 1
+            row.secret_hash = new_hash
+            if counts_as_use:
+                row.last_used_at = now
+            row.rotated_at = now
+            row.retry_used = outcome == Rotation.RETRIED
+            return outcome
 
     async def revoke(self, org_id: str, credential_id: str, *, reason: str, by_id: str | None) -> bool:
         async with self.session_scope(org_id) as session:

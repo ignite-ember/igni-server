@@ -2070,26 +2070,33 @@ vm_credential=<the current credential>
 - **Every exchange rotates the credential.** The answer's
   `vm_credential` replaces the one presented, which no longer works. The
   VM must store the new one (on its volume) before it relies on it.
-- **A lost reply may be retried once.** For **60 seconds** after a
-  rotation, the credential it replaced may be presented **once** more,
-  and the answer is the same `vm_credential` it was issued the first
-  time, with a fresh `access_token` — an idempotent retry. Two exchanges
-  of one credential at once are the same case: both get one successor.
+- **A lost write may be retried once.** A VM whose write of the new
+  credential was lost (a suspend raced it) still holds the one before.
+  That credential — generation N-1 — presented while the current one,
+  generation N, has **never been presented** is taken as a retry of that
+  rotation: N is invalidated, a new credential N+1 is issued, and the
+  answer is a normal one. There is no time limit: N never having been
+  presented is the proof — an exchange of N would have rotated it away.
+  The retry is its own event in the organisation's audit trail: method
+  `SYSTEM`, route `vm-credential/retried`, target `vm_credential` (the
+  family), detail `{"event": "vm_credential_retried", producer_kind,
+  producer_id, presented_generation, invalidated_generation,
+  issued_generation}`.
+- **The grace is once.** After a retry, presenting N-1 again, or the
+  invalidated N, revokes the family; N+1 rotates normally (and its own
+  predecessor gets the grace again). The row is locked for the exchange,
+  so two exchanges of N-1 at once take turns: one is the retry, the other
+  is reuse. Two exchanges of the current credential at once are a
+  rotation and then a retry of it — both answered, but only the second
+  answer works; a VM must not exchange concurrently.
 - **Reuse revokes the family.** Anything else rotated away and presented
-  again — an older one, a second retry, or a retry after 60 s — means two
-  holders: the whole family, every rotation of that issue, is revoked,
-  and the VM must be signed in again (a person) or re-issued (an app).
-  The last 20 rotations are recognised; an older one is simply invalid.
-- **How a retry is answered without keeping a credential.** A successor
-  is not drawn at random: it is HMAC-SHA256 of the family, the next
-  generation and the presented secret, keyed from `SECRET_ENCRYPTION_KEY`
-  (the first credential of a family is random). A retry presents the old
-  secret, so igni server recomputes the very successor it issued — and
-  checks it against the stored hash — instead of keeping it, encrypted or
-  not. Nothing usable is at rest; a successor is unpredictable without
-  both the old secret and the key; and the keys in
-  `SECRET_ENCRYPTION_KEYS_PREVIOUS` are tried too, so a key rotation
-  inside the window does not turn a retry into reuse.
+  again — N-1 once N has been presented, anything older than N-1, a
+  second retry — means two holders: the whole family, every rotation of
+  that issue, is revoked, and the VM must be signed in again (a person)
+  or re-issued (an app). The last 20 rotations are recognised; an older
+  one is simply invalid.
+- **Nothing usable is kept.** Every successor's secret is drawn at
+  random; igni server stores only its SHA-256 hash.
 - **90 days unused** and it expires, revoked as `idle`. An exchange may
   say what the VM was used for since its last one, as `use`: `client` (a
   client was connected), `scheduled_run` (a scheduled run finished
