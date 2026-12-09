@@ -25,6 +25,8 @@ class VmProfileBuild(TenantBase):
     privileged_paths: Mapped[list[str]] = Column(JSONB, nullable=False, default=list)
     needs_privileged: Mapped[list[dict[str, str | None]]] = Column(JSONB, nullable=False, default=list)
     reason: Mapped[str | None] = Column(Text, nullable=True)
+    started_at: Mapped[datetime | None] = Column(TIMESTAMP(timezone=True), nullable=True)
+    step: Mapped[str | None] = Column(Text, nullable=True)
     received_at: Mapped[datetime] = Column(
         TIMESTAMP(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), server_default=func.now()
     )

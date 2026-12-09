@@ -89,6 +89,47 @@ class TestTheReport:
         assert last['awaiting_approval'] == last['needs_privileged']
         assert last['reason'].startswith('R5:')
 
+    async def test_a_build_that_is_running_is_kept_with_when_it_started_and_its_step(self, client, acme) -> None:
+        """A build in progress is served as such, so the portal can say so."""
+        profile = await _profile(client, acme)
+        building = _report(
+            acme,
+            profile['id'],
+            state='building',
+            at='2026-12-09T10:41:00Z',
+            started_at='2026-12-09T10:41:00Z',
+            step='apt install',
+            refused=None,
+            reason=None,
+        )
+
+        response = await _send(client, await platform(client), building)
+
+        assert response.status_code == 200, response.text
+        last = await _last_build(client, acme, profile['id'])
+        assert last is not None
+        assert last['state'] == 'building'
+        assert last['started_at'] == '2026-12-09T10:41:00Z'
+        assert last['step'] == 'apt install'
+        assert last['refused'] is None
+        assert last['awaiting_approval'] == []
+
+    async def test_a_finished_build_replaces_the_running_one(self, client, acme) -> None:
+        """The result of a build supersedes the 'building' the portal showed while it ran."""
+        profile = await _profile(client, acme)
+        await _send(
+            client,
+            await platform(client),
+            _report(acme, profile['id'], state='building', at='2026-12-09T10:41:00Z',
+                    started_at='2026-12-09T10:41:00Z', step='apt install', refused=None, reason=None),
+        )
+        await _send(client, await platform(client), _report(acme, profile['id'], at='2026-12-09T10:45:00Z'))
+
+        last = await _last_build(client, acme, profile['id'])
+        assert last is not None
+        assert last['state'] == 'failed'
+        assert last['step'] is None
+
     async def test_reading_the_one_profile_serves_the_same_last_build(self, client, acme) -> None:
         profile = await _profile(client, acme)
         await _send(client, await platform(client), _report(acme, profile['id']))

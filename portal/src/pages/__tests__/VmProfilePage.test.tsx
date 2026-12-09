@@ -13,7 +13,7 @@ import { Route, Routes } from 'react-router-dom'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { VmProfilePage } from '../VmProfilePage'
-import { BROWSER, OVERVIEW, REFUSED_BUILD, STANDARD } from '../../test/fixtures/vmProfiles'
+import { BROWSER, BUILDING_BUILD, OVERVIEW, REFUSED_BUILD, STANDARD } from '../../test/fixtures/vmProfiles'
 
 const SUPER_ADMIN = {
   user_id: 'boss',
@@ -79,6 +79,24 @@ describe('VmProfilePage', () => {
     expect(last.getByText('Ready')).toBeInTheDocument()
     expect(last.getByText('node-eu-1')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Refused build' })).not.toBeInTheDocument()
+  })
+
+  test('a layer build that is running now says so, with when it started and the step', async () => {
+    server.use(
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () =>
+        HttpResponse.json({ ...OVERVIEW, profiles: [STANDARD, { ...BROWSER, last_build: BUILDING_BUILD }] }),
+      ),
+    )
+
+    renderPage('/cloud-workspaces/profiles/p-browser')
+
+    await openTab('Packages')
+    const last = within(screen.getByRole('region', { name: 'Last build' }))
+    expect(last.getByText('Building')).toBeInTheDocument()
+    expect(last.getByText(/Building now, started/)).toBeInTheDocument()
+    expect(last.getByText(/\(apt install\)/)).toBeInTheDocument()
+    // A running build is not a failure: no Rebuild is offered while it runs.
+    expect(screen.queryByRole('button', { name: 'Rebuild' })).not.toBeInTheDocument()
   })
 
   test('a profile that is not there says so', async () => {

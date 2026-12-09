@@ -6855,13 +6855,37 @@
             ],
             "title": "Refused"
           },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
           "state": {
             "enum": [
               "ready",
-              "failed"
+              "failed",
+              "building"
             ],
             "title": "State",
             "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
           }
         },
         "required": [
@@ -6900,7 +6924,7 @@
         "type": "object"
       },
       "LayerBuildReport": {
-        "description": "One finished build of a profile's layer; the latest per profile is kept.",
+        "description": "One build of a profile's layer: it finished, or it is still running.",
         "properties": {
           "at": {
             "format": "date-time",
@@ -6994,13 +7018,38 @@
             ],
             "title": "Refused"
           },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
           "state": {
             "enum": [
               "ready",
-              "failed"
+              "failed",
+              "building"
             ],
             "title": "State",
             "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
           }
         },
         "required": [
@@ -19906,7 +19955,7 @@
   },
   "info": {
     "title": "igni.sh: API",
-    "version": "0.15.0"
+    "version": "0.16.0"
   },
   "openapi": "3.1.0",
   "paths": {

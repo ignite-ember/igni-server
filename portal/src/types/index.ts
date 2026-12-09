@@ -1103,7 +1103,8 @@ export interface NeededPrivilegedPath {
 export interface LastLayerBuild {
   layer_id: string
   packages_version: string
-  state: 'ready' | 'failed'
+  /** `building`: the layer is being built now; `started_at` and `step` say when and where it is. */
+  state: 'ready' | 'failed' | 'building'
   at: string
   node: string | null
   dropped: string[]
@@ -1116,6 +1117,9 @@ export interface LastLayerBuild {
   received_at: string
   /** The paths of a build refused for R5 the profile does not list yet: what waits for a super admin. */
   awaiting_approval: NeededPrivilegedPath[]
+  /** When a build that is still running started, and the step it is in. */
+  started_at?: string | null
+  step?: string | null
 }
 
 export interface VmProfile extends VmProfileSettings {
