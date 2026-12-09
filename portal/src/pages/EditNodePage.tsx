@@ -1,8 +1,9 @@
 /**
  * One of the organisation's model connections, in two tabs. Models: every
  * model found on it, switched on or off, each opening its own page.
- * Connection: the server itself (address, models, sign-in), the defaults
- * its models take, serving, whether it is on, and removal.
+ * Connection: the server itself (address, sign-in), the defaults its
+ * models take, serving, whether it is on, and removal. Its models are on
+ * the Models tab, never typed here.
  *
  * The connection saves whole (`pinnedNodeUpdateOf`) when focus leaves a
  * section, so an address and its key never land half-applied. A
@@ -394,7 +395,7 @@ function NodeForm({
   /** Saves the whole connection when it differs from what is stored and would be accepted. */
   function commit(next: NodeDraft, at: Section) {
     if (cloud && !method) return
-    const found = draftProblem(next, method, { adding: false, secretStored })
+    const found = draftProblem(next, method, secretStored)
     setWhere(at)
     setError(found)
     if (found) return
@@ -439,7 +440,7 @@ function NodeForm({
         </Banner>
       )}
 
-      <DetailSection title="Server" actions={<SavedTick shown={saved && where === 'server'} />} description="Where it is and which models it offers. Saves when you leave this section.">
+      <DetailSection title="Server" actions={<SavedTick shown={saved && where === 'server'} />} description="Where it is. Its models are on the Models tab. Saves when you leave this section.">
         <dl className="facts">
           <Fact term="Name">{connectionName(node)}</Fact>
           <Fact term="Kind">{KINDS[node.kind].label}</Fact>
@@ -449,7 +450,9 @@ function NodeForm({
           cloud ? (
             <CloudBackendFields draft={draft} methods={methods} onChange={edit} secretStored={secretStored} part="server" />
           ) : (
-            <GpuNodeServerFields draft={draft} onChange={edit} />
+            <Field label="Address" hint="Where igni sends requests, including the /v1 path if the server serves one.">
+              <TextInput value={draft.baseUrl} onChange={(e) => edit({ baseUrl: e.currentTarget.value })} />
+            </Field>
           ),
         )}
         {errorAt('server')}
@@ -559,23 +562,6 @@ type Section = 'server' | 'access' | 'enabled'
 
 function withoutSecrets(d: NodeDraft): NodeDraft {
   return { ...d, apiKey: '', auth: { ...d.auth, secret: '' } }
-}
-
-/** Your own server's address and models: what a cloud's server fields are to a cloud. */
-function GpuNodeServerFields({ draft, onChange }: { draft: NodeDraft; onChange: (change: Partial<NodeDraft>) => void }) {
-  return (
-    <>
-      <Field label="Address" hint="Where igni sends requests, including the /v1 path if the server serves one.">
-        <TextInput value={draft.baseUrl} onChange={(e) => onChange({ baseUrl: e.currentTarget.value })} />
-      </Field>
-      <Field
-        label="Models"
-        hint="Comma-separated, each exactly as the server knows it: a mistyped one does not error, it simply never matches a request. On a LoRA server list the adapters too. Each organisation switches on the ones it uses."
-      >
-        <TextInput value={draft.modelsText} onChange={(e) => onChange({ modelsText: e.currentTarget.value })} />
-      </Field>
-    </>
-  )
 }
 
 export default EditNodePage

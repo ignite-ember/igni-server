@@ -10,15 +10,14 @@
  * reached stays listed with a "Failed" chip and the reason on its card.
  */
 
-import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
+import { Link } from 'react-router-dom'
 
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { ConnectionCard } from '../components/inference/ConnectionCard'
-import { connectionPath, INFERENCE_STATUS_KEY } from '../components/inference/fleet'
-import { NodeDialog } from '../components/inference/NodeDialog'
+import { connectionPath, INFERENCE_STATUS_KEY, NEW_CONNECTION_PATH } from '../components/inference/fleet'
 import { OVERVIEW_KEY } from '../components/inference/useOverviewOrgs'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { InferenceOverview, InferenceStatus, NodeStatus } from '../types'
@@ -47,7 +46,6 @@ export function InferencePage({ frame }: { frame?: PageFrame }) {
     queryFn: () => client.get<InferenceStatus>('/portal/inference').then((r) => r.data),
   })
   const forbidden = isAxiosError(overview.error) && overview.error.response?.status === 403
-  const [addingTo, setAddingTo] = useState<{ id: string; name: string } | null>(null)
 
   const data = overview.data
   const organisations = data ? [...data.organisations].sort((a, b) => a.name.localeCompare(b.name)) : []
@@ -125,13 +123,12 @@ export function InferencePage({ frame }: { frame?: PageFrame }) {
           }
           nodes={o.connections}
           hrefOf={(node) => `${connectionPath(node.id)}?org=${encodeURIComponent(o.org_id)}`}
-          onAdd={() => setAddingTo({ id: o.org_id, name: o.name })}
+          addTo={`${NEW_CONNECTION_PATH}?org=${encodeURIComponent(o.org_id)}`}
           addLabel={`Add connection to ${o.name}`}
         />
       ))}
 
       {status.data && <RegistrationNote status={status.data} />}
-      {addingTo && <NodeDialog forOrganisation orgId={addingTo.id} onClose={() => setAddingTo(null)} />}
     </PageShell>
   )
 }
@@ -142,25 +139,27 @@ function Group({
   hint,
   nodes,
   hrefOf,
-  onAdd,
+  addTo,
   addLabel,
 }: {
   title: string
   hint: string
   nodes: NodeStatus[]
   hrefOf?: (node: NodeStatus) => string
-  onAdd?: () => void
+  /** Where adding a connection to this organisation opens. */
+  addTo?: string
   addLabel?: string
 }) {
   return (
     <section aria-label={title}>
       <header className="panel-group-head">
         <h2 className="panel-group-title">{title}</h2>
-        {onAdd && (
+        {addTo && (
           <span className="panel-group-actions">
-            <Button size="sm" icon={<Icon name="plus" />} onClick={onAdd} aria-label={addLabel}>
+            <Link className="button button--secondary button--sm" to={addTo} aria-label={addLabel}>
+              <Icon name="plus" />
               Add connection
-            </Button>
+            </Link>
           </span>
         )}
       </header>

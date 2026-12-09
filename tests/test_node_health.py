@@ -16,7 +16,8 @@ import httpx
 import pytest
 
 from app.services.ai.backend import InferenceBackend
-from app.services.ai.health import combine, NodeHealthProbe
+from app.services.ai.health import NodeHealthProbe
+from app.services.ai.health_combine import combine
 from app.services.ai.providers.credentials import CloudCredentials
 from app.services.ai.schemas import HealthState, NodeHealth
 
@@ -66,7 +67,7 @@ def probe(monkeypatch):
             async def get(self, url, headers=None):
                 return handler(url, headers or {})
 
-        monkeypatch.setattr('app.services.ai.health.httpx.AsyncClient', FakeClient)
+        monkeypatch.setattr('app.services.ai.models_endpoint.httpx.AsyncClient', FakeClient)
 
     instance.respond = _respond  # type: ignore[attr-defined]
     instance.cache = cache  # type: ignore[attr-defined]

@@ -114,3 +114,21 @@ export const INTERNET_REQUEST: VmProfileRequest = {
   requested: { ...BROWSER_REQUEST.requested, internet: true },
   version: 'v-web-1',
 }
+
+/** A layer build that is running now: the portal says so, with when it started and the step. */
+export const BUILDING_BUILD: LastLayerBuild = {
+  layer_id: 'pkg-pv2-0123456789ab',
+  packages_version: 'pv2',
+  state: 'building',
+  at: '2026-12-09T10:41:00.000Z',
+  node: 'node-eu-1',
+  dropped: [],
+  privileged_paths: [],
+  refused: null,
+  needs_privileged: [],
+  reason: null,
+  received_at: '2026-12-09T10:41:01Z',
+  awaiting_approval: [],
+  started_at: '2026-12-09T10:41:00.000Z',
+  step: 'apt install',
+}

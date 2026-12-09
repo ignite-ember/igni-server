@@ -29,6 +29,8 @@ class VmProfileBuildsDB(TenantData):
             'privileged_paths': report.privileged_paths,
             'needs_privileged': [needed.model_dump() for needed in report.needs_privileged],
             'reason': report.reason,
+            'started_at': report.started_at,
+            'step': report.step,
             'received_at': datetime.now(timezone.utc),
         }
         async with self.session_scope(report.org_id) as session:

@@ -18,13 +18,24 @@ import pytest
 
 from app.services.ai.chat.upstream_client import UpstreamChatClient
 from app.services.ai.health import NodeHealthProbe
+from app.services.ai.provider_models.model_listers import ModelListers
 from app.services.ai.providers.auth import AuthMethod
 from app.services.ai.providers.calls import ProviderCalls, UpstreamCall
 from app.services.ai.providers.kinds import BackendKind
 from app.services.ai.schemas import HealthState, NodeHealth
 from app.services.ai.upstream import UpstreamCredentialsUnavailable, UpstreamError
 from tests.chat_proxy import drain, request
-from tests.cloud_fakes import AZURE, backend, FakeCloud, lease_of, ScriptedProvider, SERVICE_ACCOUNT, VERTEX
+from tests.cloud_fakes import (
+    AZURE,
+    backend,
+    FakeCloud,
+    lease_of,
+    RoutedProvider,
+    ScriptedProvider,
+    SERVICE_ACCOUNT,
+    VERTEX,
+)
+from tests.provider_listings import anthropic_page, aws_error, OPUS, PROFILES_PATH
 
 
 class TestTheCallIsAddressedAndSigned:
@@ -138,12 +149,26 @@ class TestARefusedTokenIsRenewedOnce:
         assert provider.authorizations() == ['Bearer tok-1', 'Bearer tok-2']
 
 
+_ANTHROPIC = {'kind': 'anthropic', 'api_key': 'sk-ant-key'}
+_BEDROCK = {'kind': 'bedrock', 'region': 'eu-central-1', 'auth': 'ambient'}
+
+
+async def _probed(provider: RoutedProvider, fields: dict) -> NodeHealth:
+    """The health of a fresh backend with *fields*, its provider behind *provider*."""
+    credentials = FakeCloud().credentials()
+    probed = backend(**_unique(fields))
+    probe = NodeHealthProbe(
+        credentials=credentials, listers=ModelListers(credentials=credentials, client_factory=provider)
+    )
+    return (await probe.check_all([probed]))[probed.id]
+
+
 def _unique(fields: dict) -> dict:
     """*fields* with an id no other test's cached health shares."""
     return {**fields, 'id': f'cloud-{uuid.uuid4().hex[:8]}'}
 
 
-class TestACloudBackendsHealthIsItsToken:
+class TestACloudBackendsHealthIsItsProviderOrItsToken:
     async def test_a_token_obtained_is_healthy_and_the_provider_is_not_called(self):
         cloud = FakeCloud()
         probed = backend(**_unique(VERTEX))
@@ -182,16 +207,110 @@ class TestACloudBackendsHealthIsItsToken:
             ),
         ],
     )
-    async def test_bedrock_on_a_role_is_healthy_with_its_keys_and_degraded_without(self, fields, detail):
+    async def test_bedrock_on_a_role_is_healthy_when_bedrock_answers_and_degraded_without_keys(self, fields, detail):
         # Two backends, as the probe caches each one's verdict by its id.
         working, refused = (backend(**_unique({'kind': 'bedrock', 'region': 'eu-central-1', **fields})) for _ in '12')
+        bedrock = ScriptedProvider(httpx.Response(200, json={'inferenceProfileSummaries': []}))
+        keys, no_keys = FakeCloud().credentials(), FakeCloud(fail=True).credentials()
 
-        healthy = await NodeHealthProbe(credentials=FakeCloud().credentials()).check_all([working])
-        failing = await NodeHealthProbe(credentials=FakeCloud(fail=True).credentials()).check_all([refused])
+        healthy = await NodeHealthProbe(
+            credentials=keys, listers=ModelListers(credentials=keys, client_factory=bedrock)
+        ).check_all([working])
+        failing = await NodeHealthProbe(
+            credentials=no_keys, listers=ModelListers(credentials=no_keys, client_factory=bedrock)
+        ).check_all([refused])
 
         assert healthy[working.id].state is HealthState.HEALTHY
-        assert healthy[working.id].detail == 'The server holds credentials for this provider'
+        assert healthy[working.id].detail == 'The provider answered with these credentials'
+        assert [str(sent.url) for sent in bedrock.sent] == [
+            'https://bedrock.eu-central-1.amazonaws.com/inference-profiles?maxResults=1'
+        ]
         assert failing[refused.id] == NodeHealth(state=HealthState.DEGRADED, detail=detail)
+
+    async def test_anthropic_is_healthy_when_one_model_page_answers_with_its_key(self):
+        provider = RoutedProvider({'/v1/models': httpx.Response(200, json=anthropic_page(OPUS, has_more=True))})
+
+        health = await _probed(provider, _ANTHROPIC)
+
+        assert (health.state, health.detail) == (HealthState.HEALTHY, 'The provider answered with these credentials')
+        assert health.latency_ms is not None
+        assert [str(sent.url) for sent in provider.sent] == ['https://api.anthropic.com/v1/models?limit=1']
+
+    async def test_anthropic_refusing_the_key_is_degraded_with_its_reason(self):
+        refused = httpx.Response(
+            401, json={'type': 'error', 'error': {'type': 'authentication_error', 'message': 'invalid x-api-key'}}
+        )
+
+        health = await _probed(RoutedProvider({'/v1/models': refused}), _ANTHROPIC)
+
+        assert (health.state, health.detail) == (
+            HealthState.DEGRADED,
+            'The provider refused the credentials (401): invalid x-api-key',
+        )
+
+    async def test_a_provider_that_does_not_answer_is_unreachable(self):
+        health = await _probed(RoutedProvider({}, unreachable=True), _ANTHROPIC)
+
+        assert health == NodeHealth(state=HealthState.UNREACHABLE, detail='[Errno 61] Connection refused')
+
+    async def test_a_provider_answering_with_an_error_is_degraded(self):
+        overloaded = httpx.Response(
+            529, json={'type': 'error', 'error': {'type': 'overloaded_error', 'message': 'Overloaded'}}
+        )
+
+        health = await _probed(RoutedProvider({'/v1/models': overloaded}), _ANTHROPIC)
+
+        assert (health.state, health.detail) == (HealthState.DEGRADED, 'The provider answered 529: Overloaded')
+
+    async def test_a_gateway_without_the_listing_is_healthy_for_answering(self):
+        provider = RoutedProvider({'/v1/models': httpx.Response(404, text='no such route')})
+
+        health = await _probed(provider, {**_ANTHROPIC, 'base_url': 'https://gateway.acme.example'})
+
+        assert (health.state, health.detail) == (
+            HealthState.HEALTHY,
+            'The provider answered; it does not list models here',
+        )
+
+    async def test_bedrock_keys_that_may_not_list_are_healthy_for_being_accepted(self):
+        denied = aws_error(403, 'AccessDeniedException', 'not authorized to perform bedrock:ListInferenceProfiles')
+
+        health = await _probed(RoutedProvider({PROFILES_PATH: denied}), _BEDROCK)
+
+        assert (health.state, health.detail) == (
+            HealthState.HEALTHY,
+            'The provider answered; it does not list models here',
+        )
+
+    async def test_bedrock_refusing_the_keys_is_degraded(self):
+        refused = aws_error(
+            403, 'UnrecognizedClientException', 'The security token included in the request is invalid.'
+        )
+
+        health = await _probed(RoutedProvider({PROFILES_PATH: refused}), _BEDROCK)
+
+        assert (health.state, health.detail) == (
+            HealthState.DEGRADED,
+            'AWS refused the credentials: The security token included in the request is invalid.',
+        )
+
+    async def test_a_private_bedrock_endpoint_is_probed_by_its_keys_alone(self):
+        provider = RoutedProvider({})
+
+        health = await _probed(
+            provider, {**_BEDROCK, 'base_url': 'https://vpce-1.bedrock-runtime.eu-central-1.vpce.amazonaws.com'}
+        )
+
+        assert (health.state, health.detail) == (HealthState.HEALTHY, 'The server holds credentials for this provider')
+        assert provider.sent == []
+
+    async def test_a_cloud_that_does_not_list_is_never_called(self):
+        provider = RoutedProvider({})
+
+        health = await _probed(provider, VERTEX)
+
+        assert health.detail == 'The server holds credentials for this provider'
+        assert provider.sent == []
 
     async def test_a_resource_key_is_not_probed_for_a_token(self):
         cloud = FakeCloud()

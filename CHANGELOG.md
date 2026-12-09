@@ -15,7 +15,47 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+Nothing yet since 0.16.0.
+
+## [0.16.0] - 2026-12-09
+
+The unchecked mode and the layer builds that say what they are doing. An org admin can let a group's people run igni
+with **no checks at all** — one switch on the group's General tab, off until they turn it on, and the signed pack
+carries it only while it is on. A profile's layer build is shown **while it runs**, with when it started and the step
+it is in, so a workspace that waits for its packages no longer looks broken. The offline bundle carries Fleet 0.1.18,
+whose guest image runs igni-core 1.0.26, and the `igni-decisions` image installs igni-core 1.0.26. The chart is 0.7.0.
+A model connection is **added on its own page** and tested against its provider step by step; each of its models
+**keeps its own settings**, on the add page and on a saved connection; and saving a connection **cannot change its
+models or their settings**.
+
+Nothing is removed. Shared-plane migrations: none. Tenant migration `t0054_layer_building` (`vm_profile_builds.
+started_at`, `vm_profile_builds.step`, both null) and `t0053_allow_unchecked` (`org_groups.allow_unchecked`, not null,
+default false). No backfill.
+
+What a customer has to do: upgrade Fleet to 0.1.18 first (node agents and the gateway), then igni server 0.16.0. The
+connection pages need nothing done: every existing connection keeps its models, each model's settings and its
+provider names.
+
 ### Added
+
+- **A model connection is added on its own page, and tested against its provider step by step.** A provider tile,
+  then **Address and sign-in**, where **Test connection** asks the provider and what went wrong shows under the field
+  it is about. Then its models, then **Each model's own settings**, then its name. What is added is what answered. The
+  provider tiles name Microsoft Foundry's OpenAI models (**Microsoft Foundry · GPT and others**) next to its Claude
+  ones (**Microsoft Foundry · Claude**).
+
+- **Each model keeps its own settings**, on the add page and on a saved connection: switched on or off, images, its
+  longest reply, its requests at a time and, on Claude, how long its prompt cache lives. Anything a model leaves
+  empty takes the connection's default.
+
+- **Models are picked, never typed as a list.** On the add page and on a saved connection's Models tab, a model is
+  ticked in what the provider listed, or added one at a time by its ID and tested with the connection's own
+  credentials before it is added; one that did not pass is added only with **Add anyway**. An own server's Connection
+  tab has no Models field.
+
+- **Saving a connection cannot change its models or their settings.** The Connection tab's save carries the
+  connection's own fields only — where it is, how it signs in, whether it is on — so it cannot undo a model added,
+  switched or re-set on the Models tab or on a model's page, by this admin or by another.
 
 - **Unchecked mode, per group** (I19). A group's org admin can allow igni's new `unchecked` mode with one switch on
   the group's **General** tab (the Default group too): `allow_unchecked` on `PATCH /v1/portal/groups/{id}`, off for
@@ -27,6 +67,20 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   it. A copied group starts with it off. Needs igni-core with unchecked mode.
 
   Migration: tenant `t0053_allow_unchecked` (`org_groups.allow_unchecked`, not null, default false). No backfill.
+
+- **A layer build is shown while it runs** (customer ask E-A4). The gateway reports a build while it is going, so the
+  profile's Packages tab says **"Building… started 10:41 (apt install)"** instead of the previous result, and the
+  person whose workspace waits for it is told so in the app rather than that their cloud is unavailable. The report
+  gains `started_at` and `step`; the state gains `building`; a running build is not a failure, so no Rebuild is
+  offered while it runs.
+
+  Migration: tenant `t0054_layer_building` (`vm_profile_builds.started_at`, `vm_profile_builds.step`, both null).
+
+### Changed
+
+- **The offline bundle carries Fleet 0.1.18** (was 0.1.17), whose guest image runs igni-core 1.0.26 (was 1.0.24).
+- **The `igni-decisions` image installs igni-core 1.0.26** (was 1.0.22).
+- **The Helm chart is 0.7.0** (was 0.6.0), for the new `appVersion` and the new build state.
 
 ## [0.15.0] - 2026-12-07
 
@@ -386,6 +440,43 @@ time (`PATCH`, not `PUT`). Upgrade Fleet to 0.1.13 first, node agents before the
 
 ### Added
 
+- **Adding a model connection is a page, in steps, and no model is typed as a list.** "Add connection" on Models &
+  limits (and a super admin's on All models & limits, for one organisation with `?org=`) opens
+  `/inference/nodes/new` rather than a dialog. The provider is chosen from tiles (your own server, OpenAI, Anthropic,
+  AWS Bedrock, Vertex AI, Azure OpenAI, Microsoft Foundry; kept in `?kind=`, so Back returns to them); then its address
+  and sign-in, and **Test connection**, which asks the provider (`POST /v1/portal/inference/nodes/draft/test`). What
+  went wrong shows under the field it is about: a refused key under the key, an address nothing answers at under the
+  address, an organisation admin's address on the server itself under the address. A key the provider refused is
+  never saved; your own server that is not up yet may be added anyway. Changing the address or the credentials clears
+  the answer. Its models follow: a provider that lists (your own server, OpenAI, Anthropic, Bedrock) offers a
+  searchable checklist with Select all and Select none and the limits each model reported, everything ticked on your
+  own server and nothing on a cloud, Bedrock's inference profiles first; one that does not (Vertex AI, Azure) takes
+  each model on a row of its own (an Azure deployment by its name), named in igni from its ID, with a **Test** button
+  (`POST /v1/portal/inference/nodes/draft/models/test`) that says it answers and how fast, or what refused it in the
+  provider's own words, and a row that did not pass is added only with **Add anyway**. Then its name, suggested from
+  where it is, and **Add connection**, which opens the new connection's Models tab. A saved connection's Models tab
+  has the same **Add model** row, tested with its stored credentials (`POST /v1/portal/inference/nodes/{id}/models/test`),
+  and **Refresh models** for an Anthropic or Bedrock connection too. The comma-separated models field and the
+  `name = provider-name` box are gone from the connection page, which no longer sends a connection's models when its
+  address or sign-in is saved.
+
+- **A connection is tested before it is added, and each model on it.** `POST /v1/portal/inference/nodes/draft/test`
+  takes the draft (`kind`, `base_url`, `region`, `project`, `auth`, `auth_settings`, `api_key`, `credential`), calls
+  its provider with exactly those credentials through a credentials cache dropped with the request, and answers
+  `listing` (`listed`, `not_listable`, `failed`), `credentials` (`accepted`, `refused`, `obtained`, `not_checked`),
+  `reachable`, the listed `models` (`[{"id", "display_name"}]`), their `detected` limits, `detail` and `latency_ms`.
+  An own server is asked `GET {base_url}/models`; Anthropic's API `GET /v1/models`, every page, its `max_tokens` and
+  `max_input_tokens` kept as maximum output and context length; Bedrock `ListInferenceProfiles` and
+  `ListFoundationModels` on `bedrock.{region}.amazonaws.com`, kept to the active profiles that route only to Claude
+  and the Claude text models called on demand by id. Vertex AI and Azure answer `not_listable` (their token is
+  fetched): their models are added by id. `POST /v1/portal/inference/nodes/draft/models/test` (the draft plus `model`)
+  and `POST /v1/portal/inference/nodes/{node_id}/models/test` (`{"model"}`, igni's name, sent by the provider's id
+  `model_ids` maps it to, else as given) send one request for one output token, addressed and signed as real traffic
+  is, and answer `outcome` (`ok`, `not_found`, `no_access`, `bad_credentials`, `unreachable`, `other`), `latency_ms`,
+  `status_code` and the provider's `message` without addresses or secrets. An organisation admin's draft is held to
+  what adding it is: no server identity, no address on the server itself. Nothing is stored; no model list is kept on
+  the server.
+
 - **A connection keeps the limits its own server reported.** Adding an own server, and **Refresh models**
   (`POST /v1/portal/inference/nodes/{node_id}/discover`), keep what its `/models` listing says of each model as
   `detected_limits` (`[{"model", "max_output_tokens", "context_length"}]`; tenant migration
@@ -548,6 +639,12 @@ time (`PATCH`, not `PUT`). Upgrade Fleet to 0.1.13 first, node agents before the
   (`ModelBudgetAudit` is now `{model, period, max_tokens, max_requests}`, both limits null for a removal).
   Each budget reports `updated_by` and `updated_at`. A budget's use is counted from the organisation's own
   usage rows only (`ChatUsageDB.period_total` filters by organisation as well as reading its database).
+- **A cloud connection whose provider lists is listed like an own server.** Adding an Anthropic or Bedrock
+  connection keeps its `discovered_models` and `detected_limits`, and
+  `POST /v1/portal/inference/nodes/{node_id}/discover` lists it again with its stored credentials; only Vertex AI and
+  Azure connections are still `422` there, with a message saying to add each model by id and test it. Their health is now the provider's answer to one listing page
+  (`limit=1`; `maxResults=1`) rather than whether the server could get a token: refused credentials are degraded,
+  nothing answering is unreachable. Vertex AI, Azure and a private Bedrock endpoint keep the token check.
 
 - **No model name decides a model's maximum output.** The family table (Claude and `gpt-5` prefixes,
   `family_output_limits.py`) is gone. A model's maximum output is its own on the connection, else the

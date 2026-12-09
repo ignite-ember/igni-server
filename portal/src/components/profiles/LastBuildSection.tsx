@@ -48,18 +48,33 @@ export function LastBuildSection({
     )
   }
   const ready = build.state === 'ready'
+  const building = build.state === 'building'
   const asked = rebuild?.askedAt && Date.parse(rebuild.askedAt) > Date.parse(build.at) ? rebuild.askedAt : null
-  const canRebuild = !ready && !build.refused && rebuild !== undefined && !asked
+  const canRebuild = !ready && !building && !build.refused && rebuild !== undefined && !asked
+  const since = build.started_at ?? build.at
   return (
     <DetailSection
       title="Last build"
-      actions={<StatusChip status={ready ? 'ok' : 'broken'}>{ready ? 'Ready' : build.refused ? 'Refused' : 'Failed'}</StatusChip>}
+      actions={
+        <StatusChip status={ready ? 'ok' : building ? 'live' : 'broken'}>
+          {ready ? 'Ready' : building ? 'Building' : build.refused ? 'Refused' : 'Failed'}
+        </StatusChip>
+      }
     >
+      {building && (
+        <p className="help-line">
+          Building now, started{' '}
+          <time dateTime={since} title={formatExact(since)}>
+            {formatRelative(since)}
+          </time>
+          {build.step ? ` (${build.step})` : ''}.
+        </p>
+      )}
       <dl className="build-facts">
-        <dt>When</dt>
+        <dt>{building ? 'Started' : 'When'}</dt>
         <dd>
-          <time dateTime={build.at} title={formatExact(build.at)}>
-            {formatRelative(build.at)}
+          <time dateTime={building ? since : build.at} title={formatExact(building ? since : build.at)}>
+            {formatRelative(building ? since : build.at)}
           </time>
         </dd>
         {build.node && (

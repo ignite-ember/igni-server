@@ -4,7 +4,7 @@
     {
       "name": "server",
       "title": "igni server",
-      "version": "0.15",
+      "version": "0.16",
       "description": "Self-hosting the API, portal and migrations: configuration, inference and cloud providers, administration, offline updates and licensing.",
       "source": "https://github.com/ignite-ember/igni-server"
     }
@@ -17,7 +17,7 @@
       "description": "Deploying the API, portal and migrations with Helm or Docker Compose, and knowing when the thing is actually up.",
       "category": "operations",
       "order": 0,
-      "file": "server/0.15/self-hosting-the-server.md",
+      "file": "server/0.16/self-hosting-the-server.md",
       "sections": [
         {
           "level": 2,
@@ -108,7 +108,7 @@
       "description": "Every setting an operator sets, what it does, and which ones are safe to leave empty.",
       "category": "operations",
       "order": 1,
-      "file": "server/0.15/server-configuration.md",
+      "file": "server/0.16/server-configuration.md",
       "sections": [
         {
           "level": 2,
@@ -184,7 +184,7 @@
       "description": "The collector configuration, dashboards and alert rules for the OpenTelemetry every igni component sends, in your Grafana or the bundled stack.",
       "category": "operations",
       "order": 2,
-      "file": "server/0.15/grafana-dashboards.md",
+      "file": "server/0.16/grafana-dashboards.md",
       "sections": [
         {
           "level": 2,
@@ -240,7 +240,7 @@
       "description": "How the server routes chat over the inference nodes and cloud providers you own, and how capacity is shared between them.",
       "category": "operations",
       "order": 3,
-      "file": "server/0.15/inference-backends.md",
+      "file": "server/0.16/inference-backends.md",
       "sections": [
         {
           "level": 2,
@@ -304,6 +304,11 @@
         },
         {
           "level": 2,
+          "id": "adding-a-connection",
+          "title": "Adding a connection"
+        },
+        {
+          "level": 2,
           "id": "thinking-blocks-from-another-conversation",
           "title": "Thinking blocks from another conversation"
         },
@@ -331,7 +336,7 @@
       "description": "Admitting developers, publishing where your server is so they never type a URL, shipping them a standard set of agents and skills, and taking access away again.",
       "category": "operations",
       "order": 4,
-      "file": "server/0.15/administering-your-organisation.md",
+      "file": "server/0.16/administering-your-organisation.md",
       "sections": [
         {
           "level": 2,
@@ -487,7 +492,7 @@
       "description": "Everything the desktop's This computer · Cloud switch needs, in the order the server checks it, and what the app says when one is missing.",
       "category": "operations",
       "order": 5,
-      "file": "server/0.15/cloud-workspaces.md",
+      "file": "server/0.16/cloud-workspaces.md",
       "sections": [
         {
           "level": 2,
@@ -558,7 +563,7 @@
       "description": "The optional deployment behind shared documents: what it needs, how it pairs with the server, and what is not yet packaged.",
       "category": "operations",
       "order": 6,
-      "file": "server/0.15/running-the-documents-service.md",
+      "file": "server/0.16/running-the-documents-service.md",
       "sections": [
         {
           "level": 2,
@@ -594,7 +599,7 @@
       "description": "Laya for cloud workspaces: the decisions service igni server relays to, its two settings, and pre-seeding the model offline.",
       "category": "operations",
       "order": 7,
-      "file": "server/0.15/running-the-decision-model.md",
+      "file": "server/0.16/running-the-decision-model.md",
       "sections": [
         {
           "level": 2,
@@ -655,7 +660,7 @@
       "description": "Carrying a release into a network with no route out, verifying it, and importing it into your own registry with igni-import.",
       "category": "operations",
       "order": 8,
-      "file": "server/0.15/offline-updates.md",
+      "file": "server/0.16/offline-updates.md",
       "sections": [
         {
           "level": 2,
@@ -716,7 +721,7 @@
       "description": "The offline, signed licence file the paid modules check, where it goes, and what happens when a licence or an evaluation runs out.",
       "category": "operations",
       "order": 9,
-      "file": "server/0.15/licensing-and-evaluations.md",
+      "file": "server/0.16/licensing-and-evaluations.md",
       "sections": [
         {
           "level": 2,
@@ -772,7 +777,7 @@
       "description": "The API, portal and migrations: what each release from 0.7.0 to 0.15.0 changed and how to upgrade.",
       "category": "release-notes",
       "order": 10,
-      "file": "server/0.15/changelog.md",
+      "file": "server/0.16/changelog.md",
       "sections": [
         {
           "level": 2,

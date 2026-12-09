@@ -14,6 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.api.base_v1.schema.connection_draft import ConnectionDraft
 from app.db.sql.models.inference_node import InferenceNode
 from app.db.sql.schemas.inference_node import NodeChanges
 from app.services.ai.backend import InferenceBackend
@@ -25,11 +26,8 @@ from app.services.ai.providers.auth import AuthMethod, METHODS, SecretSlot
 from app.services.ai.providers.kinds import BackendKind, Wire
 
 
-class PinnedNodeCreate(BaseModel):
-    """A node an admin is adding by hand: a GPU node, or a cloud model provider."""
-
-    # Never echo a value in a 422: it may be a key or a credential.
-    model_config = ConfigDict(hide_input_in_errors=True)
+class PinnedNodeCreate(ConnectionDraft):
+    """A node an admin is adding by hand: a GPU node, or a cloud model provider; its draft, with its models."""
 
     node_id: str = Field(
         min_length=1,
@@ -43,25 +41,10 @@ class PinnedNodeCreate(BaseModel):
             'The server gives the connection its own id: this name plus a random suffix'
         ),
     )
-    kind: BackendKind = Field(
-        default=BackendKind.OPENAI,
-        description='openai (a GPU node or any OpenAI-compatible API), or a cloud: azure_openai, vertex_openai, '
-        'anthropic, bedrock, vertex_anthropic, azure_anthropic',
-    )
-    base_url: str = Field(
-        default='',
-        description=(
-            "Where the API is served, e.g. http://gpu-3:8000/v1, or an Azure resource's .../openai/v1. "
-            'Built from project and region for vertex_openai.'
-        ),
-    )
     # Usually discovered rather than typed: POST /inference/nodes/discover
     # asks the node what it serves, which is the only way to get LoRA
     # adapter names right.
     models: list[str] = Field(min_length=1, description='Model ids to route here, base plus any LoRA adapters')
-    api_key: str | None = Field(
-        default=None, description="Only if the node is behind an auth proxy; an Azure resource's key"
-    )
     max_concurrent: int = Field(default=64, gt=0, description="Roughly the vLLM instance's --max-num-seqs")
     multimodal: bool = False
     max_output_tokens: int | None = Field(
@@ -95,32 +78,18 @@ class PinnedNodeCreate(BaseModel):
     discovered_models: list[str] | None = Field(
         default=None,
         description=(
-            'An own server: every model POST /inference/nodes/discover found, served or not, kept so the portal '
-            'can offer the rest later; POST /inference/nodes/{node_id}/discover refreshes it'
+            'Every model the provider listed (POST /inference/nodes/draft/test), served or not, kept so the portal '
+            'can offer the rest later; POST /inference/nodes/{node_id}/discover refreshes it. Ignored for a kind '
+            'whose provider does not list (Vertex AI, Azure)'
         ),
     )
     detected_limits: list[DetectedLimits] = Field(
         default_factory=list,
         description=(
-            'An own server: the limits POST /inference/nodes/discover reported for each model (its detected), '
-            'used where neither the model nor the connection sets a maximum; ignored for a cloud'
+            'The limits the listing reported for each model (POST /inference/nodes/draft/test, its detected), '
+            'used where neither the model nor the connection sets a maximum; ignored for a kind whose provider does '
+            'not list (Vertex AI, Azure)'
         ),
-    )
-    region: str | None = Field(
-        default=None, description='Vertex AI or Bedrock: where the model runs, e.g. europe-west4, eu-central-1'
-    )
-    project: str | None = Field(default=None, description='Vertex AI: the Google Cloud project')
-    auth: AuthMethod | None = Field(
-        default=None,
-        description='How requests are authenticated; GET /inference/auth-methods lists what each kind offers',
-    )
-    auth_settings: dict[str, str] = Field(
-        default_factory=dict,
-        description="The method's settings, not secret: an Azure client_id and tenant_id, a service_account",
-    )
-    credential: str | None = Field(
-        default=None,
-        description="The method's secret when it has one: an Azure client secret, a Google service-account key (JSON)",
     )
     model_ids: dict[str, str] = Field(
         default_factory=dict, description="The provider's own name for a model, e.g. an Azure deployment"
@@ -245,7 +214,7 @@ class PinnedNodeView(BaseModel):
     prompt_cache_ttl: Literal['5m', '1h'] | None = None
     #: Each served model's own settings, winning over the connection's for that model; a model left out has none.
     model_settings: list[ModelSettings] = Field(default_factory=list)
-    #: What an own server listed when last asked, served or not; null when never asked (always, for a cloud).
+    #: What the provider listed when last asked, served or not; null when never asked or it does not list.
     discovered_models: list[str] | None = None
     #: What that listing reported of each model's maximum output and context length; empty when nothing.
     detected_limits: list[DetectedLimits] = Field(default_factory=list)

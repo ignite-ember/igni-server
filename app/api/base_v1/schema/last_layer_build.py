@@ -24,4 +24,6 @@ class LastLayerBuild(BaseModel):
     needs_privileged: list[NeededPrivilegedPath] = Field(default_factory=list)
     reason: str | None = None
     received_at: datetime
+    started_at: datetime | None = None
+    step: str | None = None
     awaiting_approval: list[NeededPrivilegedPath] = Field(default_factory=list)

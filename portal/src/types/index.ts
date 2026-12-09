@@ -233,6 +233,8 @@ export interface PinnedNodeInput {
   org_id?: string
   base_url?: string
   models: string[]
+  /** Each served model's own settings; a model left out takes the connection's defaults. */
+  model_settings?: ModelSettings[]
   api_key?: string
   /** An own server: everything its /models listed, served or not. */
   discovered_models?: string[]
@@ -276,6 +278,55 @@ export interface NodeProbeResult {
    * pasting a vLLM node started with `--api-key`, which protects `/v1`.
    */
   needs_credentials: boolean
+}
+
+/** A connection before it is added: where it is and how it signs in (`POST /inference/nodes/draft/test`). */
+export interface ConnectionDraft {
+  kind: BackendKind
+  base_url?: string
+  api_key?: string
+  region?: string
+  project?: string
+  auth?: AuthMethod
+  auth_settings?: Partial<Record<AuthSetting, string>>
+  credential?: string
+}
+
+/** One model a provider listed, by the id it is called with. */
+export interface ListedModel {
+  id: string
+  display_name: string | null
+}
+
+/** Whether the provider said which models it offers. */
+export type ListingState = 'listed' | 'not_listable' | 'failed'
+
+/** What is known of the credentials after a connection test. */
+export type CredentialCheck = 'accepted' | 'refused' | 'obtained' | 'not_checked'
+
+/** What testing a draft connection came to: its listing, its credentials, whether anything answered. */
+export interface ConnectionCheck {
+  listing: ListingState
+  credentials: CredentialCheck
+  /** True when something answered, false when nothing did, null when nothing was asked. */
+  reachable: boolean | null
+  models: ListedModel[]
+  detected: DetectedLimits[]
+  detail: string | null
+  latency_ms: number | null
+}
+
+/** How a one-token request to one model went. */
+export type ModelTestOutcome = 'ok' | 'not_found' | 'no_access' | 'bad_credentials' | 'unreachable' | 'other'
+
+export interface ModelTestResult {
+  /** The provider's own id that was tested. */
+  model: string
+  outcome: ModelTestOutcome
+  latency_ms: number | null
+  status_code: number | null
+  /** The provider's own message, without addresses or secrets. */
+  message: string | null
 }
 
 export interface InferenceStatus {
@@ -1103,7 +1154,8 @@ export interface NeededPrivilegedPath {
 export interface LastLayerBuild {
   layer_id: string
   packages_version: string
-  state: 'ready' | 'failed'
+  /** `building`: the layer is being built now; `started_at` and `step` say when and where it is. */
+  state: 'ready' | 'failed' | 'building'
   at: string
   node: string | null
   dropped: string[]
@@ -1116,6 +1168,9 @@ export interface LastLayerBuild {
   received_at: string
   /** The paths of a build refused for R5 the profile does not list yet: what waits for a super admin. */
   awaiting_approval: NeededPrivilegedPath[]
+  /** When a build that is still running started, and the step it is in. */
+  started_at?: string | null
+  step?: string | null
 }
 
 export interface VmProfile extends VmProfileSettings {

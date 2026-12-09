@@ -44,6 +44,12 @@ export function modelUpdate(node: PinnedNode, model: string, row: ModelSettingsD
   return { models, model_settings: modelSettingsFor(models, rows) }
 }
 
+/** What adding *name*, the provider's *providerId*, to a saved connection sends: it served and switched on, beside the others. */
+export function addedModelUpdate(node: PinnedNode, name: string, providerId: string): PinnedNodeUpdate {
+  const update: PinnedNodeUpdate = modelUpdate(node, name, INHERITED)
+  return name === providerId ? update : { ...update, model_ids: { ...node.model_ids, [name]: providerId } }
+}
+
 function figure(value: number | string): string {
   return Number(value).toLocaleString('en')
 }
@@ -67,7 +73,12 @@ const MESSAGES_API_KINDS: ReadonlySet<BackendKind> = new Set<BackendKind>(['anth
 
 /** Whether the connection serves Claude on the Messages API, where a prompt cache's lifetime can be set. */
 export function servesClaude(node: PinnedNode): boolean {
-  return MESSAGES_API_KINDS.has(node.kind)
+  return servesClaudeKind(node.kind)
+}
+
+/** Whether *kind* is on the Messages API, where a prompt cache's lifetime can be set — asked before the connection exists. */
+export function servesClaudeKind(kind: BackendKind): boolean {
+  return MESSAGES_API_KINDS.has(kind)
 }
 
 /** What igni sends on the Messages API when nothing sets or reports a max output (igni-core's fallback). */

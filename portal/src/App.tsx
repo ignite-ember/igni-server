@@ -45,6 +45,7 @@ import { RegisterAppPage } from "./pages/RegisterAppPage";
 import { ModelsPage } from "./pages/ModelsPage";
 import { CloudWorkspacesPage } from "./pages/CloudWorkspacesPage";
 import { VmProfilePage } from "./pages/VmProfilePage";
+import { NewConnectionPage } from "./pages/NewConnectionPage";
 import { ModelsAndLimitsPage } from "./pages/ModelsAndLimitsPage";
 import { ModelSettingsPage } from "./pages/ModelSettingsPage";
 import { ServerCommandsPage } from "./pages/ServerCommandsPage";
@@ -148,6 +149,7 @@ export default function App() {
                       <Route path="compliance/requests/new" element={<NewDataRequestPage />} />
                       <Route path="models" element={<ModelsPage />} />
                       <Route path="inference" element={<ModelsAndLimitsPage />} />
+                      <Route path="inference/nodes/new" element={<NewConnectionPage />} />
                       <Route
                         path="inference/nodes/:nodeId/edit"
                         element={<EditNodePage />}

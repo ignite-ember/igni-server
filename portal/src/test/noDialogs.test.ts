@@ -18,7 +18,6 @@ const SRC = join(process.cwd(), 'src')
 /** Files allowed the Dialog primitive (ui/Dialog.tsx defines it), each with why. */
 const ALLOWED: Record<string, string> = {
   'ui/ConfirmDialog.tsx': 'the confirmation of one action that cannot be undone, which may stay a dialog',
-  'components/inference/NodeDialog.tsx': 'deleted on its own branch, which replaces it with the connection pages',
 }
 
 function productFiles(dir = SRC): string[] {

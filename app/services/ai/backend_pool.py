@@ -44,7 +44,7 @@ from app.services.ai.backend import BackendLease, InferenceBackend
 from app.services.ai.backend_provider import BackendConfigError, InferenceBackendProvider
 from app.services.ai.connection_scope import ConnectionScope
 from app.services.ai.connection_viewer import ConnectionViewer
-from app.services.ai.health import combine
+from app.services.ai.health_combine import combine
 from app.services.ai.node_drain import NodeDrainRegistry
 from app.services.ai.providers.kinds import Wire
 from app.services.ai.schemas import (
