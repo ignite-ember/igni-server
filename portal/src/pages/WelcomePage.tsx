@@ -68,12 +68,12 @@ export function WelcomePage() {
           <summary>For developers: the command line</summary>
           <div className="form-stack" style={{ gap: 'var(--space-4)' }}>
             <p className="small muted" style={{ margin: 0 }}>
-              The command-line package is called ignite-ember; it installs the <code>igni</code> command.
+              The command-line package is called igni-core; it installs the <code>igni</code> command.
             </p>
-            <span className="tiny faint">macOS / Linux (Homebrew)</span>
-            <CodeBlock code="brew install ignite-ember/tap/ignite-ember" />
-            <span className="tiny faint">Any platform (Python 3.12 or later)</span>
-            <CodeBlock code="pip install ignite-ember" />
+            <span className="tiny faint">With uv</span>
+            <CodeBlock code="uv tool install igni-core" />
+            <span className="tiny faint">With pip (Python 3.12 or later)</span>
+            <CodeBlock code="pip install igni-core" />
             {/* `/login` is a slash command inside the session, not a shell argument: two steps. */}
             <span className="tiny faint">Then start it</span>
             <CodeBlock code="igni" />
