@@ -8,9 +8,7 @@
  * `name = provider-name` lines, and the connection page had the same field.
  * Both were replaced: models are ticked in what the provider listed, or
  * added one per row by their ID and tested. This keeps the old shapes from
- * coming back, by name, in any source file but the two the per-model
- * settings restoration brought back: the draft, which carries what a
- * connection stores, and the connection tab's own-server models field.
+ * coming back, by name, in any source file.
  */
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -47,20 +45,11 @@ const RETIRED = [
   /\bNodeDialog\b/,
 ]
 
-/**
- * Where the connection's stored models and each model's settings live again:
- * the draft holds them for every node and sends them back whole, and the
- * connection tab still shows an own server's models as one field. Every
- * other file — the add page, the Models tab, a cloud's connection tab — still
- * picks models from a listing or one tested row at a time.
- */
-const RESTORED = new Set([join('components', 'inference', 'nodeDraft.ts'), join('pages', 'EditNodePage.tsx')])
-
 describe('model lists', () => {
-  test('no source but the restored two types models as a comma list or as name = provider-name lines', () => {
-    const found = sources()
-      .filter(({ path }) => !RESTORED.has(path))
-      .flatMap(({ path, text }) => RETIRED.filter((pattern) => pattern.test(text)).map((pattern) => `${path}: ${pattern}`))
+  test('no source types models as a comma list or as name = provider-name lines', () => {
+    const found = sources().flatMap(({ path, text }) =>
+      RETIRED.filter((pattern) => pattern.test(text)).map((pattern) => `${path}: ${pattern}`),
+    )
     expect(found, 'models are ticked in a listing or added one per row, never typed as a list').toEqual([])
   })
 

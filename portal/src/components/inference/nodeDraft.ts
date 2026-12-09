@@ -1,37 +1,17 @@
-import type {
-  AuthMethodInfo,
-  BackendKind,
-  ConnectionDraft,
-  DetectedLimits,
-  ModelSettings,
-  NodeProbeRequest,
-  NodeProbeResult,
-  PinnedNode,
-  PinnedNodeInput,
-  PinnedNodeUpdate,
-} from '../../types'
+import type { AuthMethodInfo, BackendKind, ConnectionDraft, ModelSettings, NodeProbeRequest, PinnedNode, PinnedNodeInput, PinnedNodeUpdate } from '../../types'
 import { type AuthDraft, authComplete, authFields } from './auth'
 import { isCloud, KINDS } from './kinds'
 
-/** The add and edit forms, as one value. */
+/** The add and edit forms, as one value: a connection's own fields, never its models. */
 export interface NodeDraft {
   kind: BackendKind
-  nodeId: string
   baseUrl: string
   region: string
   project: string
-  /** A GPU node's models, as its probe offered and the admin picked them. */
-  models: string[]
-  /** Models typed rather than probed: a cloud's, and every node's on the edit page. */
-  modelsText: string
-  /** `name = provider-name` lines: an Azure deployment, a Vertex model name. */
-  modelIdsText: string
   maxConcurrent: number
   multimodal: boolean
   /** The connection's longest reply, as typed; blank leaves each model to what its server reported. */
   maxOutputTokens: string
-  /** Each served model's own settings, as stored: sent back, pruned to the models served, so a model taken off loses them. */
-  modelSettings: Record<string, ModelSettingsDraft>
   enabled: boolean
   /** A GPU node's key, which is its only secret. */
   apiKey: string
@@ -40,17 +20,12 @@ export interface NodeDraft {
 
 export const EMPTY_DRAFT: NodeDraft = {
   kind: 'openai',
-  nodeId: '',
   baseUrl: '',
   region: '',
   project: '',
-  models: [],
-  modelsText: '',
-  modelIdsText: '',
   maxConcurrent: 64,
   multimodal: false,
   maxOutputTokens: '',
-  modelSettings: {},
   enabled: true,
   apiKey: '',
   auth: { method: 'none', settings: {}, secret: '' },
@@ -61,54 +36,15 @@ export function draftOf(node: PinnedNode): NodeDraft {
   return {
     ...EMPTY_DRAFT,
     kind: node.kind,
-    nodeId: node.node_id,
     baseUrl: node.base_url,
     region: node.region ?? '',
     project: node.project ?? '',
-    models: node.models,
-    modelsText: node.models.join(', '),
-    modelIdsText: modelIdsText(node.model_ids),
     maxConcurrent: node.max_concurrent,
     multimodal: node.multimodal,
     maxOutputTokens: node.max_output_tokens == null ? '' : String(node.max_output_tokens),
-    modelSettings: modelSettingsDraftOf(node.model_settings ?? []),
     enabled: node.enabled,
     auth: { method: node.auth, settings: node.auth_settings, secret: '' },
   }
-}
-
-/** Comma-separated model ids, trimmed, empties dropped. */
-export function modelsIn(text: string): string[] {
-  return text
-    .split(',')
-    .map((m) => m.trim())
-    .filter(Boolean)
-}
-
-/** The provider names typed, and every non-blank line that is not `name = provider-id`. */
-export interface ModelIds {
-  pairs: Record<string, string>
-  rejected: string[]
-}
-
-/** `name = provider-id` lines, one model each. A line that is not one is kept as rejected, never dropped. */
-export function parseModelIds(text: string): ModelIds {
-  const pairs: Record<string, string> = {}
-  const rejected: string[] = []
-  for (const raw of text.split('\n')) {
-    const line = raw.trim()
-    if (!line) continue
-    const parts = line.split('=')
-    if (parts.length === 2 && parts[0].trim() && parts[1].trim()) pairs[parts[0].trim()] = parts[1].trim()
-    else rejected.push(line)
-  }
-  return { pairs, rejected }
-}
-
-export function modelIdsText(modelIds: Record<string, string>): string {
-  return Object.entries(modelIds)
-    .map(([name, id]) => `${name} = ${id}`)
-    .join('\n')
 }
 
 /** The help text of the maximum output field. */
@@ -248,39 +184,19 @@ export function addressProblem(draft: NodeDraft): string | null {
   }
 }
 
-/** What the form checking a draft knows: whether it adds, the GPU node's probe, whether a secret is stored. */
-export interface DraftCheck {
-  adding: boolean
-  probe?: NodeProbeResult | null
-  secretStored?: boolean
-}
-
 /**
- * Why the draft cannot be sent yet, or null when it can — the one rule set the add
- * dialog and the edit page both say, before the API would. Adding a GPU node needs
- * its address checked and a model picked from what it offered; everything else
- * needs its address and models typed. A cloud backend needs whatever its auth
- * method asks for, which cannot be known until the server's table has loaded.
+ * Why a connection's own fields cannot be saved yet, or null when they can — said before the API would.
+ * A cloud backend needs whatever its auth method asks for, which cannot be known until the server's
+ * table has loaded.
  */
-export function draftProblem(draft: NodeDraft, method: AuthMethodInfo | undefined, check: DraftCheck): string | null {
-  if (check.adding && !isCloud(draft.kind)) {
-    if (!check.probe) return 'Check the node first, to see which models it serves.'
-    if (draft.models.length === 0) return 'Pick at least one model to route here.'
-  } else {
-    const address = addressProblem(draft)
-    if (address) return address
-    if (modelsIn(draft.modelsText).length === 0) {
-      return 'A node needs at least one model, or nothing will ever be routed to it.'
-    }
-  }
-  const [rejected] = parseModelIds(draft.modelIdsText).rejected
-  if (rejected !== undefined) return `Each provider name is a line "name = provider-name", and this is not: ${rejected}`
+export function draftProblem(draft: NodeDraft, method: AuthMethodInfo | undefined, secretStored = false): string | null {
+  const address = addressProblem(draft)
+  if (address) return address
   if (!(draft.maxConcurrent > 0)) return 'Concurrency has to be at least 1.'
   if (maxOutputOf(draft) === undefined) return 'Max output tokens is a whole number of at least 1, or blank.'
-  if (isCloud(draft.kind) && !authComplete(method, draft.auth, check.secretStored ?? false)) {
+  if (isCloud(draft.kind) && !authComplete(method, draft.auth, secretStored)) {
     return 'The chosen authentication needs every field filled in.'
   }
-  if (check.adding && !draft.nodeId.trim()) return 'Give the node a name.'
   return null
 }
 
@@ -301,44 +217,6 @@ export function connectionDraftOf(draft: NodeDraft, method: AuthMethodInfo | und
 
 export function probeRequestOf(draft: NodeDraft): NodeProbeRequest {
   return { base_url: draft.baseUrl, api_key: draft.apiKey || undefined }
-}
-
-/** What the add form knows beyond the draft: what an own server listed. */
-export interface AddContext {
-  discovered?: string[]
-  /** The limits that listing reported. */
-  detected?: DetectedLimits[]
-}
-
-/** The add form's request. A cloud backend's needs *method*, the chosen method's row from the server. */
-export function pinnedNodeOf(draft: NodeDraft, method: AuthMethodInfo | undefined, context: AddContext): PinnedNodeInput {
-  if (!isCloud(draft.kind)) {
-    return {
-      node_id: draft.nodeId,
-      base_url: draft.baseUrl,
-      models: draft.models,
-      api_key: draft.apiKey || undefined,
-      ...(context.discovered ? { discovered_models: context.discovered } : {}),
-      ...(context.detected?.length ? { detected_limits: context.detected } : {}),
-      ...defaultsField(draft),
-    }
-  }
-  if (!method) throw new Error('A cloud backend cannot be sent before its auth methods have loaded')
-  return {
-    node_id: draft.nodeId,
-    kind: draft.kind,
-    models: modelsIn(draft.modelsText),
-    model_ids: parseModelIds(draft.modelIdsText).pairs,
-    ...defaultsField(draft),
-    ...addressOf(draft, true),
-    ...authFields(method, draft.auth),
-  }
-}
-
-/** The connection's defaults for its models, a blank maximum left out so each model's reported one applies. */
-function defaultsField(draft: NodeDraft): Pick<PinnedNodeInput, 'max_concurrent' | 'multimodal' | 'max_output_tokens'> {
-  const value = maxOutputOf(draft)
-  return { max_concurrent: draft.maxConcurrent, multimodal: draft.multimodal, ...(value ? { max_output_tokens: value } : {}) }
 }
 
 /**

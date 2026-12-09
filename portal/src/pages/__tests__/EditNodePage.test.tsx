@@ -141,7 +141,18 @@ describe('The node edit page', () => {
     renderPage()
 
     expect(await screen.findByDisplayValue('http://gpu-01.internal:8000/v1')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('igni-1.0-27b, legal-review')).toBeInTheDocument()
+    expect(screen.getByLabelText('API key')).toBeInTheDocument()
+  })
+
+  test('an own server types no models on its Connection tab: they are on the Models tab', async () => {
+    serveStored()
+
+    renderPage()
+
+    expect(await screen.findByDisplayValue('http://gpu-01.internal:8000/v1')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: /^models/i })).toBeNull()
+    expect(screen.queryByDisplayValue('igni-1.0-27b, legal-review')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Models' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   test('nothing is written while typing; leaving the field saves it', async () => {
@@ -567,7 +578,7 @@ describe('The node edit page', () => {
     renderPage()
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('textbox', { name: /^models/i }))
+    await user.click(await screen.findByDisplayValue('http://gpu-01.internal:8000/v1'))
     await leave(user)
     expect(sent).toHaveLength(0)
   })
