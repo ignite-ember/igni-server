@@ -3242,6 +3242,162 @@
         "title": "CompletionUsage",
         "type": "object"
       },
+      "ConnectionCheck": {
+        "description": "What asking a provider for its models came to, and what it showed of the address and the credentials.",
+        "properties": {
+          "credentials": {
+            "$ref": "#/components/schemas/CredentialCheck",
+            "description": "accepted: the provider answered a request signed with them; refused: it refused them, or the cloud gave the server none; obtained: the server got a token, the provider was not asked; not_checked: nothing asked would say"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a person: why it could not list, or what refused",
+            "title": "Detail"
+          },
+          "detected": {
+            "description": "The limits the listing reported, for each model that reported any; give them as a create's detected_limits",
+            "items": {
+              "$ref": "#/components/schemas/DetectedLimits"
+            },
+            "title": "Detected",
+            "type": "array"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long the provider's listing took",
+            "title": "Latency Ms"
+          },
+          "listing": {
+            "$ref": "#/components/schemas/ListingState",
+            "description": "listed: the provider answered with its models (possibly none); not_listable: it cannot be asked, so each model is added by its id and tested; failed: it was asked and did not answer with a list"
+          },
+          "models": {
+            "description": "What the provider listed, in its order",
+            "items": {
+              "$ref": "#/components/schemas/ListedModel"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "reachable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "True when something answered, False when nothing did, null when nothing was asked",
+            "title": "Reachable"
+          }
+        },
+        "required": [
+          "listing",
+          "credentials"
+        ],
+        "title": "ConnectionCheck",
+        "type": "object"
+      },
+      "ConnectionDraft": {
+        "description": "Where a connection is served and how it authenticates.",
+        "properties": {
+          "api_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only if the node is behind an auth proxy; an Azure resource's key",
+            "title": "Api Key"
+          },
+          "auth": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuthMethod"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How requests are authenticated; GET /inference/auth-methods lists what each kind offers"
+          },
+          "auth_settings": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The method's settings, not secret: an Azure client_id and tenant_id, a service_account",
+            "title": "Auth Settings",
+            "type": "object"
+          },
+          "base_url": {
+            "default": "",
+            "description": "Where the API is served, e.g. http://gpu-3:8000/v1, or an Azure resource's .../openai/v1. Built from project and region for vertex_openai.",
+            "title": "Base Url",
+            "type": "string"
+          },
+          "credential": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The method's secret when it has one: an Azure client secret, a Google service-account key (JSON)",
+            "title": "Credential"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BackendKind",
+            "default": "openai",
+            "description": "openai (a GPU node or any OpenAI-compatible API), or a cloud: azure_openai, vertex_openai, anthropic, bedrock, vertex_anthropic, azure_anthropic"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Vertex AI: the Google Cloud project",
+            "title": "Project"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Vertex AI or Bedrock: where the model runs, e.g. europe-west4, eu-central-1",
+            "title": "Region"
+          }
+        },
+        "title": "ConnectionDraft",
+        "type": "object"
+      },
       "ConnectionScope": {
         "description": "A connection's scope; an organisation's own is preferred over a shared one serving the same model.",
         "enum": [
@@ -3835,6 +3991,17 @@
         ],
         "title": "CreatedGroupRow",
         "type": "object"
+      },
+      "CredentialCheck": {
+        "description": "What is known of the credentials after the check.",
+        "enum": [
+          "accepted",
+          "refused",
+          "obtained",
+          "not_checked"
+        ],
+        "title": "CredentialCheck",
+        "type": "string"
       },
       "DeleteAccountResponse": {
         "properties": {
@@ -4443,6 +4610,101 @@
           "domain"
         ],
         "title": "DomainRequest",
+        "type": "object"
+      },
+      "DraftModelTest": {
+        "description": "A connection being added, and one model to try on it.",
+        "properties": {
+          "api_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only if the node is behind an auth proxy; an Azure resource's key",
+            "title": "Api Key"
+          },
+          "auth": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuthMethod"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How requests are authenticated; GET /inference/auth-methods lists what each kind offers"
+          },
+          "auth_settings": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The method's settings, not secret: an Azure client_id and tenant_id, a service_account",
+            "title": "Auth Settings",
+            "type": "object"
+          },
+          "base_url": {
+            "default": "",
+            "description": "Where the API is served, e.g. http://gpu-3:8000/v1, or an Azure resource's .../openai/v1. Built from project and region for vertex_openai.",
+            "title": "Base Url",
+            "type": "string"
+          },
+          "credential": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The method's secret when it has one: an Azure client secret, a Google service-account key (JSON)",
+            "title": "Credential"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BackendKind",
+            "default": "openai",
+            "description": "openai (a GPU node or any OpenAI-compatible API), or a cloud: azure_openai, vertex_openai, anthropic, bedrock, vertex_anthropic, azure_anthropic"
+          },
+          "model": {
+            "description": "The provider's own id for the model (an Azure deployment's name, a Bedrock profile's id), sent as given",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Vertex AI: the Google Cloud project",
+            "title": "Project"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Vertex AI or Bedrock: where the model runs, e.g. europe-west4, eu-central-1",
+            "title": "Region"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "DraftModelTest",
         "type": "object"
       },
       "Dropped": {
@@ -7552,6 +7814,34 @@
         "title": "ListResponse",
         "type": "object"
       },
+      "ListedModel": {
+        "description": "One model a provider listed, by the id it is called with.",
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the provider calls it, when it says",
+            "title": "Display Name"
+          },
+          "id": {
+            "description": "The provider's own id, sent as the model when it is called",
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "ListedModel",
+        "type": "object"
+      },
       "ListedProducer": {
         "description": "Who the listing is for: a person, or an app (`docs/service-identity.md` §11).",
         "properties": {
@@ -7570,6 +7860,16 @@
         ],
         "title": "ListedProducer",
         "type": "object"
+      },
+      "ListingState": {
+        "description": "Whether the provider said which models it offers.",
+        "enum": [
+          "listed",
+          "not_listable",
+          "failed"
+        ],
+        "title": "ListingState",
+        "type": "string"
       },
       "LiveNode": {
         "description": "One node: its VMs, its memory in use against its capacity, and its CPU in use against its CPUs.",
@@ -8900,6 +9200,92 @@
           "model"
         ],
         "title": "ModelSettings",
+        "type": "object"
+      },
+      "ModelTest": {
+        "description": "One model to try on a stored connection.",
+        "properties": {
+          "model": {
+            "description": "The model as igni names it: one the connection serves is sent by the provider's id its model_ids maps it to; any other name is taken as the provider's own id",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "ModelTest",
+        "type": "object"
+      },
+      "ModelTestOutcome": {
+        "description": "How a one-token request to one model went.",
+        "enum": [
+          "ok",
+          "not_found",
+          "no_access",
+          "bad_credentials",
+          "unreachable",
+          "other"
+        ],
+        "title": "ModelTestOutcome",
+        "type": "string"
+      },
+      "ModelTestResult": {
+        "description": "How a one-token request to one model went, and the provider's own reason when it refused.",
+        "properties": {
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long the provider took to answer",
+            "title": "Latency Ms"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The provider's own message, without addresses or secrets; or why nothing was sent",
+            "title": "Message"
+          },
+          "model": {
+            "description": "The provider's own id that was tested",
+            "title": "Model",
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/ModelTestOutcome",
+            "description": "ok: it answered; not_found: no model by that id; no_access: the credentials may not call it; bad_credentials: the credentials were refused or could not be had; unreachable: nothing answered; other: any other refusal, said in message"
+          },
+          "status_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The provider's HTTP status; null when nothing answered or nothing was sent",
+            "title": "Status Code"
+          }
+        },
+        "required": [
+          "model",
+          "outcome"
+        ],
+        "title": "ModelTestResult",
         "type": "object"
       },
       "ModelUsagePoint": {
@@ -12455,7 +12841,7 @@
         "type": "object"
       },
       "PinnedNodeCreate": {
-        "description": "A node an admin is adding by hand: a GPU node, or a cloud model provider.",
+        "description": "A node an admin is adding by hand: a GPU node, or a cloud model provider; its draft, with its models.",
         "properties": {
           "api_key": {
             "anyOf": [
@@ -12507,7 +12893,7 @@
             "title": "Credential"
           },
           "detected_limits": {
-            "description": "An own server: the limits POST /inference/nodes/discover reported for each model (its detected), used where neither the model nor the connection sets a maximum; ignored for a cloud",
+            "description": "The limits the listing reported for each model (POST /inference/nodes/draft/test, its detected), used where neither the model nor the connection sets a maximum; ignored for a kind whose provider does not list (Vertex AI, Azure)",
             "items": {
               "$ref": "#/components/schemas/DetectedLimits"
             },
@@ -12526,7 +12912,7 @@
                 "type": "null"
               }
             ],
-            "description": "An own server: every model POST /inference/nodes/discover found, served or not, kept so the portal can offer the rest later; POST /inference/nodes/{node_id}/discover refreshes it",
+            "description": "Every model the provider listed (POST /inference/nodes/draft/test), served or not, kept so the portal can offer the rest later; POST /inference/nodes/{node_id}/discover refreshes it. Ignored for a kind whose provider does not list (Vertex AI, Azure)",
             "title": "Discovered Models"
           },
           "kind": {
@@ -28307,7 +28693,8 @@
     },
     "/v1/portal/inference/nodes/discover": {
       "post": {
-        "description": "Ask a node which models it serves, before adding it.",
+        "deprecated": true,
+        "description": "Ask a node which models it serves, before adding it. Deprecated: POST /inference/nodes/draft/test asks any kind, with its credentials, and says what became of them.",
         "operationId": "discover_node_v1_portal_inference_nodes_discover_post",
         "requestBody": {
           "content": {
@@ -28347,6 +28734,100 @@
           }
         ],
         "summary": "Discover Node",
+        "tags": [
+          "Portal - Inference"
+        ]
+      }
+    },
+    "/v1/portal/inference/nodes/draft/models/test": {
+      "post": {
+        "description": "Test one model on a connection before adding it: one request for one output token, sent by the provider's own id (model) the way real traffic will be. A refusal is a 200 with its outcome and the provider's message. Nothing is stored. 422 as for POST /inference/nodes/draft/test.",
+        "operationId": "test_draft_model_v1_portal_inference_nodes_draft_models_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftModelTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelTestResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Test Draft Model",
+        "tags": [
+          "Portal - Inference"
+        ]
+      }
+    },
+    "/v1/portal/inference/nodes/draft/test": {
+      "post": {
+        "description": "Test a connection before adding it: its provider is called with the draft's address and credentials, and its models are listed where the provider lists them (an own server or OpenAI-compatible API, Anthropic's API, Bedrock). Vertex AI and Azure answer listing not_listable: add each model by its id and test it. Nothing is stored. A provider that cannot be reached or refuses is a 200 saying so. 422 for a draft the router could not use, and for an organisation admin's that signs as the server or points at it.",
+        "operationId": "test_draft_v1_portal_inference_nodes_draft_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Test Draft",
         "tags": [
           "Portal - Inference"
         ]
@@ -28551,7 +29032,7 @@
     },
     "/v1/portal/inference/nodes/{node_id}/discover": {
       "post": {
-        "description": "Ask an own server added here which models it serves now, with its stored address and key, and keep the list as the connection's discovered_models, and the limits it reports as its detected_limits, when it answers. A cloud's connection is 422: its models are typed. Who may call it is as for PATCH.",
+        "description": "Ask the connection's provider which models it offers now, with its stored address and credentials, and keep the list as the connection's discovered_models, and the limits it reports as its detected_limits, when it answers with a list: an own server's /models, Anthropic's /v1/models, Bedrock's inference profiles and foundation models. A connection on Vertex AI or Azure is 422: its provider does not list, so each model is added by its id and tested. Who may call it is as for PATCH.",
         "operationId": "rediscover_node_v1_portal_inference_nodes__node_id__discover_post",
         "parameters": [
           {
@@ -28743,6 +29224,82 @@
           }
         ],
         "summary": "Drain Node",
+        "tags": [
+          "Portal - Inference"
+        ]
+      }
+    },
+    "/v1/portal/inference/nodes/{node_id}/models/test": {
+      "post": {
+        "description": "Test one model on a stored connection with its stored address and credentials: one request for one output token. model is igni's name for it: one the connection serves is sent by the provider's id its model_ids maps it to, any other name as the provider's own id; the result's model is the id sent. Nothing is stored. Who may call it is as for PATCH; another organisation's connection is 404.",
+        "operationId": "test_stored_model_v1_portal_inference_nodes__node_id__models_test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "title": "Node Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+            "in": "query",
+            "name": "org_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A super admin only: the organisation whose connections to read or change; absent is the one acting in. Anyone else naming another organisation gets a 404.",
+              "title": "Org Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelTestResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Test Stored Model",
         "tags": [
           "Portal - Inference"
         ]

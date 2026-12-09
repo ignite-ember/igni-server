@@ -16,7 +16,7 @@ from app.services.ai.chat.services import chat_services, ChatServices
 from app.services.ai.detected_limits import DetectedLimits
 from app.services.ai.schemas import HealthState, NodeHealth, ProbedNode
 from tests.conftest import auth_header, create_org, create_user, make_token
-from tests.portal_backends import added, BEDROCK, routed
+from tests.portal_backends import added, ANTHROPIC, AZURE, routed
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures('no_probing')]
 
@@ -99,8 +99,14 @@ class TestAdding:
 
         assert await _kept(client, node_id, admin) == []
 
-    async def test_a_clouds_is_not_kept(self, client, admin):
-        node_id = await added(client, {**BEDROCK, 'detected_limits': [{**QWEN, 'model': 'claude-opus-5-5'}]}, admin)
+    async def test_a_listing_clouds_is_kept(self, client, admin):
+        claude = {**QWEN, 'model': 'claude-opus-5-5'}
+        node_id = await added(client, {**ANTHROPIC, 'detected_limits': [claude]}, admin)
+
+        assert await _kept(client, node_id, admin) == [claude]
+
+    async def test_the_limits_of_a_cloud_that_does_not_list_are_not_kept(self, client, admin):
+        node_id = await added(client, {**AZURE, 'detected_limits': [{**QWEN, 'model': 'gpt-5'}]}, admin)
 
         assert await _kept(client, node_id, admin) == []
 

@@ -67,6 +67,8 @@ _ALLOWED_HOSTS: dict[str, str] = {
     'cognitiveservices.azure.com': 'the Entra ID scope Azure OpenAI tokens are issued for, never fetched',
     'api.anthropic.com': "Anthropic's API, only for an anthropic backend that names no other address",
     'bedrock-runtime.{}.amazonaws.com': "a region's Bedrock host, only for a bedrock backend in that region",
+    'bedrock.{}.amazonaws.com': "a region's Bedrock control plane, asked for its models only when an admin tests or "
+    'refreshes a bedrock connection in that region, and by its health check',
     '{}-aiplatform.googleapis.com': "a region's Vertex AI host, only for a Vertex backend in that region",
     # Examples in docstrings, schema descriptions and log samples.
     'localhost': 'a local default or an example',

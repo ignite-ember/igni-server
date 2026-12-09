@@ -5,20 +5,18 @@
  * the same for any organisation from Server › All models & limits.
  */
 
-import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 
 import client from '../api/client'
 import { ModelBudgetMeters } from '../components/budgets/ModelBudgetMeters'
 import { useAuthMethods } from '../components/inference/auth'
-import { INFERENCE_STATUS_KEY } from '../components/inference/fleet'
+import { INFERENCE_STATUS_KEY, NEW_CONNECTION_PATH } from '../components/inference/fleet'
 import { ModelStatusCard } from '../components/inference/ModelStatusCard'
-import { NodeDialog } from '../components/inference/NodeDialog'
 import { isOrgAdmin, serverHasOrgConnections } from '../components/inference/scope'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useMe } from '../hooks/useMe'
 import type { InferenceStatus } from '../types'
-import { Button } from '../ui/Button'
 import { Icon } from '../ui/Icon'
 import { PageShell } from '../ui/PageShell'
 
@@ -34,7 +32,6 @@ export function ModelsPage() {
     enabled: admin,
   })
   const scoped = admin && serverHasOrgConnections(status.data, table.data)
-  const [adding, setAdding] = useState(false)
   const orgName = me.data?.org_display_name ?? 'Your organisation'
 
   return (
@@ -47,15 +44,15 @@ export function ModelsPage() {
       }
       actions={
         scoped && (
-          <Button variant="primary" icon={<Icon name="plus" />} onClick={() => setAdding(true)}>
+          <Link className="button button--primary button--md" to={NEW_CONNECTION_PATH}>
+            <Icon name="plus" />
             Add connection
-          </Button>
+          </Link>
         )
       }
     >
       <ModelStatusCard canManage={me.data?.is_super_admin === true} me={me.data} scoped={scoped} />
       {admin && me.data?.org_id && <ModelBudgetMeters orgId={me.data.org_id} nodes={status.data?.nodes ?? []} />}
-      {adding && <NodeDialog forOrganisation onClose={() => setAdding(false)} />}
     </PageShell>
   )
 }

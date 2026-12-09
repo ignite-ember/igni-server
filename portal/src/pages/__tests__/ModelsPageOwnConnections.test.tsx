@@ -10,7 +10,6 @@ import { http, HttpResponse } from 'msw'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { chooseOption, optionsOf } from '../../test/chooseOption'
 import { AUTH_METHODS } from '../../test/handlers'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
@@ -65,7 +64,7 @@ describe('An organisation’s own connections on Models', () => {
     expect(within(own).getByRole('button', { name: 'Remove z-own' })).toBeInTheDocument()
     expect(within(shared).queryByRole('button')).not.toBeInTheDocument()
     expect(within(shared).queryByRole('link', { name: /Edit/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add connection' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Add connection' })).toHaveAttribute('href', '/inference/nodes/new')
   })
 
   test('Test reads the status afresh and says what it found', async () => {
@@ -115,25 +114,12 @@ describe('An organisation’s own connections on Models', () => {
     await waitFor(() => expect(removed).toBe('z-own'))
   })
 
-  test('adding one offers no method that signs as the server', async () => {
-    serve()
-    renderWithProviders(<ModelsPage />)
-    const user = userEvent.setup()
-
-    await user.click(await screen.findByRole('button', { name: 'Add connection' }))
-    expect(await screen.findByRole('dialog', { name: 'Add a connection for this organisation' })).toBeInTheDocument()
-    await chooseOption(screen.getByRole('combobox', { name: /provider$/i }), /aws bedrock/i)
-    const methods = (await optionsOf(screen.getByRole('combobox', { name: /authentication/i }))).map((o) => o.textContent)
-    expect(methods.join('|')).not.toMatch(/own identity|assume an iam role/i)
-    expect(methods.join('|')).toMatch(/access key/i)
-  })
-
   test('a member gets no Add connection and no controls', async () => {
     serve({ role: 'member' })
     renderWithProviders(<ModelsPage />)
 
     expect(await screen.findByRole('listitem', { name: 'z-own' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Add connection' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Add connection' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Test/ })).not.toBeInTheDocument()
   })
 
@@ -144,7 +130,7 @@ describe('An organisation’s own connections on Models', () => {
     const card = await screen.findByRole('listitem', { name: 'n1' })
     expect(within(card).queryByText('Shared')).not.toBeInTheDocument()
     expect(within(card).queryByRole('button')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Add connection' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Add connection' })).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

@@ -4,7 +4,8 @@ The add dialog asks the server what it serves and the admin picks some;
 the others were forgotten, so a model left out at first could only be
 added by typing its exact id. Now the list is kept (`discovered_models`)
 and `POST /portal/inference/nodes/{node_id}/discover` asks again with the
-stored address and key. A cloud's models are typed, never listed.
+stored address and credentials. A cloud whose provider lists (Anthropic, Bedrock)
+is kept and asked again the same way; Vertex AI's and Azure's models are typed.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ import pytest
 from app.config import settings
 from app.services.ai.schemas import HealthState, NodeHealth, ProbedNode
 from tests.conftest import add_member, auth_header, create_org, create_user, make_token
-from tests.portal_backends import added, BEDROCK
+from tests.portal_backends import added, BEDROCK, VERTEX_CLAUDE
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures('no_probing', 'only_pinned_nodes')]
 
@@ -103,8 +104,13 @@ class TestAddingKeepsTheList:
 
         assert await _found(client, node_id, admin) is None
 
-    async def test_a_clouds_list_is_not_kept(self, client, admin):
+    async def test_a_listing_clouds_list_is_kept(self, client, admin):
         node_id = await added(client, {**BEDROCK, 'discovered_models': ['claude-opus-5-5', 'other']}, admin)
+
+        assert await _found(client, node_id, admin) == ['claude-opus-5-5', 'other']
+
+    async def test_the_list_of_a_cloud_that_does_not_list_is_not_kept(self, client, admin):
+        node_id = await added(client, {**VERTEX_CLAUDE, 'discovered_models': ['claude-opus-5-5', 'other']}, admin)
 
         assert await _found(client, node_id, admin) is None
 
@@ -156,13 +162,16 @@ class TestAskingAgain:
 
         assert await _found(client, node_id, admin) == []
 
-    async def test_a_clouds_connection_is_refused_and_nothing_is_asked(self, client, admin, server):
-        node_id = await added(client, BEDROCK, admin)
+    async def test_a_cloud_that_does_not_list_is_refused_and_nothing_is_asked(self, client, admin, server):
+        node_id = await added(client, VERTEX_CLAUDE, admin)
 
         resp = await client.post(f'/portal/inference/nodes/{node_id}/discover', headers=admin)
 
         assert resp.status_code == 422
-        assert 'typed' in resp.json()['detail']
+        assert resp.json()['detail'] == (
+            f"Connection {node_id!r} is on vertex_anthropic, whose provider does not list its models: add each by "
+            'its id and test it'
+        )
         assert server.asked == []
 
     async def test_an_unknown_connection_is_404(self, client, admin, server):

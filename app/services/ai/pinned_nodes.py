@@ -34,6 +34,7 @@ from app.services.ai.node_registry import NodeRegistry
 from app.services.ai.org_connection import OrgConnection
 from app.services.ai.org_connection_rules import OrgConnectionRules
 from app.services.ai.pool_manager import PoolManager
+from app.services.ai.provider_models.enums import ListingState
 from app.services.ai.schemas import HealthState, ProbedNode
 
 logger = logging.getLogger(__name__)
@@ -95,14 +96,14 @@ class PinnedNodes:
             await self._rules.refuse_internal_address(backend.base_url)
         if await self._nodes.is_named(owner, name):
             raise ConnectionNameTaken(name)
-        own = not backend.kind.is_cloud
+        listed = backend.kind.lists_models
         created = await self._create(
             backend,
             name=name,
             owner=owner,
             by=by,
-            discovered_models=node.discovered_models if own else None,
-            detected_limits=node.detected_limits if own else [],
+            discovered_models=node.discovered_models if listed else None,
+            detected_limits=node.detected_limits if listed else [],
         )
         self._fleet_changed(owner)
         logger.info('Admin %s added inference node %s (owner %s)', by.user_id, created.node_id, owner)
@@ -140,19 +141,26 @@ class PinnedNodes:
         return OrgConnection(org_id=org_id, node=node)
 
     async def rediscover(self, node_id: str, *, by: PortalUser, probe: NodeHealthProbe) -> ProbedNode:
-        """Ask an own server what it serves now, with its stored address and key, and remember the answer.
+        """Ask the connection's provider what it offers now, with its stored address and credentials, and remember it.
 
-        Kept only when it answered with a list: an unreachable server or a
-        refused key leaves what was found before. The limits it reported
-        replace those reported before, so the router reads them at once. Raises `ModelsNotListed`
-        for a cloud's connection, and `NodeNotAdded` as `edit` does.
+        Kept only when it answered with a list: an unreachable server, refused
+        credentials or a provider that may not list leave what was found
+        before. The limits it reported replace those reported before, so the
+        router reads them at once. Raises `ModelsNotListed` for a kind whose
+        provider does not list (Vertex AI, Azure), and `NodeNotAdded` as `edit` does.
         """
         org_id, stored = self._split(await self._visible(node_id, by=by))
         backend = self._nodes.to_backend(stored, org_id)
+        if not backend.kind.lists_models:
+            raise ModelsNotListed(node_id, kind=backend.kind)
         if backend.kind.is_cloud:
-            raise ModelsNotListed(node_id)
-        served = await probe.list_models(base_url=backend.base_url, api_key=backend.api_key)
-        if served.health.state is not HealthState.UNREACHABLE and not served.needs_credentials:
+            listed = await probe.provider_models(backend)
+            served = ProbedNode.of_listing(listed)
+            kept = listed.listing is ListingState.LISTED
+        else:
+            served = await probe.list_models(base_url=backend.base_url, api_key=backend.api_key)
+            kept = served.health.state is not HealthState.UNREACHABLE and not served.needs_credentials
+        if kept:
             await self._nodes.put_discovered(org_id, node_id, models=served.models, detected=served.detected)
             self._fleet_changed(org_id)
         return served

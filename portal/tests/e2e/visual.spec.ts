@@ -239,3 +239,62 @@ for (const mode of ['light', 'dark'] as const) {
     }
   })
 }
+
+/**
+ * Adding a connection once its test has answered: an own server's models,
+ * every one ticked with the limits it reported, then its name.
+ *
+ * Not one of `VISUAL_ROUTES`: the step opens only after typing an address
+ * and pressing Test, so its fixture (`fixtures/api/connection-new.json`) is
+ * written to the shapes the server sends, the test's answer included, and
+ * the recorder leaves it alone.
+ */
+const CONNECTION_NEW = {
+  path: '/inference/nodes/new?kind=own',
+  name: 'connection-new',
+  signedIn: true,
+} as const
+
+for (const mode of ['light', 'dark'] as const) {
+  test.describe(`visual — adding a connection — ${mode}`, () => {
+    test.use({ colorScheme: mode, viewport: { width: 1440, height: 900 } })
+
+    const snapshot = `connection-new-models-${mode}`
+
+    test(`an own server's models after its test @ ${mode}`, { tag: '@needs-baseline' }, async ({ page }) => {
+      const baseline = baselineFor(snapshot)
+      const generating = test.info().config.updateSnapshots !== 'none'
+      test.skip(
+        !generating && !existsSync(join(SNAPSHOTS, baseline)),
+        `no baseline for this platform: ${baseline} — see docs/VISUAL_BASELINES.md`,
+      )
+
+      await page.clock.install({ time: NOW })
+      const unmatched: string[] = []
+      await replay(page, CONNECTION_NEW, unmatched)
+      await page.addInitScript(() => {
+        localStorage.setItem('igni_token', 'tok-e2e-visual')
+      })
+
+      await page.goto(CONNECTION_NEW.path)
+      await page.waitForLoadState('networkidle')
+      await page.getByRole('textbox', { name: 'Address' }).fill('http://gpu-rack-01.internal:8000/v1')
+      await page.getByRole('button', { name: 'Test connection' }).click()
+      await expect(page.getByRole('list', { name: 'Listed models' })).toBeVisible()
+      // The button keeps focus after the click; a ring in the picture is not the design.
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+      await page.waitForTimeout(700)
+      expect(unmatched, unmatched.join('\n')).toEqual([])
+
+      const fold = page.viewportSize()
+      await showWholePane(page)
+      await expect(page).toHaveScreenshot(`${snapshot}.png`, {
+        fullPage: true,
+        maxDiffPixels: 100,
+        animations: 'disabled',
+        caret: 'hide',
+      })
+      if (fold) await page.setViewportSize(fold)
+    })
+  })
+}

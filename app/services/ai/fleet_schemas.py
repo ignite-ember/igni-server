@@ -7,6 +7,7 @@ them.
 
 from pydantic import BaseModel
 
+from app.services.ai.providers.kinds import BackendKind
 from app.services.ai.schemas import BackendStatus
 
 
@@ -75,10 +76,13 @@ class NodeNotServing(LookupError):
 
 
 class ModelsNotListed(ValueError):
-    """A cloud connection's models are typed: its provider is never asked for a list."""
+    """The connection's provider does not list its models (Vertex AI, Azure): each is added by id and tested."""
 
-    def __init__(self, node_id: str) -> None:
-        super().__init__(f"Connection {node_id!r} is a cloud's: its models are typed, not listed by the provider")
+    def __init__(self, node_id: str, *, kind: BackendKind) -> None:
+        super().__init__(
+            f'Connection {node_id!r} is on {kind.value}, whose provider does not list its models: add each by its id '
+            'and test it'
+        )
         self.node_id = node_id
 
 

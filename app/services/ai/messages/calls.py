@@ -60,9 +60,11 @@ class CallerHeaders(BaseModel):
     betas: tuple[str, ...] = ()
 
 
-def sigv4(*, keys: AwsKeys, region: str, url: str, headers: dict[str, str], content: bytes) -> dict[str, str]:
-    """*headers* with Bedrock's SigV4 signature added, over exactly *content*."""
-    request = AWSRequest(method='POST', url=url, data=content, headers=dict(headers))
+def sigv4(
+    *, keys: AwsKeys, region: str, url: str, headers: dict[str, str], content: bytes, method: str = 'POST'
+) -> dict[str, str]:
+    """*headers* with Bedrock's SigV4 signature added, over exactly *method*, *url* and *content*."""
+    request = AWSRequest(method=method, url=url, data=content, headers=dict(headers))
     credentials = Credentials(keys.access_key_id, keys.secret_access_key, keys.session_token)
     SigV4Auth(credentials, 'bedrock', region).add_auth(request)
     return dict(request.headers.items())
