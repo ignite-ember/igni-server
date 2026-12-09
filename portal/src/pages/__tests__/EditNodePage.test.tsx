@@ -157,10 +157,10 @@ describe('The node edit page', () => {
     renderPage()
     const user = userEvent.setup()
 
-    await user.type(await screen.findByDisplayValue('igni-1.0-27b, legal-review'), ', third')
+    await user.type(await screen.findByDisplayValue('http://gpu-01.internal:8000/v1'), '2')
 
     expect(patched).toBe(false)
-    await user.tab()
+    await leave(user)
     await waitFor(() => expect(patched).toBe(true))
     expect(await screen.findByText('Saved')).toBeInTheDocument()
   })
@@ -175,7 +175,7 @@ describe('The node edit page', () => {
     renderPage()
     const user = userEvent.setup()
 
-    await user.type(await screen.findByRole('textbox', { name: /^models/i }), ', third')
+    await user.type(await screen.findByDisplayValue('http://gpu-01.internal:8000/v1'), '2')
     await leave(user)
 
     await waitFor(() => expect(sent).toHaveLength(1))
@@ -226,7 +226,7 @@ describe('The node edit page', () => {
     renderPage()
     const user = userEvent.setup()
 
-    await user.type(await screen.findByRole('textbox', { name: /^models/i }), ', third')
+    await user.type(await screen.findByDisplayValue('http://gpu-01.internal:8000/v1'), '2')
     await leave(user)
 
     expect(await screen.findByText(/already taken by a configured node/i)).toBeInTheDocument()
@@ -338,11 +338,12 @@ describe('The node edit page', () => {
       expect(sent[0]).toMatchObject({
         auth: 'client_secret',
         auth_settings: { tenant_id: 'tenant-1-2', client_id: 'client-1' },
-        // Its models and their provider names go back as stored: this tab does not type them.
-        models: ['gpt-5'],
-        model_ids: { 'gpt-5': 'acme-gpt5' },
       })
       expect(sent[0]).not.toHaveProperty('credential')
+      // Its models, their settings and their provider names are the Models tab's to save.
+      expect(sent[0]).not.toHaveProperty('models')
+      expect(sent[0]).not.toHaveProperty('model_settings')
+      expect(sent[0]).not.toHaveProperty('model_ids')
     })
 
     test('switching to a managed identity sends it with only its own setting', async () => {
@@ -391,9 +392,6 @@ describe('The node edit page', () => {
       expect(sent[0]).toEqual({
         project: 'acme-ai',
         region: 'us-central1',
-        models: ['gemini-pro'],
-        model_settings: [],
-        model_ids: { 'gemini-pro': 'google/gemini-2.5-pro' },
         enabled: true,
         auth: 'ambient',
         auth_settings: {},
@@ -426,9 +424,6 @@ describe('The node edit page', () => {
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0]).toEqual({
       base_url: '',
-      models: ['claude-opus-5-5'],
-      model_settings: [],
-      model_ids: {},
       enabled: true,
       auth: 'api_key',
       auth_settings: {},
@@ -451,9 +446,6 @@ describe('The node edit page', () => {
     await waitFor(() => expect(sent).toHaveLength(2))
     expect(sent[1]).toEqual({
       region: 'us-east-1',
-      models: ['claude-opus-5-5'],
-      model_settings: [],
-      model_ids: {},
       enabled: true,
       auth: 'assume_role',
       auth_settings: { role_arn: 'arn:aws:iam::1:role/r', external_id: 'ext-1' },

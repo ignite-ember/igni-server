@@ -342,21 +342,17 @@ function defaultsField(draft: NodeDraft): Pick<PinnedNodeInput, 'max_concurrent'
 }
 
 /**
- * The connection's own fields, saved whole so nothing is half-applied: where it is, what it
- * serves, how it signs in. Its defaults are saved on their own, and each model's settings go
- * back as stored, pruned to the models served. A secret goes only when one was typed — absent
- * keeps the stored one.
+ * The connection's own fields, saved whole so nothing is half-applied: where it is, how it signs
+ * in, whether it is on. Its defaults are saved on their own, and its models — with each model's
+ * settings and provider name — are saved on the Models tab and on each model's page. Saving a
+ * connection here can change none of them, whatever this page last saw. A secret goes only when
+ * one was typed — absent keeps the stored one.
  */
 export function pinnedNodeUpdateOf(draft: NodeDraft, method: AuthMethodInfo | undefined): PinnedNodeUpdate {
-  const update: PinnedNodeUpdate = {
-    models: modelsIn(draft.modelsText),
-    model_settings: modelSettingsFor(modelsIn(draft.modelsText), draft.modelSettings),
-    enabled: draft.enabled,
-    ...addressOf(draft, false),
-  }
+  const update: PinnedNodeUpdate = { enabled: draft.enabled, ...addressOf(draft, false) }
   if (!isCloud(draft.kind)) return draft.apiKey ? { ...update, api_key: draft.apiKey } : update
   if (!method) throw new Error('A cloud backend cannot be saved before its auth methods have loaded')
-  return { ...update, model_ids: parseModelIds(draft.modelIdsText).pairs, ...authFields(method, draft.auth) }
+  return { ...update, ...authFields(method, draft.auth) }
 }
 
 /** A name suggested from the address's first host label, or none for an unparseable URL. */

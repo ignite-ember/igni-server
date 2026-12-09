@@ -54,12 +54,13 @@ function signedInAs(me: Record<string, unknown>) {
   )
 }
 
-/** The stored connection, every model test asked (with its query), and every PATCH sent. */
+/** Every model test asked (with its query), every PATCH sent, and the stored connection as each PATCH left it. */
 function serve(answer: (model: string) => Partial<ModelTestResult>) {
   const tested: { model: string; orgId: string | null }[] = []
   const sent: PinnedNodeUpdate[] = []
+  let stored: PinnedNode = VERTEX
   server.use(
-    http.get('/v1/portal/inference/nodes/vertex-1', () => HttpResponse.json(VERTEX)),
+    http.get('/v1/portal/inference/nodes/vertex-1', () => HttpResponse.json(stored)),
     http.post('/v1/portal/inference/nodes/vertex-1/models/test', async ({ request }) => {
       const { model } = (await request.json()) as { model: string }
       tested.push({ model, orgId: new URL(request.url).searchParams.get('org_id') })
@@ -68,10 +69,11 @@ function serve(answer: (model: string) => Partial<ModelTestResult>) {
     http.patch('/v1/portal/inference/nodes/vertex-1', async ({ request }) => {
       const body = (await request.json()) as PinnedNodeUpdate
       sent.push(body)
-      return HttpResponse.json({ ...VERTEX, ...body })
+      stored = { ...stored, ...body }
+      return HttpResponse.json(stored)
     }),
   )
-  return { tested, sent }
+  return { tested, sent, stored: () => stored }
 }
 
 async function openAddModel() {
@@ -102,6 +104,35 @@ describe('Add model on a saved connection', () => {
       model_ids: { 'gemini-2.5-pro': 'google/gemini-2.5-pro', 'gemini-2.5-flash': 'google/gemini-2.5-flash' },
     })
     expect(await screen.findByText('gemini-2.5-flash added')).toBeInTheDocument()
+  })
+
+  test('a model added here is still served after the connection itself is saved', async () => {
+    const { sent, stored } = serve(() => ({}))
+    renderPage()
+    const user = await openAddModel()
+
+    await user.type(screen.getByRole('textbox', { name: 'Model ID' }), 'google/gemini-2.5-flash')
+    await user.click(screen.getByRole('button', { name: 'Test google/gemini-2.5-flash' }))
+    expect(await screen.findByText('Answers · 300 ms')).toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: 'Add model' }).at(-1)!)
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(stored().models).toEqual(['gemini-2.5-pro', 'gemini-2.5-flash'])
+
+    // The connection's own settings are saved from the Connection tab. That save
+    // knows nothing about its models, so it cannot undo what was just added.
+    await user.click(screen.getByRole('button', { name: 'Connection' }))
+    const region = await screen.findByRole('textbox', { name: /region/i })
+    await user.clear(region)
+    await user.type(region, 'us-central1')
+    await user.click(screen.getByRole('heading', { level: 1 }))
+
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[1]).toMatchObject({ region: 'us-central1' })
+    expect(sent[1]).not.toHaveProperty('models')
+    expect(sent[1]).not.toHaveProperty('model_settings')
+    expect(sent[1]).not.toHaveProperty('model_ids')
+    expect(stored().models).toEqual(['gemini-2.5-pro', 'gemini-2.5-flash'])
+    expect(stored().model_ids).toEqual({ 'gemini-2.5-pro': 'google/gemini-2.5-pro', 'gemini-2.5-flash': 'google/gemini-2.5-flash' })
   })
 
   test('an untested model is not added until it is tested or added anyway', async () => {

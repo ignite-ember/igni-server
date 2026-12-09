@@ -8,16 +8,16 @@
  */
 import { describe, expect, test } from 'vitest'
 
-import type { AuthMethodInfo, NodeProbeResult } from '../../../types'
+import type { AuthMethodInfo, NodeProbeResult, PinnedNode } from '../../../types'
 import {
   addressOf,
   connectionDraftOf,
+  draftOf,
   draftProblem,
   EMPTY_DRAFT,
   type NodeDraft,
   INHERITED,
   modelRowProblem,
-  modelSettingsDraftOf,
   parseModelIds,
   pinnedNodeOf,
   pinnedNodeUpdateOf,
@@ -160,41 +160,44 @@ describe('pinnedNodeOf', () => {
 describe('the edit request', () => {
   test("carries the connection's own fields, not its defaults, which are saved on their own", () => {
     expect(pinnedNodeUpdateOf({ ...AZURE, maxOutputTokens: '16000', maxConcurrent: 8 }, AMBIENT)).toEqual({
-      models: ['gpt-5'],
-      model_settings: [],
       enabled: true,
       base_url: 'https://acme.openai.azure.com/openai/v1',
-      model_ids: {},
       auth: 'ambient',
       auth_settings: {},
     })
   })
 
-  test("each model's stored settings go back with it, pruned to the models still served", () => {
-    const draft: NodeDraft = {
-      ...AZURE,
-      modelsText: 'gpt-5, mini',
-      modelSettings: { mini: { ...INHERITED, enabled: false }, gone: { ...INHERITED, maxConcurrent: '2' }, 'gpt-5': INHERITED },
+  test('carries no models, no settings and no provider names, whatever the connection serves', () => {
+    // Models are saved on the Models tab and on each model's page. A save from the
+    // connection tab that carried any of these would undo what those did since the
+    // page last loaded the connection.
+    const stored: PinnedNode = {
+      node_id: 'azure-eu',
+      base_url: 'https://acme.openai.azure.com/openai/v1',
+      models: ['gpt-5', 'mini'],
+      model_settings: [
+        { model: 'mini', enabled: false, multimodal: null, max_output_tokens: null, max_concurrent: null, prompt_cache_ttl: null },
+      ],
+      max_concurrent: 64,
+      multimodal: false,
+      enabled: true,
+      has_api_key: false,
+      kind: 'azure_openai',
+      region: null,
+      project: null,
+      model_ids: { 'gpt-5': 'acme-gpt5' },
+      auth: 'ambient',
+      auth_settings: {},
+      has_credential: false,
     }
-    expect(pinnedNodeUpdateOf(draft, AMBIENT).model_settings).toEqual([
-      { model: 'mini', enabled: false, multimodal: null, max_output_tokens: null, max_concurrent: null, prompt_cache_ttl: null },
-    ])
-  })
+    const own: PinnedNode = { ...stored, kind: 'openai', base_url: 'http://gpu-1:8000/v1', auth: 'api_key', model_ids: {} }
 
-  test("a Claude model's hour-long prompt cache goes back with it, and alone keeps its entry", () => {
-    const draft: NodeDraft = { ...AZURE, modelsText: 'gpt-5', modelSettings: { 'gpt-5': { ...INHERITED, promptCacheTtl: '1h' } } }
-    expect(pinnedNodeUpdateOf(draft, AMBIENT).model_settings).toEqual([
-      { model: 'gpt-5', enabled: null, multimodal: null, max_output_tokens: null, max_concurrent: null, prompt_cache_ttl: '1h' },
-    ])
-  })
-
-  test("a stored hour or five minutes reads back as set; none takes the connection's", () => {
-    const stored = modelSettingsDraftOf([
-      { model: 'a', enabled: null, multimodal: null, max_output_tokens: null, max_concurrent: null, prompt_cache_ttl: '1h' },
-      { model: 'b', enabled: false, multimodal: null, max_output_tokens: null, max_concurrent: null, prompt_cache_ttl: '5m' },
-      { model: 'c', enabled: false, multimodal: null, max_output_tokens: null, max_concurrent: null },
-    ])
-    expect([stored.a.promptCacheTtl, stored.b.promptCacheTtl, stored.c.promptCacheTtl]).toEqual(['1h', '5m', null])
+    for (const [node, method] of [[stored, AMBIENT], [own, undefined]] as const) {
+      const update = pinnedNodeUpdateOf(draftOf(node), method)
+      expect(update).not.toHaveProperty('models')
+      expect(update).not.toHaveProperty('model_settings')
+      expect(update).not.toHaveProperty('model_ids')
+    }
   })
 
   test('the add form refuses a maximum output that is not a whole number of at least 1', () => {
