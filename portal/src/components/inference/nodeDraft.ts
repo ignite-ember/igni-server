@@ -1,4 +1,4 @@
-import type { AuthMethodInfo, BackendKind, ConnectionDraft, ModelSettings, NodeProbeRequest, PinnedNode, PinnedNodeInput, PinnedNodeUpdate } from '../../types'
+import type { AuthMethodInfo, BackendKind, ConnectionDraft, ModelSettings, PinnedNode, PinnedNodeInput, PinnedNodeUpdate } from '../../types'
 import { type AuthDraft, authComplete, authFields } from './auth'
 import { isCloud, KINDS } from './kinds'
 
@@ -46,10 +46,6 @@ export function draftOf(node: PinnedNode): NodeDraft {
     auth: { method: node.auth, settings: node.auth_settings, secret: '' },
   }
 }
-
-/** The help text of the maximum output field. */
-export const MAX_OUTPUT_HINT =
-  'The longest reply, in tokens, a request may ask of it; a request asking for more is held to this. Blank leaves each model to what its server reports, else the provider’s default, which can be lower than the model allows. The default for each of its models.'
 
 /** The typed maximum output: a whole number, null when blank, undefined when it is not one. */
 export function maxOutputOf(draft: NodeDraft): number | null | undefined {
@@ -115,7 +111,7 @@ export function modelRowProblem(model: string, row: ModelSettingsDraft, connecti
 }
 
 /** One model's settings to send, or null when it sets nothing. */
-export function modelSettingOf(model: string, row: ModelSettingsDraft): ModelSettings | null {
+function modelSettingOf(model: string, row: ModelSettingsDraft): ModelSettings | null {
   const setting: ModelSettings = {
     model,
     enabled: row.enabled,
@@ -215,10 +211,6 @@ export function connectionDraftOf(draft: NodeDraft, method: AuthMethodInfo | und
   return { kind: draft.kind, ...addressOf(draft, true), ...authFields(method, draft.auth) }
 }
 
-export function probeRequestOf(draft: NodeDraft): NodeProbeRequest {
-  return { base_url: draft.baseUrl, api_key: draft.apiKey || undefined }
-}
-
 /**
  * The connection's own fields, saved whole so nothing is half-applied: where it is, how it signs
  * in, whether it is on. Its defaults are saved on their own, and its models — with each model's
@@ -231,19 +223,4 @@ export function pinnedNodeUpdateOf(draft: NodeDraft, method: AuthMethodInfo | un
   if (!isCloud(draft.kind)) return draft.apiKey ? { ...update, api_key: draft.apiKey } : update
   if (!method) throw new Error('A cloud backend cannot be saved before its auth methods have loaded')
   return { ...update, ...authFields(method, draft.auth) }
-}
-
-/** A name suggested from the address's first host label, or none for an unparseable URL. */
-export function suggestedNodeId(baseUrl: string): string | null {
-  try {
-    return new URL(baseUrl).hostname.split('.')[0]
-  } catch {
-    return null
-  }
-}
-
-/** `models` with `name` flipped, refusing to empty it: a node routed for no model does nothing. */
-export function toggledModels(models: string[], name: string): string[] {
-  const next = models.includes(name) ? models.filter((m) => m !== name) : [...models, name]
-  return next.length === 0 ? models : next
 }
