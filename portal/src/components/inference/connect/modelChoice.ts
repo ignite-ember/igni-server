@@ -6,6 +6,7 @@
 
 import type { BackendKind, DetectedLimits, ListedModel, ModelTestResult } from '../../../types'
 import type { Status } from '../../../ui/StatusDot'
+import type { ModelSettingsDraft } from '../nodeDraft'
 import type { ProviderId } from './providers'
 
 /** One model added by its ID: what the provider calls it, what igni calls it, and how its test went. */
@@ -67,6 +68,22 @@ export function nameFromId(id: string): string {
   return name
 }
 
+/** The name igni's users ask for, as the row has it: what was typed, else from the ID. */
+export function nameOf(row: AddedModel): string {
+  return row.name.trim() || nameFromId(row.providerId)
+}
+
+/** *settings* with *from*'s entry moved to *to*, when a model's name in igni changed under it. */
+export function renamedSettings(
+  settings: Record<string, ModelSettingsDraft>,
+  from: string,
+  to: string,
+): Record<string, ModelSettingsDraft> {
+  if (from === to || settings[from] === undefined) return settings
+  const { [from]: moved, ...others } = settings
+  return { ...others, [to]: others[to] ?? moved }
+}
+
 /** A Bedrock inference profile: a geography's prefix (`eu.`, `global.`) or an application profile's ARN. */
 export function isBedrockProfile(id: string): boolean {
   return /^(?:global|us|us-gov|eu|apac|jp|au|ca)\./.test(id) || /:(?:application-)?inference-profile\//.test(id)
@@ -103,9 +120,7 @@ export function matches(model: ListedModel, query: string): boolean {
 /** Every model to add: the ticked ones in the listing's order, each by its ID, then the rows with an ID. */
 export function chosenModels(listed: ListedModel[], selected: string[], added: AddedModel[]): ChosenModel[] {
   const ticked = listed.filter((m) => selected.includes(m.id)).map((m) => ({ name: m.id, providerId: m.id }))
-  const typed = added
-    .filter((row) => row.providerId.trim())
-    .map((row) => ({ name: (row.name.trim() || nameFromId(row.providerId)), providerId: row.providerId.trim() }))
+  const typed = added.filter((row) => row.providerId.trim()).map((row) => ({ name: nameOf(row), providerId: row.providerId.trim() }))
   return [...ticked, ...typed]
 }
 
@@ -124,7 +139,7 @@ export interface RowProblem {
 /** Why *row* cannot be added yet, or null when it can: it needs a passing test, or to be added anyway. */
 export function rowProblem(row: AddedModel, taken: (name: string) => boolean): RowProblem | null {
   if (!row.providerId.trim()) return null
-  const name = row.name.trim() || nameFromId(row.providerId)
+  const name = nameOf(row)
   if (taken(name)) return { message: `Another model here is already called ${name}. Give this one a different name.`, anyway: false }
   if (row.test?.outcome === 'bad_credentials') {
     return { message: 'The provider refused the credentials, so this model cannot be added with them.', anyway: false }

@@ -16,7 +16,16 @@ import { countOf } from '../../../utils/plural'
 import { defaultAuth } from '../auth'
 import { credentialsField, type FieldErrors, refusalField } from '../fieldErrors'
 import { connectionPath, INFERENCE_STATUS_KEY } from '../fleet'
-import { connectionDraftOf, EMPTY_DRAFT, type NodeDraft } from '../nodeDraft'
+import {
+  connectionDraftOf,
+  EMPTY_DRAFT,
+  INHERITED,
+  type ModelSettingsDraft,
+  type NodeDraft,
+  modelRowProblem,
+  modelSettingsFor,
+  withModelSetting,
+} from '../nodeDraft'
 import { OVERVIEW_KEY } from '../useOverviewOrgs'
 import { useViewedOrg } from '../useViewedOrg'
 import { AccessFields } from './AccessFields'
@@ -27,12 +36,15 @@ import {
   chosenModels,
   modelIdsOf,
   nameFromId,
+  nameOf,
   newRow,
   orderedListing,
+  renamedSettings,
   rowProblem,
   selectionAfter,
   untested,
 } from './modelChoice'
+import { ModelSettingsStep } from './ModelSettingsStep'
 import { ModelsStep } from './ModelsStep'
 import { NAME_PATTERN, type Provider, suggestedName } from './providers'
 import '../inference.css'
@@ -43,9 +55,10 @@ const DRAFT_MODEL_TEST = '/portal/inference/nodes/draft/models/test'
 /**
  * Steps two to four of adding a connection, opening in order: where it is
  * and how igni signs in, tested against the provider; its models, ticked in
- * what the provider listed or added one by one and tested; its name. A key
- * the provider refused is never saved. Changing anything the test used
- * clears its answer, so what is added is always what was tested.
+ * what the provider listed or added one by one and tested, each with the
+ * settings it takes for itself; its name. A key the provider refused is
+ * never saved. Changing anything the test used clears its answer, so what
+ * is added is always what was tested.
  */
 export function NewConnectionForm({ provider, methods, back }: { provider: Provider; methods: AuthMethodInfo[]; back: string }) {
   const navigate = useNavigate()
@@ -64,6 +77,7 @@ export function NewConnectionForm({ provider, methods, back }: { provider: Provi
   const [addedAnyway, setAddedAnyway] = useState(false)
   const [selected, setSelected] = useState<string[]>([])
   const [rows, setRows] = useState<AddedModel[]>([])
+  const [settings, setSettings] = useState<Record<string, ModelSettingsDraft>>({})
   const [name, setName] = useState('')
   const [nameEdited, setNameEdited] = useState(false)
   const [nameError, setNameError] = useState<string | null>(null)
@@ -121,7 +135,10 @@ export function NewConnectionForm({ provider, methods, back }: { provider: Provi
   }
 
   function changeRow(next: AddedModel) {
+    const before = rows.find((row) => row.key === next.key)
     setRows((current) => current.map((row) => (row.key === next.key ? next : row)))
+    // The settings follow the model when the name igni asks for it changes.
+    if (before) setSettings((current) => renamedSettings(current, nameOf(before), nameOf(next)))
   }
 
   async function testRow(key: string) {
@@ -192,6 +209,7 @@ export function NewConnectionForm({ provider, methods, back }: { provider: Provi
     const refused = rows.some((r) => r.test?.outcome === 'bad_credentials')
     const rowsBlocked = rows.some((r) => problemOf(r) !== null)
     const modelsMissing = models.length === 0 ? 'Choose at least one model, or nothing will be sent to this connection.' : null
+    const settingsRefused = models.map((m) => modelRowProblem(m.name, settings[m.name] ?? INHERITED, draft.maxConcurrent)).find((p) => p !== null) ?? null
     const trimmed = name.trim()
     const badName = !trimmed
       ? 'Give the connection a name.'
@@ -200,7 +218,7 @@ export function NewConnectionForm({ provider, methods, back }: { provider: Provi
         : 'Use only letters, digits, dots, dashes and underscores.'
     setModelsError(modelsMissing)
     setNameError(badName)
-    if (refused || rowsBlocked || modelsMissing || badName) {
+    if (refused || rowsBlocked || modelsMissing || settingsRefused || badName) {
       window.setTimeout(() => document.querySelector('.new-connection [role="alert"]')?.scrollIntoView?.({ block: 'center' }), 0)
       return
     }
@@ -209,6 +227,7 @@ export function NewConnectionForm({ provider, methods, back }: { provider: Provi
       ...connectionDraftOf(draft, method),
       models: names,
       model_ids: modelIdsOf(models),
+      model_settings: modelSettingsFor(names, settings),
       ...(check?.listing === 'listed' ? { discovered_models: listed.map((m) => m.id), detected_limits: check.detected } : {}),
       ...(org.orgId ? { org_id: org.orgId } : {}),
     })
@@ -278,6 +297,17 @@ export function NewConnectionForm({ provider, methods, back }: { provider: Provi
           problemOf={(row) => (tried ? problemOf(row) : null)}
           error={modelsError}
           untestable={addedAnyway}
+        />
+      )}
+
+      {mode && (
+        <ModelSettingsStep
+          kind={draft.kind}
+          models={names}
+          settings={settings}
+          onChange={(model, change) => setSettings((current) => withModelSetting(current, model, change))}
+          maxConcurrent={draft.maxConcurrent}
+          showProblems={tried}
         />
       )}
 

@@ -73,7 +73,12 @@ const MESSAGES_API_KINDS: ReadonlySet<BackendKind> = new Set<BackendKind>(['anth
 
 /** Whether the connection serves Claude on the Messages API, where a prompt cache's lifetime can be set. */
 export function servesClaude(node: PinnedNode): boolean {
-  return MESSAGES_API_KINDS.has(node.kind)
+  return servesClaudeKind(node.kind)
+}
+
+/** Whether *kind* is on the Messages API, where a prompt cache's lifetime can be set — asked before the connection exists. */
+export function servesClaudeKind(kind: BackendKind): boolean {
+  return MESSAGES_API_KINDS.has(kind)
 }
 
 /** What igni sends on the Messages API when nothing sets or reports a max output (igni-core's fallback). */

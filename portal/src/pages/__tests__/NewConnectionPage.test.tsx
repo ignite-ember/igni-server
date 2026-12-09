@@ -212,7 +212,9 @@ describe('Your own server', () => {
     expect(list.getByRole('checkbox', { name: /legal-review/ })).toBeChecked()
     expect(list.getByText('max output 32.8k · context 131.1k')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('gpu-01')
-    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
+    // Each model offers its own settings, and the connection's defaults are not asked for here.
+    const own = within(screen.getByRole('table', { name: "Each model's own settings" }))
+    expect(own.getAllByRole('row')).toHaveLength(3)
 
     await user.click(addButton())
     await waitFor(() => expect(sent).toHaveLength(1))
@@ -223,10 +225,12 @@ describe('Your own server', () => {
       auth: 'none',
       models: ['igni-1.0-27b', 'legal-review'],
       model_ids: {},
+      model_settings: [],
       discovered_models: ['igni-1.0-27b', 'legal-review'],
       detected_limits: OWN_CHECK.detected,
     } satisfies PinnedNodeInput)
   })
+
 
   test('once added it opens on the new connection’s Models tab, saying how many models are on', async () => {
     serve()
@@ -487,7 +491,52 @@ describe('A provider that does not list', () => {
       auth_settings: {},
       models: ['gemini-2.5-pro'],
       model_ids: { 'gemini-2.5-pro': 'google/gemini-2.5-pro' },
+      model_settings: [],
     } satisfies PinnedNodeInput)
+  })
+
+  test("a model's own settings are sent with the connection, and follow the model when it is renamed", async () => {
+    const { sent } = serve({ check: VERTEX_CHECK })
+    renderPage('?kind=vertex_openai')
+    const user = userEvent.setup()
+
+    await testVertex(user)
+    await user.type(screen.getByRole('textbox', { name: 'Model ID' }), 'google/gemini-2.5-pro')
+    await user.click(screen.getByRole('button', { name: 'Test google/gemini-2.5-pro' }))
+    expect(await screen.findByText('Answers · 410 ms')).toBeInTheDocument()
+
+    await user.type(screen.getByRole('spinbutton', { name: 'Max output tokens for gemini-2.5-pro' }), '32000')
+    await user.type(screen.getByRole('spinbutton', { name: 'Requests at a time for gemini-2.5-pro' }), '8')
+    await user.click(screen.getByRole('switch', { name: 'gemini-2.5-pro switched on' }))
+    // The name igni asks for it changes; what was typed for the model goes with it.
+    await user.clear(screen.getByRole('textbox', { name: 'Name in igni' }))
+    await user.type(screen.getByRole('textbox', { name: 'Name in igni' }), 'gemini-pro')
+
+    await user.click(addButton())
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({
+      models: ['gemini-pro'],
+      model_ids: { 'gemini-pro': 'google/gemini-2.5-pro' },
+      model_settings: [
+        { model: 'gemini-pro', enabled: false, multimodal: null, max_output_tokens: 32000, max_concurrent: 8, prompt_cache_ttl: null },
+      ],
+    })
+  })
+
+  test("a model's settings that cannot be saved are said under it, and nothing is added", async () => {
+    const { sent } = serve({ check: VERTEX_CHECK })
+    renderPage('?kind=vertex_openai')
+    const user = userEvent.setup()
+
+    await testVertex(user)
+    await user.type(screen.getByRole('textbox', { name: 'Model ID' }), 'google/gemini-2.5-pro')
+    await user.click(screen.getByRole('button', { name: 'Test google/gemini-2.5-pro' }))
+    expect(await screen.findByText('Answers · 410 ms')).toBeInTheDocument()
+    await user.type(screen.getByRole('spinbutton', { name: 'Requests at a time for gemini-2.5-pro' }), '500')
+
+    await user.click(addButton())
+    expect(await screen.findByText("Requests at a time for gemini-2.5-pro is a whole number from 1 to 64 (the connection's), or blank.")).toBeInTheDocument()
+    expect(sent).toHaveLength(0)
   })
 
   test('a model not tested, or not passing, is added only when the person says to add it anyway', async () => {

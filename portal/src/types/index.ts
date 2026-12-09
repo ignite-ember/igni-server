@@ -233,6 +233,8 @@ export interface PinnedNodeInput {
   org_id?: string
   base_url?: string
   models: string[]
+  /** Each served model's own settings; a model left out takes the connection's defaults. */
+  model_settings?: ModelSettings[]
   api_key?: string
   /** An own server: everything its /models listed, served or not. */
   discovered_models?: string[]
