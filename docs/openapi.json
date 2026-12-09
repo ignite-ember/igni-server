@@ -2901,6 +2901,14 @@
             "title": "Taken At",
             "type": "string"
           },
+          "unstartable": {
+            "items": {
+              "$ref": "#/components/schemas/UnstartableVms"
+            },
+            "maxItems": 5000,
+            "title": "Unstartable",
+            "type": "array"
+          },
           "vms": {
             "items": {
               "$ref": "#/components/schemas/LiveVm"
@@ -11179,6 +11187,13 @@
           "summary": {
             "$ref": "#/components/schemas/CloudLiveSummary"
           },
+          "unstartable": {
+            "items": {
+              "$ref": "#/components/schemas/OrgUnstartable"
+            },
+            "title": "Unstartable",
+            "type": "array"
+          },
           "waiting": {
             "items": {
               "$ref": "#/components/schemas/OrgWaiter"
@@ -11945,6 +11960,36 @@
           "role"
         ],
         "title": "OrgSummary",
+        "type": "object"
+      },
+      "OrgUnstartable": {
+        "description": "How many of the organisation's suspended VMs are bound to an image that will not start them.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "image": {
+            "title": "Image",
+            "type": "string"
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          }
+        },
+        "required": [
+          "image",
+          "count"
+        ],
+        "title": "OrgUnstartable",
         "type": "object"
       },
       "OrgVmQuotaBody": {
@@ -17655,6 +17700,39 @@
           }
         },
         "title": "ToolCallFunction",
+        "type": "object"
+      },
+      "UnstartableVms": {
+        "description": "How many of an organisation's suspended VMs on a node are bound to an image that node does not keep.",
+        "properties": {
+          "count": {
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "image": {
+            "minLength": 1,
+            "title": "Image",
+            "type": "string"
+          },
+          "node_id": {
+            "minLength": 1,
+            "title": "Node Id",
+            "type": "string"
+          },
+          "org_id": {
+            "minLength": 1,
+            "title": "Org Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "node_id",
+          "image",
+          "count"
+        ],
+        "title": "UnstartableVms",
         "type": "object"
       },
       "UpdateAppRequest": {

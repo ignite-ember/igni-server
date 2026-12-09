@@ -32,6 +32,7 @@ import type { CloudUsageHistory } from './types'
 import { useCloudUsage } from './useCloudUsage'
 import { useLiveSamples } from './useLiveSamples'
 import { assignPalette, capacityLine, cpuCapacityLine, cpuElsewhereLayer, elsewhereLayer, endsNow, formatCpu, formatMoment, formatRate, localDay, nodeIds, RANGE_PRESETS, stack, vmLayers, type Palette, type StackLayer, type UsageRange, type VmFigure } from './usageModel'
+import { unstartableSentences } from './unstartable'
 import { WorkspacesTable } from './WorkspacesTable'
 import { workspaceRows, type WorkspaceRow } from './workspaceRows'
 import './usage.css'
@@ -229,6 +230,7 @@ export function UsageTab({ frame, orgId, now = () => new Date() }: { frame?: Pag
   }, [isLive, reachesNow, history.data, samples])
   const palette = useMemo(() => assignPalette(usage?.vms ?? []), [usage])
   const nodes = allNodes(usage, live.data?.live)
+  const unstartable = unstartableSentences(live.data?.live)
   const node = nodeId && nodes.includes(nodeId) ? nodeId : null
   const rows = useMemo(() => workspaceRows({ live: live.data?.live, history: history.data, palette, nodeId: node, held: keepAwake.windows }), [live.data, history.data, palette, node, keepAwake.windows])
   const highlightRow = rows.find((r) => r.key === highlighted) ?? null
@@ -252,6 +254,17 @@ export function UsageTab({ frame, orgId, now = () => new Date() }: { frame?: Pag
   return (
     <PageShell title={frame?.title ?? 'Usage'} tabs={frame?.tabs} subtitle="Who is awake now, what each workspace used over time, and how they fill the nodes together.">
       <div className="usage">
+        {/* A fact for whoever runs the servers: above everything, since no range or node changes it. */}
+        {unstartable.length > 0 && (
+          <Callout tone="attention">
+            {unstartable.map((sentence, i) => (
+              <span key={sentence}>
+                {i > 0 && <br />}
+                {sentence}
+              </span>
+            ))}
+          </Callout>
+        )}
         {/* Live whatever range is picked, so it sits above the range and node it does not follow. */}
         <section className="usage-now" aria-labelledby="usage-now">
           <header className="usage-chart-head">

@@ -74,6 +74,14 @@ export interface LiveNode {
   disks?: LiveNodeDisk[] | null
 }
 
+/** Suspended workspaces bound to an image their server does not keep, so they will not start. */
+export interface UnstartableWorkspaces {
+  /** The node; super admin only, null for an organisation's admin. */
+  node_id: string | null
+  image: string
+  count: number
+}
+
 export interface LiveSummary {
   awake: number
   producers_total: number
@@ -98,4 +106,6 @@ export interface CloudLive {
   waiting?: OrgWaiter[]
   /** The cloud applies this organisation's running limits as saved. */
   capacity_enforced?: boolean
+  /** The suspended workspaces that will not start, by image; absent from an older server and when there are none. */
+  unstartable?: UnstartableWorkspaces[]
 }

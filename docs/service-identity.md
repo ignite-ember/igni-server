@@ -1417,6 +1417,17 @@ older igni server ignores them), which `cloud-usage` reads and the retention rou
 a producer the snapshot does not name is `asleep`; a snapshot older than
 three of its intervals, or none at all, is `stale`.
 
+**Workspaces that will not start.** A node installed by hand may not keep
+the image its suspended VMs are bound to. The snapshot may carry
+`unstartable`: one entry per organisation, node and image,
+`{org_id, node_id, image, count}`, `count` from 1 (a `count` below 1 is a
+gateway's bug and the server refuses the snapshot, 422), absent or empty
+when there are none. The organisation's live view lists its own as
+`unstartable`: `{node_id, image, count}` per node and image for a super
+admin, and per image with `node_id: null` and the counts summed over the
+nodes for the organisation's admins. Cloud workspaces · Usage says so in a
+callout above Now, one sentence per entry.
+
 The organisation is in the path because the super admin defines and
 assigns profiles in any organisation without being a member of it.
 Copying a group copies its profile.

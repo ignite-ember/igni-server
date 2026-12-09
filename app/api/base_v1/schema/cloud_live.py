@@ -123,6 +123,16 @@ class LiveWaiter(BaseModel):
     detail: LiveWaiterDetail | None = None
 
 
+class UnstartableVms(BaseModel):
+    """How many of an organisation's suspended VMs on a node are bound to an image that node does not keep."""
+
+    org_id: str = Field(min_length=1)
+    node_id: str = Field(min_length=1)
+    image: str = Field(min_length=1)
+    #: Never 0: an entry with none is not sent.
+    count: int = Field(ge=1)
+
+
 class CloudLiveReport(BaseModel):
     """The gateway's whole snapshot; it replaces the previous one."""
 
@@ -136,6 +146,8 @@ class CloudLiveReport(BaseModel):
     """Its limits' source and revision; null from a Fleet before 0.1.17."""
     waiting: list[LiveWaiter] = Field(default_factory=list, max_length=5000)
     """The oldest 5000 wakes waiting for room."""
+    unstartable: list[UnstartableVms] = Field(default_factory=list, max_length=5000)
+    """One entry per organisation, node and image; absent or empty when there are none."""
 
     @property
     def enforces_limits(self) -> bool:
@@ -218,6 +230,15 @@ class OrgWaiter(BaseModel):
     """The node's own refusal; super admins only, null otherwise."""
 
 
+class OrgUnstartable(BaseModel):
+    """How many of the organisation's suspended VMs are bound to an image that will not start them."""
+
+    #: The node; super admin only, null otherwise.
+    node_id: str | None = None
+    image: str
+    count: int
+
+
 class CloudLiveSummary(BaseModel):
     """The organisation's cloud in a line."""
 
@@ -250,3 +271,5 @@ class OrgCloudLive(BaseModel):
     waiting: list[OrgWaiter] = Field(default_factory=list)
     capacity_enforced: bool = False
     """The gateway enforces running limits and has applied every saved change."""
+    unstartable: list[OrgUnstartable] = Field(default_factory=list)
+    """Its suspended VMs that will not start: by node and image for a super admin, by image otherwise."""
