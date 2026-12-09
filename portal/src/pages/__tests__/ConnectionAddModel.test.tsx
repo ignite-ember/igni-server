@@ -23,7 +23,7 @@ const VERTEX: PinnedNode = {
   discovered_models: null,
   max_concurrent: 16,
   multimodal: false,
-  model_settings: [{ model: 'gemini-2.5-pro', enabled: null, multimodal: true, max_output_tokens: null, max_concurrent: null }],
+  model_settings: [{ model: 'gemini-2.5-pro', enabled: null, multimodal: true, max_output_tokens: null, max_concurrent: null, prompt_cache_ttl: null }],
   enabled: true,
   has_api_key: false,
   kind: 'vertex_openai',
