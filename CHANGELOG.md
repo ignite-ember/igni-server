@@ -13,7 +13,19 @@ is how a release is cut.
 Security fixes are listed under **Security** with their advisory or CVE
 identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
-## [Unreleased]
+## [0.16.0] - 2026-12-09
+
+The unchecked mode and the layer builds that say what they are doing. An org admin can let a group's people run igni
+with **no checks at all** — one switch on the group's General tab, off until they turn it on, and the signed pack
+carries it only while it is on. A profile's layer build is shown **while it runs**, with when it started and the step
+it is in, so a workspace that waits for its packages no longer looks broken. The offline bundle carries Fleet 0.1.18,
+whose guest image runs igni-core 1.0.26, and the `igni-decisions` image installs igni-core 1.0.26. The chart is 0.7.0.
+
+Nothing is removed. Shared-plane migrations: none. Tenant migration `t0054_layer_building` (`vm_profile_builds.
+started_at`, `vm_profile_builds.step`, both null) and `t0053_allow_unchecked` (`org_groups.allow_unchecked`, not null,
+default false). No backfill.
+
+What a customer has to do: upgrade Fleet to 0.1.18 first (node agents and the gateway), then igni server 0.16.0.
 
 ### Added
 
@@ -27,6 +39,20 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   it. A copied group starts with it off. Needs igni-core with unchecked mode.
 
   Migration: tenant `t0053_allow_unchecked` (`org_groups.allow_unchecked`, not null, default false). No backfill.
+
+- **A layer build is shown while it runs** (customer ask E-A4). The gateway reports a build while it is going, so the
+  profile's Packages tab says **"Building… started 10:41 (apt install)"** instead of the previous result, and the
+  person whose workspace waits for it is told so in the app rather than that their cloud is unavailable. The report
+  gains `started_at` and `step`; the state gains `building`; a running build is not a failure, so no Rebuild is
+  offered while it runs.
+
+  Migration: tenant `t0054_layer_building` (`vm_profile_builds.started_at`, `vm_profile_builds.step`, both null).
+
+### Changed
+
+- **The offline bundle carries Fleet 0.1.18** (was 0.1.17), whose guest image runs igni-core 1.0.26 (was 1.0.24).
+- **The `igni-decisions` image installs igni-core 1.0.26** (was 1.0.22).
+- **The Helm chart is 0.7.0** (was 0.6.0), for the new `appVersion` and the new build state.
 
 ## [0.15.0] - 2026-12-07
 
