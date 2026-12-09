@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Depends, Request, status
 
-from app.api.base_v1.schema.audit_detail import Change, GroupModeChangedAudit
+from app.api.base_v1.schema.audit_detail import Change, GroupModeChangedAudit, GroupUncheckedChangedAudit
 from app.api.base_v1.schema.portal.groups import (
     CopyGroupRequest,
     CreateGroupRequest,
@@ -74,16 +74,24 @@ async def update_group(
     body: UpdateGroupRequest,
     current_user: PortalUser = Depends(require_admin),
 ) -> OrgGroupResponse:
-    """Update a group's settings: name, description, model, theme, or where igni runs. Admin-only.
+    """Update a group's settings: name, description, model, theme, where igni runs, or unchecked mode. Admin-only.
 
-    The Default group takes only `mode`. A change of mode is audited with
-    what it was and what it is now.
+    The Default group takes only `mode` and `allow_unchecked`. A change of
+    either is audited with what it was and what it is now.
     """
     with GroupRefusals():
         updated = await GroupsService().update_group(org_id=current_user.org_id, group_id=group_id, body=body)
     if updated.mode_was != updated.group.mode:
         RequestAudit.of(request).add_detail(
             GroupModeChangedAudit(mode=Change(was=updated.mode_was, now=updated.group.mode))
+        )
+    if updated.allow_unchecked_was != updated.group.allow_unchecked:
+        RequestAudit.of(request).add_detail(
+            GroupUncheckedChangedAudit(
+                allow_unchecked=Change(
+                    was=str(updated.allow_unchecked_was).lower(), now=str(updated.group.allow_unchecked).lower()
+                )
+            )
         )
     return updated.group
 

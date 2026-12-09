@@ -124,16 +124,19 @@ class GroupsService:
         else:
             before = await self._access.writable(org_id=org_id, group_id=group_id)
         mode_was = before.mode
+        allow_unchecked_was = bool(before.allow_unchecked)
         if body.name:
             await self._access.refuse_taken_name(org_id=org_id, name=body.name, except_id=group_id)
         await self._served.refuse_unserved(body.default_model, org_id=org_id)
 
         group = await self._groups.update_group(org_id, group_id=group_id, patch=patch)
-        if group.mode != mode_was:
+        if group.mode != mode_was or bool(group.allow_unchecked) != allow_unchecked_was:
             await self._nudger.policy_changed(
                 {member.user_id for member in await self._members.list_members(org_id, group_id)}
             )
-        return GroupUpdated(group=OrgGroupResponse.of(group), mode_was=mode_was)
+        return GroupUpdated(
+            group=OrgGroupResponse.of(group), mode_was=mode_was, allow_unchecked_was=allow_unchecked_was
+        )
 
     async def delete_group(self, *, org_id: str, group_id: str, by_user_id: str) -> None:
         """Delete a group. Its people go back to the Default group, which must exist first, and are woken."""

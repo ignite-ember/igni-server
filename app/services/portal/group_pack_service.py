@@ -76,5 +76,6 @@ class GroupPackService:
             default_model=group.default_model,
             theme=GroupTheme.from_column(group.theme),
             mode=group.mode or LOCAL_AND_CLOUD,
+            allow_unchecked=bool(group.allow_unchecked),
             org_id=org_id,
         )

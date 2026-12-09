@@ -44,6 +44,10 @@ class OrgGroupPack(BaseModel):
     #: pack, and only when it is not `ask`. Left out of every dump when
     #: null, so a person's pack, its signature and its ETag are what they were.
     approvals: PackApprovals | None = Field(default=None, exclude_if=lambda value: value is None)
+    #: The org admin allows igni's `unchecked` mode (no checks at all) for
+    #: the group's people. Left out of every dump while false, so a pack that
+    #: does not allow it, its signature and its ETag are what they were.
+    allow_unchecked: bool = Field(default=False, exclude_if=lambda value: value is False)
     #: The organisation the group belongs to. Not part of the served
     #: payload (excluded from `as_payload`, so the response and its ETag
     #: are what they were); carried so the signed form can name it.

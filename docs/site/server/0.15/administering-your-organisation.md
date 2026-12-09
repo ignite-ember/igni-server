@@ -163,9 +163,29 @@ Entry content is capped at 256 KB and the entry name must be a plain filename (l
 
 **An agent file igni would not load is refused when it is saved**, with a `422` saying why, rather than saved and then failing in every session of the group: missing or unparseable front matter (or front matter that is not a mapping), a missing `name` or `description`, an `mcp_servers` that is neither a list of names nor `none`, and section markers igni's loader refuses (a `{{PERSISTING}}` inside a section, for one). The main agent is held to the marker rules only, since igni reads only its body.
 
-A group's page has the tabs **General** (its name, where igni runs, its default model and its cloud workspace profile), **People**, **Configuration** (its entries), **Extensions** and, for the organisation's admins, **Secrets** (see *Named secrets* below).
+A group's page has the tabs **General** (its name, where igni runs, unchecked mode, its default model and its cloud workspace profile), **People**, **Configuration** (its entries), **Extensions** and, for the organisation's admins, **Secrets** (see *Named secrets* below).
 
 Members pick changes up by polling `GET /v1/portal/me/group/pack`, which is ETag-revalidated: an unchanged pack costs a 304 with no body. The client re-asks when its cache is over **300 seconds** old, forces a conditional request at session start and at sign-in, and fetches at once when igni server's notification stream sends a `policy` event — the person moved to another group or out of one, their group deleted, its mode changed (igni-core 1.0.14 and later). A pack that failed to load is asked for again on the next look. It materialises entries under `~/.igni/group-policy/<kind>/` — agents as `<name>.md`, skills as `<name>/SKILL.md`, workflows `.mjs`, tools `.py`, scripts `.sh` (executable), MCPs `.json`. A hook reaches a script its own group ships through the `{group_scripts}` placeholder, which the client expands to wherever it put them. Disabled entries are omitted from the pack entirely.
+
+### Unchecked mode
+
+igni's `unchecked` mode runs every tool call with **no check at all**. Turning it on for a group removes, for
+anybody in it who switches igni into the mode: every approval prompt, the Bypass guard, the protected paths, the
+blocked commands, the confirmation list (`git push`, `terraform apply`, …) and every deny and ask rule. The calls
+are still written to igni's audit log, with the mode named.
+
+It is **off for every group** until an org admin turns it on — **Allow unchecked mode** on the group's **General**
+tab, saved as it flips; the Default group takes it too. A change is audited with what it was, and the group's people
+pick it up at once. The signed pack carries `allow_unchecked: true` while it is on; igni refuses the mode without a
+verified pack that says so, and a group copied from one that allows it starts with it off. The person still has to
+switch the mode on in igni themselves, each session; it is never where a session starts, and a scheduled task or an
+app's workflow cannot choose it.
+
+```bash
+curl -X PATCH https://igni.example.com/v1/portal/groups/$GROUP_ID \
+  -H "Authorization: Bearer $TOKEN" -H "X-Org-Id: $ORG_ID" \
+  -H 'Content-Type: application/json' -d '{"allow_unchecked": true}'
+```
 
 ### Switching a capability off for everyone
 

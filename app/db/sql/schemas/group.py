@@ -73,6 +73,7 @@ class GroupSettings(BaseModel):
     #: Serialised `GroupTheme`; None is "no branding".
     theme: str | None = None
     mode: GroupMode = LOCAL_AND_CLOUD
+    allow_unchecked: bool = False
 
     def new_group(
         self, *, org_id: str, by_user_id: str | None, is_default: bool, vm_profile_id: str | None, at: datetime
@@ -86,6 +87,7 @@ class GroupSettings(BaseModel):
             default_model=self.default_model,
             theme=self.theme,
             mode=self.mode,
+            allow_unchecked=self.allow_unchecked,
             vm_profile_id=vm_profile_id,
             is_default=is_default,
             created_by_user_id=by_user_id,
@@ -110,10 +112,11 @@ class GroupPatch(BaseModel):
     default_model: str | None = None
     theme: str | None = None
     mode: GroupMode | None = None
+    allow_unchecked: bool | None = None
 
     @model_validator(mode='after')
     def _name_and_description_are_never_cleared(self) -> Self:
-        for field in ('name', 'description', 'mode'):
+        for field in ('name', 'description', 'mode', 'allow_unchecked'):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f'{field} can be changed but not cleared')
         return self
@@ -135,12 +138,14 @@ class GroupPatch(BaseModel):
             row.theme = self.theme
         if self.mode is not None:
             row.mode = self.mode
+        if self.allow_unchecked is not None:
+            row.allow_unchecked = self.allow_unchecked
         row.updated_at = at
 
     @property
     def only_mode(self) -> bool:
-        """It changes where igni runs and nothing else — the one edit the Default group takes."""
-        return self.model_fields_set == {'mode'}
+        """It changes only the organisation's switches (`mode`, `allow_unchecked`): what the Default group takes."""
+        return bool(self.model_fields_set) and self.model_fields_set <= {'mode', 'allow_unchecked'}
 
 
 class EntryCreate(BaseModel):

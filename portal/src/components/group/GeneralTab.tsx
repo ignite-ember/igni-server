@@ -14,6 +14,7 @@ import { appsIn, groupProfileReaches, profileLabel } from '../profiles/assignmen
 import { CloudProfileSetting } from '../profiles/CloudProfileSetting'
 import { GroupMode } from './GroupMode'
 import { GroupModel } from './GroupModel'
+import { GroupUnchecked, UNCHECKED_REMOVES } from './GroupUnchecked'
 import { RUNS_ON } from './runsOn'
 
 /** What the group's cloud workspace profile is for: its people's workspaces while igni may run in the cloud, and its apps'. */
@@ -146,6 +147,13 @@ export function GeneralTab({
           current={group.mode}
           isAdmin={isAdmin}
         />
+      </DetailSection>
+
+      <DetailSection
+        title="Unchecked mode"
+        description={`Lets people switch igni into a mode with no checks. ${UNCHECKED_REMOVES} Off unless you turn it on; igni refuses the mode without it.`}
+      >
+        <GroupUnchecked groupId={group.id} current={group.allow_unchecked} isAdmin={isAdmin} />
       </DetailSection>
 
       {showProfile && (
