@@ -43,6 +43,8 @@ class OrgGroupResponse(BaseModel):
     # Where igni runs for the group's people: only on their computers,
     # only in the cloud, or both with a switch in the desktop app.
     mode: GroupMode = LOCAL_AND_CLOUD
+    # The org admin lets the group's people use igni's `unchecked` mode.
+    allow_unchecked: bool = False
     created_by_user_id: str
     created_at: datetime
     updated_at: datetime
@@ -59,6 +61,7 @@ class OrgGroupResponse(BaseModel):
             theme=GroupTheme.from_column(group.theme),
             is_default=bool(group.is_default),
             mode=group.mode or LOCAL_AND_CLOUD,
+            allow_unchecked=bool(group.allow_unchecked),
             created_by_user_id=group.created_by_user_id,
             created_at=group.created_at,
             updated_at=group.updated_at,
@@ -70,6 +73,7 @@ class GroupUpdated(BaseModel):
 
     group: OrgGroupResponse
     mode_was: GroupMode
+    allow_unchecked_was: bool = False
 
 
 class OrgGroupDetail(OrgGroupResponse):
@@ -172,7 +176,8 @@ class UpdateGroupRequest(BaseModel):
 
     ``mode`` is never cleared: absent leaves it alone. It is the one field
     the Default group takes, because where igni runs is the organisation's
-    decision about its people, not part of what igni ships.
+    decision about its people, not part of what igni ships. ``allow_unchecked``
+    is the same kind of decision, and the Default group takes it too.
     """
 
     name: str | None = Field(None, min_length=1, max_length=120)
@@ -184,6 +189,14 @@ class UpdateGroupRequest(BaseModel):
         description=(
             "Where igni runs for the group's people: `local` (only on their computers), `cloud` (only in "
             'the cloud) or `local_and_cloud` (both, switched in the desktop app). Omit to leave it.'
+        ),
+    )
+    allow_unchecked: bool | None = Field(
+        None,
+        description=(
+            "Lets the group's people use igni's `unchecked` mode: every tool call runs with no check at "
+            'all (no approvals, safety guard, protected paths, blocked commands or rules). Off by '
+            'default. Omit to leave it.'
         ),
     )
 
@@ -208,6 +221,8 @@ class UpdateGroupRequest(BaseModel):
             patch.theme = self.theme.to_column()
         if self.mode is not None:
             patch.mode = self.mode
+        if self.allow_unchecked is not None:
+            patch.allow_unchecked = self.allow_unchecked
         return patch
 
 

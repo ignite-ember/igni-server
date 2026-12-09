@@ -193,6 +193,12 @@ class GroupModeChangedAudit(BaseModel):
     mode: Change
 
 
+class GroupUncheckedChangedAudit(BaseModel):
+    """Whether a group's people may use igni's `unchecked` mode (no checks at all), changed."""
+
+    allow_unchecked: Change
+
+
 class EventsOwnerSetAudit(BaseModel):
     """Which side pulls a person's service events: their desktop (`local`) or their cloud VM (`cloud`)."""
 

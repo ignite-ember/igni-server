@@ -15,6 +15,19 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **Unchecked mode, per group** (I19). A group's org admin can allow igni's new `unchecked` mode with one switch on
+  the group's **General** tab (the Default group too): `allow_unchecked` on `PATCH /v1/portal/groups/{id}`, off for
+  every group until an admin turns it on. In unchecked mode every tool call runs with **no check at all** — no
+  approval, no Bypass guard, no protected paths, no blocked commands, no confirmation list and no deny or ask rules —
+  so the switch says so on the page while it is on. A change is audited (`{"allow_unchecked": {"from": "false",
+  "to": "true"}}`) and wakes the group's people. The signed pack carries `allow_unchecked: true` only while it is on
+  (absent otherwise, so other packs, their signatures and ETags are unchanged); igni-core refuses the mode without
+  it. A copied group starts with it off. Needs igni-core with unchecked mode.
+
+  Migration: tenant `t0053_allow_unchecked` (`org_groups.allow_unchecked`, not null, default false). No backfill.
+
 ## [0.15.0] - 2026-12-07
 
 The capacity wave and the customer's D-items. How many workspaces run at once is set level by level (the

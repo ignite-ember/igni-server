@@ -10788,6 +10788,11 @@
       "OrgGroupDetail": {
         "description": "Group with member and entry counts.",
         "properties": {
+          "allow_unchecked": {
+            "default": false,
+            "title": "Allow Unchecked",
+            "type": "boolean"
+          },
           "cloud_member_count": {
             "anyOf": [
               {
@@ -11312,6 +11317,11 @@
       "OrgGroupResponse": {
         "description": "A single org group.",
         "properties": {
+          "allow_unchecked": {
+            "default": false,
+            "title": "Allow Unchecked",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -16043,6 +16053,11 @@
       "SignedOrgGroupPack": {
         "description": "What `GET /v1/portal/me/group/pack` serves: the pack, and the pack signed.\n\nEvery field of `OrgGroupPack` is still here, unchanged, for clients\nthat read them. `signed_pack` is the same content as a compact JWS\n(`app.services.portal.group_pack_signature`); igni applies only that.",
         "properties": {
+          "allow_unchecked": {
+            "default": false,
+            "title": "Allow Unchecked",
+            "type": "boolean"
+          },
           "approvals": {
             "anyOf": [
               {
@@ -17326,8 +17341,20 @@
         "type": "object"
       },
       "UpdateGroupRequest": {
-        "description": "Request to update a group.\n\n``default_model`` follows the usual partial-update rule — absent\nleaves it alone — with an empty string as the explicit way to clear\nit, since ``None`` already means \"not supplied\".\n\n``theme`` needs the same distinction and cannot borrow the same\ntrick, being an object rather than a string: an empty\n:class:`GroupTheme` (every field null) is the explicit \"clear it\",\nand absent still means \"leave it alone\". Both end up storing NULL —\na theme that overrides nothing *is* igni's palette — so the two\nspellings agree on the result.\n\n``mode`` is never cleared: absent leaves it alone. It is the one field\nthe Default group takes, because where igni runs is the organisation's\ndecision about its people, not part of what igni ships.",
+        "description": "Request to update a group.\n\n``default_model`` follows the usual partial-update rule — absent\nleaves it alone — with an empty string as the explicit way to clear\nit, since ``None`` already means \"not supplied\".\n\n``theme`` needs the same distinction and cannot borrow the same\ntrick, being an object rather than a string: an empty\n:class:`GroupTheme` (every field null) is the explicit \"clear it\",\nand absent still means \"leave it alone\". Both end up storing NULL —\na theme that overrides nothing *is* igni's palette — so the two\nspellings agree on the result.\n\n``mode`` is never cleared: absent leaves it alone. It is the one field\nthe Default group takes, because where igni runs is the organisation's\ndecision about its people, not part of what igni ships. ``allow_unchecked``\nis the same kind of decision, and the Default group takes it too.",
         "properties": {
+          "allow_unchecked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lets the group's people use igni's `unchecked` mode: every tool call runs with no check at all (no approvals, safety guard, protected paths, blocked commands or rules). Off by default. Omit to leave it.",
+            "title": "Allow Unchecked"
+          },
           "default_model": {
             "anyOf": [
               {
@@ -27192,7 +27219,7 @@
         ]
       },
       "patch": {
-        "description": "Update a group's settings: name, description, model, theme, or where igni runs. Admin-only.\n\nThe Default group takes only `mode`. A change of mode is audited with\nwhat it was and what it is now.",
+        "description": "Update a group's settings: name, description, model, theme, where igni runs, or unchecked mode. Admin-only.\n\nThe Default group takes only `mode` and `allow_unchecked`. A change of\neither is audited with what it was and what it is now.",
         "operationId": "update_group_v1_portal_groups__group_id__patch",
         "parameters": [
           {

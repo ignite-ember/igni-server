@@ -380,6 +380,11 @@
         },
         {
           "level": 3,
+          "id": "unchecked-mode",
+          "title": "Unchecked mode"
+        },
+        {
+          "level": 3,
           "id": "switching-a-capability-off-for-everyone",
           "title": "Switching a capability off for everyone"
         },

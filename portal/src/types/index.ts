@@ -856,6 +856,12 @@ export interface OrgGroup {
    * and that means `local_and_cloud` — what every group did before.
    */
   mode?: GroupMode
+  /**
+   * Whether the group's people may switch igni into unchecked mode, where
+   * every tool call runs with no check at all. Off by default; optional
+   * because a server older than the field leaves it out, which means off.
+   */
+  allow_unchecked?: boolean
   created_by_user_id: string
   created_at: string
   updated_at: string

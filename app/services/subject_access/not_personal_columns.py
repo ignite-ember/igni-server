@@ -94,6 +94,7 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         # Where igni runs for the group's people: the organisation's
         # decision about a group, not anything about one of them.
         'org_groups.mode',
+        'org_groups.allow_unchecked',
         'org_groups.updated_at',
         'org_group_entries.kind',
         'org_group_entries.content',

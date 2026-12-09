@@ -85,6 +85,10 @@ class OrgGroup(TenantBase):
     mode: Mapped[GroupMode] = Column(
         Text, nullable=False, server_default=text("'local_and_cloud'"), default=LOCAL_AND_CLOUD
     )
+    #: The org admin allows igni's `unchecked` mode for the group's people:
+    #: every tool call runs, with no check at all. Off unless an admin turns
+    #: it on; rides the signed pack, and igni refuses the mode without it.
+    allow_unchecked: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('false'), default=False)
 
     # ``SET NULL`` and nullable: this records who made the row, and the
     # row has to outlive them. With ``NO ACTION`` and ``NOT NULL``,
