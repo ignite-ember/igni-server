@@ -118,8 +118,30 @@ test.describe('WelcomePage (authenticated)', () => {
     await expect(page.getByRole('heading', { name: /Welcome to igni/i })).toBeVisible()
     // The command line is for developers, behind a disclosure.
     await page.getByText('For developers: the command line').click()
-    await expect(page.getByText(/brew install ignite-ember/i)).toBeVisible()
-    await expect(page.getByText(/pip install ignite-ember/i)).toBeVisible()
+    await expect(page.getByText(/uv tool install igni-core/i)).toBeVisible()
+    await expect(page.getByText(/pip install igni-core/i)).toBeVisible()
+  })
+
+  test('the retired package and Homebrew are not offered', async ({ page }) => {
+    // `ignite-ember` is retired: its PyPI releases are all yanked and the
+    // Homebrew formula no longer exists, so both of the commands this page
+    // used to give a new organisation's developers fail.
+    await authenticate(page)
+    await mockBackend(page, {
+      'GET /v1/portal/me': (r) =>
+        r.fulfill(json({
+          user_id: 'u1', email: 'alice@example.com', full_name: 'Alice',
+          created_at: '2026-01-01T00:00:00Z', role: 'admin',
+          org_id: 'org-1', organizations: [{ id: 'org-1', slug: 'demo', display_name: 'Demo', role: 'admin' }],
+        })),
+    })
+
+    await page.goto('/welcome')
+    await page.getByText('For developers: the command line').click()
+
+    await expect(page.locator('body')).not.toContainText(/ignite-ember/i)
+    await expect(page.locator('body')).not.toContainText(/homebrew/i)
+    await expect(page.locator('body')).not.toContainText(/brew install/i)
   })
 
   test('the authenticate step is a command that runs', async ({ page }) => {

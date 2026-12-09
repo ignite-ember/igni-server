@@ -13,14 +13,22 @@ describe('WelcomePage', () => {
   test('renders both install commands', () => {
     renderWithProviders(<WelcomePage />)
 
-    // Homebrew and pip — the two supported install paths. These keep
-    // the `ignite-ember` name because that is what the package is
-    // *published* as: the PyPI project and the Homebrew formula. The
-    // command it installs is `igni`.
-    expect(
-      screen.getByText('brew install ignite-ember/tap/ignite-ember'),
-    ).toBeInTheDocument()
-    expect(screen.getByText('pip install ignite-ember')).toBeInTheDocument()
+    // uv and pip — the two supported install paths. The package is
+    // `igni-core`; the command it installs is `igni`.
+    expect(screen.getByText('uv tool install igni-core')).toBeInTheDocument()
+    expect(screen.getByText('pip install igni-core')).toBeInTheDocument()
+  })
+
+  test('the retired package and Homebrew are not offered', () => {
+    // `ignite-ember` is retired: its PyPI releases are all yanked and
+    // the Homebrew formula no longer exists, so both of the commands
+    // this page used to give a new organisation's developers fail.
+    renderWithProviders(<WelcomePage />)
+
+    const text = document.body.textContent ?? ''
+    expect(text).not.toMatch(/ignite-ember/i)
+    expect(text).not.toMatch(/homebrew/i)
+    expect(text).not.toMatch(/brew install/i)
   })
 
   test('the authenticate step is a command that runs', () => {
