@@ -25,7 +25,9 @@ from app.api.base_v1.schema.cloud_live import (
     LiveVm,
     LiveWaiter,
     OrgCloudLive,
+    OrgUnstartable,
     OrgWaiter,
+    UnstartableVms,
     UsageFigure,
 )
 from app.db.redis.cloud_live import CloudLiveStore
@@ -117,7 +119,21 @@ class CloudLive:
             nodes=nodes,
             waiting=waiting,
             capacity_enforced=CapacityEnforcementCheck.of(snapshot, revision=await self._capacity.revision()).enforced,
+            unstartable=self.unstartable(snapshot.unstartable if snapshot else [], org_id, with_nodes=with_nodes),
         )
+
+    @staticmethod
+    def unstartable(entries: list[UnstartableVms], org_id: str, *, with_nodes: bool) -> list[OrgUnstartable]:
+        """Its suspended VMs that will not start: per node and image for a super admin, per image otherwise."""
+        counts: dict[tuple[str | None, str], int] = {}
+        for entry in entries:
+            if entry.org_id == org_id:
+                ident = (entry.node_id if with_nodes else None, entry.image)
+                counts[ident] = counts.get(ident, 0) + entry.count
+        return [
+            OrgUnstartable(node_id=node_id, image=image, count=count)
+            for (node_id, image), count in sorted(counts.items(), key=lambda item: (item[0][0] or '', item[0][1]))
+        ]
 
     @staticmethod
     def waiting(roster: list[RosterProducer], waiters: list[LiveWaiter], *, with_detail: bool) -> list[OrgWaiter]:
