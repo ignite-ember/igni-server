@@ -7,13 +7,7 @@ import { servesClaudeKind } from '../modelSettings'
 import { INHERITED, MAX_CONCURRENT_BOUND, MAX_OUTPUT_TOKENS_BOUND, type ModelSettingsDraft, modelRowProblem } from '../nodeDraft'
 import '../inference.css'
 
-/**
- * What each model the connection is added with takes for itself: switched
- * on or off, its longest reply, its requests at a time and, on Claude, how
- * long its prompt cache lives. Anything left empty takes the connection's
- * default, which its page sets once the connection is added. A model that
- * sets nothing is sent with no entry at all.
- */
+/** What each model the connection is added with takes for itself; what it leaves empty takes the connection's default. */
 export function ModelSettingsStep({
   kind,
   models,
