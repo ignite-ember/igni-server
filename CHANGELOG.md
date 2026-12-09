@@ -24,14 +24,38 @@ with **no checks at all** — one switch on the group's General tab, off until t
 carries it only while it is on. A profile's layer build is shown **while it runs**, with when it started and the step
 it is in, so a workspace that waits for its packages no longer looks broken. The offline bundle carries Fleet 0.1.18,
 whose guest image runs igni-core 1.0.26, and the `igni-decisions` image installs igni-core 1.0.26. The chart is 0.7.0.
+A model connection is **added on its own page** and tested against its provider step by step; each of its models
+**keeps its own settings**, on the add page and on a saved connection; and saving a connection **cannot change its
+models or their settings**.
 
 Nothing is removed. Shared-plane migrations: none. Tenant migration `t0054_layer_building` (`vm_profile_builds.
 started_at`, `vm_profile_builds.step`, both null) and `t0053_allow_unchecked` (`org_groups.allow_unchecked`, not null,
 default false). No backfill.
 
-What a customer has to do: upgrade Fleet to 0.1.18 first (node agents and the gateway), then igni server 0.16.0.
+What a customer has to do: upgrade Fleet to 0.1.18 first (node agents and the gateway), then igni server 0.16.0. The
+connection pages need nothing done: every existing connection keeps its models, each model's settings and its
+provider names.
 
 ### Added
+
+- **A model connection is added on its own page, and tested against its provider step by step.** A provider tile,
+  then **Address and sign-in**, where **Test connection** asks the provider and what went wrong shows under the field
+  it is about. Then its models, then **Each model's own settings**, then its name. What is added is what answered. The
+  provider tiles name Microsoft Foundry's OpenAI models (**Microsoft Foundry · GPT and others**) next to its Claude
+  ones (**Microsoft Foundry · Claude**).
+
+- **Each model keeps its own settings**, on the add page and on a saved connection: switched on or off, images, its
+  longest reply, its requests at a time and, on Claude, how long its prompt cache lives. Anything a model leaves
+  empty takes the connection's default.
+
+- **Models are picked, never typed as a list.** On the add page and on a saved connection's Models tab, a model is
+  ticked in what the provider listed, or added one at a time by its ID and tested with the connection's own
+  credentials before it is added; one that did not pass is added only with **Add anyway**. An own server's Connection
+  tab has no Models field.
+
+- **Saving a connection cannot change its models or their settings.** The Connection tab's save carries the
+  connection's own fields only — where it is, how it signs in, whether it is on — so it cannot undo a model added,
+  switched or re-set on the Models tab or on a model's page, by this admin or by another.
 
 - **Unchecked mode, per group** (I19). A group's org admin can allow igni's new `unchecked` mode with one switch on
   the group's **General** tab (the Default group too): `allow_unchecked` on `PATCH /v1/portal/groups/{id}`, off for
