@@ -67,6 +67,16 @@ COPY --from=builder /app/requirements.txt ./
 # carries the older zlib. So the base image is the stale part, and moving
 # the base tag does not fix it. It has to be pulled in here.
 #
+# It went red again from 2026-12-04, on three more packages the published
+# slim image predates: OpenSSL 3.5.9 (CVE-2026-107494, an unbounded QUIC
+# frame queue; CVE-2026-124709, a memory leak in QUIC stream handling),
+# libzstd 1.5.7+dfsg-1 (CVE-2026-124851, disclosure through an
+# uninitialised buffer) and glibc 2.41-12+deb13u5 (CVE-2026-136270). The
+# scan named the fixed versions: ``3.5.10-1~deb13u1``,
+# ``1.5.7+dfsg-1+deb13u1`` and ``2.41-12+deb13u6``, all in trixie-security.
+# ``openssl`` brings ``libssl3t64`` and ``openssl-provider-legacy`` with
+# it and ``libc-bin`` brings ``libc6``: six packages move, nothing else.
+#
 # ``--only-upgrade`` on purpose: it takes the security update and leaves
 # every other package in the image exactly where the base image put it,
 # so this is the smallest change that closes the finding. A full
@@ -78,7 +88,7 @@ COPY --from=builder /app/requirements.txt ./
 # line takes the fix as long as Debian has published one, and the daily
 # scan says so if it does not.
 RUN apt-get update \
- && apt-get install --yes --only-upgrade zlib1g \
+ && apt-get install --yes --only-upgrade zlib1g openssl libzstd1 libc-bin \
  && rm -rf /var/lib/apt/lists/*
 
 # Install dependencies, then remove pip itself. pip is an install-time

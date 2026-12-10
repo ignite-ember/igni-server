@@ -79,9 +79,11 @@ SUPPLIERS: tuple[Supplier, ...] = (
         'Both stages of `containers/be/Dockerfile`. Slim rather than alpine because the wheels '
         'this project installs are built against glibc. The Debian release is named in the tag '
         'rather than inherited from `python:3.13-slim`, which was bookworm and became trixie '
-        'silently, between two builds of this image; and the image installs the zlib1g security '
-        'update for CVE-2026-76844 and CVE-2026-85091, the two HIGH advisories the scheduled '
-        'scan gates on, because the published base image predates that update.',
+        'silently, between two builds of this image; and the image installs the zlib1g, '
+        'OpenSSL, libzstd and glibc security updates for CVE-2026-76844, CVE-2026-85091, '
+        'CVE-2026-107494, CVE-2026-124709, CVE-2026-124851 and CVE-2026-136270, the HIGH '
+        'advisories the scheduled scan gates on, because the published base image predates '
+        'those updates.',
         'The largest single supply-chain exposure in the product: it is the OS under the process '
         'that holds the database credentials and the encryption key. Scanned on every pull '
         'request and daily against the default branch (V-4, V-7), and the scheduled scan gates.',

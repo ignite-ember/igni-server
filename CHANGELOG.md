@@ -82,6 +82,27 @@ provider names.
 - **The `igni-decisions` image installs igni-core 1.0.26** (was 1.0.22).
 - **The Helm chart is 0.7.0** (was 0.6.0), for the new `appVersion` and the new build state.
 
+### Fixed
+
+- **The welcome page installs igni-core.** A new organisation's first page told its developers to run
+  `brew install ignite-ember/tap/ignite-ember` or `pip install ignite-ember`. Both fail: the PyPI releases are
+  yanked and the Homebrew formula no longer exists. It now offers `uv tool install igni-core` and
+  `pip install igni-core`.
+
+- **Cloud workspaces · Usage says which suspended workspaces will not start.** A node installed by hand may not
+  keep the image its suspended VMs are bound to; those VMs fail to start and the person only sees "cannot
+  connect". The gateway now counts them per organisation, node and image in its cloud-live snapshot (as
+  `unstartable`), and the page says so in an attention callout above Now: one sentence per entry, per node and
+  image for a super admin and per image for the organisation's admins.
+
+### Security
+
+- **The API image ships the fixed OpenSSL, libzstd and glibc.** The scheduled vulnerability scan went red on nine
+  HIGH findings in the base OS: CVE-2026-107494 and CVE-2026-124709 (OpenSSL 3.5.9), CVE-2026-124851
+  (libzstd 1.5.7+dfsg-1) and CVE-2026-136270 (glibc 2.41-12+deb13u5). The image now installs those security
+  updates — `openssl 3.5.10-1~deb13u1`, `libzstd1 1.5.7+dfsg-1+deb13u1`, `libc-bin` and `libc6 2.41-12+deb13u6` —
+  beside the zlib1g update it already took.
+
 ## [0.15.0] - 2026-12-07
 
 The capacity wave and the customer's D-items. How many workspaces run at once is set level by level (the

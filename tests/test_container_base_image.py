@@ -29,6 +29,9 @@ rather than left to the daily scan: a scan reports a finding, it does
 not prevent the next build from going back to the vulnerable version.
 That is what happened the first time — the fix belongs in the Dockerfile
 or it does not exist.
+
+The scan named three more packages between 2026-12-04 and 2026-12-09
+(OpenSSL, libzstd and glibc); the same line takes them.
 """
 
 from __future__ import annotations
@@ -86,18 +89,21 @@ def _upgrade_command(body: str) -> re.Match[str] | None:
     return re.search(r'--only-upgrade\s+(?!`)([^\\\n&]+)', body)
 
 
-def _upgrades_zlib1g(body: str) -> bool:
-    """Whether this stage installs the zlib1g security update.
+SECURITY_UPDATES = ['zlib1g', 'openssl', 'libzstd1', 'libc-bin']
 
-    The package name and nothing else, and nothing else *besides* it
-    either: `zlib1g-dev` is the headers rather than the library, and
-    `--only-upgrade zlib1g` matches as a prefix of it. So the argument
-    list is read whole and compared, rather than searched for.
+
+def _upgrades_the_scanned_packages(body: str) -> bool:
+    """Whether this stage installs the security updates the scan named.
+
+    The names, in order, and nothing else *besides* them: `zlib1g-dev`
+    is the headers rather than the library, and a search would match it
+    as a prefix of `zlib1g`. So the argument list is read whole and
+    compared, rather than searched for.
     """
     match = _upgrade_command(body)
     if not match:
         return False
-    return match.group(1).split() == ['zlib1g']
+    return match.group(1).split() == SECURITY_UPDATES
 
 
 class TestTheBaseImageIsNamed:
@@ -150,29 +156,29 @@ class TestTheSecurityUpdateIsInstalled:
     """The finding the scan reported, closed in the file that builds the
     image it scanned."""
 
-    def test_the_final_stage_upgrades_zlib1g(self):
+    def test_the_final_stage_upgrades_the_packages_the_scan_named(self):
         """`--only-upgrade`, by name.
 
         The scan reported the *installed* version, so the fix is an
-        installed version. `--only-upgrade zlib1g` takes the security
-        update and leaves every other package in the image exactly where
+        installed version. Naming the packages takes their security
+        updates and leaves every other package in the image exactly where
         the base image put it.
         """
         final = _stages()[-1][2]
-        assert _upgrades_zlib1g(final), (
-            'the final stage does not install the zlib1g security update; '
-            'the base image still ships the version the scan flagged'
+        assert _upgrades_the_scanned_packages(final), (
+            'the final stage does not install the security updates the scan named; '
+            'the base image still ships the versions it flagged'
         )
 
     def test_the_upgrade_is_in_the_final_stage_and_not_only_the_builder(self):
-        """The builder's copy of zlib is not shipped, so upgrading it
+        """The builder's copy of the base is not shipped, so upgrading it
         alone would leave the published image vulnerable while the build
         looked fixed."""
         stages = _stages()
         builder = stages[0][2]
         final = stages[-1][2]
-        assert _upgrades_zlib1g(final)
-        assert not _upgrades_zlib1g(builder), (
+        assert _upgrades_the_scanned_packages(final)
+        assert not _upgrades_the_scanned_packages(builder), (
             'the upgrade is in the builder stage, which is not the image that ships'
         )
 
@@ -186,8 +192,7 @@ class TestTheSecurityUpdateIsInstalled:
         """
         code = _code_lines(_DOCKERFILE.read_text())
         assert not re.search(r'apt-get\s+(?:-[^\s]+\s+)*upgrade\b', code), (
-            'the image upgrades every package; the fix should be the one package '
-            'the scan named'
+            'the image upgrades every package; the fix should be the packages ' 'the scan named'
         )
 
     def test_the_package_lists_are_removed_afterwards(self):
@@ -200,13 +205,20 @@ class TestTheSecurityUpdateIsInstalled:
         assert cleanup != -1, 'the apt lists are left in the image'
         assert cleanup > upgrade.end(), 'the apt lists are removed before the upgrade'
 
-    def test_the_two_advisories_are_named_in_the_file(self):
+    def test_the_advisories_are_named_in_the_file(self):
         """The change says which advisories it closes and why, so that a
         reader — or a scanner — can tell a deliberate fix from an
         accident."""
         text = _DOCKERFILE.read_text()
-        assert 'CVE-2026-76844' in text
-        assert 'CVE-2026-85091' in text
+        for advisory in (
+            'CVE-2026-76844',
+            'CVE-2026-85091',
+            'CVE-2026-107494',
+            'CVE-2026-124709',
+            'CVE-2026-124851',
+            'CVE-2026-136270',
+        ):
+            assert advisory in text, advisory
 
     def test_the_fixed_version_is_the_one_the_scan_asked_for(self):
         """The scan named the version it wanted. The image is built by
@@ -214,4 +226,10 @@ class TestTheSecurityUpdateIsInstalled:
         so this asserts the file records the same version the scan
         named — the two cannot drift apart unnoticed."""
         text = _DOCKERFILE.read_text()
-        assert '1:1.3.dfsg+really1.3.1-1+deb13u1' in text
+        for fixed in (
+            '1:1.3.dfsg+really1.3.1-1+deb13u1',
+            '3.5.10-1~deb13u1',
+            '1.5.7+dfsg-1+deb13u1',
+            '2.41-12+deb13u6',
+        ):
+            assert fixed in text, fixed
