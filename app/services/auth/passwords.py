@@ -11,11 +11,25 @@ import bcrypt
 #: or fresh, and startup should not pay bcrypt's deliberate slowness.
 TIMING_HASH = b'$2b$12$oEyIQ/xZusRkisayFSzu5.CTJkxe5E0V2oQ3BVRQy03rspU9Vqd8C'
 
+#: The most bytes bcrypt will hash; anything longer raises ``ValueError``.
+MAX_PASSWORD_BYTES = 72
+
+#: What a person is told when their password is over the limit.
+PASSWORD_TOO_LONG = 'Password is too long: use at most 72 characters (fewer with accented letters or emoji).'
+
 
 class Passwords:
     """The one place a user's password meets bcrypt."""
 
+    @staticmethod
+    def too_long(password: str) -> bool:
+        """Whether bcrypt would refuse *password* for its length."""
+        return len(password.encode()) > MAX_PASSWORD_BYTES
+
     def hash(self, password: str) -> str:
+        """The bcrypt hash of *password*; refuses one bcrypt would not take."""
+        if self.too_long(password):
+            raise ValueError(PASSWORD_TOO_LONG)
         return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
     def verify(self, password: str, hashed: str) -> bool:
@@ -25,7 +39,8 @@ class Passwords:
         stored value is not a bcrypt hash, and ``''`` is exactly what
         ``UserDB.ensure_exists`` stores — so every account created through
         OIDC, OAuth or an OTP sign-up that never set a password had this
-        raise straight out of the endpoint as a 500.
+        raise straight out of the endpoint as a 500. It raises the same
+        way for a password over the limit.
 
         An account with no password cannot be signed into with a password.
         That is a failed verification, not an error, so it returns False.
@@ -43,6 +58,8 @@ class Passwords:
         Without this the status code stops being an oracle but the clock
         does not: a missing account short-circuits before bcrypt and
         answers in ~1 ms, while a wrong password pays the full cost. One
-        comparison against a throwaway hash keeps both paths level.
+        comparison against a throwaway hash keeps both paths level. The
+        password is cut to what bcrypt takes, so this spends the time
+        rather than raising.
         """
-        bcrypt.checkpw(password.encode(), TIMING_HASH)
+        bcrypt.checkpw(password.encode()[:MAX_PASSWORD_BYTES], TIMING_HASH)

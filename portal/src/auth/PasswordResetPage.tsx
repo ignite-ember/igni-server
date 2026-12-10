@@ -13,7 +13,7 @@ import { Icon } from '../ui/Icon'
 import { PasswordInput, TextInput } from '../ui/inputs'
 import { CodeStep } from './CodeStep'
 import { PasswordRuleList } from './PasswordRuleList'
-import { missingPasswordRules } from './passwordRules'
+import { missingPasswordRules, PASSWORD_TOO_LONG, passwordTooLong } from './passwordRules'
 
 type Step = 'email' | 'code' | 'password'
 
@@ -67,7 +67,13 @@ export function PasswordResetPage() {
   const handleResetPassword = (e: React.FormEvent) => {
     e.preventDefault()
     const missing = missingPasswordRules(newPassword)
-    const tooWeak = !newPassword ? 'Choose a new password' : missing.length > 0 ? `Still missing: ${missing.join(', ').toLowerCase()}` : null
+    const tooWeak = !newPassword
+      ? 'Choose a new password'
+      : passwordTooLong(newPassword)
+        ? PASSWORD_TOO_LONG
+        : missing.length > 0
+          ? `Still missing: ${missing.join(', ').toLowerCase()}`
+          : null
     const mismatch = newPassword !== confirmPassword ? "The two passwords don't match" : null
     setPasswordError(tooWeak)
     setConfirmError(tooWeak ? null : mismatch)

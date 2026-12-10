@@ -30,6 +30,13 @@ says: switch a node only after the new base's layers are built. Then igni server
 
 ### Fixed
 
+- **A password too long to hash is refused with a sentence, instead of failing with nothing.** bcrypt hashes at most
+  72 bytes, and a longer one made sign-up, reset and change answer 500 and sign-in answer 401, so the person was
+  told nothing and could not sign in. Every route that takes a password now answers 422 with "Password is too long:
+  use at most 72 characters (fewer with accented letters or emoji).", and the portal says the same before it sends
+  anything. The break-glass super-admin key answers 403 rather than 500, and an address nobody has is measured the
+  same way as one somebody has, so the two sign-in answers stay identical. Nothing stored changes: a password at the
+  limit still signs in.
 - **A signed group pack that lands after a session started reaches it** (igni-core 1.0.27, in the guest image and
   the decision model image). A session's permission mode was written once, when it started, so a pack that landed a
   moment later — the normal case for a client that connects as soon as its VM is running — never reached it: the

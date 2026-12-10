@@ -82,7 +82,7 @@ Hiding a sidebar entry is cosmetic. Every route is registered unconditionally an
 
 | Method | Configured by | Default | Notes |
 |---|---|---|---|
-| Email + password | always on | — | 8+ chars with upper, lower, digit and a symbol. No setting disables it. |
+| Email + password | always on | — | 8+ chars with upper, lower, digit and a symbol, and at most 72 bytes (fewer characters with accented letters or emoji); a longer one is refused with `422` and a sentence saying so. No setting disables it. |
 | Email one-time code | always on | — | 6 digits, 10-minute life, dead after 5 wrong attempts. Sign-up always requires one; `EMAIL_ENABLED` and `SMTP_HOST` decide only whether the code is emailed or written to the log. |
 | SSO (OIDC) | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | all empty | All three or none. `OIDC_DISPLAY_NAME` (default `SSO`) is the button label. |
 | Social | `OAUTH_PROVIDERS` + that provider's credentials | `["google"]` | Must be listed **and** credentialed to appear. |

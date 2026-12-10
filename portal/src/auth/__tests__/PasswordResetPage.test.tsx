@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event'
 import { screen, within } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
+import { PASSWORD_TOO_LONG } from '../passwordRules'
 import { PasswordResetPage } from '../PasswordResetPage'
 
 describe('PasswordResetPage', () => {
@@ -71,6 +72,30 @@ describe('PasswordResetPage', () => {
     expect(within(rules).getByText(/At least 8 characters/).closest('li')).toHaveAttribute('data-met', 'false')
     await userEvent.click(screen.getByRole('button', { name: /Reset password/i }))
     expect(await screen.findByText(/Still missing: at least 8 characters/)).toBeInTheDocument()
+  })
+
+  test('a password the server will not hash is refused before it is sent', async () => {
+    let posts = 0
+    server.use(
+      http.post('/v1/send-reset-password-code', () => HttpResponse.json({ ok: true })),
+      http.post('/v1/reset-password', () => {
+        posts += 1
+        return HttpResponse.json({ message: 'Password reset successfully' })
+      }),
+    )
+    renderWithProviders(<PasswordResetPage />, { route: '/reset-password' })
+    await userEvent.type(screen.getByLabelText(/Email address/i), 'a@b.com')
+    await userEvent.click(screen.getByRole('button', { name: /Send reset code/i }))
+    await userEvent.type(await screen.findByLabelText(/Reset code/i), '123456')
+
+    const tooLong = 'Aa1!' + 'x'.repeat(69)
+    await userEvent.type(await screen.findByLabelText(/New password/i), tooLong)
+    await userEvent.type(screen.getByLabelText(/Confirm password/i), tooLong)
+    await userEvent.click(screen.getByRole('button', { name: /Reset password/i }))
+
+    expect(await screen.findByText(PASSWORD_TOO_LONG)).toBeInTheDocument()
+    expect(screen.queryByText(/Still missing/)).not.toBeInTheDocument()
+    expect(posts).toBe(0)
   })
 
   test('happy path: completes reset and shows success banner', async () => {

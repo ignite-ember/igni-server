@@ -11,7 +11,7 @@ import { PasswordInput } from '../ui/inputs'
 import { PasswordRuleList } from './PasswordRuleList'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import type { SignInResponse } from '../types'
-import { missingPasswordRules } from './passwordRules'
+import { missingPasswordRules, PASSWORD_TOO_LONG, passwordTooLong } from './passwordRules'
 import { safeReturnTo } from './returnTo'
 import { useAuth } from './useAuth'
 
@@ -58,11 +58,13 @@ export function ChoosePasswordPage() {
       current: current ? undefined : 'Enter the temporary password your admin gave you',
       chosen: !chosen
         ? 'Choose a new password'
-        : missing.length > 0
-          ? `Still missing: ${missing.join(', ').toLowerCase()}`
-          : chosen === current
-            ? SAME_AS_TEMPORARY
-            : undefined,
+        : passwordTooLong(chosen)
+          ? PASSWORD_TOO_LONG
+          : missing.length > 0
+            ? `Still missing: ${missing.join(', ').toLowerCase()}`
+            : chosen === current
+              ? SAME_AS_TEMPORARY
+              : undefined,
       confirm: undefined as string | undefined,
     }
     if (!next.chosen && chosen !== confirm) next.confirm = "The two new passwords don't match"

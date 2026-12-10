@@ -24,6 +24,12 @@ describe('formRefusalOf', () => {
     expect(formRefusalOf(refused([{ msg: 'One' }, { msg: '' }, { msg: 'Two' }]), 'fallback')).toBe('One. Two')
   })
 
+  test("shows what a validator said, without pydantic's prefix", () => {
+    expect(formRefusalOf(refused([{ msg: 'Value error, Password is too long' }]), 'fallback')).toBe(
+      'Password is too long',
+    )
+  })
+
   test('falls back when the list carries no message', () => {
     expect(formRefusalOf(refused([]), 'fallback')).toBe('fallback')
     expect(formRefusalOf(refused([{}, null]), 'fallback')).toBe('fallback')

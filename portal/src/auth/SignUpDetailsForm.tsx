@@ -4,7 +4,7 @@ import { Button } from '../ui/Button'
 import { Field } from '../ui/Field'
 import { PasswordInput, TextInput } from '../ui/inputs'
 import { PasswordRuleList } from './PasswordRuleList'
-import { missingPasswordRules } from './passwordRules'
+import { missingPasswordRules, PASSWORD_TOO_LONG, passwordTooLong } from './passwordRules'
 
 /** The profile half of a sign-up, once the address is verified. */
 export interface SignUpDetails {
@@ -43,7 +43,13 @@ export function SignUpDetailsForm({ pending, onSubmit }: { pending: boolean; onS
     const next: Errors = {
       firstName: draft.firstName.trim() ? undefined : 'Enter your first name',
       lastName: draft.lastName.trim() ? undefined : 'Enter your last name',
-      password: !draft.password ? 'Choose a password' : missing.length > 0 ? `Still missing: ${missing.join(', ').toLowerCase()}` : undefined,
+      password: !draft.password
+        ? 'Choose a password'
+        : passwordTooLong(draft.password)
+          ? PASSWORD_TOO_LONG
+          : missing.length > 0
+            ? `Still missing: ${missing.join(', ').toLowerCase()}`
+            : undefined,
     }
     if (!next.password && draft.password !== draft.confirmPassword) next.confirmPassword = "The two passwords don't match"
     setErrors(next)

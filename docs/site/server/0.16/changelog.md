@@ -221,6 +221,7 @@ The offline bundle carries Fleet 0.1.10 (igni-core 1.0.15 in its guest image), A
 
 - **A signed group pack that lands after a session started reaches it.** A session's permission mode was written once, when it started, so a pack that landed a moment later — the normal case for a client that connects as soon as its VM is running — never reached it: the session kept asking for every tool call, and so did every workflow run started inside it. A pack that lands now moves a session that already exists to the pack's mode, and the group in effect is re-checked before every agentic step. A pack that is missing or does not verify is still no policy, and the session asks.
 - **Agno stays quiet until the last database migration in flight has finished**, so its narration cannot interrupt the backend's ready line on stdout.
+- **A password too long to hash is refused with a sentence.** bcrypt hashes at most 72 bytes, and a longer one made sign-up, reset and change answer 500 and sign-in answer 401, so the person was told nothing and could not sign in. Every route that takes a password now answers 422 with "Password is too long: use at most 72 characters (fewer with accented letters or emoji).", and the portal says the same before it sends anything. Nothing stored changes: a password at the limit still signs in.
 
 ## Where the release notes live
 

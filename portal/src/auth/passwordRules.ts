@@ -9,6 +9,12 @@ interface PasswordRule {
   readonly test: (password: string) => boolean
 }
 
+/** The most bytes the server will hash: bcrypt takes 72 and refuses the rest. */
+export const MAX_PASSWORD_BYTES = 72
+
+/** The server's own sentence, so a form that checks before sending says what the server would. */
+export const PASSWORD_TOO_LONG = 'Password is too long: use at most 72 characters (fewer with accented letters or emoji)'
+
 export const PASSWORD_RULES: readonly PasswordRule[] = [
   { label: 'At least 8 characters', test: (p) => p.length >= 8 },
   { label: 'One uppercase letter', test: (p) => /[A-Z]/.test(p) },
@@ -21,4 +27,9 @@ export const PASSWORD_RULES: readonly PasswordRule[] = [
 export function missingPasswordRules(password: string): string[] {
   if (!password) return []
   return PASSWORD_RULES.filter((rule) => !rule.test(password)).map((rule) => rule.label)
+}
+
+/** Whether the server would refuse `password` for its length: bytes, not characters. */
+export function passwordTooLong(password: string): boolean {
+  return new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES
 }

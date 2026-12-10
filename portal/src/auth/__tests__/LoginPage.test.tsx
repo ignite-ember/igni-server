@@ -9,6 +9,7 @@ import { screen } from '@testing-library/react'
 import { Routes, Route, useLocation } from 'react-router-dom'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
+import { PASSWORD_TOO_LONG } from '../passwordRules'
 import { LoginPage } from '../LoginPage'
 
 function ChoosePasswordStub() {
@@ -123,6 +124,22 @@ describe('LoginPage', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Sign in$/i }))
 
     expect(await screen.findByText(/Invalid email or password/i)).toBeInTheDocument()
+  })
+
+  test("a rejected password is shown in the server's words, without the validator prefix", async () => {
+    server.use(
+      http.post('/v1/sign-in', () =>
+        HttpResponse.json({ detail: [{ msg: `Value error, ${PASSWORD_TOO_LONG}` }] }, { status: 422 }),
+      ),
+    )
+
+    renderLogin()
+    await userEvent.type(screen.getByLabelText(/Email address/i), 'a@b.com')
+    await userEvent.type(screen.getByLabelText(/Password/i), 'too-long-to-hash')
+    await userEvent.click(screen.getByRole('button', { name: /^Sign in$/i }))
+
+    expect(await screen.findByText(PASSWORD_TOO_LONG)).toBeInTheDocument()
+    expect(screen.queryByText(/Value error/)).not.toBeInTheDocument()
   })
 
   test('switching to code method sends OTP and moves to code step', async () => {
