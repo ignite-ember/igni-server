@@ -6,19 +6,19 @@ igni server is the API, the portal and the migrations. It versions on its own ca
 
 | Package | What it is | Repository | Version now |
 |---|---|---|---|
-| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.15.0 |
+| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.16.1 |
 
-The **Helm chart** version (`0.6.0`) moves independently of the server app version. Keep the two separate.
+The **Helm chart** version (`0.7.0`) moves independently of the server app version. Keep the two separate.
 
 ## What is published
 
-As of 2026-12-07:
+As of 2026-12-10:
 
 | | Published |
 |---|---|
-| igni server | the git tags **v0.15.0** (and **v0.14.2**, **v0.14.1**, **v0.14.0**, **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
+| igni server | the git tags **v0.16.1** (and **v0.16.0**, **v0.15.0**, **v0.14.2**, **v0.14.1**, **v0.14.0**, **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
-**This documentation describes 0.15.0** — the current release, which is the version the rest of the server pages are written against.
+**This documentation describes 0.16.1** — the current release, which is the version the rest of the server pages are written against.
 
 ## igni server 0.7.0: the pools are gone
 
@@ -204,6 +204,23 @@ The offline bundle carries Fleet 0.1.10 (igni-core 1.0.15 in its guest image), A
 - **Fifteen new alert rules** in `igni-otel.fleet` say when the cloud runs out of room and what to do, each with a runbook and a promtool test.
 - **Fleet 0.1.17** in the offline bundle: the limits and the queue; a stopping node agent unmaps its volumes, so an upgrade no longer leaves VMs failing with `dmsetup create …-prep failed: … Device or resource busy`; a large guest's warm base is built in the background; half-built bases are removed; and builds and suspends are refused while the data disk is nearly full.
 - **igni-core 1.0.22** in the guest image and the decision model image: sandbox approvals, and a workflow `agent()` call the provider refuses fails with the provider's reason.
+
+## igni server 0.16.0: the unchecked mode
+
+**0.16.0 adds tenant migrations `t0053_allow_unchecked` and `t0054_layer_building`, with no backfill; nothing is removed.** The offline bundle carries Fleet 0.1.18, whose guest image runs igni-core 1.0.26, and the `igni-decisions` image installs igni-core 1.0.26; the chart is 0.7.0. Upgrade Fleet first, then igni server. The new mode is off for every group until an admin turns it on.
+
+- **An org admin can allow igni to run with no checks at all**: one switch on the group's General tab. While it is on, every tool call runs with no approval, no Bypass guard, no protected paths, no blocked commands and no deny or ask rules. The signed group pack carries it only while it is on, so igni refuses the mode without it.
+- **A profile's layer build is shown while it runs**, with when it started and the step it is in, so a workspace that waits for its packages no longer looks broken.
+- **The welcome page installs igni-core** with `uv tool install igni-core` or `pip install igni-core`.
+- **Cloud workspaces · Usage says which suspended workspaces will not start**: a node that does not keep the image its suspended VMs are bound to leaves them unable to start.
+- **The API image ships the fixed OpenSSL, libzstd and glibc.**
+
+## igni server 0.16.1: a policy that lands late reaches the session
+
+**0.16.1 changes no interface and has nothing to migrate.** The offline bundle carries Fleet 0.1.19, whose guest image runs igni-core 1.0.27, and the `igni-decisions` image installs igni-core 1.0.27; the chart stays 0.7.0. Upgrade Fleet first, as its changelog says (switch a node only after the new base's layers are built), then igni server.
+
+- **A signed group pack that lands after a session started reaches it.** A session's permission mode was written once, when it started, so a pack that landed a moment later — the normal case for a client that connects as soon as its VM is running — never reached it: the session kept asking for every tool call, and so did every workflow run started inside it. A pack that lands now moves a session that already exists to the pack's mode, and the group in effect is re-checked before every agentic step. A pack that is missing or does not verify is still no policy, and the session asks.
+- **Agno stays quiet until the last database migration in flight has finished**, so its narration cannot interrupt the backend's ready line on stdout.
 
 ## Where the release notes live
 

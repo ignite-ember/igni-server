@@ -15,7 +15,29 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
-Nothing yet since 0.16.0.
+Nothing yet since 0.16.1.
+
+## [0.16.1] - 2026-12-10
+
+Nothing to migrate and no interface changes. The offline bundle carries Fleet 0.1.19, whose guest image runs
+igni-core 1.0.27, and the `igni-decisions` image installs igni-core 1.0.27. Upgrade Fleet first, as its changelog
+says: switch a node only after the new base's layers are built. Then igni server.
+
+### Changed
+
+- **The offline bundle carries Fleet 0.1.19** (was 0.1.18), whose guest image runs igni-core 1.0.27 (was 1.0.26).
+- **The `igni-decisions` image installs igni-core 1.0.27** (was 1.0.26).
+
+### Fixed
+
+- **A signed group pack that lands after a session started reaches it** (igni-core 1.0.27, in the guest image and
+  the decision model image). A session's permission mode was written once, when it started, so a pack that landed a
+  moment later — the normal case for a client that connects as soon as its VM is running — never reached it: the
+  session kept asking for every tool call, and so did every workflow run started inside it. A pack that lands now
+  moves a session that already exists to the pack's mode, and the group in effect is re-checked before every agentic
+  step. A pack that is missing or does not verify is still no policy, and the session asks.
+- **Agno stays quiet until the last database migration in flight has finished** (igni-core 1.0.27), so its narration
+  cannot interrupt the backend's ready line on stdout.
 
 ## [0.16.0] - 2026-12-09
 
@@ -1808,7 +1830,9 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.16.1...HEAD
+[0.16.1]: https://github.com/ignite-ember/igni-server/compare/v0.16.0...v0.16.1
+[0.16.0]: https://github.com/ignite-ember/igni-server/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/ignite-ember/igni-server/compare/v0.14.2...v0.15.0
 [0.14.2]: https://github.com/ignite-ember/igni-server/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/ignite-ember/igni-server/compare/v0.14.0...v0.14.1
