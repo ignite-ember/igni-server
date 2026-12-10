@@ -7943,6 +7943,16 @@
             "title": "Node Id",
             "type": "string"
           },
+          "package_cache": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveNodePackageCache"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "vms": {
             "minimum": 0.0,
             "title": "Vms",
@@ -8007,6 +8017,75 @@
           "disk"
         ],
         "title": "LiveNodeDisk",
+        "type": "object"
+      },
+      "LiveNodePackageCache": {
+        "description": "What a node's pull-through package cache holds, as the node last said; every figure has a default so that\na cache report missing a field never refuses the whole snapshot.",
+        "properties": {
+          "bytes": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "configured": {
+            "default": false,
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "hits": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Hits",
+            "type": "integer"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "listening": {
+            "default": false,
+            "title": "Listening",
+            "type": "boolean"
+          },
+          "max_bytes": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Max Bytes",
+            "type": "integer"
+          },
+          "max_objects": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Max Objects",
+            "type": "integer"
+          },
+          "misses": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Misses",
+            "type": "integer"
+          },
+          "objects": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Objects",
+            "type": "integer"
+          }
+        },
+        "title": "LiveNodePackageCache",
         "type": "object"
       },
       "LiveProducer": {

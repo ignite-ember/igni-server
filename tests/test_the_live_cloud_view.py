@@ -352,6 +352,89 @@ class TestDiskSpace:
         assert response.status_code == 422
 
 
+class TestNodePackageCache:
+    _CACHE = {
+        'configured': True,
+        'enabled': True,
+        'listening': True,
+        'objects': 1200,
+        'bytes': 32212254720,
+        'max_objects': 2000,
+        'max_bytes': 107374182400,
+        'hits': 4800,
+        'misses': 200,
+        'last_error': None,
+    }
+
+    async def test_a_super_admin_sees_what_each_nodes_package_cache_holds(self, client, acme, gateway) -> None:
+        await make_super_admin(acme.admin_id)
+        nodes = [
+            {'node_id': 'n1', 'vms': 0, 'memory_used_mib': 0, 'package_cache': self._CACHE},
+            # what a newer Fleet adds to the report is ignored, as it is anywhere else
+            {'node_id': 'n2', 'vms': 0, 'memory_used_mib': 0, 'package_cache': {**self._CACHE, 'evictions': 3}},
+        ]
+        await client.put(_REPORT, json=_snapshot([], nodes=nodes), headers=gateway)
+
+        body = (await _live(client, acme)).json()
+
+        assert body['nodes'][0]['package_cache'] == self._CACHE
+        assert body['nodes'][1]['package_cache'] == self._CACHE
+
+    async def test_a_node_from_before_the_cache_has_none(self, client, acme, gateway) -> None:
+        await make_super_admin(acme.admin_id)
+        nodes = [
+            {'node_id': 'n1', 'vms': 0, 'memory_used_mib': 0},
+            {'node_id': 'n2', 'vms': 0, 'memory_used_mib': 0, 'package_cache': None},
+        ]
+        await client.put(_REPORT, json=_snapshot([], nodes=nodes), headers=gateway)
+
+        body = (await _live(client, acme)).json()
+
+        assert [n['package_cache'] for n in body['nodes']] == [None, None]
+
+    async def test_a_cache_report_missing_a_field_is_taken_and_a_long_error_is_kept_whole(
+        self, client, acme, gateway
+    ) -> None:
+        # A report missing a field must never refuse the whole snapshot; a verbose error is shown as it was said.
+        await make_super_admin(acme.admin_id)
+        error = 'the object store refused the token: ' + 'x' * 5000
+        nodes = [{'node_id': 'n1', 'vms': 0, 'memory_used_mib': 0, 'package_cache': {'last_error': error}}]
+        response = await client.put(_REPORT, json=_snapshot([], nodes=nodes), headers=gateway)
+
+        body = (await _live(client, acme)).json()
+
+        assert (response.status_code, response.json()['recorded']) == (200, True)
+        assert body['nodes'][0]['package_cache'] == {
+            'configured': False,
+            'enabled': False,
+            'listening': False,
+            'objects': 0,
+            'bytes': 0,
+            'max_objects': 0,
+            'max_bytes': 0,
+            'hits': 0,
+            'misses': 0,
+            'last_error': error,
+        }
+
+    @pytest.mark.parametrize(
+        'cache',
+        [
+            {'bytes': -1},
+            {'objects': 'lots'},
+            {'last_error': 7},
+            'cache',
+            [1],
+        ],
+    )
+    async def test_a_cache_report_that_is_not_one_refuses_the_snapshot(self, client, acme, gateway, cache) -> None:
+        nodes = [{'node_id': 'n1', 'vms': 0, 'memory_used_mib': 0, 'package_cache': cache}]
+
+        response = await client.put(_REPORT, json=_snapshot([], nodes=nodes), headers=gateway)
+
+        assert response.status_code == 422
+
+
 class TestWhoSeesIt:
     async def test_a_super_admin_sees_any_organisation_and_the_nodes(self, client, acme, gateway) -> None:
         globex = await CloudOrg(client, slug='globex').create()

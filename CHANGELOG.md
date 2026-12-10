@@ -15,7 +15,12 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
-Nothing yet since 0.16.0.
+### Added
+
+- **What each node's package cache holds, on the Usage tab** (super admin). A new **Package caches** section under
+  Disk used shows, per node, whether its pull-through package cache is on and answering, what it holds against its
+  limits, how many requests it served itself, and the last error it had. It needs Fleet 0.1.20 on the node; a node
+  running an older Fleet says so. The snapshot keeps a cache report missing a field rather than refusing it.
 
 ## [0.16.0] - 2026-12-09
 
