@@ -62,6 +62,25 @@ export interface VmKilledEvent {
   summary: string
 }
 
+/** What a node's pull-through package cache holds, as the node last said; absent from a Fleet before 0.1.20. */
+export interface LiveNodePackageCache {
+  /** The node's configuration has a package cache. */
+  configured: boolean
+  /** The cache is switched on. */
+  enabled: boolean
+  /** It is answering. */
+  listening: boolean
+  objects: number
+  bytes: number
+  /** Its bounds: it keeps nothing above them. */
+  max_objects: number
+  max_bytes: number
+  /** Requests it served from the cache, and requests it had to fetch. */
+  hits: number
+  misses: number
+  last_error: string | null
+}
+
 export interface LiveNode {
   node_id: string
   vms: number
@@ -72,6 +91,8 @@ export interface LiveNode {
   cpus?: number | null
   /** Its filesystems; null or absent from an older Fleet. */
   disks?: LiveNodeDisk[] | null
+  /** Its package cache; null or absent from a Fleet before 0.1.20. */
+  package_cache?: LiveNodePackageCache | null
 }
 
 /** Suspended workspaces bound to an image their server does not keep, so they will not start. */

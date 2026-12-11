@@ -23,6 +23,13 @@ Nothing to migrate and no interface changes. The offline bundle carries Fleet 0.
 igni-core 1.0.27, and the `igni-decisions` image installs igni-core 1.0.27. Upgrade Fleet first, as its changelog
 says: switch a node only after the new base's layers are built. Then igni server.
 
+### Added
+
+- **What each node's package cache holds, on the Usage tab** (super admin). A new **Package caches** section under
+  Disk used shows, per node, whether its pull-through package cache is on and answering, what it holds against its
+  limits, how many requests it served itself, and the last error it had. It needs Fleet 0.1.20 on the node; a node
+  running an older Fleet says so. The snapshot keeps a cache report missing a field rather than refusing it.
+
 ### Changed
 
 - **The offline bundle carries Fleet 0.1.19** (was 0.1.18), whose guest image runs igni-core 1.0.27 (was 1.0.26).

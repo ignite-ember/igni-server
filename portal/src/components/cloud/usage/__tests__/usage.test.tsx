@@ -10,11 +10,12 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { renderWithProviders } from '../../../../test/render'
 import { server } from '../../../../test/server'
-import type { CloudLive, LiveDisk, LiveNode, LiveProducer } from '../../live/types'
+import type { CloudLive, LiveDisk, LiveNode, LiveNodePackageCache, LiveProducer } from '../../live/types'
 import { appendSample, liveSample, mergeLive, type LiveSample } from '../liveSeries'
 import { StackedAreaChart } from '../StackedAreaChart'
 import type { CloudUsageHistory, VmUsageSeries } from '../types'
 import { DISK_SPACE_NOTE, NO_VOLUME_USE, NODE_DISK_NOTE } from '../DiskSpace'
+import { PACKAGE_CACHE_NOTE } from '../PackageCaches'
 import { formatBytes, reportsDiskSpace } from '../diskModel'
 import { THROUGHPUT_NOTE, UsageTab } from '../UsageTab'
 import { alignedValues, assignPalette, bandOpacity, consumers, endsNow, formatRate, rangeBounds, stack, vmLayers } from '../usageModel'
@@ -603,6 +604,71 @@ describe('UsageTab · Disk used', () => {
 
     expect(within(diskSection()).getByText('No workspace is on node-b now.')).toBeInTheDocument()
     expect(within(diskSection()).queryByRole('progressbar', { name: /Ada/ })).not.toBeInTheDocument()
+  })
+})
+
+const CACHE_ON: LiveNodePackageCache = { configured: true, enabled: true, listening: true, objects: 1200, bytes: 30 * GIB, max_objects: 2000, max_bytes: 100 * GIB, hits: 4800, misses: 200, last_error: null }
+const CACHE_OFF: LiveNodePackageCache = { configured: true, enabled: false, listening: false, objects: 0, bytes: 0, max_objects: 0, max_bytes: 0, hits: 0, misses: 0, last_error: null }
+
+const nodeWith = (node_id: string, package_cache: LiveNodePackageCache | null): LiveNode => ({ node_id, vms: 0, memory_used_mib: 0, memory_capacity_mib: 16384, package_cache })
+
+/** Serves one live view with `nodes` and nothing on a node. */
+function serveNodes(nodes: LiveNode[]) {
+  server.use(http.get(LIVE, () => HttpResponse.json(snapshot(0, nodes))))
+  serveUsage(() => history([vm('a', 'Ada', [1000, 1000, 1000])]))
+}
+
+const cacheSection = () => screen.getByRole('region', { name: 'Package caches' })
+const cacheRows = async () => within(await screen.findByRole('list', { name: 'Package cache by node' })).getAllByRole('listitem')
+
+describe('UsageTab · Package caches', () => {
+  test('a super admin sees what each node’s cache holds against its limits, and a node too old to report one says so', async () => {
+    serveNodes([
+      nodeWith('node-a', CACHE_ON),
+      nodeWith('node-b', { ...CACHE_ON, listening: false, last_error: 'the object store refused the token' }),
+      { node_id: 'node-old', vms: 0, memory_used_mib: 0, memory_capacity_mib: 16384 },
+    ])
+    renderWithProviders(<UsageTab orgId="org-1" />)
+
+    const rows = await cacheRows()
+    expect(rows.map((r) => within(r).getByText(/^node-/).textContent)).toEqual(['node-a', 'node-b', 'node-old'])
+    expect(within(cacheSection()).getByRole('progressbar', { name: 'node-a · package cache: 30 GB of 100 GB' })).toHaveAttribute('aria-valuenow', '30')
+    expect(within(rows[0]).getByText('On.')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('1,200 of 2,000 files')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('Served from the cache 4,800 of 5,000 requests.')).toBeInTheDocument()
+    // one that is on but not answering says why
+    expect(within(rows[1]).getByText('On, but not answering.')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('Last error: the object store refused the token')).toBeInTheDocument()
+    expect(within(rows[2]).getByText(PACKAGE_CACHE_NOTE)).toBeInTheDocument()
+  })
+
+  test('a cache that is switched off or not set up says so and shows no meter', async () => {
+    serveNodes([nodeWith('node-off', CACHE_OFF), nodeWith('node-none', { ...CACHE_OFF, configured: false })])
+    renderWithProviders(<UsageTab orgId="org-1" />)
+
+    const rows = await cacheRows()
+    expect(within(rows[0]).getByText('Switched off.')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('Not set up on this node.')).toBeInTheDocument()
+    expect(within(cacheSection()).queryByRole('progressbar')).not.toBeInTheDocument()
+  })
+
+  test('an organisation’s admin sees no package caches', async () => {
+    serveNodes([])
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    await screen.findByText(DISK_SPACE_NOTE)
+
+    expect(screen.queryByRole('region', { name: 'Package caches' })).not.toBeInTheDocument()
+  })
+
+  test('the caches follow the chosen node', async () => {
+    serveNodes([nodeWith('node-a', CACHE_ON), nodeWith('node-b', CACHE_OFF)])
+    renderWithProviders(<UsageTab orgId="org-1" />)
+    await cacheRows()
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Node' }))
+    await userEvent.click(screen.getByRole('option', { name: 'node-b' }))
+
+    expect((await cacheRows()).map((r) => within(r).getByText(/^node-/).textContent)).toEqual(['node-b'])
   })
 })
 
