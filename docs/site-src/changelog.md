@@ -215,9 +215,13 @@ The offline bundle carries Fleet 0.1.10 (igni-core 1.0.15 in its guest image), A
 - **Cloud workspaces · Usage says which suspended workspaces will not start**: a node that does not keep the image its suspended VMs are bound to leaves them unable to start.
 - **The API image ships the fixed OpenSSL, libzstd and glibc.**
 
-## igni server 0.16.1: a policy that lands late reaches the session
+## igni server 0.16.1: Auto runs unattended, and the package cache
 
-**0.16.1 changes no interface and has nothing to migrate.** The offline bundle carries Fleet 0.1.19, whose guest image runs igni-core 1.0.27, and the `igni-decisions` image installs igni-core 1.0.27; the chart stays 0.7.0. Upgrade Fleet first, as its changelog says (switch a node only after the new base's layers are built), then igni server.
+**0.16.1 has nothing to migrate; the cloud live view gains each node's package cache.** The offline bundle carries Fleet 0.1.20, whose guest image runs igni-core 1.0.28, and the `igni-decisions` image installs igni-core 1.0.28; the chart stays 0.7.0. Upgrade Fleet first, as its changelog says (the gateway before the node agents, `--check` a node with `[offload]` first, switch a node only after the new base's layers are built), then igni server.
+
+- **Auto runs unattended** (igni-core 1.0.28). An app's VM whose group's policy is Auto starts in Auto; with no client connected, a call the Bypass guard stops and an agent's pause are refused at once instead of waiting for nobody; a session keeps the stricter of the mode chosen for it and its VM's policy; leaving plan mode returns to the mode before it; reads run in Auto.
+- **What each node's package cache holds, on the Usage tab** (super admin): whether it is on and answering, what it holds against its limits, how many requests it served itself and its last error. It needs Fleet 0.1.20 on the node.
+- **Fleet 0.1.20**: a workspace starts on its previous image while its new layer has never been built; `layers prebuild` builds only what is still bound, newest first; a pull-through package cache in the deployment's own object store; a layer build with no room above the free-space floor is refused before it starts; a node erasing a large space keeps beating; a wake backs off from a node that does not answer; a drain ends while a removed producer's files wait for their erasure.
 
 - **A signed group pack that lands after a session started reaches it.** A session's permission mode was written once, when it started, so a pack that landed a moment later — the normal case for a client that connects as soon as its VM is running — never reached it: the session kept asking for every tool call, and so did every workflow run started inside it. A pack that lands now moves a session that already exists to the pack's mode, and the group in effect is re-checked before every agentic step. A pack that is missing or does not verify is still no policy, and the session asks.
 - **Agno stays quiet until the last database migration in flight has finished**, so its narration cannot interrupt the backend's ready line on stdout.

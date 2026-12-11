@@ -17,11 +17,12 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 Nothing yet since 0.16.1.
 
-## [0.16.1] - 2026-12-10
+## [0.16.1] - 2026-12-12
 
-Nothing to migrate and no interface changes. The offline bundle carries Fleet 0.1.19, whose guest image runs
-igni-core 1.0.27, and the `igni-decisions` image installs igni-core 1.0.27. Upgrade Fleet first, as its changelog
-says: switch a node only after the new base's layers are built. Then igni server.
+Nothing to migrate; the cloud live view gains each node's package cache, an added field. The offline bundle carries
+Fleet 0.1.20, whose guest image runs igni-core 1.0.28, and the `igni-decisions` image installs igni-core 1.0.28.
+Upgrade Fleet first, as its changelog says (the gateway before the node agents; `--check` a node with `[offload]`
+first; switch a node only after the new base's layers are built). Then igni server.
 
 ### Added
 
@@ -32,8 +33,13 @@ says: switch a node only after the new base's layers are built. Then igni server
 
 ### Changed
 
-- **The offline bundle carries Fleet 0.1.19** (was 0.1.18), whose guest image runs igni-core 1.0.27 (was 1.0.26).
-- **The `igni-decisions` image installs igni-core 1.0.27** (was 1.0.26).
+- **The offline bundle carries Fleet 0.1.20** (was 0.1.18), whose guest image runs igni-core 1.0.28 (was 1.0.26).
+  Fleet 0.1.20: a workspace starts on its previous image while its new layer has never been built; `layers prebuild`
+  builds only what is still bound, newest first; a pull-through package cache in the deployment's own object store
+  (S3, Cloud Storage, Azure Blob); a layer build that has no room above the free-space floor is refused before it
+  starts; a node erasing a large space keeps beating; a wake backs off from a node that does not answer; a drain
+  ends while a removed producer's files wait for their erasure.
+- **The `igni-decisions` image installs igni-core 1.0.28** (was 1.0.26).
 
 ### Fixed
 
@@ -52,6 +58,12 @@ says: switch a node only after the new base's layers are built. Then igni server
   step. A pack that is missing or does not verify is still no policy, and the session asks.
 - **Agno stays quiet until the last database migration in flight has finished** (igni-core 1.0.27), so its narration
   cannot interrupt the backend's ready line on stdout.
+- **Auto runs unattended** (igni-core 1.0.28, in the guest image and the decision model image). An app's VM
+  whose group's approvals policy is Auto starts in Auto: a fresh VM's first step waits for its first verified pack
+  instead of being decided in Ask. With no client connected, a call the Bypass guard stops and an agent's pause are
+  refused at once instead of waiting 300 s for nobody; with a client connected they are put to the person as before.
+  A session keeps the stricter of the mode chosen for it and its VM's policy, leaving plan mode returns to the mode
+  before it, and reads (including one that only mentions a danger, and an OData query) run in Auto.
 
 ## [0.16.0] - 2026-12-09
 
