@@ -4,7 +4,7 @@ igni runs as one service by default: `igni server`, its Postgres, and its Redis.
 
 1. On first start it generates a key pair, seals it with `IGNI_KEY_ENCRYPTION_KEY`, registers with the server (`POST /v1/clients`), uploads the extension it ships to people's machines, and logs its key's thumbprint.
 2. A super admin opens **Server › All extensions** in the portal, compares the thumbprint with the one in the log, reads what the extension would put on people's machines, and approves it. Each organisation's admins then enable it on their organisation's **Extensions** page, and switch it on for the groups and apps that should have it.
-3. A super admin opens the service's own site — the root of its public URL, which All extensions links to — signs in through igni, and sets each organisation's document graph under **Settings**. Until an organisation has one, Artifacts is off for it.
+3. A super admin opens the service's own site — the root of its public URL, which All extensions links to — signs in through igni, and sets where each organisation's documents are kept (its Neo4j graph) under **Document storage**. Until an organisation has one, Artifacts is off for it.
 
 Until that approval the service is registered but trusted with nothing: it cannot get a token, read the directory or write a notification, and its extension is not distributed. After it, an org admin still has to switch the extension on for each group that should have it. Revoking it on the same page stops all of that at once. The whole exchange — discovery, registration, tokens, the directory, the extension — is `docs/service-identity.md` in the server repository; this page is the operator's view of it.
 

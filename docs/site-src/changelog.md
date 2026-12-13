@@ -6,19 +6,19 @@ igni server is the API, the portal and the migrations. It versions on its own ca
 
 | Package | What it is | Repository | Version now |
 |---|---|---|---|
-| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.16.1 |
+| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.16.2 |
 
 The **Helm chart** version (`0.7.0`) moves independently of the server app version. Keep the two separate.
 
 ## What is published
 
-As of 2026-12-10:
+As of 2026-12-13:
 
 | | Published |
 |---|---|
-| igni server | the git tags **v0.16.1** (and **v0.16.0**, **v0.15.0**, **v0.14.2**, **v0.14.1**, **v0.14.0**, **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
+| igni server | the git tags **v0.16.2** (and **v0.16.1**, **v0.16.0**, **v0.15.0**, **v0.14.2**, **v0.14.1**, **v0.14.0**, **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
-**This documentation describes 0.16.1** — the current release, which is the version the rest of the server pages are written against.
+**This documentation describes 0.16.2** — the current release, which is the version the rest of the server pages are written against.
 
 ## igni server 0.7.0: the pools are gone
 
@@ -214,6 +214,14 @@ The offline bundle carries Fleet 0.1.10 (igni-core 1.0.15 in its guest image), A
 - **The welcome page installs igni-core** with `uv tool install igni-core` or `pip install igni-core`.
 - **Cloud workspaces · Usage says which suspended workspaces will not start**: a node that does not keep the image its suspended VMs are bound to leaves them unable to start.
 - **The API image ships the fixed OpenSSL, libzstd and glibc.**
+
+## igni server 0.16.2: the modules' licence counts, and their sites in React
+
+**0.16.2 has nothing to migrate and changes nothing in igni server itself.** The offline bundle carries Artifacts 0.1.4 and CodeIndex 0.1.2; Fleet stays 0.1.20 and the chart 0.7.0.
+
+- **The modules' licence counts reach igni server.** Artifacts and CodeIndex report their count against the licence band, and CodeIndex reads the licence clock, as the registered service with a token for an organisation it serves. Before, both calls were refused. Enforcing the licence was never affected.
+- **Each module's own site is a React app in the portal's design**, on its own hostname, loading nothing from elsewhere. Artifacts' graph setting is now **Document storage**.
+- **CodeIndex no longer reads `IGNI_CLIENT_ID`**: remove it if you set it.
 
 ## igni server 0.16.1: Auto runs unattended, and the package cache
 
