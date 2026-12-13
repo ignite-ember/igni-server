@@ -866,6 +866,11 @@
         },
         {
           "level": 2,
+          "id": "igni-server-0-16-2-the-modules-licence-counts-and-their-sites-in-react",
+          "title": "igni server 0.16.2: the modules' licence counts, and their sites in React"
+        },
+        {
+          "level": 2,
           "id": "igni-server-0-16-1-auto-runs-unattended-and-the-package-cache",
           "title": "igni server 0.16.1: Auto runs unattended, and the package cache"
         },

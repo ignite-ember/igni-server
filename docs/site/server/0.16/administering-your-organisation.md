@@ -43,7 +43,7 @@ curl -X POST https://igni.example.com/v1/portal/clients/$CLIENT_ID/held-update/a
 curl -X POST https://igni.example.com/v1/portal/clients/$CLIENT_ID/held-update/reject -H "Authorization: Bearer $TOKEN"
 ```
 
-**A service's own settings are on its own site, not here.** Each service serves its screens on its own hostname, and its name on **All extensions** links there; a super admin signs in to it through igni, choosing an organisation as for any other sign-in. Artifacts' document graph for each organisation is set there, under **Settings** — the Organisations page only links to it.
+**A service's own settings are on its own site, not here.** Each service serves its screens on its own hostname, and its name on **All extensions** links there; a super admin signs in to it through igni, choosing an organisation as for any other sign-in. Where Artifacts keeps each organisation's documents (its Neo4j graph) is set there, under **Document storage** in the Server section — the Organisations page only links to it.
 
 The portal selects the active organisation with an `X-Org-Id` header (a CLI token's baked-in `org` claim wins over it). The caller must be an active member of whatever is requested, or the request is 403, and `require_admin` then tests the role **in that organisation**. Slugs are 3–32 characters, lowercase alphanumeric and hyphens, no hyphen at either end; omit one and it is derived from the display name, falling back to `org-<12 hex>` for a name that yields nothing valid.
 

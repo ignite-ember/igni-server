@@ -15,7 +15,21 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
-Nothing yet since 0.16.1.
+Nothing yet since 0.16.2.
+
+## [0.16.2] - 2026-12-13
+
+Nothing to migrate and nothing changed in igni server itself: the offline bundle carries the paid modules' new
+versions, Artifacts 0.1.4 and CodeIndex 0.1.2 (was 0.1.2 and 0.1.1). Fleet stays 0.1.20.
+
+### Changed
+
+- **The offline bundle carries Artifacts 0.1.4 and CodeIndex 0.1.2.** Both report their count against the licence
+  band to igni server, and CodeIndex reads the deployment's licence clock, as the registered service with a token for
+  an organisation it serves — before, igni server refused both calls, so the portal showed no count for either module.
+  Each module's own site is a React app in the portal's design; Artifacts' graph setting is now **Document storage**.
+  CodeIndex no longer reads `IGNI_CLIENT_ID`.
+- **The docs name Artifacts' Document storage** where they said its Settings.
 
 ## [0.16.1] - 2026-12-13
 
@@ -1858,7 +1872,8 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.16.1...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.16.2...HEAD
+[0.16.2]: https://github.com/ignite-ember/igni-server/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/ignite-ember/igni-server/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/ignite-ember/igni-server/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/ignite-ember/igni-server/compare/v0.14.2...v0.15.0
