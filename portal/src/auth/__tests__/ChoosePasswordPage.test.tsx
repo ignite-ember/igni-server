@@ -9,6 +9,7 @@ import { screen, within } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
+import { PASSWORD_TOO_LONG } from '../passwordRules'
 import { ChoosePasswordPage } from '../ChoosePasswordPage'
 
 const TEMPORARY = 'Temp-Passw0rd!'
@@ -89,6 +90,23 @@ describe('ChoosePasswordPage', () => {
     expect(
       await screen.findByText('Choose a password different from the temporary one.'),
     ).toBeInTheDocument()
+    expect(calls).toBe(0)
+  })
+
+  test('a password the server will not hash is refused before it is sent', async () => {
+    let calls = 0
+    server.use(
+      http.post('/v1/change-password', () => {
+        calls += 1
+        return HttpResponse.json({})
+      }),
+    )
+    renderPage()
+    await fill(TEMPORARY, 'Aa1!' + 'x'.repeat(69))
+    await userEvent.click(submit())
+
+    expect(await screen.findByText(PASSWORD_TOO_LONG)).toBeInTheDocument()
+    expect(screen.queryByText(/Still missing/)).not.toBeInTheDocument()
     expect(calls).toBe(0)
   })
 

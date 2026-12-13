@@ -34,13 +34,12 @@ from __future__ import annotations
 import logging
 import secrets
 
-import bcrypt
-
 from app.api.base_v1.schema.scim import ScimUser
 from app.db.sql.models.user import User
 from app.db.sql.org_domains import OrgDomainDB
 from app.db.sql.schemas.org_domain import AdmissionRefused
 from app.db.sql.user import UserDB
+from app.services.auth.passwords import Passwords
 from app.services.portal.member_status import MemberStatus
 from app.services.scim.refusals import OffEveryDomain
 
@@ -88,7 +87,7 @@ class ScimService:
         if await self._domains.org_for_address(address) is None:
             raise OffEveryDomain(address)
 
-        throwaway = bcrypt.hashpw(secrets.token_urlsafe(32).encode(), bcrypt.gensalt()).decode()
+        throwaway = Passwords().hash(secrets.token_urlsafe(32))
         try:
             user = await self._users.create(
                 address,

@@ -65,6 +65,28 @@ class LiveVm(BaseModel):
     disks: list[LiveVmDisk] | None = Field(default=None, max_length=16)
 
 
+class LiveNodePackageCache(BaseModel):
+    """What a node's pull-through package cache holds, as the node last said; every figure has a default so that
+    a cache report missing a field never refuses the whole snapshot."""
+
+    #: The node's configuration has a `[package_cache]` table.
+    configured: bool = False
+    #: The cache is switched on in that table.
+    enabled: bool = False
+    #: It is answering on its loopback port.
+    listening: bool = False
+    objects: int = Field(default=0, ge=0)
+    bytes: int = Field(default=0, ge=0)
+    #: Its bounds: it keeps nothing above them.
+    max_objects: int = Field(default=0, ge=0)
+    max_bytes: int = Field(default=0, ge=0)
+    #: Requests it served from the cache, and requests it had to fetch.
+    hits: int = Field(default=0, ge=0)
+    misses: int = Field(default=0, ge=0)
+    #: Why it last failed; null when it did not.
+    last_error: str | None = None
+
+
 class LiveNode(BaseModel):
     """One node: its VMs, its memory in use against its capacity, and its CPU in use against its CPUs."""
 
@@ -77,6 +99,8 @@ class LiveNode(BaseModel):
     cpus: int | None = Field(default=None, ge=1)
     #: Its filesystems' space; null from a Fleet before 0.1.16.
     disks: list[LiveNodeDisk] | None = Field(default=None, max_length=16)
+    #: Its package cache; null from a Fleet before 0.1.20.
+    package_cache: LiveNodePackageCache | None = None
 
 
 class CapacityApplied(BaseModel):

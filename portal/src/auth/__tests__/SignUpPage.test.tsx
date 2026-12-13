@@ -13,6 +13,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { Routes, Route } from 'react-router-dom'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
+import { PASSWORD_TOO_LONG } from '../passwordRules'
 import { SignUpPage } from '../SignUpPage'
 
 function WelcomeStub() {
@@ -101,6 +102,51 @@ describe('SignUpPage step 3 (password validation)', () => {
     await userEvent.type(screen.getByLabelText(/Last name/i), 'B')
     await userEvent.click(screen.getByRole('button', { name: /Create account/i }))
     expect(await screen.findByText(/Still missing: one uppercase letter, one digit, one special character/)).toBeInTheDocument()
+  })
+
+  test('a password the server will not hash is refused before it is sent', async () => {
+    let posts = 0
+    server.use(
+      http.post('/v1/send-sign-up-code', () => HttpResponse.json({ ok: true })),
+      http.post('/v1/sign-up', () => {
+        posts += 1
+        return HttpResponse.json({ access_token: 'tok-abc' })
+      }),
+    )
+    await advanceToDetails()
+
+    const tooLong = 'Aa1!' + 'x'.repeat(69)
+    await userEvent.type(screen.getByLabelText(/First name/i), 'A')
+    await userEvent.type(screen.getByLabelText(/Last name/i), 'B')
+    await userEvent.type(screen.getByLabelText(/^Password$/i), tooLong)
+    await userEvent.type(screen.getByLabelText(/Confirm password/i), tooLong)
+    await userEvent.click(screen.getByRole('button', { name: /Create account/i }))
+
+    expect(await screen.findByText(PASSWORD_TOO_LONG)).toBeInTheDocument()
+    expect(screen.queryByText(/Still missing/)).not.toBeInTheDocument()
+    expect(posts).toBe(0)
+  })
+
+  test('a password of exactly 72 bytes is sent', async () => {
+    let posts = 0
+    server.use(
+      http.post('/v1/send-sign-up-code', () => HttpResponse.json({ ok: true })),
+      http.post('/v1/sign-up', () => {
+        posts += 1
+        return HttpResponse.json({ access_token: 'tok-abc' })
+      }),
+    )
+    await advanceToDetails()
+
+    const atTheLimit = 'Aa1!' + 'x'.repeat(68)
+    await userEvent.type(screen.getByLabelText(/First name/i), 'A')
+    await userEvent.type(screen.getByLabelText(/Last name/i), 'B')
+    await userEvent.type(screen.getByLabelText(/^Password$/i), atTheLimit)
+    await userEvent.type(screen.getByLabelText(/Confirm password/i), atTheLimit)
+    await userEvent.click(screen.getByRole('button', { name: /Create account/i }))
+
+    expect(await screen.findByTestId('welcome')).toBeInTheDocument()
+    expect(posts).toBe(1)
   })
 
   test('happy path: valid form POSTs /sign-up and navigates to /welcome', async () => {

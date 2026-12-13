@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 
 import client from '../api/client'
-import { refusalOf } from '../api/refusal'
+import { formRefusalOf } from '../api/refusal'
 import type { SignInResponse } from '../types'
 import { Button } from '../ui/Button'
 import { Field } from '../ui/Field'
@@ -28,7 +28,7 @@ export function PasswordSignInForm({
   const signIn = useMutation({
     mutationFn: () => client.post<SignInResponse>('/sign-in', { email, password }),
     onSuccess: (response) => onSignedIn(response.data.access_token, response.data.password_change_required === true),
-    onError: (err) => onRefused(refusalOf(err, 'Invalid email or password')),
+    onError: (err) => onRefused(formRefusalOf(err, 'Invalid email or password')),
   })
 
   const submit = (e: React.FormEvent) => {

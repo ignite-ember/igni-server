@@ -4,10 +4,18 @@ from typing import Literal
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.services.auth.jwt_service import TokenResponse
+from app.services.auth.passwords import PASSWORD_TOO_LONG, Passwords
+
+
+def _refuse_too_long(password: str) -> None:
+    """Refuse a password bcrypt will not hash, before the other rules say what is missing."""
+    if Passwords.too_long(password):
+        raise ValueError(PASSWORD_TOO_LONG)
 
 
 def _validate_password_strength(password: str) -> str:
     """Enforce minimum password requirements."""
+    _refuse_too_long(password)
     if len(password) < 8:
         raise ValueError('Password must be at least 8 characters')
     if not re.search(r'[A-Z]', password):
@@ -24,6 +32,12 @@ def _validate_password_strength(password: str) -> str:
 class SignInRequest(BaseModel):
     email: EmailStr
     password: str
+
+    @field_validator('password')
+    @classmethod
+    def check_length(cls, v: str) -> str:
+        _refuse_too_long(v)
+        return v
 
 
 class SignInResponse(TokenResponse):

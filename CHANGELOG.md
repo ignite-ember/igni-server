@@ -15,7 +15,57 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
-Nothing yet since 0.16.0.
+Nothing yet since 0.16.1.
+
+## [0.16.1] - 2026-12-13
+
+Nothing to migrate; the cloud live view gains each node's package cache, an added field. The offline bundle carries
+Fleet 0.1.20, whose guest image runs igni-core 1.0.28, and the `igni-decisions` image installs igni-core 1.0.28.
+Upgrade Fleet first, as its changelog says (the gateway before the node agents; `--check` a node with `[offload]`
+first; switch a node only after the new base's layers are built). Then igni server.
+
+### Added
+
+- **What each node's package cache holds, on the Usage tab** (super admin). A new **Package caches** section under
+  Disk used shows, per node, whether its pull-through package cache is on and answering, what it holds against its
+  limits, how many requests it served itself, and the last error it had. It needs Fleet 0.1.20 on the node; a node
+  running an older Fleet says so. The snapshot keeps a cache report missing a field rather than refusing it.
+
+### Changed
+
+- **The offline bundle carries Fleet 0.1.20** (was 0.1.18), whose guest image runs igni-core 1.0.28 (was 1.0.26).
+  Fleet 0.1.20: a workspace starts on its previous image while its new layer has never been built; `layers prebuild`
+  builds only what is still bound, newest first; a pull-through package cache in the deployment's own object store
+  (S3, Cloud Storage, Azure Blob); a layer build that has no room above the free-space floor is refused before it
+  starts; a node erasing a large space keeps beating; a wake backs off from a node that does not answer; a drain
+  ends while a removed producer's files wait for their erasure; a workspace is never given an empty volume in place
+  of its own; a running limit holds while a paused VM resumes; a workspace whose guest answers late after a resume
+  is not left frozen; a workspace restored on a cold host answers in seconds; a node never offers a layer it refuses.
+- **The `igni-decisions` image installs igni-core 1.0.28** (was 1.0.26).
+
+### Fixed
+
+- **A password too long to hash is refused with a sentence, instead of failing with nothing.** bcrypt hashes at most
+  72 bytes, and a longer one made sign-up, reset and change answer 500 and sign-in answer 401, so the person was
+  told nothing and could not sign in. Every route that takes a password now answers 422 with "Password is too long:
+  use at most 72 characters (fewer with accented letters or emoji).", and the portal says the same before it sends
+  anything. The break-glass super-admin key answers 403 rather than 500, and an address nobody has is measured the
+  same way as one somebody has, so the two sign-in answers stay identical. Nothing stored changes: a password at the
+  limit still signs in.
+- **A signed group pack that lands after a session started reaches it** (igni-core 1.0.27, in the guest image and
+  the decision model image). A session's permission mode was written once, when it started, so a pack that landed a
+  moment later — the normal case for a client that connects as soon as its VM is running — never reached it: the
+  session kept asking for every tool call, and so did every workflow run started inside it. A pack that lands now
+  moves a session that already exists to the pack's mode, and the group in effect is re-checked before every agentic
+  step. A pack that is missing or does not verify is still no policy, and the session asks.
+- **Agno stays quiet until the last database migration in flight has finished** (igni-core 1.0.27), so its narration
+  cannot interrupt the backend's ready line on stdout.
+- **Auto runs unattended** (igni-core 1.0.28, in the guest image and the decision model image). An app's VM
+  whose group's approvals policy is Auto starts in Auto: a fresh VM's first step waits for its first verified pack
+  instead of being decided in Ask. With no client connected, a call the Bypass guard stops and an agent's pause are
+  refused at once instead of waiting 300 s for nobody; with a client connected they are put to the person as before.
+  A session keeps the stricter of the mode chosen for it and its VM's policy, leaving plan mode returns to the mode
+  before it, and reads (including one that only mentions a danger, and an OData query) run in Auto.
 
 ## [0.16.0] - 2026-12-09
 
@@ -1808,7 +1858,9 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.16.1...HEAD
+[0.16.1]: https://github.com/ignite-ember/igni-server/compare/v0.16.0...v0.16.1
+[0.16.0]: https://github.com/ignite-ember/igni-server/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/ignite-ember/igni-server/compare/v0.14.2...v0.15.0
 [0.14.2]: https://github.com/ignite-ember/igni-server/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/ignite-ember/igni-server/compare/v0.14.0...v0.14.1

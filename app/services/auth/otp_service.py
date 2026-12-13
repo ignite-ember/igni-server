@@ -29,7 +29,6 @@ import logging
 import secrets
 import string
 
-import bcrypt
 from fastapi import HTTPException, status
 import redis.asyncio as aioredis
 
@@ -41,6 +40,7 @@ from app.security.subject import Subjects
 from app.services.auth.code_throttle import CodeThrottle
 from app.services.auth.fresh_sessions import FreshSessions
 from app.services.auth.jwt_service import JWTService
+from app.services.auth.passwords import Passwords
 from app.services.identity.account_refusals import AccountRefusals
 from app.services.secrets import SecretDecryptError
 from app.utils.singleton import SingletonMeta
@@ -313,7 +313,7 @@ class OTPService(metaclass=SingletonMeta):
                 detail='User not found',
             )
 
-        hashed = bcrypt.hashpw(new_password.encode(), bcrypt.gensalt()).decode()
+        hashed = Passwords().hash(new_password)
         with AccountRefusals():
             await self._users.update_password(str(user.user_id), hashed)
         return 'Password has been reset successfully. Please sign in with your new password.'

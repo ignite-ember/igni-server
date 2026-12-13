@@ -861,6 +861,16 @@
         },
         {
           "level": 2,
+          "id": "igni-server-0-16-0-the-unchecked-mode",
+          "title": "igni server 0.16.0: the unchecked mode"
+        },
+        {
+          "level": 2,
+          "id": "igni-server-0-16-1-auto-runs-unattended-and-the-package-cache",
+          "title": "igni server 0.16.1: Auto runs unattended, and the package cache"
+        },
+        {
+          "level": 2,
           "id": "where-the-release-notes-live",
           "title": "Where the release notes live"
         },

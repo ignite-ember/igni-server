@@ -20,13 +20,13 @@ from __future__ import annotations
 
 import logging
 
-import bcrypt
 from fastapi import Depends, Header, HTTPException, Request, status
 
 from app.api.base_v1.schema.portal.user import PortalAccount
 from app.config import settings
 from app.security.portal_auth import get_current_account_optional
 from app.security.super_admin import looks_like_bcrypt
+from app.services.auth.passwords import Passwords
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +70,7 @@ async def require_deployment_admin(
                     'In a docker compose env file, write each $ in it as $$.'
                 ),
             )
-        if bcrypt.checkpw(x_super_admin_key.encode(), stored.encode()):
+        if Passwords().verify(x_super_admin_key, stored):
             return None
         logger.warning(
             'Deployment-admin auth failed (IP: %s)',

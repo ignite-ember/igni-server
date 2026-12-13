@@ -3,8 +3,9 @@
  * over the chosen range — stacked on one time axis, memory and CPU against
  * the nodes' capacity for a super admin, and network and disk traffic as
  * pipes, in above the axis and out below — and the Workspaces table, the
- * same figures as text — and how full each workspace's disks are now
- * (Disk used). The Live range is the last fifteen minutes, built
+ * same figures as text — how full each workspace's disks are now (Disk
+ * used) — and, for a super admin, what each node's package cache holds.
+ * The Live range is the last fifteen minutes, built
  * from the live view's polls; every other range is read from the history
  * and carried on to now by the same polls.
  */
@@ -27,6 +28,7 @@ import { useCloudLive } from '../live/useCloudLive'
 import { useVmEvents } from '../live/useVmEvents'
 import { useKeepAwake } from '../keepawake/useKeepAwake'
 import { mergeLive } from './liveSeries'
+import { PackageCaches } from './PackageCaches'
 import { StackedAreaChart } from './StackedAreaChart'
 import type { CloudUsageHistory } from './types'
 import { useCloudUsage } from './useCloudUsage'
@@ -304,6 +306,7 @@ export function UsageTab({ frame, orgId, now = () => new Date() }: { frame?: Pag
         </div>
         {charts}
         <DiskSpace live={live.data?.live} nodeId={node} />
+        <PackageCaches live={live.data?.live} nodeId={node} />
         <section className="usage-side" aria-labelledby="usage-workspaces">
           <h2 id="usage-workspaces" className="usage-side-title">
             Workspaces

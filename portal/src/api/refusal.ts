@@ -15,7 +15,9 @@ export function refusalOf(error: unknown, fallback = 'That did not work. Try aga
  *
  * When the request body fails validation the API answers 422 with
  * `{detail: [{msg: "..."}, ...]}`; a form that posts free-typed fields
- * shows those messages joined rather than a generic fallback.
+ * shows those messages joined rather than a generic fallback. A message
+ * from a validator arrives as "Value error, <what the validator said>",
+ * and the person is shown the second half.
  */
 export function formRefusalOf(error: unknown, fallback = 'That did not work. Try again.'): string {
   const detail = detailOf(error)
@@ -23,6 +25,7 @@ export function formRefusalOf(error: unknown, fallback = 'That did not work. Try
   const messages = detail
     .map((item: { msg?: unknown } | null) => item?.msg)
     .filter((msg): msg is string => typeof msg === 'string' && msg !== '')
+    .map((msg) => msg.replace(/^Value error, /, ''))
   return messages.length > 0 ? messages.join('. ') : fallback
 }
 
