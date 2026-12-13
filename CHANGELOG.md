@@ -17,7 +17,7 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 Nothing yet since 0.16.1.
 
-## [0.16.1] - 2026-12-12
+## [0.16.1] - 2026-12-13
 
 Nothing to migrate; the cloud live view gains each node's package cache, an added field. The offline bundle carries
 Fleet 0.1.20, whose guest image runs igni-core 1.0.28, and the `igni-decisions` image installs igni-core 1.0.28.
@@ -38,7 +38,9 @@ first; switch a node only after the new base's layers are built). Then igni serv
   builds only what is still bound, newest first; a pull-through package cache in the deployment's own object store
   (S3, Cloud Storage, Azure Blob); a layer build that has no room above the free-space floor is refused before it
   starts; a node erasing a large space keeps beating; a wake backs off from a node that does not answer; a drain
-  ends while a removed producer's files wait for their erasure.
+  ends while a removed producer's files wait for their erasure; a workspace is never given an empty volume in place
+  of its own; a running limit holds while a paused VM resumes; a workspace whose guest answers late after a resume
+  is not left frozen; a workspace restored on a cold host answers in seconds; a node never offers a layer it refuses.
 - **The `igni-decisions` image installs igni-core 1.0.28** (was 1.0.26).
 
 ### Fixed
