@@ -15,7 +15,19 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
-Nothing yet since 0.16.2.
+Nothing yet since 0.16.3.
+
+## [0.16.3] - 2026-12-14
+
+Nothing to migrate and nothing changed in igni server itself: the offline bundle carries **Fleet 0.1.21**, whose
+guest image runs igni-core 1.0.29 (was Fleet 0.1.20, igni-core 1.0.28). Artifacts stays 0.1.7, CodeIndex 0.1.2.
+
+### Changed
+
+- **The offline bundle carries Fleet 0.1.21.** A cloud workspace runs igni-core 1.0.29: an extension can ask the
+  model in use for text, a plugin's agent needs a git worktree only when it can change files, and reading another
+  process's environment or a secret file through an input redirect is a secret read. Fleet itself is unchanged;
+  each producer's writable layer is rebuilt over the new image at its next start.
 
 ## [0.16.2] - 2026-12-14
 
@@ -1879,7 +1891,8 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.16.2...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.16.3...HEAD
+[0.16.3]: https://github.com/ignite-ember/igni-server/compare/v0.16.2...v0.16.3
 [0.16.2]: https://github.com/ignite-ember/igni-server/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/ignite-ember/igni-server/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/ignite-ember/igni-server/compare/v0.15.0...v0.16.0

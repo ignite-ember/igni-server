@@ -20498,7 +20498,7 @@
   },
   "info": {
     "title": "igni.sh: API",
-    "version": "0.16.2"
+    "version": "0.16.3"
   },
   "openapi": "3.1.0",
   "paths": {

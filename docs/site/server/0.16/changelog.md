@@ -6,7 +6,7 @@ igni server is the API, the portal and the migrations. It versions on its own ca
 
 | Package | What it is | Repository | Version now |
 |---|---|---|---|
-| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.16.2 |
+| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.16.3 |
 
 The **Helm chart** version (`0.7.0`) moves independently of the server app version. Keep the two separate.
 
@@ -16,9 +16,9 @@ As of 2026-12-14:
 
 | | Published |
 |---|---|
-| igni server | the git tags **v0.16.2** (and **v0.16.1**, **v0.16.0**, **v0.15.0**, **v0.14.2**, **v0.14.1**, **v0.14.0**, **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
+| igni server | the git tags **v0.16.3** (and **v0.16.2**, **v0.16.1**, **v0.16.0**, **v0.15.0**, **v0.14.2**, **v0.14.1**, **v0.14.0**, **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
-**This documentation describes 0.16.2** — the current release, which is the version the rest of the server pages are written against.
+**This documentation describes 0.16.3** — the current release, which is the version the rest of the server pages are written against.
 
 ## igni server 0.7.0: the pools are gone
 
@@ -214,6 +214,12 @@ The offline bundle carries Fleet 0.1.10 (igni-core 1.0.15 in its guest image), A
 - **The welcome page installs igni-core** with `uv tool install igni-core` or `pip install igni-core`.
 - **Cloud workspaces · Usage says which suspended workspaces will not start**: a node that does not keep the image its suspended VMs are bound to leaves them unable to start.
 - **The API image ships the fixed OpenSSL, libzstd and glibc.**
+
+## igni server 0.16.3: cloud workspaces run igni-core 1.0.29
+
+**0.16.3 has nothing to migrate and changes nothing in igni server itself.** The offline bundle carries Fleet 0.1.21, whose guest image runs igni-core 1.0.29; Artifacts stays 0.1.7, CodeIndex 0.1.2 and the chart 0.7.0. Install Fleet 0.1.21 as any Fleet release (the gateway before the node agents); each producer's writable layer is rebuilt over the new image at its next start.
+
+- **igni-core 1.0.29 in every cloud workspace.** An extension can ask the model in use for text; a plugin's agent needs a git worktree only when it can change files; reading another process's environment, or a secret file through an input redirect, is a secret read.
 
 ## igni server 0.16.2: the modules' licence counts, and their sites in React
 
