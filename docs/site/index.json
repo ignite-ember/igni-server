@@ -866,6 +866,11 @@
         },
         {
           "level": 2,
+          "id": "igni-server-0-16-3-cloud-workspaces-run-igni-core-1-0-29",
+          "title": "igni server 0.16.3: cloud workspaces run igni-core 1.0.29"
+        },
+        {
+          "level": 2,
           "id": "igni-server-0-16-2-the-modules-licence-counts-and-their-sites-in-react",
           "title": "igni server 0.16.2: the modules' licence counts, and their sites in React"
         },
