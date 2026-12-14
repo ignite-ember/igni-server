@@ -12,7 +12,7 @@ The **Helm chart** version (`0.7.0`) moves independently of the server app versi
 
 ## What is published
 
-As of 2026-12-13:
+As of 2026-12-14:
 
 | | Published |
 |---|---|
@@ -217,11 +217,12 @@ The offline bundle carries Fleet 0.1.10 (igni-core 1.0.15 in its guest image), A
 
 ## igni server 0.16.2: the modules' licence counts, and their sites in React
 
-**0.16.2 has nothing to migrate and changes nothing in igni server itself.** The offline bundle carries Artifacts 0.1.4 and CodeIndex 0.1.2; Fleet stays 0.1.20 and the chart 0.7.0.
+**0.16.2 has nothing to migrate and changes nothing in igni server itself.** The offline bundle carries Artifacts 0.1.6 and CodeIndex 0.1.2, and the `igni-decisions` image installs igni-core 1.0.29; Fleet stays 0.1.20 and the chart 0.7.0.
 
 - **The modules' licence counts reach igni server.** Artifacts and CodeIndex report their count against the licence band, and CodeIndex reads the licence clock, as the registered service with a token for an organisation it serves. Before, both calls were refused. Enforcing the licence was never affected.
 - **Each module's own site is a React app in the portal's design**, on its own hostname, loading nothing from elsewhere. Artifacts' graph setting is now **Document storage**.
 - **CodeIndex no longer reads `IGNI_CLIENT_ID`**: remove it if you set it.
+- **Artifacts gives each project its own tree and its site Projects pages**, and opens large projects fast. Its migrate step applies a tenant migration that gives each existing folder its project.
 
 ## igni server 0.16.1: Auto runs unattended, and the package cache
 

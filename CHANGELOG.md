@@ -17,18 +17,24 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 Nothing yet since 0.16.2.
 
-## [0.16.2] - 2026-12-13
+## [0.16.2] - 2026-12-14
 
 Nothing to migrate and nothing changed in igni server itself: the offline bundle carries the paid modules' new
-versions, Artifacts 0.1.4 and CodeIndex 0.1.2 (was 0.1.2 and 0.1.1). Fleet stays 0.1.20.
+versions, Artifacts 0.1.6 and CodeIndex 0.1.2 (was 0.1.2 and 0.1.1), and the decision model image installs
+igni-core 1.0.29. Fleet stays 0.1.20.
 
 ### Changed
 
-- **The offline bundle carries Artifacts 0.1.4 and CodeIndex 0.1.2.** Both report their count against the licence
+- **The offline bundle carries Artifacts 0.1.6 and CodeIndex 0.1.2.** Both report their count against the licence
   band to igni server, and CodeIndex reads the deployment's licence clock, as the registered service with a token for
   an organisation it serves — before, igni server refused both calls, so the portal showed no count for either module.
   Each module's own site is a React app in the portal's design; Artifacts' graph setting is now **Document storage**.
   CodeIndex no longer reads `IGNI_CLIENT_ID`.
+- **Artifacts 0.1.6** gives each project its own tree (a tenant migration, run by Artifacts' migrate step, gives every
+  existing folder the project of what is filed in it), adds the site's Projects pages, reads a project's links in one
+  call and opens a document of a large project without reading the whole project; its images take the base's
+  security fixes.
+- **The decision model image installs igni-core 1.0.29.**
 - **The docs name Artifacts' Document storage** where they said its Settings.
 
 ## [0.16.1] - 2026-12-13
