@@ -11,7 +11,10 @@ from __future__ import annotations
 
 import logging
 
+from app.db.sql.apps import AppExtensionsDB
 from app.db.sql.models.registered_client import APP
+from app.db.sql.registered_clients import RegisteredClientDB
+from app.db.sql.service_extensions import ServiceExtensionDB
 from app.services.auth.jwt_service import JWTService, TokenUse
 from app.services.auth.token_claims import CustomClaims, VerifiedClaims
 from app.services.identity.errors import OAuthError
@@ -45,6 +48,9 @@ class TokenExchangeGrant:
         spaces: SpaceTokens | None = None,
         registry: ClientRegistry | None = None,
         gate: OrganisationExtensionGate | None = None,
+        app_extensions: AppExtensionsDB | None = None,
+        registered_clients: RegisteredClientDB | None = None,
+        service_extensions: ServiceExtensionDB | None = None,
     ) -> None:
         self._tokens = tokens or JWTService()
         self._people = people or PeopleInOrganisations()
@@ -52,6 +58,9 @@ class TokenExchangeGrant:
         self._spaces = spaces or SpaceTokens(self._tokens)
         self._registry = registry or ClientRegistry()
         self._gate = gate or OrganisationExtensionGate()
+        self._app_extensions = app_extensions or AppExtensionsDB()
+        self._registered_clients = registered_clients or RegisteredClientDB()
+        self._service_extensions = service_extensions or ServiceExtensionDB()
 
     async def grant(self, request: TokenRequest) -> IssuedTokens:
         if request.subject_token_type not in (ACCESS_TOKEN_TYPE, JWT_TOKEN_TYPE):
@@ -101,6 +110,7 @@ class TokenExchangeGrant:
         client = await self._registry.approved(app.sub, kind=APP)
         if client is None or client.org_id != org_id:
             raise OAuthError.invalid_grant('this app is no longer registered')
+        await self._app_extension_enabled(org_id, app.sub, audience)
         return self._tokens.sign(
             subject=client.client_id,
             audience=audience,
@@ -132,6 +142,23 @@ class TokenExchangeGrant:
     async def _approved_here(self, org_id: str, audience: str) -> None:
         if not await self._gate.allows_audience(org_id, audience):
             raise OAuthError.invalid_target('this organisation has not approved the service at this URL')
+
+    async def _app_extension_enabled(self, org_id: str, app_id: str, audience: str) -> None:
+        """Check if the app has the service's extension enabled.
+
+        A registered service's URL requires the app to have that
+        service's extension switched on (`org_app_extensions` table).
+        """
+        services = await self._registered_clients.services_at(audience)
+        if not services:
+            return
+        for service in services:
+            extension = await self._service_extensions.of(service.client_id)
+            if extension is not None:
+                enabled = await self._app_extensions.enabled_in(org_id, app_id)
+                if extension.extension_id not in enabled:
+                    raise OAuthError.invalid_target('this app has not enabled the service at this URL')
+                return
 
     @staticmethod
     def _audience(request: TokenRequest) -> str:

@@ -339,6 +339,7 @@ is never a parameter:
 | `GET /v1/directory/members?query=&limit=&include_former=` | people: `user_id`, `email`, `name`, `role`, `status`, `super_admin`; prefix search on address or name; at most 500 |
 | `GET /v1/directory/people/{user_id}` | one person, present or former; 404 otherwise |
 | `POST /v1/directory/people/resolve` `{"identities": [...]}` | user ids or addresses → present and former members only |
+| `GET /v1/directory/apps` | the organisation's apps: `app_id`, `name`, whether this service's extension is enabled for each (`enabled`) |
 
 A **former** member is a *deactivated* one: their membership is kept, so
 `include_former`, `people/{user_id}` and `resolve` still name them. A
@@ -812,6 +813,11 @@ takes the producer's own igni token instead, under the same rules — any
 service URL as `audience`, `organisation` optional and only its own
 (`invalid_target` otherwise), ten minutes:
 
+For an app exchanging its own token, the service must also be enabled
+for that app: an org admin switches each service on and off at
+`PUT /v1/portal/apps/{id}/extensions/{ext}` (the same switch that shows
+which services each app has in `GET /v1/extensions`), defaulting to off.
+
 ```
 POST {igni}/v1/oauth/token
 grant_type=urn:ietf:params:oauth:grant-type:token-exchange
@@ -820,6 +826,7 @@ subject_token_type=urn:ietf:params:oauth:token-type:access_token
 audience=<the service's URL>
 → 200 {"access_token", "expires_in": 600, "issued_token_type": "urn:ietf:params:oauth:token-type:access_token"}
 → 400 invalid_grant: not a session, app or space token, or the app or space is gone
+→ 400 invalid_target: the service is not enabled for this app (app exchange only)
 ```
 
 The result is the producer's own kind of token, not a person's — a
