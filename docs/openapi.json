@@ -612,6 +612,29 @@
         "title": "ApiKeyRow",
         "type": "object"
       },
+      "App": {
+        "properties": {
+          "app_id": {
+            "title": "App Id",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "app_id",
+          "name",
+          "enabled"
+        ],
+        "title": "App",
+        "type": "object"
+      },
       "AppApprovals": {
         "description": "An app's approvals policy, as its org admin set it.",
         "properties": {
@@ -979,6 +1002,19 @@
           "version"
         ],
         "title": "ApproveVmProfileRequest",
+        "type": "object"
+      },
+      "Apps": {
+        "properties": {
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/App"
+            },
+            "title": "Apps",
+            "type": "array"
+          }
+        },
+        "title": "Apps",
         "type": "object"
       },
       "AssignVmProfile": {
@@ -22863,6 +22899,33 @@
         "summary": "Predict",
         "tags": [
           "Decisions"
+        ]
+      }
+    },
+    "/v1/directory/apps": {
+      "get": {
+        "description": "The calling service's organisation's apps, with whether this service is enabled for each.",
+        "operationId": "apps_v1_directory_apps_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Apps"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Apps",
+        "tags": [
+          "Directory"
         ]
       }
     },

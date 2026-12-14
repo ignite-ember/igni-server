@@ -123,6 +123,7 @@ class TokenExchangeGrant:
         space = await self._spaces.live(org_id, space_claims.sub, app_id=space_claims.app or '')
         if space is None:
             raise OAuthError.invalid_grant('this space no longer exists')
+        await self._app_extension_enabled(org_id, space.app_id, audience)
         return self._spaces.sign(org_id, space, lifetime=ACCESS_LIFETIME, audience=audience)
 
     async def _as_space(self, request: TokenRequest) -> IssuedTokens:
@@ -144,11 +145,7 @@ class TokenExchangeGrant:
             raise OAuthError.invalid_target('this organisation has not approved the service at this URL')
 
     async def _app_extension_enabled(self, org_id: str, app_id: str, audience: str) -> None:
-        """Check if the app has the service's extension enabled.
-
-        A registered service's URL requires the app to have that
-        service's extension switched on (`org_app_extensions` table).
-        """
+        """Refuse unless the app (a space's app, for a space) has the service at `audience` switched on."""
         services = await self._registered_clients.services_at(audience)
         if not services:
             return

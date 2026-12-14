@@ -9,8 +9,10 @@ reach the service until the admin switches it back on.
 
 from __future__ import annotations
 
+from cryptography.fernet import Fernet
 import pytest
 
+from app.config import settings
 from tests.cloud_world import CloudOrg, shipped
 
 pytestmark = pytest.mark.anyio
@@ -89,3 +91,58 @@ class TestAppExtensionSwitch:
 
         assert exchange_response.status_code == 200, exchange_response.text
         assert 'access_token' in exchange_response.json()
+
+
+class TestASpaceFollowsItsApp:
+    @pytest.fixture(autouse=True)
+    def secret_key(self, monkeypatch):
+        """A new space's credential is kept encrypted until it is picked up."""
+        monkeypatch.setattr(settings, 'secret_encryption_key', Fernet.generate_key().decode())
+
+    async def _space_exchange(self, client, acme: CloudOrg, app, service_url: str):
+        headers = await acme.app_token(app)
+        declared = await client.put(f'/apps/{app.client_id}/spaces/learner-1', headers=headers)
+        assert declared.status_code in (200, 201), declared.text
+        app_token = headers['Authorization'].removeprefix('Bearer ')
+        space = await client.post(
+            '/oauth/token',
+            data={
+                'grant_type': EXCHANGE,
+                'subject_token': app_token,
+                'subject_token_type': ACCESS,
+                'space': declared.json()['space_id'],
+            },
+        )
+        assert space.status_code == 200, space.text
+        return await client.post(
+            '/oauth/token',
+            data={
+                'grant_type': EXCHANGE,
+                'subject_token': space.json()['access_token'],
+                'subject_token_type': ACCESS,
+                'audience': service_url,
+            },
+        )
+
+    async def test_a_space_is_refused_a_service_its_app_has_switched_off(self, client):
+        acme = await CloudOrg(client).create()
+        app = await acme.app('tutor')
+        service = await shipped(client, 'igni.artifacts')
+
+        refused = await self._space_exchange(client, acme, app, service.base_url)
+
+        assert refused.status_code == 400, refused.text
+        assert refused.json()['error'] == 'invalid_target'
+
+    async def test_a_space_gets_a_service_its_app_has_switched_on(self, client):
+        acme = await CloudOrg(client).create()
+        app = await acme.app('tutor')
+        service = await shipped(client, 'igni.artifacts')
+        switched = await client.put(
+            f'/portal/apps/{app.client_id}/extensions/igni.artifacts', json={'enabled': True}, headers=acme.admin
+        )
+        assert switched.status_code == 204, switched.text
+
+        granted = await self._space_exchange(client, acme, app, service.base_url)
+
+        assert granted.status_code == 200, granted.text
