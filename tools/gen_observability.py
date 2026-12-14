@@ -811,7 +811,7 @@ def overview() -> dict[str, Any]:
     g.add(
         stat(
             'VMs awake',
-            'VMs awake (`working`, `idle`, `waking`, `running`) in the Fleet gateway\'s newest snapshot to '
+            "VMs awake (`working`, `idle`, `waking`, `running`) in the Fleet gateway's newest snapshot to "
             'igni server, the maximum across igni server replicas (only the replica that received the '
             'snapshot reports it). Paused VMs are asleep and not counted. Empty without Cloud mode.',
             [
@@ -863,8 +863,8 @@ def overview() -> dict[str, Any]:
     g.add(
         timeseries(
             'Requests by component',
-            'Server spans per second for each component, from the collector\'s span metrics: igni '
-            'server\'s HTTP requests, the decision model\'s calls, igni\'s RPCs from the app, the Fleet '
+            "Server spans per second for each component, from the collector's span metrics: igni "
+            "server's HTTP requests, the decision model's calls, igni's RPCs from the app, the Fleet "
             'gateway and node agents, and every extension. One line per `service.name`.',
             [
                 (
@@ -880,7 +880,7 @@ def overview() -> dict[str, Any]:
     g.add(
         timeseries(
             'Error share by component',
-            'The share of each component\'s server spans that ended in error. A step up in one line, '
+            "The share of each component's server spans that ended in error. A step up in one line, "
             'with the others flat, says which component to open; the Trace explorer lists its failing '
             'traces.',
             [
@@ -917,7 +917,7 @@ def overview() -> dict[str, Any]:
         timeseries(
             'igni server 5xx by route',
             '5xx responses per minute by route template (never a raw path, so no identifier is a '
-            'label). The failing request\'s identifiers and traceback are in its trace and its log '
+            "label). The failing request's identifiers and traceback are in its trace and its log "
             'lines; the Trace explorer filters to errors.',
             [
                 (
@@ -934,7 +934,7 @@ def overview() -> dict[str, Any]:
         bargauge(
             'Busiest organisations (model requests)',
             'Model requests per organisation over the selected time range, the busiest eight, by the '
-            'organisation\'s name in the portal (`igni_org_info`); one igni server has not named yet '
+            "organisation's name in the portal (`igni_org_info`); one igni server has not named yet "
             'shows by its id.',
             [
                 (
@@ -966,7 +966,7 @@ def overview() -> dict[str, Any]:
     g.add(
         timeseries(
             'Cloud workspaces by state',
-            'VMs by state from the Fleet gateway\'s newest snapshot, as igni server reports them: awake '
+            "VMs by state from the Fleet gateway's newest snapshot, as igni server reports them: awake "
             '(`working`, `idle`, `waking`, `running`) or asleep in memory (`paused`). VMs suspended to '
             'disk are not in the snapshot; the Cloud workspaces & Fleet dashboard counts them per node.',
             [
@@ -1036,7 +1036,7 @@ def models() -> dict[str, Any]:
         timeseries(
             'Tokens by type',
             'Tokens per second as the provider billed them: input (the prompt, including tokens read '
-            'from the provider\'s cache) and output. Output tokens usually cost several times more.',
+            "from the provider's cache) and output. Output tokens usually cost several times more.",
             [
                 (
                     f'sum by (gen_ai_token_type) (rate(igni_model_tokens_total{{{MODEL_FILTER}}}[{RATE}]))',
@@ -1051,7 +1051,7 @@ def models() -> dict[str, Any]:
         bargauge(
             'Tokens by organisation',
             'Tokens billed per organisation over the selected range, input and output together, the '
-            'busiest eight by name. The portal\'s usage view has the same numbers per person; metrics '
+            "busiest eight by name. The portal's usage view has the same numbers per person; metrics "
             'carry no person.',
             [
                 (
@@ -1071,7 +1071,7 @@ def models() -> dict[str, Any]:
             'Tokens billed per model connection over the selected range, the busiest eight: the provider '
             'accounts, cloud endpoints and inference nodes the traffic went through, by the name an '
             'organisation gave the connection in the portal (`igni_connection_info`), else its id. '
-            '`organization` scope connections are an organisation\'s own; `shared` ones are the operator\'s.',
+            "`organization` scope connections are an organisation's own; `shared` ones are the operator's.",
             [
                 (
                     connection_named(
@@ -1125,7 +1125,7 @@ def models() -> dict[str, Any]:
     g.add(
         timeseries(
             'Cache read share by model',
-            'The share of each model\'s input tokens read from the provider\'s prompt cache. Models or '
+            "The share of each model's input tokens read from the provider's prompt cache. Models or "
             'connections that do not cache show as zero; a drop on one model after a release is worth '
             'a look at what changed in the prompt.',
             [
@@ -1189,7 +1189,7 @@ def models() -> dict[str, Any]:
         timeseries(
             'Connection answer time by connection (p95)',
             'Time until a model connection answered with a status (the first byte of a stream), or '
-            'failed. This is the provider\'s or node\'s own latency, without igni server\'s queue; '
+            "failed. This is the provider's or node's own latency, without igni server's queue; "
             'rising here and not in the queue says the provider is slow.',
             [
                 (
@@ -1238,9 +1238,9 @@ def models() -> dict[str, Any]:
     g.add(
         timeseries(
             'Slots given, by connection scope',
-            'Model requests given a slot per second, by the serving connection\'s scope. An '
-            'organisation\'s own capacity (`organization`) running dry shows as its traffic moving to '
-            'the operator\'s `shared` backends.',
+            "Model requests given a slot per second, by the serving connection's scope. An "
+            "organisation's own capacity (`organization`) running dry shows as its traffic moving to "
+            "the operator's `shared` backends.",
             [
                 (
                     f'sum by (igni_connection_scope) (rate(igni_chat_leases_total{{{SERVER}}}[{RATE}]))',
@@ -1257,7 +1257,7 @@ def models() -> dict[str, Any]:
         timeseries(
             '429s per minute by connection',
             'Rate-limit answers from each model connection. A provider that answers 429 is refusing '
-            'traffic: requests fail or move to another connection. Sustained 429s mean the account\'s '
+            "traffic: requests fail or move to another connection. Sustained 429s mean the account's "
             'quota is too small for the traffic, or one organisation is using all of it.',
             [
                 (
@@ -1274,7 +1274,7 @@ def models() -> dict[str, Any]:
         timeseries(
             'Other errors per minute by connection and status',
             'Error answers other than 429 (4xx: a request the provider refused; 5xx: the provider '
-            'failing), and calls that got no status at all (`error.type` is the failure\'s class: a '
+            "failing), and calls that got no status at all (`error.type` is the failure's class: a "
             'timeout, a refused connection). The trace of each is in the Trace explorer.',
             [
                 (
@@ -1355,7 +1355,7 @@ def models() -> dict[str, Any]:
     g.add(
         bargauge(
             'Budget use in the current window',
-            'Each usage budget\'s use in its current day or month, as a share of its limit, as of the '
+            "Each usage budget's use in its current day or month, as a share of its limit, as of the "
             'last request checked against it (1 is spent: requests are refused). Per organisation, '
             'model, period and limit kind (tokens or requests).',
             [
@@ -1453,7 +1453,7 @@ def agents() -> dict[str, Any]:
     g.add(
         timeseries(
             'Runs per minute by outcome',
-            'Agent and team runs that ended, per minute, across every igni (each person\'s machine or '
+            "Agent and team runs that ended, per minute, across every igni (each person's machine or "
             'cloud workspace reports as its own instance). `error` is a run that raised; a run a person '
             'stopped is not an error.',
             [(f'sum by (igni_outcome) (rate(igni_agent_runs_total{{{run_filter}}}[{RATE}])) * 60', '{{igni_outcome}}')],
@@ -1479,12 +1479,12 @@ def agents() -> dict[str, Any]:
         timeseries(
             'Tokens igni used, by model',
             'Tokens per second as igni counted them for its own model calls, by model and direction: '
-            '`input`, `output`, and the prompt cache\'s `cache_read` and `cache_write`, each as the '
+            "`input`, `output`, and the prompt cache's `cache_read` and `cache_write`, each as the "
             'provider reported it. A Claude prompt is `input` + `cache_read` + `cache_write` (Anthropic '
-            'counts the cache apart); an OpenAI-compatible or Gemini model\'s `input` already holds its '
+            "counts the cache apart); an OpenAI-compatible or Gemini model's `input` already holds its "
             '`cache_read` and it reports no writes, so the lines are not stacked. This includes models '
-            'igni reaches without igni server (a local model, a person\'s own key); the Models & cost '
-            'dashboard is igni server\'s billed view.',
+            "igni reaches without igni server (a local model, a person's own key); the Models & cost "
+            "dashboard is igni server's billed view.",
             [
                 (
                     f'sum by (llm_model_name, igni_token_direction) (rate(igni_llm_tokens_total{{{IGNI}}}[{RATE}]))',
@@ -1499,12 +1499,12 @@ def agents() -> dict[str, Any]:
     g.add(
         timeseries(
             "igni's prompt-cache read share by model",
-            'The share of each model\'s prompt that igni read from the provider\'s cache. A model that '
+            "The share of each model's prompt that igni read from the provider's cache. A model that "
             'reports `cache_write` (Claude) counts its input apart from the cache, so its share is '
             '`cache_read` / (`input` + `cache_read` + `cache_write`); a model that reports no writes '
             '(OpenAI-compatible, Gemini) counts its cache reads inside its input, so its share is '
             '`cache_read` / `input`. Which kind a model is comes from whether it has a `cache_write` '
-            'series (from an igni\'s first cache write until that igni stops): a Claude model on igni '
+            "series (from an igni's first cache write until that igni stops): a Claude model on igni "
             'restarted since its last write counts the second way until it writes again. A model with no '
             'cache shows 0. igni server\'s own view, for the models it serves, is "Cache read share by '
             'model" on Models & cost.',
@@ -1537,7 +1537,7 @@ def agents() -> dict[str, Any]:
         timeseries(
             'Permission decisions',
             'Tool calls a permission decision was made on, per minute: `allow` and `deny`, from a '
-            'person\'s approval, a policy rule, or Laya in Bypass mode. Calls that needed no decision '
+            "person's approval, a policy rule, or Laya in Bypass mode. Calls that needed no decision "
             'are not counted here.',
             [
                 (
@@ -1592,8 +1592,8 @@ def agents() -> dict[str, Any]:
     g.add(
         timeseries(
             'Decision time by route (p50, p95)',
-            'How long the decision model took per call: `predict` is the Bypass guard\'s approval check '
-            '(a person or agent waits on it), `decide` an extension\'s question. Measured in the '
+            "How long the decision model took per call: `predict` is the Bypass guard's approval check "
+            "(a person or agent waits on it), `decide` an extension's question. Measured in the "
             'decisions service itself, queueing included.',
             [
                 (
@@ -1612,7 +1612,7 @@ def agents() -> dict[str, Any]:
     )
     g.add(
         timeseries(
-            'Where a decision\'s time goes (p95)',
+            "Where a decision's time goes (p95)",
             'The 95th percentile of time spent queued behind other calls (approvals go first), in '
             'inference, and loading the model. Queue time growing says Laya needs more capacity; load '
             'time on every call says the model is being evicted between calls.',
@@ -1691,9 +1691,9 @@ def agents() -> dict[str, Any]:
     g.add(
         timeseries(
             'Relayed by igni server (p95, non-200 per minute)',
-            'The same calls from igni server\'s side, which relays them to the decision model: the p95 '
+            "The same calls from igni server's side, which relays them to the decision model: the p95 "
             'round trip, and answers other than 200 per minute by status. A gap between this and the '
-            'decision time on the left is the network or igni server\'s own retries.',
+            "decision time on the left is the network or igni server's own retries.",
             [
                 (
                     p(0.95, 'igni_decisions_relay_duration_seconds', SERVER, 'igni_decisions_route'),
@@ -1728,7 +1728,7 @@ def agents() -> dict[str, Any]:
     return dashboard(
         'igni-otel-agents',
         'igni · Agents & tools',
-        'What igni\'s agents do: runs and their duration, tool calls by outcome, permission decisions and '
+        "What igni's agents do: runs and their duration, tool calls by outcome, permission decisions and "
         'denials, and Laya, the decision model, from both sides.',
         g,
         variables,
@@ -1760,7 +1760,7 @@ def fleet() -> dict[str, Any]:
             'VMs by state',
             'Cloud workspace VMs on the selected nodes by state, from each node agent: `running` costs '
             'memory and CPU, `paused` holds memory and resumes instantly, `suspended` is a snapshot on '
-            'the node\'s disk, `offloaded` a snapshot in the object store.',
+            "the node's disk, `offloaded` a snapshot in the object store.",
             [(f'sum by (igni_vm_state) (igni_node_vms{{{NODE}}})', '{{igni_vm_state}}')],
             stack=True,
             overrides=[
@@ -1803,7 +1803,7 @@ def fleet() -> dict[str, Any]:
     g.add(
         timeseries(
             'Wake time by how (gateway, p50 and p95)',
-            'A wake\'s total time at the gateway, from the request to a running VM, by how it was done. '
+            "A wake's total time at the gateway, from the request to a running VM, by how it was done. "
             'This is what a person waits for when their workspace opens.',
             [
                 (
@@ -1822,7 +1822,7 @@ def fleet() -> dict[str, Any]:
     g.add(
         timeseries(
             'Ensure-running on the node (p95) and node-side failures',
-            'The node\'s own time to get a VM running, by how (p95), and node-side wake failures per '
+            "The node's own time to get a VM running, by how (p95), and node-side wake failures per "
             'minute by kind: `insufficient_memory` says the node is full, `fenced` that another '
             'placement holds the volume.',
             [
@@ -1853,7 +1853,7 @@ def fleet() -> dict[str, Any]:
     g.add(
         timeseries(
             'Time to first answer and open connections',
-            'The p95 time from a client connecting to igni\'s first answer through the gateway, and '
+            "The p95 time from a client connecting to igni's first answer through the gateway, and "
             'the client connections open on the gateway now.',
             [
                 (
@@ -1906,7 +1906,7 @@ def fleet() -> dict[str, Any]:
         timeseries(
             'Layer builds',
             'Layer builds (the packages a group adds to its workspaces) by outcome, per hour, and the '
-            'p95 build time. A failed layer keeps its group\'s workspaces from waking until it is fixed '
+            "p95 build time. A failed layer keeps its group's workspaces from waking until it is fixed "
             'in the portal.',
             [
                 (
@@ -1931,8 +1931,8 @@ def fleet() -> dict[str, Any]:
     g.add(
         timeseries(
             'Workspaces per organisation',
-            'VMs per organisation and state from the Fleet gateway\'s snapshot as igni server reports '
-            'it, the maximum across igni server replicas. The portal\'s Cloud page shows the same.',
+            "VMs per organisation and state from the Fleet gateway's snapshot as igni server reports "
+            "it, the maximum across igni server replicas. The portal's Cloud page shows the same.",
             [
                 (
                     org_named(
@@ -1949,7 +1949,7 @@ def fleet() -> dict[str, Any]:
         timeseries(
             'VMs killed per hour by reason',
             'VMs a node lost without a suspend, as the nodes reported them to the gateway (Fleet 0.1.16 and '
-            'later), by reason: `oom` (the kernel\'s OOM killer took the node agent or the VM, or the VM met '
+            "later), by reason: `oom` (the kernel's OOM killer took the node agent or the VM, or the VM met "
             'its own limit), `node_restart`, `agent_stop`, `agent_restart`, `firecracker_exit`. Each is a '
             'workspace that lost its running processes unless it was paused since its last snapshot; its '
             'files are kept. `report refused` are events igni server dropped, `report failed` attempts to '
@@ -1969,9 +1969,9 @@ def fleet() -> dict[str, Any]:
         timeseries(
             'Connection re-authentications per hour',
             'Open client connections that sent a fresh token before theirs ran out (Fleet 0.1.16 and later), '
-            'by result: `renewed` moves the close to the new token\'s end, `refused` keeps the deadline the '
+            "by result: `renewed` moves the close to the new token's end, `refused` keeps the deadline the "
             'connection had, `halted` closed it (its producer may no longer run). "token expired" are '
-            'connections closed at their token\'s end.',
+            "connections closed at their token's end.",
             [
                 (f'sum by (result) (rate(igni_gateway_reauths_total{{{GATEWAY}}}[{RATE}])) * 3600', '{{result}}'),
                 (f'sum(rate(igni_gateway_token_expired_total{{{GATEWAY}}}[{RATE}])) * 3600', 'token expired'),
@@ -2024,7 +2024,7 @@ def fleet() -> dict[str, Any]:
     g.add(
         timeseries(
             'Node memory available',
-            'Each node\'s available memory as a share of its total. Below about 10 % the node reclaims '
+            "Each node's available memory as a share of its total. Below about 10 % the node reclaims "
             'balloons and refuses placements; sustained, it needs fewer VMs or more memory.',
             [
                 (
@@ -2055,9 +2055,9 @@ def fleet() -> dict[str, Any]:
     g.add(
         timeseries(
             'Node CPU busy',
-            'The share of each node\'s CPU time not idle (user, system, iowait and steal together), from '
+            "The share of each node's CPU time not idle (user, system, iowait and steal together), from "
             'each node agent. Steal above a few percent on a cloud node means the hypervisor below is '
-            'oversubscribed. igni server\'s CPUs in use against CPUs is in the last row.',
+            "oversubscribed. igni server's CPUs in use against CPUs is in the last row.",
             [
                 (
                     '1 - '
@@ -2075,7 +2075,7 @@ def fleet() -> dict[str, Any]:
     g.add(
         timeseries(
             'Load per CPU',
-            'The one-minute load average divided by the node\'s CPUs. Above 1 work is waiting for a '
+            "The one-minute load average divided by the node's CPUs. Above 1 work is waiting for a "
             'CPU, and VMs on that node feel slow.',
             [
                 (
@@ -2107,9 +2107,9 @@ def fleet() -> dict[str, Any]:
         timeseries(
             'Node memory: committed against the reserve',
             'Per node (Fleet 0.1.16 and later): `committed` is what VMs back, what they were granted and do '
-            'not back yet, the host\'s other anonymous memory (the node agent\'s included), shmem and kernel '
+            "not back yet, the host's other anonymous memory (the node agent's included), shmem and kernel "
             'memory; `granted, not backed` the part of the grants the guests may still touch; `available` the '
-            'kernel\'s MemAvailable; `reserve` the host reserve (`[memory] host_reserve_mib`), which no '
+            "kernel's MemAvailable; `reserve` the host reserve (`[memory] host_reserve_mib`), which no "
             'placement and no balloon grow may take. With committed close to total less the reserve, the '
             'node takes no more VMs and refuses grows.',
             [
@@ -2129,7 +2129,7 @@ def fleet() -> dict[str, Any]:
     g.add(
         timeseries(
             'Node memory pressure',
-            'The host\'s memory pressure on each node (Fleet 0.1.16 and later, from /proc/pressure/memory, '
+            "The host's memory pressure on each node (Fleet 0.1.16 and later, from /proc/pressure/memory, "
             'over the last 10 s): `some` is the share of time some task stalled waiting for memory, `full` '
             'the share every task did. Sustained `full` means the node is thrashing; worth an alert.',
             [
@@ -2146,7 +2146,7 @@ def fleet() -> dict[str, Any]:
             'Balloon grows refused per hour',
             'Per node (Fleet 0.1.16 and later): balloon grows refused because the host had no room above its '
             'reserve and low watermark (the guest waits while paused and idle VMs make room), grows that got '
-            'only part of what they asked, and guests\' own out-of-memory deflates that took the host below '
+            "only part of what they asked, and guests' own out-of-memory deflates that took the host below "
             'its reserve (the host cannot refuse those).',
             [
                 (
@@ -2169,7 +2169,7 @@ def fleet() -> dict[str, Any]:
     g.add(
         timeseries(
             'Node disks: share used',
-            'How full each node\'s filesystems are, from each node agent every 30 s: `data` is its data '
+            "How full each node's filesystems are, from each node agent every 30 s: `data` is its data "
             'directory (memory state, warm bases, layers, the journal unless it is elsewhere), `volumes` '
             'the volume storage when it is another filesystem. A node near full cannot suspend VMs to disk.',
             [
@@ -2187,7 +2187,7 @@ def fleet() -> dict[str, Any]:
     g.add(
         timeseries(
             'Node disks: free',
-            'Space still free to the node agent on each node\'s filesystems (`data`, `volumes`), from each '
+            "Space still free to the node agent on each node's filesystems (`data`, `volumes`), from each "
             'node agent every 30 s. Compare with "Disk the VMs hold per node" below: what their own '
             'volumes and memory state take.',
             [
@@ -2207,7 +2207,7 @@ def fleet() -> dict[str, Any]:
             'resumes, placements refused and more, per hour. Pressure reclaims and placements refused '
             'are the ones that mean a node is short of memory; from Fleet 0.1.16 also `grant_reclaims` (idle '
             'VMs shrunk back to their normal size to make room) and `deflate_off_starts` (VMs started with '
-            'their balloon\'s deflate on OOM off).',
+            "their balloon's deflate on OOM off).",
             [(f'sum by (igni_event) (rate(igni_node_events_total{{{NODE}}}[{RATE}])) * 3600', '{{igni_event}}')],
             stack=True,
         ),
@@ -2233,7 +2233,7 @@ def fleet() -> dict[str, Any]:
     g.add(
         timeseries(
             'Largest VMs by memory',
-            'The ten VMs holding the most host memory (their cgroup\'s memory, else the process RSS). '
+            "The ten VMs holding the most host memory (their cgroup's memory, else the process RSS). "
             'Compare with their ceiling below: a VM at its ceiling is swapping or being ballooned.',
             [
                 (
@@ -2249,7 +2249,7 @@ def fleet() -> dict[str, Any]:
         timeseries(
             'Memory: used, guest size, ballooned',
             'Across the selected VMs: host memory used, what the guests have now (ceiling less balloon) '
-            'and the balloon held back. The balloon is how a node gives idle guests\' memory to others.',
+            "and the balloon held back. The balloon is how a node gives idle guests' memory to others.",
             [
                 (f'sum(igni_node_vm_memory_used_bytes{{{NODE_VM}}})', 'used'),
                 (f'sum(igni_node_vm_memory_size_bytes{{{NODE_VM}}})', 'guest size'),
@@ -2265,7 +2265,7 @@ def fleet() -> dict[str, Any]:
             'Disk I/O, busiest VMs',
             'Bytes per second the five busiest VMs read from and wrote to storage, from each node agent. '
             'A workspace writing heavily for a long time is building or indexing something large. '
-            'igni server\'s per-organisation view is in the row below.',
+            "igni server's per-organisation view is in the row below.",
             [
                 (
                     f'topk(5, sum by (igni_producer_id) (rate(igni_node_vm_disk_read_bytes_total{{{NODE_VM}}}[{RATE}])))',
@@ -2284,7 +2284,7 @@ def fleet() -> dict[str, Any]:
         timeseries(
             'Network, busiest VMs',
             'Bytes per second the five busiest VMs sent and received on their network interface: model '
-            'calls through igni server, package downloads, git. From each node agent; igni server\'s '
+            "calls through igni server, package downloads, git. From each node agent; igni server's "
             'per-organisation view is in the row below. Internet access refused is in the node events above.',
             [
                 (
@@ -2317,8 +2317,8 @@ def fleet() -> dict[str, Any]:
         timeseries(
             'Fullest workspace volumes',
             'The ten workspace volumes (their workspace and writable layer) with the largest share used, '
-            'as the guest\'s own filesystem counts it, from each node agent every 30 s. A volume near '
-            'full stops the workspace writing; grow it with the VM profile\'s volume size.',
+            "as the guest's own filesystem counts it, from each node agent every 30 s. A volume near "
+            "full stops the workspace writing; grow it with the VM profile's volume size.",
             [
                 (
                     f'topk(10, max by (igni_producer_id, igni_node_id) (igni_node_vm_disk_used_bytes{{{NODE_VM}, igni_disk="volume"}}) '
@@ -2335,7 +2335,7 @@ def fleet() -> dict[str, Any]:
     g.add(
         table(
             'Disk used by each VM',
-            'Each running or paused VM\'s own disks now, from its node agent: its volume used and its size '
+            "Each running or paused VM's own disks now, from its node agent: its volume used and its size "
             '(as its guest\'s filesystem counts them), what the node holds for the volume ("Held": freed '
             'blocks stay allocated, as the volume is encrypted and discards do not reach the image), and '
             'its memory state on the node. A volume with no "used" is on a guest image too old to report it.',
@@ -2362,7 +2362,7 @@ def fleet() -> dict[str, Any]:
     g.add(
         timeseries(
             'Disk the VMs hold per node',
-            'What the selected VMs\' own disks hold on each node, by disk: `volume` (the volume storage\'s '
+            "What the selected VMs' own disks hold on each node, by disk: `volume` (the volume storage's "
             'blocks for their workspaces) and `memory` (their memory state). The read-only image, layers '
             'and warm bases are shared by every VM booted from them and are not counted here.',
             [
@@ -2381,8 +2381,8 @@ def fleet() -> dict[str, Any]:
     g.add(
         timeseries(
             'Workspace network per organisation',
-            'Bytes per second all of an organisation\'s workspaces receive and transmit, from '
-            'the Fleet snapshot igni server reads for the portal\'s Cloud page (the maximum across igni '
+            "Bytes per second all of an organisation's workspaces receive and transmit, from "
+            "the Fleet snapshot igni server reads for the portal's Cloud page (the maximum across igni "
             'server replicas). It arrives even when the node agents send nothing to your collector; the '
             'node agent\'s own per-VM view is "Network, busiest VMs" above.',
             [
@@ -2404,8 +2404,8 @@ def fleet() -> dict[str, Any]:
     g.add(
         timeseries(
             'Workspace disk per organisation',
-            'Bytes per second all of an organisation\'s workspaces read from and write to storage, from '
-            'the Fleet snapshot igni server reads for the portal\'s Cloud page (the maximum across igni '
+            "Bytes per second all of an organisation's workspaces read from and write to storage, from "
+            "the Fleet snapshot igni server reads for the portal's Cloud page (the maximum across igni "
             'server replicas). The node agent\'s own per-VM view is "Disk I/O, busiest VMs" above.',
             [
                 (
@@ -2426,8 +2426,8 @@ def fleet() -> dict[str, Any]:
     g.add(
         timeseries(
             'Workspace memory per organisation',
-            'Memory all of an organisation\'s workspaces use, from the Fleet snapshot igni server reads '
-            'for the portal\'s Cloud page (the maximum across igni server replicas). The node agent\'s '
+            "Memory all of an organisation's workspaces use, from the Fleet snapshot igni server reads "
+            "for the portal's Cloud page (the maximum across igni server replicas). The node agent's "
             'own per-VM view, with balloons and ceilings, is in the Per VM row above.',
             [
                 (
@@ -2449,8 +2449,8 @@ def fleet() -> dict[str, Any]:
         timeseries(
             'Waiting for room per organisation',
             'Wakes waiting for room by organisation and reason, from the Fleet snapshot igni server reads '
-            'for the portal\'s Usage page (Fleet 0.1.17 and later). `org_limit`, `app_limit` and '
-            '`profile_limit` wait behind the organisation\'s own running limits; `memory` waits for a node '
+            "for the portal's Usage page (Fleet 0.1.17 and later). `org_limit`, `app_limit` and "
+            "`profile_limit` wait behind the organisation's own running limits; `memory` waits for a node "
             'with room, which only more capacity fixes.',
             [
                 (
@@ -2469,8 +2469,8 @@ def fleet() -> dict[str, Any]:
         timeseries(
             'Longest wait for room per organisation',
             'How long the oldest wake waiting for room has waited, by organisation and reason, from the '
-            'same snapshot. Thirty minutes behind an organisation\'s own limits raises IgniOrgQueueBacklog; '
-            'a long wait for memory is IgniQueueWaitLong, read from the gateway\'s own histogram.',
+            "same snapshot. Thirty minutes behind an organisation's own limits raises IgniOrgQueueBacklog; "
+            "a long wait for memory is IgniQueueWaitLong, read from the gateway's own histogram.",
             [
                 (
                     f'topk({TOP}, '
@@ -2535,7 +2535,7 @@ def fleet() -> dict[str, Any]:
         table(
             'Nodes as igni server sees them',
             'Each node in the Fleet snapshot igni server reads: its VMs, the memory in use and the memory '
-            'it can give VMs (its CPUs are in the graph beside). The same figures as the portal\'s Cloud '
+            "it can give VMs (its CPUs are in the graph beside). The same figures as the portal's Cloud "
             'page; the gateway\'s own view is "Node states" above.',
             [
                 (f'max by (igni_node_id) (igni_cloud_node_vms{{{CLOUD_NODE}}})', ''),
@@ -2561,9 +2561,9 @@ def fleet() -> dict[str, Any]:
     g.add(
         timeseries(
             'Workspace disk used per organisation',
-            'Disk space all of an organisation\'s workspaces use on their own disks (volume: what their '
-            'guests\' filesystems use; memory: their memory state on the node), from the Fleet snapshot '
-            'igni server reads for the portal\'s Usage page (the maximum across igni server replicas). '
+            "Disk space all of an organisation's workspaces use on their own disks (volume: what their "
+            "guests' filesystems use; memory: their memory state on the node), from the Fleet snapshot "
+            "igni server reads for the portal's Usage page (the maximum across igni server replicas). "
             'Shared read-only disks are not counted. Per VM, see "Disk used by each VM" above.',
             [
                 (
@@ -2592,7 +2592,7 @@ def fleet() -> dict[str, Any]:
     g.add(
         table(
             'Node disks as igni server sees them',
-            'Each node\'s filesystems in the Fleet snapshot igni server reads: used against size, by disk '
+            "Each node's filesystems in the Fleet snapshot igni server reads: used against size, by disk "
             '(`data`, the data directory; `volumes`, the volume storage when it is another filesystem). The '
             'same figures a super admin sees under Usage; the node agent\'s own view is "Node disks" above.',
             [
@@ -2612,7 +2612,7 @@ def fleet() -> dict[str, Any]:
     g.row('Licence and background work')
     licence = stat(
         'Licence',
-        'The Fleet licence\'s state: `valid`, `grace` (expired, still serving for its grace days), '
+        "The Fleet licence's state: `valid`, `grace` (expired, still serving for its grace days), "
         '`read_only` (workspaces no longer wake) or `unlicensed`.',
         [(f'max by (state) (igni_gateway_licence_state{{{GATEWAY}}}) == 1', '{{state}}')],
         graph=False,
@@ -2630,7 +2630,7 @@ def fleet() -> dict[str, Any]:
     g.add(
         stat(
             'People against the band',
-            'People counted against the licence\'s band, over the band. Above the band new workspaces '
+            "People counted against the licence's band, over the band. Above the band new workspaces "
             'are refused (`wakes_refused{why="band"}`).',
             [
                 (
@@ -2723,7 +2723,7 @@ def extensions() -> dict[str, Any]:
     g.add(
         timeseries(
             'HTTP requests per extension',
-            'Requests per second each extension\'s service answered. Extensions report the older HTTP '
+            "Requests per second each extension's service answered. Extensions report the older HTTP "
             'metric (`http.server.duration`, ms) unless they set `OTEL_SEMCONV_STABILITY_OPT_IN=http`; '
             'the panel reads whichever is there.',
             [
@@ -2742,7 +2742,7 @@ def extensions() -> dict[str, Any]:
     g.add(
         timeseries(
             'HTTP 5xx share per extension',
-            'The share of each extension\'s responses that were 5xx: the extension failing. Its traces '
+            "The share of each extension's responses that were 5xx: the extension failing. Its traces "
             'and log lines are below and in the Trace explorer.',
             [
                 (
@@ -2767,7 +2767,7 @@ def extensions() -> dict[str, Any]:
     g.add(
         timeseries(
             'HTTP latency per extension (p95)',
-            'The 95th-percentile time each extension\'s service took to answer, in seconds whichever '
+            "The 95th-percentile time each extension's service took to answer, in seconds whichever "
             'HTTP metric it reports.',
             [
                 (
@@ -2788,7 +2788,7 @@ def extensions() -> dict[str, Any]:
         timeseries(
             'Tool calls per minute, by tool and outcome',
             'Calls to each extension tool per minute; `error` is a call that raised (its class is the '
-            'trace\'s `error.type`). Tools are named as in the extension\'s code.',
+            "trace's `error.type`). Tools are named as in the extension's code.",
             [
                 (
                     f'sum by (igni_extension_id, gen_ai_tool_name) (rate(igni_extension_tool_duration_seconds_count{{{EXT}, error_type=""}}[{RATE}])) * 60',
@@ -2812,7 +2812,7 @@ def extensions() -> dict[str, Any]:
     g.add(
         timeseries(
             'Tool call time, mean',
-            'The average time a tool call took, by tool, from the histogram\'s sum and count. A tool '
+            "The average time a tool call took, by tool, from the histogram's sum and count. A tool "
             'that slows down here is worth a look at its traces.',
             [
                 (
@@ -2922,6 +2922,264 @@ def extensions() -> dict[str, Any]:
     )
 
 
+# ── Artifacts ──────────────────────────────────────────────────────────────
+
+#: The Artifacts service and its extension in igni both report as the extension's id.
+ART = f'igni_extension_id="igni.artifacts", {ENV}'
+#: The embedder reports by its own `service.name`.
+EMB = f'job=~"(.*/)?igni-artifacts-embedder", {ENV}'
+
+
+def artifacts() -> dict[str, Any]:
+    g = Layout()
+    g.row('Health')
+    g.add(
+        stat(
+            'Reporting',
+            'Whether the Artifacts service (with its extension, under the extension id) and its embedder are '
+            'sending telemetry. Not reporting means no collector is set for it or it is down: each needs '
+            '`OTEL_EXPORTER_OTLP_ENDPOINT`.',
+            [
+                (f'count(target_info{{{ART}}}) > bool 0', 'service'),
+                (f'count(target_info{{{EMB}}}) > bool 0', 'embedder'),
+            ],
+            mappings=_UP_DOWN,
+            thresholds=[(None, 'red'), (1, 'green')],
+            graph=False,
+            no_value='not reporting',
+        ),
+        w=6,
+        h=5,
+    )
+    g.add(
+        timeseries(
+            'Requests per second',
+            "Requests the Artifacts service answered: the extension's page, igni's agents and apps calling it. "
+            'Read from whichever HTTP metric it reports.',
+            [
+                (
+                    _either(
+                        f'sum(rate(http_server_request_duration_seconds_count{{{ART}}}[{RATE}]))',
+                        f'sum(rate(http_server_duration_milliseconds_count{{{ART}}}[{RATE}]))',
+                    ),
+                    'requests',
+                )
+            ],
+            unit='reqps',
+        ),
+        w=6,
+        h=5,
+    )
+    g.add(
+        timeseries(
+            'Server errors (5xx share)',
+            "The share of Artifacts' responses that were 5xx: the service failing, not a caller being refused. "
+            'Its log lines are at the bottom and its traces in the Trace explorer.',
+            [
+                (
+                    _either(
+                        ratio(
+                            f'sum(rate(http_server_request_duration_seconds_count{{{ART}, http_response_status_code=~"5.."}}[{RATE}]))',
+                            f'sum(rate(http_server_request_duration_seconds_count{{{ART}}}[{RATE}]))',
+                        ),
+                        ratio(
+                            f'sum(rate(http_server_duration_milliseconds_count{{{ART}, http_status_code=~"5.."}}[{RATE}]))',
+                            f'sum(rate(http_server_duration_milliseconds_count{{{ART}}}[{RATE}]))',
+                        ),
+                    ),
+                    '5xx',
+                )
+            ],
+            unit='percentunit',
+            thresholds=[(None, 'green'), (0.05, 'red')],
+        ),
+        w=6,
+        h=5,
+    )
+    g.add(
+        timeseries(
+            'Request time (p95)',
+            'The 95th-percentile time the Artifacts service took to answer a request, in seconds. igni gives a '
+            "call from the extension's page 30 seconds before it gives up.",
+            [
+                (
+                    _either(
+                        f'histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{{{ART}}}[{RATE}])))',
+                        f'histogram_quantile(0.95, sum by (le) (rate(http_server_duration_milliseconds_bucket{{{ART}}}[{RATE}]))) / 1000',
+                    ),
+                    'p95',
+                )
+            ],
+            unit='s',
+            thresholds=[(None, 'green'), (20, 'orange'), (30, 'red')],
+        ),
+        w=6,
+        h=5,
+    )
+
+    g.row('Documents')
+    g.add(
+        timeseries(
+            'Versions written per minute',
+            'New versions of documents per minute. `refused` is a write that did not happen, by its error type: '
+            "`ChainConflict` when the writer's base was behind the latest version, `NotAWriter` when they may "
+            'not write it.',
+            [
+                (
+                    f'sum(rate(igni_artifacts_versions_written_total{{{ART}, outcome="written"}}[{RATE}])) * 60',
+                    'written',
+                ),
+                (
+                    f'sum by (error_type) (rate(igni_artifacts_versions_written_total{{{ART}, outcome="refused"}}[{RATE}])) * 60',
+                    'refused {{error_type}}',
+                ),
+            ],
+            overrides=[_color('written', 'green')],
+        ),
+        w=16,
+    )
+    g.add(
+        stat(
+            'People in documents now',
+            'Open connections to document rooms, which show who else has a document open. Summed over the '
+            "service's processes; nothing is locked by being there.",
+            [(f'sum(igni_artifacts_room_occupants{{{ART}}})', 'people')],
+            decimals=0,
+            graph=True,
+        ),
+        w=8,
+    )
+
+    g.row('Out of date')
+    g.add(
+        timeseries(
+            'Reading what is out of date (p50, p95)',
+            "Time to work out what a moved source has put out of date: `tree` is one document's tree, `whole` "
+            'the whole chain a "fix the whole tree" run starts from. It grows with the organisation\'s links; '
+            "above 20 seconds a page call is close to igni's 30-second limit.",
+            [
+                (p(0.5, 'igni_artifacts_staleness_duration_seconds', ART, 'read'), 'p50 {{read}}'),
+                (p(0.95, 'igni_artifacts_staleness_duration_seconds', ART, 'read'), 'p95 {{read}}'),
+            ],
+            unit='s',
+            thresholds=[(None, 'green'), (20, 'orange'), (30, 'red')],
+        ),
+        w=8,
+    )
+    g.add(
+        timeseries(
+            'Documents fixed by whole-tree runs, per hour',
+            'Each document a "fix the whole tree" run finished, by outcome: `resolved` got a new version, '
+            '`verified` needed none, `failed` was left for a person (its reason is on the run in the page), '
+            '`waiting` waits on a source above it.',
+            [
+                (
+                    f'sum by (outcome) (rate(igni_artifacts_run_documents_total{{{ART}}}[{RATE}])) * 3600',
+                    '{{outcome}}',
+                )
+            ],
+            overrides=[_color('failed', 'red'), _color('resolved', 'green')],
+        ),
+        w=8,
+    )
+    g.add(
+        timeseries(
+            'Answers from the model (p95)',
+            'Time for igni to write one update, by where it came from: `model` is the model in use asked '
+            "directly, `session` igni's agent in a session of its own (an older igni). Most of a run's time.",
+            [(p(0.95, 'igni_artifacts_completion_duration_seconds', ART, 'step'), '{{step}}')],
+            unit='s',
+        ),
+        w=8,
+    )
+
+    g.row('Storage and search')
+    g.add(
+        timeseries(
+            'Document graph calls (p95)',
+            "Time of calls to the organisation's Neo4j graph: `query` is Cypher from igni's archivist or an "
+            'app, `search` finding passages by meaning, `ping` the readiness check.',
+            [(p(0.95, 'igni_artifacts_graph_duration_seconds', ART, 'op'), '{{op}}')],
+            unit='s',
+        ),
+        w=8,
+    )
+    g.add(
+        timeseries(
+            'Document graph errors per minute',
+            "Graph calls that failed, by operation and error type. Errors on `ping` mean an organisation's graph "
+            'is unreachable; on `query`, usually a Cypher the database refused.',
+            [
+                (
+                    f'sum by (op, error_type) (rate(igni_artifacts_graph_duration_seconds_count{{{ART}, error_type!=""}}[{RATE}])) * 60',
+                    '{{op}} {{error_type}}',
+                )
+            ],
+        ),
+        w=8,
+    )
+    g.add(
+        timeseries(
+            'Embedder time (p95)',
+            'Time the embedder took to encode one request, by operation (`embed` for new versions and queries, '
+            '`rerank` for search) and batch size. It runs on CPU: a long `embed` of a large batch is a big document.',
+            [(p(0.95, 'igni_artifacts_embedder_duration_seconds', EMB, 'op, batch'), '{{op}} {{batch}}')],
+            unit='s',
+        ),
+        w=8,
+    )
+    g.add(
+        timeseries(
+            'New organisation databases',
+            "Time to make an organisation's own database the first time it uses Artifacts (created from a "
+            'template and migrated). Rare; a failure here means that organisation cannot use Artifacts.',
+            [
+                (
+                    f'sum(rate(igni_artifacts_tenant_provision_duration_seconds_count{{{ART}}}[{RATE}])) * 3600',
+                    'per hour',
+                ),
+                (p(0.95, 'igni_artifacts_tenant_provision_duration_seconds', ART), 'p95 seconds'),
+            ],
+        ),
+        w=24,
+        h=7,
+    )
+
+    g.row('Traces and logs')
+    g.add(
+        traces_table(
+            'Slowest Artifacts requests',
+            'The slowest traces through the Artifacts service in the range: a request, a whole-tree run or a '
+            'search, with every call it made below it. Open one in the Trace explorer.',
+            '{ resource.igni.extension.id = "igni.artifacts" && span.kind = server } | select(span.http.route)',
+        ),
+        w=24,
+    )
+    g.add(
+        logs(
+            'Artifacts logs',
+            'Log lines from the Artifacts service and its embedder, scrubbed of credentials before they leave. '
+            'No document text, comment or query is in them.',
+            '{service_name=~"igni.artifacts|igni-artifacts|igni-artifacts-embedder"}',
+        ),
+        w=24,
+    )
+    variables = [
+        datasource_var('datasource', 'Metrics', 'prometheus'),
+        ENV_VAR,
+        datasource_var('logs', 'Logs', 'loki'),
+        datasource_var('traces', 'Traces', 'tempo'),
+    ]
+    return dashboard(
+        'igni-otel-artifacts',
+        'igni · Artifacts',
+        'The Artifacts module: requests and errors, versions written, what is out of date and how whole-tree '
+        'runs go, the document graph, the embedder, and its traces and logs.',
+        g,
+        variables,
+    )
+
+
 # ── App sessions ───────────────────────────────────────────────────────────
 
 APP = f'service_name="igni-app", igni_app_host=~"$host", {ENV}'
@@ -2938,7 +3196,7 @@ def app() -> dict[str, Any]:
             'Time to first event (p50, p95)',
             'From a person sending a message in the igni app to the first event of the answer arriving '
             'in the window: what "igni feels slow" means. Includes the network, igni, igni server and '
-            'the model\'s first token. By window kind (desktop or web).',
+            "the model's first token. By window kind (desktop or web).",
             [
                 (
                     f'histogram_quantile(0.5, sum by (le, igni_app_host) (rate(igni_app_run_time_to_first_event_milliseconds_bucket{{{APP_JOB}}}[{RATE}])))',
@@ -2979,7 +3237,7 @@ def app() -> dict[str, Any]:
     g.add(
         timeseries(
             'Whole run time (p50, p95)',
-            'From sending a message to the run\'s end in the window: the whole answer, tool calls and '
+            "From sending a message to the run's end in the window: the whole answer, tool calls and "
             'approvals included. Approvals a person takes long to answer make this long by design.',
             [
                 (p(0.5, SPAN_TIME, f'{APP}, span_name="run"'), 'p50'),
@@ -2994,7 +3252,7 @@ def app() -> dict[str, Any]:
     g.add(
         timeseries(
             'RPC time by method (p95)',
-            'The 95th-percentile round trip of the window\'s calls to igni (`rpc <method>`), the slowest '
+            "The 95th-percentile round trip of the window's calls to igni (`rpc <method>`), the slowest "
             'ten. These are what the window waits on to list sessions, open one or change a setting.',
             [
                 (
@@ -3009,7 +3267,7 @@ def app() -> dict[str, Any]:
     g.add(
         timeseries(
             'RPC failures per minute',
-            'Window calls to igni that failed, by method and `error.type` (igni\'s reply code, '
+            "Window calls to igni that failed, by method and `error.type` (igni's reply code, "
             '`timeout`, `disconnected`).',
             [
                 (
@@ -3041,7 +3299,7 @@ def app() -> dict[str, Any]:
     g.add(
         timeseries(
             'Page load (p50, p95)',
-            'Time for the igni app\'s window to load, by navigation kind (`navigate`, `reload`, ...). '
+            "Time for the igni app's window to load, by navigation kind (`navigate`, `reload`, ...). "
             'Long loads on the desktop app usually mean the local backend was slow to answer.',
             [
                 (
@@ -3075,7 +3333,7 @@ def app() -> dict[str, Any]:
     g.add(
         timeseries(
             'Desktop backend starts',
-            'Starts of the desktop app\'s local igni backend per hour, by trigger: `launch`, `restart`, '
+            "Starts of the desktop app's local igni backend per hour, by trigger: `launch`, `restart`, "
             '`crash` (it exited and was started again) and `reinstall`; and starts that failed, by '
             'kind. Crashes are the line to watch.',
             [
@@ -3113,7 +3371,7 @@ def app() -> dict[str, Any]:
     return dashboard(
         'igni-otel-app',
         'igni · App sessions',
-        'The igni app\'s window, desktop and web: time to first event, runs and failures, calls to igni, '
+        "The igni app's window, desktop and web: time to first event, runs and failures, calls to igni, "
         'commands and approvals, page load, uncaught errors and desktop backend crashes.',
         g,
         variables,
@@ -3140,8 +3398,8 @@ any igni dashboard, on an exemplar or in a log line opens below.
         trace_view(
             'The trace',
             'The trace whose id is in *Trace id* above: every span with its timing, attributes and status, '
-            'and each span\'s log lines (**Logs for this span**). Clicking a trace id in any table, an '
-            'exemplar on a latency graph or a log line\'s trace link fills it in.',
+            "and each span's log lines (**Logs for this span**). Clicking a trace id in any table, an "
+            "exemplar on a latency graph or a log line's trace link fills it in.",
         ),
         w=24,
         h=14,
@@ -3171,7 +3429,7 @@ any igni dashboard, on an exemplar or in a log line opens below.
     g.add(
         service_map(
             'Service map',
-            'Who calls whom, from the traces (the collector\'s service-graph connector): request rate and '
+            "Who calls whom, from the traces (the collector's service-graph connector): request rate and "
             'error share on every edge between igni, igni server, the decision model, inference nodes, '
             'Fleet and extensions.',
         ),
@@ -3230,7 +3488,7 @@ any igni dashboard, on an exemplar or in a log line opens below.
     g.add(
         logs(
             'Log lines from the selected service',
-            'The newest warning-and-up log lines of the selected service. Open a line\'s details for '
+            "The newest warning-and-up log lines of the selected service. Open a line's details for "
             'its trace id and the link to the trace.',
             '{service_name=~"$service"} | detected_level=~"(?i)warn|warning|error|critical|fatal"',
         ),
@@ -3268,6 +3526,7 @@ BUILDERS = {
     'igni-agents-and-tools.json': agents,
     'igni-cloud-workspaces-and-fleet.json': fleet,
     'igni-extensions.json': extensions,
+    'igni-artifacts.json': artifacts,
     'igni-app-sessions.json': app,
     'igni-trace-explorer.json': trace_explorer,
 }

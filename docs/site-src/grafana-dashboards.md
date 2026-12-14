@@ -13,6 +13,7 @@ Set `OTEL_EXPORTER_OTLP_ENDPOINT=http://<collector>:4318` for each component: on
 | igni · Agents & tools | Agent runs and their duration, tokens igni used (input, output, cache read and write) and its prompt-cache read share, tool calls by outcome, permission decisions and the newest denials, and Laya: its time, where it goes, its outcomes |
 | igni · Cloud workspaces & Fleet | VMs by state; wakes, their failures and times; suspends, snapshots, layer builds; VMs killed by reason and connection re-authentications; node states, memory (committed against the host reserve, pressure, balloon grows refused), CPU, load and disks; per-VM CPU, memory, disk traffic and network, and each VM's disk used against its size; as igni server sees them, each organisation's workspace network, disk traffic, disk used and memory, each node's CPUs in use against its CPUs and its disks; the licence and overdue erasures |
 | igni · Extensions | Each extension's HTTP requests, errors and latency, tool calls, calls back to igni, MCP requests and logs |
+| igni · Artifacts | The Artifacts module: requests and errors, versions written, what is out of date and how whole-tree runs go, the document graph, the embedder, its traces and logs |
 | igni · App sessions | The igni app's time to first event, run failures, calls to igni, page load, uncaught errors and desktop backend crashes |
 | igni · Trace explorer | Traces by service and duration, failed traces, the service map, and each trace's log lines |
 
@@ -37,6 +38,7 @@ A turn is one trace from the igni app's window to the tools it ran: the window's
 | Fleet gateway and node agents | traces and metrics; each VM's traffic and each node's CPU, to igni server | 0.1.14 and later |
 | Fleet gateway and node agents | the queue: who waits for room, how long, and what was admitted, timeouts and deferred jobs (Cloud workspaces & Fleet) | 0.1.17 and later |
 | Extensions | traces, metrics and logs | igni-service and igni-extension 0.3.0 and later, with the `otel` extra |
+| Artifacts and its embedder | traces, metrics and logs (Artifacts) | 0.1.8 and later |
 
 A component that does not send yet leaves its panels empty and breaks nothing else. With an older Fleet, Cloud workspaces & Fleet shows only the VM counts igni server reports.
 
