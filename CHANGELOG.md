@@ -15,7 +15,20 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
-Nothing yet since 0.17.0.
+Nothing yet since 0.17.1.
+
+## [0.17.1] - 2026-12-15
+
+Nothing to migrate. The offline bundle is unchanged (Fleet 0.1.21, Artifacts 0.1.8, CodeIndex 0.1.2), and the chart
+stays 0.8.0.
+
+### Fixed
+
+- **A service that stops reporting now raises its alert.** `IgniServerSilent` and `IgniArtifactsEmbedderSilent`
+  could never fire with the collector configuration in `observability/`. Its span-metrics connector kept every series
+  it built for ever, so a stopped service never lost its `target_info`. The span metrics now expire after five
+  minutes; a stopped service's `target_info` is gone about fifteen minutes after it stops. If you run your own
+  collector from this configuration, add `metrics_expiration: 5m` to its `span_metrics` connector.
 
 ## [0.17.0] - 2026-12-15
 
@@ -1928,7 +1941,8 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.17.1...HEAD
+[0.17.1]: https://github.com/ignite-ember/igni-server/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/ignite-ember/igni-server/compare/v0.16.3...v0.17.0
 [0.16.3]: https://github.com/ignite-ember/igni-server/compare/v0.16.2...v0.16.3
 [0.16.2]: https://github.com/ignite-ember/igni-server/compare/v0.16.1...v0.16.2
