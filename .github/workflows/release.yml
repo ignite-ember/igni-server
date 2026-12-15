@@ -763,12 +763,15 @@ jobs:
       # releases carry no binary (source only), so the fallback is the
       # image quay.io/skopeo/stable publishes: the binary is copied out
       # of it and installed by hand. The image is pinned by digest, so
-      # the fallback is the same bytes every time, and the step ends by
+      # the fallback is the same bytes every time. The digest is an
+      # `-immutable` tag's: quay rebuilds the moving tags nightly and
+      # deletes their old images, which left the 0.17.1 release with a
+      # fallback that no longer existed. The step ends by
       # running skopeo, so a fallback that did not work is caught here
       # and not three jobs later.
       - name: Install skopeo
         env:
-          SKOPEO_IMAGE: quay.io/skopeo/stable@sha256:ed369b58b75b773ebe6cb8b6edd1c9b4323701c703777c8567e3c1fc7df9527c
+          SKOPEO_IMAGE: quay.io/skopeo/stable:v1.25.1-immutable@sha256:497c4983a5dd1bfb85d953edabb534f6d34ddee7db19871d45a3f8eff0173281
         run: |
           if ! (sudo apt-get update && sudo apt-get install -y --no-install-recommends skopeo); then
             echo "the runner's apt is broken; taking skopeo from $SKOPEO_IMAGE"
