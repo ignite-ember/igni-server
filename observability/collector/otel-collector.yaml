@@ -79,6 +79,10 @@ connectors:
     exemplars:
       enabled: true
     metrics_flush_interval: 15s
+    # Without it a series lives forever, and with it the service's
+    # target_info: a stopped service would never look silent to the
+    # "not reporting" rules. At most the exporter's metric_expiration.
+    metrics_expiration: 5m
   service_graph:
     latency_histogram_buckets: [10ms, 50ms, 100ms, 250ms, 500ms, 1s, 2.5s, 5s, 10s, 30s, 60s]
     store:
