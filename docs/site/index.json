@@ -866,6 +866,11 @@
         },
         {
           "level": 2,
+          "id": "igni-server-0-17-1-a-silent-service-raises-its-alert",
+          "title": "igni server 0.17.1: a silent service raises its alert"
+        },
+        {
+          "level": 2,
           "id": "igni-server-0-17-0-apps-call-module-services-and-artifacts-in-your-grafana",
           "title": "igni server 0.17.0: apps call module services, and Artifacts in your Grafana"
         },

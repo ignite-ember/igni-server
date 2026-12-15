@@ -6,7 +6,7 @@ igni server is the API, the portal and the migrations. It versions on its own ca
 
 | Package | What it is | Repository | Version now |
 |---|---|---|---|
-| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.17.0 |
+| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.17.1 |
 
 The **Helm chart** version (`0.8.0`) moves independently of the server app version. Keep the two separate.
 
@@ -16,9 +16,9 @@ As of 2026-12-15:
 
 | | Published |
 |---|---|
-| igni server | the git tags **v0.17.0** (and **v0.16.3**, **v0.16.2**, **v0.16.1**, **v0.16.0**, **v0.15.0**, **v0.14.2**, **v0.14.1**, **v0.14.0**, **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
+| igni server | the git tags **v0.17.1** (and **v0.17.0**, **v0.16.3**, **v0.16.2**, **v0.16.1**, **v0.16.0**, **v0.15.0**, **v0.14.2**, **v0.14.1**, **v0.14.0**, **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
-**This documentation describes 0.17.0** — the current release, which is the version the rest of the server pages are written against.
+**This documentation describes 0.17.1** — the current release, which is the version the rest of the server pages are written against.
 
 ## igni server 0.7.0: the pools are gone
 
@@ -214,6 +214,12 @@ The offline bundle carries Fleet 0.1.10 (igni-core 1.0.15 in its guest image), A
 - **The welcome page installs igni-core** with `uv tool install igni-core` or `pip install igni-core`.
 - **Cloud workspaces · Usage says which suspended workspaces will not start**: a node that does not keep the image its suspended VMs are bound to leaves them unable to start.
 - **The API image ships the fixed OpenSSL, libzstd and glibc.**
+
+## igni server 0.17.1: a silent service raises its alert
+
+**0.17.1 has nothing to migrate**, and the offline bundle and the chart (0.8.0) are unchanged.
+
+- **A service that stops reporting now raises its alert.** `IgniServerSilent` and `IgniArtifactsEmbedderSilent` could never fire with the collector configuration in `observability/`: its span metrics never expired, so a stopped service never looked silent. They now expire after five minutes. If you run your own collector from this configuration, add `metrics_expiration: 5m` to its `span_metrics` connector.
 
 ## igni server 0.17.0: apps call module services, and Artifacts in your Grafana
 
