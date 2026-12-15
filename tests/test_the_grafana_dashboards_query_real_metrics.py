@@ -317,6 +317,8 @@ _SIBLINGS = {
     'igni-gateway': ('IGNI_CLOUDVM_DIR', 'docs/site-src/opentelemetry.md'),
     'igni-node-agent': ('IGNI_CLOUDVM_DIR', 'docs/site-src/opentelemetry.md'),
     'extension': ('IGNI_SDK_DIR', 'docs/site/igni-extension/guides.md'),
+    'artifacts': ('IGNI_ARTIFACTS_DIR', 'docs/opentelemetry.md'),
+    'igni-artifacts-embedder': ('IGNI_ARTIFACTS_DIR', 'docs/opentelemetry.md'),
 }
 
 
@@ -346,6 +348,7 @@ class TestTheDashboardsAreUsable:
             'igni · Agents & tools',
             'igni · Cloud workspaces & Fleet',
             'igni · Extensions',
+            'igni · Artifacts',
             'igni · App sessions',
             'igni · Trace explorer',
         }, titles

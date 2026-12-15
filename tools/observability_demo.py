@@ -63,6 +63,26 @@ NODES = ['node-a', 'node-b']
 VMS = [f'person:sha256-{i:04x}' for i in range(6)] + ['app:reports', 'space:design']
 EXTENSIONS = ['acme.tickets', 'acme.crm']
 
+#: Artifacts' own metrics, with the values its code records (igni__artifacts docs/opentelemetry.md).
+ARTIFACTS_EXAMPLES: dict[str, list[dict[str, Any]]] = {
+    'igni.artifacts.versions.written': [{'outcome': 'written'}, {'outcome': 'refused', 'error.type': 'ChainConflict'}],
+    'igni.artifacts.staleness.duration': [{'read': 'tree'}, {'read': 'whole'}],
+    'igni.artifacts.graph.duration': [
+        {'op': 'query'},
+        {'op': 'search'},
+        {'op': 'ping'},
+        {'op': 'query', 'error.type': 'CypherSyntaxError'},
+    ],
+    'igni.artifacts.tenant.provision.duration': [{}],
+    'igni.artifacts.room.occupants': [{}],
+    'igni.artifacts.run.documents': [{'outcome': o} for o in ('resolved', 'resolved', 'verified', 'failed', 'waiting')],
+    'igni.artifacts.run.duration': [{'state': 'done'}, {'state': 'stopped'}],
+    'igni.artifacts.completion.duration': [{'step': 'model'}, {'step': 'session'}],
+    'igni.artifacts.embedder.duration': [
+        {'op': o, 'batch': b} for o, b in (('embed', '9-32'), ('embed', '1'), ('rerank', '33+'))
+    ],
+}
+
 EXAMPLES: dict[str, list[Any]] = {
     'igni.org.id': ORGS,
     'igni.producer.kind': ['person', 'person', 'person', 'app', 'space'],
@@ -225,17 +245,18 @@ class Component:
 
     def __init__(self, name: str, spec: dict[str, Any], endpoint: str, interval_ms: int) -> None:
         self.name = name
-        service = name if name != 'extension' else EXTENSIONS[0]
+        # Artifacts reports as its extension's id; its embedder by its own name, with no namespace.
+        service = {'extension': EXTENSIONS[0], 'artifacts': 'igni.artifacts'}.get(name, name)
         attributes = {
             'service.name': service,
             'service.version': '0.14.0',
             'service.instance.id': f'{service}-demo',
             'deployment.environment.name': 'demo',
         }
-        if name != 'extension':
-            attributes['service.namespace'] = 'igni'
-        else:
+        if name in ('extension', 'artifacts'):
             attributes['igni.extension.id'] = service
+        elif name != 'igni-artifacts-embedder':
+            attributes['service.namespace'] = 'igni'
         if name == 'igni-node-agent':
             attributes['igni.node.id'] = NODES[0]
         self.resource = Resource.create(attributes)
@@ -355,6 +376,8 @@ def combinations(metric: dict[str, Any]) -> list[dict[str, Any]]:
         return [{'igni.connection.id': c, 'igni.connection.name': n} for c, n in CONNECTION_NAMES.items()]
     if name == 'igni.dependency.up':
         return [{'igni.dependency.name': 'postgres'}, {'igni.dependency.name': 'redis'}]
+    if name in ARTIFACTS_EXAMPLES:
+        return ARTIFACTS_EXAMPLES[name]
     if not keys:
         return [{}]
     combos = []

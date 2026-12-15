@@ -32,6 +32,8 @@ It refuses to start without igni server's URL, its own public URL, a service nam
 | `ENVIRONMENT` | `development` | Anything but `production` serves `/docs`. Only exactly `dev` trusts the licence test key. |
 | `MAX_REQUEST_BODY_BYTES` | `16777216` | 16 MiB. |
 | `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` / `DB_POOL_TIMEOUT` | `5` / `15` / `10.0` | |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `''` | Your OpenTelemetry collector (Artifacts 0.1.8 and later). Empty, nothing is exported. Set it on the embedder too; the **igni · Artifacts** dashboard reads both. See [Grafana dashboards](/docs/server/grafana-dashboards). |
+| `OTEL_SERVICE_NAME` | the extension id | `igni-artifacts` reads best; the dashboard finds the service by its extension id whatever this says. The embedder's default is `igni-artifacts-embedder`. |
 
 **Nothing secret crosses between the two services, in either direction.** The server signs its tokens with a key only it holds and publishes the public half at `/.well-known/jwks.json` under its `PUBLIC_BASE_URL`; the documents service checks a person's token against those keys, and that the token names its own `PUBLIC_BASE_URL` as the audience. The documents service signs its own requests to the server with the key it registered. There is no value to copy from one deployment to the other.
 

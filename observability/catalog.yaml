@@ -108,6 +108,27 @@ components:
       - {name: http.server.request.duration, type: histogram, unit: s, semconv: true, attributes: [http.request.method, http.response.status_code, http.route, error.type, igni.extension.id]}
       - {name: http.client.request.duration, type: histogram, unit: s, semconv: true, attributes: [http.request.method, http.response.status_code, server.address, error.type, igni.extension.id]}
 
+  artifacts:
+    # The Artifacts module: its service (igni-service) and its extension in igni
+    # (igni-extension) both report as the extension's id, so their HTTP, tool and
+    # host metrics are the `extension` component's; these are Artifacts' own.
+    job: igni.artifacts
+    source: igni__artifacts docs/opentelemetry.md
+    metrics:
+      - {name: igni.artifacts.versions.written, type: counter, unit: '{version}', attributes: [outcome, error.type, igni.extension.id]}
+      - {name: igni.artifacts.staleness.duration, type: histogram, unit: s, attributes: [read, error.type, igni.extension.id]}
+      - {name: igni.artifacts.graph.duration, type: histogram, unit: s, attributes: [op, error.type, igni.extension.id]}
+      - {name: igni.artifacts.tenant.provision.duration, type: histogram, unit: s, attributes: [error.type, igni.extension.id]}
+      - {name: igni.artifacts.room.occupants, type: updown, unit: '{occupant}', attributes: [igni.extension.id]}
+      - {name: igni.artifacts.run.documents, type: counter, unit: '{document}', attributes: [outcome, igni.extension.id]}
+      - {name: igni.artifacts.run.duration, type: histogram, unit: s, attributes: [state, igni.extension.id]}
+      - {name: igni.artifacts.completion.duration, type: histogram, unit: s, attributes: [step, error.type, igni.extension.id]}
+  igni-artifacts-embedder:
+    job: igni-artifacts-embedder
+    source: igni__artifacts docs/opentelemetry.md
+    metrics:
+      - {name: igni.artifacts.embedder.duration, type: histogram, unit: s, attributes: [op, batch]}
+
   from-traces:
     job: <service namespace>/<service name> of the span
     source: observability/collector/otel-collector.yaml (span_metrics, service_graph, signal_to_metrics)
