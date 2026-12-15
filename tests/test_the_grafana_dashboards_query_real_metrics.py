@@ -519,6 +519,12 @@ _EVERY_CAPACITY_RULE = _CAPACITY_RULES | {
 }
 
 
+def _seconds(duration: str) -> int:
+    """A collector duration such as `15s`, `5m` or `1h`, in seconds."""
+    number, unit = re.fullmatch(r'(\d+)([smh])', duration).groups()
+    return int(number) * {'s': 1, 'm': 60, 'h': 3600}[unit]
+
+
 class TestTheAlertRules:
     def _rules(self) -> list[dict]:
         return [
@@ -559,6 +565,19 @@ class TestTheAlertRules:
             if rule['alert'] in _EVERY_CAPACITY_RULE:
                 words = set(re.findall(r'[a-z]+', rule['annotations']['description'].lower()))
                 assert words & {'add', 'lower', 'raise', 'drain', 'suspend', 'plan'}, rule['alert']
+
+    def test_a_service_that_falls_silent_can_be_seen_to(self):
+        """A rule waiting for a service's target_info to go needs the collector to let every series of it expire."""
+        collector = yaml.safe_load((_ROOT / 'observability/collector/otel-collector.yaml').read_text())
+        waiting = [
+            rule['alert'] for rule in self._rules() if re.search(r'absent(_over_time)?\(target_info', rule['expr'])
+        ]
+        span_metrics = collector['connectors']['span_metrics'].get('metrics_expiration')
+        exporter = collector['exporters']['prometheus']['metric_expiration']
+
+        assert waiting
+        assert span_metrics, f'span metrics never expire, so {waiting} never fire'
+        assert _seconds(span_metrics) <= _seconds(exporter), (span_metrics, exporter)
 
     def test_every_alert_can_be_acted_on(self):
         for rule in self._rules():
