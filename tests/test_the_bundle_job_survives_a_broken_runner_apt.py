@@ -15,7 +15,8 @@ The rules below are about the fallback, not about skopeo:
   for a container image it does not need);
 * the image is pinned by digest, so the fallback is the same bytes every
   time — a tag would make the release's reproducibility depend on what
-  quay.io serves that day;
+  quay.io serves that day — and the digest is an `-immutable` tag's,
+  because quay deletes the old images of its moving tags;
 * the binary is copied out of the image at the path the image puts it
   at, and installed where the rest of the job finds it;
 * the step ends by running skopeo, so a fallback that did not work
@@ -90,9 +91,15 @@ def test_the_fallback_image_is_pinned_by_digest():
     step = _skopeo_step()[1]
     image = (step.get('env') or {}).get('SKOPEO_IMAGE') or ''
     assert image.startswith(
-        'quay.io/skopeo/stable@'
-    ), f'the fallback image is {image!r}; it should be quay.io/skopeo/stable@<digest>'
+        'quay.io/skopeo/stable:'
+    ), f'the fallback image is {image!r}; it should be quay.io/skopeo/stable:<tag>-immutable@<digest>'
     assert re.search(r'@sha256:[0-9a-f]{64}$', image), f'the fallback image is not pinned by digest: {image!r}'
+
+
+def test_the_pinned_image_is_one_quay_keeps():
+    """quay rebuilds skopeo's moving tags nightly and deletes their old images; an `-immutable` tag's stays."""
+    image = (_skopeo_step()[1].get('env') or {}).get('SKOPEO_IMAGE') or ''
+    assert re.fullmatch(r'quay\.io/skopeo/stable:v[\d.]+-immutable@sha256:[0-9a-f]{64}', image), image
 
 
 def test_the_binary_is_taken_out_of_the_image_and_installed_where_the_job_looks():
