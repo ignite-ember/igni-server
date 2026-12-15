@@ -15,7 +15,44 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
-Nothing yet since 0.16.3.
+Nothing yet since 0.17.0.
+
+## [0.17.0] - 2026-12-15
+
+Nothing to migrate. An app, or one of its spaces, can call a paid module's service with its own token, and Artifacts
+reports to your own Grafana. The offline bundle carries **Artifacts 0.1.8** (was 0.1.7); Fleet stays 0.1.21,
+CodeIndex 0.1.2. The chart is **0.8.0**.
+
+### Changed
+
+- **An app reaches a module service only with that service switched on for the app.** igni's token exchange refuses
+  an app's or a space's token for a service (`invalid_target`) unless the organisation's admin has switched the
+  service on for that app (*Apps › the app › Extensions*). Before, only the organisation's approval was checked. An
+  app's workspace only runs the extensions switched on for it, so an app that already uses a service keeps working;
+  an app that calls a service from its own code needs the switch on.
+
+### Added
+
+- **A registered service can list its organisation's apps** (`GET /v1/directory/apps`: each app's id, name and
+  whether the service is switched on for it; never keys). Artifacts uses it to let an owner name an app on a private
+  document.
+- **The `igni · Artifacts` dashboard and the `igni-otel.artifacts` alert rules**, in `observability/` and as a chart
+  ConfigMap: whether the service and its embedder report, requests and errors, versions written, people in documents,
+  how long reading what is out of date takes, whole-tree runs by outcome, the model's answer time, graph calls, the
+  embedder's time and the slowest traces. Alerts fire on server errors, slow staleness reads, failing whole-tree runs,
+  an unreachable organisation graph and a silent embedder. The panels fill once Artifacts 0.1.8 reports to your
+  collector.
+- **The offline bundle carries Artifacts 0.1.8.** Artifacts exports traces, metrics and logs over OpenTelemetry to
+  the collector you name (`OTEL_EXPORTER_OTLP_ENDPOINT`; nothing is exported while it is empty, and no document text
+  is ever recorded). An app or a space can open and change documents as a colleague does, and a private document
+  opens to an app once its owner names it in the share dialog. A document lists the documents closest to it in
+  meaning. Its client API is described in OpenAPI, for the open `igni-artifacts-client` (PyPI) and
+  `@ignite-ember/artifacts-client` (npm) packages.
+
+### Security
+
+- **Artifacts 0.1.8's embedder image** replaces the setuptools that PyTorch brings with a fixed one, which clears
+  CVE-2025-47273 (setuptools), CVE-2026-24049 (wheel) and CVE-2026-23949 (jaraco.context) in the image.
 
 ## [0.16.3] - 2026-12-14
 
@@ -1891,7 +1928,8 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.16.3...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/ignite-ember/igni-server/compare/v0.16.3...v0.17.0
 [0.16.3]: https://github.com/ignite-ember/igni-server/compare/v0.16.2...v0.16.3
 [0.16.2]: https://github.com/ignite-ember/igni-server/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/ignite-ember/igni-server/compare/v0.16.0...v0.16.1

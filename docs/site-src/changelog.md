@@ -6,19 +6,19 @@ igni server is the API, the portal and the migrations. It versions on its own ca
 
 | Package | What it is | Repository | Version now |
 |---|---|---|---|
-| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.16.3 |
+| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.17.0 |
 
-The **Helm chart** version (`0.7.0`) moves independently of the server app version. Keep the two separate.
+The **Helm chart** version (`0.8.0`) moves independently of the server app version. Keep the two separate.
 
 ## What is published
 
-As of 2026-12-14:
+As of 2026-12-15:
 
 | | Published |
 |---|---|
-| igni server | the git tags **v0.16.3** (and **v0.16.2**, **v0.16.1**, **v0.16.0**, **v0.15.0**, **v0.14.2**, **v0.14.1**, **v0.14.0**, **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
+| igni server | the git tags **v0.17.0** (and **v0.16.3**, **v0.16.2**, **v0.16.1**, **v0.16.0**, **v0.15.0**, **v0.14.2**, **v0.14.1**, **v0.14.0**, **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
-**This documentation describes 0.16.3** — the current release, which is the version the rest of the server pages are written against.
+**This documentation describes 0.17.0** — the current release, which is the version the rest of the server pages are written against.
 
 ## igni server 0.7.0: the pools are gone
 
@@ -214,6 +214,15 @@ The offline bundle carries Fleet 0.1.10 (igni-core 1.0.15 in its guest image), A
 - **The welcome page installs igni-core** with `uv tool install igni-core` or `pip install igni-core`.
 - **Cloud workspaces · Usage says which suspended workspaces will not start**: a node that does not keep the image its suspended VMs are bound to leaves them unable to start.
 - **The API image ships the fixed OpenSSL, libzstd and glibc.**
+
+## igni server 0.17.0: apps call module services, and Artifacts in your Grafana
+
+**0.17.0 has nothing to migrate.** The offline bundle carries Artifacts 0.1.8; Fleet stays 0.1.21, CodeIndex 0.1.2, and the chart is 0.8.0. Before upgrading, switch each service on for every app that calls it from its own code (*Apps › the app › Extensions*).
+
+- **An app reaches a module service only with that service switched on for the app.** igni's token exchange refuses an app's or a space's token for a service unless the organisation's admin switched it on for that app. An app's workspace already runs only the extensions switched on for it, so such apps keep working.
+- **A registered service can list its organisation's apps** (`GET /v1/directory/apps`), never their keys.
+- **The `igni · Artifacts` dashboard and its alert rules**: requests and errors, versions written, reading what is out of date, whole-tree runs, the model's answer time, the graph and the embedder.
+- **Artifacts 0.1.8** reports to your own collector over OpenTelemetry (nothing while `OTEL_EXPORTER_OTLP_ENDPOINT` is empty, and never a document's text). An app or a space works in it like a colleague, and opens a private document once its owner names it. A document lists the documents closest to it in meaning. The open `igni-artifacts-client` and `@ignite-ember/artifacts-client` packages call it from code. Its embedder image clears CVE-2025-47273, CVE-2026-24049 and CVE-2026-23949.
 
 ## igni server 0.16.3: cloud workspaces run igni-core 1.0.29
 
