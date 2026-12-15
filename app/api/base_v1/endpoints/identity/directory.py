@@ -10,11 +10,14 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
+from app.db.sql.apps import AppExtensionsDB
 from app.db.sql.directory import OrgDirectoryDB
 from app.db.sql.models.org_membership import OrgMembership
 from app.db.sql.models.user import User
 from app.db.sql.org_domains import OrgDomainDB
 from app.db.sql.organizations import OrganizationDB
+from app.db.sql.registered_clients import RegisteredClientDB
+from app.db.sql.service_extensions import ServiceExtensionDB
 from app.db.sql.tenant_registry import TenantRegistryDB
 from app.security.service_caller import require_service, ServiceCaller
 
@@ -22,6 +25,16 @@ router = APIRouter(prefix='/directory')
 
 #: The most people one call returns.
 MAX_PEOPLE = 500
+
+
+class App(BaseModel):
+    app_id: str
+    name: str
+    enabled: bool
+
+
+class Apps(BaseModel):
+    apps: list[App] = Field(default_factory=list)
 
 
 class Organisation(BaseModel):
@@ -103,3 +116,27 @@ async def resolve(body: ResolveRequest, caller: ServiceCaller = Depends(require_
         return People()
     found = await OrgDirectoryDB().resolve(caller.org_id, identities)
     return People(people=[Person.of(user, membership) for user, membership in found])
+
+
+@router.get('/apps', response_model=Apps)
+async def apps(caller: ServiceCaller = Depends(require_service)) -> Apps:
+    """The calling service's organisation's apps, with whether this service is enabled for each."""
+    registered = RegisteredClientDB()
+    extensions = ServiceExtensionDB()
+    app_exts = AppExtensionsDB()
+
+    extension = await extensions.of(caller.client_id)
+    if extension is None:
+        return Apps()
+
+    org_apps = await registered.apps_of(caller.org_id)
+    enabled = {}
+    for app in org_apps:
+        enabled[app.client_id] = extension.extension_id in await app_exts.enabled_in(caller.org_id, app.client_id)
+
+    return Apps(
+        apps=[
+            App(app_id=app.client_id, name=str(app.name or ''), enabled=enabled.get(app.client_id, False))
+            for app in org_apps
+        ]
+    )

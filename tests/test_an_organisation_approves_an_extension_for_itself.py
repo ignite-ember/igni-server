@@ -16,6 +16,8 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
+from app.db.sql.apps import AppExtensionsDB, AppsDB
+from app.db.sql.models.org_app import OrgApp
 from app.db.sql.organisation_deletion_notices import OrganisationDeletionNoticeDB
 from app.db.sql.organisation_extension_approvals import OrganisationExtensionApprovalDB
 from app.db.sql.schemas.tenancy import OrganisationDetached
@@ -372,6 +374,10 @@ class TestPeopleGetTokensForItOnlyWhereApproved:
         app_token = (await client.post('/oauth/token', data=app.authenticated('client_credentials'))).json()[
             'access_token'
         ]
+
+        # Registered as the portal does, with its own switch on: only the organisation's approval is left to decide.
+        await AppsDB().add(world['acme'], OrgApp(app_id=app.client_id, owner_user_id=world['max']))
+        await AppExtensionsDB().enable(world['acme'], app.client_id, EXTENSION, None)
 
         assert (await _exchange(client, app_token, service.base_url)).status_code == 400
         await service.approve_in(world['acme'])
