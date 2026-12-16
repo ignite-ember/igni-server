@@ -15,7 +15,17 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
-Nothing yet since 0.17.1.
+The offline bundle carries **Artifacts 0.2.0** (was 0.1.8). Its migrate step runs its own migrations (shared plane
+`s0004`, tenant `t0007`–`t0009`), as any Artifacts release does.
+
+### Changed
+
+- **Artifacts 0.2.0** in the offline bundle:
+  - an app is never a seat;
+  - a project can declare typed metadata keys and typed relations between documents, each relation with an optional
+    weight, so a graph query can find the cheapest route;
+  - a document can be opened by everyone signed in to its organisation;
+  - the organisation graph can be kept on more than one Neo4j replica.
 
 ## [0.17.1] - 2026-12-15
 
