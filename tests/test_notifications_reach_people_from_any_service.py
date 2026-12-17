@@ -31,7 +31,7 @@ from tests.registered_service import ExtensionBundle, RegisteredService
 
 pytestmark = pytest.mark.asyncio
 
-ARTIFACTS = 'igni.artifacts'
+DOCCHAIN = 'igni.docchain'
 CODEINDEX = 'igni.codeindex'
 
 
@@ -91,7 +91,7 @@ def _note(*recipients: str, **fields: object) -> dict[str, object]:
         'kind': 'comment',
         'title': 'Runbook',
         'body': 'Ada: can we drop step 3?',
-        'target': {'page': ARTIFACTS, 'params': {'slug': 'runbook', 'comment': 'c1'}},
+        'target': {'page': DOCCHAIN, 'params': {'slug': 'runbook', 'comment': 'c1'}},
         'event_key': f'comment:{uuid.uuid4().hex[:6]}',
         'recipients': list(recipients),
         **fields,
@@ -117,15 +117,15 @@ async def max_(db, org) -> dict[str, str]:
 
 
 @pytest.fixture
-async def artifacts(client, org) -> dict[str, str]:
-    return await _service(client, org, extension_id=ARTIFACTS, pages=(ARTIFACTS, 'igni.artifacts.requests'))
+async def docchain(client, org) -> dict[str, str]:
+    return await _service(client, org, extension_id=DOCCHAIN, pages=(DOCCHAIN, 'igni.docchain.requests'))
 
 
 @pytest.fixture
-def notify(client, artifacts):
+def notify(client, docchain):
     async def _notify(*notes: dict[str, object], headers: dict[str, str] | None = None):
         return await client.post(
-            '/service-notifications', json={'notifications': list(notes)}, headers=headers or artifacts
+            '/service-notifications', json={'notifications': list(notes)}, headers=headers or docchain
         )
 
     return _notify
@@ -278,11 +278,11 @@ class TestFromWhom:
         await notify(_note(ada['user_id'], source='igni.somebody-else'))
 
         [row] = await _listed(client, ada)
-        assert row['source'] == ARTIFACTS
+        assert row['source'] == DOCCHAIN
         assert row['kind'] == 'comment'
         assert row['title'] == 'Runbook'
         assert row['body'] == 'Ada: can we drop step 3?'
-        assert row['target'] == {'page': ARTIFACTS, 'params': {'slug': 'runbook', 'comment': 'c1'}}
+        assert row['target'] == {'page': DOCCHAIN, 'params': {'slug': 'runbook', 'comment': 'c1'}}
 
     async def test_a_target_must_be_one_of_the_extensions_pages(self, notify, client, ada):
         response = await notify(
@@ -295,7 +295,7 @@ class TestFromWhom:
         assert await _listed(client, ada) == [], 'a refused batch wrote some of itself'
 
     async def test_any_of_its_pages_will_do(self, notify, ada):
-        response = await notify(_note(ada['user_id'], target={'page': 'igni.artifacts.requests'}))
+        response = await notify(_note(ada['user_id'], target={'page': 'igni.docchain.requests'}))
 
         assert response.json() == {'delivered': 1}
 
@@ -376,10 +376,10 @@ class TestOnThePersonsMachine:
         await notify(_note(ada['user_id'], title='index ready', target={'page': CODEINDEX}), headers=codeindex)
 
         everything = await _listed(client, ada)
-        mine = await _listed(client, ada, source=ARTIFACTS)
+        mine = await _listed(client, ada, source=DOCCHAIN)
 
         assert [row['title'] for row in everything] == ['index ready', 'older']
-        assert [row['source'] for row in mine] == [ARTIFACTS]
+        assert [row['source'] for row in mine] == [DOCCHAIN]
 
     async def test_counts_are_unread_per_extension(self, notify, client, org, ada):
         codeindex = await _service(client, org, extension_id=CODEINDEX, pages=(CODEINDEX,))
@@ -389,7 +389,7 @@ class TestOnThePersonsMachine:
         response = await client.get('/notifications/counts', headers=ada['headers'])
 
         assert response.status_code == 200, response.text
-        assert response.json() == {'unread': 3, 'by_source': {ARTIFACTS: 2, CODEINDEX: 1}}
+        assert response.json() == {'unread': 3, 'by_source': {DOCCHAIN: 2, CODEINDEX: 1}}
 
     async def test_mark_read_by_ids(self, notify, client, ada):
         await notify(_note(ada['user_id']), _note(ada['user_id']))
@@ -405,7 +405,7 @@ class TestOnThePersonsMachine:
         await notify(_note(ada['user_id']), _note(ada['user_id']))
         await notify(_note(ada['user_id'], target={'page': CODEINDEX}), headers=codeindex)
 
-        response = await client.post('/notifications/read', json={'source': ARTIFACTS}, headers=ada['headers'])
+        response = await client.post('/notifications/read', json={'source': DOCCHAIN}, headers=ada['headers'])
 
         assert response.json() == {'marked': 2, 'unread': 1}
         counts = (await client.get('/notifications/counts', headers=ada['headers'])).json()

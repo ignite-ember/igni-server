@@ -1,6 +1,6 @@
 # Service identity: how a service trusts igni server, and igni trusts it
 
-CodeIndex, Artifacts and every later service — and apps such as a review
+CodeIndex, DocChain and every later service — and apps such as a review
 bot — are deployed with **igni server's URL** and their own public URL.
 Everything else they learn from igni. Nothing secret is shared between igni and a
 service, ever: igni signs with a key only it holds, a service signs with a
@@ -9,8 +9,8 @@ key only it holds, and each checks the other against published public keys.
 ## Status: built in igni server
 
 igni server implements every endpoint below. There is no other way in:
-the shared `ARTIFACTS_SERVICE_TOKEN` and the `/v1/internal/*` routes are
-gone. Artifacts and CodeIndex each follow this document.
+the shared `DOCCHAIN_SERVICE_TOKEN` and the `/v1/internal/*` routes are
+gone. DocChain and CodeIndex each follow this document.
 
 ## Who reads this
 
@@ -39,15 +39,15 @@ Nothing else is configured anywhere — no secret, no client id, no key.
 ## A service has its own hostname
 
 Every service is reached on **its own hostname** —
-`https://artifacts.example.com`, `https://codeindex.example.com` — and
-never as a path on igni's (`https://igni.example.com/v1/artifacts`).
+`https://docchain.example.com`, `https://codeindex.example.com` — and
+never as a path on igni's (`https://igni.example.com/v1/docchain`).
 
 Its URL is its identity. It is the `client_uri` it registers (§2), the
 **audience** of every token a person gets for it (§3, §4), and the base
 igni calls for erasure and subject access (§6). On igni's host:
 
 * the audience would no longer say which of the two a token is for — a
-  token for `https://igni.example.com/v1/artifacts` shares its origin
+  token for `https://igni.example.com/v1/docchain` shares its origin
   with igni, and a browser treats the two as one site;
 * every path the service serves is a path igni can never use, and the
   two would have to agree forever on who owns which prefix.
@@ -291,11 +291,11 @@ and to document, and the two practices in use differ:
 - **igni server keeps it and detaches it.** Nothing routes to the
   organisation again; its database stays, is still backed up, and an
   operator can read or drop it (`docs/DATA_RETENTION.md`).
-- **The paid modules erase it.** CodeIndex and Artifacts detach the
+- **The paid modules erase it.** CodeIndex and DocChain detach the
   organisation at once and then erase what it held: its own Postgres
   database, dropped; its Redis database; its routes and licence seats;
   and the module's store — CodeIndex's changeset objects under the
-  organisation's prefix, Artifacts' documents, passages and vectors in
+  organisation's prefix, DocChain's documents, passages and vectors in
   its graph, then the graph's address and credentials. Only the detached
   registry row stays, with `erased_at`, so the organisation's number is
   never reused. Each step is idempotent and a failed step answers igni
@@ -426,8 +426,8 @@ runs that is not Python ships with it as assets (§8.2). The manifest says:
 
 ```json
 "python": {
-  "package": "igni_artifacts_extension",    // the distribution to install
-  "entry": "igni-artifacts-extension",       // its console script
+  "package": "igni_docchain_extension",    // the distribution to install
+  "entry": "igni-docchain-extension",       // its console script
   "wheels": "wheels",                        // the wheelhouse, a directory in the bundle
   "mcp": {"transport": "stdio"}
 }
@@ -916,7 +916,7 @@ POST {igni}/v1/service-notifications
   "title": "Runbook",                        // what it is about
   "body": "Ada: can we drop step 3?",        // one line
   "actor": "ada@acme.com",                   // user id or address; optional
-  "target": {"page": "igni.artifacts",       // one of the extension's own pages
+  "target": {"page": "igni.docchain",       // one of the extension's own pages
              "params": {"slug": "runbook", "comment": "c1"}},
   "event_key": "comment:c1",                 // the same event is delivered once per person
   "recipients": ["max@acme.com", "u-123"]    // user ids or addresses
@@ -958,7 +958,7 @@ covers **all of them**, so the person has one list, one count and one
 | Call | Does |
 |---|---|
 | `GET /v1/notifications?unread_only=&source=&limit=` | the person's notifications from every organisation they are in, merged newest first: `id`, `org_id` (where it happened), `source` (extension id), `kind`, `title`, `body`, `actor`, `target`, `created_at`, `delivered_at`, `read_at`. `limit` is over the merged list. Listing marks what it answers delivered — only that. |
-| `GET /v1/notifications/counts` | `{"unread": n, "by_source": {"igni.artifacts": 2, ...}}`, summed over every organisation — the badge on each extension |
+| `GET /v1/notifications/counts` | `{"unread": n, "by_source": {"igni.docchain": 2, ...}}`, summed over every organisation — the badge on each extension |
 | `POST /v1/notifications/read` `{"ids": [...]}` or `{"source": "..."}` or `{}` (all) | marks read, in every organisation; ids need not say which |
 | `GET /v1/notifications/stream` | server-sent events carrying only a cursor: "something changed for you", whichever organisation it changed in. The host lists again when woken; correctness never depends on the stream. |
 
@@ -976,7 +976,7 @@ stdio, so it tells the host directly, with an MCP notification:
 {"jsonrpc": "2.0", "method": "notifications/igni/notify",
  "params": {"kind": "export_ready", "title": "Runbook.pdf",
             "body": "Your export is ready",
-            "target": {"page": "igni.artifacts", "params": {"export": "e1"}},
+            "target": {"page": "igni.docchain", "params": {"export": "e1"}},
             "event_key": "export:e1"}}
 ```
 

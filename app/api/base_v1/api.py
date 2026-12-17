@@ -117,7 +117,7 @@ router.include_router(identity_notifications.router)
 router.include_router(identity_events.router)
 router.include_router(identity_vm_profile.router)
 router.include_router(identity_revocations.router)
-# Documents are not served here. They live in `igni__artifacts`, which
+# Documents are not served here. They live in `igni__docchain`, which
 # the CLI reaches directly with a token igni issues for it, and which
 # reads people through the directory like any registered service.
 #

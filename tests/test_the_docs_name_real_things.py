@@ -75,7 +75,7 @@ _REPO_DIRS = (
 #: be checked out. Unqualified `tests/...` in such a document is
 #: ambiguous to a reader as well as to this rule, which is why the
 #: convention is to prefix them.
-_SIBLINGS = ('igni__artifacts', 'igni__code-index')
+_SIBLINGS = ('igni__docchain', 'igni__code-index')
 
 _PATH = re.compile(rf'`((?:{"|".join(_REPO_DIRS)})/[\w./-]*[\w/])`')
 

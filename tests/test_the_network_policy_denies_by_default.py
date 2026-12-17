@@ -217,7 +217,7 @@ class TestIngressComesOnlyFromWhatYouNamed:
         assert 'networkPolicy.metricsFrom.namespaceSelector' in message
 
     def test_an_in_cluster_service_can_be_admitted_to_the_api(self):
-        peer = {'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'igni-artifacts'}}}
+        peer = {'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'igni-docchain'}}}
         api = _policies(_render(_with(apiIngressFrom=[peer])))['igni-api-ingress']
 
         assert peer in api['ingress'][0]['from']

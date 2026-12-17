@@ -23,11 +23,11 @@ It covers **270 classified personal-data columns across 53 tables**, plus one ta
 
 ## Documents are processed by a paired service
 
-Shared documents, their versions, the comments on them, their drafts and the requests to be let into them are **not** in this record. That processing moved to a separate deployment — the artifacts service — which holds those tables in its own database.
+Shared documents, their versions, the comments on them, their drafts and the requests to be let into them are **not** in this record. That processing moved to a separate deployment — the DocChain service — which holds those tables in its own database.
 
 Said here rather than left as an absence, because a record of processing that quietly omits a category reads as a record that the category does not exist. A deployment running both services needs both records; one running only this service does not process that data at all.
 
-What remains here about documents is the identity this server answers for the artifacts service — who somebody is and whether they are still a member, read from this server's directory with a token scoped to one organisation — and the notifications a document can cause, which are stored in this database because a person's notifications span more than documents. The artifacts service is a registered service like any other: it shares no secret with this server, and it is trusted only once a super admin approves it. An erasure or subject-access request made here is passed on to it and to every other approved service.
+What remains here about documents is the identity this server answers for the DocChain service — who somebody is and whether they are still a member, read from this server's directory with a token scoped to one organisation — and the notifications a document can cause, which are stored in this database because a person's notifications span more than documents. The DocChain service is a registered service like any other: it shares no secret with this server, and it is trusted only once a super admin approves it. An erasure or subject-access request made here is passed on to it and to every other approved service.
 
 ## What the controller must add
 
@@ -43,7 +43,7 @@ Two things here are deliberately blank, because a vendor filling them in would b
 
 **Article 30(1)(d) recipients: none by default.** Nothing in the server sends personal data to a third party. Rules in each repository defend this rather than a promise: every outbound host named in code is on an allow-list with a reason, no vendor telemetry package may appear in a lock file (the OTLP exporters only, which send to the customer's own collector and have no default endpoint), and the check fails on its own staleness (`tests/test_nothing_phones_home.py`); a runtime test fails on any connection outside the network (`tests/test_igni_reaches_nothing_outside_the_network.py`). The scan has caught two real outbound requests since it was written (F94, F126). The recipients a deployment can acquire are the customer's choice: the model endpoint, a mail relay, an OpenTelemetry collector, and the web pages and search engine the client's agent may reach unless `air_gapped: true` is set (`docs/SUPPLIERS.md`, `docs/NETWORK_DIAGRAM.md`).
 
-Services a super admin has approved — the artifacts service, CodeIndex — read members' names and addresses from this server's directory, one organisation at a time. They are deployments the customer runs, not third parties, so they belong in the controller's own record as further processing rather than as recipients; each keeps its own.
+Services a super admin has approved — the DocChain service, CodeIndex — read members' names and addresses from this server's directory, one organisation at a time. They are deployments the customer runs, not third parties, so they belong in the controller's own record as further processing rather than as recipients; each keeps its own.
 
 **Article 30(1)(e) third-country transfers: none,** for the same reason. The deployment talks to the source-control host the customer configured and to GPU nodes they registered — both their own choices, and both recorded in their own record as recipients if they wish.
 

@@ -1,4 +1,4 @@
-igni has a free base and paid modules. The base — igni server, the portal, the desktop app and the CLI — is Apache-2.0 and needs no licence. The paid modules — CodeIndex, Artifacts and Fleet, plus the Factory and Autopilot — each check one licence file, offline. This page covers the file, where it goes, and what each module does as a licence runs out.
+igni has a free base and paid modules. The base — igni server, the portal, the desktop app and the CLI — is Apache-2.0 and needs no licence. The paid modules — CodeIndex, DocChain and Fleet, plus the Factory and Autopilot — each check one licence file, offline. This page covers the file, where it goes, and what each module does as a licence runs out.
 
 ## One file, checked offline
 
@@ -10,7 +10,7 @@ A licence is a small JSON file signed by Ignite Ember with Ed25519. The release 
 |---|---|
 | igni server, portal, desktop app, CLI | No. A missing file is ignored. |
 | CodeIndex | Yes |
-| Artifacts | Yes |
+| DocChain | Yes |
 | Fleet | Yes, in the gateway |
 | Factory, Autopilot | Listed in the licence and shown on the portal. Nothing enforces them yet. |
 
@@ -38,7 +38,7 @@ The payload, decoded (format 2, read by igni server 0.9.0 and the module release
   "issued": "2026-10-29T00:00:00Z",
   "modules": {
     "codeindex": {"people": 100, "expires": "2027-10-29T00:00:00Z"},
-    "artifacts": {"people": 50, "expires": "2027-10-29T00:00:00Z"},
+    "docchain": {"people": 50, "expires": "2027-10-29T00:00:00Z"},
     "fleet":     {"people": 100, "app_vms": 100, "grace_days": 30, "expires": "2027-10-29T00:00:00Z"},
     "factory":   {"expires": "2027-10-29T00:00:00Z"},
     "autopilot": {"people": 50, "expires": "2027-10-29T00:00:00Z"}
@@ -50,7 +50,7 @@ The payload, decoded (format 2, read by igni server 0.9.0 and the module release
 |---|---|
 | `format` | `2`, the shape above, or `1`, the shape before it, which is still read (below). |
 | `kind` | `commercial` (paid, pilot and partner licences) or `evaluation` |
-| `modules` | Any of `codeindex`, `artifacts`, `fleet`, `factory`, `autopilot`. Each has its own expiry, because each is sold separately. |
+| `modules` | Any of `codeindex`, `docchain`, `fleet`, `factory`, `autopilot`. Each has its own expiry, because each is sold separately. |
 | `people` | The band: the people who actually did something in the module during the term. 50, 100, 200, 500, 1,000, then any multiple of 1,000; `null` is no cap. An evaluation is for at most 25. The Factory has none. |
 | `app_vms` | Fleet only: how many app and space VMs may exist at a time. Absent means the same as `people`. |
 | `grace_days` | How long the module keeps working past its band before new commitments stop: 0 to 180, 30 when absent. |
@@ -67,7 +67,7 @@ Every component reads the same path: `/etc/igni/licence/licence.json`.
 
 | Component | Setting that moves it |
 |---|---|
-| igni server, CodeIndex, Artifacts | `IGNI_LICENCE_FILE` |
+| igni server, CodeIndex, DocChain | `IGNI_LICENCE_FILE` |
 | Fleet gateway | `[licence] file` in `/etc/igni/gateway.toml` |
 
 **Kubernetes.** Put the file in one Secret, under the key `licence.json`:
@@ -110,7 +110,7 @@ Every request a module serves is one of three kinds:
 | **Read** — reading, searching, downloading, exporting | Yes | Yes | No |
 | **Write** — changing anything, starting indexing, starting an agent run, starting a VM | Yes | No | No |
 
-What that means module by module is on each module's page: [CodeIndex](/docs/codeindex), [Artifacts](/docs/artifacts) and [Fleet](/docs/fleet).
+What that means module by module is on each module's page: [CodeIndex](/docs/codeindex), [DocChain](/docs/docchain) and [Fleet](/docs/fleet).
 
 ## Evaluations
 
@@ -125,12 +125,12 @@ An extension, where one is agreed, is simply a new evaluation file with a later 
 | The portal | A banner on every page for everybody signed in, one sentence per module that is expiring, lapsed, read-only, or whose file does not verify. Nothing on a deployment with no paid module. |
 | `GET /v1/portal/licence` | The whole licence, for a super admin: path, customer, kind, and each module's state. |
 | `GET /v1/portal/licence/notice` | The banner's warnings, for anyone signed in. |
-| `GET /v1/licence` on CodeIndex or Artifacts | That module's state and how many people it has counted. |
-| The `igni-licence` header | On CodeIndex and Artifacts responses while there is something to say: `grace; days-left=60`, `valid; days-left=12`, `read_only`. |
+| `GET /v1/licence` on CodeIndex or DocChain | That module's state and how many people it has counted. |
+| The `igni-licence` header | On CodeIndex and DocChain responses while there is something to say: `grace; days-left=60`, `valid; days-left=12`, `read_only`. |
 | The audit trail | Once a UTC day while any module needs attention, a `licence:daily` event with each module's state. |
 | Logs and metrics | A warning once a day in each module's log. The Fleet gateway exports `igni_gateway_licence_state{state}`. |
 
-A refused request gets `403` with a JSON body — `detail`, `module`, `state`, `reason` — and the header `igni-licence: <state>`. CodeIndex and Artifacts close a refused WebSocket with code `4403`; the Fleet gateway closes one with `1008`.
+A refused request gets `403` with a JSON body — `detail`, `module`, `state`, `reason` — and the header `igni-licence: <state>`. CodeIndex and DocChain close a refused WebSocket with code `4403`; the Fleet gateway closes one with `1008`.
 
 ## The band
 
@@ -139,14 +139,14 @@ A band counts the people who actually did something in the module during the ter
 | Module | Who counts |
 |---|---|
 | CodeIndex | A person who uses it: any call they make, on its API or its own site |
-| Artifacts | A person who uses it: any call they make, a read included, on its API, its own site or a live document. The public reader of a published document is free. |
+| DocChain | A person who uses it: any call they make, a read included, on its API, its own site or a live document. The public reader of a published document is free. |
 | Fleet | A person who makes their own run: a live connection, a command, a timed wake. Apps never count. |
 
 **In format 2 the band binds, at the point of commitment and never at the point of work.** Over the band, everything keeps working for the licence's grace (`grace_days`, 30 by default), which starts the first day the module is over and does not restart; the modules warn and say the band, the count against it and the deadline. Once the grace is spent, a person the module has not counted yet in the term is refused their first use with a `403` naming the band; everybody already counted keeps working and nothing is deleted. Fleet's `app_vms` is a cap, not a band: it has no grace and applies the moment it is reached. A bigger licence, installed by replacing the file, ends it; a bigger licence may be backdated, and none is ever reduced retrospectively.
 
 **In format 1 the band is not enforced.** A module over its `users` keeps working, warns and records the overage, and the band is settled at renewal — except Fleet's cap on app and space VMs, which is enforced.
 
-The paid modules report their counts to igni server (CodeIndex and Artifacts with their service token, Fleet's gateway with its platform token, `PUT /v1/platform/licence/seats`), and a super admin reads the last report of each (`GET /v1/portal/licence/seats`); a module that has not reported is absent. The report changes nothing the band enforces. The details are `docs/licence-file.md` in the server repository.
+The paid modules report their counts to igni server (CodeIndex and DocChain with their service token, Fleet's gateway with its platform token, `PUT /v1/platform/licence/seats`), and a super admin reads the last report of each (`GET /v1/portal/licence/seats`); a module that has not reported is absent. The report changes nothing the band enforces. The details are `docs/licence-file.md` in the server repository.
 
 ## Known limits
 

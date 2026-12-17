@@ -510,7 +510,7 @@ The dependencies run roughly:
 
 ## What this does not change
 
-The split between igni server and the services beside it — igni__artifacts
+The split between igni server and the services beside it — igni__docchain
 and CodeIndex, each deployed on its own — stands. It was designed around
 each service owning its own data and asking the other over HTTP, which is
 correct regardless of who runs the servers. Only the operator changes, and

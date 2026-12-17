@@ -15,8 +15,12 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
-The offline bundle carries **Artifacts 0.2.0** (was 0.1.8). Its migrate step runs its own migrations (shared plane
-`s0004`, tenant `t0007`–`t0009`), as any Artifacts release does.
+**Artifacts is DocChain**, ids included. The extension is `igni.docchain`, its tools `docchain_*`, the licence module
+`docchain`, the images `igni-docchain` and `igni-docchain-embedder`, the dashboard "igni · DocChain" and its metrics
+`igni.docchain.*`. A licence that names `artifacts` is not read as DocChain: reissue it.
+
+The offline bundle carries **DocChain 0.3.0** (was Artifacts 0.1.8). Its migrate step runs its own migrations, as any
+DocChain release does.
 
 ### Changed
 

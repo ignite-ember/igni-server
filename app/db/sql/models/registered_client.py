@@ -1,6 +1,6 @@
 """A service or app that may obtain igni tokens.
 
-One mechanism for three kinds. A **service** (CodeIndex, Artifacts) is
+One mechanism for three kinds. A **service** (CodeIndex, DocChain) is
 part of the deployment: it holds per-organisation data and is told about
 erasure and subject-access requests. A **platform** client (the cloud's
 gateway and node agent) serves every organisation and acts for none. An

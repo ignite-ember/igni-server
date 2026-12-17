@@ -33,7 +33,7 @@ at a collector.
 | the igni app's window | `igni-app` | exported through igni; nothing to set |
 | Fleet gateway, node agents | `igni-gateway`, `igni-node-agent` | `[telemetry.otlp]` in their configuration, or `OTEL_EXPORTER_OTLP_ENDPOINT` (Fleet's "OpenTelemetry" page) |
 | extensions | the extension id | the `otel` extra of igni-service / igni-extension, and `OTEL_EXPORTER_OTLP_ENDPOINT` |
-| Artifacts, its embedder | `igni.artifacts` (its extension id), `igni-artifacts-embedder` | `OTEL_EXPORTER_OTLP_ENDPOINT` on both containers (Artifacts' `docs/opentelemetry.md`); the extension in igni reports through igni |
+| DocChain, its embedder | `igni.docchain` (its extension id), `igni-docchain-embedder` | `OTEL_EXPORTER_OTLP_ENDPOINT` on both containers (DocChain's `docs/opentelemetry.md`); the extension in igni reports through igni |
 
 `http://<collector>:4318` for OTLP over HTTP (the default everywhere), or
 `:4317` with `OTEL_EXPORTER_OTLP_PROTOCOL=grpc`. Add
@@ -136,7 +136,7 @@ every panel draws.
 | **igni · Agents & tools** | Agent runs by outcome and duration; tokens igni used by direction (`input`, `output`, `cache_read`, `cache_write`) and its prompt-cache read share by model; tool calls by outcome; permission decisions (allow, deny) and the newest denied calls; Laya: time per route, where it goes (queue, inference, model load), outcomes, and the same calls as igni server relayed them |
 | **igni · Cloud workspaces & Fleet** | VMs by state; wakes by how, their failures, refusals and busy replies; wake, ensure-running, suspend and connect times; snapshot sizes; layer builds; VMs killed by reason and connection re-authentications; node states, memory, room for new VMs, memory committed against the host reserve, memory pressure, balloon grows refused, CPU, load and disks (share used, free); the busiest VMs by CPU, memory, disk and network; the fullest workspace volumes, disk used by each VM and what the VMs hold per node; as igni server sees them: each organisation's workspace network, disk traffic, disk used and memory, traffic by kind of workspace, each node's CPUs in use against its CPUs, VMs and memory per node, each node's disks; the licence, erasures overdue, background jobs |
 | **igni · Extensions** | Per extension: HTTP requests, 5xx share and latency; tool calls and their time; calls back to igni; outgoing HTTP; MCP requests; logs |
-| **igni · Artifacts** | Whether the service and its embedder report; requests, 5xx share and request time; versions written and refused; people in documents; how long reading what is out of date takes; documents whole-tree runs fixed, by outcome; the model's answer time; document graph calls and errors; embedder time; new organisation databases; the slowest traces and the logs |
+| **igni · DocChain** | Whether the service and its embedder report; requests, 5xx share and request time; versions written and refused; people in documents; how long reading what is out of date takes; documents whole-tree runs fixed, by outcome; the model's answer time; document graph calls and errors; embedder time; new organisation databases; the slowest traces and the logs |
 | **igni · App sessions** | The igni app's time to first event, run outcomes and length, calls to igni and their failures, commands and approvals, page load, uncaught errors, desktop backend starts and crashes, the newest failed traces |
 | **igni · Trace explorer** | Traces by service and duration, failed traces, the service map, the slowest model requests, decisions and wakes, and each service's log lines |
 
@@ -225,8 +225,8 @@ description of what to do.
 | `IgniQueueWaitLong`, `IgniQueueTimeouts`, `IgniOrgQueueBacklog` (info) | the p95 wait for memory over a minute; wakes giving up waiting for memory; an organisation's work 30 minutes behind its own limits |
 | `IgniLayerBuildsFailing`, `IgniErasureOverdue`, `IgniLicenceOverBand` | a layer build failed; an erasure overdue for an hour; the licence band exceeded |
 | `IgniDesktopBackendCrashing` (info) | more than 3 desktop backend crashes an hour across your people |
-| `IgniArtifactsServerErrors`, `IgniArtifactsStalenessReadsSlow` | over 5% 5xx from Artifacts for 10 minutes; reading what is out of date over 20 s at the p95 for 15 minutes |
-| `IgniArtifactsTreeRunsFailing`, `IgniArtifactsGraphUnreachable` (critical), `IgniArtifactsEmbedderSilent` | over 5 documents left failed by whole-tree runs in an hour; an organisation's Neo4j graph unreachable for 15 minutes; the embedder silent while the service reports |
+| `IgniDocChainServerErrors`, `IgniDocChainStalenessReadsSlow` | over 5% 5xx from DocChain for 10 minutes; reading what is out of date over 20 s at the p95 for 15 minutes |
+| `IgniDocChainTreeRunsFailing`, `IgniDocChainGraphUnreachable` (critical), `IgniDocChainEmbedderSilent` | over 5 documents left failed by whole-tree runs in an hour; an organisation's Neo4j graph unreachable for 15 minutes; the embedder silent while the service reports |
 
 The capacity rules' runbooks are in docs/observability.md §6, and
 `prometheus/rules/tests/capacity.test.yaml` fires each and a near miss with

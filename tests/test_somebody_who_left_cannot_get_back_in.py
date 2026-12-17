@@ -2,7 +2,7 @@
 
 It did not. Measured against a running server: after an admin set a
 member to `deactivated`, that member's existing token still read
-`/v1/artifacts/shared`, read `/v1/notifications`, **published a new
+`/v1/docchain/shared`, read `/v1/notifications`, **published a new
 document and appended a version to it**. Only `/v1/portal/*` refused
 them, because the portal's own dependency was the one thing that read
 the membership row.
@@ -85,9 +85,9 @@ async def leaver(db):
 
 
 class TestTheTokenTheyAlreadyHold:
-    """Measured on `/notifications`, which used to be `/artifacts/shared`.
+    """Measured on `/notifications`, which used to be `/docchain/shared`.
 
-    Documents left for `igni__artifacts`, so the route this reached
+    Documents left for `igni__docchain`, so the route this reached
     for is not here any more. The subject has not changed: what is
     being tested is `require_existing_user` refusing a deactivated
     account, and any authenticated route exercises it.
@@ -95,7 +95,7 @@ class TestTheTokenTheyAlreadyHold:
     **The document case is not untested, it moved.** The premium
     service cannot see `deactivated_at` either — it has no `users`
     table — so it asks, and
-    `igni__artifacts/tests/test_a_departed_employee_loses_the_documents.py`
+    `igni__docchain/tests/test_a_departed_employee_loses_the_documents.py`
     holds that end. Without it, a deactivated person kept reading
     documents for the 30 days their token had left.
     """

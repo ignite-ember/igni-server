@@ -98,7 +98,7 @@ class TestRegistering:
         """A service has its own hostname; a path would share somebody
         else's namespace, including the subject routes igni calls."""
         response = await client.post(
-            '/clients', json=RegisteredService().registration(client_uri='https://igni.example.com/artifacts')
+            '/clients', json=RegisteredService().registration(client_uri='https://igni.example.com/docchain')
         )
 
         assert response.status_code == 400

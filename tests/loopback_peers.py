@@ -192,7 +192,7 @@ class StubModelNode(LoopbackPeer):
 
 
 class StubModuleService(LoopbackPeer):
-    """A paid module (CodeIndex, Artifacts) on igni's side of the wire.
+    """A paid module (CodeIndex, DocChain) on igni's side of the wire.
 
     Accepts the erasure and organisation-deletion calls igni makes to a
     registered service, and nothing else.

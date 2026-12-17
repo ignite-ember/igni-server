@@ -10,7 +10,7 @@ provisioning), routes inference to the GPU nodes a customer registers,
 keeps the audit trail, and serves the admin portal and its API.
 
 Everything in this repository is free to use, change and redistribute
-under Apache-2.0. The paid modules (CodeIndex, Artifacts and Fleet, plus
+under Apache-2.0. The paid modules (CodeIndex, DocChain and Fleet, plus
 the model Factory) are separate products in their own repositories. They
 plug into igni server through the published service-identity and
 extension interfaces described below, and need a licence file from
@@ -52,7 +52,7 @@ honest accounting of what still assumes infrastructure we operate.
 |----------|-------------|
 | [Architecture](docs/ARCHITECTURE.md) | System architecture and data flow |
 | [Self-hosting](docs/self-hosting.md) | What still assumes our infrastructure, and the plan |
-| [Service identity](docs/service-identity.md) | How a service such as CodeIndex or Artifacts registers, is approved, gets tokens, checks igni's, and ships its extension through igni |
+| [Service identity](docs/service-identity.md) | How a service such as CodeIndex or DocChain registers, is approved, gets tokens, checks igni's, and ships its extension through igni |
 | [GPU clusters](docs/gpu-clusters.md) | Runtime inference-node registration |
 | [GPU metrics](docs/gpu-metrics.md) | What the nodes report and how it is read |
 | [Review findings](docs/REVIEW_FINDINGS.md) | Index of the pre-production review: every finding the code and docs cite as `Fnn`, and the tests that guard it |
@@ -340,7 +340,7 @@ matter most:
 |----------|-------------|
 | `APP_ENV` | `dev` relaxes the startup safety checks. Anything else enforces them. |
 | `SECRET_ENCRYPTION_KEY` | **Required everywhere, dev included.** A Fernet key; the server refuses to start without a valid one. The server generates its own token-signing key on first start and keeps it in Postgres encrypted under this — there is no signing secret to set. |
-| `PUBLIC_BASE_URL` | This server's external address: the `iss` of every token, and the URL services such as CodeIndex and Artifacts are deployed with, beside their own public URL. Must be `https://` outside dev. See [service-identity.md](docs/service-identity.md). |
+| `PUBLIC_BASE_URL` | This server's external address: the `iss` of every token, and the URL services such as CodeIndex and DocChain are deployed with, beside their own public URL. Must be `https://` outside dev. See [service-identity.md](docs/service-identity.md). |
 | `POSTGRES_HOST` / `POSTGRES_PORT` / `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Database. `POSTGRES_DB` defaults to `igni`. |
 | `REDIS_HOST` / `REDIS_PORT` | Concurrency leases and one-time sign-in codes |
 | `LOG_LEVEL` | Default `INFO` |
@@ -370,7 +370,7 @@ counts had drifted the same way). The shape of it:
 |---|---|
 | `/v1/portal/*` | Everything the admin portal calls |
 | `/v1/auth/*`, `/v1/sign-in{,-with-code}`, `/v1/sign-up`, `/v1/send-*-code`, `/v1/reset-password`, `/v1/change-password`, `/v1/cli/*` | Authentication |
-| `/.well-known/*`, `/v1/clients`, `/v1/oauth/*`, `/v1/directory/*`, `/v1/revocations`, `/v1/service-*`, `/v1/extensions` | Services such as Artifacts and CodeIndex: registration, tokens, the directory, notifications, and the extensions they ship — see [service-identity.md](docs/service-identity.md) |
+| `/.well-known/*`, `/v1/clients`, `/v1/oauth/*`, `/v1/directory/*`, `/v1/revocations`, `/v1/service-*`, `/v1/extensions` | Services such as DocChain and CodeIndex: registration, tokens, the directory, notifications, and the extensions they ship — see [service-identity.md](docs/service-identity.md) |
 | `/v1/platform/*`, `/v1/apps/*`, `/v1/vm/*` | What a service's producers and their VMs pull and report |
 | `/v1/nodes/*` | Inference-node registration and heartbeat |
 | `/v1/chat/*`, `/v1/messages` | The live inference path: OpenAI's chat completions and the model list, and Anthropic's Messages API |
@@ -481,7 +481,7 @@ whole of this repository: the server, the admin portal, SCIM provisioning,
 SSO, the audit trail and its export, the Helm chart, the compose files and
 the offline update bundle tooling. None of it needs a licence file.
 
-The paid modules — CodeIndex, Artifacts, Fleet and the model Factory —
+The paid modules — CodeIndex, DocChain, Fleet and the model Factory —
 are not in this repository. They are separate products under a commercial
 licence, run as services beside igni server, and check a licence file of
 their own (see [licence-file.md](docs/licence-file.md)). The code in this

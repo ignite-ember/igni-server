@@ -18,7 +18,7 @@ The runbook covers:
 
 * the igni base: the server, the portal, the CLI and desktop clients, under
   Apache-2.0 (`LICENSE`);
-* the paid modules CodeIndex and Artifacts;
+* the paid modules CodeIndex and DocChain;
 * the models: igni 1.0 and the domain models the Factory builds for you.
 
 Fleet is on the price list, but it is not packaged for
@@ -71,7 +71,7 @@ native-code networking or a child process's own connections
 | igni server, per organisation | That organisation's conversations, audit trail and the rest of its data | One database per organisation, `<POSTGRES_DB>_t<n>` |
 | Redis | Concurrency leases and one-time sign-in codes. Nothing to export | Customer's Redis |
 | CodeIndex (paid) | Its index, per organisation | Its own PostgreSQL databases, with its own `tenants` registry |
-| Artifacts (paid) | Documents, versions, comments, lineage | Its own PostgreSQL databases, with its own `tenants` registry |
+| DocChain (paid) | Documents, versions, comments, lineage | Its own PostgreSQL databases, with its own `tenants` registry |
 | Models | Weights, tokenizer, configuration | Files on the customer's GPU hosts, served by vLLM |
 
 ## 2. Scenarios
@@ -146,7 +146,7 @@ curl -fsS -H "Authorization: Bearer $ADMIN_TOKEN" $IGNI/v1/portal/inference/mode
 
 `/v1/portal/licence` shows the installed licence and each module's state.
 `/ready` reports Postgres and Redis separately. `/v1/portal/clients` lists
-each registered service, CodeIndex and Artifacts among them, with its state.
+each registered service, CodeIndex and DocChain among them, with its state.
 
 A2. Take a backup and keep it (the procedure is in section 4.1).
 
@@ -172,7 +172,7 @@ A4. Check the grace period: everything works, with warnings.
   (`GET /v1/portal/licence/notice`).
 * Every answer from a paid module carries `igni-licence: grace; days-left=<n>`,
   and `GET <module>/v1/licence` reports `"state": "grace"`.
-* Writing still works: publish a document in Artifacts; ask CodeIndex for an
+* Writing still works: publish a document in DocChain; ask CodeIndex for an
   index run.
 * Within an hour, the deployment's own audit trail holds a `licence:daily`
   event with each module's state, and one more each day. It is in the shared
@@ -185,7 +185,7 @@ psql -d <POSTGRES_DB> -c "SELECT occurred_at, target_id, detail FROM audit_event
 A5. Install the read-only licence, as in A3, and check read-only.
 
 * Reads, searches and exports work: open, search and export documents from
-  Artifacts; download a CodeIndex changeset or snapshot.
+  DocChain; download a CodeIndex changeset or snapshot.
 * Changes are refused with `403`, the reason and `"state": "read_only"`:
   publishing or deleting a document, a comment, an index run. A push to a
   connected repository is answered `"reason": "not_licensed"` and nothing is
@@ -414,7 +414,7 @@ lines.
 
 C3. Dump the paid-module databases (section 4.1, "Paid module databases").
 
-C4. Export documents from Artifacts in a readable format if the destination
+C4. Export documents from DocChain in a readable format if the destination
 needs them as files rather than as a database (section 4.4).
 
 C5. Copy every model you own: the merged weights, the adapters, the dataset
@@ -438,7 +438,7 @@ psql -d exit_check -c 'SELECT count(*) FROM audit_events'
 C7. Handle requests from individuals before you decommission. For a person
 who asks for their data, `POST /v1/portal/subject-access` returns everything
 the deployment holds about them, with the GDPR Article 15 context, and asks
-each approved service (Artifacts among them) for its part. For erasure,
+each approved service (DocChain among them) for its part. For erasure,
 `POST /v1/portal/erasure`.
 
 C8. Decommission. Revoke and remove every registered service
@@ -502,7 +502,7 @@ licence, each module's band and state, and `band_enforced`.
 D2. Install the band licence, as in A3.
 
 D3. Cross the band. Two people use the module: any person call counts, in
-CodeIndex and in Artifacts alike. A third person does the same, and the
+CodeIndex and in DocChain alike. A third person does the same, and the
 count goes over the band. Everything still works, and the module says
 where it stands: the `igni-licence-band` header names the band, the count
 and the day the grace ends.
@@ -523,7 +523,7 @@ never counted — make their first call.
 * CodeIndex answers `403` with the reason `band_exceeded`, the band
   `people`, the band and the count in the body, and the header
   `igni-licence-band: people; count=3; band=2`.
-* Artifacts answers the same way on any call, a read as well as a change:
+* DocChain answers the same way on any call, a read as well as a change:
   there is no reading that does not count.
 * The module's own site answers the same way: the site's pages are the
   API's calls in another shape, so the fourth person is refused on the
@@ -537,7 +537,7 @@ never counted — make their first call.
 * The refused person does not count: the count is still 3.
 
 D6. Check that the running work continues. The three people counted before
-the crossing still work, including a change in Artifacts; reads and exports
+the crossing still work, including a change in DocChain; reads and exports
 work; nothing is deleted.
 
 D7. Check that the grace month does not restart. Restart the module and
@@ -617,7 +617,7 @@ the commands. To rebuild a whole server: restore `shared-<db>.dump` into
 `MANIFEST` line gives, then run the migrate job, which recreates the tenant
 template.
 
-**Paid module databases.** CodeIndex and Artifacts keep their own PostgreSQL
+**Paid module databases.** CodeIndex and DocChain keep their own PostgreSQL
 databases, with their own `tenants` registries and per-organisation databases.
 `containers/backup.sh` does not dump them, and the chart does not deploy them.
 Dump each one with `pg_dump -Fc` yourself (section 6, G5).
@@ -654,15 +654,15 @@ are in `shared-<db>.dump`.
 
 Neither is a whole-organisation export. For that, use 4.1.
 
-### 4.4 Documents (Artifacts)
+### 4.4 Documents (DocChain)
 
-The Artifacts client extension exports a document to a file: the rendered
+The DocChain client extension exports a document to a file: the rendered
 content of the chosen version, its name, kind and version number, confirmed
 derivations within the exported set, external citations, creation time and
 author display name. It drops chunks, embeddings and edges to documents
-outside the set (`igni__artifacts/extension/src/igni_artifacts/export.py`).
+outside the set (`igni__docchain/extension/src/igni_docchain/export.py`).
 This is an export of chosen documents. There is no bulk export of every
-document in an organisation. For a complete copy, dump the Artifacts
+document in an organisation. For a complete copy, dump the DocChain
 databases (4.1).
 
 ### 4.5 Models
@@ -722,7 +722,7 @@ that were checked for this runbook.
 **G1. The licence check: built, without a release key yet.** Each paid
 module verifies an offline licence file, Ed25519-signed by Ignite Ember,
 against a public key built into the release, and decides for itself what it
-may do: `igni__code-index/app/licensing.py`, `igni__artifacts/app/licensing.py`
+may do: `igni__code-index/app/licensing.py`, `igni__docchain/app/licensing.py`
 and, for Fleet, the gateway in `igni__cloudvm/crates/gateway`. igni server
 only shows the licence, installs an upload and records the daily audit
 event; a module never asks it. The format, the states and the per-module
@@ -772,21 +772,21 @@ are not refused in read-only (`igni__cloudvm/crates/node-agent`).
 that on expiry the customer must stop using and remove the Premium Features,
 with no 90-day period. Its §0 lists the Premium Features as SAML, SCIM,
 audit-log sinks, custom RBAC and air-gap update bundles, and lists CodeIndex
-as Apache-2.0 core. The product catalogue says CodeIndex and Artifacts are
+as Apache-2.0 core. The product catalogue says CodeIndex and DocChain are
 the paid modules, SCIM is free and SAML is not built. An auditor reading the
 EULA, the catalogue and the escrow scope together will find different
 answers to "what is proprietary". They need to agree before the escrow
 deposit is defined.
 
 The code and package metadata now agree with the catalogue:
-`igni__artifacts/pyproject.toml` and `igni__code-index/pyproject.toml`
-declare a proprietary licence, and `igni__code-index`, `igni__artifacts`
+`igni__docchain/pyproject.toml` and `igni__code-index/pyproject.toml`
+declare a proprietary licence, and `igni__code-index`, `igni__docchain`
 and `igni__cloudvm` each have a `LICENSE` file. Its text is a proposal
 marked as pending legal review. The EULA itself is unchanged, because a
 lawyer must review it. The changes proposed for that review:
 
 * §0 and §1: the Premium Features are the paid modules (CodeIndex,
-  Artifacts, Fleet, Autopilot) and the factory's service. SCIM, OIDC, roles
+  DocChain, Fleet, Autopilot) and the factory's service. SCIM, OIDC, roles
   and audit are in the Apache-2.0 base. Remove SAML until it exists.
 * §4: on expiry a paid module keeps working, with warnings, for 90 days, then
   becomes read-only; read-only continues for the purpose of reading,
@@ -800,9 +800,9 @@ lawyer must review it. The changes proposed for that review:
 
 **G5. Backups do not cover the paid modules.** `containers/backup.sh` dumps
 the igni server's shared plane and the organisations in its own `tenants`
-table. CodeIndex and Artifacts have their own databases and registries, and
+table. CodeIndex and DocChain have their own databases and registries, and
 neither repository ships a backup script for a customer deployment (each has
-only a local compose file). The Helm chart does not deploy Artifacts
+only a local compose file). The Helm chart does not deploy DocChain
 (`charts/igni/values.yaml`, "Documents"). Whether `containers/backup.sh` works
 pointed at a module's database has not been tested.
 

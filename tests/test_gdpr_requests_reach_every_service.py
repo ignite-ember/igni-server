@@ -84,12 +84,12 @@ async def _registered(name: str, host: str, *, state: str = 'approved') -> Regis
 class TestErasure:
     async def test_every_approved_service_is_told(self, client, admin, services):
         codeindex = await _registered('CodeIndex', 'codeindex.example.com')
-        await _registered('Artifacts', 'artifacts.example.com')
+        await _registered('DocChain', 'docchain.example.com')
 
         response = await client.post('/portal/erasure', headers=admin['headers'], json={'email': 'jane@example.com'})
 
         assert response.status_code == 200, response.text
-        assert sorted(response.json()['services_told']) == ['Artifacts', 'CodeIndex']
+        assert sorted(response.json()['services_told']) == ['CodeIndex', 'DocChain']
         told = {r.url.host: r for r in services.calls}
         request = told['codeindex.example.com']
         assert request.method == 'DELETE'
@@ -100,13 +100,13 @@ class TestErasure:
 
     async def test_a_token_for_one_service_is_not_for_another(self, client, admin, services):
         codeindex = await _registered('CodeIndex', 'codeindex.example.com')
-        artifacts = await _registered('Artifacts', 'artifacts.example.com')
+        docchain = await _registered('DocChain', 'docchain.example.com')
 
         await client.post('/portal/erasure', headers=admin['headers'], json={'email': 'jane@example.com'})
 
         to_codeindex = next(r for r in services.calls if r.url.host == 'codeindex.example.com')
         with pytest.raises(jwt.InvalidAudienceError):
-            services.claims(to_codeindex, artifacts.base_url)
+            services.claims(to_codeindex, docchain.base_url)
         assert services.claims(to_codeindex, codeindex.base_url)
 
     async def test_a_service_that_does_not_confirm_is_named(self, client, admin, services):

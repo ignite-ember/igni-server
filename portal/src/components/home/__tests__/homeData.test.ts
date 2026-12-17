@@ -486,7 +486,7 @@ describe('At a glance', () => {
     expect(licenceGlance(false, [])).toEqual({ value: 'None installed', hint: 'Paid extensions stay off without one' })
     expect(licenceGlance(true, [m({ state: 'unlicensed' }), m({ state: 'read_only' })])).toEqual({ value: 'Nothing licensed', hint: '2 extensions not licensed' })
     expect(licenceGlance(true, [m({})])).toEqual({ value: '1 extension licensed', hint: 'No end date' })
-    expect(licenceGlance(true, [m({ module: 'codeindex', days_left: 90 }), m({ days_left: 12, state: 'grace' }), m({ module: 'artifacts', state: 'unlicensed', days_left: 1 })])).toEqual({
+    expect(licenceGlance(true, [m({ module: 'codeindex', days_left: 90 }), m({ days_left: 12, state: 'grace' }), m({ module: 'docchain', state: 'unlicensed', days_left: 1 })])).toEqual({
       value: '12 days left',
       hint: 'Fleet, in its grace period · 2 extensions licensed',
     })

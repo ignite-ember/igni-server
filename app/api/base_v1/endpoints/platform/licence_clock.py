@@ -8,7 +8,7 @@ cache it, so each component evaluates the licence at the same
 revive a lapsed licence.
 
 Any approved registered client may read it: the Fleet gateway is a
-`platform` client, and CodeIndex and Artifacts are `service` clients. The
+`platform` client, and CodeIndex and DocChain are `service` clients. The
 mark is a single deployment-wide timestamp, not an organisation's data, so
 it carries the same clearance as approval itself — but it is not public:
 an unapproved or revoked client is refused.

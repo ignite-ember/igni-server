@@ -3,7 +3,7 @@
 The modules count their own actives and enforce their own band
 (docs/licence-file.md, "The band"); igni server keeps the last number each
 reported, for the portal. Fleet's gateway reports with its `platform`
-token; CodeIndex and Artifacts with their `service` (or `app`) token.
+token; CodeIndex and DocChain with their `service` (or `app`) token.
 """
 
 from __future__ import annotations

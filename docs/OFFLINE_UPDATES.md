@@ -16,7 +16,7 @@ Ignite Ember gives you its public key, out of band, with the first one.
 Release images are published to GitHub Container Registry under the
 `ignite-ember` organisation, one name per image, the same name the bundle
 and your registry use: `ghcr.io/ignite-ember/igni-api`, `igni-portal`,
-`igni-artifacts`, `igni-artifacts-embedder` and `igni-codeindex`. A release
+`igni-docchain`, `igni-docchain-embedder` and `igni-codeindex`. A release
 is an unprefixed tag (`0.6.0`, or the commit); tags beginning `dev-` or
 `stage-`, and the moving `dev` and `stage`, are Ignite Ember's pre-release
 builds and are never put in a bundle. The bundle is built from those
@@ -55,7 +55,7 @@ igni-bundle-0.6.0/
                       and compose stack (observability/README.md)
 ```
 
-Images: `igni-api`, `igni-portal`, `igni-artifacts`, `igni-artifacts-embedder`
+Images: `igni-api`, `igni-portal`, `igni-docchain`, `igni-docchain-embedder`
 and `igni-codeindex`, each tagged with its own version, and the third-party
 images an install runs, under their upstream tag: `postgres:17.6-alpine`, for
 the chart's backup CronJob. A third-party image is pinned by digest
@@ -296,7 +296,7 @@ for the modules). The naming is a convention; the guarantee is the key.
 has no immutable tags, so what stops a non-release image reaching a
 customer is that only the `release` environments can sign with the
 release key — `igni__release`'s, and each module repository's for its own
-images (Artifacts, CodeIndex, Fleet) — each environment's deployment
+images (DocChain, CodeIndex, Fleet) — each environment's deployment
 branch policy allows its default branch only (for `igni__release`, which
 runs the release from a commit on this repository's `main` or a hotfix
 branch), and the

@@ -322,7 +322,7 @@ class Settings(BaseSettings):
 
     # Where this server is reached from outside — the `iss` of every
     # token it signs, and the one URL a service like CodeIndex or
-    # Artifacts is deployed with: it finds the published keys and every
+    # DocChain is deployed with: it finds the published keys and every
     # endpoint from here. The signing key itself is not a setting; the
     # server generates it (see app/services/identity/key_ring.py).
     public_base_url: str = Field(

@@ -717,7 +717,7 @@ case "$1 $2" in
         # between `--raw` and it.
         ref="${*: -1}"
         case "$ref" in
-            *.sig | *.att) [ "${IGNI_TEST_SIG_ARTIFACTS:-0}" = 1 ] || exit 1 ;;
+            *.sig | *.att) [ "${IGNI_TEST_SIG_DOCCHAIN:-0}" = 1 ] || exit 1 ;;
         esac
         printf '%s' "$IGNI_TEST_INDEX"
         ;;
@@ -844,7 +844,7 @@ class TestTheExportChecksTheSourceRegistrysTransport:
             'IGNI_TEST_INDEX': _EXPORT_INDEX,
             # The image carries its signature and its attestation, so the
             # export finds both of them.
-            'IGNI_TEST_SIG_ARTIFACTS': '1',
+            'IGNI_TEST_SIG_DOCCHAIN': '1',
             'IGNI_TEST_COSIGN_VERIFY_EXIT': str(cosign_verify_exit),
             'IGNI_TEST_COSIGN_PAYLOAD': base64.b64encode(
                 json.dumps({'predicate': {'bomFormat': 'CycloneDX', 'specVersion': '1.5'}}).encode()

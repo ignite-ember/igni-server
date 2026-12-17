@@ -86,7 +86,7 @@ def _later(**delta: float) -> datetime:
 class TestDeleting:
     async def test_every_approved_service_is_owed_the_news(self, client, admin):
         await _registered('CodeIndex', 'codeindex.example.com')
-        await _registered('Artifacts', 'artifacts.example.com')
+        await _registered('DocChain', 'docchain.example.com')
         await _registered('Waiting', 'waiting.example.com', state='pending')
         await _registered('Gone', 'gone.example.com', state='revoked')
 
@@ -94,7 +94,7 @@ class TestDeleting:
 
         owed = await OrganisationDeletionNoticeDB().outstanding(admin['org_id'])
         names = {(await RegisteredClientDB().get(n.client_id)).name for n in owed}
-        assert names == {'CodeIndex', 'Artifacts'}
+        assert names == {'CodeIndex', 'DocChain'}
 
     async def test_deleting_an_account_that_takes_its_organisation_owes_it_too(self, client, admin):
         await _registered('CodeIndex', 'codeindex.example.com')
@@ -113,12 +113,12 @@ class TestDeleting:
 class TestDelivering:
     async def test_each_service_is_told_with_a_token_for_it_alone(self, client, admin, services, deliveries):
         codeindex = await _registered('CodeIndex', 'codeindex.example.com')
-        artifacts = await _registered('Artifacts', 'artifacts.example.com')
+        docchain = await _registered('DocChain', 'docchain.example.com')
         await _delete(client, admin)
 
         round_ = await deliveries.deliver_due()
 
-        assert sorted(n.service_name for n in round_.confirmed) == ['Artifacts', 'CodeIndex']
+        assert sorted(n.service_name for n in round_.confirmed) == ['CodeIndex', 'DocChain']
         told = {r.url.host: r for r in services.calls}
         request = told['codeindex.example.com']
         assert request.method == 'DELETE'
@@ -127,12 +127,12 @@ class TestDelivering:
         assert claims['token_use'] == 'igni'
         assert claims['org'] == admin['org_id']
         with pytest.raises(jwt.InvalidAudienceError):
-            services.claims(request, artifacts.base_url)
+            services.claims(request, docchain.base_url)
         assert await OrganisationDeletionNoticeDB().outstanding() == []
 
     async def test_a_service_that_was_down_is_told_when_it_is_back(self, client, admin, services, deliveries):
         await _registered('CodeIndex', 'codeindex.example.com')
-        await _registered('Artifacts', 'artifacts.example.com')
+        await _registered('DocChain', 'docchain.example.com')
         services.failing.add('codeindex.example.com')
         await _delete(client, admin)
 

@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 #: The modules that report a count: the ones sold in bands of people that run code of their own.
-ReportingModule = Literal['codeindex', 'artifacts', 'fleet']
+ReportingModule = Literal['codeindex', 'docchain', 'fleet']
 
 
 class LicenceSeatReportBody(BaseModel):

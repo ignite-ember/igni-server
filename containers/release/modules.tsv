@@ -12,6 +12,6 @@
 #   name — on GHCR (ghcr.io/ignite-ember/<name>), in the bundle and in the
 #          customer's registry: one name everywhere
 #   version tag
-igni-artifacts           0.2.0
-igni-artifacts-embedder  0.2.0
+igni-docchain           0.3.0
+igni-docchain-embedder  0.3.0
 igni-codeindex           0.1.2

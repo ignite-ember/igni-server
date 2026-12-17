@@ -25,7 +25,7 @@ async def test_a_platform_client_reads_the_mark(client) -> None:
 
 
 async def test_an_approved_service_client_reads_the_mark(client) -> None:
-    # A paid module (CodeIndex, Artifacts) calls igni with its own service token, scoped to one organisation.
+    # A paid module (CodeIndex, DocChain) calls igni with its own service token, scoped to one organisation.
     acme = await CloudOrg(client).create()
     module = RegisteredService(kind='service', name='CodeIndex')
     await module.approve(in_orgs=(acme.org_id,))

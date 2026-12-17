@@ -523,27 +523,27 @@ groups:
             limits. Raise its limit on its Cloud workspaces Limits tab, or ask it to
             stagger its starts.
 
-  - name: igni-otel.artifacts
+  - name: igni-otel.docchain
     rules:
-      - alert: IgniArtifactsServerErrors
+      - alert: IgniDocChainServerErrors
         expr: >-
-          sum(rate(http_server_duration_milliseconds_count{igni_extension_id="igni.artifacts", http_status_code=~"5.."}[15m]))
-          / sum(rate(http_server_duration_milliseconds_count{igni_extension_id="igni.artifacts"}[15m]))
+          sum(rate(http_server_duration_milliseconds_count{igni_extension_id="igni.docchain", http_status_code=~"5.."}[15m]))
+          / sum(rate(http_server_duration_milliseconds_count{igni_extension_id="igni.docchain"}[15m]))
           > 0.05
         for: 10m
         labels:
           severity: warning
         annotations:
-          summary: Artifacts answers {{ $value | humanizePercentage }} of its requests with a server error
+          summary: DocChain answers {{ $value | humanizePercentage }} of its requests with a server error
           description: >-
-            More than 5% of the Artifacts service's responses were 5xx for ten
+            More than 5% of the DocChain service's responses were 5xx for ten
             minutes: people's documents, the extension's page or apps calling it are
-            failing. Its log lines and traces are on the Artifacts dashboard; a
+            failing. Its log lines and traces are on the DocChain dashboard; a
             graph, database or embedder that is down shows there too.
 
-      - alert: IgniArtifactsStalenessReadsSlow
+      - alert: IgniDocChainStalenessReadsSlow
         expr: >-
-          histogram_quantile(0.95, sum by (le, read) (rate(igni_artifacts_staleness_duration_seconds_bucket{igni_extension_id="igni.artifacts"}[15m]))) > 20
+          histogram_quantile(0.95, sum by (le, read) (rate(igni_docchain_staleness_duration_seconds_bucket{igni_extension_id="igni.docchain"}[15m]))) > 20
         for: 15m
         labels:
           severity: warning
@@ -554,11 +554,11 @@ groups:
             at the 95th percentile for fifteen minutes. igni gives a call from the
             extension's page 30 seconds, so opening a document's chain or starting a
             whole-tree fix is about to fail. It grows with the organisation's links:
-            check the graph and Postgres times on the Artifacts dashboard.
+            check the graph and Postgres times on the DocChain dashboard.
 
-      - alert: IgniArtifactsTreeRunsFailing
+      - alert: IgniDocChainTreeRunsFailing
         expr: >-
-          sum(increase(igni_artifacts_run_documents_total{igni_extension_id="igni.artifacts", outcome="failed"}[1h])) > 5
+          sum(increase(igni_docchain_run_documents_total{igni_extension_id="igni.docchain", outcome="failed"}[1h])) > 5
         for: 0m
         labels:
           severity: warning
@@ -568,11 +568,11 @@ groups:
             More than five documents in "fix the whole tree" runs could not be updated
             in an hour and were left for a person. The reason is on each run in the
             extension's page; when many fail together, the model's answer time on the
-            Artifacts dashboard usually shows the model timing out or refusing.
+            DocChain dashboard usually shows the model timing out or refusing.
 
-      - alert: IgniArtifactsGraphUnreachable
+      - alert: IgniDocChainGraphUnreachable
         expr: >-
-          sum(increase(igni_artifacts_graph_duration_seconds_count{igni_extension_id="igni.artifacts", op="ping", error_type!=""}[15m])) > 0
+          sum(increase(igni_docchain_graph_duration_seconds_count{igni_extension_id="igni.docchain", op="ping", error_type!=""}[15m])) > 0
         for: 15m
         labels:
           severity: critical
@@ -582,17 +582,17 @@ groups:
             The readiness check could not reach an organisation's Neo4j graph for
             fifteen minutes. Search by meaning, Cypher questions and reading what a
             document was built on fail for that organisation until it answers again.
-            Check the graph's address and password under Artifacts' Document storage,
+            Check the graph's address and password under DocChain's Document storage,
             and the Neo4j process itself.
 
-      - alert: IgniArtifactsEmbedderSilent
+      - alert: IgniDocChainEmbedderSilent
         expr: >-
-          absent(target_info{job=~"(.*/)?igni-artifacts-embedder"}) and on() count(target_info{igni_extension_id="igni.artifacts"}) > 0
+          absent(target_info{job=~"(.*/)?igni-docchain-embedder"}) and on() count(target_info{igni_extension_id="igni.docchain"}) > 0
         for: 15m
         labels:
           severity: warning
         annotations:
-          summary: The Artifacts embedder has stopped reporting while the service still does
+          summary: The DocChain embedder has stopped reporting while the service still does
           description: >-
             The service reports but its embedder has sent nothing for fifteen minutes.
             New versions are then stored without vectors and search cannot find them.

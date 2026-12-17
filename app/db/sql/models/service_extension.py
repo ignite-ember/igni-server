@@ -48,7 +48,7 @@ class ServiceExtension(Base):
     )
     #: `live` or `held`.
     stage: Mapped[str] = Column(Text, primary_key=True, server_default=text("'live'"), default=LIVE)
-    #: The manifest's `id`, e.g. `igni.artifacts`.
+    #: The manifest's `id`, e.g. `igni.docchain`.
     extension_id: Mapped[str] = Column(Text, nullable=False)
     version: Mapped[str] = Column(Text, nullable=False)
     manifest: Mapped[dict[str, object]] = Column(JSONB, nullable=False)

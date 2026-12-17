@@ -94,7 +94,7 @@ class TestTheEndpoint:
 
         async def _erase(self, user_id: str, *, org_id: str) -> list[str]:
             told.append(user_id)
-            return ['Artifacts']
+            return ['DocChain']
 
         monkeypatch.setattr(ServiceSubjects, 'erase', _erase)
         return told
@@ -107,7 +107,7 @@ class TestTheEndpoint:
         )
 
         assert response.status_code == 200, response.text
-        assert response.json()['services_told'] == ['Artifacts']
+        assert response.json()['services_told'] == ['DocChain']
         assert documents == [str(subject.user_id)]
 
     async def test_the_response_is_not_a_disclosure(self, client, admin, documents):

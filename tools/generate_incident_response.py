@@ -199,7 +199,7 @@ STEPS: tuple[Step, ...] = (
         'the node token lives in Terraform and cloud-init, a much wider blast radius than the '
         'other, and each must be rotatable without taking the other down. Configuration change '
         'plus a restart; the startup checks refuse anything too short. No secret is shared with '
-        'a service such as Artifacts or CodeIndex: one whose own key may be compromised is '
+        'a service such as DocChain or CodeIndex: one whose own key may be compromised is '
         "revoked on the portal's Server › All extensions page (Revoke for the whole server), which "
         'stops its tokens at once, and approved again after it registers a new key.',
         files=('docs/self-hosting.md',),

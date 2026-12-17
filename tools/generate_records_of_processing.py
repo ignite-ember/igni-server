@@ -568,7 +568,7 @@ def render() -> str:
     w(
         'Shared documents, their versions, the comments on them, their drafts '
         'and the requests to be let into them are **not** in this record. That '
-        'processing moved to a separate deployment — the artifacts service — '
+        'processing moved to a separate deployment — the DocChain service — '
         'which holds those tables in its own database.'
     )
     w('')
@@ -582,11 +582,11 @@ def render() -> str:
     w('')
     w(
         'What remains here about documents is the identity this server answers '
-        'for the artifacts service — who somebody is and whether they are '
+        'for the DocChain service — who somebody is and whether they are '
         "still a member, read from this server's directory with a token "
         'scoped to one organisation — and the notifications a document can '
         "cause, which are stored in this database because a person's "
-        'notifications span more than documents. The artifacts service is a '
+        'notifications span more than documents. The DocChain service is a '
         'registered service like any other: it shares no secret with this '
         'server, and it is trusted only once a super admin approves it. An '
         'erasure or subject-access request made here is passed on to it and '
@@ -627,7 +627,7 @@ def render() -> str:
     )
     w('')
     w(
-        'Services a super admin has approved — the artifacts service, '
+        'Services a super admin has approved — the DocChain service, '
         "CodeIndex — read members' names and addresses from this server's "
         'directory, one organisation at a time. They are deployments the '
         'customer runs, not third parties, so they belong in the '

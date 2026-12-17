@@ -100,7 +100,7 @@ def _seed() -> None:
             d=database,
             s=state,
         )
-    for client_id, available_to in (('codeindex', 'all'), ('artifacts', 'chosen')):
+    for client_id, available_to in (('codeindex', 'all'), ('docchain', 'chosen')):
         _run(
             _SHARED,
             'INSERT INTO registered_clients '
@@ -109,11 +109,11 @@ def _seed() -> None:
             id=client_id,
             a=available_to,
         )
-    _run(_SHARED, "INSERT INTO extension_availability (client_id, org_id) VALUES ('artifacts', 'acme')")
+    _run(_SHARED, "INSERT INTO extension_availability (client_id, org_id) VALUES ('docchain', 'acme')")
     for org_id, client_id, state in (
         ('acme', 'codeindex', 'approved'),
-        ('acme', 'artifacts', 'revoked'),
-        ('globex', 'artifacts', 'approved'),
+        ('acme', 'docchain', 'revoked'),
+        ('globex', 'docchain', 'approved'),
         ('gone', 'codeindex', 'approved'),
     ):
         _run(
@@ -141,8 +141,8 @@ class TestTheMove:
 
         command.upgrade(shared, '0046_extensions_offered')
 
-        assert _tenant_rows(_ACME) == {('codeindex', 'approved'), ('artifacts', 'revoked')}
-        assert _tenant_rows(_GLOBEX) == {('artifacts', 'approved')}
+        assert _tenant_rows(_ACME) == {('codeindex', 'approved'), ('docchain', 'revoked')}
+        assert _tenant_rows(_GLOBEX) == {('docchain', 'approved')}
         assert not _exists(_GONE, 'organisation_extension_approvals'), 'a detached organisation is not routed to'
 
     def test_2_the_shared_tables_and_the_choice_are_gone(self, shared):
@@ -158,15 +158,15 @@ class TestTheMove:
         command.upgrade(_tenant_cfg(_ACME), 'head')
         command.upgrade(_tenant_cfg(_GLOBEX), 'head')
 
-        assert _tenant_rows(_ACME) == {('codeindex', 'approved'), ('artifacts', 'revoked')}
+        assert _tenant_rows(_ACME) == {('codeindex', 'approved'), ('docchain', 'revoked')}
 
     def test_4_a_downgrade_copies_them_back(self, shared):
         command.downgrade(shared, '0045')
 
         assert set(_run(_SHARED, 'SELECT org_id, client_id, state FROM organisation_extension_approvals')) == {
             ('acme', 'codeindex', 'approved'),
-            ('acme', 'artifacts', 'revoked'),
-            ('globex', 'artifacts', 'approved'),
+            ('acme', 'docchain', 'revoked'),
+            ('globex', 'docchain', 'approved'),
         }
         assert _run(_SHARED, 'SELECT DISTINCT available_to FROM registered_clients') == [('all',)]
 

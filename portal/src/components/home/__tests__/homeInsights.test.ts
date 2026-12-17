@@ -170,7 +170,7 @@ describe('seatLine', () => {
     expect(seatLine(status({ state: 'unlicensed' }), [report()], NOW)).toBeNull()
     expect(seatLine(status({ module: 'factory' }), [], NOW)).toBeNull()
     expect(seatLine(status({ module: 'autopilot' }), [], NOW)).toBeNull()
-    expect(seatLine(status({ module: 'artifacts' }), [report({ module: 'artifacts', people: 3 })], NOW)?.text).toBe('3 of 50 people')
+    expect(seatLine(status({ module: 'docchain' }), [report({ module: 'docchain', people: 3 })], NOW)?.text).toBe('3 of 50 people')
   })
 })
 

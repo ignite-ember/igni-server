@@ -27,7 +27,7 @@ class TestAppExtensionSwitch:
         acme = await CloudOrg(client).create()
         app = await acme.app('review-bot')
 
-        service = await shipped(client, 'igni.artifacts')
+        service = await shipped(client, 'igni.docchain')
         service_url = service.base_url
 
         app_token_response = await client.post(
@@ -56,17 +56,17 @@ class TestAppExtensionSwitch:
         acme = await CloudOrg(client).create()
         app = await acme.app('review-bot')
 
-        service = await shipped(client, 'igni.artifacts')
+        service = await shipped(client, 'igni.docchain')
         service_url = service.base_url
 
         list_exts = await client.get(f'/portal/apps/{app.client_id}/extensions', headers=acme.admin)
         assert list_exts.status_code == 200, list_exts.text
         exts = list_exts.json()['extensions']
-        artifacts_ext = next((e for e in exts if e['extension_id'] == 'igni.artifacts'), None)
-        assert artifacts_ext is not None, f"igni.artifacts not found in {exts}"
+        docchain_ext = next((e for e in exts if e['extension_id'] == 'igni.docchain'), None)
+        assert docchain_ext is not None, f"igni.docchain not found in {exts}"
 
         enable_response = await client.put(
-            f'/portal/apps/{app.client_id}/extensions/igni.artifacts',
+            f'/portal/apps/{app.client_id}/extensions/igni.docchain',
             json={'enabled': True},
             headers=acme.admin,
         )
@@ -127,7 +127,7 @@ class TestASpaceFollowsItsApp:
     async def test_a_space_is_refused_a_service_its_app_has_switched_off(self, client):
         acme = await CloudOrg(client).create()
         app = await acme.app('tutor')
-        service = await shipped(client, 'igni.artifacts')
+        service = await shipped(client, 'igni.docchain')
 
         refused = await self._space_exchange(client, acme, app, service.base_url)
 
@@ -137,9 +137,9 @@ class TestASpaceFollowsItsApp:
     async def test_a_space_gets_a_service_its_app_has_switched_on(self, client):
         acme = await CloudOrg(client).create()
         app = await acme.app('tutor')
-        service = await shipped(client, 'igni.artifacts')
+        service = await shipped(client, 'igni.docchain')
         switched = await client.put(
-            f'/portal/apps/{app.client_id}/extensions/igni.artifacts', json={'enabled': True}, headers=acme.admin
+            f'/portal/apps/{app.client_id}/extensions/igni.docchain', json={'enabled': True}, headers=acme.admin
         )
         assert switched.status_code == 204, switched.text
 

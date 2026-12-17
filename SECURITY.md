@@ -87,7 +87,7 @@ anything is claimed about it:
 
 **In scope:** this repository, the portal it serves, the desktop client
 and CLI in `igni`, the paid modules — CodeIndex in
-`igni__code-index`, Artifacts in `igni__artifacts`, Fleet in
+`igni__code-index`, DocChain in `igni__docchain`, Fleet in
 `igni__cloudvm` — the extensions they ship, the release bundle and
 `igni-import`, the Helm chart, and the compose files:
 everything a customer installs. The models themselves are weights, not

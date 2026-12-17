@@ -183,13 +183,13 @@ class TestItsExtensions:
 
     async def test_a_group_switch_reaches_only_the_app_in_that_group(self, client, acme):
         await shipped(client, 'igni.codeindex')
-        await shipped(client, 'igni.artifacts')
+        await shipped(client, 'igni.docchain')
         legal = await acme.group('Legal')
         _, person = await acme.person('ada@acme.com', legal)
         app = await acme.app()
         other = await acme.app('Other bot')
         await acme.switch_group(legal, 'igni.codeindex')
-        await acme.switch_app(other.client_id, 'igni.artifacts')
+        await acme.switch_app(other.client_id, 'igni.docchain')
         await client.patch(f'/portal/apps/{app.client_id}', json={'group_id': legal}, headers=acme.admin)
 
         mine = (await client.get('/extensions', headers=person)).json()
@@ -200,7 +200,7 @@ class TestItsExtensions:
         assert mine['producer']['kind'] == 'person'
         assert [e['extension_id'] for e in its['extensions']] == ['igni.codeindex']
         assert (its['producer'], its['group']) == ({'kind': 'app', 'id': app.client_id}, legal)
-        assert [e['extension_id'] for e in others['extensions']] == ['igni.artifacts']
+        assert [e['extension_id'] for e in others['extensions']] == ['igni.docchain']
         assert others['group'] is None
         assert (
             await client.get('/extensions/igni.codeindex/bundle', headers=await acme.app_token(other))
@@ -208,23 +208,23 @@ class TestItsExtensions:
 
     async def test_an_app_in_a_group_has_the_groups_list_in_place_of_its_own(self, client, acme):
         await shipped(client, 'igni.codeindex')
-        await shipped(client, 'igni.artifacts')
+        await shipped(client, 'igni.docchain')
         legal = await acme.group('Legal')
         app = await acme.app()
         await acme.switch_group(legal, 'igni.codeindex')
-        await acme.switch_app(app.client_id, 'igni.artifacts')
+        await acme.switch_app(app.client_id, 'igni.docchain')
         headers = await acme.app_token(app)
 
         await client.patch(f'/portal/apps/{app.client_id}', json={'group_id': legal}, headers=acme.admin)
         assigned = (await client.get('/extensions', headers=headers)).json()
-        bundle = await client.get('/extensions/igni.artifacts/bundle', headers=headers)
+        bundle = await client.get('/extensions/igni.docchain/bundle', headers=headers)
         await client.patch(f'/portal/apps/{app.client_id}', json={'group_id': None}, headers=acme.admin)
         unassigned = (await client.get('/extensions', headers=headers)).json()
 
         assert [e['extension_id'] for e in assigned['extensions']] == ['igni.codeindex']
         assert assigned['group'] == legal
         assert bundle.status_code == 404
-        assert [e['extension_id'] for e in unassigned['extensions']] == ['igni.artifacts']
+        assert [e['extension_id'] for e in unassigned['extensions']] == ['igni.docchain']
         assert unassigned['group'] is None
 
     async def test_its_token_still_names_no_group(self, client, acme):

@@ -24,7 +24,7 @@ to CodeIndex (igni__code-index).
   directory a service reads people from, and the extension each service
   ships to people's machines — `docs/service-identity.md`
 
-**It does not own:** documents, which live in `igni__artifacts`, or code
+**It does not own:** documents, which live in `igni__docchain`, or code
 search, which lives in `igni__code-index`. Each is deployed with igni's
 URL and its own public URL, registers itself, and works only once a super
 admin has approved it on the portal's *Server › All extensions* page. Nothing secret is
@@ -333,7 +333,7 @@ docker compose -f containers/docker-compose.local.yml logs -f igni_api
 
 | Question | Document |
 |---|---|
-| How Artifacts, CodeIndex and any later service trust igni, and what crosses | `docs/service-identity.md` |
+| How DocChain, CodeIndex and any later service trust igni, and what crosses | `docs/service-identity.md` |
 | What personal data is held, and for how long | `docs/RECORDS_OF_PROCESSING.md` |
 | What the technical controls do and do not evidence | `docs/COMPLIANCE.md` |
 | What is still open, and who decides it | `docs/DECISIONS.md` |

@@ -15,7 +15,7 @@ from app.db.sql.models import Base
 class LicenceSeatReport(Base):
     __tablename__ = 'licence_seat_reports'
 
-    #: The licence's name for the module: `codeindex`, `artifacts`, `fleet`.
+    #: The licence's name for the module: `codeindex`, `docchain`, `fleet`.
     module: Mapped[str] = Column(Text, primary_key=True)
     #: The people counted against the band in the licence's term.
     people: Mapped[int] = Column(Integer, nullable=False)

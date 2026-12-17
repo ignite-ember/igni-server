@@ -99,10 +99,10 @@ def test_read_only_still_reads_and_exports_and_refuses_changes() -> None:
 def test_an_evaluation_goes_read_only_for_30_days_then_stops() -> None:
     # A kill switch at expiry is a finding a CISO will not accept, so an
     # ended evaluation keeps reads and exports for 30 days, then stops.
-    licence = payload({Module.ARTIFACTS: Entitlement(users=25, expires=EXPIRES)}, kind=LicenceKind.EVALUATION)
+    licence = payload({Module.DOCCHAIN: Entitlement(users=25, expires=EXPIRES)}, kind=LicenceKind.EVALUATION)
 
     def at(delta: timedelta) -> LicenceStatus:
-        return LicenceStatus.of(LicenceReading(payload=licence), Module.ARTIFACTS, now=EXPIRES + delta)
+        return LicenceStatus.of(LicenceReading(payload=licence), Module.DOCCHAIN, now=EXPIRES + delta)
 
     before, ended, last_day, stopped = (
         at(-timedelta(days=3)),
@@ -130,7 +130,7 @@ def test_without_a_good_licence_a_module_is_not_enabled(reason: Reason) -> None:
 
 
 def test_a_module_the_licence_does_not_name_is_not_enabled() -> None:
-    status = LicenceStatus.of(LicenceReading(payload=payload()), Module.ARTIFACTS, now=EXPIRES - timedelta(days=100))
+    status = LicenceStatus.of(LicenceReading(payload=payload()), Module.DOCCHAIN, now=EXPIRES - timedelta(days=100))
 
     assert (status.state, status.reason) == (LicenceState.UNLICENSED, Reason.NOT_LICENSED)
 

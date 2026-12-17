@@ -5,9 +5,9 @@ a saturation-versus-outage decision and the dependency gauge into a
 single handler.
 
 Two dependencies: Postgres and Redis, the stores everything here reads.
-The probes for the artifact graph and the embedder are gone with the
+The probes for the document graph and the embedder are gone with the
 clients they belonged to — nothing in this server queried either, both
-live in igni__artifacts, and an embedder outage could drain every API
+live in igni__docchain, and an embedder outage could drain every API
 replica for a feature this process did not serve.
 
 Which states drain an instance, and why only `unavailable` does, is

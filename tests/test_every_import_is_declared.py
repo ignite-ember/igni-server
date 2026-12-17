@@ -27,7 +27,7 @@ URLs rather than imported, `greenlet` is SQLAlchemy's async bridge, and
 is the AI-IDE surface two documents still describe, and deciding its
 future is a product question rather than a lint.
 
-`igni__artifacts` enforces both directions, because that repository had
+`igni__docchain` enforces both directions, because that repository had
 the luxury of starting from a list somebody had just audited. When this
 one's unused entries have each been decided on, the same rule can come
 back here. Writing it now would mean a keep-list of six entries whose

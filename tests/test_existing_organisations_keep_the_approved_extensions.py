@@ -89,7 +89,7 @@ def test_existing_organisations_keep_only_the_services_approved_for_the_server(s
     _org('acme')
     _org('globex')
     _client('codeindex', kind='service', state='approved')
-    _client('artifacts', kind='service', state='approved')
+    _client('docchain', kind='service', state='approved')
     _client('waiting', kind='service', state='pending')
     _client('gone', kind='service', state='revoked')
     _client('gateway', kind='platform', state='approved')
@@ -99,9 +99,9 @@ def test_existing_organisations_keep_only_the_services_approved_for_the_server(s
 
     assert _approvals() == {
         ('acme', 'codeindex', 'approved', None),
-        ('acme', 'artifacts', 'approved', None),
+        ('acme', 'docchain', 'approved', None),
         ('globex', 'codeindex', 'approved', None),
-        ('globex', 'artifacts', 'approved', None),
+        ('globex', 'docchain', 'approved', None),
     }
 
     _org('initech')

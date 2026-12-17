@@ -15,7 +15,7 @@ import pytest
 _HERE = pathlib.Path(__file__).resolve().parent.parent / 'app' / 'services' / 'licence'
 _COPIES = {
     'igni__code-index': 'app/licence',
-    'igni__artifacts': 'app/licence',
+    'igni__docchain': 'app/licence',
 }
 _FILES = sorted(path.name for path in _HERE.glob('*.py'))
 
