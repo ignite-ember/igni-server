@@ -2,11 +2,11 @@
  * Extensions as `GET /v1/portal/clients/{client_id}` returns them.
  *
  * The manifests are copies of the real ones —
- * `igni__artifacts/extension/manifest.json` and
+ * `igni__docchain/extension/manifest.json` and
  * `igni__code-index/extension/manifest.json` — so the detail page is
  * tested against what services actually send rather than a shape made
  * up to suit it. The plugins are what igni server's summary of those
- * bundles says: Artifacts' plugin carries its own archivist, and
+ * bundles says: DocChain's plugin carries its own archivist, and
  * CodeIndex overrides igni's main prompt and some of its agents with
  * files in its plugin's `overrides/`, and edits others from `edits/`.
  * The skill is made up: neither plugin ships one yet, and the page has
@@ -14,18 +14,18 @@
  */
 import type { ServiceExtensionDetail } from '../../types'
 
-export const ARTIFACTS_MANIFEST: Record<string, unknown> = {
+export const DOCCHAIN_MANIFEST: Record<string, unknown> = {
   "$schema": "https://igni.sh/schema/extension-manifest-1.json",
-  "id": "igni.artifacts",
+  "id": "igni.docchain",
   "version": "0.1.0",
   "contract": ">=1.0 <2",
-  "name": "Artifacts",
+  "name": "DocChain",
   "description": "Documents the agent writes and cites, with versions, lineage and comments.",
   "vendor": "Ignite Ember",
   "trust": "unsigned",
   "dev": {
     "command": [
-      "igni-artifacts-extension"
+      "igni-docchain-extension"
     ]
   },
   "permissions": {
@@ -33,31 +33,31 @@ export const ARTIFACTS_MANIFEST: Record<string, unknown> = {
     "workspacePaths": [],
     "egress": [],
     "secrets": [
-      "artifacts-service-token"
+      "docchain-service-token"
     ],
     "tools": [
-      { "name": "igni.artifacts.artifact_ask", "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
-      { "name": "igni.artifacts.artifact_confirm_source", "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
-      { "name": "igni.artifacts.artifact_create", "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false } },
-      { "name": "igni.artifacts.artifact_cypher", "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
-      { "name": "igni.artifacts.artifact_delete", "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false } },
-      { "name": "igni.artifacts.artifact_dismiss_source", "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
-      { "name": "igni.artifacts.artifact_edit_draft", "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false } },
-      { "name": "igni.artifacts.artifact_lineage", "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
-      { "name": "igni.artifacts.artifact_list", "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
-      { "name": "igni.artifacts.artifact_pending_sources", "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
-      { "name": "igni.artifacts.artifact_publish_draft", "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false } },
-      { "name": "igni.artifacts.artifact_read", "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
-      { "name": "igni.artifacts.artifact_reconcile", "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false } },
-      { "name": "igni.artifacts.artifact_repin", "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
-      { "name": "igni.artifacts.artifact_revise", "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false } },
-      { "name": "igni.artifacts.artifact_search", "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
-      { "name": "igni.artifacts.artifact_stale", "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
-      { "name": "igni.artifacts.artifact_status", "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
-      { "name": "igni.artifacts.artifact_versions", "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } }
+      { "name": "igni.docchain.docchain_ask", "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
+      { "name": "igni.docchain.docchain_confirm_source", "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
+      { "name": "igni.docchain.docchain_create", "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false } },
+      { "name": "igni.docchain.docchain_cypher", "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
+      { "name": "igni.docchain.docchain_delete", "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false } },
+      { "name": "igni.docchain.docchain_dismiss_source", "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
+      { "name": "igni.docchain.docchain_edit_draft", "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false } },
+      { "name": "igni.docchain.docchain_lineage", "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
+      { "name": "igni.docchain.docchain_list", "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
+      { "name": "igni.docchain.docchain_pending_sources", "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
+      { "name": "igni.docchain.docchain_publish_draft", "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false } },
+      { "name": "igni.docchain.docchain_read", "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
+      { "name": "igni.docchain.docchain_reconcile", "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false } },
+      { "name": "igni.docchain.docchain_repin", "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
+      { "name": "igni.docchain.docchain_revise", "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false } },
+      { "name": "igni.docchain.docchain_search", "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
+      { "name": "igni.docchain.docchain_stale", "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
+      { "name": "igni.docchain.docchain_status", "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } },
+      { "name": "igni.docchain.docchain_versions", "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } }
     ],
     "rpc": [
-      "ext.igni.artifacts.*"
+      "ext.igni.docchain.*"
     ],
     "events": [
       "workspace.head-changed"
@@ -72,36 +72,36 @@ export const ARTIFACTS_MANIFEST: Record<string, unknown> = {
   "contributes": {
     "pages": [
       {
-        "kind": "igni.artifacts",
-        "label": "Artifacts",
+        "kind": "igni.docchain",
+        "label": "DocChain",
         "sidebar": true
       }
     ],
     "menu": [
       {
-        "label": "Artifacts",
-        "command": "/artifacts",
+        "label": "DocChain",
+        "command": "/docchain",
         "desc": "documents the agent writes and cites"
       }
     ],
     "commands": [
       {
-        "command": "/artifacts",
+        "command": "/docchain",
         "desc": "project documents"
       }
     ],
     "indicators": [
       {
-        "id": "igni.artifacts.waiting",
-        "label": "Artifacts",
+        "id": "igni.docchain.waiting",
+        "label": "DocChain",
         "source": "indicator",
-        "opens": "igni.artifacts",
+        "opens": "igni.docchain",
         "intervalSeconds": 30
       }
     ],
     "promptFragments": [
       {
-        "anchor": "ARTIFACT_GRAPH_SCHEMA",
+        "anchor": "DOCUMENT_GRAPH_SCHEMA",
         "source": "tool",
         "from": "graph_schema"
       }
@@ -110,7 +110,7 @@ export const ARTIFACTS_MANIFEST: Record<string, unknown> = {
       {
         "key": "serviceUrl",
         "type": "string",
-        "label": "Artifacts service",
+        "label": "DocChain service",
         "default": ""
       },
       {
@@ -269,14 +269,14 @@ export const CODEINDEX_MANIFEST: Record<string, unknown> = {
   }
 }
 
-export const ARTIFACTS_EXTENSION: ServiceExtensionDetail = {
-  extension_id: 'igni.artifacts',
+export const DOCCHAIN_EXTENSION: ServiceExtensionDetail = {
+  extension_id: 'igni.docchain',
   version: '0.1.0',
-  name: 'Artifacts',
+  name: 'DocChain',
   description: 'Documents the agent writes and cites, with versions, lineage and comments.',
   published_at: '2026-09-01T10:01:00Z',
   sha256: '9f2c4e1ab07d53c8e6f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7',
-  manifest: ARTIFACTS_MANIFEST,
+  manifest: DOCCHAIN_MANIFEST,
   plugin: {
     agents: [
       {
@@ -291,8 +291,8 @@ export const ARTIFACTS_EXTENSION: ServiceExtensionDetail = {
   },
   review: {
     impact: {
-      extension_id: 'igni.artifacts',
-      name: 'Artifacts',
+      extension_id: 'igni.docchain',
+      name: 'DocChain',
       version: '0.1.0',
       prompt_overrides: [],
       prompt_edits: ['project_knowledge', 'durable_knowledge', 'reading', 'project_documents'].map((section) => ({
@@ -303,8 +303,8 @@ export const ARTIFACTS_EXTENSION: ServiceExtensionDetail = {
         name: null,
         when: null,
       })),
-      anchors: ['ARTIFACT_GRAPH_SCHEMA'],
-      commands: ['/artifacts'],
+      anchors: ['DOCUMENT_GRAPH_SCHEMA'],
+      commands: ['/docchain'],
     },
     unknown_targets: [],
     igni_commands: [],

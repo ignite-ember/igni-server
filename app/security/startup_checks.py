@@ -107,7 +107,7 @@ class SettingsChecks:
     def _issuer(self, findings: DeploymentFindings) -> None:
         """``PUBLIC_BASE_URL`` must be HTTPS outside dev.
 
-        It is where CodeIndex, Artifacts and every other registered client
+        It is where CodeIndex, DocChain and every other registered client
         fetch this server's public keys. Over plain HTTP, anybody on the
         path can substitute their own keys and mint a token for any person
         in any organisation — the same reason an ``http://`` OIDC issuer is

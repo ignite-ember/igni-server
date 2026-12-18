@@ -2,7 +2,7 @@
  * One registered extension at /services/:clientId (Server › All extensions),
  * a super admin's: the service and the whole of its extension — what they
  * read before approving it for every organisation — and a platform
- * client under /platform/:clientId. Driven by the real Artifacts and CodeIndex
+ * client under /platform/:clientId. Driven by the real DocChain and CodeIndex
  * manifests, and by a manifest with most of its keys missing — the
  * service is the party being vetted, so the page cannot trust it to send
  * a complete one.
@@ -14,7 +14,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
-import { ARTIFACTS_EXTENSION, CODEINDEX_EXTENSION } from '../../test/fixtures/serviceExtensions'
+import { DOCCHAIN_EXTENSION, CODEINDEX_EXTENSION } from '../../test/fixtures/serviceExtensions'
 import { ServerExtensionPage } from '../ServerExtensionPage'
 import { PlatformClientPage } from '../PlatformClientPage'
 import type { RegisteredClientDetail, ServiceExtensionDetail } from '../../types'
@@ -47,18 +47,18 @@ const CODEINDEX: RegisteredClientDetail = {
   extension_detail: CODEINDEX_EXTENSION,
 }
 
-const ARTIFACTS: RegisteredClientDetail = {
-  client_id: 'client-artifacts',
+const DOCCHAIN: RegisteredClientDetail = {
+  client_id: 'client-docchain',
   kind: 'service',
-  name: 'Artifacts',
-  base_url: 'https://artifacts.acmecorp.io',
+  name: 'DocChain',
+  base_url: 'https://docchain.acmecorp.io',
   redirect_uris: [],
   thumbprint: 'Zr9wq0ExU1t4mN8bB2xYv3cD5fG7hJ9kL1pQ3sT5uW7',
   state: 'approved',
   created_at: '2026-09-01T10:00:00Z',
   decided_at: '2026-09-01T10:05:00Z',
-  extension: summaryOf(ARTIFACTS_EXTENSION),
-  extension_detail: ARTIFACTS_EXTENSION,
+  extension: summaryOf(DOCCHAIN_EXTENSION),
+  extension_detail: DOCCHAIN_EXTENSION,
 }
 
 function serve(detail: RegisteredClientDetail) {
@@ -117,13 +117,13 @@ function list(container: HTMLElement, name: string): string[] {
 describe('ServerExtensionPage', () => {
   test('puts a held update, and what it adds, right after the thumbprint', async () => {
     serve({
-      ...ARTIFACTS,
+      ...DOCCHAIN,
       held_version: '0.2.0',
       held_update: {
-        client_id: ARTIFACTS.client_id,
-        service: 'Artifacts',
-        extension_id: 'igni.artifacts',
-        name: 'Artifacts',
+        client_id: DOCCHAIN.client_id,
+        service: 'DocChain',
+        extension_id: 'igni.docchain',
+        name: 'DocChain',
         approved_version: '0.1.0',
         version: '0.2.0',
         sha256: 'b'.repeat(64),
@@ -135,12 +135,12 @@ describe('ServerExtensionPage', () => {
       },
     })
 
-    renderAt('client-artifacts')
+    renderAt('client-docchain')
 
     const held = await screen.findByRole('region', { name: 'Update asks for more' })
     expect(list(held, 'What it adds')).toEqual(['Secret: AWS_KEY'])
-    expect(within(held).getByRole('button', { name: 'Approve version 0.2.0 of Artifacts' })).toBeInTheDocument()
-    expect(within(held).getByRole('button', { name: 'Reject version 0.2.0 of Artifacts' })).toBeInTheDocument()
+    expect(within(held).getByRole('button', { name: 'Approve version 0.2.0 of DocChain' })).toBeInTheDocument()
+    expect(within(held).getByRole('button', { name: 'Reject version 0.2.0 of DocChain' })).toBeInTheDocument()
     expect(screen.getByText('Update asks for more: 0.2.0')).toBeInTheDocument()
     const regions = screen.getAllByRole('region').map((region) => region.getAttribute('aria-labelledby'))
     expect(regions.indexOf('held-update')).toBe(regions.indexOf('service-thumbprint') + 1)
@@ -157,9 +157,9 @@ describe('ServerExtensionPage', () => {
   })
 
   test('shows no held update when there is none', async () => {
-    serve(ARTIFACTS)
+    serve(DOCCHAIN)
 
-    renderAt('client-artifacts')
+    renderAt('client-docchain')
 
     await screen.findByRole('region', { name: 'What it is' })
     expect(screen.queryByRole('region', { name: 'Update asks for more' })).toBeNull()
@@ -183,45 +183,45 @@ describe('ServerExtensionPage', () => {
   })
 
   test('says what the extension is', async () => {
-    serve(ARTIFACTS)
+    serve(DOCCHAIN)
 
-    renderAt('client-artifacts')
+    renderAt('client-docchain')
 
     const what = await screen.findByRole('region', { name: 'What it is' })
     const facts = within(what)
-    expect(facts.getByText('igni.artifacts')).toBeInTheDocument()
+    expect(facts.getByText('igni.docchain')).toBeInTheDocument()
     expect(facts.getByText('0.1.0')).toBeInTheDocument()
     expect(facts.getByText('Ignite Ember')).toBeInTheDocument()
-    expect(facts.getByText(ARTIFACTS_EXTENSION.description)).toBeInTheDocument()
-    expect(facts.getByText(ARTIFACTS_EXTENSION.sha256)).toBeInTheDocument()
+    expect(facts.getByText(DOCCHAIN_EXTENSION.description)).toBeInTheDocument()
+    expect(facts.getByText(DOCCHAIN_EXTENSION.sha256)).toBeInTheDocument()
     expect(facts.getByText('unsigned, as its author labels it')).toBeInTheDocument()
     expect(facts.getByText('>=1.0 <2')).toBeInTheDocument()
     expect(facts.getByText(/run from a source checkout/i)).toBeInTheDocument()
-    expect(facts.getByText('igni-artifacts-extension')).toBeInTheDocument()
+    expect(facts.getByText('igni-docchain-extension')).toBeInTheDocument()
   })
 
   test("lists what it adds to igni's UI, settings with their defaults", async () => {
-    serve(ARTIFACTS)
+    serve(DOCCHAIN)
 
-    renderAt('client-artifacts')
+    renderAt('client-docchain')
 
     const adds = await screen.findByRole('region', { name: 'What it adds to igni' })
-    expect(list(adds, 'Pages')).toEqual(['Artifactsigni.artifactsIn the sidebar'])
-    expect(list(adds, 'Menu entries')).toEqual(['Artifacts /artifacts — documents the agent writes and cites'])
-    expect(list(adds, 'Commands')).toEqual(['/artifacts — project documents'])
+    expect(list(adds, 'Pages')).toEqual(['DocChainigni.docchainIn the sidebar'])
+    expect(list(adds, 'Menu entries')).toEqual(['DocChain /docchain — documents the agent writes and cites'])
+    expect(list(adds, 'Commands')).toEqual(['/docchain — project documents'])
     expect(list(adds, 'Status indicators')).toEqual([
-      'Artifactsigni.artifacts.waitingOpens igni.artifacts; refreshes every 30 seconds',
+      'DocChainigni.docchain.waitingOpens igni.docchain; refreshes every 30 seconds',
     ])
     expect(list(adds, 'Settings')).toEqual([
-      'Artifacts serviceserviceUrlstringDefault: ""',
+      'DocChain serviceserviceUrlstringDefault: ""',
       'Refuse a document with no cited sourcerequireSourcesbooleanDefault: true',
     ])
   })
 
   test('lists what it may touch', async () => {
-    serve(ARTIFACTS)
+    serve(DOCCHAIN)
 
-    renderAt('client-artifacts')
+    renderAt('client-docchain')
 
     const touches = await screen.findByRole('region', { name: 'What it may touch' })
     expect(within(touches).getByText("Reads people's projects")).toBeInTheDocument()
@@ -232,12 +232,12 @@ describe('ServerExtensionPage', () => {
     )
     // What egress governs, said where it is read: the page, not the process.
     expect(within(touches).getByText(/its process on each machine is not limited by it/i)).toBeInTheDocument()
-    expect(list(touches, 'Secrets')).toEqual(['artifacts-service-token'])
+    expect(list(touches, 'Secrets')).toEqual(['docchain-service-token'])
     expect(list(touches, 'Tools for the agent')).toHaveLength(19)
     // Each with what it says it is: igni's permission modes decide on it.
-    expect(list(touches, 'Tools for the agent')).toContain('igni.artifacts.artifact_cypherread-only, local, idempotent')
-    expect(list(touches, 'Tools for the agent')).toContain('igni.artifacts.artifact_deletedestructive, local, idempotent')
-    expect(list(touches, 'Tools for the agent')).toContain('igni.artifacts.artifact_createchanges things, local')
+    expect(list(touches, 'Tools for the agent')).toContain('igni.docchain.docchain_cypherread-only, local, idempotent')
+    expect(list(touches, 'Tools for the agent')).toContain('igni.docchain.docchain_deletedestructive, local, idempotent')
+    expect(list(touches, 'Tools for the agent')).toContain('igni.docchain.docchain_createchanges things, local')
     expect(within(touches).getByText('Only the agents in its own plugin may call these.')).toBeInTheDocument()
     expect(list(touches, 'Events it is told about')).toEqual(['workspace.head-changed'])
     expect(list(touches, 'What it may reach in igni')).toEqual([
@@ -249,7 +249,7 @@ describe('ServerExtensionPage', () => {
       'SessionStartTold when it happens; nothing waits on it.',
     ])
     // Its own service's methods: nothing of igni's.
-    expect(list(touches, 'Calls its pages may make')).toEqual(['ext.igni.artifacts.*'])
+    expect(list(touches, 'Calls its pages may make')).toEqual(['ext.igni.docchain.*'])
 
     expect(within(section('What it ships')).getByRole('heading', { name: 'Assets' }).parentElement).toHaveTextContent(
       'None',
@@ -311,9 +311,9 @@ describe('ServerExtensionPage', () => {
   })
 
   test("a plugin's own agent is a new agent, and its edits say which sections they replace", async () => {
-    serve(ARTIFACTS)
+    serve(DOCCHAIN)
 
-    renderAt('client-artifacts')
+    renderAt('client-docchain')
 
     const plugin = await screen.findByRole('region', { name: 'Its plugin' })
     expect(list(plugin, 'Agents')[0]).toContain('archivistNew agent')
@@ -332,16 +332,16 @@ describe('ServerExtensionPage', () => {
     ).toBeInTheDocument()
 
     const asSent = section('The manifest as sent')
-    expect(asSent.querySelector('pre')?.textContent).toBe(JSON.stringify(ARTIFACTS_EXTENSION.manifest, null, 2))
+    expect(asSent.querySelector('pre')?.textContent).toBe(JSON.stringify(DOCCHAIN_EXTENSION.manifest, null, 2))
   })
 
   test('an extension that only adds sections takes nothing over', async () => {
     serve({
-      ...ARTIFACTS,
+      ...DOCCHAIN,
       extension_detail: {
-        ...ARTIFACTS_EXTENSION,
+        ...DOCCHAIN_EXTENSION,
         manifest: {
-          ...ARTIFACTS_EXTENSION.manifest,
+          ...DOCCHAIN_EXTENSION.manifest,
           contributes: {
             prompt: {
               edits: [
@@ -354,7 +354,7 @@ describe('ServerExtensionPage', () => {
       },
     })
 
-    renderAt('client-artifacts')
+    renderAt('client-docchain')
 
     const prompt = await screen.findByRole('region', { name: "What it changes in igni's prompts" })
     expect(list(prompt, 'Prompts it edits')).toEqual([
@@ -401,9 +401,9 @@ describe('ServerExtensionPage', () => {
   })
 
   test('an extension that collides with nothing says so', async () => {
-    serve(ARTIFACTS)
+    serve(DOCCHAIN)
 
-    renderAt('client-artifacts')
+    renderAt('client-docchain')
 
     const collisions = await screen.findByRole('region', { name: 'Where it collides with other extensions' })
     expect(within(collisions).getByRole('heading', { name: 'Collisions' }).parentElement).toHaveTextContent('None')
@@ -498,24 +498,24 @@ describe('ServerExtensionPage', () => {
   })
 
   test('revokes from here once the confirmation is accepted', async () => {
-    serve(ARTIFACTS)
+    serve(DOCCHAIN)
     let revoked: string | null = null
     server.use(
       http.post('/v1/portal/clients/:clientId/revoke', ({ params }) => {
         revoked = String(params.clientId)
-        return HttpResponse.json({ ...ARTIFACTS, state: 'revoked' })
+        return HttpResponse.json({ ...DOCCHAIN, state: 'revoked' })
       }),
     )
 
     const user = userEvent.setup()
-    renderAt('client-artifacts')
-    await user.click(await screen.findByRole('button', { name: 'Revoke Artifacts for the whole server' }))
+    renderAt('client-docchain')
+    await user.click(await screen.findByRole('button', { name: 'Revoke DocChain for the whole server' }))
     const dialog = await screen.findByRole('alertdialog')
     expect(within(dialog).getByText(/removes its extension/i)).toBeInTheDocument()
     expect(revoked).toBeNull()
     await user.click(within(dialog).getByRole('button', { name: 'Revoke' }))
 
-    await waitFor(() => expect(revoked).toBe('client-artifacts'))
+    await waitFor(() => expect(revoked).toBe('client-docchain'))
   })
 
   test('goes back to the list once removed', async () => {
@@ -541,22 +541,22 @@ describe('ServerExtensionPage', () => {
 
   test('lists the organisations that enabled it, each with its own Disable', async () => {
     serve({
-      ...ARTIFACTS,
+      ...DOCCHAIN,
       enabled_in: [
         { org_id: 'o1', slug: 'acme', display_name: 'Acme' },
         { org_id: 'o2', slug: 'globex', display_name: '' },
       ],
     })
 
-    renderAt('client-artifacts')
+    renderAt('client-docchain')
 
     const section = await screen.findByRole('region', { name: 'Enabled in' })
     const list = within(section).getByRole('list', { name: 'Organisations it is enabled in' })
     expect(within(list).getAllByRole('listitem').map((li) => li.getAttribute('aria-label'))).toEqual(['Acme', 'globex'])
     expect(within(within(list).getByRole('listitem', { name: 'Acme' })).getByText('acme')).toBeInTheDocument()
     expect(within(section).getByText('2')).toBeInTheDocument()
-    expect(within(section).getByRole('button', { name: 'Disable Artifacts for Acme' })).toHaveTextContent('Disable')
-    expect(within(section).getByRole('button', { name: 'Disable Artifacts for globex' })).toBeInTheDocument()
+    expect(within(section).getByRole('button', { name: 'Disable DocChain for Acme' })).toHaveTextContent('Disable')
+    expect(within(section).getByRole('button', { name: 'Disable DocChain for globex' })).toBeInTheDocument()
     expect(within(section).queryByRole('radio')).toBeNull()
     expect(screen.queryByRole('region', { name: 'Available to' })).toBeNull()
   })
@@ -568,11 +568,11 @@ describe('ServerExtensionPage', () => {
     const disabled: string[] = []
     server.use(
       http.get('/v1/portal/me', () => HttpResponse.json(ME)),
-      http.get('/v1/portal/clients/:clientId', () => HttpResponse.json({ ...ARTIFACTS, enabled_in: enabled })),
+      http.get('/v1/portal/clients/:clientId', () => HttpResponse.json({ ...DOCCHAIN, enabled_in: enabled })),
       http.post('/v1/portal/orgs/:orgId/extensions/:clientId/revoke', ({ params }) => {
         disabled.push(`${String(params.orgId)}/${String(params.clientId)}`)
         enabled = enabled.filter((org) => org.org_id !== params.orgId)
-        return HttpResponse.json({ client_id: ARTIFACTS.client_id, approved: false })
+        return HttpResponse.json({ client_id: DOCCHAIN.client_id, approved: false })
       }),
       http.post('/v1/portal/clients/:clientId/revoke', () => {
         throw new Error('the whole server must not be revoked')
@@ -580,26 +580,26 @@ describe('ServerExtensionPage', () => {
     )
     const user = userEvent.setup()
 
-    renderAt('client-artifacts')
-    await user.click(await screen.findByRole('button', { name: 'Disable Artifacts for Acme' }))
+    renderAt('client-docchain')
+    await user.click(await screen.findByRole('button', { name: 'Disable DocChain for Acme' }))
 
-    const dialog = await screen.findByRole('alertdialog', { name: 'Disable Artifacts for Acme?' })
+    const dialog = await screen.findByRole('alertdialog', { name: 'Disable DocChain for Acme?' })
     expect(dialog).toHaveTextContent('Its people lose it at once')
     expect(dialog).toHaveTextContent('Acme’s admins can enable it again')
     expect(dialog).toHaveTextContent('every other organisation keeps it')
     expect(disabled).toEqual([])
     await user.click(within(dialog).getByRole('button', { name: 'Disable' }))
 
-    await waitFor(() => expect(disabled).toEqual(['o1/client-artifacts']))
+    await waitFor(() => expect(disabled).toEqual(['o1/client-docchain']))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     const list = await screen.findByRole('list', { name: 'Organisations it is enabled in' })
     await waitFor(() => expect(within(list).queryByRole('listitem', { name: 'Acme' })).toBeNull())
     expect(within(list).getByRole('listitem', { name: 'Globex' })).toBeInTheDocument()
-    expect(screen.getByText('Artifacts is disabled for Acme')).toBeInTheDocument()
+    expect(screen.getByText('DocChain is disabled for Acme')).toBeInTheDocument()
   })
 
   test('cancelling a Disable changes nothing, and a refusal stays in its dialog', async () => {
-    serve({ ...ARTIFACTS, enabled_in: [{ org_id: 'o1', slug: 'acme', display_name: 'Acme' }] })
+    serve({ ...DOCCHAIN, enabled_in: [{ org_id: 'o1', slug: 'acme', display_name: 'Acme' }] })
     let asked = 0
     server.use(
       http.post('/v1/portal/orgs/:orgId/extensions/:clientId/revoke', () => {
@@ -609,13 +609,13 @@ describe('ServerExtensionPage', () => {
     )
     const user = userEvent.setup()
 
-    renderAt('client-artifacts')
-    await user.click(await screen.findByRole('button', { name: 'Disable Artifacts for Acme' }))
+    renderAt('client-docchain')
+    await user.click(await screen.findByRole('button', { name: 'Disable DocChain for Acme' }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(asked).toBe(0)
 
-    await user.click(screen.getByRole('button', { name: 'Disable Artifacts for Acme' }))
+    await user.click(screen.getByRole('button', { name: 'Disable DocChain for Acme' }))
     const dialog = await screen.findByRole('alertdialog')
     await user.click(within(dialog).getByRole('button', { name: 'Disable' }))
 
@@ -624,7 +624,7 @@ describe('ServerExtensionPage', () => {
   })
 
   test('opened at #enabled-in it scrolls to the organisations', async () => {
-    serve({ ...ARTIFACTS, enabled_in: [{ org_id: 'o1', slug: 'acme', display_name: 'Acme' }] })
+    serve({ ...DOCCHAIN, enabled_in: [{ org_id: 'o1', slug: 'acme', display_name: 'Acme' }] })
     const scrolled: (string | null)[] = []
     const original = Element.prototype.scrollIntoView
     Element.prototype.scrollIntoView = function (this: Element) {
@@ -635,7 +635,7 @@ describe('ServerExtensionPage', () => {
         <Routes>
           <Route path="/services/:clientId" element={<ServerExtensionPage />} />
         </Routes>,
-        { route: '/services/client-artifacts#enabled-in' },
+        { route: '/services/client-docchain#enabled-in' },
       )
 
       await screen.findByRole('region', { name: 'Enabled in' })
@@ -646,18 +646,18 @@ describe('ServerExtensionPage', () => {
   })
 
   test('says when no organisation enabled it, and an older server without the list shows the same', async () => {
-    serve({ ...ARTIFACTS })
+    serve({ ...DOCCHAIN })
 
-    renderAt('client-artifacts')
+    renderAt('client-docchain')
 
     const section = await screen.findByRole('region', { name: 'Enabled in' })
     expect(within(section).getByText('No organisation has enabled it yet.')).toBeInTheDocument()
   })
 
   test('a platform client has no list of organisations', async () => {
-    serve({ ...ARTIFACTS, kind: 'platform', extension: null, extension_detail: null })
+    serve({ ...DOCCHAIN, kind: 'platform', extension: null, extension_detail: null })
 
-    renderAt('client-artifacts', 'platform')
+    renderAt('client-docchain', 'platform')
 
     expect(await screen.findByText('Ships no extension')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Enabled in' })).toBeNull()
@@ -684,13 +684,13 @@ describe('ServerExtensionPage', () => {
   })
 
   test('an extension opened under Platform goes on to its page under Server › All extensions', async () => {
-    serve(ARTIFACTS)
+    serve(DOCCHAIN)
 
-    renderAt('client-artifacts', 'platform')
+    renderAt('client-docchain', 'platform')
 
     expect(await screen.findByRole('link', { name: 'All extensions' })).toHaveAttribute('href', '/services')
     expect(screen.queryByRole('link', { name: 'Platform' })).not.toBeInTheDocument()
-    expect(screen.getByRole('status', { name: 'Location' })).toHaveTextContent('/services/client-artifacts')
+    expect(screen.getByRole('status', { name: 'Location' })).toHaveTextContent('/services/client-docchain')
   })
 
   test("approving a platform client says it is offered to no organisation", async () => {
@@ -732,23 +732,23 @@ describe('ServerExtensionPage', () => {
       http.get('/v1/portal/me', () => HttpResponse.json({ ...ME, is_super_admin: false, role: 'admin', org_id: 'org-acme' })),
       http.get('/v1/portal/clients/:clientId', () => {
         asked = true
-        return HttpResponse.json(ARTIFACTS)
+        return HttpResponse.json(DOCCHAIN)
       }),
     )
 
-    renderAt('client-artifacts')
+    renderAt('client-docchain')
 
     expect(await screen.findByText('Super admins only')).toBeInTheDocument()
     expect(asked).toBe(false)
   })
 
   test("the server's decisions are the whole server's; Disable is only per organisation, and nothing enables", async () => {
-    serve({ ...ARTIFACTS, enabled_in: [{ org_id: 'o1', slug: 'acme', display_name: 'Acme' }] })
+    serve({ ...DOCCHAIN, enabled_in: [{ org_id: 'o1', slug: 'acme', display_name: 'Acme' }] })
 
-    renderAt('client-artifacts')
+    renderAt('client-docchain')
 
     const everywhere = await screen.findByRole('region', { name: 'This server' })
-    expect(within(everywhere).getByRole('button', { name: 'Revoke Artifacts for the whole server' })).toHaveTextContent(
+    expect(within(everywhere).getByRole('button', { name: 'Revoke DocChain for the whole server' })).toHaveTextContent(
       'Revoke for the whole server',
     )
     expect(within(everywhere).getByText(/to turn it off in one, disable it there under Enabled in/)).toBeInTheDocument()
@@ -756,7 +756,7 @@ describe('ServerExtensionPage', () => {
     expect(screen.getByText('Approved for the server')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Enable/ })).toBeNull()
     expect(screen.getAllByRole('button', { name: /^Disable/ }).map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Disable Artifacts for Acme',
+      'Disable DocChain for Acme',
     ])
     expect(screen.queryByTestId('org-extensions-scope')).toBeNull()
     expect(document.getElementById('enabled-in')).toContainElement(screen.getByRole('region', { name: 'Enabled in' }))

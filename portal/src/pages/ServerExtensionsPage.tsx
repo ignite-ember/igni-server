@@ -95,7 +95,7 @@ export function ServerExtensionsPage() {
       subtitle={
         tab === 'licence'
           ? 'Your licence turns on paid extensions for every organisation. igni is made by Ignite Ember; they send you the licence file.'
-          : 'Extensions such as CodeIndex and Artifacts connect to this server when they start. Approve only the ones you started yourself; approving offers one to every organisation, and each decides for itself.'
+          : 'Extensions such as CodeIndex and DocChain connect to this server when they start. Approve only the ones you started yourself; approving offers one to every organisation, and each decides for itself.'
       }
       tabs={
         <HeaderTabs

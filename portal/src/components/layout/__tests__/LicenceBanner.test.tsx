@@ -13,7 +13,7 @@ import { LicenceBanner } from '../LicenceBanner'
 const GRACE =
   'The licence for CodeIndex expired on 29 October 2027. CodeIndex keeps working until 27 January 2028 (in 80 days), then becomes read-only. Install a renewed licence file to continue.'
 const READ_ONLY =
-  'The licence for Artifacts expired on 29 October 2027. Artifacts is read-only: you can read and export everything, but not change anything or start new work. Install a renewed licence file to continue.'
+  'The licence for DocChain expired on 29 October 2027. DocChain is read-only: you can read and export everything, but not change anything or start new work. Install a renewed licence file to continue.'
 
 describe('LicenceBanner', () => {
   test('says nothing when nothing needs doing', async () => {
@@ -37,7 +37,7 @@ describe('LicenceBanner', () => {
         HttpResponse.json({
           warnings: [
             { module: 'codeindex', state: 'grace', message: GRACE },
-            { module: 'artifacts', state: 'read_only', message: READ_ONLY },
+            { module: 'docchain', state: 'read_only', message: READ_ONLY },
           ],
         }),
       ),
@@ -55,7 +55,7 @@ describe('LicenceBanner', () => {
     server.use(
       http.get('/v1/portal/licence/notice', () =>
         HttpResponse.json({
-          warnings: [{ module: 'artifacts', state: 'read_only', message: READ_ONLY }],
+          warnings: [{ module: 'docchain', state: 'read_only', message: READ_ONLY }],
           clock: CLOCK,
         }),
       ),

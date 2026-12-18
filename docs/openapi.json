@@ -7664,7 +7664,7 @@
           "module": {
             "enum": [
               "codeindex",
-              "artifacts",
+              "docchain",
               "fleet"
             ],
             "title": "Module",
@@ -7737,7 +7737,7 @@
           "module": {
             "enum": [
               "codeindex",
-              "artifacts",
+              "docchain",
               "fleet"
             ],
             "title": "Module",
@@ -9578,7 +9578,7 @@
         "description": "A paid module, as a licence names it.",
         "enum": [
           "codeindex",
-          "artifacts",
+          "docchain",
           "fleet",
           "factory",
           "autopilot"

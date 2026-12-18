@@ -8,7 +8,7 @@
     IGNI_LICENCE_KMS_KEY=$KEY/cryptoKeys/licence-ie-2026/cryptoKeyVersions/1 \\
     python tools/licence/issue_licence.py issue --key-id ie-2026 \\
         --licence-id IE-2026-0042 --customer "Example Bank N.V." \\
-        --expires 2027-10-29 --module codeindex=100 --module artifacts=50 \\
+        --expires 2027-10-29 --module codeindex=100 --module docchain=50 \\
         --module factory --module autopilot=50 --out example-bank.licence.json
 
     # what a file says, and whether this release accepts it:
@@ -43,7 +43,7 @@ it has been upgraded.
 
 **Renewing without a module.** A module that is not renewed stays in the
 licence with its old expiry, so it goes on to read-only rather than off:
-`--module artifacts=50@2026-10-29`. Dropping it would switch it off.
+`--module docchain=50@2026-10-29`. Dropping it would switch it off.
 """
 
 from __future__ import annotations

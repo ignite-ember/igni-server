@@ -317,7 +317,7 @@ class TestTheRunsWaitAndThePersonIsTold:
 
     async def test_signing_in_withdraws_nothing_else(self, client, acme):
         user_id, session, _ = await _person(client, acme)
-        for source, kind in (('igni', 'something_else'), ('igni.artifacts', 'cloud_sign_in')):
+        for source, kind in (('igni', 'something_else'), ('igni.docchain', 'cloud_sign_in')):
             draft = NotificationDraft(source=source, source_client_id='x', kind=kind, title='t', event_key=kind)
             await NotificationsDB().tell(org_id=acme.org_id, user_ids=[user_id], draft=draft)
 
@@ -326,7 +326,7 @@ class TestTheRunsWaitAndThePersonIsTold:
         listed = (await client.get('/notifications', headers=auth_header(session))).json()['notifications']
         assert sorted((n['source'], n['read_at'] is None) for n in listed) == [
             ('igni', True),
-            ('igni.artifacts', True),
+            ('igni.docchain', True),
         ]
 
     async def test_a_signed_in_person_is_not_told(self, client, acme):

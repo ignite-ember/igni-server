@@ -367,7 +367,7 @@ class TestTheRegistryIsKeyedOnTheLoopItself:
     loop`, which is the exact failure this registry prevents.
 
     Mostly hidden here because the fixtures dispose. It surfaced in
-    the artifact graph's driver registry (since deleted), where they
+    the document graph's driver registry (since deleted), where they
     did not, and this is the same fix.
 
     The engine is faked: the point is which key the registry uses, and

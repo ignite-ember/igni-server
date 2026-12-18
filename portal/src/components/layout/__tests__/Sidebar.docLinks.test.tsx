@@ -43,7 +43,7 @@ const PUBLISHED_SLUGS = [
   'slash-commands-and-skills',
   'tools-mcp-and-language-servers',
   'hooks-workflows-and-scheduled-tasks',
-  'artifacts',
+  'docchain',
   'codeindex',
   'fleet',
   'building-extensions',

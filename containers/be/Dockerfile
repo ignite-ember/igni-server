@@ -103,7 +103,7 @@ RUN apt-get update \
 # of them, and whatever its next vendored advisory is. The earlier
 # `--upgrade pip` (seven advisories `pip-audit` reported against pip
 # itself) goes with it.
-# No torch here. Embedding is igni__artifacts' own image (its
+# No torch here. Embedding is igni__docchain' own image (its
 # `embedder/`); this server makes no vectors, and this image is pulled
 # once per API replica.
 RUN pip install --no-cache-dir -r requirements.txt \

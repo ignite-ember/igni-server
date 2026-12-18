@@ -100,7 +100,7 @@ export interface SeatLine {
  * says so. Null when there is nothing to count: no licence, or a module
  * that keeps no count of its own (only these three report one).
  */
-export const COUNTING_MODULES: readonly LicensedModule[] = ['codeindex', 'artifacts', 'fleet']
+export const COUNTING_MODULES: readonly LicensedModule[] = ['codeindex', 'docchain', 'fleet']
 
 export function seatLine(status: LicenceModuleStatus, reports: LicenceSeatReport[], now: number): SeatLine | null {
   if (status.state === 'unlicensed' || !COUNTING_MODULES.includes(status.module)) return null

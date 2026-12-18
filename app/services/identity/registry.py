@@ -115,7 +115,7 @@ class ClientRegistry:
     async def approve(self, client_id: str, *, by_user_id: str | None) -> RegisteredClient | None:
         """Approve, unless its extension's id is already another approved service's.
 
-        Two approved services shipping `igni.artifacts` would put two
+        Two approved services shipping `igni.docchain` would put two
         different bundles on people's machines under one name.
         """
         extension = await self._extensions.of(client_id)

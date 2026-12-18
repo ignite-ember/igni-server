@@ -78,7 +78,7 @@ Serves the compiled bundle. The unprivileged variant because CM-4 requires a non
 
 ### `nginx:1.27-alpine`
 
-Fronts the API on :7777 in `containers/docker-compose.local.yml`, as the first rule of the chart's ingress does. It routes to no other service: igni__artifacts has its own name, as every service has its own host in production.
+Fronts the API on :7777 in `containers/docker-compose.local.yml`, as the first rule of the chart's ingress does. It routes to no other service: igni__docchain has its own name, as every service has its own host in production.
 
 **Exposure.** Local development only: the chart routes through the cluster's ingress and never ships this image. It holds no secret; a compromise would misroute a developer's own traffic.
 
@@ -189,8 +189,8 @@ and none of them touches a customer's deployment. They belong in the
 organisation's own vendor register, which is `OR-4` and stays `Process`.
 
 **Speak for the sibling repositories.** `igni`, `igni__code-index`,
-`igni__artifacts` and `igni__cloudvm` ship their own artefacts with their own base
-images; the SBOMs of the CodeIndex and Artifacts images list theirs. Porting this
+`igni__docchain` and `igni__cloudvm` ship their own artefacts with their own base
+images; the SBOMs of the CodeIndex and DocChain images list theirs. Porting this
 register is a smaller job than describing them from here would be.
 
 **Cover the models.** igni's models are tuned from open-weight Qwen base models;

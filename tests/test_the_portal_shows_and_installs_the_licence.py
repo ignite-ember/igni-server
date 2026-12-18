@@ -110,7 +110,7 @@ async def test_a_super_admin_installs_a_licence_and_sees_each_module(client, db,
     states = {module['module']: (module['state'], module['reason']) for module in body['modules']}
     assert states == {
         'codeindex': ('valid', None),
-        'artifacts': ('unlicensed', 'not_licensed'),
+        'docchain': ('unlicensed', 'not_licensed'),
         'fleet': ('unlicensed', 'not_licensed'),
         'factory': ('unlicensed', 'not_licensed'),
         'autopilot': ('unlicensed', 'not_licensed'),

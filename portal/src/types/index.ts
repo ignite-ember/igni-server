@@ -435,7 +435,7 @@ export interface SuperAdmin {
 // ─── Licence ────────────────────────────────────────────────────────
 
 /** The paid modules a licence can name (`app.services.licence.Module`). */
-export type LicensedModule = 'codeindex' | 'artifacts' | 'fleet' | 'factory' | 'autopilot'
+export type LicensedModule = 'codeindex' | 'docchain' | 'fleet' | 'factory' | 'autopilot'
 export type LicenceState = 'valid' | 'grace' | 'read_only' | 'unlicensed'
 export type LicenceKind = 'commercial' | 'evaluation'
 

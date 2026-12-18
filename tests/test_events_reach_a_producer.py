@@ -187,7 +187,7 @@ async def test_a_service_lists_its_own_events_by_state_and_since(client, world):
     gateway = await platform(client)
     first = (await client.post('/service-events', json=_event(world['ada']), headers=world['service'])).json()
     second = (await client.post('/service-events', json=_event(world['ada']), headers=world['service'])).json()
-    other = await shipped(client, 'igni.artifacts')
+    other = await shipped(client, 'igni.docchain')
     other_headers = await token_for(client, other, organisation=acme.org_id)
 
     every = (await client.get('/service-events', headers=world['service'])).json()['events']

@@ -591,7 +591,7 @@ monitoring:
 
 # The Grafana dashboards for the OpenTelemetry the components send to your
 # collector (docs/observability.md, "Grafana"): Overview, Models & cost,
-# Agents & tools, Cloud workspaces & Fleet, Extensions, Artifacts, App
+# Agents & tools, Cloud workspaces & Fleet, Extensions, DocChain, App
 # sessions and a Trace explorer, one ConfigMap each for the Grafana sidecar to
 # import. They
 # pick their Prometheus, Tempo and Loki datasources from variables. The

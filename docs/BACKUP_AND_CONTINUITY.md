@@ -76,15 +76,15 @@ statically configured nodes are not in Redis at all ([gpu-clusters.md](gpu-clust
 
 Stated so nobody assumes it does.
 
-* **CodeIndex and Artifacts.** Each has its own PostgreSQL databases with
+* **CodeIndex and DocChain.** Each has its own PostgreSQL databases with
   their own organisation registry. `containers/backup.sh` does not dump them,
   and neither module ships a backup job for a customer deployment. Dump each
   with `pg_dump -Fc` yourself ([EXIT_TEST_RUNBOOK.md](EXIT_TEST_RUNBOOK.md),
   G5).
-* **Neo4j.** Artifacts keeps a document graph per organisation in Neo4j,
+* **Neo4j.** DocChain keeps a document graph per organisation in Neo4j,
   and CodeIndex builds a Neo4j index on each developer machine. Neither is
   in any igni backup. The developer-machine index can be rebuilt from the
-  changeset store; the Artifacts graph needs Neo4j's own backup.
+  changeset store; the DocChain graph needs Neo4j's own backup.
 * **The CodeIndex changeset store.** A filesystem path or an S3-compatible
   or GCS bucket the customer names. Back it up with the storage it lives on.
 * **Fleet.** The gateway's PostgreSQL, the producers' volumes on network

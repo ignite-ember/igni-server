@@ -110,7 +110,7 @@ SUPPLIERS: tuple[Supplier, ...] = (
         'nginx:1.27-alpine',
         "The local edge for igni's own host in the compose stack",
         'Fronts the API on :7777 in `containers/docker-compose.local.yml`, as the first rule of '
-        "the chart's ingress does. It routes to no other service: igni__artifacts has its own "
+        "the chart's ingress does. It routes to no other service: igni__docchain has its own "
         'name, as every service has its own host in production.',
         "Local development only: the chart routes through the cluster's ingress and never "
         "ships this image. It holds no secret; a compromise would misroute a developer's own "
@@ -469,8 +469,8 @@ def render() -> str:
     out.append("organisation's own vendor register, which is `OR-4` and stays `Process`.")
     out.append('')
     out.append('**Speak for the sibling repositories.** `igni`, `igni__code-index`,')
-    out.append('`igni__artifacts` and `igni__cloudvm` ship their own artefacts with their own base')
-    out.append('images; the SBOMs of the CodeIndex and Artifacts images list theirs. Porting this')
+    out.append('`igni__docchain` and `igni__cloudvm` ship their own artefacts with their own base')
+    out.append('images; the SBOMs of the CodeIndex and DocChain images list theirs. Porting this')
     out.append('register is a smaller job than describing them from here would be.')
     out.append('')
     out.append("**Cover the models.** igni's models are tuned from open-weight Qwen base models;")

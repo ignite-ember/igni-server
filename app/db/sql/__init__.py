@@ -61,7 +61,7 @@ class SQLAlchemySessionManager(metaclass=SingletonMeta):
         is given an engine bound to a loop that no longer exists — which
         is the exact failure this registry is keyed to prevent. It was
         mostly hidden because the fixtures dispose; it was found in
-        the artifact graph's driver registry (since deleted), where they
+        the document graph's driver registry (since deleted), where they
         did not.
 
         A ``WeakKeyDictionary`` on the loop object has no ambiguity: the

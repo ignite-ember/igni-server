@@ -443,7 +443,7 @@ observability/README.md is the full guide; in short:
 | igni · Agents & tools | Agent runs and durations; tokens igni used by direction (input, output, cache read and write) and its prompt-cache read share; tool calls by outcome; permission decisions and denials; Laya's latency, where it goes, and its outcomes |
 | igni · Cloud workspaces & Fleet | VMs by state; wakes, their failures and times; suspends, snapshots, layer builds; node capacity, CPU and memory; per-VM CPU, memory, disk and network; as igni server sees them, each organisation's workspace network, disk and memory, what waits for room and for how long, traffic by kind of workspace, and each node's CPUs in use against its CPUs; the licence and erasures |
 | igni · Extensions | Each extension's requests, errors and latency, tool calls, calls back to igni, logs |
-| igni · Artifacts | The Artifacts module: requests and errors, versions written, what is out of date and how whole-tree runs go, the document graph, the embedder, its traces and logs |
+| igni · DocChain | The DocChain module: requests and errors, versions written, what is out of date and how whole-tree runs go, the document graph, the embedder, its traces and logs |
 | igni · App sessions | The igni app's time to first event, run failures, RPC latency, page load, uncaught errors, desktop backend crashes |
 | igni · Trace explorer | Tempo search by service and duration, failed traces, the service map, and each trace's log lines |
 
@@ -557,7 +557,7 @@ use those menus, or use the Trace explorer's search panels.
 | Fleet gateway and node agents | node memory committed against the host reserve, memory pressure, balloon grows refused, VMs killed by reason and connection re-authentications (Cloud workspaces & Fleet) | 0.1.16 and later |
 | Fleet gateway and node agents | the queue: who waits for room, how long, what was admitted, timeouts and deferred jobs (Cloud workspaces & Fleet) | 0.1.17 and later |
 | Extensions | traces, metrics and logs | igni-service and igni-extension 0.3.0 and later, with the `otel` extra |
-| Artifacts and its embedder | traces, metrics and logs (Artifacts) | 0.1.8 and later |
+| DocChain and its embedder | traces, metrics and logs (DocChain) | 0.1.8 and later |
 
 A component that does not send yet leaves its panels empty and breaks
 nothing else. With an older Fleet, the Cloud workspaces & Fleet dashboard

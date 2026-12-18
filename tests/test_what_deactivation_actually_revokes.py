@@ -44,7 +44,7 @@ customer owned resolved through an organisation. Documents do not:
 `shared_artifacts` is owned per user, and its routes never ask which
 organisation you are acting as. Measured against a running server
 before the change, a deactivated member holding their old token could
-read `/v1/artifacts/shared`, read `/v1/notifications`, **publish a new
+read `/v1/docchain/shared`, read `/v1/notifications`, **publish a new
 document and append a version to it**. Only `/v1/portal/*` refused
 them.
 

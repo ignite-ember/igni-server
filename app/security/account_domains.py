@@ -32,9 +32,9 @@ from app.db.sql.schemas.account_errors import PersonalAddress
 
 #: The normalised domain part of an account address.
 #:
-#: Lived on the `SharedArtifact` model while documents were served
+#: Lived on the `SharedDocument` model while documents were served
 #: here, because the publish and read paths both derived a domain from
-#: an address and had to agree. Documents moved to `igni__artifacts`
+#: an address and had to agree. Documents moved to `igni__docchain`
 #: and took that pair with them; this is now the only consumer in this
 #: repository, so the helper comes to it rather than leaving a model
 #: behind for one function.

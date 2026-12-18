@@ -13,7 +13,7 @@ from app.security.registered_caller import RegisteredCaller
 from app.services.deployment_licence.seat_report_errors import WrongReporter
 
 #: Which kind of client may report for which module: Fleet's gateway is a platform client, the modules are services.
-_REPORTERS = {'fleet': {'platform'}, 'codeindex': {'service', 'app'}, 'artifacts': {'service', 'app'}}
+_REPORTERS = {'fleet': {'platform'}, 'codeindex': {'service', 'app'}, 'docchain': {'service', 'app'}}
 
 
 class SeatReports:

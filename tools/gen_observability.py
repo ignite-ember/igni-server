@@ -2922,21 +2922,21 @@ def extensions() -> dict[str, Any]:
     )
 
 
-# ── Artifacts ──────────────────────────────────────────────────────────────
+# ── DocChain ──────────────────────────────────────────────────────────────
 
-#: The Artifacts service and its extension in igni both report as the extension's id.
-ART = f'igni_extension_id="igni.artifacts", {ENV}'
+#: The DocChain service and its extension in igni both report as the extension's id.
+ART = f'igni_extension_id="igni.docchain", {ENV}'
 #: The embedder reports by its own `service.name`.
-EMB = f'job=~"(.*/)?igni-artifacts-embedder", {ENV}'
+EMB = f'job=~"(.*/)?igni-docchain-embedder", {ENV}'
 
 
-def artifacts() -> dict[str, Any]:
+def docchain() -> dict[str, Any]:
     g = Layout()
     g.row('Health')
     g.add(
         stat(
             'Reporting',
-            'Whether the Artifacts service (with its extension, under the extension id) and its embedder are '
+            'Whether the DocChain service (with its extension, under the extension id) and its embedder are '
             'sending telemetry. Not reporting means no collector is set for it or it is down: each needs '
             '`OTEL_EXPORTER_OTLP_ENDPOINT`.',
             [
@@ -2954,7 +2954,7 @@ def artifacts() -> dict[str, Any]:
     g.add(
         timeseries(
             'Requests per second',
-            "Requests the Artifacts service answered: the extension's page, igni's agents and apps calling it. "
+            "Requests the DocChain service answered: the extension's page, igni's agents and apps calling it. "
             'Read from whichever HTTP metric it reports.',
             [
                 (
@@ -2973,7 +2973,7 @@ def artifacts() -> dict[str, Any]:
     g.add(
         timeseries(
             'Server errors (5xx share)',
-            "The share of Artifacts' responses that were 5xx: the service failing, not a caller being refused. "
+            "The share of DocChain's responses that were 5xx: the service failing, not a caller being refused. "
             'Its log lines are at the bottom and its traces in the Trace explorer.',
             [
                 (
@@ -2999,7 +2999,7 @@ def artifacts() -> dict[str, Any]:
     g.add(
         timeseries(
             'Request time (p95)',
-            'The 95th-percentile time the Artifacts service took to answer a request, in seconds. igni gives a '
+            'The 95th-percentile time the DocChain service took to answer a request, in seconds. igni gives a '
             "call from the extension's page 30 seconds before it gives up.",
             [
                 (
@@ -3026,11 +3026,11 @@ def artifacts() -> dict[str, Any]:
             'not write it.',
             [
                 (
-                    f'sum(rate(igni_artifacts_versions_written_total{{{ART}, outcome="written"}}[{RATE}])) * 60',
+                    f'sum(rate(igni_docchain_versions_written_total{{{ART}, outcome="written"}}[{RATE}])) * 60',
                     'written',
                 ),
                 (
-                    f'sum by (error_type) (rate(igni_artifacts_versions_written_total{{{ART}, outcome="refused"}}[{RATE}])) * 60',
+                    f'sum by (error_type) (rate(igni_docchain_versions_written_total{{{ART}, outcome="refused"}}[{RATE}])) * 60',
                     'refused {{error_type}}',
                 ),
             ],
@@ -3043,7 +3043,7 @@ def artifacts() -> dict[str, Any]:
             'People in documents now',
             'Open connections to document rooms, which show who else has a document open. Summed over the '
             "service's processes; nothing is locked by being there.",
-            [(f'sum(igni_artifacts_room_occupants{{{ART}}})', 'people')],
+            [(f'sum(igni_docchain_room_occupants{{{ART}}})', 'people')],
             decimals=0,
             graph=True,
         ),
@@ -3058,8 +3058,8 @@ def artifacts() -> dict[str, Any]:
             'the whole chain a "fix the whole tree" run starts from. It grows with the organisation\'s links; '
             "above 20 seconds a page call is close to igni's 30-second limit.",
             [
-                (p(0.5, 'igni_artifacts_staleness_duration_seconds', ART, 'read'), 'p50 {{read}}'),
-                (p(0.95, 'igni_artifacts_staleness_duration_seconds', ART, 'read'), 'p95 {{read}}'),
+                (p(0.5, 'igni_docchain_staleness_duration_seconds', ART, 'read'), 'p50 {{read}}'),
+                (p(0.95, 'igni_docchain_staleness_duration_seconds', ART, 'read'), 'p95 {{read}}'),
             ],
             unit='s',
             thresholds=[(None, 'green'), (20, 'orange'), (30, 'red')],
@@ -3074,7 +3074,7 @@ def artifacts() -> dict[str, Any]:
             '`waiting` waits on a source above it.',
             [
                 (
-                    f'sum by (outcome) (rate(igni_artifacts_run_documents_total{{{ART}}}[{RATE}])) * 3600',
+                    f'sum by (outcome) (rate(igni_docchain_run_documents_total{{{ART}}}[{RATE}])) * 3600',
                     '{{outcome}}',
                 )
             ],
@@ -3087,7 +3087,7 @@ def artifacts() -> dict[str, Any]:
             'Answers from the model (p95)',
             'Time for igni to write one update, by where it came from: `model` is the model in use asked '
             "directly, `session` igni's agent in a session of its own (an older igni). Most of a run's time.",
-            [(p(0.95, 'igni_artifacts_completion_duration_seconds', ART, 'step'), '{{step}}')],
+            [(p(0.95, 'igni_docchain_completion_duration_seconds', ART, 'step'), '{{step}}')],
             unit='s',
         ),
         w=8,
@@ -3099,7 +3099,7 @@ def artifacts() -> dict[str, Any]:
             'Document graph calls (p95)',
             "Time of calls to the organisation's Neo4j graph: `query` is Cypher from igni's archivist or an "
             'app, `search` finding passages by meaning, `ping` the readiness check.',
-            [(p(0.95, 'igni_artifacts_graph_duration_seconds', ART, 'op'), '{{op}}')],
+            [(p(0.95, 'igni_docchain_graph_duration_seconds', ART, 'op'), '{{op}}')],
             unit='s',
         ),
         w=8,
@@ -3111,7 +3111,7 @@ def artifacts() -> dict[str, Any]:
             'is unreachable; on `query`, usually a Cypher the database refused.',
             [
                 (
-                    f'sum by (op, error_type) (rate(igni_artifacts_graph_duration_seconds_count{{{ART}, error_type!=""}}[{RATE}])) * 60',
+                    f'sum by (op, error_type) (rate(igni_docchain_graph_duration_seconds_count{{{ART}, error_type!=""}}[{RATE}])) * 60',
                     '{{op}} {{error_type}}',
                 )
             ],
@@ -3123,7 +3123,7 @@ def artifacts() -> dict[str, Any]:
             'Embedder time (p95)',
             'Time the embedder took to encode one request, by operation (`embed` for new versions and queries, '
             '`rerank` for search) and batch size. It runs on CPU: a long `embed` of a large batch is a big document.',
-            [(p(0.95, 'igni_artifacts_embedder_duration_seconds', EMB, 'op, batch'), '{{op}} {{batch}}')],
+            [(p(0.95, 'igni_docchain_embedder_duration_seconds', EMB, 'op, batch'), '{{op}} {{batch}}')],
             unit='s',
         ),
         w=8,
@@ -3131,14 +3131,14 @@ def artifacts() -> dict[str, Any]:
     g.add(
         timeseries(
             'New organisation databases',
-            "Time to make an organisation's own database the first time it uses Artifacts (created from a "
-            'template and migrated). Rare; a failure here means that organisation cannot use Artifacts.',
+            "Time to make an organisation's own database the first time it uses DocChain (created from a "
+            'template and migrated). Rare; a failure here means that organisation cannot use DocChain.',
             [
                 (
-                    f'sum(rate(igni_artifacts_tenant_provision_duration_seconds_count{{{ART}}}[{RATE}])) * 3600',
+                    f'sum(rate(igni_docchain_tenant_provision_duration_seconds_count{{{ART}}}[{RATE}])) * 3600',
                     'per hour',
                 ),
-                (p(0.95, 'igni_artifacts_tenant_provision_duration_seconds', ART), 'p95 seconds'),
+                (p(0.95, 'igni_docchain_tenant_provision_duration_seconds', ART), 'p95 seconds'),
             ],
         ),
         w=24,
@@ -3148,19 +3148,19 @@ def artifacts() -> dict[str, Any]:
     g.row('Traces and logs')
     g.add(
         traces_table(
-            'Slowest Artifacts requests',
-            'The slowest traces through the Artifacts service in the range: a request, a whole-tree run or a '
+            'Slowest DocChain requests',
+            'The slowest traces through the DocChain service in the range: a request, a whole-tree run or a '
             'search, with every call it made below it. Open one in the Trace explorer.',
-            '{ resource.igni.extension.id = "igni.artifacts" && span.kind = server } | select(span.http.route)',
+            '{ resource.igni.extension.id = "igni.docchain" && span.kind = server } | select(span.http.route)',
         ),
         w=24,
     )
     g.add(
         logs(
-            'Artifacts logs',
-            'Log lines from the Artifacts service and its embedder, scrubbed of credentials before they leave. '
+            'DocChain logs',
+            'Log lines from the DocChain service and its embedder, scrubbed of credentials before they leave. '
             'No document text, comment or query is in them.',
-            '{service_name=~"igni.artifacts|igni-artifacts|igni-artifacts-embedder"}',
+            '{service_name=~"igni.docchain|igni-docchain|igni-docchain-embedder"}',
         ),
         w=24,
     )
@@ -3171,9 +3171,9 @@ def artifacts() -> dict[str, Any]:
         datasource_var('traces', 'Traces', 'tempo'),
     ]
     return dashboard(
-        'igni-otel-artifacts',
-        'igni · Artifacts',
-        'The Artifacts module: requests and errors, versions written, what is out of date and how whole-tree '
+        'igni-otel-docchain',
+        'igni · DocChain',
+        'The DocChain module: requests and errors, versions written, what is out of date and how whole-tree '
         'runs go, the document graph, the embedder, and its traces and logs.',
         g,
         variables,
@@ -3526,7 +3526,7 @@ BUILDERS = {
     'igni-agents-and-tools.json': agents,
     'igni-cloud-workspaces-and-fleet.json': fleet,
     'igni-extensions.json': extensions,
-    'igni-artifacts.json': artifacts,
+    'igni-docchain.json': docchain,
     'igni-app-sessions.json': app,
     'igni-trace-explorer.json': trace_explorer,
 }

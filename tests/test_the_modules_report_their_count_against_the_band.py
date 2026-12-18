@@ -24,7 +24,7 @@ def _count(module: str, people: int, **more: object) -> dict[str, object]:
 
 
 async def _module(client, name: str = 'CodeIndex') -> tuple[RegisteredService, dict[str, str]]:
-    """A paid module's own service token, as CodeIndex and Artifacts call igni with."""
+    """A paid module's own service token, as CodeIndex and DocChain call igni with."""
     acme = await CloudOrg(client, slug=f'acme-{name.lower()}').create()
     module = RegisteredService(kind='service', name=name)
     await module.approve(in_orgs=(acme.org_id,))
@@ -88,7 +88,7 @@ async def test_the_gateway_does_not_report_for_a_module(client) -> None:
     gateway = await platform(client)
 
     assert (await client.put(_REPORT, json=_count('codeindex', 1), headers=gateway)).status_code == 403
-    assert (await client.put(_REPORT, json=_count('artifacts', 1), headers=gateway)).status_code == 403
+    assert (await client.put(_REPORT, json=_count('docchain', 1), headers=gateway)).status_code == 403
 
 
 async def test_no_token_and_a_revoked_client_are_refused(client) -> None:

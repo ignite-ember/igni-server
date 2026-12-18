@@ -724,7 +724,7 @@ describe('GroupDetailPage extensions tab', () => {
           new: 0,
           extensions: [
             { client_id: 'c-1', name: 'CodeIndex', service_url: 'http://codeindex.internal:8100', extension: null, service_grants: [], approved: true, decided_at: '2026-12-01T00:00:00Z', new: false },
-            { client_id: 'c-2', name: 'Artifacts', service_url: 'http://artifacts.internal:8200', extension: null, service_grants: [], approved: false, decided_at: null, new: true },
+            { client_id: 'c-2', name: 'DocChain', service_url: 'http://docchain.internal:8200', extension: null, service_grants: [], approved: false, decided_at: null, new: true },
           ],
         }),
       ),
@@ -738,7 +738,7 @@ describe('GroupDetailPage extensions tab', () => {
 
     expect(await screen.findByText('No extensions to give yet')).toBeInTheDocument()
     expect(screen.getByText(/CodeIndex is enabled for .+ but has not sent its extension to this server yet/)).toBeInTheDocument()
-    expect(screen.queryByText(/Artifacts/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/DocChain/)).not.toBeInTheDocument()
   })
 })
 

@@ -32,7 +32,7 @@ igni-bundle-0.15.0/
                       and compose stack (see Seeing igni in your own Grafana)
 ```
 
-The images are `igni-api`, `igni-portal`, `igni-artifacts`, `igni-artifacts-embedder` and `igni-codeindex`, each tagged with its own version, plus the third-party images the chart runs — `postgres:17.6-alpine`, for the backup CronJob — pinned by digest and signed with the same key, so one key verifies every image the chart runs. The CodeIndex image carries what its extension needs on people's machines, including Neo4j, a Java runtime and the embedding model.
+The images are `igni-api`, `igni-portal`, `igni-docchain`, `igni-docchain-embedder` and `igni-codeindex`, each tagged with its own version, plus the third-party images the chart runs — `postgres:17.6-alpine`, for the backup CronJob — pinned by digest and signed with the same key, so one key verifies every image the chart runs. The CodeIndex image carries what its extension needs on people's machines, including Neo4j, a Java runtime and the embedding model.
 
 **Artefacts** are the releases that ship as files rather than images. Fleet is one: its gateway, node agent and guest agent are binaries for the KVM hosts. A Fleet release also ships its public key as `cosign.pub` beside `SHA256SUMS.sig`; the bundle accepts it only when it is byte for byte the release key, and leaves it out, so the key you verify with is always your own copy (igni server 0.12.1 and later). A bundle carries an artefact only if it was signed with the release key when the bundle was made; `artefacts.tsv` and `artefacts/` are absent from a bundle that carries none. Artefacts are never pushed anywhere — `--keep` leaves them in the kept directory, to install as the module's own documentation says.
 
@@ -114,7 +114,7 @@ helm upgrade --install igni ./igni-0.15.0/igni-bundle-0.15.0/charts/igni-0.6.0.t
   --reuse-values
 ```
 
-Every image the chart names comes from beside `image.repository`. The CodeIndex and Artifacts images are deployed from your own manifests; igni's chart does not deploy them.
+Every image the chart names comes from beside `image.repository`. The CodeIndex and DocChain images are deployed from your own manifests; igni's chart does not deploy them.
 
 Before upgrading, take a backup. A `helm rollback` moves the pods back but not the database schema. See [Upgrading, and what a rollback does not undo](/docs/server/self-hosting-the-server).
 

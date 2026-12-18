@@ -269,12 +269,12 @@ docs-check-siblings:
 	@$(PYTHON) tools/generate_decisions.py --check-siblings
 
 # The metrics observability/catalog.yaml lists for igni-core, Fleet, the SDK and
-# Artifacts, against those repositories' own documentation in sibling checkouts
-# (IGNI_CORE_DIR, IGNI_CLOUDVM_DIR, IGNI_SDK_DIR, IGNI_ARTIFACTS_DIR; ../igni-core and so on by
+# DocChain, against those repositories' own documentation in sibling checkouts
+# (IGNI_CORE_DIR, IGNI_CLOUDVM_DIR, IGNI_SDK_DIR, IGNI_DOCCHAIN_DIR; ../igni-core and so on by
 # default). A renamed metric fails here before a customer's dashboard goes quiet.
 observability-check-siblings:
 	IGNI_CORE_DIR=$${IGNI_CORE_DIR:-../igni-core} IGNI_CLOUDVM_DIR=$${IGNI_CLOUDVM_DIR:-../igni-cloudvm} \
-	IGNI_SDK_DIR=$${IGNI_SDK_DIR:-../igni-sdk} IGNI_ARTIFACTS_DIR=$${IGNI_ARTIFACTS_DIR:-../igni__artifacts} \
+	IGNI_SDK_DIR=$${IGNI_SDK_DIR:-../igni-sdk} IGNI_DOCCHAIN_DIR=$${IGNI_DOCCHAIN_DIR:-../igni__docchain} \
 	$(PYTHON) -m pytest -q tests/test_the_grafana_dashboards_query_real_metrics.py -k sibling -rs
 
 # The alert rules against their promtool unit tests

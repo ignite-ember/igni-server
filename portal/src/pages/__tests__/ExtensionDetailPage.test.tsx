@@ -15,7 +15,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
-import { ARTIFACTS_EXTENSION } from '../../test/fixtures/serviceExtensions'
+import { DOCCHAIN_EXTENSION } from '../../test/fixtures/serviceExtensions'
 import { ExtensionDetailPage } from '../ExtensionDetailPage'
 import type { OrganisationExtension } from '../../types'
 
@@ -32,16 +32,16 @@ const ORG_ADMIN = {
 }
 const BOSS_IN_ACME = { ...ORG_ADMIN, user_id: 'boss', email: 'boss@acmecorp.io', is_super_admin: true }
 
-const OFFERED_ARTIFACTS: OrganisationExtension = {
-  client_id: 'client-artifacts',
-  name: 'Artifacts',
-  service_url: 'https://artifacts.acmecorp.io',
+const OFFERED_DOCCHAIN: OrganisationExtension = {
+  client_id: 'client-docchain',
+  name: 'DocChain',
+  service_url: 'https://docchain.acmecorp.io',
   extension: {
-    extension_id: ARTIFACTS_EXTENSION.extension_id,
-    version: ARTIFACTS_EXTENSION.version,
-    name: ARTIFACTS_EXTENSION.name,
-    description: ARTIFACTS_EXTENSION.description,
-    published_at: ARTIFACTS_EXTENSION.published_at,
+    extension_id: DOCCHAIN_EXTENSION.extension_id,
+    version: DOCCHAIN_EXTENSION.version,
+    name: DOCCHAIN_EXTENSION.name,
+    description: DOCCHAIN_EXTENSION.description,
+    published_at: DOCCHAIN_EXTENSION.published_at,
   },
   service_grants: ['messages'],
   approved: false,
@@ -66,10 +66,10 @@ function serveOrg(me: object, extensions: OrganisationExtension[]) {
     http.get('/v1/portal/clients/:clientId', ({ params }) => {
       serverAsked.push(`client ${String(params.clientId)}`)
       return HttpResponse.json({
-        client_id: 'client-artifacts',
+        client_id: 'client-docchain',
         kind: 'service',
-        name: 'Artifacts',
-        base_url: 'https://artifacts.acmecorp.io',
+        name: 'DocChain',
+        base_url: 'https://docchain.acmecorp.io',
         redirect_uris: [],
         thumbprint: 'Zr9wq0ExU1t4mN8bB2xYv3cD5fG7hJ9kL1pQ3sT5uW7',
         state: 'approved',
@@ -117,54 +117,54 @@ function expectNothingOfTheServer() {
   expect(screen.queryByText('Licensed')).toBeNull()
   expect(screen.queryByText('Not licensed')).toBeNull()
   // Where its service runs is the server's registration, not this organisation's decision.
-  expect(document.body).not.toHaveTextContent('artifacts.acmecorp.io')
+  expect(document.body).not.toHaveTextContent('docchain.acmecorp.io')
   expect(serverAsked).toEqual([])
 }
 
 describe('ExtensionDetailPage for an organisation admin', () => {
   test("shows this organisation's decision, what it is and what enabling it allows, and Enable", async () => {
-    const decided = serveOrg(ORG_ADMIN, [OFFERED_ARTIFACTS])
+    const decided = serveOrg(ORG_ADMIN, [OFFERED_DOCCHAIN])
     const user = userEvent.setup()
 
-    renderAt('client-artifacts')
+    renderAt('client-docchain')
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Artifacts' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'DocChain' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Extensions' })).toHaveAttribute('href', '/extensions')
-    expect(screen.getByText(ARTIFACTS_EXTENSION.description)).toBeInTheDocument()
+    expect(screen.getByText(DOCCHAIN_EXTENSION.description)).toBeInTheDocument()
     const here = screen.getByRole('region', { name: 'In Acme' })
     expect(within(here).getByText('Not enabled')).toBeInTheDocument()
-    expect(within(here).getByText(ARTIFACTS_EXTENSION.version)).toBeInTheDocument()
+    expect(within(here).getByText(DOCCHAIN_EXTENSION.version)).toBeInTheDocument()
     expect(screen.getByText('Not enabled here')).toBeInTheDocument()
     expect(screen.getByText('New')).toBeInTheDocument()
-    const allows = screen.getByRole('list', { name: 'What Artifacts can do in Acme' })
+    const allows = screen.getByRole('list', { name: 'What DocChain can do in Acme' })
     expect(within(allows).getByText('read Acme’s member directory: names, addresses and roles')).toBeInTheDocument()
     expect(within(allows).getByText('post messages in its own chats with your people’s agents')).toBeInTheDocument()
     expectNothingOfTheServer()
 
     await user.click(screen.getByRole('button', { name: 'Enable' }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Enable Artifacts for Acme?' })
+    const dialog = await screen.findByRole('alertdialog', { name: 'Enable DocChain for Acme?' })
     expect(within(dialog).getByText('read Acme’s member directory: names, addresses and roles')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Enable' }))
 
-    await waitFor(() => expect(decided).toEqual(['org-acme client-artifacts approve']))
+    await waitFor(() => expect(decided).toEqual(['org-acme client-docchain approve']))
   })
 
   test('an enabled one is disabled from here', async () => {
-    const decided = serveOrg(ORG_ADMIN, [{ ...OFFERED_ARTIFACTS, approved: true, new: false, decided_at: '2026-11-20T10:00:00Z' }])
+    const decided = serveOrg(ORG_ADMIN, [{ ...OFFERED_DOCCHAIN, approved: true, new: false, decided_at: '2026-11-20T10:00:00Z' }])
     const user = userEvent.setup()
 
-    renderAt('client-artifacts')
+    renderAt('client-docchain')
 
     expect(await screen.findByText('Enabled here')).toBeInTheDocument()
     expect(screen.queryByText('New')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Disable' }))
-    await user.click(within(await screen.findByRole('alertdialog', { name: 'Disable Artifacts for Acme?' })).getByRole('button', { name: 'Disable' }))
+    await user.click(within(await screen.findByRole('alertdialog', { name: 'Disable DocChain for Acme?' })).getByRole('button', { name: 'Disable' }))
 
-    await waitFor(() => expect(decided).toEqual(['org-acme client-artifacts revoke']))
+    await waitFor(() => expect(decided).toEqual(['org-acme client-docchain revoke']))
   })
 
   test('one the server does not offer says so', async () => {
-    serveOrg(ORG_ADMIN, [OFFERED_ARTIFACTS])
+    serveOrg(ORG_ADMIN, [OFFERED_DOCCHAIN])
 
     renderAt('client-gone')
 
@@ -177,16 +177,16 @@ describe('ExtensionDetailPage for an organisation admin', () => {
     serveOrg(ORG_ADMIN, [])
     server.use(http.get('/v1/portal/orgs/:orgId/extensions', () => HttpResponse.json({ detail: 'Not Found' }, { status: 404 })))
 
-    renderAt('client-artifacts')
+    renderAt('client-docchain')
 
     expect(await screen.findByText('Approved for the whole server')).toBeInTheDocument()
     expect(screen.queryByText('Could not load the extensions')).toBeNull()
   })
 
   test('a member is told admins decide', async () => {
-    serveOrg({ ...ORG_ADMIN, role: 'member' }, [OFFERED_ARTIFACTS])
+    serveOrg({ ...ORG_ADMIN, role: 'member' }, [OFFERED_DOCCHAIN])
 
-    renderAt('client-artifacts')
+    renderAt('client-docchain')
 
     expect(await screen.findByText('Admins only')).toBeInTheDocument()
   })
@@ -194,10 +194,10 @@ describe('ExtensionDetailPage for an organisation admin', () => {
 
 describe('ExtensionDetailPage for a super admin acting in an organisation', () => {
   test("shows only this organisation's decision, the same as its admin sees, and never asks for the registration", async () => {
-    const decided = serveOrg(BOSS_IN_ACME, [OFFERED_ARTIFACTS])
+    const decided = serveOrg(BOSS_IN_ACME, [OFFERED_DOCCHAIN])
     const user = userEvent.setup()
 
-    renderAt('client-artifacts')
+    renderAt('client-docchain')
 
     const here = await screen.findByRole('region', { name: 'In Acme' })
     expect(within(here).getByText('Not enabled')).toBeInTheDocument()
@@ -205,8 +205,8 @@ describe('ExtensionDetailPage for a super admin acting in an organisation', () =
     expectNothingOfTheServer()
 
     await user.click(screen.getByRole('button', { name: 'Enable' }))
-    await user.click(within(await screen.findByRole('alertdialog', { name: 'Enable Artifacts for Acme?' })).getByRole('button', { name: 'Enable' }))
-    await waitFor(() => expect(decided).toEqual(['org-acme client-artifacts approve']))
+    await user.click(within(await screen.findByRole('alertdialog', { name: 'Enable DocChain for Acme?' })).getByRole('button', { name: 'Enable' }))
+    await waitFor(() => expect(decided).toEqual(['org-acme client-docchain approve']))
     expect(serverAsked).toEqual([])
   })
 

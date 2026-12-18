@@ -2,7 +2,7 @@
 
 The authoritative definition is igni server's `docs/licence-file.md`.
 This file is copied byte for byte into every paid module
-(`igni__code-index/app/licence/`, `igni__artifacts/app/licence/`); the
+(`igni__code-index/app/licence/`, `igni__docchain/app/licence/`); the
 Rust gateway in `igni__cloudvm/crates/licence` reads the same format.
 A change here is a change to that document and to every copy, and the
 golden file in `tests/fixtures/licence/` pins all of them.
@@ -50,7 +50,7 @@ class Module(StrEnum):
     """A paid module, as a licence names it."""
 
     CODEINDEX = 'codeindex'
-    ARTIFACTS = 'artifacts'
+    DOCCHAIN = 'docchain'
     FLEET = 'fleet'
     FACTORY = 'factory'
     AUTOPILOT = 'autopilot'
@@ -67,7 +67,7 @@ class Module(StrEnum):
 
 _TITLES = {
     Module.CODEINDEX: 'CodeIndex',
-    Module.ARTIFACTS: 'Artifacts',
+    Module.DOCCHAIN: 'DocChain',
     Module.FLEET: 'Fleet',
     Module.FACTORY: 'the Factory',
     Module.AUTOPILOT: 'Autopilot',

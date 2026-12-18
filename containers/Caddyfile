@@ -60,9 +60,9 @@
 		}
 	}
 
-	# Nothing here routes to another service. Artifacts, CodeIndex and
+	# Nothing here routes to another service. DocChain, CodeIndex and
 	# every later service is served on its own domain — its own site
-	# block, `artifacts.example.com { reverse_proxy ... }`, never a
+	# block, `docchain.example.com { reverse_proxy ... }`, never a
 	# `handle /v1/<service>/*` here. A service's URL is its identity: the
 	# audience of the tokens people get for it, and where igni calls it
 	# to erase or export a person's data (docs/service-identity.md).

@@ -22,10 +22,10 @@ class TestDirectoryApps:
         app1 = await acme.app('app-1')
         app2 = await acme.app('app-2')
 
-        service = await shipped(client, 'igni.artifacts')
+        service = await shipped(client, 'igni.docchain')
 
         enable_response = await client.put(
-            f'/portal/apps/{app1.client_id}/extensions/igni.artifacts',
+            f'/portal/apps/{app1.client_id}/extensions/igni.docchain',
             json={'enabled': True},
             headers=acme.admin,
         )

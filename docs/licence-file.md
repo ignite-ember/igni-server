@@ -49,13 +49,13 @@ audit event.
 |---|---|
 | igni server (shows, installs, audits) | `app/services/licence/`, `app/services/deployment_licence/` |
 | CodeIndex | `igni__code-index/app/licence/`, policy in `igni__code-index/app/licensing.py` |
-| Artifacts | `igni__artifacts/app/licence/`, policy in `igni__artifacts/app/licensing.py` |
+| DocChain | `igni__docchain/app/licence/`, policy in `igni__docchain/app/licensing.py` |
 | Fleet (the gateway) | `igni__cloudvm/crates/licence`, enforced in `igni__cloudvm/crates/gateway/src/licence.rs` |
 | Factory, Autopilot | Carried in the licence and reported on the portal. No code exists yet to enforce them |
 
 The Python files in `app/services/licence/` here are the same, byte for
 byte, as those in `igni__code-index/app/licence/` and
-`igni__artifacts/app/licence/`. Change them together.
+`igni__docchain/app/licence/`. Change them together.
 
 ## The file
 
@@ -81,7 +81,7 @@ payload:
   "issued": "2026-10-29T00:00:00Z",
   "modules": {
     "codeindex": {"people": 100, "expires": "2027-10-29T00:00:00Z"},
-    "artifacts": {"people": 50, "expires": "2027-10-29T00:00:00Z"},
+    "docchain": {"people": 50, "expires": "2027-10-29T00:00:00Z"},
     "fleet":     {"people": 100, "app_vms": 100, "grace_days": 30, "expires": "2027-10-29T00:00:00Z"},
     "factory":   {"expires": "2027-10-29T00:00:00Z"},
     "autopilot": {"people": 50, "expires": "2027-10-29T00:00:00Z"}
@@ -93,7 +93,7 @@ payload:
 |---|---|
 | `format` | `1` or `2`. `2` is the shape above. `1` is the shape before it, and it is still read — see "Two formats" |
 | `kind` | `commercial` (paid, pilot and partner licences) or `evaluation` |
-| `modules` | `codeindex`, `artifacts`, `fleet`, `factory`, `autopilot`. Each module has its own term, because each is sold separately |
+| `modules` | `codeindex`, `docchain`, `fleet`, `factory`, `autopilot`. Each module has its own term, because each is sold separately |
 | `people` | The band of **actives**: the people who actually did something in the module during the term. A band: 50, 100, 200, 500, 1,000, then any multiple of 1,000. An evaluation is for at most 25. `null` is no cap — the unlimited tier. The factory is not sold by people and must not name it. In format 2 `users` is not a field at all, and a module that names it is malformed |
 | `app_vms` | Fleet only: how many app and space VMs may exist at a time. Absent means the same number as `people`. `null` is no cap. Another module that names it is malformed |
 | `grace_days` | How long the module keeps working past the band before new commitments stop. 0 to 180. **30 when absent** |
@@ -148,10 +148,10 @@ half is ever in a repository.
 * **The test key** (`igni-test-1`) has its private half in each repository's
   test fixtures, so anybody can sign with it. **No release trusts it, under
   any setting.** It is not in any shipped package, image or binary:
-  * The Python services (igni server, CodeIndex, Artifacts) keep its public
+  * The Python services (igni server, CodeIndex, DocChain) keep its public
     half in `tests/fixtures/licence/dev-keys.json`, which no image copies.
     A source checkout run with `APP_ENV=dev` (`ENVIRONMENT=dev` for
-    Artifacts) trusts that file, for local development; an image never
+    DocChain) trusts that file, for local development; an image never
     does. Its build writes a `RELEASE` marker beside `keys.py`, and with
     the marker there no development key is read, whatever the environment
     says or a mount puts where a checkout keeps one.
@@ -162,7 +162,7 @@ half is ever in a repository.
   * Every image and binary is checked before it is published:
     `tools/licence/check_release_image.sh` here (and
     `igni__code-index/tools/check_release_image.sh`,
-    `igni__artifacts/tools/check_release_image.sh`) runs the image with every
+    `igni__docchain/tools/check_release_image.sh`) runs the image with every
     development setting and the key file mounted, and fails unless a
     test-key licence is refused as `unknown_key`;
     `igni__cloudvm/scripts/release/build.sh` fails a release whose binaries
@@ -296,7 +296,7 @@ A push or pull request that arrives in read-only is answered
 `{"accepted": false, "reason": "not_licensed"}`, so the provider does not
 retry it. One already queued is marked ignored with the licence's reason.
 
-### Artifacts
+### DocChain
 
 | Always | Read | Write |
 |---|---|---|
@@ -453,14 +453,14 @@ in the module during the term. Two rules hold for every module:
 | Module | Who counts |
 |---|---|
 | CodeIndex | A developer who uses it (any person-authenticated call: the API's routes and the site's own pages alike) |
-| Artifacts | A person who uses it (any person call: a read as well as a change, the module's own site, and the document room's live connection) |
+| DocChain | A person who uses it (any person call: a read as well as a change, the module's own site, and the document room's live connection) |
 | Fleet | A person who makes their own run in Fleet: a live connection, a command, a timed wake. The gateway's own housekeeping — an event delivered to their VM, a provisioning — is not their run: it neither counts them nor refuses them |
 
 A module's **own site counts the same way as its API**: the site is where
 the customer operates the module — linking their accounts, adding their
 repositories, setting their organisation's graph — so a person who works
 there is a person who uses the module, and the band's rule is the same
-wherever the person is. One page is the exception in Artifacts: the
+wherever the person is. One page is the exception in DocChain: the
 **public reader** (`/d/{slug}`), which shows a published document to
 anybody. That is not the customer's people using the module — its reader
 may be a stranger — so it neither counts them nor refuses them.
@@ -527,7 +527,7 @@ headcount right at the start of a year.
 Each module counts its own actives, in the deployment. Nothing phones home
 and nothing is collected from the customer.
 
-CodeIndex and Artifacts keep one row per person in their shared plane
+CodeIndex and DocChain keep one row per person in their shared plane
 (`licence_seats`), so a person in two organisations counts once. Fleet
 counts in the gateway (`gw_licence_seats`), which sees every run a person
 makes. The counts that decide a band are also **sampled daily on the shared
@@ -535,7 +535,7 @@ plane**, so that a renewal shows the shape of the year rather than the shape
 of today.
 
 igni server neither counts nor enforces. Each module **reports** its count
-to igni server over the link it already has: CodeIndex and Artifacts every
+to igni server over the link it already has: CodeIndex and DocChain every
 ten minutes with their own service token, Fleet's gateway every ten minutes
 with its platform token (`PUT /v1/platform/licence/seats`, body
 `{"module", "people", "band", "over_band", "grace_ends", "term_start"}`; a
@@ -552,7 +552,7 @@ authoritative ones; the daily sample and the renewal report are still to come.
 
 `GET /v1/portal/licence/usage` gives, per module: the band against the
 actual count, who was added and when, how busy each was — model calls and
-tokens for Artifacts, runs and wakes for Fleet — and the daily history. It
+tokens for DocChain, runs and wakes for Fleet — and the daily history. It
 is generated in the customer's own deployment and exported by the customer.
 Ignite Ember never asks for the numbers; the customer brings them.
 
@@ -571,7 +571,7 @@ IGNI_LICENCE_KMS_KEY=$KEY/cryptoKeys/licence-ie-2026/cryptoKeyVersions/1 \
 python tools/licence/issue_licence.py issue \
   --key-id ie-2026 --licence-id IE-2026-0042 --customer "Example Bank N.V." \
   --expires 2027-10-29 --format 2 \
-  --module codeindex=people:100 --module artifacts=people:50@2026-10-29 \
+  --module codeindex=people:100 --module docchain=people:50@2026-10-29 \
   --module fleet=people:100,app_vms:200 --module factory \
   --module autopilot=people:50 --out example-bank.licence.json
 python tools/licence/issue_licence.py inspect example-bank.licence.json
@@ -628,8 +628,8 @@ signed licence that does not verify against `RELEASE_KEYS`.
   after the grace month is spent. A trigger one step wider or narrower than
   the contract's words is worth a band of difference, and this one is the
   contract's: a person who is counted has done something themselves.
-* **CodeIndex's and Artifacts' trigger for "did something" is any person
-  call.** A read counts as well as a change, and in Artifacts the document
+* **CodeIndex's and DocChain's trigger for "did something" is any person
+  call.** A read counts as well as a change, and in DocChain the document
   room's live connection counts too: the module's trigger is a person using
   it, and there is no reading that does not count. So the refusal lands on
   the read as well as on the write, and a reader past the grace month is

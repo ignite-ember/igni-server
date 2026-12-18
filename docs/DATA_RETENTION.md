@@ -48,7 +48,7 @@ The audit trail is append-only: a database trigger refuses any `UPDATE`.
 | Step | How | What it does |
 |---|---|---|
 | Find what is held | `POST /v1/portal/subject-access` | Returns everything the deployment holds about an address, with the GDPR Article 15 context, and asks each approved service for its part |
-| Erase their work in the services | `POST /v1/portal/erasure` | Tells every approved service (CodeIndex, Artifacts, any other) to erase or redact the person, redacting in place where other people's work shares the record. Answers 502 naming any service that did not confirm; it is safe to run again. Marks the person for erasure in Fleet, which erases their VM. Refused while a legal hold stands, and the refusal is in the audit trail |
+| Erase their work in the services | `POST /v1/portal/erasure` | Tells every approved service (CodeIndex, DocChain, any other) to erase or redact the person, redacting in place where other people's work shares the record. Answers 502 naming any service that did not confirm; it is safe to run again. Marks the person for erasure in Fleet, which erases their VM. Refused while a legal hold stands, and the refusal is in the audit trail |
 | Delete the account | `DELETE /v1/portal/team/{user_id}` | Removes the account row. Records elsewhere keep their place with the person's id set to NULL, rather than being deleted with it. Every session the account issued stops working on the next request |
 
 The audit trail keeps the record that an erasure happened, with the address
@@ -82,7 +82,7 @@ holds nothing that needs returning or deleting.
 
 ## 5. What this page does not cover
 
-* **CodeIndex and Artifacts keep their own data** in their own databases.
+* **CodeIndex and DocChain keep their own data** in their own databases.
   Erasure and subject-access requests reach them through igni server
   (section 2). Their retention settings are in their own repositories.
 * **The clients.** The desktop app and CLI keep configuration, credentials

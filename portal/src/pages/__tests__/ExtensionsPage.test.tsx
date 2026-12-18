@@ -47,12 +47,12 @@ const CODEINDEX: OrganisationExtension = {
   new: true,
 }
 
-const ARTIFACTS: OrganisationExtension = {
+const DOCCHAIN: OrganisationExtension = {
   ...CODEINDEX,
-  client_id: 'client-artifacts',
-  name: 'Artifacts',
-  service_url: 'https://artifacts.acmecorp.io',
-  extension: { ...CODEINDEX.extension!, extension_id: 'igni.artifacts', name: 'Artifacts', description: 'Documents' },
+  client_id: 'client-docchain',
+  name: 'DocChain',
+  service_url: 'https://docchain.acmecorp.io',
+  extension: { ...CODEINDEX.extension!, extension_id: 'igni.docchain', name: 'DocChain', description: 'Documents' },
   service_grants: [],
   approved: true,
   decided_at: '2026-11-20T10:00:00Z',
@@ -88,26 +88,26 @@ afterEach(() => localStorage.clear())
 
 describe('OrgExtensionsPage', () => {
   test('lists what the server offers with this organisation’s decision', async () => {
-    serve([CODEINDEX, ARTIFACTS])
+    serve([CODEINDEX, DOCCHAIN])
 
     renderWithProviders(<OrgExtensionsPage />)
 
     const codeindex = await screen.findByRole('listitem', { name: 'CodeIndex' })
     expect(within(codeindex).getByText('Not enabled here')).toBeInTheDocument()
     expect(within(codeindex).getByRole('button', { name: 'Enable' })).toBeInTheDocument()
-    const artifacts = screen.getByRole('listitem', { name: 'Artifacts' })
-    expect(within(artifacts).getByText('Enabled here')).toBeInTheDocument()
-    expect(within(artifacts).getByRole('button', { name: 'Disable' })).toBeInTheDocument()
+    const docchain = screen.getByRole('listitem', { name: 'DocChain' })
+    expect(within(docchain).getByText('Enabled here')).toBeInTheDocument()
+    expect(within(docchain).getByRole('button', { name: 'Disable' })).toBeInTheDocument()
     expect(screen.getByText('1 new extension is offered')).toBeInTheDocument()
   })
 
   test('marks what was never decided as New, and only that', async () => {
-    serve([CODEINDEX, ARTIFACTS, { ...CODEINDEX, client_id: 'client-notes', name: 'Notes', extension: null, new: false, decided_at: '2026-11-21T10:00:00Z' }])
+    serve([CODEINDEX, DOCCHAIN, { ...CODEINDEX, client_id: 'client-notes', name: 'Notes', extension: null, new: false, decided_at: '2026-11-21T10:00:00Z' }])
 
     renderWithProviders(<OrgExtensionsPage />)
 
     expect(within(await screen.findByRole('listitem', { name: 'CodeIndex' })).getByText('New')).toBeInTheDocument()
-    expect(within(screen.getByRole('listitem', { name: 'Artifacts' })).queryByText('New')).toBeNull()
+    expect(within(screen.getByRole('listitem', { name: 'DocChain' })).queryByText('New')).toBeNull()
     expect(within(screen.getByRole('listitem', { name: 'Notes' })).queryByText('New')).toBeNull()
   })
 
@@ -122,7 +122,7 @@ describe('OrgExtensionsPage', () => {
   })
 
   test('filters Enabled and Not enabled, with their counts', async () => {
-    serve([CODEINDEX, ARTIFACTS])
+    serve([CODEINDEX, DOCCHAIN])
     const user = userEvent.setup()
 
     renderWithProviders(<OrgExtensionsPage />)
@@ -130,12 +130,12 @@ describe('OrgExtensionsPage', () => {
     const tabs = await screen.findByRole('group', { name: 'Which extensions' })
     expect(within(tabs).getByRole('button', { name: /All/ })).toHaveTextContent('2')
     await user.click(within(tabs).getByRole('button', { name: /^Enabled/ }))
-    expect(screen.getByRole('listitem', { name: 'Artifacts' })).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: 'DocChain' })).toBeInTheDocument()
     expect(screen.queryByRole('listitem', { name: 'CodeIndex' })).toBeNull()
 
     await user.click(within(tabs).getByRole('button', { name: /Not enabled/ }))
     expect(screen.getByRole('listitem', { name: 'CodeIndex' })).toBeInTheDocument()
-    expect(screen.queryByRole('listitem', { name: 'Artifacts' })).toBeNull()
+    expect(screen.queryByRole('listitem', { name: 'DocChain' })).toBeNull()
   })
 
   test('an empty filter says so', async () => {
@@ -210,17 +210,17 @@ describe('OrgExtensionsPage', () => {
   })
 
   test('disabling confirms and says it stops at once', async () => {
-    const decided = serve([ARTIFACTS])
+    const decided = serve([DOCCHAIN])
     const user = userEvent.setup()
 
     renderWithProviders(<OrgExtensionsPage />)
 
-    await user.click(within(await screen.findByRole('listitem', { name: 'Artifacts' })).getByRole('button', { name: 'Disable' }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Disable Artifacts for Acme?' })
+    await user.click(within(await screen.findByRole('listitem', { name: 'DocChain' })).getByRole('button', { name: 'Disable' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Disable DocChain for Acme?' })
     expect(within(dialog).getByText(/stops acting in Acme at once/)).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Disable' }))
 
-    await waitFor(() => expect(decided).toEqual(['org-acme client-artifacts revoke']))
+    await waitFor(() => expect(decided).toEqual(['org-acme client-docchain revoke']))
   })
 
   test('cancelling decides nothing', async () => {
@@ -271,7 +271,7 @@ const LICENSED = (module: string, extra: object = {}) => ({
 
 const LICENCE = {
   path: 'x', installed: true, problem: null, licence_id: 'L-1', customer: 'Acme', kind: 'commercial', issued: null,
-  modules: [LICENSED('artifacts'), LICENSED('codeindex'), LICENSED('fleet'), { ...LICENSED('factory'), state: 'unlicensed', users: null, expires: null }],
+  modules: [LICENSED('docchain'), LICENSED('codeindex'), LICENSED('fleet'), { ...LICENSED('factory'), state: 'unlicensed', users: null, expires: null }],
 }
 
 function registration(extension: OrganisationExtension, extra: Partial<RegisteredClient> = {}): RegisteredClient {
@@ -335,8 +335,8 @@ function serveServer(clients: RegisteredClient[]) {
   return decided
 }
 
-const OFFERED = [CODEINDEX, ARTIFACTS]
-const REGISTERED = [registration(ARTIFACTS), registration(CODEINDEX, { approved_organisations: 1 }), SEARCH_PENDING, OLD_REVOKED, GATEWAY_PENDING]
+const OFFERED = [CODEINDEX, DOCCHAIN]
+const REGISTERED = [registration(DOCCHAIN), registration(CODEINDEX, { approved_organisations: 1 }), SEARCH_PENDING, OLD_REVOKED, GATEWAY_PENDING]
 
 describe('ExtensionsPage for an organisation admin', () => {
   test('shows nothing of the server: no approvals, licences, counts, server-wide actions, Available or Licence', async () => {
@@ -345,8 +345,8 @@ describe('ExtensionsPage for an organisation admin', () => {
 
     renderWithProviders(<OrgExtensionsPage />)
 
-    const artifacts = await screen.findByRole('listitem', { name: 'Artifacts' })
-    expect(within(artifacts).getByRole('button', { name: 'Disable' })).toBeInTheDocument()
+    const docchain = await screen.findByRole('listitem', { name: 'DocChain' })
+    expect(within(docchain).getByRole('button', { name: 'Disable' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Extensions' })).toBeInTheDocument()
     expect(screen.getByTestId('org-extensions-scope')).toHaveTextContent('You are deciding for Acme.')
     expect(screen.queryByText('Waiting for approval')).not.toBeInTheDocument()
@@ -389,9 +389,9 @@ describe('ExtensionsPage for a super admin acting in an organisation', () => {
 
     renderWithProviders(<OrgExtensionsPage />)
 
-    const artifacts = await screen.findByRole('listitem', { name: 'Artifacts' })
-    expect(within(artifacts).getByText('Enabled here')).toBeInTheDocument()
-    expect(within(artifacts).getByRole('button', { name: 'Disable' })).toBeInTheDocument()
+    const docchain = await screen.findByRole('listitem', { name: 'DocChain' })
+    expect(within(docchain).getByText('Enabled here')).toBeInTheDocument()
+    expect(within(docchain).getByRole('button', { name: 'Disable' })).toBeInTheDocument()
     expect(within(screen.getByRole('listitem', { name: 'CodeIndex' })).getByRole('button', { name: 'Enable' })).toBeInTheDocument()
     expect(screen.getByTestId('org-extensions-scope')).toHaveTextContent('You are deciding for Acme.')
     // No registrations, thumbprints, licences, counts of organisations, server-wide decisions or priority.
@@ -412,7 +412,7 @@ describe('ExtensionsPage for a super admin acting in an organisation', () => {
     expect(screen.queryByRole('button', { name: /^Disable .+ for / })).not.toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /Disable/ }).map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Disable'])
     // Nor where an extension's service runs: that is the registration, on Server › All extensions.
-    expect(screen.queryByText('https://artifacts.acmecorp.io')).not.toBeInTheDocument()
+    expect(screen.queryByText('https://docchain.acmecorp.io')).not.toBeInTheDocument()
     const tabs = within(screen.getByRole('group', { name: 'Which extensions' })).getAllByRole('button')
     expect(tabs.map((t) => t.textContent?.replace(/\d+$/, ''))).toEqual(['All', 'Enabled', 'Not enabled'])
     // It never asks for the server's registrations or licence.
@@ -439,10 +439,10 @@ describe('ExtensionsPage for a super admin acting in an organisation', () => {
 
     renderWithProviders(<OrgExtensionsPage />)
 
-    await user.click(within(await screen.findByRole('listitem', { name: 'Artifacts' })).getByRole('button', { name: 'Disable' }))
-    await user.click(within(await screen.findByRole('alertdialog', { name: 'Disable Artifacts for Acme?' })).getByRole('button', { name: 'Disable' }))
+    await user.click(within(await screen.findByRole('listitem', { name: 'DocChain' })).getByRole('button', { name: 'Disable' }))
+    await user.click(within(await screen.findByRole('alertdialog', { name: 'Disable DocChain for Acme?' })).getByRole('button', { name: 'Disable' }))
 
-    await waitFor(() => expect(orgDecided).toEqual(['org-acme client-artifacts revoke']))
+    await waitFor(() => expect(orgDecided).toEqual(['org-acme client-docchain revoke']))
     expect(serverDecided).toEqual([])
   })
 
@@ -452,7 +452,7 @@ describe('ExtensionsPage for a super admin acting in an organisation', () => {
 
     renderWithProviders(<OrgExtensionsPage />)
 
-    expect(await screen.findByRole('listitem', { name: 'Artifacts' })).toBeInTheDocument()
+    expect(await screen.findByRole('listitem', { name: 'DocChain' })).toBeInTheDocument()
     expect(screen.queryByText('Admins only')).not.toBeInTheDocument()
     expect(screen.queryByText('Waiting for approval')).not.toBeInTheDocument()
     expect(serverAsked).toEqual([])

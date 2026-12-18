@@ -205,7 +205,7 @@ class TestModules:
     async def test_a_deleted_organisation_reaches_the_module_and_nothing_else(
         self, running: EgressLog, client: httpx.AsyncClient, peers: Peers, member: dict[str, str]
     ):
-        service = RegisteredService(name='Artifacts', base_url=peers.module.url)
+        service = RegisteredService(name='DocChain', base_url=peers.module.url)
         await service.approve(in_orgs=(member['org_id'],))
 
         deleted = await client.delete(f'/portal/organizations/{member["org_id"]}', headers=_headers(member))

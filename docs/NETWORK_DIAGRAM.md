@@ -10,7 +10,7 @@ Ember hosts no part of a deployment and has no route into one.
 Sources: this repository (`docs/`, `containers/`, `charts/igni/`,
 `app/config.py`, `tests/test_nothing_phones_home.py`), the client
 repository `igni`, the CodeIndex repository `igni__code-index`, the
-documents service `igni__artifacts`, and the Fleet repository
+documents service `igni__docchain`, and the Fleet repository
 `igni__cloudvm` (gateway and node agent). A port appears below only where
 a file in one of those repositories states it.
 
@@ -23,7 +23,7 @@ a file in one of those repositories states it.
 | PostgreSQL, Redis | Customer, external or bundled | | Bundled under the compose `bundled` profile; external with Helm |
 | Inference nodes (vLLM, OpenAI-compatible) | Customer GPUs, on-premises or rented | Customer-run | Not packaged by igni |
 | CodeIndex (paid module) | Customer servers | `igni__code-index` | Signed image in the release bundle; local-development compose only, no deployment manifest |
-| Artifacts, documents (paid module) | Customer servers | `igni__artifacts` | Signed images (API, embedder) in the release bundle. Not deployed by `charts/igni`; the chart only routes to it |
+| DocChain, documents (paid module) | Customer servers | `igni__docchain` | Signed images (API, embedder) in the release bundle. Not deployed by `charts/igni`; the chart only routes to it |
 | Fleet: gateway, node agents, microVMs | Customer bare-metal KVM hosts | `igni__cloudvm` | Signed release artefact in the release bundle: the binaries, plus `deploy.tar.gz` (the gateway's Helm chart, Compose file and image recipe, the node agent's systemd unit). Not deployed by `charts/igni` (see Gaps) |
 | Decisions service (Laya), optional | Customer servers or Kubernetes, beside the igni API | `igni-server` (`containers/decisions`) | The `igni-decisions` image, not in the release bundle; the chart's optional `decisions` Deployment and `containers/docker-compose.decisions.yml` |
 
@@ -41,7 +41,7 @@ flowchart LR
     subgraph DEV["Developer machines"]
       SHELL["Desktop app"]
       BE["Local igni backend and CLI"]
-      EXT["Extension processes<br/>(CodeIndex, Artifacts)"]
+      EXT["Extension processes<br/>(CodeIndex, DocChain)"]
       NEO_L["Neo4j per project and commit<br/>(CodeIndex local index)"]
       SHELL -- "ws://127.0.0.1, ephemeral port<br/>per-launch token, Origin checked" --> BE
       BE -- "MCP over stdio" --> EXT
@@ -70,10 +70,10 @@ flowchart LR
     subgraph MODS["Paid modules (optional)"]
       CI["CodeIndex API :8081<br/>+ workers"]
       CIDATA[("CodeIndex Postgres, Redis,<br/>changeset store")]
-      ART["Artifacts :8100"]
+      ART["DocChain :8100"]
       EMB["Embedder"]
       NEO_A[("Neo4j per organisation")]
-      ARTDATA[("Artifacts Postgres, Redis")]
+      ARTDATA[("DocChain Postgres, Redis")]
       CI --> CIDATA
       ART --> ARTDATA
       ART --> EMB
@@ -167,7 +167,7 @@ Plain-text version of the same picture:
 |  | CodeIndex :8081 + workers    |        +-----------+               |  |      |
 |  |   -> Postgres, Redis,        |-- JWKS/tokens/items/files ---------+  |      |
 |  |      changeset store         |<- erasure/export (from API)           |      |
-|  | Artifacts :8100              |                                       |      |
+|  | DocChain :8100              |                                       |      |
 |  |   -> Postgres, Redis,        |                                       |      |
 |  |      embedder, Neo4j per org |                                       |      |
 |  +------------------------------+                                       |      |
@@ -205,7 +205,7 @@ is fixed in the repositories.
 | D1 | Desktop app | Local backend on the same machine | WebSocket, `ws://127.0.0.1`, ephemeral port (`--ws-port 0`). Loopback only. At the handshake the backend refuses (403) a browser `Origin` that is not the app's own (`tauri://localhost`, `http(s)://tauri.localhost`, loopback pages) and any connection without the per-launch token the app generated for it (32 random bytes, passed to the backend in its environment and offered by the webview as the subprotocol `igni-token.<token>`). See igni `docs/SECURITY.md` §10 | UI to agent | Required |
 | D2 | Local backend / CLI | igni API via edge | HTTPS; 443 with the Caddy overlay, otherwise configurable (`api_url`) | Sign-in, chat completions, models, notifications, group policy, extension download; while a person is signed in, pulling the messages, files and events services sent them (D14) | Required |
 | D3 | Browser on developer machine | 127.0.0.1 callback listener | HTTP, port not fixed in the repo | CLI sign-in callback | Required for CLI sign-in |
-| D4 | CodeIndex and Artifacts extension processes | CodeIndex / Artifacts service hostnames | HTTPS, configurable | Module features, with a token issued by igni API | Optional (paid modules) |
+| D4 | CodeIndex and DocChain extension processes | CodeIndex / DocChain service hostnames | HTTPS, configurable | Module features, with a token issued by igni API | Optional (paid modules) |
 | D5 | CodeIndex extension | Changeset store via signed URL | HTTPS; CodeIndex itself, or the configured S3/GCS endpoint | Download changesets for the local index | Optional |
 | D6 | CodeIndex extension | Neo4j it starts on the same machine | Bolt, port not fixed in the repo | Local code index, one per project and commit | Optional |
 | D7 | Local backend | MCP servers | stdio (local process) or SSE URL, configurable | Customer-chosen tools | Optional |
@@ -255,21 +255,21 @@ routed by Caddy or the Ingress.
 
 | # | Source | Destination | Protocol / port | Purpose | Required |
 |---|---|---|---|---|---|
-| M1 | CodeIndex, Artifacts | igni API | HTTPS to `PUBLIC_BASE_URL`, or in-cluster Service (Helm) | Discovery, JWKS, registration, tokens (`private_key_jwt`), extension upload, directory, notifications | Required for each module |
-| M2 | igni API | CodeIndex, Artifacts | HTTPS to each service's registered URL | `DELETE`/`GET /v1/igni/subjects/...` (erasure, subject access), organisation deletion | Required for each module |
+| M1 | CodeIndex, DocChain | igni API | HTTPS to `PUBLIC_BASE_URL`, or in-cluster Service (Helm) | Discovery, JWKS, registration, tokens (`private_key_jwt`), extension upload, directory, notifications | Required for each module |
+| M2 | igni API | CodeIndex, DocChain | HTTPS to each service's registered URL | `DELETE`/`GET /v1/igni/subjects/...` (erasure, subject access), organisation deletion | Required for each module |
 | M3 | GHES, GitLab | CodeIndex `/v1/webhooks/github`, `/v1/webhooks/gitlab` | HTTPS, CodeIndex hostname | Push events, signature-verified | Optional |
 | M4 | CodeIndex workers | GHES, GitLab | HTTPS, host per registered GitHub App / GitLab integration | API calls and repository clone | Required for CodeIndex |
 | M5 | CodeIndex API and workers | Their own PostgreSQL, Redis | 5432, 6379 (defaults) | State, Celery broker | Required for CodeIndex |
 | M6 | CodeIndex | Changeset store | Filesystem (default), S3-compatible or GCS, configurable | Changeset storage | Required for CodeIndex |
 | M7 | CodeIndex | Inference nodes (`codeindex` pool) | HTTP(S), configurable | Indexing | Required for CodeIndex |
-| M8 | Artifacts | Its PostgreSQL, Redis | Configurable (`POSTGRES_URL`, `REDIS_URL`) | State | Required for Artifacts |
-| M9 | Artifacts | Embedder | HTTP, `EMBEDDER_URL`; 7001 in local compose only | Document embeddings | Required for search |
-| M10 | Artifacts | Neo4j, one per organisation | Bolt, address entered by a super admin; port not fixed in the repo | Document graph | Required for Artifacts |
-| M11 | Any approved service (CodeIndex, Artifacts, or one the customer or its integrator built) | igni API `POST /v1/service-items`, `POST /v1/service-events`, `POST /v1/service-attachments` | HTTPS, the service's own token | Messages, new chats and actions for a person's or an app's agent, and events for the service's own extension. An item may name a chat by the service's own thread key and carry up to 10 files of at most 5 MiB each. Only what the service's extension declares in `permissions.service` is accepted. Kept in the organisation's own database until delivered or expired (`docs/service-identity.md` §15) | Optional |
+| M8 | DocChain | Its PostgreSQL, Redis | Configurable (`POSTGRES_URL`, `REDIS_URL`) | State | Required for DocChain |
+| M9 | DocChain | Embedder | HTTP, `EMBEDDER_URL`; 7001 in local compose only | Document embeddings | Required for search |
+| M10 | DocChain | Neo4j, one per organisation | Bolt, address entered by a super admin; port not fixed in the repo | Document graph | Required for DocChain |
+| M11 | Any approved service (CodeIndex, DocChain, or one the customer or its integrator built) | igni API `POST /v1/service-items`, `POST /v1/service-events`, `POST /v1/service-attachments` | HTTPS, the service's own token | Messages, new chats and actions for a person's or an app's agent, and events for the service's own extension. An item may name a chat by the service's own thread key and carry up to 10 files of at most 5 MiB each. Only what the service's extension declares in `permissions.service` is accepted. Kept in the organisation's own database until delivered or expired (`docs/service-identity.md` §15) | Optional |
 | M12 | Any approved service | igni API `GET /v1/service-events`, `GET /v1/service-events/{event_id}` | HTTPS, the service's own token | Read what became of each item it sent: delivered, `not_handled`, expired, dropped or failed | Optional |
 
 Service listening ports: CodeIndex 8081 (`containers/be/Dockerfile`),
-Artifacts 8100 (`charts/igni/values.yaml`, `artifacts.servicePort`). Each
+DocChain 8100 (`charts/igni/values.yaml`, `artifacts.servicePort`). Each
 module is served on its own hostname, never under igni's.
 
 ### Fleet (microVM per person or app)
@@ -295,13 +295,13 @@ module is served on its own hostname, never under igni's.
 |---|---|---|---|---|---|
 | U1 | Customer operator | Customer container registry | Customer's transfer method, then the registry protocol from the import host (`skopeo`) | One signed tarball per release (images, Helm chart, SBOMs), verified offline by `igni-import` with the customer's copy of the cosign public key, the same one that verifies the images, then pushed by digest; desktop installers separately. See [OFFLINE_UPDATES.md](OFFLINE_UPDATES.md). The chart and compose files have no default registry and refuse to start without an explicit image and tag | Required for install and update |
 | U2 | Customer cluster or hosts | Customer container registry | Registry protocol, configurable | Image pull | Required |
-| U3 | CodeIndex, Artifacts | igni API `PUT /v1/clients/{id}/extension` | HTTPS | Upload the extension bundle and its assets, signed (JWS) with the service's registered key | Required for each module |
+| U3 | CodeIndex, DocChain | igni API `PUT /v1/clients/{id}/extension` | HTTPS | Upload the extension bundle and its assets, signed (JWS) with the service's registered key | Required for each module |
 | U4 | Local backend | igni API `/v1/extensions` | HTTPS | Download approved extensions and the assets for its platform | Required for each module |
 
 ## 3. What crosses the boundary
 
 **From the server side, nothing at runtime.** The igni API, portal,
-CodeIndex and Artifacts make no call to Ignite Ember. Every host named in
+CodeIndex and DocChain make no call to Ignite Ember. Every host named in
 `igni-server/app` is on an allow-list in
 `tests/test_nothing_phones_home.py`, each with a reason: Google sign-in
 (inactive unless configured) and example hosts. The same test fails the
@@ -312,7 +312,7 @@ The portal carries none today: the marketing site and its analytics moved
 to a separate repository on 2026-10-31. A self-hosted portal opens on
 `/dashboard`; its sidebar links to the documentation at
 `https://igni.sh/docs`, which an air-gapped network will not reach.
-The client, CodeIndex and Artifacts each have their own copy of the test.
+The client, CodeIndex and DocChain each have their own copy of the test.
 
 Those scans check source and dependency files. A second, runtime test in
 each repo (`tests/test_*reaches_nothing_outside_the_network.py`, and
@@ -377,7 +377,7 @@ any model endpoint a user adds to their own client configuration.
 |---|---|---|
 | Source code | Developer working copies; CodeIndex clones and changeset store; Fleet producer volumes | CodeIndex's clone location on disk is not stated in the repo |
 | Code index | CodeIndex PostgreSQL and changeset store; a Neo4j store per project and commit on each developer machine, under the extension's data directory | Vectors are computed on the developer machine |
-| Documents | Artifacts PostgreSQL and the organisation's Neo4j | Graph passwords encrypted with Fernet (`GRAPH_CREDENTIALS_KEY`) |
+| Documents | DocChain PostgreSQL and the organisation's Neo4j | Graph passwords encrypted with Fernet (`GRAPH_CREDENTIALS_KEY`) |
 | Accounts, memberships, chat usage, notifications | igni PostgreSQL: a shared plane plus one logical database per organisation (`<db>_t<n>`) | |
 | Token-signing key and stored secrets | igni PostgreSQL, Fernet-encrypted under `SECRET_ENCRYPTION_KEY` | The key is held outside the database |
 | Service items for a person or an app (messages, chat titles, thread keys, event payloads) and their files | igni PostgreSQL, the organisation's own database (`producer_events`, `service_attachments`) | A file is deleted a day after upload if no item names it, otherwise when its item expires. An item is deleted `SERVICE_EVENT_RETENTION_DAYS` (default 30) after it was delivered, expired or dropped |
@@ -435,7 +435,7 @@ code differs from the description given to us.
    (`igni__cloudvm` `docs/node-agent.md`, Isolation); which addresses to list
    is per deployment and not packaged.
 5. **Paid modules have no customer deployment files.** CodeIndex has a
-   Dockerfile and a local-development compose file. Artifacts is routed by
+   Dockerfile and a local-development compose file. DocChain is routed by
    `charts/igni` but deployed separately; no production manifest for it
    was found.
 6. **`mcp_gateway_url`** (default `http://mcp_gateway:7778`) is a setting in

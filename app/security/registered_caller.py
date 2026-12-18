@@ -1,6 +1,6 @@
 """Who is calling, when any approved client calls igni for itself: the Fleet gateway or a paid module.
 
-The gateway is a `platform` client; CodeIndex and Artifacts call with their
+The gateway is a `platform` client; CodeIndex and DocChain call with their
 `client_credentials` token (`service`, or an `app` token per organisation).
 The client is looked up on every call, so an unapproved or revoked one is
 refused at once.

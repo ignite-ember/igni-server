@@ -3,7 +3,7 @@ import type { Status } from '../../ui/StatusDot'
 
 export const MODULE_NAMES: Record<LicensedModule, string> = {
   codeindex: 'CodeIndex',
-  artifacts: 'Artifacts',
+  docchain: 'DocChain',
   fleet: 'Fleet',
   factory: 'Factory',
   autopilot: 'Autopilot',
@@ -19,7 +19,7 @@ export const PLATFORM_MODULES: ReadonlySet<LicensedModule> = new Set<LicensedMod
 /** One line each, from the modules' READMEs; Autopilot has none yet, so it says nothing. */
 export const MODULE_DESCRIPTIONS: Record<LicensedModule, string | null> = {
   codeindex: 'Search and index your git repositories.',
-  artifacts: 'Shareable pages made by agents.',
+  docchain: 'Documents with versions, sources and a chain an auditor can check.',
   fleet: 'A cloud workspace for each person.',
   factory: 'Build and fine-tune your own models.',
   autopilot: null,

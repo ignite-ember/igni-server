@@ -116,7 +116,7 @@ activities) are organisational and are not addressed here at all.
 | 5(1)(c) minimisation | Collect no more than needed | What is held is accounts and memberships, the audit trail's actor and source address, and what each organisation's own database holds — usage, notifications, group membership. Every personal column is classified against the live schema (F115), so the inventory cannot drift from what is stored |
 | 5(1)(e) **storage limitation** | Keep no longer than necessary | `AUDIT_RETENTION_DAYS`, with `app/services/retention.py` doing the pruning. It defaults to 0 — keep everything — deliberately: discarding a customer's history by surprise would be worse than the gap it closes, so switching it on is the operator's policy decision (DP-6) |
 | 15 right of access | Provide a subject's data | `POST /v1/portal/subject-access` returns everything held about an address, from a column classification that is asserted against the live schema rather than maintained by hand — every personal column is marked included, withheld or dead, and a new column fails the test until it is classified (F115). It also asks each approved service for its part (DP-8) |
-| 17 **right to erasure** | Delete on request | Deleting a `users` row works and provenance degrades to NULL rather than cascading (F60, F85), and `POST /v1/portal/erasure` tells every approved service — igni__artifacts among them — to erase or redact the person, with a token igni signs for that service; it answers 502 naming any service that did not confirm, and lists the ones that did (`services_told`). This replaced a single call to igni__artifacts over a shared secret (see `docs/service-identity.md`) |
+| 17 **right to erasure** | Delete on request | Deleting a `users` row works and provenance degrades to NULL rather than cascading (F60, F85), and `POST /v1/portal/erasure` tells every approved service — igni__docchain among them — to erase or redact the person, with a token igni signs for that service; it answers 502 naming any service that did not confirm, and lists the ones that did (`services_told`). This replaced a single call to igni__docchain over a shared secret (see `docs/service-identity.md`) |
 | 25 data protection by design | Technical measures by default | Email off by default, loopback binds, encryption at rest, air-gap-first defaults — genuinely strong here |
 | 30 records of processing | Maintain a record | Customer's obligation as controller. [RECORDS_OF_PROCESSING.md](RECORDS_OF_PROCESSING.md) is the inventory for it: purposes, categories of data subject, personal data column by column and retention, generated from the code. The legal basis and the controller's details are the customer's to fill in (DP-9) |
 | 32 security of processing | Appropriate measures | The SOC 2 table above is the evidence |
@@ -151,7 +151,7 @@ Two limits stated rather than glossed:
   registered service resolving people (`POST /v1/directory/people/resolve`)
   or writing to their feeds (`POST /v1/service-notifications`) — are
   `POST`s and are captured. *Superseded:* this used to read "`POST` under
-  `/v1/internal`"; those routes and the shared `ARTIFACTS_SERVICE_TOKEN`
+  `/v1/internal`"; those routes and the shared `DOCCHAIN_SERVICE_TOKEN`
   that guarded them are gone, replaced by the registration, approval and
   per-organisation tokens in `docs/service-identity.md`. The directory's
   `GET`s are not recorded, by the same rule as the portal's. If an auditor

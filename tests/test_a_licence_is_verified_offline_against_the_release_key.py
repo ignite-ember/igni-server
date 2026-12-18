@@ -40,14 +40,14 @@ from tests.licence_kit import (
 GOLDEN_PAYLOAD = (
     '{"format":1,"licence_id":"IE-TEST-0001","kind":"commercial","customer":"Example Bank N.V.",'
     '"issued":"2026-10-29T00:00:00Z","modules":{"codeindex":{"users":100,"expires":"2027-10-29T00:00:00Z"},'
-    '"artifacts":{"users":50,"expires":"2027-10-29T00:00:00Z"},"fleet":{"users":200,"expires":"2027-10-29T00:00:00Z"},'
+    '"docchain":{"users":50,"expires":"2027-10-29T00:00:00Z"},"fleet":{"users":200,"expires":"2027-10-29T00:00:00Z"},'
     '"factory":{"users":null,"expires":"2027-10-29T00:00:00Z"},"autopilot":{"users":50,"expires":"2027-10-29T00:00:00Z"}}}'
 )
 
 GOLDEN_PAYLOAD_2 = (
     '{"format":2,"licence_id":"IE-TEST-0002","kind":"commercial","customer":"Example Bank N.V.",'
     '"issued":"2026-10-29T00:00:00Z","modules":{"codeindex":{"people":100,"expires":"2027-10-29T00:00:00Z"},'
-    '"artifacts":{"people":50,"expires":"2027-10-29T00:00:00Z"},'
+    '"docchain":{"people":50,"expires":"2027-10-29T00:00:00Z"},'
     '"fleet":{"people":100,"app_vms":100,"grace_days":30,"expires":"2027-10-29T00:00:00Z"},'
     '"factory":{"expires":"2027-10-29T00:00:00Z"},"autopilot":{"people":50,"expires":"2027-10-29T00:00:00Z"}}}'
 )
@@ -90,7 +90,7 @@ def test_the_golden_licence_reads_the_same_everywhere() -> None:
         issued=datetime(2026, 10, 29, tzinfo=timezone.utc),
         modules={
             Module.CODEINDEX: Entitlement(users=100, expires=EXPIRES),
-            Module.ARTIFACTS: Entitlement(users=50, expires=EXPIRES),
+            Module.DOCCHAIN: Entitlement(users=50, expires=EXPIRES),
             Module.FLEET: Entitlement(users=200, expires=EXPIRES),
             Module.FACTORY: Entitlement(expires=EXPIRES),
             Module.AUTOPILOT: Entitlement(users=50, expires=EXPIRES),
@@ -114,7 +114,7 @@ def test_the_format_two_golden_licence_reads_the_same_everywhere() -> None:
         issued=datetime(2026, 10, 29, tzinfo=timezone.utc),
         modules={
             Module.CODEINDEX: Entitlement(people=100, expires=EXPIRES),
-            Module.ARTIFACTS: Entitlement(people=50, expires=EXPIRES),
+            Module.DOCCHAIN: Entitlement(people=50, expires=EXPIRES),
             Module.FLEET: Entitlement(people=100, app_vms=100, grace_days=30, expires=EXPIRES),
             Module.FACTORY: Entitlement(expires=EXPIRES),
             Module.AUTOPILOT: Entitlement(people=50, expires=EXPIRES),
@@ -186,7 +186,7 @@ def test_something_that_is_not_a_licence_is_malformed(raw: bytes) -> None:
     ('module', 'users', 'kind'),
     [
         (Module.CODEINDEX, 60, LicenceKind.COMMERCIAL),  # not a band
-        (Module.ARTIFACTS, 1500, LicenceKind.COMMERCIAL),  # above 1,000 only in thousands
+        (Module.DOCCHAIN, 1500, LicenceKind.COMMERCIAL),  # above 1,000 only in thousands
         (Module.FLEET, None, LicenceKind.COMMERCIAL),  # a banded module needs its band
         (Module.FACTORY, 50, LicenceKind.COMMERCIAL),  # the factory is flat
         (Module.CODEINDEX, 50, LicenceKind.EVALUATION),  # an evaluation is for 25 at most

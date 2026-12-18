@@ -123,7 +123,7 @@ describe('AppDetailPage', () => {
       http.get('/v1/portal/apps/app-1', () => HttpResponse.json({ ...BOT, vm_profile_id: 'p-browser', group_id: 'g-legal', group_name: 'Legal' })),
       http.get('/v1/portal/apps/app-1/extensions', () =>
         HttpResponse.json({
-          extensions: [{ extension_id: 'igni.artifacts', name: 'Artifacts', description: '', service_url: 'https://a', enabled: true }],
+          extensions: [{ extension_id: 'igni.docchain', name: 'DocChain', description: '', service_url: 'https://a', enabled: true }],
         }),
       ),
       http.get('/v1/portal/groups/g-legal/extensions', () =>
@@ -139,7 +139,7 @@ describe('AppDetailPage', () => {
     const codeIndex = await screen.findByRole('switch', { name: 'CodeIndex' })
     expect(codeIndex).toBeChecked()
     expect(codeIndex).toBeDisabled()
-    expect(screen.queryByRole('switch', { name: 'Artifacts' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: 'DocChain' })).not.toBeInTheDocument()
     expect(screen.getByText('On for Legal')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Legal' })).toHaveAttribute('href', '/groups/g-legal')
     unmount()
@@ -399,7 +399,7 @@ describe("the app's tabs", () => {
         HttpResponse.json({
           extensions: [
             { extension_id: 'igni.codeindex', name: 'CodeIndex', description: '', service_url: 'https://c', enabled: true },
-            { extension_id: 'igni.artifacts', name: 'Artifacts', description: '', service_url: 'https://a', enabled: false },
+            { extension_id: 'igni.docchain', name: 'DocChain', description: '', service_url: 'https://a', enabled: false },
           ],
         }),
       ),
@@ -477,7 +477,7 @@ describe("the app's tabs", () => {
 
     const extensions = page('/apps/app-1?tab=extensions')
     expect(await screen.findByRole('switch', { name: 'CodeIndex' })).toBeChecked()
-    expect(screen.getByRole('switch', { name: 'Artifacts' })).not.toBeChecked()
+    expect(screen.getByRole('switch', { name: 'DocChain' })).not.toBeChecked()
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     extensions.unmount()
 

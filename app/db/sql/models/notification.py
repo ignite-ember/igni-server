@@ -68,7 +68,7 @@ class Notification(TenantBase):
     #: was written.
     user_id: Mapped[str] = Column(Text, nullable=False)
 
-    #: The extension it came from (its manifest id, e.g. ``igni.artifacts``),
+    #: The extension it came from (its manifest id, e.g. ``igni.docchain``),
     #: recorded by igni from the calling service's upload.
     source: Mapped[str] = Column(Text, nullable=False)
     #: The registered client that posted it.

@@ -34,16 +34,20 @@ VERIFIER = 'v' * 64
 CHALLENGE = base64.urlsafe_b64encode(hashlib.sha256(VERIFIER.encode()).digest()).rstrip(b'=').decode()
 
 
+#: A service's name where capitalising its host would not spell it.
+_NAMES = {'docchain': 'DocChain'}
+
+
 async def _shipped(client, *, state: str = 'approved', extension_id: str = EXTENSION) -> RegisteredService:
     host = extension_id.split('.')[-1]
-    service = RegisteredService(name=host.capitalize(), base_url=f'https://{host}.example.com')
+    service = RegisteredService(name=_NAMES.get(host, host.capitalize()), base_url=f'https://{host}.example.com')
     await service.approve(state=state)
     if state == 'revoked':
         return service
     manifest = {
         'id': extension_id,
         'version': '1.0.0',
-        'name': host.capitalize(),
+        'name': _NAMES.get(host, host.capitalize()),
         'description': 'Indexes code',
         'permissions': {'service': ['messages']},
     }
@@ -591,15 +595,15 @@ class TestErasureExportAndDeletionReachWhatMayHoldTheData:
 
     async def test_a_service_never_approved_here_is_not_asked(self, client, world, calls):
         never = await _shipped(client)
-        approved = await _shipped(client, extension_id='igni.artifacts')
+        approved = await _shipped(client, extension_id='igni.docchain')
         await approved.approve_in(world['acme'])
 
         erased = await ServiceSubjects().erase(world['max'], org_id=world['acme'])
         exported = await ServiceSubjects().export(world['max'], org_id=world['acme'])
 
-        assert erased == ['Artifacts']
-        assert sorted(exported.sections) == ['Artifacts']
-        assert {request.url.host for request in calls} == {'artifacts.example.com'}
+        assert erased == ['DocChain']
+        assert sorted(exported.sections) == ['DocChain']
+        assert {request.url.host for request in calls} == {'docchain.example.com'}
         assert never.base_url not in {f'https://{request.url.host}' for request in calls}
 
     async def test_a_service_the_organisation_revoked_is_still_asked_to_erase(self, client, world, calls):
@@ -614,7 +618,7 @@ class TestErasureExportAndDeletionReachWhatMayHoldTheData:
 
     async def test_a_deleted_organisation_is_told_to_what_it_ever_approved(self, client, world):
         never = await _shipped(client)
-        approved = await _shipped(client, extension_id='igni.artifacts')
+        approved = await _shipped(client, extension_id='igni.docchain')
         revoked = await _shipped(client, extension_id='igni.notes')
         await approved.approve_in(world['globex'])
         await revoked.approve_in(world['globex'])

@@ -79,7 +79,7 @@ def downgrade() -> None:
         sa.Column('kind', sa.Text(), nullable=False),
         sa.Column('actor_user_id', sa.Text(), nullable=True),
         sa.Column('actor_email', sa.Text(), nullable=True),
-        sa.Column('shared_artifact_id', sa.Text(), nullable=True),
+        sa.Column('shared_document_id', sa.Text(), nullable=True),
         sa.Column('slug', sa.Text(), nullable=True),
         sa.Column('title', sa.Text(), nullable=True),
         sa.Column('subject_id', sa.Text(), nullable=True),

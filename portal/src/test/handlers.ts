@@ -25,7 +25,7 @@ const ME_DEFAULT = {
 const UNLICENSED_MODULES = (
   [
     ['codeindex', 'CodeIndex'],
-    ['artifacts', 'Artifacts'],
+    ['docchain', 'DocChain'],
     ['fleet', 'Fleet'],
     ['factory', 'The Factory'],
     ['autopilot', 'Autopilot'],

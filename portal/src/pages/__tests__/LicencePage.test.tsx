@@ -26,7 +26,7 @@ const ME = {
 
 const EXPIRES = '2027-10-29T00:00:00Z'
 const GRACE =
-  'The licence for Artifacts expired on 29 October 2027. Artifacts keeps working until 27 January 2028 (in 80 days), then becomes read-only. Install a renewed licence file to continue.'
+  'The licence for DocChain expired on 29 October 2027. DocChain keeps working until 27 January 2028 (in 80 days), then becomes read-only. Install a renewed licence file to continue.'
 
 const LICENSED = {
   ...NO_LICENCE,
@@ -40,7 +40,7 @@ const LICENSED = {
     const licensed = { ...status, licence_id: 'IE-2026-0042', customer: 'Example Bank N.V.', kind: 'commercial' }
     if (status.module === 'codeindex')
       return { ...licensed, state: 'valid', reason: null, users: 100, expires: EXPIRES, days_left: 356, message: null }
-    if (status.module === 'artifacts')
+    if (status.module === 'docchain')
       return { ...licensed, state: 'grace', reason: 'lapsed', users: 50, expires: EXPIRES, message: GRACE }
     return {
       ...licensed,

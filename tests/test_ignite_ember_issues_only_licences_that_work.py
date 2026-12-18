@@ -38,18 +38,18 @@ def _issue(out: Path, *modules: str, extra: tuple[str, ...] = ()) -> int:
 def test_an_issued_licence_verifies_with_its_bands_and_dates(tmp_path: Path) -> None:
     out = tmp_path / 'l.json'
 
-    assert _issue(out, 'codeindex=100', 'artifacts=50@2026-10-29', 'factory', 'autopilot=200') == 0
+    assert _issue(out, 'codeindex=100', 'docchain=50@2026-10-29', 'factory', 'autopilot=200') == 0
 
     licence = verifier().verify(out.read_bytes())
     assert {module: (e.users, e.expires.date().isoformat()) for module, e in licence.modules.items()} == {
         Module.CODEINDEX: (100, '2027-10-29'),
-        Module.ARTIFACTS: (50, '2026-10-29'),
+        Module.DOCCHAIN: (50, '2026-10-29'),
         Module.FACTORY: (None, '2027-10-29'),
         Module.AUTOPILOT: (200, '2027-10-29'),
     }
     # Not renewed, kept in the licence with its old expiry: read-only, not off.
     assert (
-        LicenceStatus.of(LicenceReading(payload=licence), Module.ARTIFACTS, now=EXPIRES).state is LicenceState.READ_ONLY
+        LicenceStatus.of(LicenceReading(payload=licence), Module.DOCCHAIN, now=EXPIRES).state is LicenceState.READ_ONLY
     )
 
 
@@ -85,7 +85,7 @@ def test_a_format_two_licence_names_its_band_people_and_binds(tmp_path: Path) ->
         _issue2(
             out,
             'codeindex=people:100',
-            'artifacts=people:50@2026-10-29',
+            'docchain=people:50@2026-10-29',
             'fleet=people:100,app_vms:200,grace:60',
             'factory',
             'autopilot=people:50',
@@ -98,7 +98,7 @@ def test_a_format_two_licence_names_its_band_people_and_binds(tmp_path: Path) ->
     assert licence.band_enforced()
     assert {module: e.people for module, e in licence.modules.items()} == {
         Module.CODEINDEX: 100,
-        Module.ARTIFACTS: 50,
+        Module.DOCCHAIN: 50,
         Module.FLEET: 100,
         Module.FACTORY: None,
         Module.AUTOPILOT: 50,
