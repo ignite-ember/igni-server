@@ -22931,6 +22931,7 @@
     },
     "/v1/directory/members": {
       "get": {
+        "description": "In address order, at most `limit`: page through everyone by passing the last address as `after`.",
         "operationId": "members_v1_directory_members_get",
         "parameters": [
           {
@@ -22964,6 +22965,32 @@
               "default": false,
               "title": "Include Former",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "Only the members with this role",
+            "in": "query",
+            "name": "role",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Only the members with this role",
+              "maxLength": 64,
+              "title": "Role",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last address of the previous page: page on from it",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "The last address of the previous page: page on from it",
+              "maxLength": 320,
+              "title": "After",
+              "type": "string"
             }
           }
         ],

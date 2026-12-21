@@ -336,7 +336,7 @@ is never a parameter:
 | Call | Answers |
 |---|---|
 | `GET /v1/directory/organisation` | `org_id`, `name`, `slug`, `tenant_number`, `domains` — derive your per-organisation database and Redis index from `tenant_number` |
-| `GET /v1/directory/members?query=&limit=&include_former=` | people: `user_id`, `email`, `name`, `role`, `status`, `super_admin`; prefix search on address or name; at most 500 |
+| `GET /v1/directory/members?query=&limit=&include_former=&role=&after=` | people: `user_id`, `email`, `name`, `role`, `status`, `super_admin`; prefix search on address or name, in address order; at most 500 a page, `after=` the last address pages on, `role=` only that role |
 | `GET /v1/directory/people/{user_id}` | one person, present or former; 404 otherwise |
 | `POST /v1/directory/people/resolve` `{"identities": [...]}` | user ids or addresses → present and former members only |
 | `GET /v1/directory/apps` | the organisation's apps: `app_id`, `name`, whether this service's extension is enabled for each (`enabled`) |
