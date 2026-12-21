@@ -21,8 +21,16 @@ DEACTIVATED = 'deactivated'
 
 class OrgDirectoryDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
     async def members(
-        self, org_id: str, *, query: str = '', limit: int, include_former: bool = False
+        self,
+        org_id: str,
+        *,
+        query: str = '',
+        limit: int,
+        include_former: bool = False,
+        role: str = '',
+        after: str = '',
     ) -> list[tuple[User, OrgMembership]]:
+        """In address order; `after` an address pages on from it, `role` keeps only the members holding it."""
         statuses = [ACTIVE, DEACTIVATED] if include_former else [ACTIVE]
         statement = (
             select(User, OrgMembership)
@@ -34,6 +42,10 @@ class OrgDirectoryDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
             statement = statement.where(
                 or_(func.lower(User.email).like(prefix), func.lower(func.coalesce(User.full_name, '')).like(prefix))
             )
+        if role:
+            statement = statement.where(OrgMembership.role == role)
+        if after:
+            statement = statement.where(func.lower(User.email) > after.lower())
         async with self.session_scope() as session:
             result = await session.execute(statement.order_by(func.lower(User.email)).limit(limit))
             return [(row[0], row[1]) for row in result.all()]

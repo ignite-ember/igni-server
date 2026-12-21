@@ -95,9 +95,16 @@ async def members(
     query: str = Query(default='', max_length=200),
     limit: int = Query(default=100, ge=1, le=MAX_PEOPLE),
     include_former: bool = Query(default=False),
+    role: str = Query(default='', max_length=64, description='Only the members with this role'),
+    after: str = Query(
+        default='', max_length=320, description="The last address of the previous page: page on from it"
+    ),
     caller: ServiceCaller = Depends(require_service),
 ) -> People:
-    found = await OrgDirectoryDB().members(caller.org_id, query=query, limit=limit, include_former=include_former)
+    """In address order, at most `limit`: page through everyone by passing the last address as `after`."""
+    found = await OrgDirectoryDB().members(
+        caller.org_id, query=query, limit=limit, include_former=include_former, role=role, after=after
+    )
     return People(people=[Person.of(user, membership) for user, membership in found])
 
 

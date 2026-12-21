@@ -113,6 +113,29 @@ class TestOneOrganisation:
 
         assert [p['email'] for p in people] == ['max@acme.com']
 
+    async def test_paging_by_address_reaches_everybody_once(self, client, two_orgs):
+        headers = await _service_token(client, two_orgs, two_orgs['acme'])
+        seen: list[str] = []
+        after = ''
+        for _ in range(10):
+            params = {'limit': 1, 'include_former': True, 'after': after}
+            page = (await client.get('/directory/members', params=params, headers=headers)).json()['people']
+            if not page:
+                break
+            seen += [p['email'] for p in page]
+            after = page[-1]['email']
+
+        assert seen == ['ada@acme.com', 'left@acme.com', 'max@acme.com']
+
+    async def test_only_the_members_with_a_role(self, client, two_orgs):
+        headers = await _service_token(client, two_orgs, two_orgs['acme'])
+
+        admins = (await client.get('/directory/members', params={'role': 'admin'}, headers=headers)).json()['people']
+        members = (await client.get('/directory/members', params={'role': 'member'}, headers=headers)).json()['people']
+
+        assert [p['email'] for p in admins] == ['ada@acme.com']
+        assert [p['email'] for p in members] == ['max@acme.com']
+
     async def test_somebody_from_another_organisation_is_not_found(self, client, two_orgs):
         headers = await _service_token(client, two_orgs, two_orgs['acme'])
 
