@@ -40,7 +40,16 @@ const SPACE_QUOTA = {
   spaces: 7,
   updated_at: null,
 }
-const VM_QUOTA = { org_id: 'demo-org-001', awake_vm_seconds_per_month: 40 * 3600, enforced: false, updated_at: null }
+const VM_QUOTA = {
+  org_id: 'demo-org-001',
+  awake_vm_seconds_per_month: 40 * 3600,
+  own_awake_vm_seconds_per_month: null,
+  server_default_vm_seconds_per_month: null,
+  effective_vm_seconds_per_month: 40 * 3600,
+  exhausted: false,
+  enforced: true,
+  updated_at: null,
+}
 
 /** Every request the page makes, as "METHOD path". */
 const seen: string[] = []
@@ -222,15 +231,60 @@ describe('CloudWorkspacesPage', () => {
     expect(seen.filter((r) => /\/(space|vm|run)-caps$/.test(r))).toEqual([])
   })
 
-  test('an org admin reads the monthly awake time; the server lets only a super admin set it', async () => {
+  test('an org admin reads the ceiling, which only a super admin sets', async () => {
     serve('admin')
     renderWithProviders(<CloudWorkspacesPage />, { route: '/cloud-workspaces?tab=limits' })
     expect(await screen.findByTestId('awake-allowance')).toHaveTextContent('40 hours')
-    expect(screen.getByText(/Set by this server's super admins/)).toBeInTheDocument()
-    expect(screen.queryByRole('spinbutton', { name: 'Awake hours per month' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Set by a super admin for this organisation/)).toBeInTheDocument()
+    expect(screen.queryByRole('spinbutton', { name: 'Most awake hours per month' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('awake-effective')).toHaveTextContent('40 hours')
+    expect(screen.getByText('Within the allowance')).toBeInTheDocument()
   })
 
-  test("a super admin sets this organisation's awake time here", async () => {
+  test("an org admin sets the organisation's own allowance under the ceiling", async () => {
+    serve('admin')
+    let sent: unknown = null
+    server.use(
+      http.put('/v1/portal/orgs/demo-org-001/vm-quota/own', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json({ ...VM_QUOTA, own_awake_vm_seconds_per_month: 10 * 3600, effective_vm_seconds_per_month: 10 * 3600 })
+      }),
+    )
+    renderWithProviders(<CloudWorkspacesPage />, { route: '/cloud-workspaces?tab=limits' })
+    const own = await screen.findByRole('spinbutton', { name: "This organisation's awake hours per month" })
+
+    await userEvent.type(own, '41')
+    await userEvent.tab()
+    expect(await screen.findByText('At most 40: the most this organisation may use.')).toBeInTheDocument()
+    expect(sent).toBeNull()
+
+    await userEvent.clear(own)
+    await userEvent.type(own, '10')
+    await userEvent.tab()
+    await vi.waitFor(() => expect(sent).toEqual({ own_awake_vm_seconds_per_month: 36000 }))
+    expect(await screen.findByTestId('awake-effective')).toHaveTextContent('10 hours')
+  })
+
+  test('a used-up month says so', async () => {
+    serve('admin')
+    server.use(http.get('/v1/portal/orgs/demo-org-001/vm-quota', () => HttpResponse.json({ ...VM_QUOTA, exhausted: true })))
+    renderWithProviders(<CloudWorkspacesPage />, { route: '/cloud-workspaces?tab=limits' })
+    expect(await screen.findByText('Used up this month')).toBeInTheDocument()
+  })
+
+  test("without a ceiling the server's default is shown", async () => {
+    serve('admin')
+    server.use(
+      http.get('/v1/portal/orgs/demo-org-001/vm-quota', () =>
+        HttpResponse.json({ ...VM_QUOTA, awake_vm_seconds_per_month: null, server_default_vm_seconds_per_month: 100 * 3600, effective_vm_seconds_per_month: 100 * 3600 }),
+      ),
+    )
+    renderWithProviders(<CloudWorkspacesPage />, { route: '/cloud-workspaces?tab=limits' })
+    expect(await screen.findByTestId('awake-allowance')).toHaveTextContent('100 hours')
+    expect(screen.getByText(/The server's default applies: 100 hours/)).toBeInTheDocument()
+  })
+
+  test("a super admin sets this organisation's ceiling here", async () => {
     serve('admin', true)
     let sent: unknown = null
     server.use(
@@ -240,7 +294,7 @@ describe('CloudWorkspacesPage', () => {
       }),
     )
     renderWithProviders(<CloudWorkspacesPage />, { route: '/cloud-workspaces?tab=limits' })
-    const hours = await screen.findByRole('spinbutton', { name: 'Awake hours per month' })
+    const hours = await screen.findByRole('spinbutton', { name: 'Most awake hours per month' })
     await userEvent.clear(hours)
     await userEvent.type(hours, '10')
     await userEvent.tab()

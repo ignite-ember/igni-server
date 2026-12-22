@@ -1202,8 +1202,22 @@ export interface PlatformVmCaps {
 
 export interface OrgVmQuota {
   org_id: string
+  /** The super admin's ceiling; null is the server's default. */
   awake_vm_seconds_per_month: number | null
+  /** The organisation's own allowance, at most the ceiling; null is the ceiling. */
+  own_awake_vm_seconds_per_month?: number | null
+  server_default_vm_seconds_per_month?: number | null
+  /** What is enforced; null is unlimited. */
+  effective_vm_seconds_per_month?: number | null
+  /** This month's is used up: new workspaces do not wake. */
+  exhausted?: boolean
   enforced: boolean
+  updated_at: string | null
+}
+
+/** The server's default awake allowance per organisation per month (GET/PUT /portal/awake-allowance). */
+export interface ServerAwakeAllowance {
+  awake_vm_seconds_per_month: number | null
   updated_at: string | null
 }
 
@@ -1594,8 +1608,10 @@ export interface OrgAwakeTime {
   used_vm_seconds: number
   /** Null: no allowance set, unlimited. */
   allowance_vm_seconds: number | null
-  /** Always false: the allowance is reported against, never enforced. */
+  /** True from igni server 0.19: once the allowance is used up, new wakes are refused. */
   enforced: boolean
+  /** This month's allowance is used up. Absent on servers before 0.19. */
+  exhausted?: boolean
   /** The current UTC day's part; 0 for a past month. Absent on servers before it. */
   today_vm_seconds?: number
   /** The last report that added to this month; null: nothing reported yet. */

@@ -5,7 +5,7 @@ theirs, a super admin in any (`require_org_authority`). The caps are the
 super admin's alone. See `docs/service-identity.md` §12.
 """
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from app.api.base_v1.schema.approve_build_paths import ApproveBuildPaths
 from app.api.base_v1.schema.audit_detail import (
@@ -25,10 +25,12 @@ from app.api.base_v1.schema.vm_profile_requests import (
 from app.api.base_v1.schema.vm_profile_saved import VmProfileSaved
 from app.api.base_v1.schema.vm_profiles import (
     AssignVmProfile,
+    OrgOwnAwakeBody,
     OrgVmQuotaBody,
     OrgVmQuotaResponse,
     PlatformVmCapsBody,
     PlatformVmCapsResponse,
+    ServerAwakeAllowance,
     VmProfileResponse,
     VmProfileSettings,
     VmProfilesOverview,
@@ -42,7 +44,7 @@ from app.services.cloud.vm_profile_refusals import VmProfileRefusals
 from app.services.cloud.vm_profile_request_refusals import VmProfileRequestRefusals
 from app.services.cloud.vm_profile_requests import VmProfileRequests
 from app.services.cloud.vm_profiles import VmProfiles
-from app.services.cloud.vm_quotas import VmQuotas
+from app.services.cloud.vm_quotas import AboveTheCeiling, VmQuotas
 
 router = APIRouter()
 
@@ -239,7 +241,35 @@ async def get_quota(authority: OrgAuthority = Depends(require_org_authority)) ->
 async def set_quota(
     request: Request, org_id: str, body: OrgVmQuotaBody, admin: PortalAccount = Depends(require_super_admin)
 ) -> OrgVmQuotaResponse:
-    """The super admin's: an organisation does not set its own quota."""
+    """The super admin's ceiling; the organisation's admins may set a lower allowance of their own."""
     authority = await require_org_authority(org_id, admin)
     RequestAudit.of(request).add_detail(body)
     return await VmQuotas().set(authority.org_id, body, by_user_id=admin.user_id)
+
+
+@router.put('/orgs/{org_id}/vm-quota/own', response_model=OrgVmQuotaResponse)
+async def set_own_quota(
+    request: Request, body: OrgOwnAwakeBody, authority: OrgAuthority = Depends(require_org_authority)
+) -> OrgVmQuotaResponse:
+    """The organisation's own awake allowance: at most the ceiling; 422 above it."""
+    RequestAudit.of(request).add_detail(body)
+    try:
+        return await VmQuotas().set_own(authority.org_id, body)
+    except AboveTheCeiling as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+
+
+@router.get('/awake-allowance', response_model=ServerAwakeAllowance)
+async def get_server_awake_allowance(_admin: PortalAccount = Depends(require_super_admin)) -> ServerAwakeAllowance:
+    return await VmQuotas().server_default()
+
+
+@router.put('/awake-allowance', response_model=ServerAwakeAllowance)
+async def set_server_awake_allowance(
+    request: Request, body: ServerAwakeAllowance, _admin: PortalAccount = Depends(require_super_admin)
+) -> ServerAwakeAllowance:
+    """The server's default for every organisation without a ceiling of its own; enforced at once."""
+    audit = RequestAudit.of(request)
+    audit.set_target(target_type='platform_awake_allowance', target_id='1')
+    audit.add_detail(body)
+    return await VmQuotas().set_server_default(body)

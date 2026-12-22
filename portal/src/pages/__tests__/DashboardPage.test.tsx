@@ -434,7 +434,7 @@ describe('People, workspaces, models, activity', () => {
     const cloud = await screen.findByRole('region', { name: 'Cloud time' })
     expect(await within(cloud).findByRole('progressbar', { name: /^Used in December 2026: 9\.5 h of 100 h$/ })).toBeInTheDocument()
     expect(within(cloud).getByText('1 h')).toBeInTheDocument()
-    expect(within(cloud).getByText(/The allowance is not enforced/)).toHaveTextContent('Fleet reported just now.')
+    expect(within(cloud).getByText(/At the allowance, new workspaces stop waking/)).toHaveTextContent('Fleet reported just now.')
   })
 
   test('cloud time with no allowance is unlimited, and nothing reported says so', async () => {

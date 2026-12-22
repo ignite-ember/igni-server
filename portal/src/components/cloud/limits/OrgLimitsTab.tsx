@@ -8,8 +8,8 @@
  * values (priority, the longest wait) read as sentences by an org admin.
  *
  * Spaces are an org admin's to set, each at most the server's cap. The
- * monthly awake time is the server's super admins' to set for an
- * organisation (the server refuses anyone else), so an org admin reads it.
+ * monthly awake time has a ceiling only a super admin sets (or the server's
+ * default), and an allowance of the organisation's own its admins set under it.
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -21,6 +21,7 @@ import type { OrgSpaceQuota, OrgVmQuota } from '../../../types'
 import { DetailSection } from '../../../ui/DetailSection'
 import { PageShell, type PageFrame } from '../../../ui/PageShell'
 import { SettingRow } from '../../../ui/SettingRow'
+import { StatusChip } from '../../../ui/StatusChip'
 import { countOf } from '../../../utils/plural'
 import { OrgRunningAtOnce } from '../../capacity/OrgRunningAtOnce'
 import { CapRow } from '../../limits/CapRow'
@@ -36,46 +37,80 @@ function hoursOf(seconds: number | null): string {
   return seconds === null ? 'Unlimited' : countOf(Math.round(seconds / HOUR), 'hour')
 }
 
-function AwakeTime({ orgId, canEdit }: { orgId: string; canEdit: boolean }) {
+function AwakeTime({ orgId, isSuperAdmin }: { orgId: string; isSuperAdmin: boolean }) {
   const queryClient = useQueryClient()
   const quota = useQuery({
     queryKey: ['vm-quota', orgId],
     queryFn: () => client.get<OrgVmQuota>(`/portal/orgs/${orgId}/vm-quota`).then((r) => r.data),
   })
-  const save = useMutation({
+  const saveCeiling = useMutation({
     mutationFn: (seconds: number | null) =>
       client.put<OrgVmQuota>(`/portal/orgs/${orgId}/vm-quota`, { awake_vm_seconds_per_month: seconds }).then((r) => r.data),
     onSuccess: (data) => queryClient.setQueryData(['vm-quota', orgId], data),
   })
+  const saveOwn = useMutation({
+    mutationFn: (seconds: number | null) =>
+      client.put<OrgVmQuota>(`/portal/orgs/${orgId}/vm-quota/own`, { own_awake_vm_seconds_per_month: seconds }).then((r) => r.data),
+    onSuccess: (data) => queryClient.setQueryData(['vm-quota', orgId], data),
+  })
   if (!quota.data) return null
-  const seconds = quota.data.awake_vm_seconds_per_month
-  const note = quota.data.enforced ? 'Workspaces stop waking once it is used up.' : 'Reported on Home, not enforced yet.'
+  const ceiling = quota.data.awake_vm_seconds_per_month
+  const serverDefault = quota.data.server_default_vm_seconds_per_month ?? null
+  const most = ceiling ?? serverDefault
+  const own = quota.data.own_awake_vm_seconds_per_month ?? null
+  const effective = quota.data.effective_vm_seconds_per_month ?? most
+  const commit = (save: typeof saveOwn) => async (hours: number | null) => {
+    try {
+      await save.mutateAsync(hours === null ? null : hours * HOUR)
+    } catch (error) {
+      throw new Error(refusalOf(error), { cause: error })
+    }
+  }
+  const ceilingHint = ceiling === null ? `The server's default applies: ${hoursOf(serverDefault).toLowerCase()}.` : 'Set by a super admin for this organisation.'
 
   return (
-    <DetailSection title="Awake time" description="How long this organisation's cloud workspaces may be awake in a calendar month, all together. Awake means running: a paused or sleeping workspace is not counted.">
-      {canEdit ? (
+    <DetailSection
+      title="Awake time"
+      description="How long this organisation's cloud workspaces may be awake in a calendar month, all together. Awake means running: a paused or sleeping workspace is not counted. When it is used up, new workspaces do not wake until next month; ones already awake finish."
+      footer={
+        <span className="help-line">
+          {quota.data.exhausted ? (
+            <StatusChip status="broken">Used up this month</StatusChip>
+          ) : (
+            <StatusChip status="ok">Within the allowance</StatusChip>
+          )}{' '}
+          In effect: <strong data-testid="awake-effective">{hoursOf(effective)}</strong> a month.
+        </span>
+      }
+    >
+      {isSuperAdmin ? (
         <CapRow
-          label="Awake hours per month"
-          hint={`${note} As a super admin you set it for this organisation.`}
-          initial={seconds === null ? null : Math.round(seconds / HOUR)}
+          label="Most awake hours per month"
+          hint={`The ceiling for this organisation; empty uses the server's default (${hoursOf(serverDefault).toLowerCase()}).`}
+          initial={ceiling === null ? null : Math.round(ceiling / HOUR)}
           min={0}
           optional
-          emptyLabel="Unlimited"
-          onCommit={async (v) => {
-            try {
-              await save.mutateAsync(v === null ? null : v * HOUR)
-            } catch (error) {
-              throw new Error(refusalOf(error), { cause: error })
-            }
-          }}
+          emptyLabel="Server's default"
+          onCommit={commit(saveCeiling)}
         />
       ) : (
         <SettingRow
-          label="Awake hours per month"
-          hint={`${note} Set by this server's super admins.`}
-          control={<strong data-testid="awake-allowance">{hoursOf(seconds)}</strong>}
+          label="Most awake hours per month"
+          hint={ceilingHint}
+          control={<strong data-testid="awake-allowance">{hoursOf(most)}</strong>}
         />
       )}
+      <CapRow
+        label="This organisation's awake hours per month"
+        hint="Your own allowance, at most the most above. Empty uses the most."
+        initial={own === null ? null : Math.round(own / HOUR)}
+        min={0}
+        max={most === null ? null : Math.floor(most / HOUR)}
+        optional
+        emptyLabel="The most"
+        aboveMessage={most === null ? undefined : `At most ${Math.floor(most / HOUR)}: the most this organisation may use.`}
+        onCommit={commit(saveOwn)}
+      />
     </DetailSection>
   )
 }
@@ -140,7 +175,7 @@ export function OrgLimitsTab({ frame, orgId, isSuperAdmin }: { frame: PageFrame;
     <PageShell title={frame.title} tabs={frame.tabs} subtitle="This organisation's own limits, within what the server allows.">
       {orgId && <OrgRunningAtOnce orgId={orgId} isSuperAdmin={isSuperAdmin} />}
       {orgId && <Spaces orgId={orgId} />}
-      {orgId && <AwakeTime orgId={orgId} canEdit={isSuperAdmin} />}
+      {orgId && <AwakeTime orgId={orgId} isSuperAdmin={isSuperAdmin} />}
     </PageShell>
   )
 }

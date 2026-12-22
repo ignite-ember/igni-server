@@ -151,14 +151,33 @@ class PlatformVmCapsResponse(PlatformVmCapsBody):
 
 
 class OrgVmQuotaBody(BaseModel):
-    #: VM-seconds awake per calendar month for the whole organisation;
-    #: null is unlimited. Stored, not enforced yet.
+    #: The super admin's ceiling: VM-seconds awake per calendar month for the whole organisation;
+    #: null is the server's default.
     awake_vm_seconds_per_month: int | None = Field(default=None, ge=0)
 
 
-class OrgVmQuotaResponse(OrgVmQuotaBody):
+class OrgOwnAwakeBody(BaseModel):
+    """The organisation's own allowance, set by its admins; at most the ceiling. Null is the ceiling."""
+
+    own_awake_vm_seconds_per_month: int | None = Field(default=None, ge=0)
+
+
+class OrgVmQuotaResponse(OrgVmQuotaBody, OrgOwnAwakeBody):
     org_id: str
-    enforced: bool = False
+    #: The server's default, which applies when the super admin set no ceiling.
+    server_default_vm_seconds_per_month: int | None = None
+    #: What is enforced: the smaller of the ceiling (or default) and the organisation's own; null is unlimited.
+    effective_vm_seconds_per_month: int | None = None
+    #: Whether this month's allowance is used up, so new wakes are refused.
+    exhausted: bool = False
+    enforced: bool = True
+    updated_at: datetime | None = None
+
+
+class ServerAwakeAllowance(BaseModel):
+    """The server's default awake allowance per organisation per calendar month; null is unlimited."""
+
+    awake_vm_seconds_per_month: int | None = Field(default=None, ge=0)
     updated_at: datetime | None = None
 
 

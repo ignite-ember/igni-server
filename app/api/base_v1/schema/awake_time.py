@@ -40,16 +40,26 @@ class AwakeTimeReportAck(BaseModel):
 
 
 class OrgAwakeTime(BaseModel):
-    """An organisation's awake time in a month against its quota. Reported only, never enforced."""
+    """An organisation's awake time in a month against its allowance; new wakes are refused once it is used up."""
 
     org_id: str
     #: `YYYY-MM`, UTC.
     month: str
     used_vm_seconds: int
-    #: The quota (`awake_vm_seconds_per_month`); null is unlimited.
+    #: The allowance in effect (ceiling or server default, lowered by the organisation's own); null is unlimited.
     allowance_vm_seconds: int | None
-    enforced: bool = False
+    enforced: bool = True
+    #: Whether the month's allowance is used up: new wakes are refused until the next month.
+    exhausted: bool = False
     #: The current UTC day's; 0 when `month` is not the current one.
     today_vm_seconds: int
     #: The last report that added to the month; null when none did.
     reported_at: datetime | None
+
+
+class AwakeRefused(BaseModel):
+    """The organisations whose allowance for `month` is used up: the gateway refuses their new wakes."""
+
+    #: `YYYY-MM`, UTC; the list holds for this month only.
+    month: str
+    org_ids: list[str]

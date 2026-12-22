@@ -1,6 +1,7 @@
-"""Time the cloud's VMs spend awake: counted from the gateway's reports, shown against the quota.
+"""Time the cloud's VMs spend awake: counted from the gateway's reports, shown against the allowance.
 
-Reported only: nothing here or anywhere refuses a wake for the quota.
+Each report is checked against the allowance (`AwakeAllowance`); once a month's is used up, the gateway refuses
+new wakes for that organisation.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 from app.api.base_v1.schema.awake_time import AwakeTimeReportAck, AwakeTimeReportBody, OrgAwakeTime
 from app.db.sql.awake_time import AwakeTimeDB
 from app.db.sql.vm_profiles import OrgVmQuotaDB
+from app.services.cloud.awake_allowance import AwakeAllowance
 from app.services.cloud.awake_time_errors import AwakeReportInvalid
 
 #: The longest interval one report may cover.
@@ -24,9 +26,16 @@ OLDEST = timedelta(days=35)
 class AwakeTime:
     """Each reported interval counted once; a month's total beside the organisation's quota."""
 
-    def __init__(self, *, db: AwakeTimeDB | None = None, quotas: OrgVmQuotaDB | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        db: AwakeTimeDB | None = None,
+        quotas: OrgVmQuotaDB | None = None,
+        allowance: AwakeAllowance | None = None,
+    ) -> None:
         self._db = db or AwakeTimeDB()
         self._quotas = quotas or OrgVmQuotaDB()
+        self._allowance = allowance or AwakeAllowance()
 
     async def report(self, body: AwakeTimeReportBody, *, client_id: str, now: datetime) -> AwakeTimeReportAck:
         start, end = self.checked(body, now=now)
@@ -36,6 +45,12 @@ class AwakeTime:
             end=end,
             seconds=[(org.org_id, org.awake_vm_seconds) for org in body.orgs],
         )
+        if outcome.recorded:
+            skipped = set(outcome.skipped_org_ids)
+            today = now.astimezone(timezone.utc).date()
+            for org in body.orgs:
+                if org.org_id not in skipped:
+                    await self._allowance.check(org.org_id, await self._quotas.get(org.org_id), today=today)
         return AwakeTimeReportAck(
             interval_start=start,
             interval_end=end,
@@ -71,11 +86,13 @@ class AwakeTime:
         current = first <= today <= last
         today_total = await self._db.total(org_id=org_id, first=today, last=today) if current else None
         quota = await self._quotas.get(org_id)
+        month_name = f'{first.year:04d}-{first.month:02d}'
         return OrgAwakeTime(
             org_id=org_id,
-            month=f'{first.year:04d}-{first.month:02d}',
+            month=month_name,
             used_vm_seconds=total.seconds,
-            allowance_vm_seconds=quota.awake_vm_seconds_per_month if quota else None,
+            allowance_vm_seconds=AwakeAllowance.effective(quota, await self._allowance.server_default()),
+            exhausted=bool(quota and quota.exhausted_month == month_name),
             today_vm_seconds=today_total.seconds if today_total else 0,
             reported_at=total.reported_at,
         )

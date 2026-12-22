@@ -202,3 +202,7 @@ class OrgVmQuotaDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
         async with self.session_scope() as session:
             quota.updated_at = datetime.now(timezone.utc)
             return await session.merge(quota)
+
+    async def all(self) -> list[OrgVmQuota]:
+        async with self.session_scope() as session:
+            return list((await session.execute(select(OrgVmQuota))).scalars().all())
