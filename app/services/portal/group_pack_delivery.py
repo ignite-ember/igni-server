@@ -56,8 +56,13 @@ class GroupPackDelivery:
         org_id = str(caller.org_id)
         pack = await self._packs.get_app_group_pack(app_id=caller.app_id or caller.id, org_id=org_id)
         if pack is not None:
-            # The app's approvals policy, signed with the rest, for the app's VM and its spaces'.
-            pack = pack.model_copy(update={'approvals': await self._approvals.for_pack(caller)})
+            # The app's approvals policy and its users' mode limit, signed with the rest, for its VM and its spaces'.
+            pack = pack.model_copy(
+                update={
+                    'approvals': await self._approvals.for_pack(caller),
+                    'user_mode_limit': await self._approvals.user_mode_limit(caller),
+                }
+            )
         return self._answer(pack, subject=caller.id, org_id=org_id, held_etag=held_etag)
 
     def _answer(

@@ -126,6 +126,8 @@ class OrgApps:
             await self.set_group(org_id, app_id, body.group_id)
         if body.approvals is not None:
             await self._apps.set_approvals(org_id, app_id, body.approvals)
+        if body.user_mode_limit is not None:
+            await self._apps.set_user_mode_limit(org_id, app_id, body.user_mode_limit)
         return await self.get(org_id, app_id)
 
     async def set_group(self, org_id: str, app_id: str, group_id: str | None) -> None:

@@ -15,6 +15,7 @@ from app.api.base_v1.schema.audit_detail import (
     AppDiscardedAudit,
     AppGroupSetAudit,
     AppRegisteredAudit,
+    AppUserModeLimitSetAudit,
     Change,
     GroupExtensionSetAudit,
     KeysReplacedAudit,
@@ -68,13 +69,18 @@ async def update_app(
 ) -> OrgAppResponse:
     RequestAudit.of(request).set_target(target_type='app', target_id=app_id)
     with AppRefusals():
-        before = await OrgApps().get(current_user.org_id, app_id) if body.approvals is not None else None
+        changes_policy = body.approvals is not None or body.user_mode_limit is not None
+        before = await OrgApps().get(current_user.org_id, app_id) if changes_policy else None
         app = await OrgApps().update(current_user.org_id, app_id, body=body)
     if 'group_id' in body.model_fields_set:
         RequestAudit.of(request).add_detail(AppGroupSetAudit(group_id=app.group_id))
-    if before is not None:
+    if before is not None and body.approvals is not None:
         RequestAudit.of(request).add_detail(
             AppApprovalsSetAudit(approvals=Change(was=before.approvals, now=app.approvals))
+        )
+    if before is not None and body.user_mode_limit is not None:
+        RequestAudit.of(request).add_detail(
+            AppUserModeLimitSetAudit(user_mode_limit=Change(was=before.user_mode_limit, now=app.user_mode_limit))
         )
     return app
 

@@ -10957,6 +10957,16 @@
             "title": "Thumbprint",
             "type": "string"
           },
+          "user_mode_limit": {
+            "default": "default",
+            "enum": [
+              "default",
+              "acceptEdits",
+              "bypassPermissions"
+            ],
+            "title": "User Mode Limit",
+            "type": "string"
+          },
           "vm_profile_id": {
             "anyOf": [
               {
@@ -17155,6 +17165,22 @@
                 "type": "null"
               }
             ]
+          },
+          "user_mode_limit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "default",
+                  "acceptEdits",
+                  "bypassPermissions"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Mode Limit"
           }
         },
         "required": [
@@ -18356,6 +18382,22 @@
               }
             ],
             "title": "Owner User Id"
+          },
+          "user_mode_limit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "default",
+                  "acceptEdits",
+                  "bypassPermissions"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Mode Limit"
           }
         },
         "title": "UpdateAppRequest",

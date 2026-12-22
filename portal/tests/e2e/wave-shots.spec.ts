@@ -1,7 +1,8 @@
 /**
  * Pictures of the 0.19 portal additions, for looking at rather than asserting, light and dark: the audit trail's
  * verify row (intact and broken), the awake allowance on an organisation's Limits tab (org admin, super admin, used
- * up), the server's default on Server limits, a secret a job names, and a profile's egress hosts.
+ * up), the server's default on Server limits, a secret a job names, a profile's egress hosts, and the modes an app's
+ * users may pick.
  *
  *   PORTAL_E2E_SHOTS=1 SHOT_DIR=… npx playwright test wave-shots
  *
@@ -91,6 +92,12 @@ const SECRETS = {
   ],
 }
 
+const ISORA_APP = {
+  app_id: 'a-isora', client_id: 'a-isora', name: 'Isora', owner_user_id: 'demo-user-001', owner_email: 'alex.chen@example.invalid',
+  thumbprint: 'NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs', vm_profile_id: 'p-isora', group_id: 'g-isora', group_name: 'Isora tenants',
+  approvals: 'ask', user_mode_limit: 'default', created_at: '2026-11-20T10:00:00Z',
+}
+
 function routes(over: Record<string, unknown>): Record<string, unknown> {
   return {
     'GET /v1/portal/me': SUPER,
@@ -112,6 +119,8 @@ function routes(over: Record<string, unknown>): Record<string, unknown> {
     [`GET /v1/portal/orgs/${ORG}/vm-profiles/p-isora`]: PROFILE,
     [`GET /v1/portal/orgs/${ORG}/vm-profiles/p-isora/secrets`]: SECRETS,
     [`GET /v1/portal/orgs/${ORG}/vm-profiles/p-isora/capacity`]: { profile_id: 'p-isora', own: { max_running: null }, effective: { max_running: null }, organisation: { max_running: 10, count_people: false }, capped_by: null, enforced: true, supported: true },
+    'GET /v1/portal/apps/a-isora': ISORA_APP,
+    'GET /v1/portal/groups': { groups: [{ id: 'g-isora', name: 'Isora tenants', member_count: 0 }] },
     ...over,
   }
 }
@@ -218,6 +227,20 @@ const SHOTS: { name: string; run: (page: Page, mode: 'light' | 'dark') => Promis
       await port.fill('70000')
       await port.press('Enter')
       await shoot(page.getByRole('tabpanel', { name: 'Behaviour' }), '09-egress-hosts-errors', mode)
+    },
+  },
+  {
+    name: '10-app-modes-ask',
+    run: async (page, mode) => {
+      await open(page, mode, '/apps/a-isora')
+      await shoot(region(page, 'Approvals'), '10-app-modes-ask', mode)
+    },
+  },
+  {
+    name: '10-app-modes-auto',
+    run: async (page, mode) => {
+      await open(page, mode, '/apps/a-isora', { 'GET /v1/portal/apps/a-isora': { ...ISORA_APP, user_mode_limit: 'bypassPermissions' } })
+      await shoot(region(page, 'Approvals'), '10-app-modes-auto', mode)
     },
   },
 ]

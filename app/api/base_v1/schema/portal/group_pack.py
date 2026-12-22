@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from app.api.base_v1.schema.approvals import PackApprovals
 from app.api.base_v1.schema.portal.group_entries import OrgGroupPackEntry
 from app.api.base_v1.schema.portal.group_theme import GroupTheme
+from app.db.sql.models.org_app import UserModeLimit
 from app.db.sql.models.org_group import GroupMode, LOCAL_AND_CLOUD
 
 
@@ -48,6 +49,11 @@ class OrgGroupPack(BaseModel):
     #: the group's people. Left out of every dump while false, so a pack that
     #: does not allow it, its signature and its ETag are what they were.
     allow_unchecked: bool = Field(default=False, exclude_if=lambda value: value is False)
+    #: The loosest permission mode the people using the app may switch to
+    #: (`default`, `acceptEdits` or `bypassPermissions`); only in a machine's
+    #: pack. Left out of every dump when null, so a person's pack, its
+    #: signature and its ETag are what they were.
+    user_mode_limit: UserModeLimit | None = Field(default=None, exclude_if=lambda value: value is None)
     #: The organisation the group belongs to. Not part of the served
     #: payload (excluded from `as_payload`, so the response and its ETag
     #: are what they were); carried so the signed form can name it.

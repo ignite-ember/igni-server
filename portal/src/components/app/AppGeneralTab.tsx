@@ -7,6 +7,7 @@ import { formatDay } from '../../ui/dates'
 import { DetailSection } from '../../ui/DetailSection'
 import { countOf } from '../../utils/plural'
 import { AppApprovals } from './AppApprovals'
+import { AppUserModes } from './AppUserModes'
 import { AppGroup } from './AppGroup'
 import { AppLegalHold } from './AppLegalHold'
 import { cloudProfileOf, profileLabel } from '../profiles/assignments'
@@ -74,6 +75,7 @@ export function AppGeneralTab({
 
       <DetailSection title="Approvals">
         <AppApprovals app={app} onFeedback={onFeedback} />
+        <AppUserModes app={app} onFeedback={onFeedback} />
       </DetailSection>
 
       <AppLegalHold appId={app.app_id} appName={app.name} orgId={orgId} onFeedback={onFeedback} />

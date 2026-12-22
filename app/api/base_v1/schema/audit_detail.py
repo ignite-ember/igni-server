@@ -189,6 +189,12 @@ class AppApprovalsSetAudit(BaseModel):
     approvals: Change
 
 
+class AppUserModeLimitSetAudit(BaseModel):
+    """The loosest mode an app's users may switch to, changed (`default`, `acceptEdits`, `bypassPermissions`)."""
+
+    user_mode_limit: Change
+
+
 class GroupModeChangedAudit(BaseModel):
     """Where igni runs for a group's people, changed (`local`, `cloud`, `local_and_cloud`)."""
 
