@@ -102,12 +102,12 @@ function AwakeTime({ orgId, isSuperAdmin }: { orgId: string; isSuperAdmin: boole
       )}
       <CapRow
         label="This organisation's awake hours per month"
-        hint="Your own allowance, at most the most above. Empty uses the most."
+        hint="Your own allowance, up to the most this organisation may use. Empty uses all of it."
         initial={own === null ? null : Math.round(own / HOUR)}
         min={0}
         max={most === null ? null : Math.floor(most / HOUR)}
         optional
-        emptyLabel="The most"
+        emptyLabel="All of it"
         aboveMessage={most === null ? undefined : `At most ${Math.floor(most / HOUR)}: the most this organisation may use.`}
         onCommit={commit(saveOwn)}
       />

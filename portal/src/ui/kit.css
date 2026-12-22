@@ -1439,6 +1439,78 @@ a.hero-chip:hover {
   overflow-wrap: anywhere;
 }
 
+/* A profile's egress hosts: a row per host — the name, its ports as chips with a small field to add one, remove. */
+.egress-hosts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.egress-host {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) minmax(200px, 3fr) auto;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.egress-host-label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.egress-ports {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+}
+
+.egress-ports .hero-chip {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.egress-ports .hero-chip button {
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  color: var(--fg-faint);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.egress-ports .hero-chip button:hover {
+  color: var(--fg);
+}
+
+.egress-ports .egress-port-input {
+  flex: none;
+  width: 11ch;
+}
+
+.egress-host-remove {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-h);
+}
+
+.egress-host-remove--first {
+  margin-top: 26px;
+}
+
+@media (max-width: 720px) {
+  .egress-host {
+    grid-template-columns: 1fr auto;
+  }
+  .egress-host > :nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
 /* A detail page that uses a wide window (a profile's page): its header and column grow together. */
 .page--wide {
   --measure: var(--measure-wide);
