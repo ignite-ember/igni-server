@@ -2,13 +2,14 @@
 
 import type { EgressHost } from '../../types'
 
-/** One row as typed: the ports are a comma-separated text until saved. */
+/** One row as edited: a host name and its ports, each added on its own (none: every port). */
 export interface EgressRow {
   host: string
-  ports: string
+  ports: number[]
 }
 
 export const MAX_EGRESS_HOSTS = 64
+export const MAX_PORTS = 16
 const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/
 
 /** Why a host is not one the server takes, or null. */
@@ -28,26 +29,22 @@ export function hostProblem(raw: string): string | null {
   return null
 }
 
-/** Why the ports are not 1–16 numbers from 1 to 65535, or null. Empty is every port. */
-export function portsProblem(raw: string): string | null {
-  const parts = raw.split(',').map((p) => p.trim()).filter(Boolean)
-  if (parts.length > 16) return 'At most 16 ports.'
-  if (parts.some((p) => !/^\d+$/.test(p) || Number(p) < 1 || Number(p) > 65535)) return 'Ports from 1 to 65535, separated by commas.'
+/** Why one port is not a number from 1 to 65535, or null. */
+export function portProblem(raw: string): string | null {
+  const text = raw.trim()
+  if (!/^\d+$/.test(text) || Number(text) < 1 || Number(text) > 65535) return 'A port is a number from 1 to 65535.'
   return null
 }
 
 export function rowsOf(hosts: EgressHost[] | undefined): EgressRow[] {
-  return (hosts ?? []).map((h) => ({ host: h.host, ports: (h.ports ?? []).join(', ') }))
+  return (hosts ?? []).map((h) => ({ host: h.host, ports: [...(h.ports ?? [])] }))
 }
 
 /** The rows as the server takes them; blank rows dropped. */
 export function hostsOf(rows: EgressRow[]): EgressHost[] {
   return rows
     .filter((r) => r.host.trim())
-    .map((r) => ({
-      host: r.host.trim().toLowerCase().replace(/\.$/, ''),
-      ports: [...new Set(r.ports.split(',').map((p) => p.trim()).filter(Boolean).map(Number))].sort((a, b) => a - b),
-    }))
+    .map((r) => ({ host: r.host.trim().toLowerCase().replace(/\.$/, ''), ports: [...new Set(r.ports)].sort((a, b) => a - b) }))
 }
 
 /** The first problem in the list as a whole, for the save. */
@@ -55,7 +52,7 @@ export function listProblem(rows: EgressRow[]): string | null {
   const filled = rows.filter((r) => r.host.trim())
   if (filled.length > MAX_EGRESS_HOSTS) return `At most ${MAX_EGRESS_HOSTS} hosts.`
   for (const row of filled) {
-    const problem = hostProblem(row.host) ?? portsProblem(row.ports)
+    const problem = hostProblem(row.host)
     if (problem) return `${row.host.trim()}: ${problem}`
   }
   const seen = new Set<string>()

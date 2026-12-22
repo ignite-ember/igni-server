@@ -336,9 +336,14 @@ describe('VmProfilePage', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Host 1' }), 'API.Isora.Example')
     await userEvent.click(screen.getByRole('button', { name: 'Add host' }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Host 2' }), '*.saltycloud.example')
-    const ports = screen.getByRole('textbox', { name: 'Ports for host 2' })
-    await userEvent.clear(ports)
-    await userEvent.type(ports, '8443, 443')
+    const port = screen.getByRole('textbox', { name: 'Add a port to host 2' })
+    await userEvent.type(port, '70000{Enter}')
+    expect(screen.getByText('A port is a number from 1 to 65535.')).toBeInTheDocument()
+    await userEvent.clear(port)
+    await userEvent.type(port, '8443{Enter}')
+    await userEvent.click(screen.getByRole('button', { name: 'Add host' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Host 3' }), 'files.partner.example')
+    await userEvent.click(screen.getByRole('button', { name: 'Remove port 443 from host 3' }))
     expect(screen.getByText(/the hosts listed below/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
 
@@ -346,6 +351,7 @@ describe('VmProfilePage', () => {
     expect(sent!.egress_hosts).toEqual([
       { host: 'api.isora.example', ports: [443] },
       { host: '*.saltycloud.example', ports: [443, 8443] },
+      { host: 'files.partner.example', ports: [] },
     ])
   })
 
