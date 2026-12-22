@@ -28,6 +28,7 @@ from app.db.sql.models.audit_event import AuditEvent
 from app.db.sql.tenant_registry import TenantRegistryDB
 from app.services.identity.service_subjects import ServiceSubjects
 from app.services.retention import Retention
+from tests.audit_rows import insert_audit_event
 from tests.conftest import add_member, auth_header, create_org, create_user, make_token, put_in_org, TEST_DB_URL_SYNC
 
 _LOCK = 0x1911_2_5445
@@ -55,11 +56,12 @@ def _count_in(database: str) -> int:
 
 def _deployment_event(*, occurred_at: datetime, route: str = '/v1/auth/sign-in') -> None:
     """A row in the deployment's own trail, in the shared plane."""
-    _execute(
-        'INSERT INTO audit_events (id, occurred_at, method, route, status_code, outcome) '
-        "VALUES (:i, :t, 'POST', :r, 200, 'success')",
-        {'i': str(uuid.uuid4()), 't': occurred_at, 'r': route},
-    )
+    engine = create_engine(TEST_DB_URL_SYNC)
+    try:
+        with engine.begin() as conn:
+            insert_audit_event(conn, occurred_at=occurred_at, method='POST', route=route)
+    finally:
+        engine.dispose()
 
 
 def _org_event(*, occurred_at: datetime, org_id: str) -> AuditEvent:
@@ -297,9 +299,9 @@ class TestTheRetentionRunner:
 
         assert 'Retention()' in main, 'the retention loop is never built'
         assert 'retention.start()' in main, 'the retention loop is never started'
-        assert 'await retention.stop()' in main, (
-            'the loop is never cancelled on shutdown, which leaks the task and can leave the advisory lock held'
-        )
+        assert (
+            'await retention.stop()' in main
+        ), 'the loop is never cancelled on shutdown, which leaks the task and can leave the advisory lock held'
 
 
 class TestWhatTheOperatorIsToldAboutRetention:

@@ -13,6 +13,7 @@ import { Select, TextInput } from '../../ui/inputs'
 import { PageEmpty } from '../../ui/PageEmpty'
 import { PageLoading } from '../../ui/PageShell'
 import { Feed, type FeedItem } from '../../ui/Feed'
+import { AuditChainCheck } from './AuditChainCheck'
 import { auditFeedItem } from './auditFeed'
 import { groupNamesFrom, namesFrom } from './auditSentence'
 
@@ -91,6 +92,8 @@ export function AuditTrailTab() {
   return (
     <div className="form-stack">
       <p className="help-line">Every change an admin made, newest first. Check Refused weekly.</p>
+
+      <AuditChainCheck />
 
       <div className="filter-row">
         <Field label="Result">

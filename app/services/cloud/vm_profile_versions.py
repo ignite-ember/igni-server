@@ -26,6 +26,7 @@ class ProfileVersion:
         'internet': (False,),
         'pause_max_s': (None,),
         'privileged_paths': (None, []),
+        'egress_hosts': ([],),
     }
 
     @classmethod

@@ -90,6 +90,15 @@ class OwnSecretRow(SubjectRow):
     updated_at: datetime
 
 
+class SecretUseRow(SubjectRow):
+    """`secret_uses`: a job in their own cloud VM that runs with a secret by name."""
+
+    use_kind: str
+    use_name: str
+    secret_name: str
+    reported_at: datetime
+
+
 class ModelUsageRow(SubjectRow):
     """`chat_usage`: one call they made to a model."""
 

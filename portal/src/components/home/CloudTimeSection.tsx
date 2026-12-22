@@ -1,7 +1,7 @@
 /**
  * Cloud time: how long this organisation's cloud workspaces have been awake
- * this month, against the allowance a super admin set. The allowance is
- * reported against, never enforced, and the section says so.
+ * this month, against the allowance in effect. Once it is used up, new
+ * workspaces do not wake until next month, and the section says so.
  */
 
 import type { OrgAwakeTime } from '../../types'
@@ -48,7 +48,8 @@ export function CloudTimeSection({ awake, loading, error, retry, now }: CloudTim
             </p>
           )}
           <p className="home-empty-hint">
-            The time workspaces spent awake (awake = running; paused or on disk is asleep), summed over the organisation. The allowance is not enforced: nothing stops at it.{' '}
+            The time workspaces spent awake (awake = running; paused or on disk is asleep), summed over the organisation.{' '}
+            {data.exhausted ? 'The allowance is used up: new workspaces do not wake until next month.' : 'At the allowance, new workspaces stop waking until next month.'}{' '}
             {data.reported_at ? `Fleet ${reportedAgo(data.reported_at, now)}.` : 'Fleet has not reported any time yet.'}
           </p>
         </>

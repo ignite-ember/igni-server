@@ -68,6 +68,8 @@ class VmProfile(TenantBase):
     privileged_paths: Mapped[list[str]] = Column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb"), default=list
     )
+    #: With `internet`, the only host names its VMs reach: `[{"host", "ports"}]`; empty: the whole internet.
+    egress_hosts: Mapped[list[dict]] = Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"), default=list)
     #: Seconds a paused VM stays in memory before it goes to disk; null: the default, 300.
     pause_max_s: Mapped[int | None] = Column(Integer, nullable=True)
     #: Seconds a workspace of this profile may be held awake; null: the platform's cap.

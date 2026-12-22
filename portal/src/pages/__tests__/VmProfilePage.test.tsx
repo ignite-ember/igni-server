@@ -313,6 +313,95 @@ describe('VmProfilePage', () => {
     expect(sent).not.toHaveProperty('drop_caches_before_suspend')
   })
 
+  test('with internet, a profile lists the hosts its workspaces may reach, checked as they are typed', async () => {
+    let sent: Record<string, unknown> | null = null
+    server.use(
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(OVERVIEW)),
+      http.post('/v1/portal/orgs/demo-org-001/vm-profiles', async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(BROWSER, { status: 201 })
+      }),
+    )
+
+    renderPage('/cloud-workspaces/profiles/new')
+    await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), 'Isora')
+    await openTab('Behaviour')
+    expect(screen.queryByRole('button', { name: 'Add host' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Internet access' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add host' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Host 1' }), 'https://api.isora.example')
+    expect(screen.getByText('Only the host name: no https://, path or :port.')).toBeInTheDocument()
+
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Host 1' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Host 1' }), 'API.Isora.Example')
+    await userEvent.click(screen.getByRole('button', { name: 'Add host' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Host 2' }), '*.saltycloud.example')
+    const port = screen.getByRole('textbox', { name: 'Add a port to host 2' })
+    await userEvent.type(port, '70000{Enter}')
+    expect(screen.getByText('A port is a number from 1 to 65535.')).toBeInTheDocument()
+    await userEvent.clear(port)
+    await userEvent.type(port, '8443{Enter}')
+    await userEvent.click(screen.getByRole('button', { name: 'Add host' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Host 3' }), 'files.partner.example')
+    await userEvent.click(screen.getByRole('button', { name: 'Remove port 443 from host 3' }))
+    expect(screen.getByText(/the hosts listed below/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+
+    await expect.poll(() => sent?.name).toBe('Isora')
+    expect(sent!.egress_hosts).toEqual([
+      { host: 'api.isora.example', ports: [443] },
+      { host: '*.saltycloud.example', ports: [443, 8443] },
+      { host: 'files.partner.example', ports: [] },
+    ])
+  })
+
+  test('a host listed twice stops the save on the Behaviour tab', async () => {
+    let posted = false
+    server.use(
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(OVERVIEW)),
+      http.post('/v1/portal/orgs/demo-org-001/vm-profiles', () => {
+        posted = true
+        return HttpResponse.json(BROWSER, { status: 201 })
+      }),
+    )
+
+    renderPage('/cloud-workspaces/profiles/new')
+    await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), 'Dup')
+    await openTab('Behaviour')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Internet access' }))
+    for (const n of [1, 2]) {
+      await userEvent.click(screen.getByRole('button', { name: 'Add host' }))
+      await userEvent.type(screen.getByRole('textbox', { name: `Host ${n}` }), n === 1 ? 'a.example.com' : 'A.example.com.')
+    }
+    await openTab('General')
+    await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+
+    expect(await screen.findByText('a.example.com is listed twice.')).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Behaviour' })).toHaveAttribute('aria-current', 'page')
+    expect(posted).toBe(false)
+  })
+
+  test('removing a host takes it out of what is saved', async () => {
+    let sent: Record<string, unknown> | null = null
+    server.use(
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () =>
+        HttpResponse.json({ ...OVERVIEW, profiles: OVERVIEW.profiles.map((p) => (p.id === 'p-browser' ? { ...p, internet: true, egress_hosts: [{ host: 'a.example', ports: [443] }, { host: 'b.example', ports: [] }] } : p)) }),
+      ),
+      http.put('/v1/portal/orgs/demo-org-001/vm-profiles/p-browser', async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(BROWSER)
+      }),
+    )
+    renderPage('/cloud-workspaces/profiles/p-browser')
+    await screen.findByRole('textbox', { name: /^Name/ })
+    await openTab('Behaviour')
+    expect(screen.getByRole('textbox', { name: 'Host 1' })).toHaveValue('a.example')
+    await userEvent.click(screen.getByRole('button', { name: 'Remove host 1' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+
+    await expect.poll(() => sent?.egress_hosts).toEqual([{ host: 'b.example', ports: [] }])
+  })
+
   test('a new profile is internal-only unless internet access is ticked', async () => {
     let sent: Record<string, unknown> | null = null
     server.use(

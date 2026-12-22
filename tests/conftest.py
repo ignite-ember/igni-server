@@ -33,6 +33,7 @@ from app.services.ai.pool_manager import PoolManager
 from app.services.ai.schemas import HealthState, NodeHealth, RegisteredNode
 from app.services.auth.jwt_service import JWTService
 from app.services.identity.key_ring import KeyRing, ProcessSigningKeys
+from tests.audit_rows import chain_orm_inserts
 from tests.egress_guard import EgressGuard, InternalNetwork
 
 #: `IGNI_TEST_PG_PORT` moves the suite off 5432 so it can run beside another
@@ -55,6 +56,7 @@ _TENANT_TEMPLATE = 'ember_test_tenant_template'
 
 # Load all models so Base.metadata has every table
 load_all_models()
+chain_orm_inserts()
 
 # Create tables synchronously at import time (runs once per test session)
 _setup_done = False

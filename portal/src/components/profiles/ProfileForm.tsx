@@ -5,6 +5,8 @@
  * instead of being greyed out.
  */
 
+import { EgressHostsEditor } from './EgressHostsEditor'
+import { hostsOf, listProblem, rowsOf, type EgressRow } from './egressHosts'
 import { useRef, useState } from 'react'
 
 import type { VmProfile, VmProfileSettings } from '../../types'
@@ -69,6 +71,7 @@ const TAB_OF_PROBLEM: Record<string, ProfileSettingsTab> = {
   memory: 'general',
   expected: 'general',
   pause: 'behaviour',
+  egress: 'behaviour',
 }
 
 export function ProfileForm({
@@ -103,6 +106,7 @@ export function ProfileForm({
   const [script, setScript] = useState(initial.setup_script ?? '')
   const [eraseDays, setEraseDays] = useState(initial.erase_after_idle_days == null ? '' : String(initial.erase_after_idle_days))
   const [internet, setInternet] = useState(initial.internet === true)
+  const [egress, setEgress] = useState<EgressRow[]>(rowsOf(initial.egress_hosts))
   const [pause, setPause] = useState(initial.pause_max_s == null ? '' : String(initial.pause_max_s))
   const [privileged, setPrivileged] = useState<string[]>(initial.privileged_paths ?? [])
   const [adding, setAdding] = useState('')
@@ -124,6 +128,8 @@ export function ProfileForm({
     if (expected.trim() && mibOf(expected) === null) found.expected = 'Enter a size in GB, or leave it empty.'
     if (pause.trim() && !(Number.isInteger(Number(pause)) && Number(pause) >= 0)) found.pause = 'Enter whole seconds, 0 or more, or leave it empty.'
     else if (pause.trim() && maxPauseS !== null && Number(pause) > maxPauseS) found.pause = `This server allows at most ${maxPauseS} seconds.`
+    const egressProblem = listProblem(egress)
+    if (egressProblem) found.egress = egressProblem
     setProblems(found)
     const first = PROFILE_SETTINGS_TABS.find((t) => Object.keys(found).some((key) => TAB_OF_PROBLEM[key] === t))
     if (first) onShowTab?.(first)
@@ -139,6 +145,7 @@ export function ProfileForm({
       setup_script: script.trim() ? script : null,
       erase_after_idle_days: eraseDays.trim() ? Number(eraseDays) : null,
       internet,
+      egress_hosts: hostsOf(egress),
       pause_max_s: pause.trim() ? Number(pause) : null,
       privileged_paths: privileged,
       ...(volume.trim() && { volume_gib: Number(volume) }),
@@ -261,8 +268,14 @@ export function ProfileForm({
           {internet && (
             <Callout tone="attention">
               <strong>This profile grants internet access.</strong> Every group and app given it gets a workspace that can reach
-              the internet.
+              {hostsOf(egress).length > 0 ? ' the hosts listed below.' : ' the internet.'}
             </Callout>
+          )}
+          {internet && <EgressHostsEditor rows={egress} onChange={setEgress} />}
+          {problems.egress && (
+            <p className="ui-error" role="alert">
+              {problems.egress}
+            </p>
           )}
         </DetailSection>
       </div>

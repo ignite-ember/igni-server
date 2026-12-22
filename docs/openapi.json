@@ -1126,6 +1126,103 @@
         "title": "AttachmentStored",
         "type": "object"
       },
+      "AuditChainBreak": {
+        "description": "Where the chain first fails to verify, and how.",
+        "properties": {
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "reason"
+        ],
+        "title": "AuditChainBreak",
+        "type": "object"
+      },
+      "AuditChainReport": {
+        "description": "The result of walking one trail's chain from its start (or its last checkpoint) to its head.",
+        "properties": {
+          "broken": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuditChainBreak"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checkpoint_seq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkpoint Seq"
+          },
+          "first_seq": {
+            "title": "First Seq",
+            "type": "integer"
+          },
+          "head_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Hash"
+          },
+          "head_seq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Seq"
+          },
+          "intact": {
+            "title": "Intact",
+            "type": "boolean"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "intact",
+          "verified",
+          "first_seq"
+        ],
+        "title": "AuditChainReport",
+        "type": "object"
+      },
       "AuditEventPage": {
         "description": "A page of events, newest first.",
         "properties": {
@@ -1308,6 +1405,17 @@
             ],
             "title": "Forwarded For"
           },
+          "hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hash"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -1336,9 +1444,31 @@
             "title": "Outcome",
             "type": "string"
           },
+          "prev_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prev Hash"
+          },
           "route": {
             "title": "Route",
             "type": "string"
+          },
+          "seq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seq"
           },
           "status_code": {
             "title": "Status Code",
@@ -1610,6 +1740,48 @@
           }
         },
         "title": "AvailableModels",
+        "type": "object"
+      },
+      "AwakeQuota": {
+        "description": "`GET /v1/platform/awake-quota`: every organisation at or over its month's allowance (Fleet 0.1.23).",
+        "properties": {
+          "over": {
+            "items": {
+              "$ref": "#/components/schemas/AwakeQuotaOver"
+            },
+            "title": "Over",
+            "type": "array"
+          }
+        },
+        "required": [
+          "over"
+        ],
+        "title": "AwakeQuota",
+        "type": "object"
+      },
+      "AwakeQuotaOver": {
+        "description": "One organisation over its allowance: the gateway refuses wakes that would start or resume its VMs.",
+        "properties": {
+          "message": {
+            "maxLength": 200,
+            "title": "Message",
+            "type": "string"
+          },
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          },
+          "until": {
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "until",
+          "message"
+        ],
+        "title": "AwakeQuotaOver",
         "type": "object"
       },
       "AwakeTimeReportAck": {
@@ -4814,6 +4986,13 @@
       "EffectiveVmProfile": {
         "description": "What a producer's VM gets from its profile: its values clamped to the platform's caps.\n\nThe gateway reads it from the producers feed (§11.3), so a wake never\nasks igni server for it.",
         "properties": {
+          "egress_hosts": {
+            "items": {
+              "$ref": "#/components/schemas/EgressHost"
+            },
+            "title": "Egress Hosts",
+            "type": "array"
+          },
           "erase_after_idle_days": {
             "anyOf": [
               {
@@ -4916,6 +5095,30 @@
           "volume_max_gib"
         ],
         "title": "EffectiveVmProfile",
+        "type": "object"
+      },
+      "EgressHost": {
+        "description": "A DNS name, `*.` first for every name below it, and the ports it may be reached on (none: every port).",
+        "properties": {
+          "host": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Host",
+            "type": "string"
+          },
+          "ports": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 16,
+            "title": "Ports",
+            "type": "array"
+          }
+        },
+        "required": [
+          "host"
+        ],
+        "title": "EgressHost",
         "type": "object"
       },
       "Email": {
@@ -9801,6 +10004,13 @@
               }
             ],
             "title": "Updated By"
+          },
+          "used_by": {
+            "items": {
+              "$ref": "#/components/schemas/SecretUsedBy"
+            },
+            "title": "Used By",
+            "type": "array"
           }
         },
         "required": [
@@ -10792,7 +11002,7 @@
         "type": "object"
       },
       "OrgAwakeTime": {
-        "description": "An organisation's awake time in a month against its quota. Reported only, never enforced.",
+        "description": "An organisation's awake time in a month against its allowance; new wakes are refused once it is used up.",
         "properties": {
           "allowance_vm_seconds": {
             "anyOf": [
@@ -10806,8 +11016,13 @@
             "title": "Allowance Vm Seconds"
           },
           "enforced": {
-            "default": false,
+            "default": true,
             "title": "Enforced",
+            "type": "boolean"
+          },
+          "exhausted": {
+            "default": false,
+            "title": "Exhausted",
             "type": "boolean"
           },
           "month": {
@@ -11996,6 +12211,25 @@
         "title": "OrgGroupSummary",
         "type": "object"
       },
+      "OrgOwnAwakeBody": {
+        "description": "The organisation's own allowance, set by its admins; at most the ceiling. Null is the ceiling.",
+        "properties": {
+          "own_awake_vm_seconds_per_month": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Awake Vm Seconds Per Month"
+          }
+        },
+        "title": "OrgOwnAwakeBody",
+        "type": "object"
+      },
       "OrgRetentionBody": {
         "properties": {
           "removed_member_retention_days": {
@@ -12139,14 +12373,53 @@
             ],
             "title": "Awake Vm Seconds Per Month"
           },
+          "effective_vm_seconds_per_month": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Vm Seconds Per Month"
+          },
           "enforced": {
-            "default": false,
+            "default": true,
             "title": "Enforced",
+            "type": "boolean"
+          },
+          "exhausted": {
+            "default": false,
+            "title": "Exhausted",
             "type": "boolean"
           },
           "org_id": {
             "title": "Org Id",
             "type": "string"
+          },
+          "own_awake_vm_seconds_per_month": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Awake Vm Seconds Per Month"
+          },
+          "server_default_vm_seconds_per_month": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Default Vm Seconds Per Month"
           },
           "updated_at": {
             "anyOf": [
@@ -14391,6 +14664,13 @@
       "ProducerVmProfile": {
         "description": "The profile a producer's VM gets, with that producer's volume (§12, §12.1).",
         "properties": {
+          "egress_hosts": {
+            "items": {
+              "$ref": "#/components/schemas/EgressHost"
+            },
+            "title": "Egress Hosts",
+            "type": "array"
+          },
           "erase_after_idle_days": {
             "anyOf": [
               {
@@ -15993,6 +16273,133 @@
         "title": "SealedReport",
         "type": "object"
       },
+      "SecretUseReport": {
+        "description": "One scheduled task or workflow that limits its runs to these named secrets.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "scheduled_task",
+              "workflow"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "secrets": {
+            "items": {
+              "pattern": "^[A-Z_][A-Z0-9_]{0,127}$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Secrets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "secrets"
+        ],
+        "title": "SecretUseReport",
+        "type": "object"
+      },
+      "SecretUseRow": {
+        "additionalProperties": false,
+        "description": "`secret_uses`: a job in their own cloud VM that runs with a secret by name.",
+        "properties": {
+          "reported_at": {
+            "format": "date-time",
+            "title": "Reported At",
+            "type": "string"
+          },
+          "secret_name": {
+            "title": "Secret Name",
+            "type": "string"
+          },
+          "use_kind": {
+            "title": "Use Kind",
+            "type": "string"
+          },
+          "use_name": {
+            "title": "Use Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "use_kind",
+          "use_name",
+          "secret_name",
+          "reported_at"
+        ],
+        "title": "SecretUseRow",
+        "type": "object"
+      },
+      "SecretUsedBy": {
+        "description": "A scheduled task or workflow in a cloud VM that runs with this secret by name.",
+        "properties": {
+          "producer_kind": {
+            "title": "Producer Kind",
+            "type": "string"
+          },
+          "producer_name": {
+            "title": "Producer Name",
+            "type": "string"
+          },
+          "use_kind": {
+            "title": "Use Kind",
+            "type": "string"
+          },
+          "use_name": {
+            "title": "Use Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "use_kind",
+          "use_name",
+          "producer_kind",
+          "producer_name"
+        ],
+        "title": "SecretUsedBy",
+        "type": "object"
+      },
+      "SecretUsesReport": {
+        "description": "Every such job in the calling VM: replaces what it reported before. Names only, never values.",
+        "properties": {
+          "uses": {
+            "items": {
+              "$ref": "#/components/schemas/SecretUseReport"
+            },
+            "maxItems": 1000,
+            "title": "Uses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "uses"
+        ],
+        "title": "SecretUsesReport",
+        "type": "object"
+      },
+      "SecretUsesStored": {
+        "description": "How many job–secret pairs the VM's report keeps.",
+        "properties": {
+          "stored": {
+            "title": "Stored",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stored"
+        ],
+        "title": "SecretUsesStored",
+        "type": "object"
+      },
       "SecretValue": {
         "description": "The value to store. Checked by the service, so a refusal never echoes it back.",
         "properties": {
@@ -16082,6 +16489,37 @@
           "organisations"
         ],
         "title": "ServedOrganisations",
+        "type": "object"
+      },
+      "ServerAwakeAllowance": {
+        "description": "The server's default awake allowance per organisation per calendar month; null is unlimited.",
+        "properties": {
+          "awake_vm_seconds_per_month": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Awake Vm Seconds Per Month"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "title": "ServerAwakeAllowance",
         "type": "object"
       },
       "ServerCapacity": {
@@ -17238,6 +17676,20 @@
               }
             ],
             "title": "Own Secrets"
+          },
+          "secret_uses": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SecretUseRow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret Uses"
           },
           "services": {
             "anyOf": [
@@ -19606,6 +20058,14 @@
             "title": "Created At",
             "type": "string"
           },
+          "egress_hosts": {
+            "items": {
+              "$ref": "#/components/schemas/EgressHost"
+            },
+            "maxItems": 64,
+            "title": "Egress Hosts",
+            "type": "array"
+          },
           "erase_after_idle_days": {
             "anyOf": [
               {
@@ -19816,6 +20276,14 @@
       "VmProfileSettings": {
         "description": "Everything a profile says — what an org admin writes, whole.",
         "properties": {
+          "egress_hosts": {
+            "items": {
+              "$ref": "#/components/schemas/EgressHost"
+            },
+            "maxItems": 64,
+            "title": "Egress Hosts",
+            "type": "array"
+          },
           "erase_after_idle_days": {
             "anyOf": [
               {
@@ -23643,6 +24111,53 @@
         ]
       }
     },
+    "/v1/me/secrets/uses": {
+      "put": {
+        "description": "The scheduled tasks and workflows in this VM that limit their runs to named secrets. Names only, never values.\n\nReplaces what the VM reported before; the portal shows each beside the secrets it names.",
+        "operationId": "report_secret_uses_v1_me_secrets_uses_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretUsesReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretUsesStored"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Report Secret Uses",
+        "tags": [
+          "Secrets"
+        ]
+      }
+    },
     "/v1/messages": {
       "post": {
         "description": "Anthropic's Messages API, proxied to the backends serving Claude: Anthropic, Bedrock, Vertex AI or Microsoft Foundry. Streams when the body says stream.",
@@ -24198,6 +24713,33 @@
         "summary": "Served",
         "tags": [
           "Identity"
+        ]
+      }
+    },
+    "/v1/platform/awake-quota": {
+      "get": {
+        "description": "Every organisation at or over this month's awake allowance: the gateway refuses wakes of its sleeping VMs.",
+        "operationId": "awake_quota_v1_platform_awake_quota_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwakeQuota"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Awake Quota",
+        "tags": [
+          "Platform - Cloud use"
         ]
       }
     },
@@ -26936,6 +27478,104 @@
         "summary": "Export Audit Events",
         "tags": [
           "Portal - Audit"
+        ]
+      }
+    },
+    "/v1/portal/audit-events/verify": {
+      "get": {
+        "description": "Walk this organisation's audit trail as a hash chain, from its start or its last retention checkpoint, and report the first event that does not verify. Keep the returned head elsewhere to notice a rewrite.",
+        "operationId": "verify_audit_events_v1_portal_audit_events_verify_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditChainReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Verify Audit Events",
+        "tags": [
+          "Portal - Audit"
+        ]
+      }
+    },
+    "/v1/portal/awake-allowance": {
+      "get": {
+        "operationId": "get_server_awake_allowance_v1_portal_awake_allowance_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerAwakeAllowance"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Server Awake Allowance",
+        "tags": [
+          "Portal - VM profiles"
+        ]
+      },
+      "put": {
+        "description": "The server's default for every organisation without a ceiling of its own; enforced at once.",
+        "operationId": "set_server_awake_allowance_v1_portal_awake_allowance_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServerAwakeAllowance"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerAwakeAllowance"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Server Awake Allowance",
+        "tags": [
+          "Portal - VM profiles"
         ]
       }
     },
@@ -33737,7 +34377,7 @@
         ]
       },
       "put": {
-        "description": "The super admin's: an organisation does not set its own quota.",
+        "description": "The super admin's ceiling; the organisation's admins may set a lower allowance of their own.",
         "operationId": "set_quota_v1_portal_orgs__org_id__vm_quota_put",
         "parameters": [
           {
@@ -33788,6 +34428,64 @@
           }
         ],
         "summary": "Set Quota",
+        "tags": [
+          "Portal - VM profiles"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/vm-quota/own": {
+      "put": {
+        "description": "The organisation's own awake allowance: at most the ceiling; 422 above it.",
+        "operationId": "set_own_quota_v1_portal_orgs__org_id__vm_quota_own_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrgOwnAwakeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgVmQuotaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Own Quota",
         "tags": [
           "Portal - VM profiles"
         ]

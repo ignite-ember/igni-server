@@ -16,6 +16,7 @@ from app.db.sql.models.named_secret import APP_SCOPE
 from app.db.sql.models.org_app import OrgApp
 from app.db.sql.models.org_app_extension import OrgAppExtension
 from app.db.sql.named_secrets import NamedSecretsDB
+from app.db.sql.secret_uses import SecretUsesDB
 from app.db.sql.tenancy import TenantData
 
 
@@ -64,6 +65,7 @@ class AppsDB(TenantData):
         """Delete the app, and its secrets with it."""
         async with self.session_scope(org_id) as session:
             await session.execute(NamedSecretsDB.forgetting(APP_SCOPE, [app_id]))
+            await session.execute(SecretUsesDB.forgetting_apps([app_id]))
             await session.execute(delete(OrgApp).where(OrgApp.app_id == app_id))
 
 

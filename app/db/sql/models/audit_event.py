@@ -30,6 +30,12 @@ rows, but "nothing in the application does it" is a weaker statement than
 "the database refuses", and the difference is what an auditor is asking
 about. `DELETE` is permitted, because retention requires it; that
 asymmetry is documented in the migration.
+
+**Chained.** Each event carries `seq`, the hash of the event before it and
+its own hash (`app/db/sql/audit_chain.py`), so a changed, inserted or
+removed event breaks the chain. Retention removes the oldest events only,
+and records the last removed hash as a checkpoint (`audit_checkpoints`), so
+what remains still verifies.
 """
 
 from __future__ import annotations
@@ -38,7 +44,7 @@ from datetime import datetime
 from typing import Any
 import uuid
 
-from sqlalchemy import Column, Index, Integer, Text, text, TIMESTAMP
+from sqlalchemy import BigInteger, Column, Index, Integer, Text, text, TIMESTAMP
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import declared_attr, Mapped
 
@@ -77,6 +83,8 @@ class AuditColumns:
             # for the life of a deployment, since audit retention defaults to
             # keeping everything. F121.
             Index('idx_audit_events_actor_email', text('lower(actor_email)'), text('occurred_at DESC')),
+            # The chain's order, and the head a new event links to.
+            Index('uq_audit_events_seq', 'seq', unique=True),
         )
 
     id: Mapped[str] = Column(Text, primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -133,6 +141,14 @@ class AuditColumns:
     # (`{"role": "admin"}`), not whatever arrived.
     detail: Mapped[Any | None] = Column(JSONB, nullable=True)
 
+    # ── The chain ────────────────────────────────────────────────────
+    #: The event's place in its trail: 1, 2, 3 … with no gaps.
+    seq: Mapped[int] = Column(BigInteger, nullable=False)
+    #: The hash of the event before it (or of the last removed one, or `GENESIS`).
+    prev_hash: Mapped[str] = Column(Text, nullable=False)
+    #: SHA-256 of this event's columns and `prev_hash`.
+    hash: Mapped[str] = Column(Text, nullable=False)
+
 
 class AuditEvent(AuditColumns, TenantBase):
     """An action inside one organisation, in that organisation's database."""
@@ -144,3 +160,27 @@ class DeploymentAuditEvent(AuditColumns, Base):
     """An action on the deployment itself, which belongs to no organisation."""
 
     __tablename__ = 'audit_events'
+
+
+class AuditCheckpointColumns:
+    """The last event retention removed: where what remains of the chain starts."""
+
+    #: The removed event's `seq`; the first kept event is `seq + 1`.
+    seq: Mapped[int] = Column(BigInteger, primary_key=True)
+    #: The removed event's hash: the first kept event's `prev_hash`.
+    hash: Mapped[str] = Column(Text, nullable=False)
+    #: How many events this cut removed.
+    removed: Mapped[int] = Column(BigInteger, nullable=False)
+    recorded_at: Mapped[datetime] = Column(TIMESTAMP(timezone=True), nullable=False, server_default=text('now()'))
+
+
+class AuditCheckpoint(AuditCheckpointColumns, TenantBase):
+    """A cut in one organisation's trail."""
+
+    __tablename__ = 'audit_checkpoints'
+
+
+class DeploymentAuditCheckpoint(AuditCheckpointColumns, Base):
+    """A cut in the deployment's own trail."""
+
+    __tablename__ = 'audit_checkpoints'

@@ -110,6 +110,8 @@ class VmProfileSavedAudit(BaseModel):
     name: str
     version: str
     internet: bool
+    #: The host names its VMs may reach, as saved: a security grant like `internet`.
+    egress_hosts: list[str] = Field(default_factory=list)
 
 
 class VmProfileAssignedAudit(BaseModel):

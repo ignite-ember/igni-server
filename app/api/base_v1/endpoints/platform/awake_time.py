@@ -1,7 +1,9 @@
 """Awake VM time, reported by the Fleet gateway one interval at a time.
 
 Each interval is counted once per reporting client, however often it is
-sent. Reported only: igni server never refuses a wake for the quota.
+sent. An organisation whose month's allowance this reaches is listed by
+`GET /v1/platform/awake-quota`, and the gateway refuses its new wakes
+(`docs/design/awake-quota-enforcement.md`).
 """
 
 from __future__ import annotations
@@ -10,9 +12,10 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.api.base_v1.schema.awake_time import AwakeTimeReportAck, AwakeTimeReportBody
+from app.api.base_v1.schema.awake_time import AwakeQuota, AwakeTimeReportAck, AwakeTimeReportBody
 from app.db.sql.awake_time import AwakeOverlap
 from app.security.platform_caller import PlatformCaller, require_platform
+from app.services.cloud.awake_allowance import AwakeAllowance
 from app.services.cloud.awake_time import AwakeTime
 from app.services.cloud.awake_time_errors import AwakeReportInvalid
 
@@ -30,3 +33,9 @@ async def report_awake_time(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
     except AwakeOverlap as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.get('/awake-quota', response_model=AwakeQuota)
+async def awake_quota(_caller: PlatformCaller = Depends(require_platform)) -> AwakeQuota:
+    """Every organisation at or over this month's awake allowance: the gateway refuses wakes of its sleeping VMs."""
+    return AwakeQuota(over=await AwakeAllowance().over(today=datetime.now(timezone.utc).date()))

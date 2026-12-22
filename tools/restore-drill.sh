@@ -146,6 +146,12 @@ secret_query="SELECT md5(api_key || models::text) FROM inference_nodes WHERE nod
 # The same, for an organisation's own data: every notification's title,
 # one of which is not ASCII.
 org_text_query="SELECT md5(coalesce(string_agg(id || ':' || coalesce(title, ''), ',' ORDER BY id), '')) FROM notifications"
+# The audit trail's hash chain, byte for byte, and whether each event still
+# names the one before it: a restore that reordered, dropped or rewrote an
+# event changes one or the other.
+chain_query="SELECT md5(coalesce(string_agg(seq || ':' || prev_hash || ':' || hash, ',' ORDER BY seq), '')) || '/' ||
+  (SELECT count(*) FROM audit_events b JOIN audit_events a ON a.seq = b.seq - 1 WHERE b.prev_hash <> a.hash)
+  FROM audit_events"
 
 step "Building the image the product ships"
 docker network create "$NET" >/dev/null 2>&1 || true
@@ -198,6 +204,9 @@ before_alembic=$(psql_source -c "SELECT version_num FROM alembic_version")
 before_org_schema=$(psql_on "$ACTIVE_DB" -c "$schema_query")
 before_org_rows=$(psql_on "$ACTIVE_DB" -c "$org_rows_query")
 before_org_text=$(psql_on "$ACTIVE_DB" -c "$org_text_query")
+before_chain=$(psql_source -c "$chain_query")
+before_org_chain=$(psql_on "$ACTIVE_DB" -c "$chain_query")
+[[ "${before_chain##*/}" == "0" && "${before_org_chain##*/}" == "0" ]] || fail "the seeded audit trail does not link before the backup"
 before_org_alembic=$(psql_on "$ACTIVE_DB" -c "SELECT version_num FROM alembic_version")
 before_detached_rows=$(psql_on "$DETACHED_DB" -c "$org_rows_query")
 [[ "$before_org_rows" != "$before_detached_rows" ]] ||
@@ -261,6 +270,10 @@ compare "shared: rows (users/orgs/members/domains/tenants/audit)" "$before_rows"
   "$(psql_restored -c "$rows_query")"
 compare "organisation: the stored connection credential and its JSON, byte for byte (md5)" "$before_secret" \
   "$(psql_on restored_org -c "$secret_query")"
+compare "shared: the audit trail's hash chain (md5/broken links)" "$before_chain" \
+  "$(psql_restored -c "$chain_query")"
+compare "organisation: the audit trail's hash chain (md5/broken links)" "$before_org_chain" \
+  "$(psql_on restored_org -c "$chain_query")"
 compare "shared: alembic_version" "$before_alembic" \
   "$(psql_restored -c "SELECT version_num FROM alembic_version")"
 

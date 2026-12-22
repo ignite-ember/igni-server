@@ -20,6 +20,7 @@ from __future__ import annotations
 import uuid
 
 from app.api.base_v1.schema.effective_vm_profile import EffectiveVmProfile, VmPackages
+from app.api.base_v1.schema.egress_host import EgressHost
 from app.api.base_v1.schema.vm_profile_saved import VmProfileSaved
 from app.api.base_v1.schema.vm_profiles import (
     AppAssignment,
@@ -114,15 +115,17 @@ class VmProfiles:
             internet=profile.internet,
             pause_max_s=profile.pause_max_s,
             privileged_paths=list(profile.privileged_paths or []),
+            egress_hosts=[EgressHost.model_validate(entry) for entry in profile.egress_hosts or []],
         )
 
     @staticmethod
     def _row(settings: VmProfileSettings, **extra: object) -> VmProfile:
         """A profile row holding *settings*, not yet stored."""
         return VmProfile(
-            **settings.model_dump(exclude={'packages', 'privileged_paths'}),
+            **settings.model_dump(exclude={'packages', 'privileged_paths', 'egress_hosts'}),
             packages=settings.packages.model_dump(),
             privileged_paths=list(settings.privileged_paths or []),
+            egress_hosts=[entry.model_dump() for entry in settings.egress_hosts],
             **extra,
         )
 
@@ -154,6 +157,7 @@ class VmProfiles:
             internet=effective.internet,
             pause_max_s=DEFAULT_PAUSE_MAX_S if effective.pause_max_s is None else effective.pause_max_s,
             privileged_paths=list(effective.privileged_paths or []),
+            egress_hosts=list(effective.egress_hosts),
         )
 
     def response(

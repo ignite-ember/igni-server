@@ -1,7 +1,7 @@
 """Awake VM time: the Fleet gateway reports it per interval, igni server counts each interval once per
 organisation and day, and an organisation's admins see the month against its quota.
 
-Reported only: nothing refuses a wake for the quota (`enforced` is always false).
+Enforced: once the month's allowance is used up the gateway refuses new wakes (`enforced` is true).
 """
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ async def test_a_reported_interval_is_added_to_the_month_and_today(client, acme,
     assert shown['used_vm_seconds'] == 600
     assert shown['today_vm_seconds'] == (600 if start.date() == datetime.now(timezone.utc).date() else 0)
     assert shown['month'] == datetime.now(timezone.utc).strftime('%Y-%m')
-    assert shown['enforced'] is False
+    assert shown['enforced'] is True
     assert shown['reported_at'] is not None
 
 

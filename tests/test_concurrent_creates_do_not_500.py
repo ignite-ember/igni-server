@@ -207,6 +207,13 @@ class TestNoCreateFlushesWithoutAHandler:
             # an advisory lock on that organisation, model and period held by
             # the same transaction, so two changes cannot both insert it.
             'org_model_budgets.py',
+            # The server's default is one row (`id = 1`) written by `merge`;
+            # an organisation's own allowance is an upsert on its key; and
+            # `mark` inserts only after a locked lookup of the same key.
+            'awake_allowance.py',
+            # A VM's report replaces its whole set (delete, then insert) in
+            # one transaction; the pairs are deduplicated before insert.
+            'secret_uses.py',
             # A personal API key's row is keyed by `secrets.token_hex(16)`,
             # made a moment before, and has no other unique constraint: two
             # inserts cannot collide (docs/service-identity.md §22).

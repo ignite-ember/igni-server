@@ -1,7 +1,7 @@
 """The VM profile a producer's VM gets, as served: what the producers feed carries.
 
 Apart from `app.api.base_v1.schema.vm_profiles` because the feed's own
-store holds it, and so it depends on nothing but pydantic. See
+store holds it, and so it depends on nothing but pydantic (and `egress_host`, which is pydantic too). See
 `docs/service-identity.md` §11.3 and §12.
 """
 
@@ -10,6 +10,8 @@ from __future__ import annotations
 from typing import Annotated
 
 from pydantic import BaseModel, Field, StringConstraints
+
+from app.api.base_v1.schema.egress_host import EgressHost
 
 #: One package as a package manager names it — `chromium`, `requests==2.32.3`,
 #: `@playwright/test@1.49` — and nothing a shell would read as more than one word.
@@ -65,3 +67,6 @@ class EffectiveVmProfile(BaseModel):
     #: Dangerous guest paths the profile's layer may change (§12.5).
     #: Absent on a row written before profiles had it: none.
     privileged_paths: list[str] = Field(default_factory=list)
+    #: With `internet`, the only host names the VM reaches on the internet; empty: the whole internet.
+    #: Absent on a row written before profiles had it: none.
+    egress_hosts: list[EgressHost] = Field(default_factory=list)

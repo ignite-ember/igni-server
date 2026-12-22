@@ -1015,11 +1015,22 @@ export interface GroupExtension {
 }
 
 /** One named secret as the portal sees it: its name and who set it when, never its value. */
+/** A scheduled task or workflow in a cloud VM that runs with a secret by name. */
+export interface SecretUsedBy {
+  use_kind: 'scheduled_task' | 'workflow'
+  use_name: string
+  producer_kind: 'person' | 'app' | 'space'
+  /** The person's address, the app's name or the space's external id. */
+  producer_name: string
+}
+
 export interface NamedSecret {
   name: string
   updated_at: string
   /** The address of the person who last set it; null when an app set it. */
   updated_by: string | null
+  /** The jobs that name it, as their VMs last reported. Absent on servers before 0.19. */
+  used_by?: SecretUsedBy[]
 }
 
 /** GET /portal/groups/{id}/secrets, /portal/apps/{id}/secrets, /portal/orgs/{org}/vm-profiles/{id}/secrets. */
@@ -1135,6 +1146,8 @@ export interface VmProfileSettings {
    * (air-gapped, or without the capability) keeps the VM internal-only.
    */
   internet?: boolean
+  /** With `internet`, the only hosts its workspaces reach; empty: the whole internet. Absent before 0.19. */
+  egress_hosts?: EgressHost[]
   /** Seconds a paused VM stays in memory before it goes to disk; null: 300. At most the server's `max_pause_s`. */
   pause_max_s?: number | null
   /**
@@ -1202,8 +1215,22 @@ export interface PlatformVmCaps {
 
 export interface OrgVmQuota {
   org_id: string
+  /** The super admin's ceiling; null is the server's default. */
   awake_vm_seconds_per_month: number | null
+  /** The organisation's own allowance, at most the ceiling; null is the ceiling. */
+  own_awake_vm_seconds_per_month?: number | null
+  server_default_vm_seconds_per_month?: number | null
+  /** What is enforced; null is unlimited. */
+  effective_vm_seconds_per_month?: number | null
+  /** This month's is used up: new workspaces do not wake. */
+  exhausted?: boolean
   enforced: boolean
+  updated_at: string | null
+}
+
+/** The server's default awake allowance per organisation per month (GET/PUT /portal/awake-allowance). */
+export interface ServerAwakeAllowance {
+  awake_vm_seconds_per_month: number | null
   updated_at: string | null
 }
 
@@ -1306,6 +1333,12 @@ export interface VmRequester {
   kind: string
   id: string
   acting_as: 'producer' | 'org_admin' | 'super_admin'
+}
+
+/** A host name a profile's workspaces may reach, and its ports (empty: every port). */
+export interface EgressHost {
+  host: string
+  ports?: number[]
 }
 
 /** One command in one VM — and its audit record. */
@@ -1493,6 +1526,24 @@ export interface AuditEvent {
   outcome: AuditOutcome
   client_host: string | null
   detail: Record<string, unknown> | null
+  /** The event's place in the trail's hash chain, and its links. */
+  seq?: number | null
+  prev_hash?: string | null
+  hash?: string | null
+}
+
+/** Why the audit chain stops verifying: a gap, a link to the wrong event, or changed contents. */
+export type AuditChainFault = 'missing' | 'relinked' | 'altered'
+
+/** GET /portal/audit-events/verify: the trail walked as a hash chain. */
+export interface AuditChainReport {
+  intact: boolean
+  verified: number
+  first_seq: number
+  head_seq: number | null
+  head_hash: string | null
+  checkpoint_seq: number | null
+  broken: { seq: number; event_id: string | null; reason: AuditChainFault } | null
 }
 
 /** A page of audit events, newest first; `next_before` is the cursor for the next one. */
@@ -1576,8 +1627,10 @@ export interface OrgAwakeTime {
   used_vm_seconds: number
   /** Null: no allowance set, unlimited. */
   allowance_vm_seconds: number | null
-  /** Always false: the allowance is reported against, never enforced. */
+  /** True from igni server 0.19: once the allowance is used up, new wakes are refused. */
   enforced: boolean
+  /** This month's allowance is used up. Absent on servers before 0.19. */
+  exhausted?: boolean
   /** The current UTC day's part; 0 for a past month. Absent on servers before it. */
   today_vm_seconds?: number
   /** The last report that added to this month; null: nothing reported yet. */

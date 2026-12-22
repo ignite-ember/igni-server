@@ -63,6 +63,10 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'notifications.event_key',
         'inference_nodes.id',
         'audit_events.id',
+        # The audit trail's hash chain: a position and two digests, which name no one.
+        'audit_events.seq',
+        'audit_events.prev_hash',
+        'audit_events.hash',
         'chat_usage.id',
         'inference_nodes.node_id',
         'org_group_entries.group_id',
@@ -173,6 +177,7 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'vm_profiles.expected_memory_mib',
         'vm_profiles.erase_after_idle_days',
         'vm_profiles.internet',
+        'vm_profiles.egress_hosts',
         'vm_profiles.privileged_paths',
         'vm_profiles.pause_max_s',
         'vm_profiles.keep_awake_max_s',
@@ -232,6 +237,11 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         # person a person's secret belongs to, its name, value and who set
         # it are classified in `personal_columns.py`.
         'named_secrets.id',
+        # Which kind of VM reported a job, an app's name or a space's id, and the app: never a person's.
+        'secret_uses.id',
+        'secret_uses.producer_kind',
+        'secret_uses.producer_name',
+        'secret_uses.app_id',
         'named_secrets.scope',
         # What an app or an extension asked for, and when: configuration,
         # asked for by a client, never a person.
@@ -274,7 +284,12 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'platform_vm_caps.updated_at',
         'org_vm_quotas.org_id',
         'org_vm_quotas.awake_vm_seconds_per_month',
+        'org_vm_quotas.own_awake_vm_seconds_per_month',
+        'org_vm_quotas.exhausted_month',
         'org_vm_quotas.updated_at',
+        'platform_awake_allowance.id',
+        'platform_awake_allowance.awake_vm_seconds_per_month',
+        'platform_awake_allowance.updated_at',
         'platform_space_caps.id',
         'platform_space_caps.max_spaces_per_app',
         'platform_space_caps.max_spaces_per_org',

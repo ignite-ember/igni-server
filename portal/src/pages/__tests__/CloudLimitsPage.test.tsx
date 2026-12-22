@@ -43,6 +43,7 @@ function serve(onPut: (body: unknown) => void) {
     }),
     ...turnLimitsUnset,
     http.get('/v1/portal/space-caps', () => HttpResponse.json({ max_spaces_per_app: 5, max_spaces_per_org: null, updated_at: null })),
+    http.get('/v1/portal/awake-allowance', () => HttpResponse.json({ awake_vm_seconds_per_month: 200 * 3600, updated_at: null })),
   )
 }
 
@@ -149,5 +150,28 @@ describe('CloudLimitsPage', () => {
     await userEvent.tab()
     await expect.poll(() => sent.length).toBe(2)
     expect(sent[1]).toEqual({ max_spaces_per_app: 8, max_spaces_per_org: 50 })
+  })
+
+  test("the server's default awake time is set here, in hours", async () => {
+    serve(() => {})
+    let sent: unknown = null
+    server.use(
+      http.put('/v1/portal/awake-allowance', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json({ awake_vm_seconds_per_month: 50 * 3600, updated_at: null })
+      }),
+    )
+    renderWithProviders(<CloudLimitsPage />)
+    const hours = await screen.findByRole('spinbutton', { name: 'Awake hours per organisation per month' })
+    expect(hours).toHaveValue(200)
+
+    await userEvent.clear(hours)
+    await userEvent.type(hours, '50')
+    await userEvent.tab()
+    await expect.poll(() => sent).toEqual({ awake_vm_seconds_per_month: 50 * 3600 })
+
+    await userEvent.clear(hours)
+    await userEvent.tab()
+    await expect.poll(() => sent).toEqual({ awake_vm_seconds_per_month: null })
   })
 })

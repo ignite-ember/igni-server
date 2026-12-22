@@ -28,6 +28,7 @@ from sqlalchemy import text
 from app.db.sql.audit_events import AuditEventDB, AuditRecord, classify
 from app.middlewares.audit_policy import _AUDITED_READS, is_auditable
 from app.middlewares.request_audit import AuditTarget
+from tests.audit_rows import insert_audit_event
 from tests.conftest import add_member, audit_rows, auth_header, create_org, create_user, make_token
 
 pytestmark = pytest.mark.anyio
@@ -53,6 +54,16 @@ def _sync_engine():
 
 def _rows(**where):
     return audit_rows(**where)
+
+
+def _insert(**fields) -> None:
+    """An event straight into the deployment's trail, chained like `record()` would."""
+    engine = _sync_engine()
+    try:
+        with engine.begin() as conn:
+            insert_audit_event(conn, **fields)
+    finally:
+        engine.dispose()
 
 
 def _execute(sql: str, params: dict | None = None) -> None:
@@ -215,9 +226,9 @@ class TestARealRequestIsRecorded:
         event = rows[0]
         assert event['method'] == 'GET'
         assert event['actor_user_id'] == admin['user_id']
-        assert event['org_id'] == admin['org_id'], (
-            'a review is scoped to one organisation, so the record has to say which'
-        )
+        assert (
+            event['org_id'] == admin['org_id']
+        ), 'a review is scoped to one organisation, so the record has to say which'
         assert event['outcome'] == 'success'
 
     async def test_an_ordinary_portal_read_is_still_not_recorded(self, client, admin, db):
@@ -500,19 +511,7 @@ class TestRetention:
     async def test_it_removes_only_what_is_older(self):
         now = datetime.now(timezone.utc)
         for actor, when in (('old', now - timedelta(days=40)), ('recent', now - timedelta(days=2))):
-            _execute(
-                'INSERT INTO audit_events (id, occurred_at, actor_user_id, method, route, '
-                'status_code, outcome) VALUES (:i, :t, :a, :m, :r, :s, :o)',
-                {
-                    'i': str(uuid.uuid4()),
-                    't': when,
-                    'a': actor,
-                    'm': 'POST',
-                    'r': '/v1/portal/groups',
-                    's': 201,
-                    'o': 'success',
-                },
-            )
+            _insert(occurred_at=when, actor_user_id=actor, method='POST', route='/v1/portal/groups', status_code=201)
 
         removed = await AuditEventDB().prune(older_than_days=30)
 
@@ -573,19 +572,13 @@ class TestReadingTheTrail:
         # recorder runs on the app's loop and this test also drives
         # `client`, which is the cross-loop trap this file's helpers exist
         # to avoid.
-        _execute(
-            'INSERT INTO audit_events (id, actor_user_id, actor_email, org_id, method, route, '
-            'status_code, outcome) VALUES (:i, :a, :e, :o, :m, :r, :s, :out)',
-            {
-                'i': str(uuid.uuid4()),
-                'a': str(other.user_id),
-                'e': str(other.email),
-                'o': str(other_org.id),
-                'm': 'DELETE',
-                'r': '/v1/portal/organizations/{org_id}',
-                's': 204,
-                'out': 'success',
-            },
+        _insert(
+            actor_user_id=str(other.user_id),
+            actor_email=str(other.email),
+            org_id=str(other_org.id),
+            method='DELETE',
+            route='/v1/portal/organizations/{org_id}',
+            status_code=204,
         )
 
         response = await client.get('/portal/audit-events', headers=auth_header(admin['token']))

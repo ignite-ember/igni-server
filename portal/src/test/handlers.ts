@@ -142,6 +142,8 @@ export const defaultHandlers = [
   ),
 
   http.get('/v1/portal/groups', () => HttpResponse.json({ groups: [], total: 0 })),
+  // The server's default awake allowance (Server limits): none set.
+  http.get('/v1/portal/awake-allowance', () => HttpResponse.json({ awake_vm_seconds_per_month: null, updated_at: null })),
   http.get('/v1/portal/groups/:groupId', () =>
     HttpResponse.json({
       id: 'g-1',

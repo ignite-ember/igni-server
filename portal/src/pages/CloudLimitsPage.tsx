@@ -12,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { ServerRunningAtOnce } from '../components/capacity/ServerRunningAtOnce'
+import { AwakeAllowanceSection } from '../components/limits/AwakeAllowanceSection'
 import { CapRow } from '../components/limits/CapRow'
 import { RunCapsSection } from '../components/limits/RunCapsSection'
 import { SpaceCapsSection } from '../components/limits/SpaceCapsSection'
@@ -151,6 +152,7 @@ export function CloudLimitsPage({ frame }: { frame?: PageFrame }) {
           {isSuperAdmin && <ServerRunningAtOnce />}
           {isSuperAdmin && <SpaceCapsSection />}
           {isSuperAdmin && <RunCapsSection />}
+          {isSuperAdmin && <AwakeAllowanceSection />}
         </>
       )}
     </PageShell>

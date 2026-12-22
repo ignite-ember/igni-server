@@ -43,6 +43,13 @@ class AuditEventView(BaseModel):
 
     detail: dict[str, Any] | None = None
 
+    #: The event's place in the trail's hash chain.
+    seq: int | None = None
+    #: The hash of the event before it.
+    prev_hash: str | None = None
+    #: SHA-256 of this event and `prev_hash` (`docs/AUDIT_CHAIN.md`).
+    hash: str | None = None
+
     @classmethod
     def of(cls, row: Any) -> AuditEventView:
         return cls(
@@ -61,6 +68,9 @@ class AuditEventView(BaseModel):
             forwarded_for=str(row.forwarded_for) if row.forwarded_for else None,
             user_agent=str(row.user_agent) if row.user_agent else None,
             detail=row.detail,
+            seq=getattr(row, 'seq', None),
+            prev_hash=getattr(row, 'prev_hash', None),
+            hash=getattr(row, 'hash', None),
         )
 
 
@@ -72,3 +82,31 @@ class AuditEventPage(BaseModel):
         default=None,
         description='Pass as `before` for the next page. Null when this was the last page.',
     )
+
+
+class AuditChainBreak(BaseModel):
+    """Where the chain first fails to verify, and how."""
+
+    #: The `seq` expected at this point.
+    seq: int
+    #: The event found there; null when the trail ends early or the event is missing.
+    event_id: str | None = None
+    #: `missing` (a gap in `seq`), `relinked` (its `prev_hash` is not the hash before it) or `altered` (its hash
+    #: does not match its columns).
+    reason: str
+
+
+class AuditChainReport(BaseModel):
+    """The result of walking one trail's chain from its start (or its last checkpoint) to its head."""
+
+    intact: bool
+    #: Events checked.
+    verified: int
+    #: The `seq` the walk started from: 1, or the event after the last checkpoint.
+    first_seq: int
+    #: The last event that verified, and its hash; compare these with a copy kept elsewhere to notice a rewrite.
+    head_seq: int | None = None
+    head_hash: str | None = None
+    #: The checkpoint the walk started from, when retention removed events.
+    checkpoint_seq: int | None = None
+    broken: AuditChainBreak | None = None

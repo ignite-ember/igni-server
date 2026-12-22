@@ -63,7 +63,7 @@ class TestDefining:
         assert (default['vcpus'], default['idle_before_pause_s']) == (1, 10)
         assert overview['caps']['max_memory_mib'] == 8192
         assert overview['quota']['awake_vm_seconds_per_month'] is None
-        assert overview['quota']['enforced'] is False
+        assert overview['quota']['enforced'] is True
 
     async def test_the_overview_counts_each_groups_people_and_names_each_apps_group(self, client, acme):
         legal = await acme.group('Legal')
@@ -275,7 +275,7 @@ class TestCapsAndQuota:
         stored = await client.put(quota, json={'awake_vm_seconds_per_month': 360000}, headers=acme.admin)
 
         assert stored.json()['awake_vm_seconds_per_month'] == 360000
-        assert (await client.get(quota, headers=acme.admin)).json()['enforced'] is False
+        assert (await client.get(quota, headers=acme.admin)).json()['enforced'] is True
 
 
 class TestTheProfileAProducerGets:

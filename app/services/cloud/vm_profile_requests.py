@@ -23,6 +23,7 @@ Refusals are the typed errors of `vm_profile_request_errors`;
 
 from __future__ import annotations
 
+from app.api.base_v1.schema.egress_host import EgressHost
 from app.api.base_v1.schema.vm_profile_requests import VmProfileRequestRecord, VmProfileRequestSettings
 from app.api.base_v1.schema.vm_profiles import ProducerVmProfile, VmProfileSettings
 from app.db.sql.models.registered_client import APP
@@ -170,9 +171,12 @@ class VmProfileRequests:
         """The profile an earlier approval made, replaced in place; or a new one."""
         existing = await self._profiles_db.get(authority.org_id, request.profile_id) if request.profile_id else None
         if existing is not None and not existing.is_default:
-            # What only the profile says (its pause, its privileged paths) stays as it is.
+            # What only the profile says (its pause, its privileged paths, its egress hosts) stays as it is.
             settings = VmProfileSettings(
-                name=existing.name, pause_max_s=existing.pause_max_s, **request.requested.model_dump()
+                name=existing.name,
+                pause_max_s=existing.pause_max_s,
+                egress_hosts=[EgressHost.model_validate(entry) for entry in existing.egress_hosts or []],
+                **request.requested.model_dump(),
             )
             await self._profiles.replace(authority.org_id, existing.id, settings, by_user_id=authority.user_id)
             return existing.id

@@ -63,8 +63,11 @@ const CEILINGS: Record<string, number> = {
   // scope-chip border; the chosen-organisations list's hairline; the card
   // grid's 1px row track (each card spans its own height in them), the
   // refused build box's hairline, the build log's 320px height and the
-  // profile page's 110px narrowest field (three to a row in its column).
-  'ui/kit.css': 102,
+  // profile page's 110px narrowest field (three to a row in its column); the
+  // egress host rows' two narrowest columns (220px, 200px), the 720px width
+  // they stack under, and the 26px a first row's remove button drops to sit
+  // level with the fields under their labels.
+  'ui/kit.css': 106,
   'pages/GroupsPage.css': 17,
   // A usage budget's meter under its setting's label: 320px to read at, no wider than the row; no token sizes a meter.
   'components/budgets/budgets.css': 1,

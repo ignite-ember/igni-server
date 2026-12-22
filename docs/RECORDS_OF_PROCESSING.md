@@ -19,7 +19,7 @@
 
 igni runs in the customer's own infrastructure and no data reaches the vendor, so the customer is the controller and there is no processor relationship to describe. What a controller cannot write without the vendor is the inventory: what the software stores, why, and for how long. That is what follows.
 
-It covers **270 classified personal-data columns across 53 tables**, plus one table whose personal data lives in a JSON payload, grouped into 9 processing activities.
+It covers **275 classified personal-data columns across 55 tables**, plus one table whose personal data lives in a JSON payload, grouped into 9 processing activities.
 
 ## Documents are processed by a paired service
 
@@ -142,7 +142,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 | Table | Held | Returned on a subject-access request | Withheld | Not personal |
 |---|---|---|---|---|
-| `audit_events` | 13 | `actor_email`, `actor_user_id`, `client_host`, `forwarded_for`, `method`, `occurred_at`, `outcome`, `route`, `status_code`, `target_id`, `target_type`, `user_agent` | `detail` | 2 |
+| `audit_events` | 13 | `actor_email`, `actor_user_id`, `client_host`, `forwarded_for`, `method`, `occurred_at`, `outcome`, `route`, `status_code`, `target_id`, `target_type`, `user_agent` | `detail` | 5 |
 
 ### Inference routing
 
@@ -176,7 +176,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 |---|---|---|---|---|
 | `org_apps` | 3 | `created_at`, `created_by_user_id`, `owner_user_id` | — | 6 |
 | `org_app_extensions` | 4 | `app_id`, `enabled_at`, `enabled_by_user_id`, `extension_id` | — | 1 |
-| `vm_profiles` | 5 | `created_at`, `created_by_user_id`, `name`, `updated_at`, `updated_by_user_id` | — | 18 |
+| `vm_profiles` | 5 | `created_at`, `created_by_user_id`, `name`, `updated_at`, `updated_by_user_id` | — | 19 |
 | `vm_profile_requests` | 6 | `decided_at`, `decided_by_user_id`, `reason`, `state`, `subject_id`, `subject_kind` | — | 8 |
 | `vm_commands` | 13 | `command`, `created_at`, `error`, `exit_code`, `finished_at`, `output`, `producer_id`, `producer_kind`, `requested_as`, `requested_by_id`, `requested_by_kind`, `started_at`, `state` | — | 6 |
 | `vm_jobs` | 7 | `cancelled_at`, `cancelled_by_id`, `command`, `created_at`, `requested_as`, `requested_by_id`, `requested_by_kind` | — | 4 |
@@ -196,7 +196,8 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 | `person_mcp_approvals` | 4 | `approved_at`, `server_name`, `source`, `user_id` | — | 1 |
 | `person_event_owner` | 3 | `owner`, `updated_at`, `user_id` | — | 1 |
 | `platform_vm_caps` | 1 | — | `updated_by_user_id` | 8 |
-| `org_vm_quotas` | 1 | — | `updated_by_user_id` | 3 |
+| `org_vm_quotas` | 1 | — | `updated_by_user_id` | 5 |
+| `platform_awake_allowance` | 0 | — | — | 3 |
 | `app_spaces` | 1 | — | `external_id` | 3 |
 | `platform_space_caps` | 1 | — | `updated_by_user_id` | 4 |
 | `org_space_quotas` | 1 | — | `updated_by_user_id` | 4 |
@@ -206,6 +207,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 | `org_capacity_quotas` | 1 | — | `updated_by_user_id` | 9 |
 | `org_model_budgets` | 1 | — | `updated_by_user_id` | 6 |
 | `named_secrets` | 5 | `name`, `scope_id`, `updated_at` | `updated_by`, `value` | 2 |
+| `secret_uses` | 5 | `producer_id`, `reported_at`, `secret_name`, `use_kind`, `use_name` | — | 4 |
 
 ### Registered services and apps
 

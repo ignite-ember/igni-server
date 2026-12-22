@@ -102,6 +102,7 @@ class VmProfilesDB(TenantData):
                         erase_after_idle_days=profile.erase_after_idle_days,
                         internet=profile.internet,
                         privileged_paths=profile.privileged_paths,
+                        egress_hosts=profile.egress_hosts,
                         pause_max_s=profile.pause_max_s,
                         updated_by_user_id=profile.updated_by_user_id,
                         updated_at=datetime.now(timezone.utc),
@@ -202,3 +203,7 @@ class OrgVmQuotaDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
         async with self.session_scope() as session:
             quota.updated_at = datetime.now(timezone.utc)
             return await session.merge(quota)
+
+    async def all(self) -> list[OrgVmQuota]:
+        async with self.session_scope() as session:
+            return list((await session.execute(select(OrgVmQuota))).scalars().all())

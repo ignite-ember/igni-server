@@ -1056,7 +1056,7 @@ GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000,
                                   "expected_memory_mib", "vcpus", "idle_before_pause_s",
                                   "packages": {"apt", "pip", "npm"}, "setup_script",
                                   "volume_max_gib", "erase_after_idle_days", "internet",
-                                  "pause_max_s", "privileged_paths"} | null,
+                                  "pause_max_s", "privileged_paths", "egress_hosts"} | null,
                       "volume_gib", "legal_hold", "layer_rebuild_at", "keep_awake_until", "changed_at"}],
        "cursor": "<opaque: pass it back as since>"}
 → 400 for a cursor the feed did not give
@@ -1355,6 +1355,7 @@ never deletable). A profile holds:
 | `volume_max_gib` | how far an admin may grow one producer's volume (§12.1), in GiB (default 50); at least `volume_gib`, else 422 |
 | `erase_after_idle_days` | **apps and their spaces only:** a VM not woken for this many days has its memory, snapshots, volume and keys erased; the app stays and its next wake starts fresh (§12.2). `null` (default) is never; 1–3650. A person's VM is never erased this way while they are a member |
 | `internet` | whether a VM with the profile may reach the internet (default `false`: only what its node allows, `[[network.allow]]`). A security grant, made per profile, never per node; a node grants it only when it may (§12.4) |
+| `egress_hosts` | with `internet`, the only host names its VMs reach on the internet: `[{"host", "ports"}]`, at most 64, each once; `host` a DNS name in lower case, `*.` first for every name below it, no address, URL or port; `ports` 1–16 numbers (empty: every port). Empty (the default) is the whole internet. Kept without effect while `internet` is false. A change is a new `version`; the feed's `profile` carries it to the gateway, and Fleet 0.1.23 enforces it per VM by name (an older node grants such a profile no internet). Enforced by address: another site on the same address is reachable too |
 | `pause_max_s` | seconds a paused VM stays in memory before its node puts it to disk (§12.5); `null` (default) is 300, `0` puts it to disk at once; 0–86400, and at most the platform's `max_pause_s` |
 | `privileged_paths` | the dangerous guest paths the profile's layer may change (§12.5), default `[]`. **Only a super admin adds one**; an org admin's save keeps the list (leave it out, or send it back) and may remove entries |
 
@@ -1375,8 +1376,14 @@ deployment's (`CLOUD_VM__CAP_MAX_MEMORY_MIB`, `__CAP_MAX_VCPUS`,
 none and 3600 s by default). The Standard profile, and the value a
 profile body leaves out, are the deployment's too (`CLOUD_VM__STANDARD_*`:
 name, memory, normal memory, vCPUs, idle, volume and its maximum). An organisation's **quota** of awake VM time
-(`awake_vm_seconds_per_month`, null unlimited) is set by a super admin
-and **reported against, never enforced**: nothing refuses a wake for it.
+(`awake_vm_seconds_per_month`, null the server's default) is set by a super admin,
+lowered if they wish by the organisation's own admins
+(`own_awake_vm_seconds_per_month`), and **enforced**: once the month's awake
+time reaches the smaller of the two, the organisation is listed by
+`GET /v1/platform/awake-quota` (`{"over": [{"org_id", "until", "message"}]}`) and the gateway
+refuses its new wakes until the next month or a higher allowance; running
+VMs finish. Its admins are told at 80% and 100%
+(`docs/design/awake-quota-enforcement.md`).
 The Fleet gateway measures the time its producers' VMs spend awake and
 reports it per organisation in aligned five-minute intervals
 (`POST /v1/platform/awake-time`, a platform call, body
@@ -1397,8 +1404,10 @@ organisation per UTC day (`org_awake_days`), and the month is the sum of its day
 | `GET /v1/portal/orgs/{org_id}/vm-profiles/{profile_id}` | the same | one profile, the same object as its entry in the list above, `last_build` included; 404 when the organisation has no profile by that id (another organisation's among them) |
 | `POST` / `PUT` / `DELETE /v1/portal/orgs/{org_id}/vm-profiles[/{profile_id}]` | the same | define (201), replace whole, delete (204; its groups and apps go back to the default) |
 | `PUT /v1/portal/orgs/{org_id}/groups/{group_id}/vm-profile`, `.../apps/{app_id}/vm-profile` `{"profile_id": id \| null}` | the same | assign; null is the default |
-| `GET` / `PUT /v1/portal/orgs/{org_id}/vm-quota` `{"awake_vm_seconds_per_month"}` | read: the same; write: super admin | the quota, with `enforced: false` |
-| `GET /v1/portal/orgs/{org_id}/awake-time[?month=YYYY-MM]` | that org's admins, super admin | `{org_id, month, used_vm_seconds, allowance_vm_seconds, enforced: false, today_vm_seconds, reported_at}` — the month (this one by default) against the quota |
+| `GET` / `PUT /v1/portal/orgs/{org_id}/vm-quota` `{"awake_vm_seconds_per_month"}` | read: the same; write: super admin | the ceiling, with the organisation's own, the server's default, the allowance in effect, `exhausted` and `enforced: true` |
+| `PUT /v1/portal/orgs/{org_id}/vm-quota/own` `{"own_awake_vm_seconds_per_month"}` | that org's admins, super admin | the organisation's own allowance, at most the ceiling (422 above it) |
+| `GET` / `PUT /v1/portal/awake-allowance` `{"awake_vm_seconds_per_month"}` | super admin | the server's default for an organisation with no ceiling; enforced at once |
+| `GET /v1/portal/orgs/{org_id}/awake-time[?month=YYYY-MM]` | that org's admins, super admin | `{org_id, month, used_vm_seconds, allowance_vm_seconds, enforced: true, exhausted, today_vm_seconds, reported_at}` — the month (this one by default) against the allowance in effect |
 | `GET /v1/portal/orgs/{org_id}/cloud-live` | that org's admins, super admin | the live view: `{reported_at, stale, interval_s, summary, figures, producers, nodes}` — every active person and app with a cloud workspace (and any awake space), awake or asleep, in an order that never depends on state, each with its `disks` while it is on a node (paused too); `nodes` only for a super admin, with their `disks`. `figures` gains `disk_space` once Fleet measures disks |
 | `GET /v1/portal/orgs/{org_id}/cloud-usage[?from&to&step]` | that org's admins, super admin | the usage history: `{start, end, step_s, resolution_s, times, vms, nodes, figures}` — per step each VM's average CPU and memory and its network in and out and disk read and write in bytes a second (asleep minutes count as nothing) and peak; `nodes` only for a super admin, with their CPU in use and CPUs. `figures` is `cpu`, `memory`, and `network` and `disk` only when Fleet reported traffic in the range: an older Fleet leaves the traffic null. `from` defaults to 24 hours before `to`, `to` to now, `step` to about 360 points; a range is at most `CLOUD_USAGE_RETENTION_DAYS` long and 1,440 points, and a step under fifteen minutes reaches back only `CLOUD_USAGE_FINE_HOURS` |
 
@@ -2332,6 +2341,7 @@ answer but one carries names, with who set each and when.
 | the same under `/v1/portal/me/secrets` | any member | the caller's own |
 | the same under `/v1/apps/{app_id}/spaces/{external_id}/secrets` | the app's own token, its own spaces only | a space's |
 | `GET /v1/me/secrets` | a producer's token: an app's, a space's, or a person's **from their cloud VM** | the merged values, `{"secrets": [{"name", "value"}]}`, by name, `Cache-Control: no-store`. A person's session on their own computer gets `[]` |
+| `PUT /v1/me/secrets/uses` `{"uses": [{"kind": "scheduled_task" \| "workflow", "name", "secrets": [NAME]}]}` | the same; a person only from their cloud VM (403 otherwise) | the scheduled tasks and workflows in the VM that limit their runs to named secrets — names only, never values — replacing the VM's last report; answers `{"stored"}`. Each secret listed on the portal then carries `used_by: [{use_kind, use_name, producer_kind, producer_name}]` for the VMs that get that scope's secrets |
 
 A `PUT` answers 201 for a new name and 200 when it replaced a value. A
 name is an environment variable's (`[A-Z_][A-Z0-9_]{0,127}`), never one
@@ -2554,8 +2564,8 @@ organisation's own database (`chat_usage`), as it is for a person:
 The organisation's usage on the portal (team scope) counts all of them;
 an app's whole use is its own rows plus its spaces', by `app_id`. There
 is no token quota enforced on model calls today — for people or
-producers — so nothing is refused for usage; the awake-time quota (§12)
-is stored, not enforced. An app's or a space's model choice is the
+producers — so nothing is refused for model usage; the awake-time
+allowance (§12) refuses new wakes once a month's is used up. An app's or a space's model choice is the
 request's, or the node's default: groups (and their pinned model) are
 people's.
 
