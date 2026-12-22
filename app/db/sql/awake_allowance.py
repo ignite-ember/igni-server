@@ -74,3 +74,8 @@ class AwakeAllowanceDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
         """Every organisation: the server's default applies to each without a ceiling."""
         async with self.session_scope() as session:
             return [str(org_id) for org_id in (await session.execute(select(Organization.id))).scalars().all()]
+
+    async def org_name(self, org_id: str) -> str | None:
+        async with self.session_scope() as session:
+            org = await session.get(Organization, org_id)
+            return org.display_name if org is not None else None

@@ -2,7 +2,7 @@
 
 Each interval is counted once per reporting client, however often it is
 sent. An organisation whose month's allowance this reaches is listed by
-`GET /v1/platform/awake-refused`, and the gateway refuses its new wakes
+`GET /v1/platform/awake-quota`, and the gateway refuses its new wakes
 (`docs/design/awake-quota-enforcement.md`).
 """
 
@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.api.base_v1.schema.awake_time import AwakeRefused, AwakeTimeReportAck, AwakeTimeReportBody
+from app.api.base_v1.schema.awake_time import AwakeQuota, AwakeTimeReportAck, AwakeTimeReportBody
 from app.db.sql.awake_time import AwakeOverlap
 from app.security.platform_caller import PlatformCaller, require_platform
 from app.services.cloud.awake_allowance import AwakeAllowance
@@ -35,8 +35,7 @@ async def report_awake_time(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
 
-@router.get('/awake-refused', response_model=AwakeRefused)
-async def awake_refused(_caller: PlatformCaller = Depends(require_platform)) -> AwakeRefused:
-    """The organisations whose awake allowance for the current UTC month is used up: refuse their new wakes."""
-    today = datetime.now(timezone.utc).date()
-    return AwakeRefused(month=AwakeAllowance.month_of(today), org_ids=await AwakeAllowance().refused(today=today))
+@router.get('/awake-quota', response_model=AwakeQuota)
+async def awake_quota(_caller: PlatformCaller = Depends(require_platform)) -> AwakeQuota:
+    """Every organisation at or over this month's awake allowance: the gateway refuses wakes of its sleeping VMs."""
+    return AwakeQuota(over=await AwakeAllowance().over(today=datetime.now(timezone.utc).date()))

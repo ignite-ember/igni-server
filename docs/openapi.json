@@ -1742,26 +1742,46 @@
         "title": "AvailableModels",
         "type": "object"
       },
-      "AwakeRefused": {
-        "description": "The organisations whose allowance for `month` is used up: the gateway refuses their new wakes.",
+      "AwakeQuota": {
+        "description": "`GET /v1/platform/awake-quota`: every organisation at or over its month's allowance (Fleet 0.1.23).",
         "properties": {
-          "month": {
-            "title": "Month",
-            "type": "string"
-          },
-          "org_ids": {
+          "over": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/AwakeQuotaOver"
             },
-            "title": "Org Ids",
+            "title": "Over",
             "type": "array"
           }
         },
         "required": [
-          "month",
-          "org_ids"
+          "over"
         ],
-        "title": "AwakeRefused",
+        "title": "AwakeQuota",
+        "type": "object"
+      },
+      "AwakeQuotaOver": {
+        "description": "One organisation over its allowance: the gateway refuses wakes that would start or resume its VMs.",
+        "properties": {
+          "message": {
+            "maxLength": 200,
+            "title": "Message",
+            "type": "string"
+          },
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          },
+          "until": {
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "until",
+          "message"
+        ],
+        "title": "AwakeQuotaOver",
         "type": "object"
       },
       "AwakeTimeReportAck": {
@@ -24696,16 +24716,16 @@
         ]
       }
     },
-    "/v1/platform/awake-refused": {
+    "/v1/platform/awake-quota": {
       "get": {
-        "description": "The organisations whose awake allowance for the current UTC month is used up: refuse their new wakes.",
-        "operationId": "awake_refused_v1_platform_awake_refused_get",
+        "description": "Every organisation at or over this month's awake allowance: the gateway refuses wakes of its sleeping VMs.",
+        "operationId": "awake_quota_v1_platform_awake_quota_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AwakeRefused"
+                  "$ref": "#/components/schemas/AwakeQuota"
                 }
               }
             },
@@ -24717,7 +24737,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Awake Refused",
+        "summary": "Awake Quota",
         "tags": [
           "Platform - Cloud use"
         ]

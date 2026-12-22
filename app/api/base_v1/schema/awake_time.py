@@ -57,9 +57,17 @@ class OrgAwakeTime(BaseModel):
     reported_at: datetime | None
 
 
-class AwakeRefused(BaseModel):
-    """The organisations whose allowance for `month` is used up: the gateway refuses their new wakes."""
+class AwakeQuotaOver(BaseModel):
+    """One organisation over its allowance: the gateway refuses wakes that would start or resume its VMs."""
 
-    #: `YYYY-MM`, UTC; the list holds for this month only.
-    month: str
-    org_ids: list[str]
+    org_id: str
+    #: When the refusal lifts by itself: the start of the next calendar month, UTC (`YYYY-MM-DDTHH:MM:SSZ`).
+    until: str
+    #: The sentence a person is shown; the gateway uses at most 200 characters.
+    message: str = Field(max_length=200)
+
+
+class AwakeQuota(BaseModel):
+    """`GET /v1/platform/awake-quota`: every organisation at or over its month's allowance (Fleet 0.1.23)."""
+
+    over: list[AwakeQuotaOver]

@@ -1,4 +1,4 @@
-"""Enforcing the awake allowance: the month it runs out, `GET /v1/platform/awake-refused` lists the organisation and
+"""Enforcing the awake allowance: the month it runs out, `GET /v1/platform/awake-quota` lists the organisation and
 the gateway refuses its new wakes; the organisation's admins are told at 80% and at 100%.
 
 The allowance in effect is the smaller of the super admin's ceiling (or, without one, the server's default) and the
@@ -7,9 +7,11 @@ organisation's own. Checked after every awake-time report and every change to an
 
 from __future__ import annotations
 
+import calendar
 from calendar import monthrange
-from datetime import date
+from datetime import date, timedelta
 
+from app.api.base_v1.schema.awake_time import AwakeQuotaOver
 from app.db.sql.awake_allowance import AwakeAllowanceDB
 from app.db.sql.awake_time import AwakeTimeDB
 from app.db.sql.models.org_vm_quota import OrgVmQuota
@@ -106,6 +108,23 @@ class AwakeAllowance:
             created = written[0].created_at
             await self._nudger.wake({ref.user_id for ref in written}, cursor=created.isoformat() if created else '')
 
-    async def refused(self, *, today: date) -> list[str]:
-        """The organisations whose allowance for this month is used up."""
-        return [row.org_id for row in await self._db.exhausted(self.month_of(today))]
+    async def over(self, *, today: date) -> list[AwakeQuotaOver]:
+        """The organisations whose allowance for this month is used up, as the gateway reads them."""
+        first = today.replace(day=1)
+        following = (first + timedelta(days=32)).replace(day=1)
+        until = f'{following.isoformat()}T00:00:00Z'
+        month = f'{calendar.month_name[today.month]} {today.year}'
+        found: list[AwakeQuotaOver] = []
+        for row in await self._db.exhausted(self.month_of(today)):
+            allowance = self.effective(row, await self.server_default())
+            hours = (allowance or 0) // 3600
+            name = await self._db.org_name(row.org_id) or 'Your organisation'
+            found.append(
+                AwakeQuotaOver(
+                    org_id=row.org_id,
+                    until=until,
+                    message=f'{name} has used its {hours} awake VM-hours for {month}; ask an organisation admin '
+                    'to raise it.'[:200],
+                )
+            )
+        return found

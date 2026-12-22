@@ -1380,7 +1380,7 @@ name, memory, normal memory, vCPUs, idle, volume and its maximum). An organisati
 lowered if they wish by the organisation's own admins
 (`own_awake_vm_seconds_per_month`), and **enforced**: once the month's awake
 time reaches the smaller of the two, the organisation is listed by
-`GET /v1/platform/awake-refused` (`{"month", "org_ids"}`) and the gateway
+`GET /v1/platform/awake-quota` (`{"over": [{"org_id", "until", "message"}]}`) and the gateway
 refuses its new wakes until the next month or a higher allowance; running
 VMs finish. Its admins are told at 80% and 100%
 (`docs/design/awake-quota-enforcement.md`).

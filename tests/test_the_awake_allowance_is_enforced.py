@@ -5,6 +5,7 @@ warned at 80% and 100%, and an organisation's admins set an allowance of their o
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import re
 
 import pytest
 from sqlalchemy import text
@@ -13,7 +14,7 @@ from app.db.sql.tenancy import TenantSessions
 from tests.cloud_world import CloudOrg, make_super_admin, platform, shared_plane
 
 _REPORT = '/platform/awake-time'
-_REFUSED = '/platform/awake-refused'
+_REFUSED = '/platform/awake-quota'
 _HOUR = 3600
 
 
@@ -56,9 +57,12 @@ class _Cloud:
         assert response.status_code == 200, response.text
 
     async def refused(self) -> dict:
+        """The answer, checked against what Fleet's gateway parses, as `{month, org_ids}` for the assertions."""
         response = await self.client.get(_REFUSED, headers=self.gateway)
         assert response.status_code == 200, response.text
-        return response.json()
+        body = response.json()
+        _parses_as_fleet_does(body)
+        return {'month': _month(), 'org_ids': [entry['org_id'] for entry in body['over']]}
 
     @staticmethod
     async def told(org: CloudOrg) -> list[tuple[str, str]]:
@@ -72,6 +76,17 @@ class _Cloud:
 @pytest.fixture
 def cloud(client, gateway) -> _Cloud:
     return _Cloud(client, gateway)
+
+
+def _parses_as_fleet_does(body: dict) -> None:
+    """`crates/gateway/src/awake_quota.rs::parse`: `{"over": [{"org_id", "until"?, "message"?}]}`, `until` as
+    `YYYY-MM-DDTHH:MM:SS[.f](Z|+00:00)` (`igni_licence::parse_utc`), `message` read to 200 characters."""
+    assert set(body) == {'over'} and isinstance(body['over'], list)
+    for entry in body['over']:
+        assert set(entry) <= {'org_id', 'until', 'message'}
+        assert isinstance(entry['org_id'], str) and entry['org_id']
+        assert re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|\+00:00)', entry['until']), entry['until']
+        assert isinstance(entry['message'], str) and 0 < len(entry['message']) <= 200
 
 
 def _month() -> str:
@@ -101,6 +116,11 @@ class TestRefusingWakes:
         await cloud.awake(acme, 4 * _HOUR)
 
         assert (await cloud.refused())['org_ids'] == [acme.org_id]
+        entry = (await client.get(_REFUSED, headers=cloud.gateway)).json()['over'][0]
+        now = datetime.now(timezone.utc)
+        following = (now.replace(day=1) + timedelta(days=32)).replace(day=1)
+        assert entry['until'] == f'{following:%Y-%m-01}T00:00:00Z'
+        assert entry['message'].startswith('acme has used its 10 awake VM-hours for ')
         shown = (await client.get(f'/portal/orgs/{acme.org_id}/awake-time', headers=acme.admin)).json()
         assert (shown['exhausted'], shown['allowance_vm_seconds'], shown['enforced']) == (True, 10 * _HOUR, True)
         quota = (await client.get(f'/portal/orgs/{acme.org_id}/vm-quota', headers=acme.admin)).json()

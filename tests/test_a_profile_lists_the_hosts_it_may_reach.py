@@ -4,6 +4,8 @@ Fleet, which enforces it per VM (`docs/design/per-profile-egress.md` in Fleet).
 
 from __future__ import annotations
 
+import re
+
 from pydantic import ValidationError
 import pytest
 
@@ -159,6 +161,15 @@ class TestTheFeed:
 
         assert served['internet'] is True
         assert served['egress_hosts'] == made['egress_hosts']
+        # As Fleet's `HostRule` (deny_unknown_fields) and `validate` read it: `host`, `ports` as u16 1-65535, at
+        # most 16; the name after a leading `*.` lower case, two labels or more, each 1-63 of `a-z 0-9 -`.
+        for rule in served['egress_hosts']:
+            assert set(rule) <= {'host', 'ports'}
+            assert all(isinstance(p, int) and 1 <= p <= 65535 for p in rule['ports']) and len(rule['ports']) <= 16
+            name = rule['host'].removeprefix('*.')
+            labels = name.split('.')
+            assert len(name) <= 253 and len(labels) >= 2
+            assert all(re.fullmatch(r'(?!-)[a-z0-9-]{1,63}(?<!-)', label) for label in labels), rule['host']
 
     async def test_a_profile_without_a_list_serves_an_empty_one(self, client, acme):
         app = await acme.app()
