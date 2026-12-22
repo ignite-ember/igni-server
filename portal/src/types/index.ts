@@ -1146,6 +1146,8 @@ export interface VmProfileSettings {
    * (air-gapped, or without the capability) keeps the VM internal-only.
    */
   internet?: boolean
+  /** With `internet`, the only hosts its workspaces reach; empty: the whole internet. Absent before 0.19. */
+  egress_hosts?: EgressHost[]
   /** Seconds a paused VM stays in memory before it goes to disk; null: 300. At most the server's `max_pause_s`. */
   pause_max_s?: number | null
   /**
@@ -1331,6 +1333,12 @@ export interface VmRequester {
   kind: string
   id: string
   acting_as: 'producer' | 'org_admin' | 'super_admin'
+}
+
+/** A host name a profile's workspaces may reach, and its ports (empty: every port). */
+export interface EgressHost {
+  host: string
+  ports?: number[]
 }
 
 /** One command in one VM — and its audit record. */

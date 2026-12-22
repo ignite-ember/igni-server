@@ -82,7 +82,12 @@ def _audit_saved(request: Request, saved: VmProfileSaved) -> None:
     profile = saved.profile
     RequestAudit.of(request).set_target(target_type='vm_profile', target_id=profile.id)
     RequestAudit.of(request).add_detail(
-        VmProfileSavedAudit(name=profile.name, version=profile.version, internet=profile.internet)
+        VmProfileSavedAudit(
+            name=profile.name,
+            version=profile.version,
+            internet=profile.internet,
+            egress_hosts=[entry.host for entry in profile.egress_hosts],
+        )
     )
     if profile.privileged_paths != saved.privileged_paths_before:
         RequestAudit.of(request).add_detail(

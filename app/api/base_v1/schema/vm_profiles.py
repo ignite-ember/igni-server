@@ -8,9 +8,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, Field, model_validator, StringConstraints
+from pydantic import BaseModel, Field, field_validator, model_validator, StringConstraints
 
 from app.api.base_v1.schema.effective_vm_profile import EffectiveVmProfile, VmPackages
+from app.api.base_v1.schema.egress_host import EgressHost, EgressHosts, MAX_EGRESS_HOSTS
 from app.api.base_v1.schema.last_layer_build import LastLayerBuild
 from app.api.base_v1.schema.vm_commands import Requester
 from app.config import settings
@@ -110,6 +111,15 @@ class VmProfileSettings(VmProfileShape):
     privileged_paths: list[Annotated[str, StringConstraints(max_length=512)]] | None = Field(
         default=None, max_length=MAX_PRIVILEGED_PATHS
     )
+    #: With `internet`, the only host names its VMs reach on the internet (and on which ports); empty: the whole
+    #: internet. Kept but without effect while `internet` is false. Fleet 0.1.23 enforces it per VM by name; an
+    #: older node grants such a profile no internet at all.
+    egress_hosts: list[EgressHost] = Field(default_factory=list, max_length=MAX_EGRESS_HOSTS)
+
+    @field_validator('egress_hosts')
+    @classmethod
+    def _egress_once(cls, hosts: list[EgressHost]) -> list[EgressHost]:
+        return EgressHosts.checked(hosts)
 
 
 class VmProfileResponse(VmProfileSettings):
