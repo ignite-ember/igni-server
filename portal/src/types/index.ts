@@ -1101,16 +1101,16 @@ export interface OrgApp {
   group_name?: string | null
   /** How the tool calls in its workspaces are approved. Optional: older servers leave it out (ask). */
   approvals?: AppApprovalsMode
-  /** The loosest mode the people using it may switch to. Optional: older servers leave it out (Ask). */
-  user_mode_limit?: AppUserModeLimit
+  /** The modes besides Ask (always open) the people using it may switch to. Optional: older servers leave it out. */
+  user_modes?: AppUserMode[]
   created_at: string
 }
 
 /** `ask` a connected client, decide by the group's `rules`, or approve every call in the `sandbox`. */
 export type AppApprovalsMode = 'ask' | 'rules' | 'sandbox'
 
-/** igni's mode names: `default` (Ask), `acceptEdits` (Accept edits) or `bypassPermissions` (Auto). */
-export type AppUserModeLimit = 'default' | 'acceptEdits' | 'bypassPermissions'
+/** igni's mode names: `dontAsk` (Strict), `plan`, `acceptEdits` (Accept edits), `bypassPermissions` (Auto). */
+export type AppUserMode = 'dontAsk' | 'plan' | 'acceptEdits' | 'bypassPermissions'
 
 export interface OrgAppList {
   apps: OrgApp[]

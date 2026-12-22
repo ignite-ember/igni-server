@@ -95,7 +95,7 @@ const SECRETS = {
 const ISORA_APP = {
   app_id: 'a-isora', client_id: 'a-isora', name: 'Isora', owner_user_id: 'demo-user-001', owner_email: 'alex.chen@example.invalid',
   thumbprint: 'NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs', vm_profile_id: 'p-isora', group_id: 'g-isora', group_name: 'Isora tenants',
-  approvals: 'ask', user_mode_limit: 'default', created_at: '2026-11-20T10:00:00Z',
+  approvals: 'ask', user_modes: ['dontAsk', 'plan'], created_at: '2026-11-20T10:00:00Z',
 }
 
 function routes(over: Record<string, unknown>): Record<string, unknown> {
@@ -239,7 +239,7 @@ const SHOTS: { name: string; run: (page: Page, mode: 'light' | 'dark') => Promis
   {
     name: '10-app-modes-auto',
     run: async (page, mode) => {
-      await open(page, mode, '/apps/a-isora', { 'GET /v1/portal/apps/a-isora': { ...ISORA_APP, user_mode_limit: 'bypassPermissions' } })
+      await open(page, mode, '/apps/a-isora', { 'GET /v1/portal/apps/a-isora': { ...ISORA_APP, user_modes: ['dontAsk', 'plan', 'acceptEdits', 'bypassPermissions'] } })
       await shoot(region(page, 'Approvals'), '10-app-modes-auto', mode)
     },
   },

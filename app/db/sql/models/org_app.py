@@ -10,7 +10,8 @@ acts only as itself, never on behalf of a person (`docs/service-identity.md` §1
 from datetime import datetime, timezone
 from typing import Final, Literal
 
-from sqlalchemy import CheckConstraint, Column, ForeignKey, func, Integer, SmallInteger, Text, TIMESTAMP
+from sqlalchemy import CheckConstraint, Column, ForeignKey, func, Integer, SmallInteger, Text, text, TIMESTAMP
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped
 
 from app.db.sql.models import TenantBase
@@ -25,15 +26,13 @@ SANDBOX: Final = 'sandbox'
 
 ApprovalsMode = Literal['ask', 'rules', 'sandbox']
 
-#: The loosest permission mode the people using an app may switch their session to (igni-core's mode names).
-#: Asks before every call that needs it; Strict and Plan, which are stricter, stay open. Every app's default.
-USERS_ASK: Final = 'default'
-#: File edits run without asking; everything else still asks.
-USERS_ACCEPT_EDITS: Final = 'acceptEdits'
-#: Auto: no approvals at all.
-USERS_AUTO: Final = 'bypassPermissions'
-
-UserModeLimit = Literal['default', 'acceptEdits', 'bypassPermissions']
+#: The permission modes, besides Ask (`default`, always open), the people using an app may switch their chat to
+#: (igni-core's names): Strict (`dontAsk`), Plan (`plan`), Accept edits (`acceptEdits`), Auto (`bypassPermissions`).
+UserMode = Literal['dontAsk', 'plan', 'acceptEdits', 'bypassPermissions']
+#: Every app's until its admin changes them: Strict and Plan, never Accept edits or Auto.
+DEFAULT_USER_MODES: Final[tuple[str, ...]] = ('dontAsk', 'plan')
+#: Every mode an app may open for its users, in the order they are stored and shown.
+USER_MODES: Final[tuple[str, ...]] = ('dontAsk', 'plan', 'acceptEdits', 'bypassPermissions')
 
 
 class OrgApp(TenantBase):
@@ -42,9 +41,6 @@ class OrgApp(TenantBase):
         CheckConstraint('max_running BETWEEN 1 AND 100000', name='ck_org_apps_max_running'),
         CheckConstraint('priority BETWEEN 1 AND 9', name='ck_org_apps_priority'),
         CheckConstraint("approvals IN ('ask', 'rules', 'sandbox')", name='ck_org_apps_approvals'),
-        CheckConstraint(
-            "user_mode_limit IN ('default', 'acceptEdits', 'bypassPermissions')", name='ck_org_apps_user_mode_limit'
-        ),
     )
 
     #: The registered client's id — a different database, so no foreign key.
@@ -65,8 +61,13 @@ class OrgApp(TenantBase):
     priority: Mapped[int | None] = Column(SmallInteger, nullable=True)
     """How the tool calls in its VMs, its spaces' included, are approved: `ask`, `rules` or `sandbox`."""
     approvals: Mapped[str] = Column(Text, nullable=False, default=ASK, server_default=ASK)
-    """The loosest mode its users may switch to: `default` (Ask), `acceptEdits` or `bypassPermissions` (Auto)."""
-    user_mode_limit: Mapped[str] = Column(Text, nullable=False, default=USERS_ASK, server_default=USERS_ASK)
+    """The modes besides Ask its users may switch to, in `UserMode` order."""
+    user_modes: Mapped[list[str]] = Column(
+        JSONB,
+        nullable=False,
+        default=lambda: list(DEFAULT_USER_MODES),
+        server_default=text('\'["dontAsk", "plan"]\'::jsonb'),
+    )
     created_at: Mapped[datetime] = Column(
         TIMESTAMP(timezone=True),
         nullable=False,

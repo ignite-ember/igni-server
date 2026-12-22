@@ -332,7 +332,7 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'org_apps.max_running',
         'org_apps.priority',
         'org_apps.approvals',
-        'org_apps.user_mode_limit',
+        'org_apps.user_modes',
         'vm_profiles.max_running',
         'org_model_budgets.org_id',
         'org_model_budgets.model',

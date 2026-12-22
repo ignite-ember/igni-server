@@ -189,10 +189,10 @@ class AppApprovalsSetAudit(BaseModel):
     approvals: Change
 
 
-class AppUserModeLimitSetAudit(BaseModel):
-    """The loosest mode an app's users may switch to, changed (`default`, `acceptEdits`, `bypassPermissions`)."""
+class AppUserModesSetAudit(BaseModel):
+    """The modes besides Ask an app's users may switch to, changed: a list of igni-core mode names."""
 
-    user_mode_limit: Change
+    user_modes: PathsChange
 
 
 class GroupModeChangedAudit(BaseModel):

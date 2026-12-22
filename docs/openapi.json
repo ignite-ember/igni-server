@@ -10957,15 +10957,18 @@
             "title": "Thumbprint",
             "type": "string"
           },
-          "user_mode_limit": {
-            "default": "default",
-            "enum": [
-              "default",
-              "acceptEdits",
-              "bypassPermissions"
-            ],
-            "title": "User Mode Limit",
-            "type": "string"
+          "user_modes": {
+            "items": {
+              "enum": [
+                "dontAsk",
+                "plan",
+                "acceptEdits",
+                "bypassPermissions"
+              ],
+              "type": "string"
+            },
+            "title": "User Modes",
+            "type": "array"
           },
           "vm_profile_id": {
             "anyOf": [
@@ -17166,21 +17169,19 @@
               }
             ]
           },
-          "user_mode_limit": {
+          "user_modes": {
             "anyOf": [
               {
-                "enum": [
-                  "default",
-                  "acceptEdits",
-                  "bypassPermissions"
-                ],
-                "type": "string"
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "User Mode Limit"
+            "title": "User Modes"
           }
         },
         "required": [
@@ -18383,21 +18384,25 @@
             ],
             "title": "Owner User Id"
           },
-          "user_mode_limit": {
+          "user_modes": {
             "anyOf": [
               {
-                "enum": [
-                  "default",
-                  "acceptEdits",
-                  "bypassPermissions"
-                ],
-                "type": "string"
+                "items": {
+                  "enum": [
+                    "dontAsk",
+                    "plan",
+                    "acceptEdits",
+                    "bypassPermissions"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "User Mode Limit"
+            "title": "User Modes"
           }
         },
         "title": "UpdateAppRequest",

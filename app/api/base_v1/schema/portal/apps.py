@@ -5,7 +5,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from app.api.base_v1.schema.retention import ErasureRecord
-from app.db.sql.models.org_app import ApprovalsMode, UserModeLimit
+from app.db.sql.models.org_app import ApprovalsMode, UserMode
 from app.services.identity.jwk import SubmittedJwks
 
 
@@ -31,15 +31,19 @@ class UpdateAppRequest(BaseModel):
     group_id: str | None = Field(default=None, min_length=1)
     #: How the tool calls in its VMs are approved: `ask`, `rules` or `sandbox`. Left out, unchanged.
     approvals: ApprovalsMode | None = None
-    #: The loosest mode its users may switch to: `default` (Ask), `acceptEdits` or `bypassPermissions` (Auto).
-    #: Left out, unchanged.
-    user_mode_limit: UserModeLimit | None = None
+    #: Every mode besides Ask its users may switch to, replacing the app's set: `dontAsk` (Strict), `plan`,
+    #: `acceptEdits`, `bypassPermissions` (Auto). Left out, unchanged.
+    user_modes: list[UserMode] | None = None
 
 
 class ReplaceAppKeysRequest(BaseModel):
     """A key rotation: the app's new public keys, replacing the old ones."""
 
     jwks: SubmittedJwks
+
+
+def _default_user_modes() -> list[UserMode]:
+    return ['dontAsk', 'plan']
 
 
 class OrgAppResponse(BaseModel):
@@ -61,8 +65,8 @@ class OrgAppResponse(BaseModel):
     group_name: str | None = None
     #: How the tool calls in its VMs, its spaces' included, are approved.
     approvals: ApprovalsMode = 'ask'
-    #: The loosest mode the people using it may switch to; Strict and Plan are always open.
-    user_mode_limit: UserModeLimit = 'default'
+    #: The modes besides Ask (always open) the people using it may switch to.
+    user_modes: list[UserMode] = Field(default_factory=_default_user_modes)
     created_at: datetime
 
 

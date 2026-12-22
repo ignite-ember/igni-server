@@ -1234,18 +1234,20 @@ the audit entry of every call it decided (igni-core
 `docs/design/sandbox-approvals.md`).
 
 **The modes the app's users may pick.** An app embeds igni for its own
-users, who are not the organisation's people, so the org admin also sets
-the loosest permission mode those users may switch their session to
-(`org_apps.user_mode_limit`): `default` (Ask, every app's until changed),
-`acceptEdits` or `bypassPermissions` (Auto). Strict and Plan, which are
-stricter, are always open. It is the pack's `user_mode_limit` claim, signed
+users, who are not the organisation's people, so the org admin also
+switches on, one by one, each permission mode those users may switch their
+session to besides Ask (`default`, always open): Strict (`dontAsk`), Plan
+(`plan`), Accept edits (`acceptEdits`) and Auto (`bypassPermissions`).
+Every app starts with Strict and Plan on and Accept edits and Auto off
+(`org_apps.user_modes`). The set is the pack's `user_modes` claim, signed
 with the rest and only in a machine's pack, so a person's pack, signature
-and ETag are unchanged. igni (from igni-core wave 2) refuses any switch past
-it — the RPC, the slash commands, the chip — with `mode_refused`, and leaves
-it out of `get_permission_mode`'s `allowed`; an igni from before it ignores
-the claim. It limits what a person picks, not the VM's approvals policy
-above. Like that policy, it applies while the app is in a group. Every
-change is audited (`user_mode_limit`: from, to).
+and ETag are unchanged. igni (from igni-core wave 2) refuses a person's
+switch to any mode not in it — the RPC, the slash commands, the chip — with
+`mode_refused`, and leaves it out of `get_permission_mode`'s `allowed`; the
+agent's own move into plan mode is not a person's pick and is not refused.
+An igni from before it ignores the claim. It limits what a person picks,
+not the VM's approvals policy above. Like that policy, it applies while the
+app is in a group. Every change is audited (`user_modes`: from, to).
 
 ### 11.5 Running limits: how many workspaces run at once, and who waits
 

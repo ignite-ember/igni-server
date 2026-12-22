@@ -1,14 +1,15 @@
 /**
- * Which modes the people using an app may switch their chat to, saved
- * inline as it changes. Auto is off until an admin turns it on; an app from
- * an older server, with no limit, reads as Ask and Strict.
+ * Which modes the people using an app may switch their chat to: one switch
+ * per mode, saved as it flips. Ask is always on; Strict and Plan are on and
+ * Accept edits and Auto off until an admin changes them. An app from an
+ * older server, with no set, reads as Strict and Plan.
  */
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../test/render'
 import { server } from '../../../test/server'
-import { chooseOption } from '../../../test/chooseOption'
 import type { OrgApp } from '../../../types'
 import { AppUserModes } from '../AppUserModes'
 
@@ -23,7 +24,7 @@ const ISORA: OrgApp = {
   group_id: 'g-isora',
   group_name: 'Isora',
   approvals: 'ask',
-  user_mode_limit: 'default',
+  user_modes: ['dontAsk', 'plan'],
   created_at: '2026-10-26T10:00:00Z',
 }
 
@@ -38,46 +39,68 @@ function recordPatches(answer: () => Response = () => HttpResponse.json(ISORA)) 
   return sent
 }
 
+const switchFor = (label: string) => screen.getByRole('switch', { name: `Allow ${label}` })
+
 describe('AppUserModes', () => {
-  test('turns Auto on for the app users, saving only this field', async () => {
+  test('shows one switch per mode, Ask on and fixed, Auto off', () => {
+    renderWithProviders(<AppUserModes app={ISORA} onFeedback={() => {}} />)
+    expect(switchFor('Ask')).toBeChecked()
+    expect(switchFor('Ask')).toBeDisabled()
+    expect(switchFor('Strict')).toBeChecked()
+    expect(switchFor('Plan')).toBeChecked()
+    expect(switchFor('Accept edits')).not.toBeChecked()
+    expect(switchFor('Auto')).not.toBeChecked()
+    expect(screen.getByText(/Always available/)).toBeInTheDocument()
+  })
+
+  test('turning Auto on sends the whole set, in order, and says saved on that row', async () => {
     const sent = recordPatches()
     renderWithProviders(<AppUserModes app={ISORA} onFeedback={() => {}} />)
 
-    await chooseOption(screen.getByRole('combobox', { name: 'Modes its users may pick' }), 'bypassPermissions')
+    await userEvent.click(switchFor('Auto'))
 
-    await expect.poll(() => sent).toEqual([{ user_mode_limit: 'bypassPermissions' }])
+    await expect.poll(() => sent).toEqual([{ user_modes: ['dontAsk', 'plan', 'bypassPermissions'] }])
     expect(await screen.findByText('Saved')).toBeInTheDocument()
   })
 
-  test('says Auto stays off by default, and Plan is always open', () => {
+  test('turning Plan off keeps the others', async () => {
+    const sent = recordPatches()
     renderWithProviders(<AppUserModes app={ISORA} onFeedback={() => {}} />)
-    expect(screen.getByText(/Auto stays off\. Plan is always open\./)).toBeInTheDocument()
+
+    await userEvent.click(switchFor('Plan'))
+
+    await expect.poll(() => sent).toEqual([{ user_modes: ['dontAsk'] }])
   })
 
-  test('says what still holds when Auto is allowed', () => {
-    renderWithProviders(<AppUserModes app={{ ...ISORA, user_mode_limit: 'bypassPermissions' }} onFeedback={() => {}} />)
-    expect(screen.getByText(/no approvals at all\. The safety check/)).toBeInTheDocument()
+  test("Auto's description says what still holds", () => {
+    renderWithProviders(<AppUserModes app={ISORA} onFeedback={() => {}} />)
+    expect(
+      screen.getByText('No approvals at all; the safety check, deny rules, secrets and network policy still hold.'),
+    ).toBeInTheDocument()
   })
 
-  test('an app in no group is told the limit takes effect in one', () => {
+  test('an app in no group is told the modes take effect in one', () => {
     renderWithProviders(<AppUserModes app={{ ...ISORA, group_id: null, group_name: null }} onFeedback={() => {}} />)
     expect(screen.getByText(/Takes effect while the app is in a group/)).toBeInTheDocument()
   })
 
-  test('an app from an older server reads as Ask and Strict', () => {
+  test('an app from an older server reads as Strict and Plan', () => {
     const older: OrgApp = { ...ISORA }
-    delete older.user_mode_limit
+    delete older.user_modes
     renderWithProviders(<AppUserModes app={older} onFeedback={() => {}} />)
-    expect(screen.getByRole('combobox', { name: 'Modes its users may pick' })).toHaveTextContent('Ask and Strict')
+    expect(switchFor('Strict')).toBeChecked()
+    expect(switchFor('Plan')).toBeChecked()
+    expect(switchFor('Auto')).not.toBeChecked()
   })
 
-  test('a refused save is reported', async () => {
+  test('a refused save is reported and nothing says saved', async () => {
     recordPatches(() => HttpResponse.json({ detail: 'No such app' }, { status: 404 }))
     const told: string[] = []
     renderWithProviders(<AppUserModes app={ISORA} onFeedback={(_, text) => told.push(String(text))} />)
 
-    await chooseOption(screen.getByRole('combobox', { name: 'Modes its users may pick' }), 'acceptEdits')
+    await userEvent.click(switchFor('Accept edits'))
 
     await expect.poll(() => told.length).toBe(1)
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument()
   })
 })
