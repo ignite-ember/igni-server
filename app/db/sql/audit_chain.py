@@ -32,6 +32,19 @@ class AuditChain:
         return occurred_at.astimezone(timezone.utc).isoformat(timespec='microseconds')
 
     @classmethod
+    def link(cls, rows: list[Any], *, after_seq: int = 0, after_hash: str = GENESIS) -> list[Any]:
+        """Chain `rows`, in order, after the event (`after_seq`, `after_hash`); the same rows, numbered and hashed."""
+        seq, prev_hash = after_seq, after_hash
+        for row in rows:
+            seq += 1
+            row.seq = seq
+            row.prev_hash = prev_hash
+            row.detail = cls.detail(row.detail)
+            row.hash = cls.digest(row, prev_hash)
+            prev_hash = row.hash
+        return rows
+
+    @classmethod
     def digest(cls, row: Any, prev_hash: str) -> str:
         """The hash of `row` (any object with the audit columns and `seq`) chained to `prev_hash`."""
         encoded = json.dumps(

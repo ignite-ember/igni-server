@@ -51,9 +51,13 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime, timezone
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.db.sql import SQLAlchemySessionManager
+from app.db.sql.audit_chain import AuditChain
 from app.db.sql.models import load_all_models
-from app.db.sql.models.audit_event import AuditEvent, DeploymentAuditEvent
+from app.db.sql.models.audit_event import AuditColumns, AuditEvent, DeploymentAuditEvent
 from app.db.sql.models.chat_usage import ChatUsage
 from app.db.sql.models.inference_node import InferenceNode
 from app.db.sql.models.notification import Notification
@@ -131,23 +135,29 @@ class DrillSeed:
                     created_at=self.now,
                 )
             )
-            for index, (route, code, outcome) in enumerate(
-                (
-                    ('/v1/portal/me/revoke-sessions', 200, 'allowed'),
-                    ('/v1/sign-in', 401, 'denied'),
+            # Chained as `AuditEventDB.record` chains them, after whatever the trail already holds.
+            session.add_all(
+                await self._chained(
+                    session,
+                    [
+                        DeploymentAuditEvent(
+                            id=f'drill-audit-{index}',
+                            method='POST',
+                            route=route,
+                            status_code=code,
+                            outcome=outcome,
+                            actor_user_id='drill-user' if outcome == 'allowed' else None,
+                            occurred_at=self.now,
+                        )
+                        for index, (route, code, outcome) in enumerate(
+                            (
+                                ('/v1/portal/me/revoke-sessions', 200, 'allowed'),
+                                ('/v1/sign-in', 401, 'denied'),
+                            )
+                        )
+                    ],
                 )
-            ):
-                session.add(
-                    DeploymentAuditEvent(
-                        id=f'drill-audit-{index}',
-                        method='POST',
-                        route=route,
-                        status_code=code,
-                        outcome=outcome,
-                        actor_user_id='drill-user' if outcome == 'allowed' else None,
-                        occurred_at=self.now,
-                    )
-                )
+            )
 
     async def active_organisation(self) -> str:
         """Provisioned the way a first request provisions it, then filled."""
@@ -190,19 +200,24 @@ class DrillSeed:
                     total_tokens=46,
                 )
             )
-            for index in range(3):
-                session.add(
-                    AuditEvent(
-                        id=f'drill-org-a-audit-{index}',
-                        org_id=ACTIVE_ORG,
-                        method='POST',
-                        route='/v1/portal/org/groups',
-                        status_code=200,
-                        outcome='allowed',
-                        actor_user_id='drill-user',
-                        occurred_at=self.now,
-                    )
+            session.add_all(
+                await self._chained(
+                    session,
+                    [
+                        AuditEvent(
+                            id=f'drill-org-a-audit-{index}',
+                            org_id=ACTIVE_ORG,
+                            method='POST',
+                            route='/v1/portal/org/groups',
+                            status_code=200,
+                            outcome='allowed',
+                            actor_user_id='drill-user',
+                            occurred_at=self.now,
+                        )
+                        for index in range(3)
+                    ],
                 )
+            )
         return database
 
     async def detached_organisation(self) -> str:
@@ -210,20 +225,33 @@ class DrillSeed:
         database = await TenantRegistryDB().database_of(DETACHED_ORG)
         async with TenantSessions().session_scope(DETACHED_ORG) as session:
             session.add(OrgGroup(id='drill-t-group-b', org_id=DETACHED_ORG, name='Gone group'))
-            session.add(
-                AuditEvent(
-                    id='drill-org-b-audit-0',
-                    org_id=DETACHED_ORG,
-                    method='DELETE',
-                    route='/v1/portal/org',
-                    status_code=204,
-                    outcome='allowed',
-                    actor_user_id='drill-user',
-                    occurred_at=self.now,
+            session.add_all(
+                await self._chained(
+                    session,
+                    [
+                        AuditEvent(
+                            id='drill-org-b-audit-0',
+                            org_id=DETACHED_ORG,
+                            method='DELETE',
+                            route='/v1/portal/org',
+                            status_code=204,
+                            outcome='allowed',
+                            actor_user_id='drill-user',
+                            occurred_at=self.now,
+                        )
+                    ],
                 )
             )
         await TenantRegistryDB().detach(DETACHED_ORG)
         return database
+
+    @staticmethod
+    async def _chained(session: AsyncSession, rows: list[AuditColumns]) -> list[AuditColumns]:
+        """`rows` linked into the hash chain of the trail this session writes, after its newest event."""
+        head = (await session.execute(text('SELECT seq, hash FROM audit_events ORDER BY seq DESC LIMIT 1'))).first()
+        if head is None:
+            return AuditChain.link(rows)
+        return AuditChain.link(rows, after_seq=int(head.seq), after_hash=str(head.hash))
 
     async def run(self) -> None:
         # Every model, not just the ones used below: SQLAlchemy cannot

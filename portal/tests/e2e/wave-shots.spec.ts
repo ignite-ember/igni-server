@@ -224,8 +224,8 @@ const SHOTS: { name: string; run: (page: Page, mode: 'light' | 'dark') => Promis
 
 for (const mode of ['light', 'dark'] as const) {
   for (const shot of SHOTS) {
-    test(`${shot.name} ${mode}`, async ({ page }) => {
-      test.skip(!process.env.PORTAL_E2E_SHOTS, 'pictures only on request')
+    test(`${shot.name}, ${mode}`, { tag: '@manual' }, async ({ page }) => {
+      test.skip(process.env.PORTAL_E2E_SHOTS !== '1', 'Set PORTAL_E2E_SHOTS=1 to write screenshots.')
       await shot.run(page, mode)
     })
   }
