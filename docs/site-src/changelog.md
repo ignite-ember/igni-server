@@ -6,19 +6,19 @@ igni server is the API, the portal and the migrations. It versions on its own ca
 
 | Package | What it is | Repository | Version now |
 |---|---|---|---|
-| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.17.1 |
+| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.18.0 |
 
-The **Helm chart** version (`0.8.0`) moves independently of the server app version. Keep the two separate.
+The **Helm chart** version (`0.9.0`) moves independently of the server app version. Keep the two separate.
 
 ## What is published
 
-As of 2026-12-15:
+As of 2026-12-22:
 
 | | Published |
 |---|---|
-| igni server | the git tags **v0.17.1** (and **v0.17.0**, **v0.16.3**, **v0.16.2**, **v0.16.1**, **v0.16.0**, **v0.15.0**, **v0.14.2**, **v0.14.1**, **v0.14.0**, **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
+| igni server | the git tags **v0.18.0** (and **v0.17.1**, **v0.17.0**, **v0.16.3**, **v0.16.2**, **v0.16.1**, **v0.16.0**, **v0.15.0**, **v0.14.2**, **v0.14.1**, **v0.14.0**, **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
-**This documentation describes 0.17.1** — the current release, which is the version the rest of the server pages are written against.
+**This documentation describes 0.18.0** — the current release, which is the version the rest of the server pages are written against.
 
 ## igni server 0.7.0: the pools are gone
 
@@ -214,6 +214,15 @@ The offline bundle carries Fleet 0.1.10 (igni-core 1.0.15 in its guest image), A
 - **The welcome page installs igni-core** with `uv tool install igni-core` or `pip install igni-core`.
 - **Cloud workspaces · Usage says which suspended workspaces will not start**: a node that does not keep the image its suspended VMs are bound to leaves them unable to start.
 - **The API image ships the fixed OpenSSL, libzstd and glibc.**
+
+## igni server 0.18.0: Artifacts is DocChain
+
+**Reissue every licence that names `artifacts` before upgrading:** the licence module is `docchain` now, and a licence naming `artifacts` is not read as DocChain. The offline bundle carries DocChain 0.4.0, CodeIndex 0.1.4 and Fleet 0.1.22, each reading a licence that names `docchain`; DocChain's own migrations run when it starts. The chart is 0.9.0.
+
+- **Artifacts is DocChain, ids included:** the extension `igni.docchain`, its tools `docchain_*`, the images `igni-docchain` and `igni-docchain-embedder`, the dashboard "igni · DocChain" and its metrics `igni.docchain.*`.
+- **DocChain 0.4.0:** deleting keeps history (undelete, and purge only from the end of a chain); lists over what a reader may see look documents up by id and keep a large reader's set ready, so at a million documents a list of a 20,000-document reader takes about 0.2 s instead of 1.5 s; carrying rules that create, delete and act; a person field naming who deletes or acts; an app asking whether a person may act; owners kept to a type's rules; a project an app keeps; unique values among what is not deleted; library re-releases pinned exactly; due events naming their moment; approvals matched by group.
+- **A service pages through the organisation's members** (`role=`, `after=` on the directory), so it sees an organisation past its first 500 members.
+- **The offline bundle job** no longer fails when quay deletes the skopeo image behind a nightly tag.
 
 ## igni server 0.17.1: a silent service raises its alert
 
