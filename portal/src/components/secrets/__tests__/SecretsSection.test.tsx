@@ -120,4 +120,32 @@ describe('SecretsSection', () => {
     expect(screen.getByText('GITHUB_TOKEN')).toBeInTheDocument()
     expect(calls).toBe(0)
   })
+
+  test('says which jobs name a secret, a few by name and the rest counted', async () => {
+    const used = [
+      { use_kind: 'scheduled_task', use_name: 'Nightly sync', producer_kind: 'person', producer_name: 'ada@acme.com' },
+      { use_kind: 'workflow', use_name: 'onboard', producer_kind: 'space', producer_name: 'cust-1' },
+      { use_kind: 'workflow', use_name: 'digest', producer_kind: 'app', producer_name: 'Tutor' },
+      { use_kind: 'workflow', use_name: 'extra', producer_kind: 'app', producer_name: 'Tutor' },
+    ]
+    listing([{ ...TOKEN, used_by: used }, BY_APP])
+
+    section()
+
+    expect(await screen.findByTestId('used-by-GITHUB_TOKEN')).toHaveTextContent(
+      'Used by the task Nightly sync (ada@acme.com), the workflow onboard (space cust-1), the workflow digest (Tutor) and 1 more.',
+    )
+    expect(screen.queryByTestId('used-by-OPENAI_KEY')).not.toBeInTheDocument()
+  })
+
+  test('removing a secret a job names says so before it goes', async () => {
+    const used = [{ use_kind: 'workflow', use_name: 'weekly-report', producer_kind: 'app', producer_name: 'Tutor' }]
+    listing([{ ...TOKEN, used_by: used }])
+
+    section()
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove GITHUB_TOKEN' }))
+
+    const dialog = await screen.findByRole('alertdialog', { name: 'Remove GITHUB_TOKEN?' })
+    expect(within(dialog).getByText(/It is named by the workflow weekly-report \(Tutor\)\. Their runs will not start until it is back\./)).toBeInTheDocument()
+  })
 })

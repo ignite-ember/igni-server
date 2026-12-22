@@ -2340,6 +2340,7 @@ answer but one carries names, with who set each and when.
 | the same under `/v1/portal/me/secrets` | any member | the caller's own |
 | the same under `/v1/apps/{app_id}/spaces/{external_id}/secrets` | the app's own token, its own spaces only | a space's |
 | `GET /v1/me/secrets` | a producer's token: an app's, a space's, or a person's **from their cloud VM** | the merged values, `{"secrets": [{"name", "value"}]}`, by name, `Cache-Control: no-store`. A person's session on their own computer gets `[]` |
+| `PUT /v1/me/secrets/uses` `{"uses": [{"kind": "scheduled_task" \| "workflow", "name", "secrets": [NAME]}]}` | the same; a person only from their cloud VM (403 otherwise) | the scheduled tasks and workflows in the VM that limit their runs to named secrets — names only, never values — replacing the VM's last report; answers `{"stored"}`. Each secret listed on the portal then carries `used_by: [{use_kind, use_name, producer_kind, producer_name}]` for the VMs that get that scope's secrets |
 
 A `PUT` answers 201 for a new name and 200 when it replaced a value. A
 name is an environment variable's (`[A-Z_][A-Z0-9_]{0,127}`), never one

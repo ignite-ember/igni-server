@@ -1015,11 +1015,22 @@ export interface GroupExtension {
 }
 
 /** One named secret as the portal sees it: its name and who set it when, never its value. */
+/** A scheduled task or workflow in a cloud VM that runs with a secret by name. */
+export interface SecretUsedBy {
+  use_kind: 'scheduled_task' | 'workflow'
+  use_name: string
+  producer_kind: 'person' | 'app' | 'space'
+  /** The person's address, the app's name or the space's external id. */
+  producer_name: string
+}
+
 export interface NamedSecret {
   name: string
   updated_at: string
   /** The address of the person who last set it; null when an app set it. */
   updated_by: string | null
+  /** The jobs that name it, as their VMs last reported. Absent on servers before 0.19. */
+  used_by?: SecretUsedBy[]
 }
 
 /** GET /portal/groups/{id}/secrets, /portal/apps/{id}/secrets, /portal/orgs/{org}/vm-profiles/{id}/secrets. */

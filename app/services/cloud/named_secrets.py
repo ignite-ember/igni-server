@@ -16,7 +16,14 @@ from __future__ import annotations
 
 from pydantic import SecretStr
 
-from app.api.base_v1.schema.named_secrets import NamedSecretList, NamedSecretRecord, VmSecret, VmSecretSet
+from app.api.base_v1.schema.named_secrets import (
+    NamedSecretList,
+    NamedSecretRecord,
+    SecretUsedBy,
+    SecretUsesReport,
+    VmSecret,
+    VmSecretSet,
+)
 from app.db.sql.apps import AppsDB
 from app.db.sql.models.app_space import SPACE
 from app.db.sql.models.named_secret import (
@@ -27,18 +34,21 @@ from app.db.sql.models.named_secret import (
     PROFILE_SCOPE,
     SPACE_SCOPE,
 )
+from app.db.sql.models.secret_use import SecretUse
 from app.db.sql.named_secrets import NamedSecretsDB
 from app.db.sql.schemas.group import GroupNotFound
 from app.db.sql.schemas.secret_scope import SecretScope
 from app.db.sql.schemas.stored_secret import StoredSecret
+from app.db.sql.secret_uses import SecretUsesDB
 from app.db.sql.team import TeamDB
 from app.db.sql.user import UserDB
 from app.db.sql.vm_profiles import VmProfilesDB
-from app.security.producer import ProducerCaller
+from app.security.producer import ProducerCaller, ProducerRef
 from app.services.auth.jwt_service import PERSON
 from app.services.cloud.secret_errors import SecretNotFound, SecretScopeNotFound
 from app.services.cloud.secret_rules import SecretRules
 from app.services.cloud.spaces import Spaces
+from app.services.cloud.vm_profile_errors import VmProfileRefused
 from app.services.cloud.vm_profiles import VmProfiles
 from app.services.portal.group_access import GroupAccess
 from app.services.portal.group_extensions import GroupExtensions
@@ -57,6 +67,7 @@ class NamedSecrets:
         users: UserDB | None = None,
         groups: GroupExtensions | None = None,
         team: TeamDB | None = None,
+        uses: SecretUsesDB | None = None,
     ) -> None:
         self._db = db or NamedSecretsDB()
         self._apps = apps or AppsDB()
@@ -64,6 +75,7 @@ class NamedSecrets:
         self._users = users or UserDB()
         self._groups = groups or GroupExtensions()
         self._team = team or TeamDB()
+        self._uses = uses or SecretUsesDB()
 
     async def group(self, org_id: str, group_id: str) -> SecretScope:
         """The group's scope; `SecretScopeNotFound` for a group not in the organisation."""
@@ -104,7 +116,85 @@ class NamedSecrets:
         rows = await self._db.of_scope(org_id, scope)
         people = [row.updated_by for row in rows if row.updated_by]
         addresses = {str(user.user_id): user.email for user in await self._users.by_user_ids(people)} if people else {}
-        return NamedSecretList(secrets=[self._record(row, addresses.get(row.updated_by or '')) for row in rows])
+        used_by = await self._used_by(org_id, scope, [row.name for row in rows])
+        return NamedSecretList(
+            secrets=[
+                self._record(row, addresses.get(row.updated_by or '')).model_copy(
+                    update={'used_by': used_by.get(row.name, [])}
+                )
+                for row in rows
+            ]
+        )
+
+    async def report_uses(self, caller: ProducerCaller, body: SecretUsesReport) -> int:
+        """The jobs in the caller's VM that name secrets, replacing what it reported before; how many were kept."""
+        app_id = caller.app_id if caller.kind == SPACE else (caller.id if caller.kind != PERSON else None)
+        pairs = sorted({(use.kind, use.name, secret) for use in body.uses for secret in use.secrets})
+        await self._uses.replace(
+            caller.org_id or '',
+            producer_kind=caller.kind,
+            producer_id=caller.id,
+            rows=[
+                SecretUse(
+                    producer_kind=caller.kind,
+                    producer_id=caller.id,
+                    # A person is named by their account at display time, so no copy of an address is kept.
+                    producer_name='' if caller.kind == PERSON else (caller.name or caller.id),
+                    app_id=app_id,
+                    use_kind=kind,
+                    use_name=name,
+                    secret_name=secret,
+                )
+                for kind, name, secret in pairs
+            ],
+        )
+        return len(pairs)
+
+    async def _used_by(self, org_id: str, scope: SecretScope, names: list[str]) -> dict[str, list[SecretUsedBy]]:
+        """Per secret name, the jobs whose VMs get this scope's secrets and that name it."""
+        found: dict[str, list[SecretUsedBy]] = {}
+        reaches: dict[tuple[str, str], bool] = {}
+        uses = await self._uses.naming(org_id, names)
+        people = sorted({use.producer_id for use in uses if use.producer_kind == PERSON})
+        addresses = {str(user.user_id): user.email for user in await self._users.by_user_ids(people)} if people else {}
+        for use in uses:
+            key = (use.producer_kind, use.producer_id)
+            if key not in reaches:
+                reaches[key] = await self._reaches(org_id, use, scope)
+            if reaches[key]:
+                found.setdefault(use.secret_name, []).append(
+                    SecretUsedBy(
+                        use_kind=use.use_kind,
+                        use_name=use.use_name,
+                        producer_kind=use.producer_kind,
+                        producer_name=(
+                            addresses.get(use.producer_id, 'a former member')
+                            if use.producer_kind == PERSON
+                            else use.producer_name
+                        ),
+                    )
+                )
+        return found
+
+    async def _reaches(self, org_id: str, use: SecretUse, scope: SecretScope) -> bool:
+        """Whether the VM that reported `use` gets this scope's secrets."""
+        if scope.scope == PERSON_SCOPE:
+            return use.producer_kind == PERSON and use.producer_id == scope.scope_id
+        if scope.scope == SPACE_SCOPE:
+            return use.producer_kind == SPACE and use.producer_id == scope.scope_id
+        if scope.scope == APP_SCOPE:
+            return use.app_id == scope.scope_id
+        if scope.scope == GROUP_SCOPE:
+            if use.producer_kind == PERSON:
+                return await self._groups.group_of(use.producer_id, org_id) == scope.scope_id
+            return await self._apps.group_of(org_id, use.app_id or '') == scope.scope_id
+        producer = ProducerRef(kind=use.producer_kind, id=use.producer_id)
+        try:
+            profiles = VmProfiles()
+            profile_id = await profiles.assigned(org_id, producer) or (await profiles.default(org_id)).id
+        except VmProfileRefused:
+            return False
+        return profile_id == scope.scope_id
 
     async def put(
         self, org_id: str, scope: SecretScope, name: str, value: str, *, by_user_id: str | None
@@ -134,8 +224,9 @@ class NamedSecrets:
             await self._db.put(org_id, scope, secret.name, ciphertext, by_user_id=secret.updated_by)
 
     async def forget_person(self, org_id: str, user_id: str) -> None:
-        """A person left the organisation: their secrets go with them."""
+        """A person left the organisation: their secrets, and the jobs their VM reported, go with them."""
         await self._db.forget(org_id, self.own(user_id))
+        await self._uses.forget(org_id, producer_kind=PERSON, producer_id=user_id)
 
     async def for_vm(self, caller: ProducerCaller, *, in_a_vm: bool) -> VmSecretSet:
         """The merged set for the caller's VM; empty for a person's session outside a cloud VM."""

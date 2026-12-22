@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
-import type { NamedSecret, NamedSecretList } from '../../types'
+import type { NamedSecret, NamedSecretList, SecretUsedBy } from '../../types'
 import { Button } from '../../ui/Button'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { formatRelative } from '../../ui/dates'
@@ -22,6 +22,22 @@ import { useToast } from '../../ui/useToast'
 /** "updated 5 min ago by ada@acme.com". */
 function updated(secret: NamedSecret): string {
   return `Updated ${formatRelative(secret.updated_at)}${secret.updated_by ? ` by ${secret.updated_by}` : ''}`
+}
+
+/** "the task Nightly sync (ada@acme.com)" or "the workflow onboard (space cust-1)". */
+function job(use: SecretUsedBy): string {
+  const what = use.use_kind === 'scheduled_task' ? 'task' : 'workflow'
+  const whose = use.producer_kind === 'space' ? `space ${use.producer_name}` : use.producer_name
+  return `the ${what} ${use.use_name} (${whose})`
+}
+
+/** Which jobs run with it by name, so replacing or removing it is not a surprise. */
+function usedBy(secret: NamedSecret): string | null {
+  const uses = secret.used_by ?? []
+  if (uses.length === 0) return null
+  const shown = uses.slice(0, 3).map(job)
+  const more = uses.length - shown.length
+  return `Used by ${shown.join(', ')}${more > 0 ? ` and ${more} more` : ''}.`
 }
 
 /** Says where the secrets go: whose workspaces, or a whole sentence of its own (a person's). */
@@ -89,7 +105,17 @@ export function SecretsSection({
         <SettingRow
           key={secret.name}
           label={<span className="mono">{secret.name}</span>}
-          hint={updated(secret)}
+          hint={
+            usedBy(secret) ? (
+              <>
+                {updated(secret)}
+                <br />
+                <span data-testid={`used-by-${secret.name}`}>{usedBy(secret)}</span>
+              </>
+            ) : (
+              updated(secret)
+            )
+          }
           control={
             <>
               <Link
@@ -110,7 +136,16 @@ export function SecretsSection({
       {removing && (
         <ConfirmDialog
           title={`Remove ${removing}?`}
-          consequence={<p>Agents stop getting {removing} in sessions that start from now on. Its value cannot be recovered.</p>}
+          consequence={
+            <p>
+              Agents stop getting {removing} in sessions that start from now on. Its value cannot be recovered.
+              {(() => {
+                const secret = list.find((s) => s.name === removing)
+                const line = secret ? usedBy(secret) : null
+                return line ? ` ${line.replace(/^Used by/, 'It is named by')} Their runs will not start until it is back.` : ''
+              })()}
+            </p>
+          }
           confirmLabel="Remove"
           danger
           busy={remove.isPending}
