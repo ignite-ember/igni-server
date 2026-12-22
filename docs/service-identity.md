@@ -1056,7 +1056,7 @@ GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000,
                                   "expected_memory_mib", "vcpus", "idle_before_pause_s",
                                   "packages": {"apt", "pip", "npm"}, "setup_script",
                                   "volume_max_gib", "erase_after_idle_days", "internet",
-                                  "pause_max_s", "privileged_paths"} | null,
+                                  "pause_max_s", "privileged_paths", "egress_hosts"} | null,
                       "volume_gib", "legal_hold", "layer_rebuild_at", "keep_awake_until", "changed_at"}],
        "cursor": "<opaque: pass it back as since>"}
 → 400 for a cursor the feed did not give

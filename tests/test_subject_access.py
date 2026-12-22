@@ -624,6 +624,7 @@ class TestTheExport:
             'own_activity',
             'things_they_created',
             'own_secrets',
+            'secret_uses',
             'authentication_attempts',
         ]
         assert wire['sections']['account'][0]['email'] == person['email']
@@ -866,6 +867,9 @@ class _FakeDB:
         return []
 
     async def own_secrets(self, org_id: str, *, user_id: str) -> list:
+        return []
+
+    async def secret_uses(self, org_id: str, *, user_id: str) -> list:
         return []
 
     async def things_they_created(self, *, org_id: str, user_id: str) -> ThingsTheyCreated:
@@ -1390,7 +1394,7 @@ class TestWhichSectionsAnExportReads:
             db=_FakeDB(), services=_RecordingServices(sections={'CodeIndex': {}})
         ).export(email='someone@example.com', org_id='org-1')
 
-        assert report.sections.present_count() == 11
+        assert report.sections.present_count() == 12
         assert report.sections.note is None
         assert report.sections.things_they_created == ThingsTheyCreated.model_validate(
             {name: [] for name in ThingsTheyCreated.model_fields}

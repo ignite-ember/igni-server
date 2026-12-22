@@ -121,6 +121,7 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     ('POST', '/portal/orgs/{org_b}/extensions/{other}/revoke'),
     ('GET', '/portal/orgs/{org_b}/vm-quota'),
     ('PUT', '/portal/orgs/{org_b}/vm-quota'),
+    ('PUT', '/portal/orgs/{org_b}/vm-quota/own'),
     ('GET', '/portal/orgs/{org_b}/awake-time'),
     ('GET', '/portal/orgs/{org_b}/cloud-live'),
     ('GET', '/portal/orgs/{org_b}/vm-events'),

@@ -177,7 +177,8 @@ class TestTheProfileSays:
             {
                 'id': standard['id'],
                 **settings_now.model_dump(
-                    mode='json', exclude={'erase_after_idle_days', 'internet', 'pause_max_s', 'privileged_paths'}
+                    mode='json',
+                    exclude={'erase_after_idle_days', 'internet', 'pause_max_s', 'privileged_paths', 'egress_hosts'},
                 ),
             }
         )

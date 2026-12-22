@@ -409,6 +409,12 @@ class TestTheToolCoversEveryEncryptedColumn:
 #: Anything else so named must be encrypted (marked and listed) or hold a
 #: one-way hash. F150 was a credential column nobody had classified.
 _SECRET_NAMED_BUT_NOT_A_SECRET = {
+    # The audit trail's hash chain: SHA-256 digests of audit events, public by design.
+    ('audit_events', 'hash'): 'a hash',
+    ('audit_events', 'prev_hash'): 'a hash',
+    ('audit_checkpoints', 'hash'): 'a hash',
+    # A secret's name, which jobs name; never its value.
+    ('secret_uses', 'secret_name'): "a secret's name",
     # bcrypt: what is stored cannot be used to sign in.
     ('users', 'hashed_password'): 'a bcrypt hash',
     # Whether an admin-issued password still has to be replaced.

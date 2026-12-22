@@ -37,7 +37,9 @@ async def _used_by(client, path: str, headers: dict[str, str]) -> dict[str, list
     response = await client.get(path, headers=headers)
     assert response.status_code == 200, response.text
     return {
-        s['name']: [(u['use_kind'], u['use_name'], u['producer_kind'], u['producer_name']) for u in s['used_by']]
+        s['name']: [
+            (u['use_kind'], u['use_name'], u['producer_kind'], u['producer_name']) for u in s.get('used_by', [])
+        ]
         for s in response.json()['secrets']
     }
 

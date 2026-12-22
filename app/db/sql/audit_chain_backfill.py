@@ -74,12 +74,9 @@ class AuditChainBackfill:
         while True:
             where = '' if after is None else 'WHERE (occurred_at, id) > (:at, :id) '
             params = {} if after is None else {'at': after[0], 'id': after[1]}
-            rows = bind.execute(
-                sa.text(
-                    f'SELECT {_COLUMNS} FROM audit_events {where}ORDER BY occurred_at, id LIMIT {BATCH}'
-                ),  # nosec B608
-                params,
-            ).fetchall()
+            # Constants only: the column list, the batch size and one of two fixed clauses.
+            query = f'SELECT {_COLUMNS} FROM audit_events {where}ORDER BY occurred_at, id LIMIT {BATCH}'  # nosec B608
+            rows = bind.execute(sa.text(query), params).fetchall()
             if not rows:
                 return
             updates = []

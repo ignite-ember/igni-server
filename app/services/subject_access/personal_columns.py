@@ -166,6 +166,12 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
         # A secret given to agents. A person's own (scope `person`) is found
         # by their user id in `scope_id` and returned by name and date; a
         # group's, app's, profile's or space's names no person.
+        # A job in a person's own cloud VM that names a secret: found by their user id.
+        'secret_uses.producer_id': INCLUDED,
+        'secret_uses.use_kind': INCLUDED,
+        'secret_uses.use_name': INCLUDED,
+        'secret_uses.secret_name': INCLUDED,
+        'secret_uses.reported_at': INCLUDED,
         'named_secrets.scope_id': INCLUDED,
         'named_secrets.name': INCLUDED,
         'named_secrets.updated_at': INCLUDED,

@@ -32,6 +32,7 @@ from app.db.sql.schemas.subject_access import (
     OrganisationMembershipRow,
     OrganisationOwnedRow,
     OwnSecretRow,
+    SecretUseRow,
 )
 from app.db.sql.schemas.subject_access_created import ThingsTheyCreated
 from app.db.sql.subject_access_created import CreatedThingsDB
@@ -116,6 +117,16 @@ class SubjectAccessDB(SubjectReads, metaclass=SingletonMeta):
             org_id,
             OwnSecretRow,
             "SELECT name, updated_at FROM named_secrets WHERE scope = 'person' AND scope_id = :u ORDER BY name",
+            SubjectBinds(user_id=user_id),
+        )
+
+    async def secret_uses(self, org_id: str, *, user_id: str) -> list[SecretUseRow]:
+        """The jobs their own cloud VM reported as running with named secrets: names only."""
+        return await self._org_rows(
+            org_id,
+            SecretUseRow,
+            'SELECT use_kind, use_name, secret_name, reported_at FROM secret_uses '
+            "WHERE producer_kind = 'person' AND producer_id = :u ORDER BY use_kind, use_name, secret_name",
             SubjectBinds(user_id=user_id),
         )
 

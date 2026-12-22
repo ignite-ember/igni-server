@@ -237,6 +237,11 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         # person a person's secret belongs to, its name, value and who set
         # it are classified in `personal_columns.py`.
         'named_secrets.id',
+        # Which kind of VM reported a job, an app's name or a space's id, and the app: never a person's.
+        'secret_uses.id',
+        'secret_uses.producer_kind',
+        'secret_uses.producer_name',
+        'secret_uses.app_id',
         'named_secrets.scope',
         # What an app or an extension asked for, and when: configuration,
         # asked for by a client, never a person.

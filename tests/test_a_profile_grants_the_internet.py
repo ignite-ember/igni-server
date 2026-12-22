@@ -89,7 +89,8 @@ class TestNoVersionMoves:
     def test_an_internal_only_profile_keeps_the_version_it_had(self):
         settings = VmProfileSettings(name='Standard')
         before = settings.model_dump(
-            mode='json', exclude={'internet', 'erase_after_idle_days', 'pause_max_s', 'privileged_paths'}
+            mode='json',
+            exclude={'internet', 'erase_after_idle_days', 'pause_max_s', 'privileged_paths', 'egress_hosts'},
         )
 
         assert ProfileVersion.of('p', settings) == ProfileVersion.digest({'id': 'p', **before})

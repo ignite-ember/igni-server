@@ -22,6 +22,7 @@ from app.db.sql.schemas.subject_access import (
     OrganisationMembershipRow,
     OrganisationOwnedRow,
     OwnSecretRow,
+    SecretUseRow,
 )
 from app.db.sql.schemas.subject_access_created import ThingsTheyCreated
 from app.services.identity.service_subjects import ServiceSections
@@ -119,6 +120,7 @@ class Section(StrEnum):
     MODEL_USAGE = 'model_usage'
     OWN_ACTIVITY = 'own_activity'
     OWN_SECRETS = 'own_secrets'
+    SECRET_USES = 'secret_uses'
     AUTHENTICATION_ATTEMPTS = 'authentication_attempts'
 
 
@@ -154,6 +156,8 @@ class SubjectAccessSections(BaseModel):
     things_they_created: ThingsTheyCreated | None = Field(default=None, exclude_if=_absent)
     #: The secrets given to their own cloud VM, by name.
     own_secrets: list[OwnSecretRow] | None = Field(default=None, exclude_if=_absent)
+    #: The jobs in their own cloud VM that run with named secrets, by name.
+    secret_uses: list[SecretUseRow] | None = Field(default=None, exclude_if=_absent)
     #: Each registered service's own sections, under the service's name.
     services: ServiceSections | None = Field(default=None, exclude_if=_absent)
     authentication_attempts: list[AuditEventRow] | None = Field(default=None, exclude_if=_absent)

@@ -31,8 +31,8 @@ class NamedSecretRecord(BaseModel):
     updated_at: datetime
     #: The address of the person who last set it; null when the app set it.
     updated_by: str | None = None
-    #: The jobs that name it, as their VMs last reported them.
-    used_by: list[SecretUsedBy] = Field(default_factory=list)
+    #: The jobs that name it, as their VMs last reported them; left out when none does.
+    used_by: list[SecretUsedBy] = Field(default_factory=list, exclude_if=lambda jobs: not jobs)
 
 
 class NamedSecretList(BaseModel):
