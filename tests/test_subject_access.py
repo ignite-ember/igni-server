@@ -63,6 +63,7 @@ from app.services.subject_access.schemas import (
     SubjectAccessSections,
 )
 from app.services.subject_access.service import SubjectAccessService
+from tests.audit_rows import insert_audit_event
 from tests.conftest import (
     add_member,
     audit_rows,
@@ -75,6 +76,16 @@ from tests.conftest import (
 )
 
 pytestmark = pytest.mark.anyio
+
+
+def _insert(**fields) -> None:
+    """An event straight into the deployment's trail, chained."""
+    engine = create_engine(TEST_DB_URL_SYNC)
+    try:
+        with engine.begin() as conn:
+            insert_audit_event(conn, **fields)
+    finally:
+        engine.dispose()
 
 
 def _execute(sql: str, params: dict | None = None):
@@ -512,16 +523,13 @@ class TestTheExport:
         route: there is no single rule for what to strip, and a wrong
         guess discloses. F115.
         """
-        _execute(
-            'INSERT INTO audit_events (id, occurred_at, actor_user_id, actor_email, method, route, '
-            'outcome, status_code, detail) VALUES (:i, now(), :u, :e, %s, %s, %s, 200, CAST(:d AS jsonb))'
-            % ("'POST'", "'/v1/portal/erasure'", "'allowed'"),
-            {
-                'i': str(uuid.uuid4()),
-                'u': person['user_id'],
-                'e': person['email'],
-                'd': json.dumps({'erasure': {'subject': 'v***@example.com', 'events': 3}}),
-            },
+        _insert(
+            actor_user_id=person['user_id'],
+            actor_email=person['email'],
+            method='POST',
+            route='/v1/portal/erasure',
+            outcome='allowed',
+            detail={'erasure': {'subject': 'v***@example.com', 'events': 3}},
         )
 
         report = await SubjectAccessService().export(email=person['email'], org_id=person['org_id'])
@@ -565,16 +573,15 @@ class TestTheExport:
         returned. F115.
         """
         email = f'proxied-{uuid.uuid4().hex[:8]}@example.com'
-        _execute(
-            'INSERT INTO audit_events (id, occurred_at, actor_email, method, route, outcome, '
-            "status_code, client_host, forwarded_for, user_agent) VALUES (:i, now(), :e, 'POST', "
-            "'/v1/auth/login', 'denied', 401, '10.0.0.7', :f, :a)",
-            {
-                'i': str(uuid.uuid4()),
-                'e': email,
-                'f': '203.0.113.9',
-                'a': 'Mozilla/5.0 (a browser they used)',
-            },
+        _insert(
+            actor_email=email,
+            method='POST',
+            route='/v1/auth/login',
+            outcome='denied',
+            status_code=401,
+            client_host='10.0.0.7',
+            forwarded_for='203.0.113.9',
+            user_agent='Mozilla/5.0 (a browser they used)',
         )
 
         report = await SubjectAccessService().export(email=email)
@@ -1483,10 +1490,13 @@ class TestBothTrailsAreRead:
 
     @staticmethod
     def _in_the_deployment(member: dict, route: str, at: datetime) -> None:
-        _execute(
-            'INSERT INTO audit_events (id, occurred_at, actor_user_id, actor_email, method, route, '
-            "outcome, status_code) VALUES (:i, :at, :u, :e, 'POST', :r, 'allowed', 200)",
-            {'i': str(uuid.uuid4()), 'at': at, 'u': member['user_id'], 'e': member['email'], 'r': route},
+        _insert(
+            occurred_at=at,
+            actor_user_id=member['user_id'],
+            actor_email=member['email'],
+            method='POST',
+            route=route,
+            outcome='allowed',
         )
 
     @staticmethod

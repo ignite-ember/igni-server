@@ -36,6 +36,7 @@ from app.db.sql.tenancy import TenantSessions
 from app.db.sql.tenant_migrator import TenantMigrator
 from app.db.sql.tenant_names import TenantNames
 from app.db.sql.tenant_registry import TENANT_LOCK, TenantRegistryDB
+from tests.audit_rows import add_audit_event
 from tests.conftest import add_member, create_org, create_user, TEST_DB_URL_SYNC
 
 
@@ -517,12 +518,6 @@ def _connections_to(database: str) -> int:
         engine.dispose()
 
 
-_WRITE = (
-    'INSERT INTO audit_events (id, occurred_at, method, route, status_code, outcome) '
-    "VALUES (:i, now(), 'POST', :r, 200, 'success')"
-)
-
-
 class TestAnOrganisationsSessionIsTheManagersScope:
     """`TenantSessions` hands the organisation's database to the session manager's
     own scope, so an organisation's session commits, rolls back, runs out of
@@ -532,10 +527,10 @@ class TestAnOrganisationsSessionIsTheManagersScope:
         org_id = str(uuid.uuid4())
 
         async with TenantSessions().session_scope(org_id) as session:
-            await session.execute(text(_WRITE), {'i': str(uuid.uuid4()), 'r': '/kept'})
+            await add_audit_event(session, method='POST', route='/kept')
         with pytest.raises(RuntimeError):
             async with TenantSessions().session_scope(org_id) as session:
-                await session.execute(text(_WRITE), {'i': str(uuid.uuid4()), 'r': '/dropped'})
+                await add_audit_event(session, method='POST', route='/dropped')
                 raise RuntimeError('the request failed after writing')
 
         assert _trail_routes(TenantNames().name(1)) == ['/kept']

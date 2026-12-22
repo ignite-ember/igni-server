@@ -43,6 +43,7 @@ import uuid
 import pytest
 from sqlalchemy import create_engine, text
 
+from tests.audit_rows import insert_audit_event
 from tests.conftest import TEST_DB_URL_SYNC
 
 pytestmark = pytest.mark.anyio
@@ -165,12 +166,8 @@ class TestTheGrowthItSurvives:
         engine = create_engine(TEST_DB_URL_SYNC)
         try:
             with engine.begin() as conn:
-                conn.execute(
-                    sql_text(
-                        'INSERT INTO audit_events (id, occurred_at, actor_email, method, route, '
-                        "outcome, status_code) VALUES (:i, now(), :e, 'POST', '/v1/sign-in', 'denied', 401)"
-                    ),
-                    {'i': str(uuid.uuid4()), 'e': address},
+                insert_audit_event(
+                    conn, actor_email=address, method='POST', route='/v1/sign-in', outcome='denied', status_code=401
                 )
                 # Asked in every case a person might type it.
                 for spelling in (address, address.lower(), address.upper()):
@@ -198,6 +195,7 @@ class TestTheGrowthItSurvives:
         from app.db.sql.audit_events import AuditEventDB
 
         source = inspect.getsource(AuditEventDB.prune)
+        cut = inspect.getsource(AuditEventDB._cut)
 
         assert 'older_than_days <= 0' in source, 'the no-op default is gone'
-        assert 'occurred_at < cutoff' in source, 'the purge no longer selects by age'
+        assert 'occurred_at < cutoff' in cut, 'the purge no longer selects by age'

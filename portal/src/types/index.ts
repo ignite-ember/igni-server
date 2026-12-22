@@ -1493,6 +1493,24 @@ export interface AuditEvent {
   outcome: AuditOutcome
   client_host: string | null
   detail: Record<string, unknown> | null
+  /** The event's place in the trail's hash chain, and its links. */
+  seq?: number | null
+  prev_hash?: string | null
+  hash?: string | null
+}
+
+/** Why the audit chain stops verifying: a gap, a link to the wrong event, or changed contents. */
+export type AuditChainFault = 'missing' | 'relinked' | 'altered'
+
+/** GET /portal/audit-events/verify: the trail walked as a hash chain. */
+export interface AuditChainReport {
+  intact: boolean
+  verified: number
+  first_seq: number
+  head_seq: number | null
+  head_hash: string | null
+  checkpoint_seq: number | null
+  broken: { seq: number; event_id: string | null; reason: AuditChainFault } | null
 }
 
 /** A page of audit events, newest first; `next_before` is the cursor for the next one. */

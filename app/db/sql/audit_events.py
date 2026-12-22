@@ -20,11 +20,19 @@ import logging
 from typing import Any
 import uuid
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.sql import SQLAlchemySessionManager
-from app.db.sql.models.audit_event import AuditColumns, AuditEvent, DeploymentAuditEvent
+from app.db.sql.audit_chain import AuditChain, GENESIS
+from app.db.sql.models.audit_event import (
+    AuditCheckpoint,
+    AuditCheckpointColumns,
+    AuditColumns,
+    AuditEvent,
+    DeploymentAuditCheckpoint,
+    DeploymentAuditEvent,
+)
 from app.db.sql.tenancy import TenantData, TenantSessions
 from app.db.sql.tenant_registry import TenantRegistryDB
 from app.monitoring import AUDIT_EVENTS_WRITTEN, AUDIT_WRITE_FAILURES
@@ -35,6 +43,9 @@ logger = logging.getLogger(__name__)
 # is not 401/403 is a bad request, which is noise; the two that matter are
 # the ones that say "you were not allowed".
 _DENIED_STATUSES = frozenset({401, 403})
+
+#: The advisory lock that serialises writers of one trail (one per database).
+CHAIN_LOCK = 'igni/audit-chain'
 
 
 def classify(status_code: int) -> str:
@@ -89,6 +100,23 @@ class AuditEventDB(TenantData):
     def _table(org_id: str | None) -> type[AuditEvent] | type[DeploymentAuditEvent]:
         return AuditEvent if org_id is not None else DeploymentAuditEvent
 
+    @staticmethod
+    def _checkpoints(org_id: str | None) -> type[AuditCheckpoint] | type[DeploymentAuditCheckpoint]:
+        return AuditCheckpoint if org_id is not None else DeploymentAuditCheckpoint
+
+    async def _head(self, session: AsyncSession, org_id: str | None) -> tuple[int, str]:
+        """The last event's `seq` and hash; after a cut that removed all, the checkpoint's; else 0 and `GENESIS`."""
+        table = self._table(org_id)
+        last = (await session.execute(select(table.seq, table.hash).order_by(table.seq.desc()).limit(1))).first()
+        if last is not None:
+            return int(last.seq), str(last.hash)
+        cut = await self._last_cut(session, org_id)
+        return (int(cut.seq), str(cut.hash)) if cut is not None else (0, GENESIS)
+
+    async def _last_cut(self, session: AsyncSession, org_id: str | None) -> AuditCheckpointColumns | None:
+        checkpoints = self._checkpoints(org_id)
+        return (await session.execute(select(checkpoints).order_by(checkpoints.seq.desc()).limit(1))).scalars().first()
+
     async def record(self, event: AuditRecord) -> None:
         """Append one event.
 
@@ -108,25 +136,30 @@ class AuditEventDB(TenantData):
         """
         try:
             async with self._trail(event.org_id) as session:
-                session.add(
-                    self._table(event.org_id)(
-                        id=str(uuid.uuid4()),
-                        occurred_at=datetime.now(timezone.utc),
-                        actor_user_id=event.actor_user_id,
-                        actor_email=event.actor_email,
-                        org_id=event.org_id,
-                        method=event.method,
-                        route=event.route,
-                        target_type=event.target_type,
-                        target_id=event.target_id,
-                        status_code=event.status_code,
-                        outcome=classify(event.status_code),
-                        client_host=event.client_host,
-                        forwarded_for=event.forwarded_for,
-                        user_agent=event.user_agent,
-                        detail=event.detail,
-                    )
+                # One writer at a time per trail, so each event links to the one before it.
+                await session.execute(text('SELECT pg_advisory_xact_lock(hashtext(:k))'), {'k': CHAIN_LOCK})
+                seq, prev_hash = await self._head(session, event.org_id)
+                row = self._table(event.org_id)(
+                    id=str(uuid.uuid4()),
+                    occurred_at=datetime.now(timezone.utc),
+                    actor_user_id=event.actor_user_id,
+                    actor_email=event.actor_email,
+                    org_id=event.org_id,
+                    method=event.method,
+                    route=event.route,
+                    target_type=event.target_type,
+                    target_id=event.target_id,
+                    status_code=event.status_code,
+                    outcome=classify(event.status_code),
+                    client_host=event.client_host,
+                    forwarded_for=event.forwarded_for,
+                    user_agent=event.user_agent,
+                    detail=AuditChain.detail(event.detail),
+                    seq=seq + 1,
+                    prev_hash=prev_hash,
                 )
+                row.hash = AuditChain.digest(row, prev_hash)
+                session.add(row)
             AUDIT_EVENTS_WRITTEN.inc()
         except Exception:
             # Counted as well as logged. "Alertable in principle" was the
@@ -203,6 +236,18 @@ class AuditEventDB(TenantData):
         async with self._trail(org_id) as session:
             return list((await session.execute(query)).scalars().all())
 
+    async def chain_page(self, *, org_id: str | None, after_seq: int, limit: int) -> list[AuditColumns]:
+        """Events after `after_seq` in chain order, for verification."""
+        table = self._table(org_id)
+        query = select(table).where(table.seq > after_seq).order_by(table.seq.asc()).limit(limit)
+        async with self._trail(org_id) as session:
+            return list((await session.execute(query)).scalars().all())
+
+    async def last_cut(self, *, org_id: str | None) -> AuditCheckpointColumns | None:
+        """The latest checkpoint retention left in this trail; None when nothing was ever removed."""
+        async with self._trail(org_id) as session:
+            return await self._last_cut(session, org_id)
+
     async def prune(self, *, older_than_days: int) -> int:
         """Delete events older than the retention window; returns the count.
 
@@ -211,6 +256,10 @@ class AuditEventDB(TenantData):
         and a default that silently discarded audit history would be the
         wrong way round — GDPR Article 5(1)(e) asks for a limit, not for
         deletion by surprise.
+
+        Only a prefix of the chain goes: everything up to the newest event
+        older than the window, with that event's hash kept as a checkpoint
+        so the events that remain still verify.
         """
         if older_than_days <= 0:
             return 0
@@ -219,13 +268,7 @@ class AuditEventDB(TenantData):
         removed = 0
         trails: list[str | None] = [None, *await self._tenants.active_org_ids()]
         for org_id in trails:
-            table = self._table(org_id)
-            async with self._trail(org_id) as session:
-                result = await session.execute(delete(table).where(table.occurred_at < cutoff))
-                # ``rowcount`` is on the cursor result rather than the base
-                # ``Result`` mypy infers for ``execute``; a DELETE always
-                # produces the former.
-                removed += int(getattr(result, 'rowcount', 0) or 0)
+            removed += await self._cut(org_id, cutoff)
 
         if removed:
             logger.info(
@@ -234,3 +277,20 @@ class AuditEventDB(TenantData):
                 older_than_days,
             )
         return removed
+
+    async def _cut(self, org_id: str | None, cutoff: datetime) -> int:
+        """Remove one trail's events up to the newest older than `cutoff`, leaving a checkpoint."""
+        table = self._table(org_id)
+        async with self._trail(org_id) as session:
+            await session.execute(text('SELECT pg_advisory_xact_lock(hashtext(:k))'), {'k': CHAIN_LOCK})
+            last = (
+                await session.execute(
+                    select(table.seq, table.hash).where(table.occurred_at < cutoff).order_by(table.seq.desc()).limit(1)
+                )
+            ).first()
+            if last is None:
+                return 0
+            count = int(await session.scalar(select(func.count()).select_from(table).where(table.seq <= last.seq)) or 0)
+            await session.execute(delete(table).where(table.seq <= last.seq))
+            session.add(self._checkpoints(org_id)(seq=int(last.seq), hash=str(last.hash), removed=count))
+            return count

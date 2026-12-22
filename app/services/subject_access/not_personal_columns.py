@@ -63,6 +63,10 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'notifications.event_key',
         'inference_nodes.id',
         'audit_events.id',
+        # The audit trail's hash chain: a position and two digests, which name no one.
+        'audit_events.seq',
+        'audit_events.prev_hash',
+        'audit_events.hash',
         'chat_usage.id',
         'inference_nodes.node_id',
         'org_group_entries.group_id',

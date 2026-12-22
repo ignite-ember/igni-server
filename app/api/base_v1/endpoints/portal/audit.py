@@ -34,11 +34,12 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 
 from app.api.base_v1.schema.audit_detail import AuditExportAudit
-from app.api.base_v1.schema.portal.audit import AuditEventPage, AuditEventView
+from app.api.base_v1.schema.portal.audit import AuditChainReport, AuditEventPage, AuditEventView
 from app.api.base_v1.schema.portal.user import PortalUser
 from app.db.sql.audit_events import AuditEventDB
 from app.middlewares.request_audit import RequestAudit
 from app.security.portal_auth import require_admin
+from app.services.portal.audit_chain_check import AuditChainCheck
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +84,18 @@ async def list_audit_events(
         # deriving it means knowing the ordering is by `occurred_at`.
         next_before=events[-1].occurred_at if len(events) == limit else None,
     )
+
+
+@router.get(
+    '/audit-events/verify',
+    response_model=AuditChainReport,
+    description=(
+        "Walk this organisation's audit trail as a hash chain, from its start or its last retention checkpoint, "
+        'and report the first event that does not verify. Keep the returned head elsewhere to notice a rewrite.'
+    ),
+)
+async def verify_audit_events(current_user: PortalUser = Depends(require_admin)) -> AuditChainReport:
+    return await AuditChainCheck().verify(current_user.org_id)
 
 
 @router.get(
