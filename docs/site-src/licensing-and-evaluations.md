@@ -134,12 +134,12 @@ A refused request gets `403` with a JSON body — `detail`, `module`, `state`, `
 
 ## The band
 
-A band counts the people who actually did something in the module during the term; apps and spaces never count, and the count only goes up within a term.
+A band counts the people who actually did something in the module during the term; spaces never count, an app counts only in DocChain (as one seat), and the count only goes up within a term.
 
 | Module | Who counts |
 |---|---|
 | CodeIndex | A person who uses it: any call they make, on its API or its own site |
-| DocChain | A person who uses it: any call they make, a read included, on its API, its own site or a live document. The public reader of a published document is free. |
+| DocChain | A person or an app that changes something through its API, over the last 365 days. Reads never count, including Cypher, saved queries, exports and `may`. An app counts as one seat however many people it works for: the person it names in `X-DocChain-Acting-For` is recorded on what it writes, never counted. Spaces, the module's own site, a live document and the public reader count for nobody. |
 | Fleet | A person who makes their own run: a live connection, a command, a timed wake. Apps never count. |
 
 **In format 2 the band binds, at the point of commitment and never at the point of work.** Over the band, everything keeps working for the licence's grace (`grace_days`, 30 by default), which starts the first day the module is over and does not restart; the modules warn and say the band, the count against it and the deadline. Once the grace is spent, a person the module has not counted yet in the term is refused their first use with a `403` naming the band; everybody already counted keeps working and nothing is deleted. Fleet's `app_vms` is a cap, not a band: it has no grace and applies the moment it is reached. A bigger licence, installed by replacing the file, ends it; a bigger licence may be backdated, and none is ever reduced retrospectively.

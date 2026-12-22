@@ -443,9 +443,10 @@ vendor; the customer-facing disclosure is in "What it does, and where".
 A band is the number of **actives** — the people who actually did something
 in the module during the term. Two rules hold for every module:
 
-* **Apps and spaces never count towards a people band.** An app's end users
-  are the app's customers, not the licence holder's staff. A space is one of
-  an app's end users, and its activity is the app's.
+* **Spaces never count towards a people band.** An app's end users are the
+  app's customers, not the licence holder's staff. A space is one of an app's
+  end users, and its activity is the app's. An app itself counts only in
+  DocChain, as one seat (below).
 * **The count only goes up within a term.** A band is never handed back
   mid-term, and at renewal the customer is sized on the count they reached,
   not on what they happen to use today.
@@ -453,17 +454,16 @@ in the module during the term. Two rules hold for every module:
 | Module | Who counts |
 |---|---|
 | CodeIndex | A developer who uses it (any person-authenticated call: the API's routes and the site's own pages alike) |
-| DocChain | A person who uses it (any person call: a read as well as a change, the module's own site, and the document room's live connection) |
+| DocChain | A person or an app that **changes** something through its API. Reads never count: `GET`, `HEAD`, `OPTIONS`, and the `POST`s that only read (Cypher, saved queries run, exports, `may`, folder resolution). An app counts as one seat (`app:<id>`), however many people it works for: the person it names in `X-DocChain-Acting-For` is recorded beside what the app writes and never counted. Spaces never count. The module's own site, the document room's live connection and the public reader count for nobody. The count is the distinct writers seen in the last 365 days |
 | Fleet | A person who makes their own run in Fleet: a live connection, a command, a timed wake. The gateway's own housekeeping — an event delivered to their VM, a provisioning — is not their run: it neither counts them nor refuses them |
 
-A module's **own site counts the same way as its API**: the site is where
+CodeIndex's **own site counts the same way as its API**: the site is where
 the customer operates the module — linking their accounts, adding their
-repositories, setting their organisation's graph — so a person who works
-there is a person who uses the module, and the band's rule is the same
-wherever the person is. One page is the exception in DocChain: the
-**public reader** (`/d/{slug}`), which shows a published document to
-anybody. That is not the customer's people using the module — its reader
-may be a stranger — so it neither counts them nor refuses them.
+repositories — so a person who works there is a person who uses the
+module. DocChain counts only writes through its API (`count_towards_the_band`
+in DocChain's `app/security/auth.py`, on its client routes): its own site,
+the document room's live connection and the **public reader** (`/d/{slug}`),
+which shows a published document to anybody, count for nobody.
 
 What is never counted, and never refused, are the calls each module's
 policy allows whatever the licence says: the licence's own status,
