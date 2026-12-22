@@ -15,22 +15,40 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-22
+
 **Artifacts is DocChain**, ids included. The extension is `igni.docchain`, its tools `docchain_*`, the licence module
 `docchain`, the images `igni-docchain` and `igni-docchain-embedder`, the dashboard "igni · DocChain" and its metrics
-`igni.docchain.*`. A licence that names `artifacts` is not read as DocChain: reissue it.
+`igni.docchain.*`. **A licence that names `artifacts` is not read as DocChain: reissue it before upgrading.**
 
-The offline bundle carries **DocChain 0.3.0** (was Artifacts 0.1.8), **CodeIndex 0.1.4** (was 0.1.2) and **Fleet 0.1.22**
-(was 0.1.21): each reads a licence that names `docchain`, and refuses one that names a module it does not know.
-DocChain's migrate step runs its own migrations, as any DocChain release does.
+The offline bundle carries **DocChain 0.4.0** (was Artifacts 0.1.8), **CodeIndex 0.1.4** (was 0.1.2) and **Fleet
+0.1.22** (was 0.1.21): each reads a licence that names `docchain`, and refuses one that names a module it does not know.
+DocChain's migrate step runs its own migrations on start, as any DocChain release does. The chart is **0.9.0**.
 
 ### Changed
 
-- **Artifacts 0.2.0** in the offline bundle:
-  - an app is never a seat;
-  - a project can declare typed metadata keys and typed relations between documents, each relation with an optional
-    weight, so a graph query can find the cheapest route;
-  - a document can be opened by everyone signed in to its organisation;
-  - the organisation graph can be kept on more than one Neo4j replica.
+- **DocChain 0.4.0** in the offline bundle (Artifacts 0.2.0's changes included):
+  - deleting a document marks it and keeps every version; undelete brings it back, and a purge removes it for good
+    only from the end of a chain;
+  - lists and counts over what a reader may see look documents up by id, and a reader who may see many has that set
+    kept, never read stale: at 1,000,000 documents a list of a 20,000-document reader went from 1.5 s to about 0.2 s;
+  - carrying rules grant creating, deleting and a type's own actions; a rule may name a person field; an app may ask
+    whether a person may act; a type may keep its documents' owners to its rules; an app may keep a project so that
+    only it changes the project's types and rules;
+  - unique field values among what is not deleted, library re-releases that pin the exact version, due events that
+    name their moment, late watch moments, and approvals matched by group;
+  - an app is never a seat; typed metadata and weighted typed relations; documents open to the whole organisation;
+    the organisation graph on more than one Neo4j replica.
+- **The chart's DocChain dashboard and alert rules** are renamed with the module (`igni-docchain.json`,
+  `igni.docchain.*` metrics).
+- **A service pages through the organisation's members.** `GET /identity/directory/members` takes `role=` (only the
+  members with that role) and `after=` (the last address of the previous page), in address order; with SDK 0.9.0's
+  `every_member()` a service sees an organisation past its first 500 members.
+
+### Fixed
+
+- **The offline bundle job's skopeo fallback** pins an `-immutable` image quay keeps, so a release no longer fails when
+  quay deletes the image behind a nightly-rebuilt tag.
 
 ## [0.17.1] - 2026-12-15
 
