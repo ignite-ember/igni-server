@@ -25,7 +25,8 @@ of it is merged (igni `core/config/group_policy_signature.py`).
   older than one it has already applied.
 * `token_use: group_policy`, and `typ` in the header.
 * For a person with no pack, `policy: null` and `no_pack: true` instead
-  (`sign_absence`): an answer igni can trust enough to clear its cache. No `aud` and no
+  (`sign_absence`): an answer igni can trust enough to clear its cache. With it, `workspace`
+  when the producer has a VM profile (in a pack, the same is `policy.workspace`). No `aud` and no
   `exp`: nothing that checks an igni token accepts this as one, and the
   pack keeps working offline for as long as it is current.
 
@@ -46,6 +47,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 
 from app.api.base_v1.schema.portal.group_pack import OrgGroupPack
+from app.api.base_v1.schema.workspace_access import WorkspaceAccess
 from app.security import jose
 from app.services.auth.jwt_service import JWTService
 from app.services.identity.key_ring import KeyRing, ProcessSigningKeys
@@ -85,7 +87,7 @@ class GroupPackSigner:
             GroupPackClaims.stamped(self._now(), issuer=self.issuer, subject=subject, org_id=org_id, policy=pack)
         )
 
-    def sign_absence(self, *, subject: str, org_id: str | None) -> str:
+    def sign_absence(self, *, subject: str, org_id: str | None, workspace: WorkspaceAccess | None = None) -> str:
         """ "`subject` has no pack", signed the same way.
 
         Without it, "no pack" was an unsigned `null` igni could only ignore,
@@ -93,8 +95,11 @@ class GroupPackSigner:
         and a forged "no pack" would have been as good as a real one. Signed,
         igni clears what it cached; and since it carries a `version`, an
         older pack put back afterwards is still refused as a rollback.
+        *workspace* is what the VM profile lets people open, which an app in
+        no group has nothing else to carry.
         """
-        return self._sign(AbsentPackClaims.stamped(self._now(), issuer=self.issuer, subject=subject, org_id=org_id))
+        claims = AbsentPackClaims.stamped(self._now(), issuer=self.issuer, subject=subject, org_id=org_id)
+        return self._sign(claims.model_copy(update={'workspace': workspace}))
 
     @staticmethod
     def _now() -> datetime:

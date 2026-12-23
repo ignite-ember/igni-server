@@ -114,6 +114,10 @@ class VmProfileSavedAudit(BaseModel):
     egress_hosts: list[str] = Field(default_factory=list)
     #: Whether its apps' and spaces' VMs run Docker (root inside the VM): a security grant like `internet`.
     docker: bool = False
+    #: Whether the people using its workspaces may open a terminal: a security grant like `internet`.
+    terminal: bool = False
+    #: Whether they may browse and read its files.
+    files: bool = True
 
 
 class VmProfileAssignedAudit(BaseModel):
@@ -222,6 +226,8 @@ class VmProfileDecisionAudit(BaseModel):
     packages_version: str
     #: Whether the decision grants (or refuses) the internet: a security grant (§12.4).
     internet: bool
+    #: Whether it grants (or refuses) the terminal to the people using the app.
+    terminal: bool = False
     profile_id: str | None
 
 
@@ -230,6 +236,7 @@ class VmProfileAskedAudit(BaseModel):
     version: str
     packages_version: str
     internet: bool
+    terminal: bool = False
     changed: bool
     state: str
 

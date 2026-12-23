@@ -15,6 +15,18 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **A VM profile says whether people may use a terminal and the files in their workspace.** Two switches on the
+  Behaviour tab, `terminal` (off in a new profile) and `files` (on), given to groups and apps like the rest of the
+  profile:
+  - igni enforces them inside the VM for every client, at the workspace's next policy poll, without a restart.
+    Needs igni 1.0.31 in the VM; an older igni ignores both;
+  - an app or an extension asks for a terminal the way it asks for the internet, and the admin sees it on the request;
+  - the group and app pages say what their people or users have; both are in the audit trail;
+  - t0060 keeps the terminal on for the default profile and for every profile a group has. `files` is on everywhere;
+  - `PUT` of a profile replaces it whole, as before: a client that leaves `terminal` out turns it off.
+
 ### Security
 
 - **Docker is off in an app's and a space's workspace unless its profile turns it on.** Docker is root inside the
@@ -23,6 +35,9 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   before. The producers feed carries the decision, resolved for each producer, and Fleet 0.2.1 enforces it. t0059
   keeps it on for every existing profile whose setup script mentions Docker, so an app built on Docker keeps
   working; **any other app that runs Docker loses it at its next start until an org admin turns it on.**
+- **An app's users get a terminal only from a profile given to that app**, never from the organisation's default or a
+  group's profile. Until now a host connected to an app's workspace could open one in any app. **An app that offers
+  its users a terminal loses it until an org admin gives the app a profile with Terminal on.**
 
 ## [0.19.0] - 2026-12-23
 

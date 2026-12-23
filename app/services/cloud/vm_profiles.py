@@ -32,6 +32,7 @@ from app.api.base_v1.schema.vm_profiles import (
     VmProfileSettings,
     VmProfilesOverview,
 )
+from app.api.base_v1.schema.workspace_access import WorkspaceAccess
 from app.db.sql.apps import AppsDB
 from app.db.sql.groups import GroupsDB
 from app.db.sql.models.app_space import SPACE
@@ -46,6 +47,7 @@ from app.security.producer import ProducerRef
 from app.services.cloud.capacity_revision import CapacityRevision
 from app.services.cloud.layer_builds import LayerBuilds
 from app.services.cloud.privileged_paths import PrivilegedPaths
+from app.services.cloud.profile_assignment import ProfileAssignment
 from app.services.cloud.vm_caps import VmCaps
 from app.services.cloud.vm_defaults import VmDefaults
 from app.services.cloud.vm_profile_errors import (
@@ -117,6 +119,8 @@ class VmProfiles:
             privileged_paths=list(profile.privileged_paths or []),
             egress_hosts=[EgressHost.model_validate(entry) for entry in profile.egress_hosts or []],
             docker=bool(profile.docker),
+            terminal=bool(profile.terminal),
+            files=bool(profile.files),
         )
 
     @staticmethod
@@ -325,6 +329,9 @@ class VmProfiles:
 
         Raises `ProducerNotInOrg` for no such producer.
         """
+        return (await self._assignment(org_id, producer)).profile_id
+
+    async def _assignment(self, org_id: str, producer: ProducerRef) -> ProfileAssignment:
         if producer.kind == SPACE:
             # A space's VM gets its app's profile.
             space = await self._spaces.get(org_id, producer.id)
@@ -336,16 +343,31 @@ class VmProfiles:
             if app is None:
                 raise AppNotInOrg()
             # An app an admin put in a group gets the group's profile in place of its own.
-            return await self._db.of_group(org_id, app.group_id) if app.group_id else app.vm_profile_id
+            if app.group_id:
+                return ProfileAssignment(profile_id=await self._db.of_group(org_id, app.group_id), to='group')
+            return ProfileAssignment(profile_id=app.vm_profile_id, to='app')
         if await self._team.get_active_member(org_id, producer.id) is None:
             raise MemberNotInOrg()
         group = await self._groups.group_of(producer.id, org_id)
-        return await self._db.of_group(org_id, group) if group else None
+        return ProfileAssignment(profile_id=await self._db.of_group(org_id, group) if group else None, to='group')
+
+    async def access(self, org_id: str, producer: ProducerRef) -> WorkspaceAccess:
+        """What the people using the producer's workspace may open in it. Raises `ProducerNotInOrg`."""
+        assignment = await self._assignment(org_id, producer)
+        assigned = await self._db.get(org_id, assignment.profile_id) if assignment.profile_id else None
+        return self._access(producer.kind, assigned or await self.default(org_id), assignment)
+
+    @staticmethod
+    def _access(kind: str, profile: VmProfile, assignment: ProfileAssignment) -> WorkspaceAccess:
+        """*profile*'s two values; the terminal in an app's workspace needs the profile assigned to the app itself."""
+        may_open = kind not in (APP, SPACE) or (assignment.to == 'app' and assignment.profile_id == profile.id)
+        return WorkspaceAccess(terminal=bool(profile.terminal) and may_open, files=bool(profile.files))
 
     async def for_producer(self, org_id: str, producer: ProducerRef) -> ProducerVmProfile:
         """What the producer's VM gets: their group's (a person), its group's or its own (an app), else the default."""
-        profile_id = await self.assigned(org_id, producer)
-        profile = (await self._db.get(org_id, profile_id) if profile_id else None) or await self.default(org_id)
+        assignment = await self._assignment(org_id, producer)
+        assigned = await self._db.get(org_id, assignment.profile_id) if assignment.profile_id else None
+        profile = assigned or await self.default(org_id)
         effective = VmCaps.clamped(self.settings_of(profile), await self._caps.get())
         served = self.served(profile, effective).model_copy(
             update={'docker': self.docker_for(producer.kind, effective)}
@@ -353,6 +375,7 @@ class VmProfiles:
         return ProducerVmProfile(
             **served.model_dump(),
             volume_gib=await VolumeSizes.effective(org_id, producer, effective),
+            **self._access(producer.kind, profile, assignment).model_dump(),
         )
 
     @staticmethod

@@ -1373,6 +1373,8 @@ never deletable). A profile holds:
 | `internet` | whether a VM with the profile may reach the internet (default `false`: only what its node allows, `[[network.allow]]`). A security grant, made per profile, never per node; a node grants it only when it may (§12.4) |
 | `egress_hosts` | with `internet`, the only host names its VMs reach on the internet: `[{"host", "ports"}]`, at most 64, each once; `host` a DNS name in lower case, `*.` first for every name below it, no address, URL or port; `ports` 1–16 numbers (empty: every port). Empty (the default) is the whole internet. Kept without effect while `internet` is false. A change is a new `version`; the feed's `profile` carries it to the gateway, and Fleet 0.1.23 enforces it per VM by name (an older node grants such a profile no internet). Enforced by address: another site on the same address is reachable too |
 | `docker` | whether an app's and a space's VM with this profile runs the Docker daemon. Docker is root inside the VM, so its commands could reach igni there; off (the default) keeps them out. A person's VM runs it whatever this says. On is a new `version`. The feed's `profile.docker` is resolved for the producer (true for a person), and Fleet 0.2.1 keeps the daemon down where it is false (capability `docker_flag`; an older node runs it in every VM). t0059 turned it on for every profile whose setup script mentions Docker |
+| `terminal` | whether the people using a workspace with this profile may open a terminal in it, and run a command of their own (default `false`). An app's users get it only from a profile given to the app itself (§12.7). Not in the feed; not a new `version` |
+| `files` | whether they may browse and open the workspace's files (default `true`). The agent's own tools and chat attachments are not affected (§12.7). Not in the feed; not a new `version` |
 | `pause_max_s` | seconds a paused VM stays in memory before its node puts it to disk (§12.5); `null` (default) is 300, `0` puts it to disk at once; 0–86400, and at most the platform's `max_pause_s` |
 | `privileged_paths` | the dangerous guest paths the profile's layer may change (§12.5), default `[]`. **Only a super admin adds one**; an org admin's save keeps the list (leave it out, or send it back) and may remove entries |
 
@@ -1567,7 +1569,7 @@ admin, as for every profile) approves it.
   signed bundle its service ships (§8) — the same fields in the
   manifest's camelCase: `packages`, `setupScript`, `memoryMib`,
   `normalMemoryMib`, `expectedMemoryMib`, `vcpus`, `idleBeforePauseS`,
-  `volumeGib`, `volumeMaxGib`, `eraseAfterIdleDays`, `internet`. A malformed `vm` is
+  `volumeGib`, `volumeMaxGib`, `eraseAfterIdleDays`, `internet`, `terminal`. A malformed `vm` is
   refused at upload (400). An extension is the deployment's and is
   switched on per group and per app in each organisation (§8.3), while a
   profile is given per group or app; so its request is **one per
@@ -1590,7 +1592,7 @@ request over the platform's caps is refused at once (400, saying which).
 |---|---|---|
 | `PUT /v1/apps/{app_id}/vm-profile-request` | the app | ask. 201 with the request when it is new or differs from the last — **pending**, its decision cleared; 200 when it is the same as the last, which keeps its state (a rejected request sent again stays rejected) |
 | `GET /v1/apps/{app_id}/vm-profile-request` | the app | its request; 404 for none |
-| `GET /v1/apps/{app_id}/vm-profile` | the app | what its VM gets **now**, whatever is pending: `{profile_id, profile_name, memory_mib, normal_memory_mib, expected_memory_mib, vcpus, idle_before_pause_s, packages, setup_script, volume_max_gib, erase_after_idle_days, internet, volume_gib}` — effective, clamped to the caps |
+| `GET /v1/apps/{app_id}/vm-profile` | the app | what its VM gets **now**, whatever is pending: `{profile_id, profile_name, memory_mib, normal_memory_mib, expected_memory_mib, vcpus, idle_before_pause_s, packages, setup_script, volume_max_gib, erase_after_idle_days, internet, volume_gib, terminal, files}` — effective, clamped to the caps; `terminal` and `files` as its users have them |
 | `PUT /v1/apps/{app_id}/keep-awake` `{"seconds"}` | the app | hold its own VM awake for that many seconds: `{producer: {kind, id}, keep_awake_until, seconds}`. Asking again extends the window; 422 when the seconds are over the cap, 404 when the workspace has no VM |
 | `GET /v1/apps/{app_id}/keep-awake` | the app | its own window; 404 for none |
 | `DELETE /v1/apps/{app_id}/keep-awake` | the app | give the window up: the VM idles as it would without one |
@@ -1622,10 +1624,10 @@ later approval replaces it with what was asked.
 **The audit trail.** Approving and rejecting are portal mutations, so
 each is a row of the audit trail, like every portal change, with target `vm_profile_request`
 and detail `{"subject", "state", "version", "packages_version",
-"internet", "profile_id"}` — not the reason, which stays on the request. An app's
+"internet", "terminal", "profile_id"}` — not the reason, which stays on the request. An app's
 `PUT` is a row too, attributed to `app:<app_id>`, with `{"app_id",
-"version", "packages_version", "internet", "changed", "state"}`; defining or
-replacing a profile records `{"name", "version", "internet"}`; an extension's
+"version", "packages_version", "internet", "terminal", "changed", "state"}`; defining or
+replacing a profile records `{"name", "version", "internet", "terminal", "files"}`; an extension's
 request comes from the bundle upload, which is audited as itself (§8).
 A refused attempt is recorded like any other. Deleting an app forgets its
 request; the profile an approval made stays the organisation's.
@@ -1815,6 +1817,50 @@ shows the producer its latest (`vm.last_killed`).
 
 A wake that waited for room and gave up is not a loss: it is reported and
 audited as a queue timeout (§11.5).
+
+### 12.7 Terminal and files are granted per profile
+
+Two of a profile's values say what the **people** using a workspace may do
+in it. Neither touches the agent.
+
+- `terminal`: open a terminal, or run a command of their own.
+- `files`: browse and open the workspace's files.
+
+**Who gets which.** The profile is the one §12 gives the producer.
+
+| Producer | `terminal` | `files` |
+|---|---|---|
+| a person | what their profile says: their group's, else the organisation's default | the same |
+| an app in no group, and its spaces | on only when a profile **given to the app itself** says so. The organisation's default never opens it | what its profile says |
+| an app in a group, and its spaces | always off: the group's profile is written for people | what the group's profile says |
+
+**How it reaches a VM.** In the group policy pack every VM already polls, as
+`policy.workspace = {"terminal", "files"}`, signed with the rest. A producer
+in no group gets a signed "no pack"; the same object is then that token's
+`workspace` claim, and the 404's ETag changes with it. So a change applies in
+a running VM at its next poll (five minutes at most), with no restart and no
+new layer: neither value is in `version` or `packages_version`, and the
+gateway's feed does not carry them. Fleet needs no change.
+
+**Who enforces it.** igni, inside the VM, for every client: the desktop app,
+a program behind igni-client, and an extension's page. An app's own front
+end only decides what it shows. Switching the terminal off also closes the
+terminals that are open. igni reads both from version 1.0.31; an older igni
+ignores them and keeps the terminal and the files open, so **upgrade the VM
+image before relying on either**. The group policy's
+`permissions.allow_terminal: false` still wins over a profile that opens the
+terminal. A person's igni on their own computer has no profile: only the
+group policy applies there.
+
+**Asking for it.** An app or an extension asks for `terminal` the way it asks
+for `internet` (§12.3), and the admin sees it on the request. `files` is not
+asked for. Approving a changed request keeps the profile's `files`.
+
+**What the upgrade kept** (t0060). `files` is on everywhere. `terminal` is on
+for each organisation's default profile and for every profile a group had, so
+no person lost a terminal; every other profile, and each new one, starts with
+it off. An app's users had one until now: they keep it only when an admin
+gives the app a profile that opens it.
 
 ## 13. Commands in a producer's VM
 

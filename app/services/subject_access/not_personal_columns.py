@@ -179,6 +179,8 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'vm_profiles.internet',
         'vm_profiles.egress_hosts',
         'vm_profiles.docker',
+        'vm_profiles.terminal',
+        'vm_profiles.files',
         'vm_profiles.privileged_paths',
         'vm_profiles.pause_max_s',
         'vm_profiles.keep_awake_max_s',
