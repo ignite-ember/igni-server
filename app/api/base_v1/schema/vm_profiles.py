@@ -115,7 +115,7 @@ class VmProfileSettings(VmProfileShape):
         default=None, max_length=MAX_PRIVILEGED_PATHS
     )
     #: With `internet`, the only host names its VMs reach on the internet (and on which ports); empty: the whole
-    #: internet. Kept but without effect while `internet` is false. Fleet 0.1.23 enforces it per VM by name; an
+    #: internet. Kept but without effect while `internet` is false. Fleet 0.2.0 enforces it per VM by name; an
     #: older node grants such a profile no internet at all.
     egress_hosts: list[EgressHost] = Field(default_factory=list, max_length=MAX_EGRESS_HOSTS)
     #: Whether an app's and a space's VM with this profile runs Docker. Docker is root inside the VM, so off

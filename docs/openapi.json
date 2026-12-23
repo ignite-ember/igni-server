@@ -1743,7 +1743,7 @@
         "type": "object"
       },
       "AwakeQuota": {
-        "description": "`GET /v1/platform/awake-quota`: every organisation at or over its month's allowance (Fleet 0.1.23).",
+        "description": "`GET /v1/platform/awake-quota`: every organisation at or over its month's allowance (Fleet 0.2.0).",
         "properties": {
           "over": {
             "items": {
