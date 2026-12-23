@@ -55,7 +55,12 @@ audit event.
 
 The Python files in `app/services/licence/` here are the same, byte for
 byte, as those in `igni__code-index/app/licence/` and
-`igni__docchain/app/licence/`. Change them together.
+`igni__docchain/app/licence/`. Change them together. `SHA256SUMS`, beside
+the files, names the version: the same list is committed with DocChain's
+copy, each of the two repositories tests its files against its own list,
+and DocChain's CI fails while its list differs from the one on this
+repository's `main`. So a change here is not finished until DocChain
+carries it.
 
 ## The file
 
@@ -454,7 +459,7 @@ in the module during the term. Two rules hold for every module:
 | Module | Who counts |
 |---|---|
 | CodeIndex | A developer who uses it (any person-authenticated call: the API's routes and the site's own pages alike) |
-| DocChain | A person or an app that **changes** something through its API. Reads never count: `GET`, `HEAD`, `OPTIONS`, and the `POST`s that only read (Cypher, saved queries run, exports, `may`, folder resolution). An app counts as one seat (`app:<id>`), however many people it works for: the person it names in `X-DocChain-Acting-For` is recorded beside what the app writes and never counted. Spaces never count. The module's own site, the document room's live connection and the public reader count for nobody. The count is the distinct writers seen in the last 365 days |
+| DocChain | A person or an app that **changes** something through its API. Reads never count: `GET`, `HEAD`, `OPTIONS`, and the `POST`s that only read (Cypher, saved queries run, exports, `may`, folder resolution). An app counts as one seat (`app:<id>`), however many people it works for: the person it names in `X-DocChain-Acting-For` is recorded beside what the app writes and never counted. Spaces never count. The module's own site, the document room's live connection and the public reader count for nobody. The count is the distinct writers active since the licence was issued |
 | Fleet | A person who makes their own run in Fleet: a live connection, a command, a timed wake. The gateway's own housekeeping — an event delivered to their VM, a provisioning — is not their run: it neither counts them nor refuses them |
 
 CodeIndex's **own site counts the same way as its API**: the site is where
@@ -628,16 +633,19 @@ signed licence that does not verify against `RELEASE_KEYS`.
   after the grace month is spent. A trigger one step wider or narrower than
   the contract's words is worth a band of difference, and this one is the
   contract's: a person who is counted has done something themselves.
-* **CodeIndex's and DocChain's trigger for "did something" is any person
-  call.** A read counts as well as a change, and in DocChain the document
-  room's live connection counts too: the module's trigger is a person using
-  it, and there is no reading that does not count. So the refusal lands on
-  the read as well as on the write, and a reader past the grace month is
-  refused on their first read. The module's own site is part of the same
-  trigger: the site is where the customer operates the module, so the
-  browser is not a way round the band. What the site's public reader shows
-  — a published document, to anybody — is not the customer's people using
-  the module, and is not counted.
+* **CodeIndex's trigger for "did something" is any person call.** A read
+  counts as well as a change: the module's trigger is a person using it, and
+  there is no reading that does not count. So the refusal lands on the read
+  as well as on the write, and a newcomer past the grace month is refused on
+  their first read. The module's own site is part of the same trigger: the
+  site is where the customer operates the module, so the browser is not a
+  way round the band.
+* **DocChain's trigger is a change made through its API.** Reading, searching
+  and exporting never count and are never refused for the band, so past the
+  grace month a newcomer still reads every document they may see and is
+  refused only their first change. Its own site, the document room's live
+  connection and the public reader neither count nor refuse anybody for the
+  band.
 * **A band is settled at the term's end, not before it.** A customer over
   the band mid-term is told, and gets a month; the number they buy forward
   is the number they bought.
