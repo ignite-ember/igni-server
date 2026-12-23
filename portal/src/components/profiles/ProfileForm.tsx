@@ -107,6 +107,7 @@ export function ProfileForm({
   const [eraseDays, setEraseDays] = useState(initial.erase_after_idle_days == null ? '' : String(initial.erase_after_idle_days))
   const [internet, setInternet] = useState(initial.internet === true)
   const [egress, setEgress] = useState<EgressRow[]>(rowsOf(initial.egress_hosts))
+  const [docker, setDocker] = useState(initial.docker === true)
   const [pause, setPause] = useState(initial.pause_max_s == null ? '' : String(initial.pause_max_s))
   const [privileged, setPrivileged] = useState<string[]>(initial.privileged_paths ?? [])
   const [adding, setAdding] = useState('')
@@ -146,6 +147,7 @@ export function ProfileForm({
       erase_after_idle_days: eraseDays.trim() ? Number(eraseDays) : null,
       internet,
       egress_hosts: hostsOf(egress),
+      docker,
       pause_max_s: pause.trim() ? Number(pause) : null,
       privileged_paths: privileged,
       ...(volume.trim() && { volume_gib: Number(volume) }),
@@ -276,6 +278,20 @@ export function ProfileForm({
             <p className="ui-error" role="alert">
               {problems.egress}
             </p>
+          )}
+          <label className="ui-check docker-grant">
+            <input type="checkbox" checked={docker} onChange={(e) => setDocker(e.target.checked)} />
+            <span>Docker in app workspaces</span>
+          </label>
+          <p className="help-line">
+            Lets the workspaces of apps and their users given this profile run Docker containers. A person&apos;s own workspace
+            always can. Applies the next time a workspace starts or wakes.
+          </p>
+          {docker && (
+            <Callout tone="attention">
+              <strong>Docker gives commands in the workspace root access to it, igni included.</strong> Turn it on only for apps
+              whose users you trust with that.
+            </Callout>
           )}
         </DetailSection>
       </div>

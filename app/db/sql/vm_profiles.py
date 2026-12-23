@@ -103,6 +103,7 @@ class VmProfilesDB(TenantData):
                         internet=profile.internet,
                         privileged_paths=profile.privileged_paths,
                         egress_hosts=profile.egress_hosts,
+                        docker=profile.docker,
                         pause_max_s=profile.pause_max_s,
                         updated_by_user_id=profile.updated_by_user_id,
                         updated_at=datetime.now(timezone.utc),

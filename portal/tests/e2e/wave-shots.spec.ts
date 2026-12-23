@@ -243,6 +243,23 @@ const SHOTS: { name: string; run: (page: Page, mode: 'light' | 'dark') => Promis
       await shoot(region(page, 'Approvals'), '10-app-modes-auto', mode)
     },
   },
+  {
+    name: '11-docker-off',
+    run: async (page, mode) => {
+      await open(page, mode, '/cloud-workspaces/profiles/p-isora?tab=behaviour')
+      await shoot(page.getByRole('tabpanel', { name: 'Behaviour' }), '11-docker-off', mode)
+    },
+  },
+  {
+    name: '11-docker-on',
+    run: async (page, mode) => {
+      await open(page, mode, '/cloud-workspaces/profiles/p-isora?tab=behaviour', {
+        [`GET /v1/portal/orgs/${ORG}/vm-profiles`]: { ...OVERVIEW, profiles: [STANDARD, { ...PROFILE, docker: true }] },
+        [`GET /v1/portal/orgs/${ORG}/vm-profiles/p-isora`]: { ...PROFILE, docker: true },
+      })
+      await shoot(page.getByRole('tabpanel', { name: 'Behaviour' }), '11-docker-on', mode)
+    },
+  },
 ]
 
 for (const mode of ['light', 'dark'] as const) {

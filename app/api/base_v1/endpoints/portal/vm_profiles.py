@@ -87,6 +87,7 @@ def _audit_saved(request: Request, saved: VmProfileSaved) -> None:
             version=profile.version,
             internet=profile.internet,
             egress_hosts=[entry.host for entry in profile.egress_hosts],
+            docker=profile.docker,
         )
     )
     if profile.privileged_paths != saved.privileged_paths_before:

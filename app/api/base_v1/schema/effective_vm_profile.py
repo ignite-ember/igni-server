@@ -70,3 +70,6 @@ class EffectiveVmProfile(BaseModel):
     #: With `internet`, the only host names the VM reaches on the internet; empty: the whole internet.
     #: Absent on a row written before profiles had it: none.
     egress_hosts: list[EgressHost] = Field(default_factory=list)
+    #: Whether this producer's VM runs Docker: always for a person, for an app or a space as the profile
+    #: says. Null where no producer is known; a node told nothing runs it for a person only.
+    docker: bool | None = None

@@ -90,7 +90,7 @@ class TestNoVersionMoves:
         settings = VmProfileSettings(name='Standard')
         before = settings.model_dump(
             mode='json',
-            exclude={'internet', 'erase_after_idle_days', 'pause_max_s', 'privileged_paths', 'egress_hosts'},
+            exclude={'internet', 'erase_after_idle_days', 'pause_max_s', 'privileged_paths', 'egress_hosts', 'docker'},
         )
 
         assert ProfileVersion.of('p', settings) == ProfileVersion.digest({'id': 'p', **before})
