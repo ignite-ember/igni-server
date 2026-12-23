@@ -1816,6 +1816,30 @@ shows the producer its latest (`vm.last_killed`).
 A wake that waited for room and gave up is not a loss: it is reported and
 audited as a queue timeout (§11.5).
 
+### 12.7 A scheduled wake held back
+
+A sleeping VM wakes itself for its scheduled tasks. While its organisation
+has used its month's awake time, Fleet does not make that wake. The wake
+time stays, and Fleet makes it once there is time again: at the start of
+the next month, or when the allowance is raised. The gateway reports it on
+the same path as a loss:
+
+```
+POST /v1/platform/orgs/{org_id}/producers/{kind}/{producer_id}/vm-events    (platform token)
+{"event_id": "vmw-…", "kind": "wake_refused", "at", "reason": "awake_quota", "node", "message"}
+→ 201 the record (new), 200 the kept record (a repeat), 404 no such organisation, 422 malformed
+```
+
+`at` is the wake time that was not made. Each is kept once per producer and
+wake time (`vm_refused_wakes`, tenant migration `t0061_vm_refused_wakes`),
+whatever its event id: a node agent that restarts reports the same wake
+again. It is audited (`producer-vm/wake-refused`, target `{kind}_vm`).
+
+Nothing was stopped, so it is never one of the losses of §12.6: both routes
+there answer it apart, as `refused_wakes`, and the portal lists it under
+"Scheduled starts held back". igni server holds no schedules (they live in
+the VM), so it says which start was held back, not which task.
+
 ## 13. Commands in a producer's VM
 
 A command runs as root in one producer's VM with `/bin/sh -c`. Who may

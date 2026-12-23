@@ -1,4 +1,4 @@
-"""A cloud VM Fleet lost without saving it is recorded once and told in plain words.
+"""A cloud VM Fleet lost, or a scheduled wake it held back, is recorded once and told in plain words.
 
 The gateway reports each loss on the producer's path with a platform token;
 a repeat of the same event id changes nothing. The organisation's admins
@@ -132,7 +132,7 @@ async def test_the_producer_reads_its_own_vms_losses_only(client, acme, gateway)
     assert mine.status_code == 200, mine.text
     assert [e['event_id'] for e in mine.json()['events']] == ['vmk-ann'], 'older than 30 days is not shown'
     theirs = await client.get('/vm/events', headers=bob_session)
-    assert theirs.json() == {'events': []}
+    assert theirs.json() == {'events': [], 'refused_wakes': []}
     # an app reads its own
     app = await acme.app()
     await client.post(_path(acme, 'app', app.client_id), json=_killed('vmk-app', at=now), headers=gateway)
@@ -154,3 +154,77 @@ async def test_only_the_platform_reports_and_only_into_an_organisation_that_exis
     # a member reads no organisation's list
     members = await client.get(f'/portal/orgs/{acme.org_id}/vm-events', headers=session)
     assert members.status_code == 403, members.text
+
+
+def _held_back(event_id: str, at: datetime, **more: object) -> dict[str, object]:
+    """As the gateway forwards it: what a killed VM's report has, empty where it says nothing."""
+    body: dict[str, object] = {
+        'event_id': event_id,
+        'kind': 'wake_refused',
+        'incarnation': None,
+        'at': at.isoformat(),
+        'reason': 'awake_quota',
+        'oom': None,
+        'exit_code': None,
+        'signal': None,
+        'next_start': 'snapshot',
+        'processes_lost': False,
+        'node': 'n1',
+        'message': 'a scheduled wake was not made: Acme has used its 500 VM-hours for December.',
+    }
+    body.update(more)
+    return body
+
+
+async def test_a_scheduled_wake_held_back_is_told_apart_from_a_loss(client, acme, gateway):
+    ann, ann_session = await acme.person('ann@acme.com')
+    _, bob_session = await acme.person('bob@acme.com')
+    due = datetime.now(timezone.utc).replace(hour=7, minute=0, second=0, microsecond=0) - timedelta(days=1)
+    first = await client.post(_path(acme, 'person', ann), json=_held_back('vmw-1', due), headers=gateway)
+    assert first.status_code == 201, first.text
+    record = first.json()
+    assert (record['event_id'], record['reason']) == ('vmw-1', 'awake_quota')
+    assert record['summary'] == (
+        f'A scheduled start due at 07:00 UTC on {due.day} {due:%b %Y} was held back because the organisation had '
+        "used its month's awake time. The workspace starts for it once there is awake time again: at the start of "
+        'the next month, or when the allowance is raised.'
+    )
+    listed = (await client.get(f'/portal/orgs/{acme.org_id}/vm-events', headers=acme.admin)).json()
+    assert listed == {'events': [], 'refused_wakes': [record]}, 'nothing was stopped'
+    assert (await client.get('/vm/events', headers=ann_session)).json() == listed
+    assert (await client.get('/vm/events', headers=bob_session)).json() == {'events': [], 'refused_wakes': []}
+    assert audit_rows(route='producer-vm/killed') == []
+
+
+async def test_the_same_wake_reported_again_is_kept_once(client, acme, gateway):
+    """A node agent that restarts forgets what it reported, and gives the same wake a new event id."""
+    ann, _ = await acme.person('ann@acme.com')
+    due = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(hours=3)
+    path = _path(acme, 'person', ann)
+    assert (await client.post(path, json=_held_back('vmw-1', due), headers=gateway)).status_code == 201
+    for event_id in ('vmw-1', 'vmw-2'):
+        again = await client.post(path, json=_held_back(event_id, due), headers=gateway)
+        assert again.status_code == 200, again.text
+        assert again.json()['event_id'] == 'vmw-1'
+    rows = audit_rows(route='producer-vm/wake-refused', target_id=ann)
+    assert [r['detail']['event_id'] for r in rows] == ['vmw-1']
+    # a later wake, or another workspace's at the same time, is its own
+    later = await client.post(path, json=_held_back('vmw-3', due + timedelta(hours=1)), headers=gateway)
+    assert later.status_code == 201, later.text
+    app = await acme.app()
+    other = await client.post(_path(acme, 'app', app.client_id), json=_held_back('vmw-4', due), headers=gateway)
+    assert other.status_code == 201, other.text
+    listed = (await client.get(f'/portal/orgs/{acme.org_id}/vm-events', headers=acme.admin)).json()
+    assert {w['event_id'] for w in listed['refused_wakes']} == {'vmw-1', 'vmw-3', 'vmw-4'}
+
+
+async def test_a_held_back_wake_is_refused_like_any_report(client, acme, gateway):
+    ann, session = await acme.person('ann@acme.com')
+    now = datetime.now(timezone.utc)
+    path = _path(acme, 'person', ann)
+    assert (await client.post(path, json=_held_back('vmw-x', now), headers=session)).status_code in (401, 403)
+    unknown = '/platform/orgs/no-such-org/producers/person/u1/vm-events'
+    assert (await client.post(unknown, json=_held_back('vmw-x', now), headers=gateway)).status_code == 404
+    # a kill's reason on a wake, or a wake's on a kill, is neither
+    for body in (_held_back('vmw-x', now, reason='oom'), _killed('vmk-x', at=now, reason='awake_quota')):
+        assert (await client.post(path, json=body, headers=gateway)).status_code == 422

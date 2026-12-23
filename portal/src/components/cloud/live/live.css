@@ -434,6 +434,10 @@
   font-size: var(--text-sm);
   color: var(--fg-muted);
 }
+.live-held-back-why {
+  margin-bottom: var(--space-4);
+  max-width: 80ch;
+}
 .live-waiting .disclosure pre {
   margin: var(--space-2) 0 0;
   white-space: pre-wrap;

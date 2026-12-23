@@ -232,6 +232,9 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'vm_killed_events.signal',
         'vm_killed_events.node',
         'vm_killed_events.message',
+        'vm_refused_wakes.event_id',
+        'vm_refused_wakes.node',
+        'vm_refused_wakes.message',
         'vm_profiles.volume_gib',
         'vm_profiles.volume_max_gib',
         # A secret's row id, and which kind of scope it belongs to. The

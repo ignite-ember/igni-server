@@ -19,7 +19,7 @@
 
 igni runs in the customer's own infrastructure and no data reaches the vendor, so the customer is the controller and there is no processor relationship to describe. What a controller cannot write without the vendor is the inventory: what the software stores, why, and for how long. That is what follows.
 
-It covers **275 classified personal-data columns across 55 tables**, plus one table whose personal data lives in a JSON payload, grouped into 9 processing activities.
+It covers **280 classified personal-data columns across 56 tables**, plus one table whose personal data lives in a JSON payload, grouped into 9 processing activities.
 
 ## Documents are processed by a paired service
 
@@ -186,6 +186,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 | `producer_feed_marks` | 1 | — | `producer_id` | 3 |
 | `producer_volumes` | 7 | `gib`, `grown_as`, `grown_at`, `grown_by_id`, `grown_by_kind`, `producer_id`, `producer_kind` | — | 1 |
 | `vm_killed_events` | 8 | `at`, `next_start`, `oom`, `processes_lost`, `producer_id`, `producer_kind`, `reason`, `recorded_at` | — | 6 |
+| `vm_refused_wakes` | 5 | `at`, `producer_id`, `producer_kind`, `reason`, `recorded_at` | — | 3 |
 | `legal_holds` | 4 | `placed_at`, `placed_by_user_id`, `reason`, `user_id` | — | 1 |
 | `app_legal_holds` | 3 | `placed_at`, `placed_by_user_id`, `reason` | — | 2 |
 | `revocations` | 3 | `created_at`, `reason`, `subject_id` | — | 5 |

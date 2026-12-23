@@ -218,7 +218,7 @@ export function UsageTab({ frame, orgId, now = () => new Date() }: { frame?: Pag
   const [highlighted, setHighlighted] = useState<string | null>(null)
   const live = useCloudLive(orgId)
   const keepAwake = useKeepAwake(orgId)
-  const killed = useVmEvents(orgId)
+  const vmEvents = useVmEvents(orgId)
   const samples = useLiveSamples(live.data, live.dataUpdatedAt)
   const history = useCloudUsage(orgId, range)
   const today = localDay(now())
@@ -273,7 +273,7 @@ export function UsageTab({ frame, orgId, now = () => new Date() }: { frame?: Pag
             <h2 id="usage-now">Now</h2>
             <span className="usage-chart-key">Who is awake in the cloud right now. Updates every few seconds.</span>
           </header>
-          <LiveNow query={live} killed={killed.data} keepAwake={keepAwake} />
+          <LiveNow query={live} killed={vmEvents.data?.events} refusedWakes={vmEvents.data?.refused_wakes} keepAwake={keepAwake} />
         </section>
         <div className="usage-tools">
           <div className="segmented usage-ranges" role="group" aria-label="Range">

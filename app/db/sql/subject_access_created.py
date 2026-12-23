@@ -36,6 +36,7 @@ from app.db.sql.schemas.subject_access_created import (
     VmKilledEventRow,
     VmProfileRequestRow,
     VmProfileRow,
+    VmRefusedWakeRow,
     VmUsageRow,
 )
 from app.db.sql.subject_access_reads import SubjectBinds, SubjectReads
@@ -165,6 +166,14 @@ class CreatedThingsDB(SubjectReads):
                 VmKilledEventRow,
                 'SELECT producer_kind, producer_id, at, reason, oom, next_start, processes_lost, recorded_at '
                 "FROM vm_killed_events WHERE producer_kind = 'person' AND producer_id = :u",
+                SubjectBinds(user_id=user_id),
+            ),
+            # Scheduled wakes of their own VM held back.
+            vm_refused_wakes=await self._org_rows(
+                org_id,
+                VmRefusedWakeRow,
+                'SELECT producer_kind, producer_id, at, reason, recorded_at '
+                "FROM vm_refused_wakes WHERE producer_kind = 'person' AND producer_id = :u",
                 SubjectBinds(user_id=user_id),
             ),
             mcp_approvals=await self._org_rows(

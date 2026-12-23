@@ -21,6 +21,10 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   KMS or Azure Key Vault (`SECRET_KMS_PROVIDER`). Each secret is encrypted with its own data key, which the service
   wraps; the secret never leaves the server. `SECRET_ENCRYPTION_KEY` is still required. `tools/rotate_secret_key.py
   --apply` moves the stored rows, and `--to-local --apply` moves them back. Off by default.
+- **A scheduled start held back by the awake-time allowance is shown, not lost.** Fleet reports a sleeping
+  workspace's scheduled wake it did not make because the organisation's awake time was used up (`wake_refused`).
+  igni server keeps it once per workspace and time, and the Usage page lists it under "Scheduled starts held back".
+  It is never counted among the workspaces stopped unexpectedly. `GET /v1/vm/events` answers it as `refused_wakes`.
 
 ## [0.19.1] - 2026-12-23
 

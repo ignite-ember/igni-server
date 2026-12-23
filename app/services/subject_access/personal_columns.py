@@ -282,6 +282,11 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
         'vm_killed_events.next_start': INCLUDED,
         'vm_killed_events.processes_lost': INCLUDED,
         'vm_killed_events.recorded_at': INCLUDED,
+        'vm_refused_wakes.producer_kind': INCLUDED,
+        'vm_refused_wakes.producer_id': INCLUDED,
+        'vm_refused_wakes.at': INCLUDED,
+        'vm_refused_wakes.reason': INCLUDED,
+        'vm_refused_wakes.recorded_at': INCLUDED,
         # Commands they asked for, or that ran in their own VM, and what
         # came of them — the output is their VM's.
         'vm_commands.requested_by_kind': INCLUDED,

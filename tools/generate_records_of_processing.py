@@ -250,6 +250,7 @@ ACTIVITIES: tuple[Activity, ...] = (
             'producer_feed_marks',
             'producer_volumes',
             'vm_killed_events',
+            'vm_refused_wakes',
             'legal_holds',
             'app_legal_holds',
             'revocations',

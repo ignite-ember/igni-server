@@ -195,6 +195,16 @@ class VmKilledEventRow(SubjectRow):
     recorded_at: datetime
 
 
+class VmRefusedWakeRow(SubjectRow):
+    """`vm_refused_wakes`: a scheduled wake of their own VM held back by the awake-time allowance."""
+
+    producer_kind: str
+    producer_id: str
+    at: datetime
+    reason: str
+    recorded_at: datetime
+
+
 class McpApprovalRow(SubjectRow):
     """`person_mcp_approvals` they gave."""
 
@@ -342,6 +352,7 @@ class ThingsTheyCreated(BaseModel):
     api_keys: list[ApiKeyRow]
     producer_volumes: list[ProducerVolumeRow]
     vm_killed_events: list[VmKilledEventRow]
+    vm_refused_wakes: list[VmRefusedWakeRow]
     mcp_approvals: list[McpApprovalRow]
     events_owner: list[EventsOwnerRow]
     notifications: list[ReceivedNotificationRow]
