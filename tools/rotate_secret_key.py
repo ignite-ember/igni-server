@@ -39,6 +39,15 @@ Step 5 is the one people skip, and skipping it leaves the old key working
 — which is most of what rotating was for. The startup checks warn on
 every boot while it is set.
 
+## Moving to the customer's key service
+
+The same pass moves stored secrets under the key service once
+`SECRET_KMS_PROVIDER` is set (docs/site-src/server-configuration.md): every row still a
+Fernet token, or wrapped by a key other than the configured one, counts as
+"to rotate", and `--apply` seals it again as an envelope, one row and one
+compare-and-set at a time. Keep `SECRET_ENCRYPTION_KEY` until the pass
+reports nothing left; it also still seals what Redis holds for minutes.
+
 ## Why a pass and not lazy migration
 
 `MultiFernet` makes lazy migration easy: decrypt on read, re-encrypt on
@@ -73,7 +82,6 @@ import sys
 # is needed.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
-from cryptography.fernet import InvalidToken
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.pool import NullPool
@@ -81,12 +89,17 @@ from sqlalchemy.pool import NullPool
 from app.config import settings
 from app.db.sql.tenant_migrator import TenantMigrator
 from app.db.sql.tenant_names import TenantNames
-from app.services.secrets import decrypt_secret, encrypt_secret, previous_keys, primary_cipher
+from app.services.secrets import (
+    decrypt_secret,
+    encrypt_secret,
+    is_on_current_key,
+    previous_keys,
+    SecretCipherUnavailable,
+)
+from app.services.secrets.kms.factory import key_service
 
 #: Ciphertext columns in the shared plane: `(table, primary key, column)`.
-SHARED_COLUMNS: tuple[tuple[str, str, str], ...] = (
-    ('signing_keys', 'kid', 'encrypted_private_key'),
-)
+SHARED_COLUMNS: tuple[tuple[str, str, str], ...] = (('signing_keys', 'kid', 'encrypted_private_key'),)
 
 #: Ciphertext columns in every organisation's own database.
 TENANT_COLUMNS: tuple[tuple[str, str, str], ...] = (
@@ -111,12 +124,8 @@ COUNTS = ('databases', 'checked', 'already_current', 'rotated', 'unreadable', 'c
 
 
 def _on_current_key(ciphertext: str) -> bool:
-    """Whether this value already decrypts under the primary key alone."""
-    try:
-        primary_cipher().decrypt(ciphertext.encode())
-        return True
-    except InvalidToken:
-        return False
+    """Whether this value is already sealed as a new write would be: the key service when set, else the primary key."""
+    return is_on_current_key(ciphertext)
 
 
 def _databases() -> list[tuple[str, str, tuple[tuple[str, str, str], ...]]]:
@@ -233,12 +242,22 @@ def main() -> int:
 
     previous = previous_keys()
     print(f'Primary key configured. {len(previous)} previous key(s) accepted for decryption.')
-    if not previous:
+    service = key_service()
+    if service is not None:
+        print(f'Key service configured: {service.describe()}. Rows under SECRET_ENCRYPTION_KEY, or wrapped by')
+        print('another key, are sealed again under it; SECRET_ENCRYPTION_KEY stays needed until none is left.')
+    elif not previous:
         # Not an error: re-running after a completed rotation is a
         # reasonable way to confirm there is nothing left on an old key.
         print('No previous keys are configured, so nothing can be on an older key than the current one.')
 
-    counts = rotate(apply=args.apply)
+    try:
+        counts = rotate(apply=args.apply)
+    except SecretCipherUnavailable as exc:
+        # The key service did not answer: every row written so far is
+        # sealed and readable, every other row is as it was. Run again.
+        print(f'\nStopped: {exc}. Nothing half-written; run the pass again once it answers.', file=sys.stderr)
+        return 3
 
     print()
     print(f'  databases          {counts["databases"]}')

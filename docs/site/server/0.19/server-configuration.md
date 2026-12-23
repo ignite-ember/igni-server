@@ -197,6 +197,21 @@ python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 
 To rotate it, put the old key in `SECRET_ENCRYPTION_KEYS_PREVIOUS` (comma-separated, decrypt-only), deploy, run `python tools/rotate_secret_key.py --apply`, then clear it. The server warns on every boot while it is set, because the old key is still a working key until you finish. The rotation re-encrypts every encrypted value, in the shared database and in every organisation's own database, including the stored signing key, every organisation's model connections' keys and credentials, and the named secrets of groups, apps, VM profiles, spaces and people; it is safe to run again if it is interrupted, and it exits non-zero if any value cannot be read, in which case keep the old key. Values in Redis (pending sign-in codes, self-registered nodes' keys) are not re-encrypted but expire within minutes, so wait at least 10 minutes after deploying before you clear the old key.
 
+### Stored secrets under your key service
+
+Set `SECRET_KMS_PROVIDER` and the server wraps what it stores in its databases with your own key service instead of `SECRET_ENCRYPTION_KEY` alone: the signing key, model connections' keys and credentials, named secrets and VM credentials awaiting pickup. Each secret gets its own AES-256-GCM data key, and only that data key goes to the key service, to be wrapped. The providers and their settings mirror Fleet's node agent:
+
+| `SECRET_KMS_PROVIDER` | Settings | Credentials |
+|---|---|---|
+| `transit` (Vault or OpenBao) | `SECRET_KMS_TRANSIT_ADDR`, `SECRET_KMS_TRANSIT_KEY`, optional `SECRET_KMS_TRANSIT_MOUNT` (default `transit`), `SECRET_KMS_TRANSIT_NAMESPACE`, `SECRET_KMS_TRANSIT_CA_FILE` | a token in `SECRET_KMS_TRANSIT_TOKEN_FILE`, or `VAULT_TOKEN` |
+| `aws_kms` | `SECRET_KMS_AWS_KEY_ID` (an ARN or an alias), `SECRET_KMS_AWS_REGION`, optional `SECRET_KMS_AWS_ENDPOINT` (VPC or FIPS) | AWS's usual chain: environment, profile, instance or task role |
+| `gcp_kms` | `SECRET_KMS_GCP_KEY` (`projects/.../cryptoKeys/<key>`) | `SECRET_KMS_GCP_CREDENTIALS_FILE`, or Google's default credentials (workload identity, the attached service account) |
+| `azure_key_vault` | `SECRET_KMS_AZURE_KEY_URL` (`https://<vault>.vault.azure.net/keys/<name>`) | a user-assigned managed identity in `SECRET_KMS_AZURE_CLIENT_ID`, or Azure's default chain |
+
+Create the key yourself first (a Transit key, a symmetric KMS key, a Cloud KMS key, or an RSA key in Key Vault, which wraps with RSA-OAEP-256), and give the server only encrypt and decrypt on it. Then move what is already stored: `python tools/rotate_secret_key.py` lists it, `--apply` seals it again under the key service, one row at a time, safe to run again if it stops. Keep `SECRET_ENCRYPTION_KEY`: it still opens anything not moved yet, and it alone seals what lives minutes in Redis, so a sign-in never waits on the key service.
+
+Unwrapped data keys stay in the server's memory only, for `SECRET_KMS_CACHE_SECONDS` (default 300, 0 for never). A secret whose data key is not in memory cannot be read while the key service is unreachable: the request fails with a clear error rather than reading anything another way. `/ready` reports the key service as `kms` (asked at most once a minute) and drains the instance while it is down. A provider set without its settings stops the server at start. A key you rotate inside the key service keeps opening what its older versions wrapped; a different key in the settings counts every row as "to rotate" until the pass has run, and the old key must stay usable until then.
+
 The signing key rotates separately, with no configuration change: `python tools/rotate_signing_key.py --stage`, run from a checkout of the server repository with the deployment's Postgres settings and `SECRET_ENCRYPTION_KEY` in its environment. The new key is published at once and signs ten minutes later, so every replica and every service has it first; the old one keeps verifying what it signed for 31 days. Without `--stage` it lists the keys and which one is signing.
 
 ## Two Helm details worth knowing

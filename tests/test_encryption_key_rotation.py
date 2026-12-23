@@ -316,9 +316,9 @@ class TestTheToolCoversEveryEncryptedColumn:
                 if column.info.get('encrypted')
             }
 
-        assert marked(Base.metadata) == {(t, c) for t, _pk, c in SHARED_COLUMNS}, (
-            "a shared-plane column is marked info={'encrypted': True} and not in SHARED_COLUMNS, or the other way round"
-        )
+        assert marked(Base.metadata) == {
+            (t, c) for t, _pk, c in SHARED_COLUMNS
+        }, "a shared-plane column is marked info={'encrypted': True} and not in SHARED_COLUMNS, or the other way round"
         assert marked(TenantBase.metadata) == {(t, c) for t, _pk, c in TENANT_COLUMNS}, (
             "an organisation column is marked info={'encrypted': True} and not in TENANT_COLUMNS, "
             'or the other way round'
@@ -330,6 +330,7 @@ class TestTheToolCoversEveryEncryptedColumn:
         from tools.rotate_secret_key import ENCRYPTED_COLUMNS
 
         callers: set[str] = set()
+        local_callers: set[str] = set()
         fernet_users: set[str] = set()
         for path in (_ROOT / 'app').rglob('*.py'):
             relative = str(path.relative_to(_ROOT))
@@ -339,10 +340,18 @@ class TestTheToolCoversEveryEncryptedColumn:
                 name = node.func.id if isinstance(node.func, ast.Name) else getattr(node.func, 'attr', '')
                 if name == 'encrypt_secret':
                     callers.add(relative)
+                if name == 'encrypt_local' and relative != 'app/services/secrets/cipher.py':
+                    local_callers.add(relative)
                 if name in ('Fernet', 'MultiFernet'):
                     fernet_users.add(relative)
 
-        accounted = set(_WRITES_CIPHERTEXT) | _SEALS_REDIS_VALUES
+        # Redis values seal under SECRET_ENCRYPTION_KEY alone (`encrypt_local`),
+        # so a sign-in never waits on the key service; nothing else may.
+        assert local_callers == _SEALS_REDIS_VALUES, (
+            f'encrypt_local is called from {sorted(local_callers - _SEALS_REDIS_VALUES)}: a value stored '
+            'in a column must go through encrypt_secret, which uses the key service when one is set.'
+        )
+        accounted = set(_WRITES_CIPHERTEXT)
         assert callers == accounted, (
             f'encrypt_secret is called from {sorted(callers - accounted)} too. Mark the column it '
             "writes info={'encrypted': True}, add it to tools/rotate_secret_key.py, and record it here — "

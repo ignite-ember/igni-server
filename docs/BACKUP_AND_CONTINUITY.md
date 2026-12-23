@@ -61,6 +61,7 @@ each under the customer's own key custody:
 | Item | Why | Where it lives |
 |---|---|---|
 | The encryption key (`SECRET_ENCRYPTION_KEY` setting) | Every stored secret, including the token-signing key, is encrypted with it. Without it those secrets cannot be read and must be set again, and every session ends. Keep it apart from the backups: a backup holding both defeats the encryption | The deployment's secret store (`charts/igni/README.md`) |
+| The key service's key, when `SECRET_KMS_PROVIDER` is set | Stored secrets are wrapped by it. Lost or destroyed, every secret it wrapped is gone for good and no database backup brings it back: keep the key, the access the server uses, and the key service's own backup (Vault or OpenBao snapshots; never schedule a cloud KMS key for deletion while a backup it wrapped is kept) | Your key service ([server-configuration](site-src/server-configuration.md)) |
 | The licence file | The paid modules check it at start and every minute after | `/etc/igni/licence/licence.json`, from a Secret or `IGNI_LICENCE_DIR` ([licence-file.md](licence-file.md)) |
 | The deployment's configuration | Settings, inference node list, identity provider details | The customer's env file, chart values or ConfigMaps |
 | TLS certificates | The edge needs them to serve | Caddy's `caddy_data` volume, or a Kubernetes Secret |

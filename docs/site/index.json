@@ -166,6 +166,11 @@
           "title": "Secrets"
         },
         {
+          "level": 3,
+          "id": "stored-secrets-under-your-key-service",
+          "title": "Stored secrets under your key service"
+        },
+        {
           "level": 2,
           "id": "two-helm-details-worth-knowing",
           "title": "Two Helm details worth knowing"

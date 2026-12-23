@@ -4,7 +4,9 @@ Lifted out of the `/ready` route, which had grown the dependency probes,
 a saturation-versus-outage decision and the dependency gauge into a
 single handler.
 
-Two dependencies: Postgres and Redis, the stores everything here reads.
+Two dependencies: Postgres and Redis, the stores everything here reads —
+and a third, the customer's key service (`kms`), when SECRET_KMS_PROVIDER
+is set, since stored secrets cannot be written or read without it.
 The probes for the document graph and the embedder are gone with the
 clients they belonged to — nothing in this server queried either, both
 live in igni__docchain, and an embedder outage could drain every API
@@ -26,8 +28,17 @@ import redis.asyncio as aioredis
 from app.config import settings
 from app.db.sql import PoolTimeout, SQLAlchemySessionManager
 from app.monitoring import set_dependency
+from app.services.secrets.kms.exceptions import KmsUnavailable
+from app.services.secrets.kms.factory import configured_provider, key_service
 
 logger = logging.getLogger(__name__)
+
+#: How long a key-service answer stands: `/ready` is polled every few
+#: seconds, and a wrap per poll would be a KMS call per poll.
+KMS_CHECK_SECONDS = 60.0
+
+#: The last key-service answer and when it was had.
+_kms_answer: tuple[float, DependencyCheck] | None = None
 
 #: How long `/ready` waits for a database connection. Deliberately
 #: shorter than `DB_POOL_TIMEOUT`: the check has to return before a
@@ -156,6 +167,33 @@ class ReadinessProbe:
             return DependencyCheck.unavailable(exc)
         return DependencyCheck(state=DependencyState.OK)
 
+    async def kms(self) -> DependencyCheck:
+        """A wrap and unwrap of a throwaway key, at most once a minute.
+
+        Only asked when SECRET_KMS_PROVIDER is set: stored secrets cannot be
+        written, nor read once their data keys leave the cache, without it.
+        """
+        global _kms_answer
+        now = asyncio.get_running_loop().time()
+        if _kms_answer is not None and now - _kms_answer[0] < KMS_CHECK_SECONDS:
+            return _kms_answer[1]
+        try:
+            service = key_service()
+            if service is None:
+                raise KmsUnavailable('SECRET_KMS_PROVIDER is not set')
+            probe = b'igni-ready-probe-0123456789abcdef'
+            wrapped = await asyncio.to_thread(service.wrap, probe)
+            back = await asyncio.to_thread(service.unwrap, key_id=wrapped.key_id, wrapped=wrapped.wrapped)
+            answer = (
+                DependencyCheck(state=DependencyState.OK)
+                if back == probe
+                else DependencyCheck(state=DependencyState.UNAVAILABLE, reason='unwrap returned another key')
+            )
+        except Exception as exc:  # noqa: BLE001 — the type is the payload
+            answer = DependencyCheck.unavailable(exc)
+        _kms_answer = (now, answer)
+        return answer
+
     async def run(self) -> ReadinessReport:
         """Every probe, the gauge, and the verdict.
 
@@ -166,6 +204,12 @@ class ReadinessProbe:
             'postgres': await self.postgres(),
             'redis': await self.redis(),
         }
+        try:
+            kms_configured = configured_provider() is not None
+        except Exception:  # noqa: BLE001 — a misnamed provider is unavailable, not unknown
+            kms_configured = True
+        if kms_configured:
+            checks['kms'] = await self.kms()
 
         # The gauge mirrors this check rather than running its own: two
         # health checks that can disagree is a support conversation

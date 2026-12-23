@@ -27,6 +27,16 @@ Mint one with::
 
     python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 
+## Under the customer's key service
+
+With ``SECRET_KMS_PROVIDER`` set, :func:`encrypt_secret` seals each secret
+under its own AES-256-GCM data key and has the key service wrap that key
+(``app/services/secrets/kms/``); the stored text starts ``igni-kms1.``.
+:func:`decrypt_secret` reads both forms, so rows written before the key
+service was set keep working until ``tools/rotate_secret_key.py --apply``
+moves them. Redis values stay on this key alone (:func:`encrypt_local`):
+a sign-in must not wait on the key service.
+
 ## Rotation
 
 Two settings, because one list would be ambiguous about which end is
@@ -64,24 +74,10 @@ from __future__ import annotations
 from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 
 from app.config import settings
-
-
-class SecretCipherUnavailable(RuntimeError):
-    """``settings.secret_encryption_key`` is missing or not a valid key.
-
-    Distinct from a decrypt failure so callers can answer "this server is
-    not configured" rather than "your secret is corrupt" — two different
-    problems for two different people.
-    """
-
-
-class SecretDecryptError(RuntimeError):
-    """The stored ciphertext will not decrypt with any configured key.
-
-    Either the key was rotated without keeping the old one in
-    ``SECRET_ENCRYPTION_KEYS_PREVIOUS``, or the row is corrupt. Nothing
-    recovers this state; the credential has to be supplied again.
-    """
+from app.services.secrets.cipher_errors import SecretCipherUnavailable, SecretDecryptError
+from app.services.secrets.kms.envelope_cipher import EnvelopeCipher
+from app.services.secrets.kms.factory import key_service
+from app.services.secrets.kms.schemas import Envelope
 
 
 def previous_keys() -> list[str]:
@@ -142,19 +138,19 @@ def _cipher() -> MultiFernet:
     return MultiFernet(keys)
 
 
-def encrypt_secret(plaintext: str) -> str:
-    """Encrypt a credential for at-rest storage.
+def encrypt_local(plaintext: str) -> str:
+    """Encrypt under SECRET_ENCRYPTION_KEY alone, never the key service.
 
-    Always yields URL-safe base64, so the result drops into a ``Text``
-    column without further encoding.
+    For what lives minutes in Redis (``app/db/redis/sealed.py``): a sign-in
+    must not wait on, or fail with, a call to the customer's key service.
     """
     if not plaintext:
         raise ValueError('cannot encrypt an empty secret')
     return _cipher().encrypt(plaintext.encode()).decode()
 
 
-def decrypt_secret(ciphertext: str) -> str:
-    """Decrypt a stored ciphertext back to the raw credential."""
+def decrypt_local(ciphertext: str) -> str:
+    """Decrypt a value :func:`encrypt_local` sealed."""
     try:
         return _cipher().decrypt(ciphertext.encode()).decode()
     except InvalidToken as exc:
@@ -163,3 +159,51 @@ def decrypt_secret(ciphertext: str) -> str:
             'SECRET_ENCRYPTION_KEY, put the old value in SECRET_ENCRYPTION_KEYS_PREVIOUS '
             'and run `python tools/rotate_secret_key.py --apply`'
         ) from exc
+
+
+def encrypt_secret(plaintext: str) -> str:
+    """Encrypt a credential for at-rest storage.
+
+    Under the key service when SECRET_KMS_PROVIDER is set (an envelope,
+    ``igni-kms1.…``), under SECRET_ENCRYPTION_KEY otherwise. Always text, so
+    the result drops into a ``Text`` column without further encoding.
+    """
+    if not plaintext:
+        raise ValueError('cannot encrypt an empty secret')
+    service = key_service()
+    if service is None:
+        return encrypt_local(plaintext)
+    return _ENVELOPES.seal(service, plaintext)
+
+
+def decrypt_secret(ciphertext: str) -> str:
+    """Decrypt a stored ciphertext back to the raw credential, whichever way it was sealed."""
+    if Envelope.is_envelope(ciphertext):
+        return _ENVELOPES.open(key_service(), ciphertext)
+    return decrypt_local(ciphertext)
+
+
+def is_on_current_key(ciphertext: str) -> bool:
+    """Whether a stored value is sealed the way a new write would seal it now."""
+    service = key_service()
+    if service is None:
+        if Envelope.is_envelope(ciphertext):
+            return False
+        try:
+            primary_cipher().decrypt(ciphertext.encode())
+            return True
+        except InvalidToken:
+            return False
+    if not Envelope.is_envelope(ciphertext):
+        return False
+    envelope = Envelope.parse(ciphertext)
+    return envelope.provider is service.provider and service.is_current(envelope.key_id)
+
+
+def forget_data_keys() -> None:
+    """Drop every data key this process holds in memory."""
+    _ENVELOPES.forget()
+
+
+#: The process's envelope cipher, holding its cache of unwrapped data keys.
+_ENVELOPES = EnvelopeCipher()
