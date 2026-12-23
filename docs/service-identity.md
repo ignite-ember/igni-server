@@ -1056,7 +1056,7 @@ GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000,
                                   "expected_memory_mib", "vcpus", "idle_before_pause_s",
                                   "packages": {"apt", "pip", "npm"}, "setup_script",
                                   "volume_max_gib", "erase_after_idle_days", "internet",
-                                  "pause_max_s", "privileged_paths", "egress_hosts"} | null,
+                                  "pause_max_s", "privileged_paths", "egress_hosts", "docker"} | null,
                       "volume_gib", "legal_hold", "layer_rebuild_at", "keep_awake_until", "changed_at"}],
        "cursor": "<opaque: pass it back as since>"}
 → 400 for a cursor the feed did not give
@@ -1372,6 +1372,7 @@ never deletable). A profile holds:
 | `erase_after_idle_days` | **apps and their spaces only:** a VM not woken for this many days has its memory, snapshots, volume and keys erased; the app stays and its next wake starts fresh (§12.2). `null` (default) is never; 1–3650. A person's VM is never erased this way while they are a member |
 | `internet` | whether a VM with the profile may reach the internet (default `false`: only what its node allows, `[[network.allow]]`). A security grant, made per profile, never per node; a node grants it only when it may (§12.4) |
 | `egress_hosts` | with `internet`, the only host names its VMs reach on the internet: `[{"host", "ports"}]`, at most 64, each once; `host` a DNS name in lower case, `*.` first for every name below it, no address, URL or port; `ports` 1–16 numbers (empty: every port). Empty (the default) is the whole internet. Kept without effect while `internet` is false. A change is a new `version`; the feed's `profile` carries it to the gateway, and Fleet 0.1.23 enforces it per VM by name (an older node grants such a profile no internet). Enforced by address: another site on the same address is reachable too |
+| `docker` | whether an app's and a space's VM with this profile runs the Docker daemon. Docker is root inside the VM, so its commands could reach igni there; off (the default) keeps them out. A person's VM runs it whatever this says. On is a new `version`. The feed's `profile.docker` is resolved for the producer (true for a person), and Fleet 0.2.1 keeps the daemon down where it is false (capability `docker_flag`; an older node runs it in every VM). t0059 turned it on for every profile whose setup script mentions Docker |
 | `pause_max_s` | seconds a paused VM stays in memory before its node puts it to disk (§12.5); `null` (default) is 300, `0` puts it to disk at once; 0–86400, and at most the platform's `max_pause_s` |
 | `privileged_paths` | the dangerous guest paths the profile's layer may change (§12.5), default `[]`. **Only a super admin adds one**; an org admin's save keeps the list (leave it out, or send it back) and may remove entries |
 

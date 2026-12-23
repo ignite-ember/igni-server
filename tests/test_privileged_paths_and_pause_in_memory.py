@@ -149,7 +149,9 @@ class TestOnlyASuperAdminGrantsIt:
 class TestThePauseInMemory:
     def test_naming_none_moves_no_version(self):
         settings_ = VmProfileSettings(name='Standard')
-        before = settings_.model_dump(mode='json', exclude={'pause_max_s', 'privileged_paths', 'egress_hosts'})
+        before = settings_.model_dump(
+            mode='json', exclude={'pause_max_s', 'privileged_paths', 'egress_hosts', 'docker'}
+        )
 
         assert ProfileVersion.of('p', settings_.model_copy(update={'privileged_paths': []})) == ProfileVersion.of(
             'p', settings_

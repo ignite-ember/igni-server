@@ -1153,6 +1153,8 @@ export interface VmProfileSettings {
   internet?: boolean
   /** With `internet`, the only hosts its workspaces reach; empty: the whole internet. Absent before 0.19. */
   egress_hosts?: EgressHost[]
+  /** Whether app and space workspaces of the profile run Docker (root inside the workspace); a person's always do. */
+  docker?: boolean
   /** Seconds a paused VM stays in memory before it goes to disk; null: 300. At most the server's `max_pause_s`. */
   pause_max_s?: number | null
   /**

@@ -112,6 +112,8 @@ class VmProfileSavedAudit(BaseModel):
     internet: bool
     #: The host names its VMs may reach, as saved: a security grant like `internet`.
     egress_hosts: list[str] = Field(default_factory=list)
+    #: Whether its apps' and spaces' VMs run Docker (root inside the VM): a security grant like `internet`.
+    docker: bool = False
 
 
 class VmProfileAssignedAudit(BaseModel):

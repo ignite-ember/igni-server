@@ -115,6 +115,9 @@ class VmProfileSettings(VmProfileShape):
     #: internet. Kept but without effect while `internet` is false. Fleet 0.1.23 enforces it per VM by name; an
     #: older node grants such a profile no internet at all.
     egress_hosts: list[EgressHost] = Field(default_factory=list, max_length=MAX_EGRESS_HOSTS)
+    #: Whether an app's and a space's VM with this profile runs Docker. Docker is root inside the VM, so off
+    #: (the default) keeps their commands away from igni there; a person's VM runs it either way. Fleet 0.2.1.
+    docker: bool = False
 
     @field_validator('egress_hosts')
     @classmethod

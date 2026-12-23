@@ -116,6 +116,7 @@ class VmProfiles:
             pause_max_s=profile.pause_max_s,
             privileged_paths=list(profile.privileged_paths or []),
             egress_hosts=[EgressHost.model_validate(entry) for entry in profile.egress_hosts or []],
+            docker=bool(profile.docker),
         )
 
     @staticmethod
@@ -346,7 +347,15 @@ class VmProfiles:
         profile_id = await self.assigned(org_id, producer)
         profile = (await self._db.get(org_id, profile_id) if profile_id else None) or await self.default(org_id)
         effective = VmCaps.clamped(self.settings_of(profile), await self._caps.get())
+        served = self.served(profile, effective).model_copy(
+            update={'docker': self.docker_for(producer.kind, effective)}
+        )
         return ProducerVmProfile(
-            **self.served(profile, effective).model_dump(),
+            **served.model_dump(),
             volume_gib=await VolumeSizes.effective(org_id, producer, effective),
         )
+
+    @staticmethod
+    def docker_for(kind: str, effective: VmProfileSettings) -> bool:
+        """Whether a VM of producer *kind* runs Docker: a person's always, an app's or a space's as the profile says."""
+        return kind not in (APP, SPACE) or effective.docker

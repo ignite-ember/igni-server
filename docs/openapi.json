@@ -4986,6 +4986,17 @@
       "EffectiveVmProfile": {
         "description": "What a producer's VM gets from its profile: its values clamped to the platform's caps.\n\nThe gateway reads it from the producers feed (§11.3), so a wake never\nasks igni server for it.",
         "properties": {
+          "docker": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Docker"
+          },
           "egress_hosts": {
             "items": {
               "$ref": "#/components/schemas/EgressHost"
@@ -14677,6 +14688,17 @@
       "ProducerVmProfile": {
         "description": "The profile a producer's VM gets, with that producer's volume (§12, §12.1).",
         "properties": {
+          "docker": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Docker"
+          },
           "egress_hosts": {
             "items": {
               "$ref": "#/components/schemas/EgressHost"
@@ -20105,6 +20127,11 @@
             "title": "Created At",
             "type": "string"
           },
+          "docker": {
+            "default": false,
+            "title": "Docker",
+            "type": "boolean"
+          },
           "egress_hosts": {
             "items": {
               "$ref": "#/components/schemas/EgressHost"
@@ -20323,6 +20350,11 @@
       "VmProfileSettings": {
         "description": "Everything a profile says — what an org admin writes, whole.",
         "properties": {
+          "docker": {
+            "default": false,
+            "title": "Docker",
+            "type": "boolean"
+          },
           "egress_hosts": {
             "items": {
               "$ref": "#/components/schemas/EgressHost"

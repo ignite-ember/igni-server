@@ -103,7 +103,9 @@ class ProducerProfiles:
             inactive_reason=None if active else inactive_reason,
             profile_version=ProfileVersion.of(profile.id, effective),
             packages_version=ProfileVersion.packages(effective),
-            profile=VmProfiles.served(profile, effective),
+            profile=VmProfiles.served(profile, effective).model_copy(
+                update={'docker': VmProfiles.docker_for(key.producer_kind, effective)}
+            ),
             owner_app_id=owner,
             incarnation=incarnation,
             volume_gib=VolumeSizes.of(effective, grown, incarnation),

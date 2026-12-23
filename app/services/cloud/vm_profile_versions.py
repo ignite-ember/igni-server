@@ -27,6 +27,7 @@ class ProfileVersion:
         'pause_max_s': (None,),
         'privileged_paths': (None, []),
         'egress_hosts': ([],),
+        'docker': (False,),
     }
 
     @classmethod

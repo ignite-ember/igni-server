@@ -427,6 +427,53 @@ describe('VmProfilePage', () => {
     expect(sent!.internet).toBe(true)
   })
 
+  test('a new profile gives app workspaces no Docker unless it is ticked, and warns when it is', async () => {
+    let sent: Record<string, unknown> | null = null
+    server.use(
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(OVERVIEW)),
+      http.post('/v1/portal/orgs/demo-org-001/vm-profiles', async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(BROWSER, { status: 201 })
+      }),
+    )
+
+    renderPage('/cloud-workspaces/profiles/new')
+    await screen.findByRole('textbox', { name: /^Name/ })
+    await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), 'Builds')
+    await openTab('Behaviour')
+    const docker = screen.getByRole('checkbox', { name: 'Docker in app workspaces' })
+    expect(docker).not.toBeChecked()
+    expect(screen.queryByText(/root access to it, igni included/)).not.toBeInTheDocument()
+    await userEvent.click(docker)
+    expect(screen.getByText(/root access to it, igni included/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+
+    await expect.poll(() => sent?.name).toBe('Builds')
+    expect(sent!.docker).toBe(true)
+  })
+
+  test('editing a profile keeps the Docker it has', async () => {
+    let sent: Record<string, unknown> | null = null
+    const builds = { ...BROWSER, docker: true }
+    server.use(
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () =>
+        HttpResponse.json({ ...OVERVIEW, profiles: OVERVIEW.profiles.map((p) => (p.id === 'p-browser' ? builds : p)) }),
+      ),
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles/p-browser', () => HttpResponse.json(builds)),
+      http.put('/v1/portal/orgs/demo-org-001/vm-profiles/p-browser', async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(builds)
+      }),
+    )
+
+    renderPage('/cloud-workspaces/profiles/p-browser')
+    await openTab('Behaviour')
+    expect(await screen.findByRole('checkbox', { name: 'Docker in app workspaces' })).toBeChecked()
+    await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+
+    await expect.poll(() => sent?.docker).toBe(true)
+  })
+
   test("editing a profile keeps the volume it was given, and can change it", async () => {
     let sent: Record<string, unknown> | null = null
     const sized = { ...BROWSER, volume_gib: 20, volume_max_gib: 80 }

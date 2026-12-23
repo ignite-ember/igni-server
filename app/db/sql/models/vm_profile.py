@@ -70,6 +70,8 @@ class VmProfile(TenantBase):
     )
     #: With `internet`, the only host names its VMs reach: `[{"host", "ports"}]`; empty: the whole internet.
     egress_hosts: Mapped[list[dict]] = Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"), default=list)
+    #: Whether an app's and a space's VM with this profile runs Docker (root inside the VM); a person's always does.
+    docker: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('false'), default=False)
     #: Seconds a paused VM stays in memory before it goes to disk; null: the default, 300.
     pause_max_s: Mapped[int | None] = Column(Integer, nullable=True)
     #: Seconds a workspace of this profile may be held awake; null: the platform's cap.

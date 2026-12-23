@@ -15,6 +15,15 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Security
+
+- **Docker is off in an app's and a space's workspace unless its profile turns it on.** Docker is root inside the
+  VM, so an app's or an end user's commands could reach igni there through it. A VM profile's new `docker` (the
+  Behaviour tab's "Docker in app workspaces", with a warning, audited) decides; a person's workspace runs it as
+  before. The producers feed carries the decision, resolved for each producer, and Fleet 0.2.1 enforces it. t0059
+  keeps it on for every existing profile whose setup script mentions Docker, so an app built on Docker keeps
+  working; **any other app that runs Docker loses it at its next start until an org admin turns it on.**
+
 ## [0.19.0] - 2026-12-23
 
 **The audit trail is a hash chain**, **the awake allowance is enforced**, a secret shows the jobs that use it, a VM

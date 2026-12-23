@@ -1534,6 +1534,11 @@ a.hero-chip:hover {
   min-width: 0;
 }
 
+/* Docker's grant on a profile's Behaviour tab: apart from the internet hosts above it. */
+.docker-grant {
+  margin-top: var(--space-8);
+}
+
 .profile-tab[hidden],
 .profile-layout[hidden] {
   display: none;
