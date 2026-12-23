@@ -277,6 +277,27 @@ const SHOTS: { name: string; run: (page: Page, mode: 'light' | 'dark') => Promis
     },
   },
   {
+    name: '12-group-terminal',
+    run: async (page, mode) => {
+      const group = {
+        id: 'g-eng', org_id: ORG, name: 'Engineering', description: null, default_model: null, theme: null, is_default: false, mode: 'local_and_cloud',
+        created_by_user_id: 'demo-user-001', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-15T00:00:00Z', member_count: 8, entry_count: 1,
+      }
+      await open(page, mode, '/groups/g-eng', {
+        'GET /v1/portal/groups/g-eng': group,
+        'GET /v1/portal/inference/models': { models: [] },
+        [`GET /v1/portal/orgs/${ORG}/vm-profiles`]: {
+          ...OVERVIEW,
+          profiles: [STANDARD, { ...PROFILE, name: 'Engineers', terminal: true, files: true }],
+          groups: [{ id: 'g-eng', name: 'Engineering', vm_profile_id: 'p-isora', member_count: 8 }],
+          apps: [],
+        },
+      })
+      await page.getByText(/terminal on, files on/i).scrollIntoViewIfNeeded()
+      await shoot(page.locator('main'), '12-group-terminal', mode)
+    },
+  },
+  {
     name: '12-request-terminal',
     run: async (page, mode) => {
       await open(page, mode, '/cloud-workspaces?tab=profiles', {
