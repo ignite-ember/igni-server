@@ -102,12 +102,13 @@ export interface LiveRead {
 function Stopped({ events, producers }: { events: VmKilledEvent[]; producers: LiveProducer[] }) {
   const name = (e: VmKilledEvent) => producers.find((p) => p.kind === e.producer.kind && p.producer_id === e.producer.id)?.name ?? e.producer.id
   return (
-    <section className="live-stopped" aria-labelledby="live-stopped-head">
+    <section className="live-waiting" aria-labelledby="live-stopped-head">
       <h3 id="live-stopped-head">Stopped unexpectedly</h3>
       <ul>
         {events.map((e) => (
           <li key={e.event_id}>
-            <strong>{name(e)}</strong> {e.summary}
+            <strong>{name(e)}</strong>
+            <span className="live-waiting-why">{e.summary}</span>
           </li>
         ))}
       </ul>

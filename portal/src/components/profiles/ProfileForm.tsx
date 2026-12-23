@@ -1,9 +1,4 @@
-/**
- * A profile's settings on its own page: size and behaviour on the left;
- * packages, the setup script, privileged changes and the last build on
- * the right — one column on a narrow window. Save says what is wrong
- * instead of being greyed out.
- */
+/** A profile's settings on its own page, one tab at a time; Save says what is wrong instead of being greyed out. */
 
 import { EgressHostsEditor } from './EgressHostsEditor'
 import { hostsOf, listProblem, rowsOf, type EgressRow } from './egressHosts'
@@ -18,12 +13,11 @@ import { Field } from '../../ui/Field'
 import { Icon } from '../../ui/Icon'
 import { Textarea, TextInput } from '../../ui/inputs'
 import { BuildApproval } from './BuildApproval'
+import { CheckSetting } from './CheckSetting'
 import { LastBuildSection, type RebuildAction } from './LastBuildSection'
 import { awaitingOf } from './privilegedAreas'
 import { gbText, mibOf } from './units'
 import { PROFILE_SETTINGS_TABS, type ProfileSettingsTab } from './settingsTabs'
-
-/** Two columns from this width up; one below it. */
 
 /** One package per line or separated by spaces — how people paste a list. */
 function packageList(text: string): string[] {
@@ -226,7 +220,7 @@ export function ProfileForm({
       </div>
 
       <div className="profile-tab" role="tabpanel" aria-label="Behaviour" hidden={tab !== 'behaviour'}>
-        <DetailSection title="Behaviour">
+        <DetailSection title="Sleep and clean-up">
           <div className="form-row">
             <Field label="Sleep after (seconds idle)">
               <TextInput type="number" min={0} value={idle} disabled={never} onChange={(e) => setIdle(e.target.value)} />
@@ -262,57 +256,56 @@ export function ProfileForm({
           >
             <TextInput type="number" min={1} max={maxIdleDays ?? 3650} value={eraseDays} placeholder="Never" onChange={(e) => setEraseDays(e.target.value)} />
           </Field>
-          <label className="ui-check">
-            <input type="checkbox" checked={internet} onChange={(e) => setInternet(e.target.checked)} />
-            <span>Internet access</span>
-          </label>
-          <p className="help-line">
-            Workspaces with this profile may reach the internet, so code they run may send data out. Off, they reach only what
-            the server allows (such as your package mirror). A server that is air-gapped keeps them internal anyway. Applies
-            the next time a workspace starts or wakes.
-          </p>
-          {internet && (
-            <Callout tone="attention">
-              <strong>This profile grants internet access.</strong> Every group and app given it gets a workspace that can reach
-              {hostsOf(egress).length > 0 ? ' the hosts listed below.' : ' the internet.'}
-            </Callout>
-          )}
-          {internet && <EgressHostsEditor rows={egress} onChange={setEgress} />}
-          {problems.egress && (
-            <p className="ui-error" role="alert">
-              {problems.egress}
-            </p>
-          )}
-          <label className="ui-check docker-grant">
-            <input type="checkbox" checked={docker} onChange={(e) => setDocker(e.target.checked)} />
-            <span>Docker in app workspaces</span>
-          </label>
-          <p className="help-line">
-            Lets the workspaces of apps and their users given this profile run Docker containers. A person&apos;s own workspace
-            always can. Applies the next time a workspace starts or wakes.
-          </p>
-          {docker && (
-            <Callout tone="attention">
-              <strong>Docker gives commands in the workspace root access to it, igni included.</strong> Turn it on only for apps
-              whose users you trust with that.
-            </Callout>
-          )}
-          <label className="ui-check docker-grant">
-            <input type="checkbox" checked={terminal} onChange={(e) => setTerminal(e.target.checked)} />
-            <span>Terminal</span>
-          </label>
-          <p className="help-line">
-            People can open a terminal in workspaces with this profile; an app&apos;s users can only when the profile is assigned
-            to the app itself.
-          </p>
-          <label className="ui-check docker-grant">
-            <input type="checkbox" checked={files} onChange={(e) => setFiles(e.target.checked)} />
-            <span>Files</span>
-          </label>
-          <p className="help-line">
-            People can browse and open the workspace&apos;s files. With it off they still see file names when they mention a file with
-            @, and the agent works with files either way.
-          </p>
+        </DetailSection>
+
+        <DetailSection title="What people can use">
+          <CheckSetting
+            label="Terminal"
+            checked={terminal}
+            onChange={setTerminal}
+            hint="People can open a terminal in their workspace. An app and its users get one only when this profile is chosen on the app's own page, not through a group or as the default."
+          />
+          <CheckSetting
+            label="Files"
+            checked={files}
+            onChange={setFiles}
+            hint="People can browse and open the workspace's files. Off, they still see file names when they mention a file with @, and the agent still works with files."
+          />
+          <CheckSetting
+            label="Docker in app workspaces"
+            checked={docker}
+            onChange={setDocker}
+            hint="Apps and their users can run Docker containers. A person's own workspace always can. Applies the next time a workspace starts or wakes."
+          >
+            {docker && (
+              <Callout tone="attention">
+                <strong>Docker gives commands in the workspace root access to it, igni included.</strong> Turn it on only for apps
+                whose users you trust with that.
+              </Callout>
+            )}
+          </CheckSetting>
+        </DetailSection>
+
+        <DetailSection title="Network">
+          <CheckSetting
+            label="Internet access"
+            checked={internet}
+            onChange={setInternet}
+            hint="Workspaces may reach the internet, so code they run may send data out. Off, they reach only what the server allows, such as your package mirror. An air-gapped server keeps them internal anyway. Applies the next time a workspace starts or wakes."
+          >
+            {internet && (
+              <Callout tone="attention">
+                <strong>This profile grants internet access.</strong> Every group and app given it gets a workspace that can reach
+                {hostsOf(egress).length > 0 ? ' the hosts listed below.' : ' the internet.'}
+              </Callout>
+            )}
+            {internet && <EgressHostsEditor rows={egress} onChange={setEgress} />}
+            {problems.egress && (
+              <p className="ui-error" role="alert">
+                {problems.egress}
+              </p>
+            )}
+          </CheckSetting>
         </DetailSection>
       </div>
 

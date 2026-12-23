@@ -380,22 +380,7 @@
   color: var(--fg-muted);
   max-width: 70ch;
 }
-.live-stopped {
-  margin-top: var(--space-8);
-}
-.live-stopped h3 {
-  margin: 0 0 var(--space-4);
-  font-size: var(--text-sm);
-}
-.live-stopped ul {
-  margin: 0;
-  padding-left: var(--space-8);
-  display: grid;
-  gap: var(--space-3);
-  max-width: 80ch;
-}
-
-/* Waiting for room: beside Stopped unexpectedly, one row per start that waits. */
+/* The lists under the board: waiting for room, held back, and stopped unexpectedly; one row per workspace. */
 .live-waiting {
   margin-top: var(--space-8);
 }

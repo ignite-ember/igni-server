@@ -128,7 +128,14 @@ describe('VmProfilePage', () => {
       expect(tabs.getAllByRole('link').map((l) => l.textContent)).toEqual(['General', 'Behaviour', 'Packages', 'Privileged changes', 'Secrets'])
       expect(tabs.getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page')
       expect(screen.getByRole('region', { name: 'Size' })).toBeVisible()
-      expect(screen.queryByRole('region', { name: 'Behaviour' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Sleep and clean-up' })).not.toBeInTheDocument()
+
+      await openTab('Behaviour')
+      expect(screen.getByRole('region', { name: 'Sleep and clean-up' })).toBeVisible()
+      const use = within(screen.getByRole('region', { name: 'What people can use' }))
+      expect(use.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual(['Terminal', 'Files', 'Docker in app workspaces'])
+      expect(use.getByRole('checkbox', { name: 'Terminal' })).toHaveAccessibleDescription(/only when this profile is chosen on the app's own page/)
+      expect(within(screen.getByRole('region', { name: 'Network' })).getByRole('checkbox', { name: 'Internet access' })).toBeVisible()
 
       await openTab('Packages')
       expect(screen.getByRole('region', { name: 'Packages' })).toBeVisible()
