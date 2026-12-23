@@ -52,7 +52,7 @@ from app.services.cloud.vm_profile_errors import VmProfileRefused
 from app.services.cloud.vm_profiles import VmProfiles
 from app.services.portal.group_access import GroupAccess
 from app.services.portal.group_extensions import GroupExtensions
-from app.services.secrets import decrypt_secret, encrypt_secret
+from app.services.secrets import decrypt_secrets_async, encrypt_secret_async
 
 
 class NamedSecrets:
@@ -201,7 +201,7 @@ class NamedSecrets:
     ) -> tuple[NamedSecretRecord, bool]:
         """The secret stored under *name*, replacing its value if there was one; True when new."""
         name = SecretRules.name(name)
-        ciphertext = encrypt_secret(SecretRules.value(value))
+        ciphertext = await encrypt_secret_async(SecretRules.value(value))
         row, created = await self._db.put(org_id, scope, name, ciphertext, by_user_id=by_user_id)
         user = await self._users.get_by_user_id(by_user_id) if by_user_id else None
         return self._record(row, user.email if user else None), created
@@ -239,7 +239,11 @@ class NamedSecrets:
             key=lambda row: rank[SecretScope(scope=row.scope, scope_id=row.scope_id)],
         ):
             merged[row.name] = row.value
-        return VmSecretSet(secrets=[VmSecret(name=name, value=decrypt_secret(merged[name])) for name in sorted(merged)])
+        names = sorted(merged)
+        values = await decrypt_secrets_async([merged[name] for name in names])
+        return VmSecretSet(
+            secrets=[VmSecret(name=name, value=value) for name, value in zip(names, values, strict=True)]
+        )
 
     async def _scopes(self, org_id: str, caller: ProducerCaller, *, in_a_vm: bool) -> list[SecretScope]:
         """The caller's scopes, in the order their values apply: profile, group, then app and space or the person."""

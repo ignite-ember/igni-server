@@ -161,3 +161,6 @@ claude.lock
 # DIRECTORY, so the ignore has to be `.claude/*`, not `.claude/`.
 .claude/*
 !.claude/workflows/
+
+# A Vault token and CA file the compose stack mounts (containers/docker-compose.prod.yml).
+/containers/kms/

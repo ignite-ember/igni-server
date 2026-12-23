@@ -51,6 +51,28 @@ class SecretChecks:
                 'check for a truncated paste, or generate a new one.',
             )
 
+    def key_service(self, findings: DeploymentFindings) -> None:
+        """SECRET_KMS_PROVIDER names a key service this server can be set up for.
+
+        Fatal when it is set and its settings are missing or wrong: every
+        stored secret written would fail, and every one wrapped earlier
+        would stop opening once its data key leaves the cache. Nothing is
+        sent to the key service here; `/ready` asks it once a minute.
+        """
+        if not (self._settings.secret_kms_provider or '').strip():
+            return
+        from app.services.secrets.kms.exceptions import KmsUnavailable
+        from app.services.secrets.kms.factory import key_service
+
+        try:
+            key_service()
+        except KmsUnavailable as exc:
+            findings.refuse(
+                f'SECRET_KMS_PROVIDER is set, but the key service cannot be set up: {exc}.',
+                'fix the SECRET_KMS_* settings (docs/site-src/server-configuration.md), '
+                'or unset SECRET_KMS_PROVIDER.',
+            )
+
     def shared_secret_lengths(self, findings: DeploymentFindings) -> None:
         """Shared secrets that are set but too short.
 

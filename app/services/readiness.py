@@ -5,6 +5,10 @@ a saturation-versus-outage decision and the dependency gauge into a
 single handler.
 
 Two dependencies: Postgres and Redis, the stores everything here reads.
+A third, the customer's key service (`kms`), is reported when
+SECRET_KMS_PROVIDER is set but never drains: every replica shares it, so
+an outage would take them all out at once, sign-ins and chats included,
+while only stored secrets not in memory need it.
 The probes for the document graph and the embedder are gone with the
 clients they belonged to — nothing in this server queried either, both
 live in igni__docchain, and an embedder outage could drain every API
@@ -26,8 +30,18 @@ import redis.asyncio as aioredis
 from app.config import settings
 from app.db.sql import PoolTimeout, SQLAlchemySessionManager
 from app.monitoring import set_dependency
+from app.services.secrets.kms.exceptions import KmsUnavailable
+from app.services.secrets.kms.factory import configured_provider, key_service
+from app.services.secrets.off_loop import off_loop
 
 logger = logging.getLogger(__name__)
+
+#: How long a key-service answer stands: `/ready` is polled every few
+#: seconds, and a wrap per poll would be a KMS call per poll.
+KMS_CHECK_SECONDS = 60.0
+
+#: The last key-service answer and when it was had.
+_kms_answer: tuple[float, DependencyCheck] | None = None
 
 #: How long `/ready` waits for a database connection. Deliberately
 #: shorter than `DB_POOL_TIMEOUT`: the check has to return before a
@@ -35,6 +49,13 @@ logger = logging.getLogger(__name__)
 #: Well under the probe timeout in every artefact we ship (10s in the
 #: chart).
 READY_DB_TIMEOUT = 2.0
+
+#: How long `/ready` waits for the key service, for the same reason: a
+#: probe that times out drains the instance whatever the answer says.
+READY_KMS_TIMEOUT = 2.0
+
+#: Reported and in the gauge, but no reason to take an instance out of rotation.
+REPORTED_ONLY = frozenset({'kms'})
 
 
 class DependencyState(StrEnum):
@@ -105,8 +126,8 @@ class VersionReport(BaseModel):
 class ReadinessReport(BaseModel):
     """The `/ready` body.
 
-    `checks` stays a plain `dict[str, str]` — `postgres` and `redis` —
-    because its values are the published strings. The states behind them
+    `checks` stays a plain `dict[str, str]` — `postgres`, `redis` and, when
+    one is configured, `kms` — because its values are the published strings. The states behind them
     are typed; this is the rendering.
     """
 
@@ -156,6 +177,38 @@ class ReadinessProbe:
             return DependencyCheck.unavailable(exc)
         return DependencyCheck(state=DependencyState.OK)
 
+    async def kms(self) -> DependencyCheck:
+        """A wrap and unwrap of a throwaway key, at most once a minute.
+
+        Only asked when SECRET_KMS_PROVIDER is set. While it is down, stored
+        secrets cannot be written, nor read once their data keys leave memory.
+        """
+        global _kms_answer
+        now = asyncio.get_running_loop().time()
+        if _kms_answer is not None and now - _kms_answer[0] < KMS_CHECK_SECONDS:
+            return _kms_answer[1]
+        try:
+            async with asyncio.timeout(READY_KMS_TIMEOUT):
+                came_back = await off_loop(self._wraps_and_unwraps)
+            answer = (
+                DependencyCheck(state=DependencyState.OK)
+                if came_back
+                else DependencyCheck(state=DependencyState.UNAVAILABLE, reason='unwrap returned another key')
+            )
+        except Exception as exc:  # noqa: BLE001 — the type is the payload
+            answer = DependencyCheck.unavailable(exc)
+        _kms_answer = (now, answer)
+        return answer
+
+    @staticmethod
+    def _wraps_and_unwraps() -> bool:
+        service = key_service()
+        if service is None:
+            raise KmsUnavailable('SECRET_KMS_PROVIDER is not set')
+        probe = b'igni-ready-probe-0123456789abcdef'
+        wrapped = service.wrap(probe)
+        return service.unwrap(key_id=wrapped.key_id, wrapped=wrapped.wrapped) == probe
+
     async def run(self) -> ReadinessReport:
         """Every probe, the gauge, and the verdict.
 
@@ -166,6 +219,12 @@ class ReadinessProbe:
             'postgres': await self.postgres(),
             'redis': await self.redis(),
         }
+        try:
+            kms_configured = configured_provider() is not None
+        except Exception:  # noqa: BLE001 — a misnamed provider is unavailable, not unknown
+            kms_configured = True
+        if kms_configured:
+            checks['kms'] = await self.kms()
 
         # The gauge mirrors this check rather than running its own: two
         # health checks that can disagree is a support conversation
@@ -178,7 +237,7 @@ class ReadinessProbe:
         for dependency, check in checks.items():
             set_dependency(dependency, not check.state.is_draining)
 
-        ready = not any(check.state.is_draining for check in checks.values())
+        ready = not any(check.state.is_draining for name, check in checks.items() if name not in REPORTED_ONLY)
         return ReadinessReport(
             status='ready' if ready else 'not ready',
             checks={name: check.wire for name, check in checks.items()},

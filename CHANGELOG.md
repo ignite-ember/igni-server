@@ -15,6 +15,13 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **Stored secrets can be kept under a key in your own key service**: Vault or OpenBao Transit, AWS KMS, Google Cloud
+  KMS or Azure Key Vault (`SECRET_KMS_PROVIDER`). Each secret is encrypted with its own data key, which the service
+  wraps; the secret never leaves the server. `SECRET_ENCRYPTION_KEY` is still required. `tools/rotate_secret_key.py
+  --apply` moves the stored rows, and `--to-local --apply` moves them back. Off by default.
+
 ## [0.19.1] - 2026-12-23
 
 **Docker only where a VM profile allows it.** The offline bundle carries **Fleet 0.2.1** (was 0.2.0). **Upgrade

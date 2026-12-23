@@ -39,6 +39,30 @@ Step 5 is the one people skip, and skipping it leaves the old key working
 — which is most of what rotating was for. The startup checks warn on
 every boot while it is set.
 
+## Moving to the customer's key service
+
+The same pass moves stored secrets under the key service once
+`SECRET_KMS_PROVIDER` is set (docs/site-src/server-configuration.md): every row still a
+Fernet token, or wrapped by a key other than the configured one, counts as
+"to rotate", and `--apply` seals it again as an envelope, one row and one
+compare-and-set at a time. Keep `SECRET_ENCRYPTION_KEY` until the pass
+reports nothing left; it also still seals what Redis holds for minutes.
+A key service that does not answer stops the pass with exit status 3.
+
+## Leaving the key service, or changing to another
+
+`--to-local` seals everything under `SECRET_ENCRYPTION_KEY` again, reading
+envelopes through the key service still configured. A running server goes on
+writing envelopes until its `SECRET_KMS_PROVIDER` is unset, so it takes two
+passes, the second after every replica restarted without it:
+
+    python tools/rotate_secret_key.py --to-local --apply
+    # unset SECRET_KMS_PROVIDER, keep the other SECRET_KMS_*, restart every replica
+    SECRET_KMS_PROVIDER=<it> python tools/rotate_secret_key.py --to-local --apply
+    SECRET_KMS_PROVIDER=<it> python tools/rotate_secret_key.py --to-local   # to rotate 0
+
+Another provider is configured only after that, and moved to as above.
+
 ## Why a pass and not lazy migration
 
 `MultiFernet` makes lazy migration easy: decrypt on read, re-encrypt on
@@ -73,7 +97,6 @@ import sys
 # is needed.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
-from cryptography.fernet import InvalidToken
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.pool import NullPool
@@ -81,12 +104,20 @@ from sqlalchemy.pool import NullPool
 from app.config import settings
 from app.db.sql.tenant_migrator import TenantMigrator
 from app.db.sql.tenant_names import TenantNames
-from app.services.secrets import decrypt_secret, encrypt_secret, previous_keys, primary_cipher
+from app.services.secrets import (
+    decrypt_secret,
+    encrypt_local,
+    encrypt_secret,
+    is_on_current_key,
+    is_on_local_key,
+    previous_keys,
+    SecretCipherUnavailable,
+    SecretDecryptError,
+)
+from app.services.secrets.kms.factory import key_service
 
 #: Ciphertext columns in the shared plane: `(table, primary key, column)`.
-SHARED_COLUMNS: tuple[tuple[str, str, str], ...] = (
-    ('signing_keys', 'kid', 'encrypted_private_key'),
-)
+SHARED_COLUMNS: tuple[tuple[str, str, str], ...] = (('signing_keys', 'kid', 'encrypted_private_key'),)
 
 #: Ciphertext columns in every organisation's own database.
 TENANT_COLUMNS: tuple[tuple[str, str, str], ...] = (
@@ -110,15 +141,6 @@ ENCRYPTED_COLUMNS: tuple[tuple[str, str, str], ...] = SHARED_COLUMNS + TENANT_CO
 COUNTS = ('databases', 'checked', 'already_current', 'rotated', 'unreadable', 'changed_underneath', 'missing')
 
 
-def _on_current_key(ciphertext: str) -> bool:
-    """Whether this value already decrypts under the primary key alone."""
-    try:
-        primary_cipher().decrypt(ciphertext.encode())
-        return True
-    except InvalidToken:
-        return False
-
-
 def _databases() -> list[tuple[str, str, tuple[tuple[str, str, str], ...]]]:
     """`(label, database, columns)` for the shared plane and every organisation.
 
@@ -140,8 +162,16 @@ def _databases() -> list[tuple[str, str, tuple[tuple[str, str, str], ...]]]:
 
 
 def _rotate_one(
-    engine: Engine, label: str, columns: tuple[tuple[str, str, str], ...], *, apply: bool, counts: dict[str, int]
+    engine: Engine,
+    label: str,
+    columns: tuple[tuple[str, str, str], ...],
+    *,
+    apply: bool,
+    to_local: bool,
+    counts: dict[str, int],
 ) -> None:
+    is_done = is_on_local_key if to_local else is_on_current_key
+    seal = encrypt_local if to_local else encrypt_secret
     for table, pk, column in columns:
         with engine.begin() as conn:
             rows = conn.execute(
@@ -152,13 +182,14 @@ def _rotate_one(
             counts['checked'] += 1
             where = f'{label}: {table}.{column} id={row.row_id}'
 
-            if _on_current_key(row.value):
-                counts['already_current'] += 1
-                continue
-
+            # Only a value no key opens is unreadable. A key service that does
+            # not answer says nothing about the row: it stops the pass.
             try:
+                if is_done(row.value):
+                    counts['already_current'] += 1
+                    continue
                 plaintext = decrypt_secret(row.value)
-            except Exception:
+            except SecretDecryptError:
                 counts['unreadable'] += 1
                 print(f'  UNREADABLE {where}', file=sys.stderr)
                 continue
@@ -173,10 +204,11 @@ def _rotate_one(
             # and this write — a node agent picking up a VM credential
             # clears `pending_pickup`. Writing back unconditionally would
             # put a picked-up credential back up for pickup.
+            sealed = seal(plaintext)
             with engine.begin() as conn:
                 written = conn.execute(
                     text(f'UPDATE {table} SET {column} = :value WHERE {pk} = :row_id AND {column} = :old'),
-                    {'value': encrypt_secret(plaintext), 'row_id': row.row_id, 'old': row.value},
+                    {'value': sealed, 'row_id': row.row_id, 'old': row.value},
                 ).rowcount
             if written:
                 counts['rotated'] += 1
@@ -186,13 +218,16 @@ def _rotate_one(
                 print(f'  changed while this ran, left alone: {where}')
 
 
-def rotate(*, apply: bool) -> dict[str, int]:
+def rotate(*, apply: bool, to_local: bool = False) -> dict[str, int]:
     """Report — and optionally perform — the re-encryption, in every database.
 
     One row per transaction, and a row already on the current key is
     left alone, so an interrupted pass resumes by being run again: what
     it finished is counted as current, what it did not is still readable
     under the previous key, which is still configured.
+
+    With `to_local`, everything goes back under `SECRET_ENCRYPTION_KEY`
+    instead of under the key service.
 
     Returns counts, so the caller can exit non-zero when something could
     not be read: a row that decrypts under no configured key is a lost
@@ -211,7 +246,7 @@ def rotate(*, apply: bool) -> dict[str, int]:
         counts['databases'] += 1
         engine = create_engine(names.sync_url(database), poolclass=NullPool)
         try:
-            _rotate_one(engine, label, columns, apply=apply, counts=counts)
+            _rotate_one(engine, label, columns, apply=apply, to_local=to_local, counts=counts)
         finally:
             engine.dispose()
 
@@ -225,6 +260,11 @@ def main() -> int:
         action='store_true',
         help='write the re-encrypted values. Without this, only reports what would change.',
     )
+    parser.add_argument(
+        '--to-local',
+        action='store_true',
+        help='seal everything under SECRET_ENCRYPTION_KEY again, to leave a key service or change it.',
+    )
     args = parser.parse_args()
 
     if not settings.secret_encryption_key:
@@ -233,12 +273,26 @@ def main() -> int:
 
     previous = previous_keys()
     print(f'Primary key configured. {len(previous)} previous key(s) accepted for decryption.')
-    if not previous:
+    service = key_service()
+    if args.to_local:
+        print('Sealing everything under SECRET_ENCRYPTION_KEY again, whatever wraps it now.')
+        if service is not None:
+            print(f'Rows wrapped by a key service are read through {service.describe()}.')
+    elif service is not None:
+        print(f'Key service configured: {service.describe()}. Rows under SECRET_ENCRYPTION_KEY, or wrapped by')
+        print('another key, are sealed again under it; SECRET_ENCRYPTION_KEY stays needed until none is left.')
+    elif not previous:
         # Not an error: re-running after a completed rotation is a
         # reasonable way to confirm there is nothing left on an old key.
         print('No previous keys are configured, so nothing can be on an older key than the current one.')
 
-    counts = rotate(apply=args.apply)
+    try:
+        counts = rotate(apply=args.apply, to_local=args.to_local)
+    except SecretCipherUnavailable as exc:
+        # The key service did not answer: every row written so far is
+        # sealed and readable, every other row is as it was. Run again.
+        print(f'\nStopped: {exc}. Nothing half-written; run the pass again once it answers.', file=sys.stderr)
+        return 3
 
     print()
     print(f'  databases          {counts["databases"]}')
@@ -254,8 +308,8 @@ def main() -> int:
     if counts['unreadable']:
         print(
             '\nSome rows decrypt under no configured key. Do not remove '
-            'SECRET_ENCRYPTION_KEYS_PREVIOUS: those credentials would have to be '
-            'supplied again.',
+            'SECRET_ENCRYPTION_KEYS_PREVIOUS or a key service key: those credentials '
+            'would have to be supplied again.',
             file=sys.stderr,
         )
         return 1
@@ -266,6 +320,12 @@ def main() -> int:
     if counts['changed_underneath']:
         print('\nSome rows changed while this ran. Run it again to pick them up.')
         return 0
+
+    if args.apply and args.to_local:
+        print(
+            '\nDone. A server with SECRET_KMS_PROVIDER still set goes on wrapping new secrets: unset it, '
+            'restart every replica, then run this once more (docs/site-src/server-configuration.md).'
+        )
 
     if args.apply and previous:
         print(

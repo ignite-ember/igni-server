@@ -145,7 +145,7 @@ class OrgDatabases:
             if backend.owner_org_id == org_id
         ]
 
-    def to_backend(self, row: SimpleNamespace, org_id: str) -> InferenceBackend:
+    async def to_backend(self, row: SimpleNamespace, org_id: str) -> InferenceBackend:
         return row.backend
 
 

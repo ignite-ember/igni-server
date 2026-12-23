@@ -423,6 +423,46 @@ class Settings(BaseSettings):
         description='Comma-separated Fernet keys accepted for decryption only, during a rotation',
     )
 
+    # The customer's key service, when stored secrets are to be wrapped by
+    # it (envelope encryption; docs/site-src/server-configuration.md): `transit` (Vault
+    # or OpenBao), `aws_kms`, `gcp_kms` or `azure_key_vault`, the names
+    # Fleet's node agent uses. Empty: stored secrets stay under
+    # SECRET_ENCRYPTION_KEY alone, as before.
+    secret_kms_provider: str = Field(
+        default='', description='Key service wrapping stored secrets: transit, aws_kms, gcp_kms or azure_key_vault'
+    )
+    secret_kms_transit_addr: str = Field(default='', description='Vault or OpenBao address, e.g. https://vault:8200')
+    secret_kms_transit_mount: str = Field(default='transit', description='Where the Transit engine is mounted')
+    secret_kms_transit_key: str = Field(default='', description='The Transit key that wraps stored secrets')
+    secret_kms_transit_namespace: str = Field(default='', description='Vault Enterprise namespace; empty for none')
+    secret_kms_transit_token_file: str = Field(
+        default='', description="File holding the Vault token; empty reads VAULT_TOKEN from the environment"
+    )
+    secret_kms_transit_ca_file: str = Field(default='', description="CA bundle for Vault's TLS; empty: the system's")
+    secret_kms_aws_key_id: str = Field(default='', description='AWS KMS key that wraps stored secrets: ARN or alias')
+    secret_kms_aws_region: str = Field(default='', description="The AWS KMS key's region")
+    secret_kms_aws_endpoint: str = Field(default='', description='A VPC or FIPS KMS endpoint; empty for the default')
+    secret_kms_gcp_key: str = Field(
+        default='',
+        description='Cloud KMS key: projects/<p>/locations/<l>/keyRings/<r>/cryptoKeys/<k>',
+    )
+    secret_kms_gcp_credentials_file: str = Field(
+        default='', description="A service account key file; empty uses Google's default credentials"
+    )
+    secret_kms_gcp_endpoint: str = Field(default='https://cloudkms.googleapis.com', description='Cloud KMS endpoint')
+    secret_kms_azure_key_url: str = Field(
+        default='', description='Key Vault key URL: https://<vault>.vault.azure.net/keys/<name>'
+    )
+    secret_kms_azure_client_id: str = Field(
+        default='', description="A user-assigned managed identity's client id; empty uses Azure's default chain"
+    )
+    secret_kms_cache_seconds: int = Field(
+        default=300, ge=0, le=3600, description='How long an unwrapped data key is kept in memory'
+    )
+    secret_kms_timeout_seconds: float = Field(
+        default=5.0, gt=0, le=60, description='How long one call to the key service may take'
+    )
+
     # ── Licence ──────────────────────────────────────────────────────
     # The paid modules' licence file (docs/licence-file.md). The same file
     # is mounted into igni server and every paid module; igni server only

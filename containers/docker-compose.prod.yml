@@ -129,6 +129,10 @@ services:
       # high-water mark, kept encrypted on a persisted, writable volume — not the
       # read-only licence dir above. The default IGNI_STATE_DIR is /var/lib/igni.
       - igni_state:/var/lib/igni
+      # What your key service needs as files, when SECRET_KMS_PROVIDER is set:
+      # the Vault token, its CA, a Google key file. The directory, not the
+      # files, so a token replaced in place is seen without a restart.
+      - ${IGNI_KMS_DIR:-./kms}:/etc/igni/kms:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:

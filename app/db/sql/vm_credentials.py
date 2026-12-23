@@ -173,27 +173,33 @@ class VmCredentialsDB(TenantData):
                 revoked += int(result.rowcount or 0)  # type: ignore[attr-defined]
         return revoked
 
-    async def pick_up(
-        self, org_id: str, producer_kind: str, producer_id: str, *, by_client_id: str
-    ) -> PendingPickup | None:
-        """An app's or a space's credential, once, still encrypted; None ever after."""
+    async def waiting(self, org_id: str, producer_kind: str, producer_id: str) -> PendingPickup | None:
+        """An app's or a space's credential waiting for pickup, still encrypted."""
         async with self.session_scope(org_id) as session:
             row = (
                 await session.execute(
-                    select(VmCredential)
-                    .where(
+                    select(VmCredential).where(
                         VmCredential.producer_kind == producer_kind,
                         VmCredential.producer_id == producer_id,
                         VmCredential.revoked_at.is_(None),
                         VmCredential.pending_pickup.is_not(None),
                     )
-                    .with_for_update()
                 )
             ).scalar_one_or_none()
             if row is None or row.pending_pickup is None:
                 return None
-            sealed = row.pending_pickup
-            row.pending_pickup = None
-            row.picked_up_at = datetime.now(timezone.utc)
-            row.picked_up_by = by_client_id
-            return PendingPickup(family_id=row.id, sealed=sealed)
+            return PendingPickup(family_id=row.id, sealed=row.pending_pickup)
+
+    async def pick_up(self, org_id: str, waiting: PendingPickup, *, by_client_id: str) -> bool:
+        """Mark a waiting credential picked up, once; False if another pickup, a revocation or a move came first."""
+        async with self.session_scope(org_id) as session:
+            result = await session.execute(
+                update(VmCredential)
+                .where(
+                    VmCredential.id == waiting.family_id,
+                    VmCredential.revoked_at.is_(None),
+                    VmCredential.pending_pickup == waiting.sealed,
+                )
+                .values(pending_pickup=None, picked_up_at=datetime.now(timezone.utc), picked_up_by=by_client_id)
+            )
+            return bool(result.rowcount)  # type: ignore[attr-defined]

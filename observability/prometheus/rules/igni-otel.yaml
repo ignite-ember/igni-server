@@ -35,9 +35,11 @@ groups:
           summary: igni server cannot reach {{ $labels.igni_dependency_name }}
           description: >-
             The last readiness check on {{ $labels.instance }} could not reach
-            {{ $labels.igni_dependency_name }}. The replica answers 503 from /ready,
-            so an orchestrator should already have drained it; if traffic still
-            arrives, whatever balances it reads /health, which checks nothing.
+            {{ $labels.igni_dependency_name }}. For postgres and redis the replica
+            answers 503 from /ready, so an orchestrator should already have drained
+            it; if traffic still arrives, whatever balances it reads /health, which
+            checks nothing. For kms, your key service, it stays in rotation: only
+            stored secrets not in memory cannot be read or saved until it answers.
 
       - alert: IgniServerErrors
         expr: sum by (http_route) (rate(igni_http_server_errors_total{job=~".*igni-server"}[5m])) > 0.05

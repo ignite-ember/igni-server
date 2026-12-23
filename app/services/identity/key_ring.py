@@ -17,7 +17,7 @@ import logging
 from app.db.sql.models.signing_key import SigningKey
 from app.db.sql.signing_keys import SigningKeyDB
 from app.services.identity.jwk import JwkSet, PublicJwk, RsaKeyPair
-from app.services.secrets import decrypt_secret
+from app.services.secrets import decrypt_secret_async
 from app.utils.singleton import SingletonMeta
 
 logger = logging.getLogger(__name__)
@@ -46,7 +46,7 @@ class KeyRing:
     published: JwkSet
 
     @classmethod
-    def from_rows(cls, rows: list[SigningKey], *, now: datetime | None = None) -> KeyRing:
+    async def from_rows(cls, rows: list[SigningKey], *, now: datetime | None = None) -> KeyRing:
         now = now or datetime.now(timezone.utc)
         active = [row for row in rows if row.activates_at <= now]
         if not active:
@@ -54,7 +54,7 @@ class KeyRing:
         current = max(active, key=lambda row: row.activates_at)
         return cls(
             kid=current.kid,
-            signer=RsaKeyPair.from_pem(decrypt_secret(current.encrypted_private_key)),
+            signer=RsaKeyPair.from_pem(await decrypt_secret_async(current.encrypted_private_key)),
             published=JwkSet(keys=[PublicJwk.from_mapping(dict(row.public_jwk)) for row in rows]),
         )
 
@@ -91,7 +91,7 @@ class SigningKeys:
     async def load(self) -> KeyRing:
         """Generate the first key if there is none, then read them all."""
         await self._store.ensure()
-        self._ring = KeyRing.from_rows(await self._store.all())
+        self._ring = await KeyRing.from_rows(await self._store.all())
         return self._ring
 
     async def reload_forever(self) -> None:
@@ -105,7 +105,7 @@ class SigningKeys:
             await asyncio.sleep(self._reload_every.total_seconds())
             try:
                 await self._store.prune(outlived_by=KEEP_SUPERSEDED_FOR)
-                self._ring = KeyRing.from_rows(await self._store.all())
+                self._ring = await KeyRing.from_rows(await self._store.all())
             except Exception:  # noqa: BLE001 — a background loop must survive one bad pass
                 logger.exception('Could not reload the signing keys; keeping the ones already loaded')
 

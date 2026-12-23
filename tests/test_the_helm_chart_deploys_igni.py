@@ -1375,3 +1375,77 @@ class TestTheFleetGatewayIsSetThroughTheChart:
 
     def test_it_is_left_out_when_not_set(self):
         assert 'FLEET_GATEWAY_URL' not in self._config()
+
+
+class TestTheKeyServiceIsSetThroughTheChart:
+    """`SECRET_KMS_PROVIDER` and what it needs: files, or the pod's own cloud identity, and a way out."""
+
+    @staticmethod
+    def _readme_values() -> dict:
+        text = (_CHART / 'README.md').read_text()
+        section = text[text.index('**Stored secrets under your key service.**') :]
+        return yaml.safe_load(section.split('```yaml\n', 1)[1].split('```', 1)[0])
+
+    @staticmethod
+    def _api(rendered: list[dict]) -> dict:
+        return next(m for m in _of_kind(rendered, 'Deployment') if m['metadata']['name'].endswith('-api'))
+
+    def test_the_values_the_readme_gives_reach_the_api_pod(self, tmp_path):
+        from app.config import Settings
+
+        values = self._readme_values()
+        (tmp_path / 'kms.yaml').write_text(yaml.safe_dump(values))
+        spec = self._api(_render(*_MINIMAL, '-f', str(tmp_path / 'kms.yaml')))['spec']['template']['spec']
+        container = spec['containers'][0]
+
+        env = {entry['name']: entry.get('value') for entry in container['env']}
+        assert env['SECRET_KMS_PROVIDER'] == 'transit'
+        for entry in values['extraEnv']:
+            assert env[entry['name']] == entry['value']
+            assert entry['name'].lower() in Settings.model_fields, f'{entry["name"]} is no setting of the server'
+        mount = next(m for m in container['volumeMounts'] if m['name'] == 'kms')
+        assert mount['readOnly'] and 'subPath' not in mount
+        for name in ('SECRET_KMS_TRANSIT_TOKEN_FILE', 'SECRET_KMS_TRANSIT_CA_FILE'):
+            assert env[name].startswith(mount['mountPath'] + '/')
+        assert {'name': 'kms', 'secret': {'secretName': 'igni-kms'}} in spec['volumes']
+
+    def test_a_cloud_identity_reaches_the_service_account_and_the_api_pod_alone(self):
+        rendered = _render(
+            *_MINIMAL,
+            '--set-string', r'serviceAccount.annotations.azure\.workload\.identity/client-id=abc',
+            '--set-string', r'api.podLabels.azure\.workload\.identity/use=true',
+        )  # fmt: skip
+        label = 'azure.workload.identity/use'
+        api = self._api(rendered)
+        account = next(
+            m
+            for m in _of_kind(rendered, 'ServiceAccount')
+            if m['metadata']['name'] == api['spec']['template']['spec']['serviceAccountName']
+        )
+
+        assert account['metadata']['annotations']['azure.workload.identity/client-id'] == 'abc'
+        assert api['spec']['template']['metadata']['labels'][label] == 'true'
+        assert label not in api['spec']['selector']['matchLabels'], 'a selector cannot change on an upgrade'
+        carriers = [
+            m['metadata']['name']
+            for m in _of_kind(rendered, 'Deployment')
+            if label in m['spec']['template']['metadata']['labels']
+        ]
+        assert carriers == [api['metadata']['name']]
+
+    def test_the_network_policy_lets_only_the_api_reach_it(self):
+        rendered = _render(
+            *_MINIMAL,
+            '--set', 'networkPolicy.enabled=true',
+            '--set', r'networkPolicy.ingressFrom.namespaceSelector.kubernetes\.io/metadata\.name=ingress-nginx',
+            '--set-json',
+            'networkPolicy.egress=[{"name":"key-service","cidrs":["10.0.10.9/32"],'
+            '"ports":[{"port":8200}],"components":["api"]}]',
+        )  # fmt: skip
+        (policy,) = [m for m in _of_kind(rendered, 'NetworkPolicy') if '10.0.10.9/32' in json.dumps(m)]
+
+        (component,) = policy['spec']['podSelector']['matchExpressions']
+        assert (component['key'], component['values']) == ('app.kubernetes.io/component', ['api'])
+        (rule,) = policy['spec']['egress']
+        assert rule['to'] == [{'ipBlock': {'cidr': '10.0.10.9/32'}}]
+        assert [port['port'] for port in rule['ports']] == [8200]
