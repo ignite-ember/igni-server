@@ -465,7 +465,8 @@ describe("the app's tabs", () => {
     expect(await screen.findByRole('combobox', { name: 'Group' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: /Reason for a legal hold/ })).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Cloud workspace profile' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: 'CodeIndex' })).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Modes its users may pick' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Replace keys' })).not.toBeInTheDocument()
     unmount()
 

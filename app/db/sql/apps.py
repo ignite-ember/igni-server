@@ -55,6 +55,12 @@ class AppsDB(TenantData):
             if app is not None:
                 app.approvals = approvals
 
+    async def set_user_modes(self, org_id: str, app_id: str, modes: list[str]) -> None:
+        async with self.session_scope(org_id) as session:
+            app = await session.get(OrgApp, app_id)
+            if app is not None:
+                app.user_modes = modes
+
     async def group_of(self, org_id: str, app_id: str) -> str | None:
         """The group the app is in; None for none, or no such app."""
         async with self.session_scope(org_id) as session:

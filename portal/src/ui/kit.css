@@ -2677,6 +2677,15 @@ button.tab[aria-pressed="true"] .count-pill {
   color: var(--fg-muted);
 }
 
+.setting-group-head {
+  padding: var(--space-5) 0 var(--space-2);
+  border-top: var(--border-thin) solid var(--border-soft);
+}
+
+.setting-group-head + .setting-row {
+  border-top: 0;
+}
+
 .setting-row-control {
   flex: none;
   display: flex;

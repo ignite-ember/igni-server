@@ -189,6 +189,12 @@ class AppApprovalsSetAudit(BaseModel):
     approvals: Change
 
 
+class AppUserModesSetAudit(BaseModel):
+    """The modes besides Ask an app's users may switch to, changed: a list of igni-core mode names."""
+
+    user_modes: PathsChange
+
+
 class GroupModeChangedAudit(BaseModel):
     """Where igni runs for a group's people, changed (`local`, `cloud`, `local_and_cloud`)."""
 

@@ -10957,6 +10957,19 @@
             "title": "Thumbprint",
             "type": "string"
           },
+          "user_modes": {
+            "items": {
+              "enum": [
+                "dontAsk",
+                "plan",
+                "acceptEdits",
+                "bypassPermissions"
+              ],
+              "type": "string"
+            },
+            "title": "User Modes",
+            "type": "array"
+          },
           "vm_profile_id": {
             "anyOf": [
               {
@@ -17155,6 +17168,20 @@
                 "type": "null"
               }
             ]
+          },
+          "user_modes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Modes"
           }
         },
         "required": [
@@ -18356,6 +18383,26 @@
               }
             ],
             "title": "Owner User Id"
+          },
+          "user_modes": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "dontAsk",
+                    "plan",
+                    "acceptEdits",
+                    "bypassPermissions"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Modes"
           }
         },
         "title": "UpdateAppRequest",

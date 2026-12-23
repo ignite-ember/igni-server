@@ -10,7 +10,8 @@ acts only as itself, never on behalf of a person (`docs/service-identity.md` §1
 from datetime import datetime, timezone
 from typing import Final, Literal
 
-from sqlalchemy import CheckConstraint, Column, ForeignKey, func, Integer, SmallInteger, Text, TIMESTAMP
+from sqlalchemy import CheckConstraint, Column, ForeignKey, func, Integer, SmallInteger, Text, text, TIMESTAMP
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped
 
 from app.db.sql.models import TenantBase
@@ -24,6 +25,14 @@ RULES: Final = 'rules'
 SANDBOX: Final = 'sandbox'
 
 ApprovalsMode = Literal['ask', 'rules', 'sandbox']
+
+#: The permission modes, besides Ask (`default`, always open), the people using an app may switch their chat to
+#: (igni-core's names): Strict (`dontAsk`), Plan (`plan`), Accept edits (`acceptEdits`), Auto (`bypassPermissions`).
+UserMode = Literal['dontAsk', 'plan', 'acceptEdits', 'bypassPermissions']
+#: Every app's until its admin changes them: Strict and Plan, never Accept edits or Auto.
+DEFAULT_USER_MODES: Final[tuple[str, ...]] = ('dontAsk', 'plan')
+#: Every mode an app may open for its users, in the order they are stored and shown.
+USER_MODES: Final[tuple[str, ...]] = ('dontAsk', 'plan', 'acceptEdits', 'bypassPermissions')
 
 
 class OrgApp(TenantBase):
@@ -52,6 +61,13 @@ class OrgApp(TenantBase):
     priority: Mapped[int | None] = Column(SmallInteger, nullable=True)
     """How the tool calls in its VMs, its spaces' included, are approved: `ask`, `rules` or `sandbox`."""
     approvals: Mapped[str] = Column(Text, nullable=False, default=ASK, server_default=ASK)
+    """The modes besides Ask its users may switch to, in `UserMode` order."""
+    user_modes: Mapped[list[str]] = Column(
+        JSONB,
+        nullable=False,
+        default=lambda: list(DEFAULT_USER_MODES),
+        server_default=text('\'["dontAsk", "plan"]\'::jsonb'),
+    )
     created_at: Mapped[datetime] = Column(
         TIMESTAMP(timezone=True),
         nullable=False,

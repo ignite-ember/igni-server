@@ -48,6 +48,11 @@ class OrgGroupPack(BaseModel):
     #: the group's people. Left out of every dump while false, so a pack that
     #: does not allow it, its signature and its ETag are what they were.
     allow_unchecked: bool = Field(default=False, exclude_if=lambda value: value is False)
+    #: The permission modes besides Ask (`default`, always open) the people
+    #: using the app may switch to (`dontAsk`, `plan`, `acceptEdits`,
+    #: `bypassPermissions`); only in a machine's pack. Left out of every dump
+    #: when null, so a person's pack, its signature and its ETag are what they were.
+    user_modes: list[str] | None = Field(default=None, exclude_if=lambda value: value is None)
     #: The organisation the group belongs to. Not part of the served
     #: payload (excluded from `as_payload`, so the response and its ETag
     #: are what they were); carried so the signed form can name it.

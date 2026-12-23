@@ -23,7 +23,7 @@ from app.api.base_v1.schema.portal.apps import (
 )
 from app.db.sql.apps import AppsDB
 from app.db.sql.groups import GroupsDB
-from app.db.sql.models.org_app import OrgApp
+from app.db.sql.models.org_app import OrgApp, USER_MODES
 from app.db.sql.models.org_group import LOCAL
 from app.db.sql.models.registered_client import APP, APPROVED, RegisteredClient
 from app.db.sql.registered_clients import RegisteredClientDB
@@ -126,6 +126,8 @@ class OrgApps:
             await self.set_group(org_id, app_id, body.group_id)
         if body.approvals is not None:
             await self._apps.set_approvals(org_id, app_id, body.approvals)
+        if body.user_modes is not None:
+            await self._apps.set_user_modes(org_id, app_id, [m for m in USER_MODES if m in body.user_modes])
         return await self.get(org_id, app_id)
 
     async def set_group(self, org_id: str, app_id: str, group_id: str | None) -> None:
