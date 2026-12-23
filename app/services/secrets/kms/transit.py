@@ -8,9 +8,13 @@ from pathlib import Path
 
 import httpx
 
+from app.services.secrets.cipher_errors import SecretDecryptError
 from app.services.secrets.kms.enums import KmsProvider
 from app.services.secrets.kms.exceptions import KmsUnavailable
 from app.services.secrets.kms.key_service import KeyService, WrappedKey
+
+#: What Transit says of a value it cannot open, as against a key, token or seal in the way.
+_DAMAGED = ('invalid ciphertext', 'message authentication failed')
 
 
 class TransitKeyService(KeyService):
@@ -59,6 +63,8 @@ class TransitKeyService(KeyService):
             response = self._client.post(url, json=body, headers=headers)
         except httpx.HTTPError as exc:
             raise KmsUnavailable(f'Vault Transit did not answer ({type(exc).__name__})') from exc
+        if response.status_code == 400 and any(said in response.text for said in _DAMAGED):
+            raise SecretDecryptError(f'Vault Transit key {key} cannot open a stored secret: the row is damaged')
         if response.status_code != 200:
             raise KmsUnavailable(f'Vault Transit refused {action} with key {key} ({response.status_code})')
         data = response.json().get('data') or {}
@@ -69,7 +75,11 @@ class TransitKeyService(KeyService):
         return WrappedKey(key_id=self._key, wrapped=data['ciphertext'].encode())
 
     def unwrap(self, *, key_id: str, wrapped: bytes) -> bytes:
-        data = self._call('decrypt', key_id, {'ciphertext': wrapped.decode()})
+        try:
+            ciphertext = wrapped.decode()
+        except UnicodeDecodeError as exc:
+            raise SecretDecryptError(f'Vault Transit key {key_id} never wrote this: the row is damaged') from exc
+        data = self._call('decrypt', key_id, {'ciphertext': ciphertext})
         return base64.b64decode(data['plaintext'])
 
     def is_current(self, key_id: str) -> bool:

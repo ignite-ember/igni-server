@@ -65,7 +65,7 @@ class _Pinned:
             if backend.owner_org_id == org_id
         ]
 
-    def to_backend(self, row, org_id: str) -> InferenceBackend:
+    async def to_backend(self, row, org_id: str) -> InferenceBackend:
         return row.backend
 
 

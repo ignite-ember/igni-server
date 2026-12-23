@@ -116,6 +116,13 @@ class TestASecretIsSealedUnderTheKeyService:
         with pytest.raises(SecretDecryptError):
             decrypt_secret('igni-kms1.not-json')
 
+    @pytest.mark.parametrize('wrapped_key', ['A', '_____w'])
+    def test_a_wrapped_key_that_is_not_one_is_a_decrypt_error_not_a_crash(self, kms, wrapped_key):
+        """Neither base64 nor, for Transit, text: a crash here would end a whole rotation pass."""
+        envelope = Envelope.parse(encrypt_secret('value')).model_copy(update={'wrapped_key': wrapped_key})
+        with pytest.raises(SecretDecryptError):
+            decrypt_secret(envelope.stored())
+
 
 class TestFernetValuesKeepWorking:
     def test_a_value_stored_before_the_key_service_still_reads(self, monkeypatch):
@@ -206,38 +213,69 @@ class TestTheSettings:
 
 
 class TestReadiness:
-    def test_the_key_service_is_not_reported_when_none_is_configured(self, monkeypatch):
+    @pytest.fixture(autouse=True)
+    def never_asked(self, monkeypatch):
         monkeypatch.setattr('app.services.readiness._kms_answer', None)
+
+    def test_the_key_service_is_not_reported_when_none_is_configured(self, monkeypatch):
         report = asyncio.run(_only_kms(ReadinessProbe, monkeypatch))
         assert 'kms' not in report
 
     def test_a_working_service_is_ok_and_asked_at_most_once_a_minute(self, kms, monkeypatch):
-        monkeypatch.setattr('app.services.readiness._kms_answer', None)
         first = asyncio.run(_only_kms(ReadinessProbe, monkeypatch))
         calls = len(kms.calls)
         second = asyncio.run(_only_kms(ReadinessProbe, monkeypatch))
         assert first['kms'] == second['kms'] == 'ok'
         assert len(kms.calls) == calls
 
-    def test_a_service_that_is_down_drains_the_instance(self, kms, monkeypatch):
-        monkeypatch.setattr('app.services.readiness._kms_answer', None)
+    def test_a_service_that_is_down_is_reported_and_drains_nothing(self, kms, monkeypatch):
+        """Every replica shares it: draining for it would take them all out, sign-ins and chats included."""
         kms.down = True
-        report = asyncio.run(_only_kms(ReadinessProbe, monkeypatch))
-        assert report['kms'].startswith('unavailable')
+        report, gauge = asyncio.run(_report(ReadinessProbe, monkeypatch))
+        assert report.checks['kms'].startswith('unavailable')
+        assert report.ready
+        assert gauge['kms'] is False
+
+    def test_one_that_hangs_is_reported_before_the_probe_gives_up(self, kms, monkeypatch):
+        monkeypatch.setattr('app.services.readiness.READY_KMS_TIMEOUT', 0.2)
+        kms.delay = 1.5
+
+        async def timed() -> tuple[float, bool, str]:
+            started = asyncio.get_running_loop().time()
+            report, _ = await _report(ReadinessProbe, monkeypatch)
+            return asyncio.get_running_loop().time() - started, report.ready, report.checks['kms']
+
+        took, ready, answer = asyncio.run(timed())
+        assert took < 1.0
+        assert ready and answer == 'unavailable: TimeoutError'
+
+    def test_a_store_that_is_down_still_drains(self, kms, monkeypatch):
+        report, _ = asyncio.run(_report(ReadinessProbe, monkeypatch, redis_is_up=False))
+        assert report.checks['kms'] == 'ok'
+        assert not report.ready
 
 
 async def _only_kms(probe_class, monkeypatch) -> dict[str, str]:
-    """The probe's report with Postgres and Redis answered as up."""
+    """The probe's published checks with Postgres and Redis answered as up."""
+    report, _ = await _report(probe_class, monkeypatch)
+    return report.checks
+
+
+async def _report(probe_class, monkeypatch, *, redis_is_up: bool = True):
+    """The probe's report, and what it put in the gauge, with Postgres and Redis answered for."""
     from app.services.readiness import DependencyCheck, DependencyState
 
     async def up(self):
         return DependencyCheck(state=DependencyState.OK)
 
+    async def down(self):
+        return DependencyCheck(state=DependencyState.UNAVAILABLE)
+
+    gauge: dict[str, bool] = {}
     monkeypatch.setattr(probe_class, 'postgres', up)
-    monkeypatch.setattr(probe_class, 'redis', up)
-    monkeypatch.setattr('app.services.readiness.set_dependency', lambda *a: None)
-    report = await probe_class(db=object()).run()
-    return report.checks
+    monkeypatch.setattr(probe_class, 'redis', up if redis_is_up else down)
+    monkeypatch.setattr('app.services.readiness.set_dependency', lambda name, is_up: gauge.update({name: is_up}))
+    return await probe_class(db=object()).run(), gauge
 
 
 class TestMovingStoredSecretsUnderTheKeyService:
@@ -333,3 +371,129 @@ class TestMovingStoredSecretsUnderTheKeyService:
         with pytest.raises(KmsUnavailable):
             rotate(apply=True)
         assert _stored_ciphertexts() == before
+
+    async def test_an_outage_while_reading_wrapped_rows_stops_the_pass_and_calls_none_unreadable(
+        self, kms, under_fernet, monkeypatch, capsys
+    ):
+        """An operator told their credentials are lost during an outage would replace every one of them."""
+        from tests.test_encryption_key_rotation import _stored_ciphertexts
+
+        await under_fernet()
+        assert _run(monkeypatch, '--apply') == 0
+        before = _stored_ciphertexts()
+        forget_data_keys()
+        kms.down = True
+        capsys.readouterr()
+
+        assert _run(monkeypatch, '--to-local', '--apply') == 3
+
+        said = capsys.readouterr()
+        assert 'Stopped' in said.err
+        assert 'UNREADABLE' not in said.err and 'decrypt under no configured key' not in said.err
+        assert _stored_ciphertexts() == before
+
+    @pytest.mark.parametrize('part', ['ciphertext', 'wrapped_key'])
+    async def test_one_damaged_row_is_unreadable_and_the_rest_still_move(
+        self, kms, under_fernet, monkeypatch, capsys, part
+    ):
+        from tests.test_encryption_key_rotation import _query, _shared_url, _stored_ciphertexts
+
+        await under_fernet()
+        assert _run(monkeypatch, '--apply') == 0
+        damaged = _damaged(_query(_shared_url(), 'SELECT encrypted_private_key AS v FROM signing_keys')[0].v, part)
+        _query(_shared_url(), 'UPDATE signing_keys SET encrypted_private_key = :v RETURNING kid', {'v': damaged})
+        forget_data_keys()
+        capsys.readouterr()
+
+        assert _run(monkeypatch, '--to-local', '--apply') == 1
+
+        said = capsys.readouterr()
+        assert said.err.count('UNREADABLE') == 1 and 'signing_keys' in said.err
+        assert [v for v in _stored_ciphertexts() if Envelope.is_envelope(v)] == [damaged]
+
+
+class TestLeavingTheKeyService:
+    """`--to-local`, in the order `docs/site-src/server-configuration.md` gives."""
+
+    async def test_from_one_provider_back_and_on_to_another(self, monkeypatch, capsys):
+        import uuid
+
+        from tests.test_encryption_key_rotation import _store_node_key, _store_pickup, _stored_ciphertexts
+
+        def configure(provider: str, service) -> None:
+            monkeypatch.setattr(settings, 'secret_kms_provider', provider)
+            factory.use(service)
+            forget_data_keys()
+
+        def opened() -> list[str]:
+            forget_data_keys()
+            return sorted(decrypt_secret(v) for v in _stored_ciphertexts())
+
+        def envelopes() -> list[str]:
+            return [v for v in _stored_ciphertexts() if Envelope.is_envelope(v)]
+
+        org_id = str(uuid.uuid4())
+        await _store_node_key(org_id, 'gpu-1', 'one')
+        await _store_pickup(org_id, 'app-1', 'two')
+        first_server, second_server = FakeKeyServer(), FakeKeyServer()
+        first, second = FAKES['transit'](first_server), FAKES['aws_kms'](second_server)
+
+        configure('transit', first)
+        assert _run(monkeypatch, '--apply') == 0
+        assert len(envelopes()) == 2
+
+        # The first pass, with the server still on the key service: what it saves meanwhile is wrapped again.
+        assert _run(monkeypatch, '--to-local', '--apply') == 0
+        assert envelopes() == []
+        await _store_node_key(org_id, 'gpu-2', 'three')
+        assert len(envelopes()) == 1
+
+        # The setting is gone and every replica restarted; one pass still reads through the provider.
+        configure('', None)
+        await _store_pickup(org_id, 'app-2', 'four')
+        assert len(envelopes()) == 1
+        configure('transit', first)
+        assert _run(monkeypatch, '--to-local', '--apply') == 0
+        capsys.readouterr()
+        assert _run(monkeypatch, '--to-local') == 0
+        said = capsys.readouterr().out
+        assert 'to rotate          0' in said and 'unreadable         0' in said
+
+        # Nothing needs the first service any more.
+        first_server.down = True
+        configure('', None)
+        assert envelopes() == []
+        assert opened() == ['four', 'one', 'three', 'two']
+
+        configure('aws_kms', second)
+        assert _run(monkeypatch, '--apply') == 0
+        assert {Envelope.parse(v).provider.value for v in _stored_ciphertexts()} == {'aws_kms'}
+        assert opened() == ['four', 'one', 'three', 'two']
+
+    async def test_a_dry_run_writes_nothing(self, kms, monkeypatch):
+        import uuid
+
+        from tests.test_encryption_key_rotation import _store_pickup, _stored_ciphertexts
+
+        await _store_pickup(str(uuid.uuid4()), 'app-1')
+        before = _stored_ciphertexts()
+        assert _run(monkeypatch, '--to-local') == 0
+        assert _stored_ciphertexts() == before
+
+
+def _run(monkeypatch, *args: str) -> int:
+    """The tool as an operator runs it; its exit status."""
+    from tools.rotate_secret_key import main
+
+    monkeypatch.setattr('sys.argv', ['rotate_secret_key.py', *args])
+    return main()
+
+
+def _damaged(stored: str, part: str) -> str:
+    """The same envelope with one byte of its ciphertext or of its wrapped key changed."""
+    envelope = Envelope.parse(stored)
+    value = getattr(envelope, part)
+    at = len(value) - 8
+    return envelope.model_copy(
+        update={part: value[:at] + ('A' if value[at] != 'A' else 'B') + value[at + 1 :]}
+    ).stored()

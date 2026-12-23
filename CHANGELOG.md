@@ -15,6 +15,13 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **Stored secrets can be kept under a key in your own key service**: Vault or OpenBao Transit, AWS KMS, Google Cloud
+  KMS or Azure Key Vault (`SECRET_KMS_PROVIDER`). Each secret is encrypted with its own data key, which the service
+  wraps; the secret never leaves the server. `SECRET_ENCRYPTION_KEY` is still required. `tools/rotate_secret_key.py
+  --apply` moves the stored rows, and `--to-local --apply` moves them back. Off by default.
+
 ### Security
 
 - **Docker is off in an app's and a space's workspace unless its profile turns it on.** Docker is root inside the

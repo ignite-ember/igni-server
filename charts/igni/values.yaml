@@ -521,6 +521,8 @@ api:
   tolerations: []
   affinity: {}
   podAnnotations: {}
+  # Labels for the API pod alone, e.g. `azure.workload.identity/use: "true"`.
+  podLabels: {}
 
 portal:
   replicaCount: 2
@@ -740,6 +742,10 @@ networkPolicy:
   #   - name: postgres            # the migrate Job and backups need it too
   #     cidrs: [10.0.10.5/32]
   #     ports: [{port: 5432, protocol: TCP}]
+  #   - name: key-service         # with SECRET_KMS_PROVIDER; see the chart README
+  #     cidrs: [10.0.10.9/32]
+  #     ports: [{port: 8200}]
+  #     components: [api]
   #   - name: redis
   #     cidrs: [10.0.10.6/32]
   #     ports: [{port: 6379}]

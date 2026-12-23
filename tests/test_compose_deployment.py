@@ -48,8 +48,10 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
+import tomllib
 
 import pytest
 import yaml
@@ -923,3 +925,37 @@ class TestTheDecisionsOverlayScales:
         decisions = json.loads(result.stdout)['services']['decisions']
         assert decisions['deploy']['replicas'] == expected
         assert 'container_name' not in decisions
+
+
+class TestTheKeyServicesFilesReachTheServer:
+    """`SECRET_KMS_*` arrive with the env file; the token and CA they name need a mount."""
+
+    def test_the_paths_dist_env_gives_are_inside_the_mount(self, prod):
+        mount = next(v for v in prod['services']['igni_api']['volumes'] if 'IGNI_KMS_DIR' in v)
+        source, _, target = mount.removesuffix(':ro').rpartition(':')
+        assert mount.endswith(':ro'), 'the server only reads them'
+        assert source == '${IGNI_KMS_DIR:-./kms}'
+
+        template = (_ROOT.parent / 'dist.env').read_text()
+        files = re.findall(r'^#\s+SECRET_KMS_\w+_FILE=(\S+)$', template, re.MULTILINE)
+        assert len(files) == 2
+        assert all(path.startswith(f'{target}/') for path in files)
+
+    def test_the_settings_dist_env_names_exist(self):
+        from app.config import Settings
+
+        template = (_ROOT.parent / 'dist.env').read_text()
+        names = re.findall(r'^#\s+(SECRET_KMS_\w+)=', template, re.MULTILINE)
+        assert 'SECRET_KMS_PROVIDER' in names
+        assert [n for n in names if n.lower() not in Settings.model_fields] == []
+
+
+class TestTheKeyServiceClientsAreInTheImage:
+    def test_the_lock_the_image_installs_from_pins_each(self):
+        """The Dockerfile installs `uv sync --no-dev`: the main dependencies, as locked."""
+        project = tomllib.loads((_ROOT.parent / 'pyproject.toml').read_text())['project']
+        locked = {p['name'] for p in tomllib.loads((_ROOT.parent / 'uv.lock').read_text())['package']}
+        declared = {re.split(r'[\[<>=~! ]', requirement)[0].lower() for requirement in project['dependencies']}
+        for name in ('boto3', 'google-auth', 'azure-identity'):
+            assert name in locked
+            assert name in declared, f'{name} would leave the image with whatever happens to need it'

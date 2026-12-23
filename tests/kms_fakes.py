@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import base64
+from collections.abc import Callable
 import json
 import os
+import threading
+import time
 from typing import Any
 
+from botocore.exceptions import ClientError
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -20,12 +25,34 @@ from app.services.secrets.kms.transit import TransitKeyService
 
 
 class FakeKeyServer:
-    """Holds the fake service's keys, counts calls, and can be taken down."""
+    """Holds the fake service's keys, counts calls, and can be slow or taken down."""
 
     def __init__(self) -> None:
         self.down = False
+        #: Seconds each call blocks its thread before it is answered.
+        self.delay = 0.0
         self.calls: list[str] = []
+        #: The most calls that were being answered at once.
+        self.most_at_once = 0
+        #: Run during every call, in the caller's thread.
+        self.during_a_call: Callable[[], None] = lambda: None
+        self._at_once = 0
+        self._lock = threading.Lock()
         self._aes: dict[str, bytes] = {}
+
+    def is_down(self, call: str) -> bool:
+        """Take a call: count it, hold it for `delay`, and say whether the service is down."""
+        with self._lock:
+            self.calls.append(call)
+            self._at_once += 1
+            self.most_at_once = max(self.most_at_once, self._at_once)
+        try:
+            self.during_a_call()
+            time.sleep(self.delay)
+        finally:
+            with self._lock:
+                self._at_once -= 1
+        return self.down
 
     def aes(self, name: str) -> AESGCM:
         if name not in self._aes:
@@ -44,8 +71,7 @@ def transit(server: FakeKeyServer, *, key: str = 'igni-secrets', token: str = 'v
     """Vault Transit: `/v1/<mount>/encrypt|decrypt/<key>`, `vault:v1:` ciphertexts."""
 
     def handle(request: httpx.Request) -> httpx.Response:
-        server.calls.append(request.url.path)
-        if server.down:
+        if server.is_down(request.url.path):
             raise httpx.ConnectError('down', request=request)
         if request.headers.get('X-Vault-Token') != token:
             return httpx.Response(403, json={'errors': ['permission denied']})
@@ -54,7 +80,10 @@ def transit(server: FakeKeyServer, *, key: str = 'igni-secrets', token: str = 'v
         if action == 'encrypt':
             blob = server.seal(name, base64.b64decode(body['plaintext']), b'transit')
             return httpx.Response(200, json={'data': {'ciphertext': 'vault:v1:' + base64.b64encode(blob).decode()}})
-        blob = base64.b64decode(body['ciphertext'].removeprefix('vault:v1:'))
+        try:
+            blob = base64.b64decode(body['ciphertext'].removeprefix('vault:v1:'), validate=True)
+        except ValueError:
+            return httpx.Response(400, json={'errors': ['invalid ciphertext: could not decode base64']})
         try:
             plain = server.open(name, blob, b'transit')
         except Exception:
@@ -67,15 +96,14 @@ def transit(server: FakeKeyServer, *, key: str = 'igni-secrets', token: str = 'v
 
 
 class _FakeKms:
-    """boto3's KMS client surface the service uses: encrypt, decrypt, describe_key."""
+    """boto3's KMS client surface the service uses: encrypt and decrypt."""
 
     def __init__(self, server: FakeKeyServer, arn: str) -> None:
         self._server = server
         self._arn = arn
 
     def _check(self, name: str) -> None:
-        self._server.calls.append(name)
-        if self._server.down:
+        if self._server.is_down(name):
             raise ConnectionError('KMS endpoint unreachable')
 
     def encrypt(self, *, KeyId: str, Plaintext: bytes, EncryptionContext: dict[str, str]) -> dict[str, Any]:
@@ -86,11 +114,10 @@ class _FakeKms:
     def decrypt(self, *, CiphertextBlob: bytes, KeyId: str, EncryptionContext: dict[str, str]) -> dict[str, Any]:
         self._check('Decrypt')
         aad = json.dumps(EncryptionContext, sort_keys=True).encode()
-        return {'KeyId': KeyId, 'Plaintext': self._server.open(KeyId, CiphertextBlob, aad)}
-
-    def describe_key(self, *, KeyId: str) -> dict[str, Any]:
-        self._check('DescribeKey')
-        return {'KeyMetadata': {'Arn': self._arn}}
+        try:
+            return {'KeyId': KeyId, 'Plaintext': self._server.open(KeyId, CiphertextBlob, aad)}
+        except (InvalidTag, ValueError) as exc:
+            raise ClientError({'Error': {'Code': 'InvalidCiphertextException', 'Message': ''}}, 'Decrypt') from exc
 
 
 def aws_kms(
@@ -106,8 +133,7 @@ def gcp_kms(
     """Cloud KMS: `POST /v1/<key>:encrypt|decrypt` with additional authenticated data."""
 
     def handle(request: httpx.Request) -> httpx.Response:
-        server.calls.append(request.url.path)
-        if server.down:
+        if server.is_down(request.url.path):
             raise httpx.ConnectError('down', request=request)
         if request.headers.get('Authorization') != 'Bearer gcp-test-token':
             return httpx.Response(401)
@@ -122,7 +148,7 @@ def gcp_kms(
         try:
             plain = server.open(name, base64.b64decode(body['ciphertext']), aad)
         except Exception:
-            return httpx.Response(400)
+            return httpx.Response(400, json={'error': {'code': 400, 'status': 'INVALID_ARGUMENT'}})
         return httpx.Response(200, json={'plaintext': base64.b64encode(plain).decode()})
 
     return GcpKmsKeyService(
@@ -147,8 +173,7 @@ def azure_key_vault(
         return base64.urlsafe_b64decode(text + '=' * (-len(text) % 4))
 
     def handle(request: httpx.Request) -> httpx.Response:
-        server.calls.append(request.url.path)
-        if server.down:
+        if server.is_down(request.url.path):
             raise httpx.ConnectError('down', request=request)
         if request.headers.get('Authorization') != 'Bearer azure-test-token':
             return httpx.Response(401)
@@ -161,7 +186,7 @@ def azure_key_vault(
         try:
             plain = private.decrypt(unb64url(body['value']), oaep)
         except Exception:
-            return httpx.Response(400)
+            return httpx.Response(400, json={'error': {'code': 'BadParameter'}})
         return httpx.Response(200, json={'kid': f'{key_url}/{version}', 'value': b64url(plain)})
 
     return AzureKeyVaultKeyService(

@@ -16,7 +16,7 @@ from app.services.ai.detected_limits import DetectedLimits
 from app.services.ai.model_settings import ModelSettings
 from app.services.ai.providers.auth import AuthMethod, default_method
 from app.services.ai.providers.kinds import BackendKind
-from app.services.secrets import decrypt_secret, encrypt_secret
+from app.services.secrets import decrypt_secret_async, encrypt_secret_async
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +61,9 @@ class InferenceNodeDB(TenantData):
         detected_limits: list[DetectedLimits] | None = None,
     ) -> InferenceNode:
         """Store *backend*, already validated, with its secrets encrypted, in the organisation's database."""
+        # Sealed before the transaction opens: it may wait on the customer's key service.
+        api_key = await self._sealed(backend.api_key)
+        credential = await self._sealed(backend.credential)
         async with self.session_scope(org_id) as session:
             node = InferenceNode(
                 id=str(uuid.uuid4()),
@@ -68,7 +71,7 @@ class InferenceNodeDB(TenantData):
                 name=backend.name,
                 base_url=backend.base_url,
                 models=list(backend.models),
-                api_key=encrypt_secret(backend.api_key) if backend.api_key else None,
+                api_key=api_key,
                 max_concurrent=backend.max_concurrent,
                 multimodal=backend.multimodal,
                 max_output_tokens=backend.max_output_tokens,
@@ -79,7 +82,7 @@ class InferenceNodeDB(TenantData):
                 kind=backend.kind.value,
                 region=backend.region,
                 project=backend.project,
-                credential=encrypt_secret(backend.credential) if backend.credential else None,
+                credential=credential,
                 model_ids=dict(backend.model_ids),
                 # The method the router resolved, stored by name: clearing a
                 # secret later must not quietly change what it means.
@@ -121,6 +124,9 @@ class InferenceNodeDB(TenantData):
         a misspelled keyword set a new attribute on the ORM object
         instead of failing — an edit that silently did nothing.
         """
+        # Sealed before the transaction opens: it may wait on the customer's key service.
+        api_key = await self._sealed(changes.api_key)
+        credential = await self._sealed(changes.credential)
         async with self.session_scope(org_id) as session:
             node = (
                 (await session.execute(select(InferenceNode).where(InferenceNode.node_id == node_id))).scalars().first()
@@ -149,13 +155,13 @@ class InferenceNodeDB(TenantData):
                 # string clears it. The portal never sends the key back,
                 # so treating absent as "clear" would wipe it on every
                 # edit of anything else.
-                node.api_key = None if changes.clears_api_key() else encrypt_secret(changes.api_key)
+                node.api_key = api_key
             if changes.region is not None:
                 node.region = changes.region or None
             if changes.project is not None:
                 node.project = changes.project or None
             if changes.credential is not None:
-                node.credential = None if changes.clears_credential() else encrypt_secret(changes.credential)
+                node.credential = credential
             if changes.model_ids is not None:
                 node.model_ids = dict(changes.model_ids)
             if changes.auth is not None:
@@ -218,7 +224,11 @@ class InferenceNodeDB(TenantData):
             return [str(raw)] if raw else []
         return [str(name) for name in parsed] if isinstance(parsed, list) else [str(parsed)]
 
-    def to_backend(self, node: InferenceNode, org_id: str) -> InferenceBackend:
+    @staticmethod
+    async def _sealed(secret: str | None) -> str | None:
+        return await encrypt_secret_async(secret) if secret else None
+
+    async def to_backend(self, node: InferenceNode, org_id: str) -> InferenceBackend:
         """The routing model for a stored node.
 
         A method rather than a loose function taking the row first:
@@ -235,7 +245,7 @@ class InferenceNodeDB(TenantData):
             name=node.name,
             base_url=str(node.base_url),
             models=self._models_of(node),
-            api_key=decrypt_secret(str(node.api_key)) if node.api_key else None,
+            api_key=await decrypt_secret_async(str(node.api_key)) if node.api_key else None,
             max_concurrent=int(node.max_concurrent),
             multimodal=bool(node.multimodal),
             max_output_tokens=node.max_output_tokens,
@@ -245,7 +255,7 @@ class InferenceNodeDB(TenantData):
             kind=BackendKind(node.kind),
             region=node.region,
             project=node.project,
-            credential=decrypt_secret(str(node.credential)) if node.credential else None,
+            credential=await decrypt_secret_async(str(node.credential)) if node.credential else None,
             model_ids=dict(node.model_ids),
             auth=AuthMethod(node.auth),
             auth_settings=dict(node.auth_settings),

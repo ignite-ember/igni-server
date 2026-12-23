@@ -10,7 +10,7 @@ moved to CodeIndex with the providers.
 
 Every column holding a ciphertext is marked ``info={'encrypted': True}``
 on its model and listed in ``tools/rotate_secret_key.py``; tests keep the
-two, and every caller of :func:`encrypt_secret`, in step.
+two, and every caller of :func:`encrypt_secret_async`, in step.
 
 The same cipher seals the few secrets the server keeps in Redis for
 minutes — pending sign-in codes, handoff tokens, OIDC state, registered
@@ -36,6 +36,10 @@ under its own AES-256-GCM data key and has the key service wrap that key
 service was set keep working until ``tools/rotate_secret_key.py --apply``
 moves them. Redis values stay on this key alone (:func:`encrypt_local`):
 a sign-in must not wait on the key service.
+
+:func:`encrypt_secret` and :func:`decrypt_secret` block while the key
+service answers: they are for tools. The server uses their async forms in
+``app/services/secrets/off_loop.py``.
 
 ## Rotation
 
@@ -183,17 +187,29 @@ def decrypt_secret(ciphertext: str) -> str:
     return decrypt_local(ciphertext)
 
 
+def decrypt_from_memory(ciphertext: str) -> str | None:
+    """The secret when no call to the key service is needed to read it, else ``None``."""
+    if Envelope.is_envelope(ciphertext):
+        return _ENVELOPES.open_cached(ciphertext)
+    return decrypt_local(ciphertext)
+
+
+def is_on_local_key(ciphertext: str) -> bool:
+    """Whether a stored value is sealed under SECRET_ENCRYPTION_KEY itself, not a previous key or an envelope."""
+    if Envelope.is_envelope(ciphertext):
+        return False
+    try:
+        primary_cipher().decrypt(ciphertext.encode())
+        return True
+    except InvalidToken:
+        return False
+
+
 def is_on_current_key(ciphertext: str) -> bool:
     """Whether a stored value is sealed the way a new write would seal it now."""
     service = key_service()
     if service is None:
-        if Envelope.is_envelope(ciphertext):
-            return False
-        try:
-            primary_cipher().decrypt(ciphertext.encode())
-            return True
-        except InvalidToken:
-            return False
+        return is_on_local_key(ciphertext)
     if not Envelope.is_envelope(ciphertext):
         return False
     envelope = Envelope.parse(ciphertext)

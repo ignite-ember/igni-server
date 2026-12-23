@@ -113,6 +113,49 @@ The keys it looks for, all optional except the first:
 | `SUPER_ADMIN_PASSWORD_HASH` | No break-glass into deployment-wide settings. Super admins are accounts; this is for an install where nobody can sign in. A bcrypt hash, never a password |
 | `DECISIONS_SECRET` | Needed only with `decisions.enabled` (or `decisions.url`): the secret the API sends the decisions service, which reads the same value as `IGNI_DECISIONS_SECRET`. When the chart makes the Secret, `decisions.enabled` refuses to render without `secrets.decisionsSecret`; the service refuses to start without one |
 
+**Stored secrets under your key service.** The `SECRET_KMS_*` settings
+([server configuration](../../docs/site-src/server-configuration.md)) go
+through `extraEnv`, and files through `extraVolumes`. Vault or OpenBao, with
+its token and CA in a Secret you keep:
+
+```yaml
+extraEnv:
+  - {name: SECRET_KMS_PROVIDER, value: transit}
+  - {name: SECRET_KMS_TRANSIT_ADDR, value: "https://vault.vault.svc:8200"}
+  - {name: SECRET_KMS_TRANSIT_KEY, value: igni-secrets}
+  - {name: SECRET_KMS_TRANSIT_TOKEN_FILE, value: /etc/igni/kms/token}
+  - {name: SECRET_KMS_TRANSIT_CA_FILE, value: /etc/igni/kms/ca.pem}
+extraVolumes:
+  - name: kms
+    secret: {secretName: igni-kms}
+extraVolumeMounts:
+  - {name: kms, mountPath: /etc/igni/kms, readOnly: true}
+```
+
+The token file is read at every call, so a renewed token needs no restart;
+mount the whole Secret, not a `subPath`, or the pod never sees the new one.
+
+A cloud key service needs no stored credential when the pod has an identity:
+
+| Provider | Values |
+|---|---|
+| `aws_kms` on EKS | `serviceAccount.annotations`: `eks.amazonaws.com/role-arn: <role>` |
+| `gcp_kms` on GKE | `serviceAccount.annotations`: `iam.gke.io/gcp-service-account: <account>` |
+| `azure_key_vault` on AKS | `serviceAccount.annotations`: `azure.workload.identity/client-id: <id>`, and `api.podLabels`: `azure.workload.identity/use: "true"` |
+
+With `networkPolicy.enabled`, add a `networkPolicy.egress` entry for the key
+service, `components: [api]`, and for a cloud identity also the endpoint that
+issues its tokens (AWS STS, the GKE metadata server, Entra ID).
+
+To move what is already stored, or back, run the pass in the API pod. Step 3
+of going back sets the provider for that one command:
+
+```bash
+kubectl -n igni exec deploy/igni-api -- python tools/rotate_secret_key.py --apply
+kubectl -n igni exec deploy/igni-api -- env SECRET_KMS_PROVIDER=transit \
+  python tools/rotate_secret_key.py --to-local --apply
+```
+
 **Rotating `SECRET_ENCRYPTION_KEY`.** Both keys work at once, so a
 rotation is an upgrade rather than an outage:
 

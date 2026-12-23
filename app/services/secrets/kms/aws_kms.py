@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
+from app.services.secrets.cipher_errors import SecretDecryptError
 from app.services.secrets.kms.enums import KmsProvider
 from app.services.secrets.kms.exceptions import KmsUnavailable
 from app.services.secrets.kms.key_service import KeyService, WrappedKey
 
 #: Bound into every wrap, so a blob from another use of the same key does not unwrap here.
 ENCRYPTION_CONTEXT = {'igni': 'stored-secret'}
+
+
+#: AWS's codes for a blob the key did not make, as against a key or a permission in the way.
+_DAMAGED = ('InvalidCiphertextException', 'IncorrectKeyException')
 
 
 class AwsKmsKeyService(KeyService):
@@ -46,16 +52,16 @@ class AwsKmsKeyService(KeyService):
         try:
             answer = self._client.decrypt(CiphertextBlob=wrapped, KeyId=key_id, EncryptionContext=ENCRYPTION_CONTEXT)
         except Exception as exc:  # noqa: BLE001
+            if getattr(exc, 'response', {}).get('Error', {}).get('Code') in _DAMAGED:
+                raise SecretDecryptError(
+                    f'AWS KMS key {key_id} cannot open a stored secret: the row is damaged'
+                ) from exc
             raise KmsUnavailable(f'AWS KMS refused to unwrap with {key_id} ({type(exc).__name__})') from exc
         return bytes(answer['Plaintext'])
 
     def _current_arn(self) -> str:
-        if self._arn is None:
-            try:
-                self._arn = str(self._client.describe_key(KeyId=self._key_id)['KeyMetadata']['Arn'])
-            except Exception as exc:  # noqa: BLE001
-                raise KmsUnavailable(f'AWS KMS cannot describe {self._key_id} ({type(exc).__name__})') from exc
-        return self._arn
+        """The key's ARN; an alias is resolved by wrapping a throwaway key, which needs no further permission."""
+        return self._arn or self.wrap(os.urandom(32)).key_id
 
     def is_current(self, key_id: str) -> bool:
         return key_id == self._current_arn()

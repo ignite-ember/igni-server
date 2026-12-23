@@ -67,7 +67,10 @@ class Envelope(BaseModel):
         return self.associated_data_for(self.provider, self.key_id)
 
     def wrapped_bytes(self) -> bytes:
-        return _unb64(self.wrapped_key)
+        try:
+            return _unb64(self.wrapped_key)
+        except ValueError as exc:
+            raise SecretDecryptError('a stored secret is a damaged key-service envelope') from exc
 
     def nonce_bytes(self) -> bytes:
         return _unb64(self.nonce)

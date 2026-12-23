@@ -71,7 +71,12 @@ def key_service() -> KeyService | None:
         return None
     with _lock:
         if provider.value not in _built:
-            _built[provider.value] = _build(provider)
+            try:
+                _built[provider.value] = _build(provider)
+            except KmsUnavailable:
+                raise
+            except Exception as exc:  # noqa: BLE001 — each SDK raises its own tree; the type is the reason
+                raise KmsUnavailable(f'{provider.value} could not be set up ({type(exc).__name__})') from exc
         return _built[provider.value]
 
 

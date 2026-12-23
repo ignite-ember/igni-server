@@ -55,6 +55,16 @@ class EnvelopeCipher:
                 )
             data_key = service.unwrap(key_id=envelope.key_id, wrapped=wrapped)
             self._cache.put(envelope.provider.value, envelope.key_id, wrapped, data_key)
+        return self._opened(envelope, data_key)
+
+    def open_cached(self, stored: str) -> str | None:
+        """The secret, if its data key is in memory; never calls the key service."""
+        envelope = Envelope.parse(stored)
+        data_key = self._cache.get(envelope.provider.value, envelope.key_id, envelope.wrapped_bytes())
+        return None if data_key is None else self._opened(envelope, data_key)
+
+    @staticmethod
+    def _opened(envelope: Envelope, data_key: bytes) -> str:
         try:
             return (
                 AESGCM(data_key)

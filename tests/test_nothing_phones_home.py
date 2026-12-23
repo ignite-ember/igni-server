@@ -70,7 +70,11 @@ _ALLOWED_HOSTS: dict[str, str] = {
     'bedrock.{}.amazonaws.com': "a region's Bedrock control plane, asked for its models only when an admin tests or "
     'refreshes a bedrock connection in that region, and by its health check',
     '{}-aiplatform.googleapis.com': "a region's Vertex AI host, only for a Vertex backend in that region",
+    # The customer's own key service, called only with SECRET_KMS_PROVIDER set.
+    'cloudkms.googleapis.com': "Google Cloud KMS, only when the operator keeps stored secrets under a key there",
+    'vault.azure.net': 'the Entra ID scope Azure Key Vault tokens are issued for, never fetched',
     # Examples in docstrings, schema descriptions and log samples.
+    'vault': 'an example Vault address in a setting description',
     'localhost': 'a local default or an example',
     'gpu-3': 'an inference-node example',
     'mcp_gateway': 'a compose service name in an example',

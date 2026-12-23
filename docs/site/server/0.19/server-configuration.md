@@ -75,7 +75,7 @@ This is the group that causes the most confusion, because a disabled feature is 
 | `FLEET_GATEWAY_URL` | `''` | No cloud workspaces: the desktop's *This computer · Cloud* switch stays disabled. Set it to the Fleet gateway's public URL (Helm: `fleetGatewayUrl`); see [Cloud workspaces](/docs/server/cloud-workspaces). |
 | `DECISIONS_URL` | `''` | `/v1/decisions` answers 503 with `Retry-After`, and cloud workspaces' Bypass check is rules only. See [Running the decision model](/docs/server/running-the-decision-model), with `DECISIONS_SECRET`, `DECISIONS_TIMEOUT_SECONDS=300`, `DECISIONS_GUARD_URL` and `DECISIONS_EXTENSIONS_URL` (the Bypass guard's and extensions' own pools, each defaulting to `DECISIONS_URL`; any of the three may list replicas, comma separated) and `DECISIONS_AUDIT=true`. |
 
-`/ready` checks Postgres and Redis and nothing else. Only `unavailable` drains a replica from a load balancer; `busy` — a saturated connection pool — does not, because removing a working replica makes a capacity problem worse.
+`/ready` checks Postgres and Redis, and reports your key service as `kms` when [one is set](#stored-secrets-under-your-key-service) without draining for it. For the first two, only `unavailable` drains a replica from a load balancer; `busy` — a saturated connection pool — does not, because removing a working replica makes a capacity problem worse.
 
 There is no `EMBEDDER_URL` or `NEO4J_*` here. Documents, their graph and their embedder belong to the DocChain service, which has its own; this server never read either for anything but a readiness probe, and the settings and the probe are gone.
 
@@ -210,7 +210,19 @@ Set `SECRET_KMS_PROVIDER` and the server wraps what it stores in its databases w
 
 Create the key yourself first (a Transit key, a symmetric KMS key, a Cloud KMS key, or an RSA key in Key Vault, which wraps with RSA-OAEP-256), and give the server only encrypt and decrypt on it. Then move what is already stored: `python tools/rotate_secret_key.py` lists it, `--apply` seals it again under the key service, one row at a time, safe to run again if it stops. Keep `SECRET_ENCRYPTION_KEY`: it still opens anything not moved yet, and it alone seals what lives minutes in Redis, so a sign-in never waits on the key service.
 
-Unwrapped data keys stay in the server's memory only, for `SECRET_KMS_CACHE_SECONDS` (default 300, 0 for never). A secret whose data key is not in memory cannot be read while the key service is unreachable: the request fails with a clear error rather than reading anything another way. `/ready` reports the key service as `kms` (asked at most once a minute) and drains the instance while it is down. A provider set without its settings stops the server at start. A key you rotate inside the key service keeps opening what its older versions wrapped; a different key in the settings counts every row as "to rotate" until the pass has run, and the old key must stay usable until then.
+Unwrapped data keys stay in the server's memory only, for `SECRET_KMS_CACHE_SECONDS` (default 300, 0 for never). A secret whose data key is not in memory cannot be read while the key service is unreachable: the request that needs it fails rather than reading anything another way. Everything that needs no stored secret keeps working, and so do sign-ins, since the signing key stays loaded; a replica that starts while the key service is down cannot read that key and does not come up. `/ready` reports the key service as `kms` (asked at most once a minute) and the `igni_dependency_up` gauge reads 0 while it is down, but the replica stays in rotation: every replica shares the key service, so draining for it would stop the whole deployment. A provider set without its settings stops the server at start. A key you rotate inside the key service keeps opening what its older versions wrapped; a different key in the settings counts every row as "to rotate" until the pass has run, and the old key must stay usable until then.
+
+The pass exits with status 3 when the key service stops answering (nothing is half-written; run it again) and with status 1 when a row opens under no key.
+
+**Going back to `SECRET_ENCRYPTION_KEY`, or changing provider.** The server reads only what the configured provider wrapped, so changing from one provider to another goes through `SECRET_ENCRYPTION_KEY`. A running server keeps wrapping new secrets until `SECRET_KMS_PROVIDER` is unset, so the pass runs twice:
+
+1. With the key service still configured, run `python tools/rotate_secret_key.py --to-local --apply`.
+2. Unset `SECRET_KMS_PROVIDER`, keep the other `SECRET_KMS_*` settings and the credentials, and restart every replica.
+3. Once no old replica is left, run the pass again with the provider set for that command alone: `env SECRET_KMS_PROVIDER=<provider> python tools/rotate_secret_key.py --to-local --apply`. It takes what was saved between steps 1 and 2, which cannot be read until then.
+4. Run step 3's command without `--apply`. Go on only when it reports `to rotate 0` and `unreadable 0`.
+5. Remove the other `SECRET_KMS_*` settings, or set the new provider's, restart, and run `python tools/rotate_secret_key.py --apply`.
+
+Keep the old key for as long as you keep database backups it wrapped.
 
 The signing key rotates separately, with no configuration change: `python tools/rotate_signing_key.py --stage`, run from a checkout of the server repository with the deployment's Postgres settings and `SECRET_ENCRYPTION_KEY` in its environment. The new key is published at once and signs ten minutes later, so every replica and every service has it first; the old one keeps verifying what it signed for 31 days. Without `--stage` it lists the keys and which one is signing.
 

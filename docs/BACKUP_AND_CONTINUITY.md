@@ -101,6 +101,7 @@ Stated so nobody assumes it does.
 | One API or portal pod | The chart runs two replicas of each by default (`api.replicaCount`, `portal.replicaCount`). The retention round takes a PostgreSQL advisory lock, so it runs once whichever replica holds it | Kubernetes restarts the pod |
 | PostgreSQL | `/ready` reports it down and the API stops taking traffic; `/health` stays up so pods do not restart in a loop | The customer's database high availability, or a restore (section 2) |
 | Redis | `/ready` reports it down | Restart it; nothing in it needs restoring |
+| The customer's key service (`SECRET_KMS_PROVIDER`) | `/ready` reports `kms` as unavailable and the API keeps its traffic; saving or reading a stored secret whose data key is not cached fails until it answers. Nothing is lost, unless the key itself is destroyed: then no backup can bring those secrets back | Restore the key service, or renew the server's access to it |
 | An inference node | A registered node that stops sending heartbeats leaves rotation on its own, and a failed request is retried on another node | The customer's GPU operations ([gpu-clusters.md](gpu-clusters.md)); [INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md), C4, takes a node out by hand |
 | A paid module | Each module answers for itself. igni server, sign-in and chat keep working without it | Restart, or restore its own databases |
 | The licence lapses | The paid modules warn for 90 days, then go read-only. They never switch off and delete nothing | Install a renewed licence file ([licence-file.md](licence-file.md)) |

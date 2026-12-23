@@ -124,7 +124,7 @@ class PinnedNodes:
         at the server itself.
         """
         org_id, stored = self._split(await self._visible(node_id, by=by))
-        current = self._nodes.to_backend(stored, org_id)
+        current = await self._nodes.to_backend(stored, org_id)
         try:
             edited, changes = NodeEdit(current, changes).result()
         except BackendInvalid as exc:
@@ -150,7 +150,7 @@ class PinnedNodes:
         provider does not list (Vertex AI, Azure), and `NodeNotAdded` as `edit` does.
         """
         org_id, stored = self._split(await self._visible(node_id, by=by))
-        backend = self._nodes.to_backend(stored, org_id)
+        backend = await self._nodes.to_backend(stored, org_id)
         if not backend.kind.lists_models:
             raise ModelsNotListed(node_id, kind=backend.kind)
         if backend.kind.is_cloud:
