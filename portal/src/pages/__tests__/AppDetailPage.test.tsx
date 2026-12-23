@@ -118,6 +118,50 @@ describe('AppDetailPage', () => {
     await expect.poll(() => assigned).toEqual({ profile_id: 'p-browser' })
   })
 
+  test("giving the app a profile with a terminal asks first, and the row says what its users may open", async () => {
+    let assigned: unknown = null
+    let own: string | null = null
+    const profiles = [{ ...OVERVIEW.profiles[0], terminal: true }, { ...OVERVIEW.profiles[1], terminal: true, files: false }]
+    server.use(
+      http.get('/v1/portal/apps/app-1', () => HttpResponse.json({ ...BOT, vm_profile_id: own })),
+      http.get('/v1/portal/apps/app-1/extensions', () => HttpResponse.json({ extensions: [] })),
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json({ ...OVERVIEW, profiles })),
+      http.put('/v1/portal/orgs/demo-org-001/apps/app-1/vm-profile', async ({ request }) => {
+        assigned = await request.json()
+        own = 'p-browser'
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+
+    page('/apps/app-1?tab=cloud')
+    await offered('Browser')
+    // The org default opens a terminal for people, never for an app that only falls back to it.
+    expect(screen.getByText(/Its users: terminal off, files on\./)).toBeInTheDocument()
+    await chooseOption(screen.getByRole('combobox', { name: 'Cloud workspace profile' }), 'p-browser')
+    const dialog = await screen.findByRole('alertdialog', { name: 'Give Review bot a terminal?' })
+    expect(dialog).toHaveTextContent('Its users can open a terminal there and run any command.')
+    expect(dialog).not.toHaveTextContent('internet')
+    expect(assigned).toBeNull()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Give a terminal' }))
+
+    await expect.poll(() => assigned).toEqual({ profile_id: 'p-browser' })
+    expect(await screen.findByText(/Its users: terminal on, files off\./)).toBeInTheDocument()
+  })
+
+  test("in a group whose profile has a terminal, the app's users have none", async () => {
+    server.use(
+      http.get('/v1/portal/apps/app-1', () => HttpResponse.json({ ...BOT, vm_profile_id: 'p-browser', group_id: 'g-legal', group_name: 'Legal' })),
+      http.get('/v1/portal/apps/app-1/extensions', () => HttpResponse.json({ extensions: [] })),
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () =>
+        HttpResponse.json({ ...OVERVIEW, profiles: OVERVIEW.profiles.map((p) => ({ ...p, terminal: true })) }),
+      ),
+    )
+
+    page('/apps/app-1?tab=cloud')
+
+    expect(await screen.findByText(/Its users: terminal off, files on\./)).toBeInTheDocument()
+  })
+
   test('in a group, it shows the group\'s extensions and profile read-only, linking to the group', async () => {
     server.use(
       http.get('/v1/portal/apps/app-1', () => HttpResponse.json({ ...BOT, vm_profile_id: 'p-browser', group_id: 'g-legal', group_name: 'Legal' })),

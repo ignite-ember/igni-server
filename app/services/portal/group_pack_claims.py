@@ -10,9 +10,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Final, Literal, Self
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.base_v1.schema.portal.group_pack import OrgGroupPack
+from app.api.base_v1.schema.workspace_access import WorkspaceAccess
 
 #: The `token_use` claim. `JWTService.verify` demands a specific one, so
 #: a pack is never accepted where a token is expected.
@@ -65,3 +66,5 @@ class AbsentPackClaims(GroupPackClaims):
 
     policy: None = None
     no_pack: Literal[True] = True
+    #: `OrgGroupPack.workspace`, for a producer with no pack to carry it: an app in no group. Left out when null.
+    workspace: WorkspaceAccess | None = Field(default=None, exclude_if=lambda value: value is None)

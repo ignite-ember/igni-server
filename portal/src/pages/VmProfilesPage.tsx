@@ -98,6 +98,8 @@ function ProfileCard({
           ) : (
             <Chip tone="faint">Internal only</Chip>
           )}
+          {profile.terminal && <Chip>Terminal</Chip>}
+          {profile.files === false && <Chip tone="faint">Files off</Chip>}
           {(profile.privileged_paths?.length ?? 0) > 0 && (
             <Chip tone="attention">
               <span aria-label={`${profile.name} may make privileged changes`}>Privileged changes</span>

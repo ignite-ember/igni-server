@@ -12,7 +12,7 @@ import { screen, within } from '@testing-library/react'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { VmProfilesPage } from '../VmProfilesPage'
-import { BROWSER, BROWSER_REQUEST, EXTENSION_REQUEST, INTERNET_REQUEST, OVERVIEW, REFUSED_BUILD, STANDARD } from '../../test/fixtures/vmProfiles'
+import { BROWSER, BROWSER_REQUEST, EXTENSION_REQUEST, INTERNET_REQUEST, OVERVIEW, REFUSED_BUILD, STANDARD, TERMINAL_REQUEST } from '../../test/fixtures/vmProfiles'
 import { Route, Routes } from 'react-router-dom'
 
 const SUPER_ADMIN = {
@@ -53,6 +53,19 @@ describe('VmProfilesPage', () => {
 
     expect(await screen.findByLabelText('Browser grants internet access')).toHaveTextContent('Internet on')
     expect(screen.getByText('Internal only')).toBeInTheDocument()
+  })
+
+  test('shows which profiles open a terminal, and which keep the files closed', async () => {
+    server.use(
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () =>
+        HttpResponse.json({ ...OVERVIEW, profiles: [{ ...STANDARD, terminal: true, files: true }, { ...BROWSER, terminal: false, files: false }] }),
+      ),
+    )
+
+    renderWithProviders(<VmProfilesPage />)
+
+    expect(await screen.findAllByText('Terminal')).toHaveLength(1)
+    expect(screen.getAllByText('Files off')).toHaveLength(1)
   })
 
   test("shows how each profile treats an app's unused VM", async () => {
@@ -214,6 +227,46 @@ describe('VmProfilesPage', () => {
       expect(dialog).toHaveTextContent('may then reach the internet and send data out')
       await userEvent.click(within(dialog).getByRole('button', { name: 'Approve' }))
       await expect.poll(() => sent).toEqual({ version: 'v-web-1' })
+    })
+
+    test("an app's request for a terminal is shown as such, and approving it says what it gives", async () => {
+      let sent: unknown = null
+      server.use(
+        http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(OVERVIEW)),
+        http.get(REQUESTS, () => HttpResponse.json({ requests: [TERMINAL_REQUEST, INTERNET_REQUEST] })),
+        http.post(`${REQUESTS}/r-term/approve`, async ({ request }) => {
+          sent = await request.json()
+          return HttpResponse.json({ ...TERMINAL_REQUEST, state: 'approved', profile_id: 'p-term' })
+        }),
+      )
+
+      renderWithProviders(<VmProfilesPage />)
+
+      const asking = await screen.findByRole('region', { name: 'Request of App Pair coder' })
+      expect(within(asking).getByText('Terminal', { selector: '.hero-chip' })).toBeInTheDocument()
+      expect(asking).toHaveTextContent('its users could open a terminal in their workspace and run any command')
+      const other = screen.getByRole('region', { name: 'Request of App Web researcher' })
+      expect(within(other).queryByText('Terminal', { selector: '.hero-chip' })).not.toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Approve App Pair coder, with a terminal' }))
+      const dialog = await screen.findByRole('alertdialog', { name: 'Give App Pair coder a terminal?' })
+      expect(dialog).toHaveTextContent('may open a terminal and run any command')
+      expect(dialog).not.toHaveTextContent('internet')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Approve' }))
+      await expect.poll(() => sent).toEqual({ version: 'v-term-1' })
+    })
+
+    test('a request for both names both before it is approved', async () => {
+      const both = { ...TERMINAL_REQUEST, requested: { ...TERMINAL_REQUEST.requested, internet: true } }
+      server.use(
+        http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(OVERVIEW)),
+        http.get(REQUESTS, () => HttpResponse.json({ requests: [both] })),
+      )
+
+      renderWithProviders(<VmProfilesPage />)
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Approve App Pair coder, with internet access and a terminal' }))
+      expect(await screen.findByRole('alertdialog', { name: 'Give App Pair coder internet access and a terminal?' })).toBeInTheDocument()
     })
 
     test("an extension's request over the limits cannot be approved", async () => {

@@ -90,7 +90,16 @@ class TestNoVersionMoves:
         settings = VmProfileSettings(name='Standard')
         before = settings.model_dump(
             mode='json',
-            exclude={'internet', 'erase_after_idle_days', 'pause_max_s', 'privileged_paths', 'egress_hosts', 'docker'},
+            exclude={
+                'internet',
+                'erase_after_idle_days',
+                'pause_max_s',
+                'privileged_paths',
+                'egress_hosts',
+                'docker',
+                'terminal',
+                'files',
+            },
         )
 
         assert ProfileVersion.of('p', settings) == ProfileVersion.digest({'id': 'p', **before})
@@ -102,7 +111,7 @@ class TestNoVersionMoves:
         asked = VmProfileRequestSettings(vcpus=2)
 
         assert VmProfileRequestRecords.version_of(asked) == ProfileVersion.digest(
-            {'requested': asked.model_dump(mode='json')}
+            {'requested': asked.model_dump(mode='json', exclude={'terminal'})}
         )
         assert VmProfileRequestRecords.version_of(asked.model_copy(update={'internet': True})) != (
             VmProfileRequestRecords.version_of(asked)
@@ -298,7 +307,7 @@ class TestTheMigration:
         command.upgrade(cfg, 'head')
         command.downgrade(cfg, 't0027')
         kept = VmProfileRequestSettings(vcpus=2)
-        before = kept.model_dump(mode='json', exclude={'internet'})
+        before = kept.model_dump(mode='json', exclude={'internet', 'terminal'})
         old_version = ProfileVersion.digest({'requested': before})
         with engine.begin() as conn:
             conn.execute(

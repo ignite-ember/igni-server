@@ -28,5 +28,5 @@ class VmDefaults:
 
     @staticmethod
     def standard() -> VmProfileSettings:
-        """Every field a profile body may leave out takes the Standard value already."""
-        return VmProfileSettings(name=settings.cloud_vm.standard_name)
+        """Every field a profile body may leave out takes the Standard value already; its people have the terminal."""
+        return VmProfileSettings(name=settings.cloud_vm.standard_name, terminal=True)

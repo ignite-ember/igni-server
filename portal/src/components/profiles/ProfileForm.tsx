@@ -108,6 +108,8 @@ export function ProfileForm({
   const [internet, setInternet] = useState(initial.internet === true)
   const [egress, setEgress] = useState<EgressRow[]>(rowsOf(initial.egress_hosts))
   const [docker, setDocker] = useState(initial.docker === true)
+  const [terminal, setTerminal] = useState(initial.terminal === true)
+  const [files, setFiles] = useState(initial.files !== false)
   const [pause, setPause] = useState(initial.pause_max_s == null ? '' : String(initial.pause_max_s))
   const [privileged, setPrivileged] = useState<string[]>(initial.privileged_paths ?? [])
   const [adding, setAdding] = useState('')
@@ -148,6 +150,8 @@ export function ProfileForm({
       internet,
       egress_hosts: hostsOf(egress),
       docker,
+      terminal,
+      files,
       pause_max_s: pause.trim() ? Number(pause) : null,
       privileged_paths: privileged,
       ...(volume.trim() && { volume_gib: Number(volume) }),
@@ -293,6 +297,22 @@ export function ProfileForm({
               whose users you trust with that.
             </Callout>
           )}
+          <label className="ui-check docker-grant">
+            <input type="checkbox" checked={terminal} onChange={(e) => setTerminal(e.target.checked)} />
+            <span>Terminal</span>
+          </label>
+          <p className="help-line">
+            People can open a terminal in workspaces with this profile; an app&apos;s users can only when the profile is assigned
+            to the app itself.
+          </p>
+          <label className="ui-check docker-grant">
+            <input type="checkbox" checked={files} onChange={(e) => setFiles(e.target.checked)} />
+            <span>Files</span>
+          </label>
+          <p className="help-line">
+            People can browse and open the workspace&apos;s files. With it off they still see file names when they mention a file with
+            @, and the agent works with files either way.
+          </p>
         </DetailSection>
       </div>
 

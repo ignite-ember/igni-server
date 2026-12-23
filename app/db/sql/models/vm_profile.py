@@ -72,6 +72,10 @@ class VmProfile(TenantBase):
     egress_hosts: Mapped[list[dict]] = Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"), default=list)
     #: Whether an app's and a space's VM with this profile runs Docker (root inside the VM); a person's always does.
     docker: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('false'), default=False)
+    #: Whether the people using its workspaces may open a terminal; an app's only when the app itself has the profile.
+    terminal: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('false'), default=False)
+    #: Whether the people using its workspaces may browse and read their files.
+    files: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('true'), default=True)
     #: Seconds a paused VM stays in memory before it goes to disk; null: the default, 300.
     pause_max_s: Mapped[int | None] = Column(Integer, nullable=True)
     #: Seconds a workspace of this profile may be held awake; null: the platform's cap.

@@ -185,6 +185,8 @@ class TestTheProfileSays:
                         'privileged_paths',
                         'egress_hosts',
                         'docker',
+                        'terminal',
+                        'files',
                     },
                 ),
             }

@@ -452,6 +452,55 @@ describe('VmProfilePage', () => {
     expect(sent!.docker).toBe(true)
   })
 
+  test('a new profile starts with the terminal off and the files on, and sends what is ticked', async () => {
+    let sent: Record<string, unknown> | null = null
+    server.use(
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json(OVERVIEW)),
+      http.post('/v1/portal/orgs/demo-org-001/vm-profiles', async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(BROWSER, { status: 201 })
+      }),
+    )
+
+    renderPage('/cloud-workspaces/profiles/new')
+    await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), 'Support')
+    await openTab('Behaviour')
+    const terminal = screen.getByRole('checkbox', { name: 'Terminal' })
+    const files = screen.getByRole('checkbox', { name: 'Files' })
+    expect(terminal).not.toBeChecked()
+    expect(files).toBeChecked()
+    await userEvent.click(terminal)
+    await userEvent.click(files)
+    await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+
+    await expect.poll(() => sent?.name).toBe('Support')
+    expect(sent!.terminal).toBe(true)
+    expect(sent!.files).toBe(false)
+  })
+
+  test.each([
+    { has: { terminal: true, files: false }, sends: { terminal: true, files: false } },
+    // A server from before the two fields: files stay open, and nothing turns the terminal on.
+    { has: {}, sends: { terminal: false, files: true } },
+  ])('editing a profile keeps its terminal and files: $has', async ({ has, sends }) => {
+    let sent: Record<string, unknown> | null = null
+    const stored = { ...BROWSER, ...has }
+    server.use(
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles', () => HttpResponse.json({ ...OVERVIEW, profiles: [OVERVIEW.profiles[0], stored] })),
+      http.get('/v1/portal/orgs/demo-org-001/vm-profiles/p-browser', () => HttpResponse.json(stored)),
+      http.put('/v1/portal/orgs/demo-org-001/vm-profiles/p-browser', async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(stored)
+      }),
+    )
+
+    renderPage('/cloud-workspaces/profiles/p-browser')
+    await openTab('Behaviour')
+    await userEvent.click(await screen.findByRole('button', { name: 'Save profile' }))
+
+    await expect.poll(() => sent).toMatchObject(sends)
+  })
+
   test('editing a profile keeps the Docker it has', async () => {
     let sent: Record<string, unknown> | null = null
     const builds = { ...BROWSER, docker: true }

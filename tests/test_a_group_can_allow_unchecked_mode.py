@@ -154,7 +154,7 @@ class TestThePack:
         assert 'allow_unchecked' not in body
         assert 'allow_unchecked' not in policy
 
-    async def test_turned_on_the_signed_pack_carries_it_last(self, client, acme):
+    async def test_turned_on_the_signed_pack_carries_it_after_the_mode(self, client, acme):
         legal = await acme.group('Legal')
         _, session = await acme.person('ada@acme.com', legal)
         etag = (await client.get('/portal/me/group/pack', headers=session)).headers['etag']
@@ -165,7 +165,7 @@ class TestThePack:
 
         assert again.status_code == 200
         assert policy['allow_unchecked'] is True
-        assert list(policy)[-1] == 'allow_unchecked'
+        assert list(policy)[-2:] == ['allow_unchecked', 'workspace']
         assert policy == body
 
     async def test_another_group_s_switch_does_not_reach_this_pack(self, client, acme):

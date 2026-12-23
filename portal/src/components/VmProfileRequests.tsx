@@ -23,6 +23,12 @@ function subjectLabel(request: VmProfileRequest): string {
   return `${request.subject.kind === 'app' ? 'App' : 'Extension'} ${request.subject.name}`
 }
 
+/** The grants an admin must see before approving, as words: internet access, a terminal. */
+function grantsOf(request: VmProfileRequest): string {
+  const { internet, terminal } = request.requested
+  return [internet && 'internet access', terminal && 'a terminal'].filter(Boolean).join(' and ')
+}
+
 /** Exactly what would run with admin rights, and the size asked for. */
 function WhatWouldRun({ request }: { request: VmProfileRequest }) {
   const r = request.requested
@@ -35,6 +41,14 @@ function WhatWouldRun({ request }: { request: VmProfileRequest }) {
       </dd>
       <dt>Internet</dt>
       <dd>{r.internet ? 'Asks for it: its workspace could reach the internet, not only what the server allows.' : 'No, internal only.'}</dd>
+      <dt>Terminal</dt>
+      <dd>
+        {r.terminal
+          ? request.subject.kind === 'app'
+            ? 'Asks for it: its users could open a terminal in their workspace and run any command.'
+            : 'Asks for it: people could open a terminal in a workspace with this profile and run any command.'
+          : 'No.'}
+      </dd>
       <dt>Packages</dt>
       <dd>
         {managers.length === 0
@@ -76,6 +90,7 @@ function RequestCard({
   const [reason, setReason] = useState('')
   const label = subjectLabel(request)
   const state = STATE[request.state]
+  const grants = grantsOf(request)
   return (
     <section className="detail-section" aria-label={`Request of ${label}`}>
       <div className="detail-section-head">
@@ -85,6 +100,7 @@ function RequestCard({
       <div className="chip-row">
         <StatusChip status={state.status}>{state.word}</StatusChip>
         {request.requested.internet && <Chip tone="attention">Internet</Chip>}
+        {request.requested.terminal && <Chip tone="attention">Terminal</Chip>}
         {!request.within_caps && <Chip tone="danger">Over this server's limits</Chip>}
       </div>
       {!request.within_caps && <p className="card-problem">It asks for more than this server allows, so it cannot be approved.</p>}
@@ -97,9 +113,9 @@ function RequestCard({
             size="sm"
             onClick={onApprove}
             disabled={busy || !request.within_caps}
-            aria-label={request.requested.internet ? `Approve ${label}, with internet access` : `Approve ${label}`}
+            aria-label={grants ? `Approve ${label}, with ${grants}` : `Approve ${label}`}
           >
-            {request.requested.internet ? 'Approve, with internet' : 'Approve'}
+            {grants ? `Approve, with ${grants.replace('internet access', 'internet')}` : 'Approve'}
           </Button>
           {request.state === 'pending' && (
             <>
@@ -184,7 +200,7 @@ export function VmProfileRequests({
     <DetailSection
       title="Setup requests"
       count={open.filter((r) => r.state === 'pending').length || undefined}
-      description="Apps and extensions ask for packages, a setup script that runs with admin rights, more memory or CPUs, and internet access. Nothing they ask for runs until you approve it."
+      description="Apps and extensions ask for packages, a setup script that runs with admin rights, more memory or CPUs, internet access and a terminal. Nothing they ask for runs until you approve it."
     >
       {requests.isError && <p className="ui-error">{refusalOf(requests.error)}</p>}
       {requests.isSuccess && all.length === 0 && <p className="help-line">No app or extension has asked for anything.</p>}
@@ -200,9 +216,9 @@ export function VmProfileRequests({
       {approved.length > 0 && <p className="help-line">Approved: {approved.map((r) => subjectLabel(r)).join(', ')}.</p>}
       {confirming && (
         <ConfirmDialog
-          title={confirming.requested.internet ? `Give ${subjectLabel(confirming)} internet access?` : `Approve ${subjectLabel(confirming)}?`}
+          title={grantsOf(confirming) ? `Give ${subjectLabel(confirming)} ${grantsOf(confirming)}?` : `Approve ${subjectLabel(confirming)}?`}
           confirmLabel="Approve"
-          danger={confirming.requested.internet}
+          danger={grantsOf(confirming) !== ''}
           busy={approve.isPending}
           onConfirm={() => approve.mutate(confirming)}
           onCancel={() => setConfirming(null)}
@@ -213,6 +229,7 @@ export function VmProfileRequests({
                 : `A new profile is made for the groups and apps that use ${confirming.subject.name}`}
               {confirming.requested.setup_script ? ', and its setup script runs with admin (root) rights when the workspace is built' : ''}
               {confirming.requested.internet ? '. Code it runs may then reach the internet and send data out.' : '.'}
+              {confirming.requested.terminal ? ' The people using it may open a terminal and run any command.' : ''}
             </p>
           }
         />

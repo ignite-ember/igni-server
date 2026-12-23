@@ -54,6 +54,8 @@ const BLANK_PROFILE: VmProfileSettings = {
   setup_script: null,
   erase_after_idle_days: null,
   internet: false,
+  terminal: false,
+  files: true,
   pause_max_s: null,
   privileged_paths: [],
 }

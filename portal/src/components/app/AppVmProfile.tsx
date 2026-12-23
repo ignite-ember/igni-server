@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useVmProfiles } from '../../hooks/useVmProfiles'
 import type { OrgApp } from '../../types'
 import { SettingRow } from '../../ui/SettingRow'
-import { cloudProfileOf } from '../profiles/assignments'
+import { cloudProfileOf, opensLine } from '../profiles/assignments'
 import { CloudProfileSetting } from '../profiles/CloudProfileSetting'
 import { ProfileChip } from '../profiles/ProfileChip'
 import { groupOf } from './appSetup'
@@ -18,15 +18,17 @@ export function AppVmProfile({ app, orgId, onFeedback }: { app: OrgApp; orgId: s
   const profiles = useVmProfiles(orgId)
   const group = groupOf(app)
   if (group) {
+    const profileId = profiles.data ? cloudProfileOf(app, profiles.data) : null
+    const given = profiles.data?.profiles.find((p) => p.id === (profileId ?? profiles.data.default_profile_id))
     return (
       <SettingRow
         label={LABEL}
         hint={
           <>
-            From <FromGroup group={group} />, while the app is in it. Change it on the group.
+            From <FromGroup group={group} />, while the app is in it. Change it on the group. {opensLine('app', given, false)}
           </>
         }
-        control={profiles.data ? <ProfileChip overview={profiles.data} profileId={cloudProfileOf(app, profiles.data)} fromGroup={group.name} /> : null}
+        control={profiles.data ? <ProfileChip overview={profiles.data} profileId={profileId} fromGroup={group.name} /> : null}
       />
     )
   }

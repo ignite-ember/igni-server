@@ -5,7 +5,7 @@ organisation had used its month's awake time, once per producer and wake
 time (`docs/service-identity.md` §12.7).
 
 Revision ID: t0061_vm_refused_wakes
-Revises: t0059_docker
+Revises: t0060_terminal_files
 Create Date: 2026-12-23
 
 """
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = 't0061_vm_refused_wakes'
-down_revision: Union[str, Sequence[str], None] = 't0059_docker'
+down_revision: Union[str, Sequence[str], None] = 't0060_terminal_files'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

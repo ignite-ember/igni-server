@@ -6,8 +6,12 @@ from dataclasses import dataclass
 import hashlib
 
 from app.api.base_v1.schema.portal.group_pack import OrgGroupPack, SignedNoPack, SignedOrgGroupPack
-from app.security.producer import ProducerCaller
+from app.api.base_v1.schema.workspace_access import WorkspaceAccess
+from app.security.producer import ProducerCaller, ProducerRef
+from app.services.auth.jwt_service import PERSON
 from app.services.cloud.approvals_policy import ApprovalsPolicy
+from app.services.cloud.vm_profile_errors import ProducerNotInOrg
+from app.services.cloud.vm_profiles import VmProfiles
 from app.services.portal.group_pack_service import GroupPackService
 from app.services.portal.group_pack_signature import GroupPackSigner
 
@@ -35,10 +39,12 @@ class GroupPackDelivery:
         packs: GroupPackService | None = None,
         signer: GroupPackSigner | None = None,
         approvals: ApprovalsPolicy | None = None,
+        profiles: VmProfiles | None = None,
     ) -> None:
         self._packs = packs or GroupPackService()
         self._signer = signer or GroupPackSigner()
         self._approvals = approvals or ApprovalsPolicy()
+        self._profiles = profiles or VmProfiles()
 
     async def answer(self, *, user_id: str, org_id: str | None, held_etag: str | None) -> PackAnswer:
         """The pack for the group `user_id` is in within `org_id`, revalidated against `held_etag`.
@@ -49,7 +55,8 @@ class GroupPackDelivery:
         or with a key that has since been rotated out.
         """
         pack = await self._packs.get_my_group_pack(user_id=user_id, org_id=org_id)
-        return self._answer(pack, subject=user_id, org_id=org_id, held_etag=held_etag)
+        workspace = await self._workspace(org_id, ProducerRef(kind=PERSON, id=user_id))
+        return self._answer(pack, subject=user_id, org_id=org_id, held_etag=held_etag, workspace=workspace)
 
     async def answer_machine(self, caller: ProducerCaller, *, held_etag: str | None) -> PackAnswer:
         """The pack of the group an app is in, signed for the app or for one of its spaces (`caller`)."""
@@ -63,20 +70,42 @@ class GroupPackDelivery:
                     'user_modes': await self._approvals.user_modes(caller),
                 }
             )
-        return self._answer(pack, subject=caller.id, org_id=org_id, held_etag=held_etag)
+        workspace = await self._workspace(org_id, caller.ref)
+        return self._answer(pack, subject=caller.id, org_id=org_id, held_etag=held_etag, workspace=workspace)
+
+    async def _workspace(self, org_id: str | None, producer: ProducerRef) -> WorkspaceAccess | None:
+        """What the producer's VM profile lets people open; None for a producer in no organisation."""
+        if not org_id:
+            return None
+        try:
+            return await self._profiles.access(org_id, producer)
+        except ProducerNotInOrg:
+            return None
 
     def _answer(
-        self, pack: OrgGroupPack | None, *, subject: str, org_id: str | None, held_etag: str | None
+        self,
+        pack: OrgGroupPack | None,
+        *,
+        subject: str,
+        org_id: str | None,
+        held_etag: str | None,
+        workspace: WorkspaceAccess | None,
     ) -> PackAnswer:
-        """*pack* signed for *subject* in *org_id*, or a signed "no pack"; nothing when *held_etag* is current."""
+        """*pack* signed for *subject* in *org_id*, or a signed "no pack"; nothing when *held_etag* is current.
+
+        Either one carries *workspace*.
+        """
         if pack is None:
-            etag = self._absent_etag(self._signer.binding(subject=subject, org_id=org_id))
+            etag = self._absent_etag(self._signer.binding(subject=subject, org_id=org_id), workspace)
             if held_etag == etag:
                 return PackAnswer(etag=etag)
             return PackAnswer(
                 etag=etag,
-                body=SignedNoPack(signed_pack=self._signer.sign_absence(subject=subject, org_id=org_id)),
+                body=SignedNoPack(
+                    signed_pack=self._signer.sign_absence(subject=subject, org_id=org_id, workspace=workspace)
+                ),
             )
+        pack = pack.model_copy(update={'workspace': workspace})
 
         etag = pack.etag(bound_to=self._signer.binding(subject=subject, org_id=pack.org_id))
         if held_etag == etag:
@@ -87,7 +116,8 @@ class GroupPackDelivery:
         )
 
     @staticmethod
-    def _absent_etag(binding: str) -> str:
+    def _absent_etag(binding: str, workspace: WorkspaceAccess | None) -> str:
         """A cache validator for "no pack", bound like a pack's. Not a signature, hence `usedforsecurity=False`."""
-        digest = hashlib.md5(f'no-pack|{binding}'.encode(), usedforsecurity=False)
+        carried = f'|{workspace.model_dump_json()}' if workspace is not None else ''
+        digest = hashlib.md5(f'no-pack|{binding}{carried}'.encode(), usedforsecurity=False)
         return f'"{digest.hexdigest()}"'

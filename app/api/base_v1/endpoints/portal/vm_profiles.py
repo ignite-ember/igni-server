@@ -88,6 +88,8 @@ def _audit_saved(request: Request, saved: VmProfileSaved) -> None:
             internet=profile.internet,
             egress_hosts=[entry.host for entry in profile.egress_hosts],
             docker=profile.docker,
+            terminal=profile.terminal,
+            files=profile.files,
         )
     )
     if profile.privileged_paths != saved.privileged_paths_before:
@@ -205,6 +207,7 @@ def _audit_decision(request: Request, record: VmProfileRequestRecord) -> None:
             version=record.version,
             packages_version=record.packages_version,
             internet=record.requested.internet,
+            terminal=record.requested.terminal,
             profile_id=record.profile_id,
         )
     )

@@ -14728,6 +14728,11 @@
             ],
             "title": "Expected Memory Mib"
           },
+          "files": {
+            "default": true,
+            "title": "Files",
+            "type": "boolean"
+          },
           "idle_before_pause_s": {
             "anyOf": [
               {
@@ -14785,6 +14790,11 @@
               }
             ],
             "title": "Setup Script"
+          },
+          "terminal": {
+            "default": false,
+            "title": "Terminal",
+            "type": "boolean"
           },
           "vcpus": {
             "title": "Vcpus",
@@ -17204,6 +17214,16 @@
               }
             ],
             "title": "User Modes"
+          },
+          "workspace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceAccess"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -20114,6 +20134,11 @@
             ],
             "title": "Setup Script"
           },
+          "terminal": {
+            "default": false,
+            "title": "Terminal",
+            "type": "boolean"
+          },
           "vcpus": {
             "maximum": 256.0,
             "minimum": 1.0,
@@ -20181,6 +20206,11 @@
               }
             ],
             "title": "Expected Memory Mib"
+          },
+          "files": {
+            "default": true,
+            "title": "Files",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -20285,6 +20315,11 @@
               }
             ],
             "title": "Setup Script"
+          },
+          "terminal": {
+            "default": false,
+            "title": "Terminal",
+            "type": "boolean"
           },
           "updated_at": {
             "format": "date-time",
@@ -20405,6 +20440,11 @@
             ],
             "title": "Expected Memory Mib"
           },
+          "files": {
+            "default": true,
+            "title": "Files",
+            "type": "boolean"
+          },
           "idle_before_pause_s": {
             "anyOf": [
               {
@@ -20483,6 +20523,11 @@
               }
             ],
             "title": "Setup Script"
+          },
+          "terminal": {
+            "default": false,
+            "title": "Terminal",
+            "type": "boolean"
           },
           "vcpus": {
             "maximum": 256.0,
@@ -21223,6 +21268,25 @@
         ],
         "title": "Wire",
         "type": "string"
+      },
+      "WorkspaceAccess": {
+        "description": "The two values igni reads from its signed pack and enforces in the workspace.",
+        "properties": {
+          "files": {
+            "title": "Files",
+            "type": "boolean"
+          },
+          "terminal": {
+            "title": "Terminal",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "terminal",
+          "files"
+        ],
+        "title": "WorkspaceAccess",
+        "type": "object"
       }
     },
     "securitySchemes": {
