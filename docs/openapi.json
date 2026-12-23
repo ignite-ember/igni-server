@@ -15355,7 +15355,7 @@
         "type": "object"
       },
       "ReadinessReport": {
-        "description": "The `/ready` body.\n\n`checks` stays a plain `dict[str, str]` — `postgres` and `redis` —\nbecause its values are the published strings. The states behind them\nare typed; this is the rendering.",
+        "description": "The `/ready` body.\n\n`checks` stays a plain `dict[str, str]` — `postgres`, `redis` and, when\none is configured, `kms` — because its values are the published strings. The states behind them\nare typed; this is the rendering.",
         "properties": {
           "checks": {
             "additionalProperties": {
