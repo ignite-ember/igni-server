@@ -15,6 +15,11 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-23
+
+**Docker only where a VM profile allows it.** The offline bundle carries **Fleet 0.2.1** (was 0.2.0). **Upgrade
+Fleet's node agents, then its gateway, to 0.2.1 first**: an older node is told nothing and runs Docker in every VM.
+
 ### Security
 
 - **Docker is off in an app's and a space's workspace unless its profile turns it on.** Docker is root inside the

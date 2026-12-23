@@ -866,6 +866,11 @@
         },
         {
           "level": 2,
+          "id": "igni-server-0-19-1-docker-only-where-a-profile-allows-it",
+          "title": "igni server 0.19.1: Docker only where a profile allows it"
+        },
+        {
+          "level": 2,
           "id": "igni-server-0-19-0-a-tamper-evident-trail-and-an-enforced-allowance",
           "title": "igni server 0.19.0: a tamper-evident trail and an enforced allowance"
         },
