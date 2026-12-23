@@ -35,11 +35,17 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   - t0060 keeps the terminal on for the default profile and for every profile a group has. `files` is on everywhere;
   - `PUT` of a profile replaces it whole, as before: a client that leaves `terminal` out turns it off.
 
+### Fixed
+
+- **A part of an hour is shown in the awake-time messages**: an allowance of an hour and a half read as 1 hour, and a
+  shorter one as 0.
+
 ### Security
 
 - **An app's users get a terminal only from a profile given to that app**, never from the organisation's default or a
   group's profile. Until now a host connected to an app's workspace could open one in any app. **An app that offers
-  its users a terminal loses it until an org admin gives the app a profile with Terminal on.**
+  its users a terminal loses it until an org admin gives the app a profile with Terminal on.** So does an app whose
+  back end runs commands with the SDK's `session.run_shell()`: igni refuses both.
 
 ## [0.19.1] - 2026-12-23
 

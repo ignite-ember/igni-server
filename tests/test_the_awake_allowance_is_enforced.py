@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import text
 
 from app.db.sql.tenancy import TenantSessions
+from app.services.cloud.awake_allowance import AwakeAllowance
 from tests.cloud_world import CloudOrg, make_super_admin, platform, shared_plane
 
 _REPORT = '/platform/awake-time'
@@ -125,6 +126,20 @@ class TestRefusingWakes:
         assert (shown['exhausted'], shown['allowance_vm_seconds'], shown['enforced']) == (True, 10 * _HOUR, True)
         quota = (await client.get(f'/portal/orgs/{acme.org_id}/vm-quota', headers=acme.admin)).json()
         assert quota['exhausted'] is True
+
+    async def test_a_part_of_an_hour_is_not_rounded_away(self, client, acme, cloud):
+        await _ceiling(client, acme, _HOUR + _HOUR // 2)
+        await cloud.awake(acme, 2 * _HOUR)
+
+        entry = (await client.get(_REFUSED, headers=cloud.gateway)).json()['over'][0]
+
+        assert entry['message'].startswith('acme has used its 1.5 awake VM-hours for ')
+
+    @pytest.mark.parametrize(
+        ('seconds', 'shown'), [(0, '0'), (200, '0.06'), (5400, '1.5'), (36_000, '10'), (4_444_444_800, '1234568')]
+    )
+    def test_hours_are_shown_as_people_write_them(self, seconds, shown):
+        assert AwakeAllowance.hours(seconds) == shown
 
     async def test_a_raised_ceiling_lets_it_wake_again(self, client, acme, cloud):
         await _ceiling(client, acme, 2 * _HOUR)
