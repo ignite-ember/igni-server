@@ -15,6 +15,45 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-23
+
+**The audit trail is a hash chain**, **the awake allowance is enforced**, a secret shows the jobs that use it, a VM
+profile can narrow its internet to named hosts, and an app chooses the modes its users may pick. The offline bundle
+carries **Fleet 0.2.0** (was 0.1.22), whose workspaces run commands as an unprivileged user. **Upgrade Fleet's node
+agents and gateway to 0.2.0 first.** The chart stays 0.9.0.
+
+### Added
+
+- **A tamper-evident audit trail:**
+  - every trail is a SHA-256 hash chain (`seq`, `prev_hash`, `hash`), and existing events are chained in order;
+  - retention keeps a permanent checkpoint where it cuts;
+  - `GET /v1/portal/audit-events/verify` and *Activity › Verify the trail* report the first break;
+  - the export carries the chain fields (`docs/AUDIT_CHAIN.md`).
+- **An enforced awake allowance:**
+  - an organisation's own allowance below its ceiling (`PUT /v1/portal/orgs/{org_id}/vm-quota/own`), and a server
+    default (`/v1/portal/awake-allowance`);
+  - notices at 80% and 100%;
+  - `GET /v1/platform/awake-quota`, which Fleet 0.2.0's gateway reads to refuse new wakes.
+- **A secret's jobs:** `PUT /v1/me/secrets/uses` takes a cloud VM's report of which jobs name which secrets, names
+  only. Each secret shows "Used by…", removing a named one warns, and a person's own reports appear in their
+  data-access export.
+- **A VM profile's `egress_hosts`:** host names (with `*.` for a domain) and ports, validated, carried in the
+  producers feed, and edited as rows with port chips.
+- **The modes an app's users may pick:** Ask always; Strict, Plan, Accept edits and Auto switched on per app, with
+  Auto off by default. They're carried in the app's signed claim (`user_modes`), and igni-core 1.0.30 enforces them.
+
+### Changed
+
+- **Fleet 0.2.0** in the offline bundle: commands run as an unprivileged user, the awake-time quota is refused at the
+  gateway, a volume can be restored in place, and a profile's internet can be narrowed to its hosts.
+- **The licence pages** count DocChain as DocChain does: writers and each app count, and reads never do.
+- **The restore drill** chains its audit events and checks the chain survives a restore.
+
+### Migrations
+
+- **Shared database:** `0053` (audit chain) and `0054` (enforced allowance).
+- **Each organisation's database:** `t0055`, `t0056`, `t0057`, `t0058`.
+
 ## [0.18.0] - 2026-12-22
 
 **Artifacts is DocChain**, ids included. The extension is `igni.docchain`, its tools `docchain_*`, the licence module
@@ -1974,7 +2013,9 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.17.1...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/ignite-ember/igni-server/compare/v0.18.0...v0.19.0
+[0.18.0]: https://github.com/ignite-ember/igni-server/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/ignite-ember/igni-server/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/ignite-ember/igni-server/compare/v0.16.3...v0.17.0
 [0.16.3]: https://github.com/ignite-ember/igni-server/compare/v0.16.2...v0.16.3

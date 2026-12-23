@@ -6,19 +6,19 @@ igni server is the API, the portal and the migrations. It versions on its own ca
 
 | Package | What it is | Repository | Version now |
 |---|---|---|---|
-| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.18.0 |
+| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.19.0 |
 
 The **Helm chart** version (`0.9.0`) moves independently of the server app version. Keep the two separate.
 
 ## What is published
 
-As of 2026-12-22:
+As of 2026-12-23:
 
 | | Published |
 |---|---|
-| igni server | the git tags **v0.18.0** (and **v0.17.1**, **v0.17.0**, **v0.16.3**, **v0.16.2**, **v0.16.1**, **v0.16.0**, **v0.15.0**, **v0.14.2**, **v0.14.1**, **v0.14.0**, **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
+| igni server | the git tags **v0.19.0** (and **v0.18.0**, **v0.17.1**, **v0.17.0**, **v0.16.3**, **v0.16.2**, **v0.16.1**, **v0.16.0**, **v0.15.0**, **v0.14.2**, **v0.14.1**, **v0.14.0**, **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
-**This documentation describes 0.18.0** — the current release, which is the version the rest of the server pages are written against.
+**This documentation describes 0.19.0** — the current release, which is the version the rest of the server pages are written against.
 
 ## igni server 0.7.0: the pools are gone
 
@@ -214,6 +214,17 @@ The offline bundle carries Fleet 0.1.10 (igni-core 1.0.15 in its guest image), A
 - **The welcome page installs igni-core** with `uv tool install igni-core` or `pip install igni-core`.
 - **Cloud workspaces · Usage says which suspended workspaces will not start**: a node that does not keep the image its suspended VMs are bound to leaves them unable to start.
 - **The API image ships the fixed OpenSSL, libzstd and glibc.**
+
+## igni server 0.19.0: a tamper-evident trail and an enforced allowance
+
+**Upgrade Fleet to 0.2.0 first** (node agents, then the gateway): a profile that lists hosts gives no internet on an older node, and the gateway enforces the awake allowance only from 0.2.0. The offline bundle carries Fleet 0.2.0, DocChain 0.4.0 and CodeIndex 0.1.4. The chart stays 0.9.0.
+
+- **The audit trail is a hash chain.** *Activity › Verify the trail* reports "Intact" with the head hash to keep elsewhere, or where it breaks. Retention keeps a checkpoint so the rest still verifies, and the export carries the chain.
+- **The awake allowance is enforced.** An organisation's admins set their own below its ceiling, with notices at 80% and 100%. Once it's used up, new wakes are refused until the next month; running workspaces finish.
+- **A secret shows the jobs that use it,** and removing one a job names warns first.
+- **A VM profile can narrow its internet** to named hosts and ports.
+- **An app chooses the modes its users may pick:** Ask always; Strict, Plan, Accept edits and Auto one by one, with Auto off by default. igni enforces the choice.
+- **Workspaces run commands as an unprivileged user** (Fleet 0.2.0): no `sudo`, and packages are installed through igni's helper.
 
 ## igni server 0.18.0: Artifacts is DocChain
 
