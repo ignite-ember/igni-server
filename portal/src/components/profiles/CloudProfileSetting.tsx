@@ -5,6 +5,7 @@ import client from '../../api/client'
 import { refusalOf } from '../../api/refusal'
 import { useVmProfiles } from '../../hooks/useVmProfiles'
 import type { VmProfilesOverview } from '../../types'
+import { opensLine } from './assignments'
 import { ProfilePickerRow } from './ProfilePickerRow'
 
 const LABEL = 'Cloud workspace profile'
@@ -65,6 +66,8 @@ export function CloudProfileSetting({
   })
   const data = overview.data
   const listed = kind === 'group' ? data?.groups.find((g) => g.id === id) : data?.apps.find((a) => a.id === id)
+  const value = listed ? listed.vm_profile_id : own
+  const opens = opensLine(kind, data?.profiles.find((p) => p.id === (value ?? data.default_profile_id)), value !== null)
   const error = assign.isError && !onRefused
     ? refusalOf(assign.error)
     : overview.isError
@@ -76,8 +79,14 @@ export function CloudProfileSetting({
       kind={kind}
       label={label}
       selectLabel={selectLabel}
-      hint={hint}
-      value={listed ? listed.vm_profile_id : own}
+      hint={
+        hint || opens ? (
+          <>
+            {hint} {opens}
+          </>
+        ) : undefined
+      }
+      value={value}
       profiles={data?.profiles ?? []}
       disabled={!data || assign.isPending}
       error={error}

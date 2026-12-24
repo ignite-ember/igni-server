@@ -94,7 +94,8 @@ class TestTheList:
         settings = VmProfileSettings(name='p')
         assert ProfileVersion.of('id', settings) == ProfileVersion.of('id', settings.model_copy())
         values = settings.model_dump(mode='json')
-        values.pop('egress_hosts')
+        for field in ('egress_hosts', *ProfileVersion.ENFORCED_IN_THE_VM):
+            values.pop(field)
         for field, then in ProfileVersion.LATER_FIELDS.items():
             if field in values and values[field] in then:
                 values.pop(field)

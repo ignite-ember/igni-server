@@ -53,7 +53,7 @@ from app.security.producer import ProducerCaller, ProducerRef
 from app.services.auth.jwt_service import PERSON
 from app.services.cloud.vm_credential_records import IssuedVmCredential, PickedUp, VmCredentialList, VmCredentialRecord
 from app.services.cloud.vm_credential_string import VmCredentialString
-from app.services.secrets.cipher import decrypt_secret, encrypt_secret
+from app.services.secrets import decrypt_secret_async, encrypt_secret_async
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +86,7 @@ class VmCredentials:
             generation=credential.generation,
             secret_hash=credential.secret_hash,
             previous_hashes=[],
-            pending_pickup=encrypt_secret(credential.render()) if for_pickup else None,
+            pending_pickup=await encrypt_secret_async(credential.render()) if for_pickup else None,
             created_by_kind=by_kind,
             created_by_id=by_id,
         )
@@ -106,28 +106,32 @@ class VmCredentials:
         return issued.record
 
     async def pick_up(self, org_id: str, producer: ProducerRef, *, by_client_id: str) -> PickedUp:
-        """An app's or a space's credential, once. A person's never waits here: they sign in."""
-        found = (
-            None
-            if producer.kind == PERSON
-            else await self._db.pick_up(org_id, producer.kind, producer.id, by_client_id=by_client_id)
+        """An app's or a space's credential, once. A person's never waits here: they sign in.
+
+        Opened before it is marked picked up: there is no second pickup, so a
+        key service that does not answer must leave it waiting. One replaced
+        meanwhile is not handed over; the loop takes its replacement.
+        """
+        while producer.kind != PERSON:
+            waiting = await self._db.waiting(org_id, producer.kind, producer.id)
+            if waiting is None:
+                break
+            credential = await decrypt_secret_async(waiting.sealed)
+            if await self._db.pick_up(org_id, waiting, by_client_id=by_client_id):
+                logger.info(
+                    'VM credential %s for %s %s picked up by platform client %s',
+                    waiting.family_id,
+                    producer.kind,
+                    producer.id,
+                    by_client_id,
+                )
+                return PickedUp(credential_id=waiting.family_id, vm_credential=credential)
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=(
+                f'No VM credential is waiting for this {producer.kind}: none was issued, or it was picked up already'
+            ),
         )
-        if found is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=(
-                    f'No VM credential is waiting for this {producer.kind}: '
-                    'none was issued, or it was picked up already'
-                ),
-            )
-        logger.info(
-            'VM credential %s for %s %s picked up by platform client %s',
-            found.family_id,
-            producer.kind,
-            producer.id,
-            by_client_id,
-        )
-        return PickedUp(credential_id=found.family_id, vm_credential=decrypt_secret(found.sealed))
 
     # ── The portal ──────────────────────────────────────────────────
 

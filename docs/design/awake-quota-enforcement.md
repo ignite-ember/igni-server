@@ -1,4 +1,4 @@
-# Enforcing the awake-time quota: igni server → Fleet gateway (Fleet 0.1.23)
+# Enforcing the awake-time quota: igni server → Fleet gateway (Fleet 0.2.0)
 
 The contract is Fleet's (`docs/design/awake-quota-enforcement.md` and `crates/gateway/src/awake_quota.rs` in
 igni__cloudvm, merged in PR #80). This is igni server's side of it.

@@ -63,7 +63,8 @@ export function EgressHostsEditor({ rows, onChange }: { rows: EgressRow[]; onCha
     <div className="egress-hosts" role="group" aria-label="Hosts workspaces may reach">
       <p className="help-line">
         Leave empty to allow the whole internet. List hosts to allow only those: each name, or <span className="mono">*.example.com</span> for every
-        name below it, and its ports (none: every port). Enforced by address, so another site on the same address is reachable too.
+        name below it, and its ports (none: every port). On ports 80 and 443 only the listed names open; on another port, any site on the
+        same address does.
       </p>
       {rows.map((row, index) => {
         const hostError = row.host.trim() ? hostProblem(row.host) : null

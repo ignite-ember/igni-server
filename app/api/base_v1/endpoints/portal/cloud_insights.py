@@ -12,12 +12,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.api.base_v1.schema.awake_time import OrgAwakeTime
 from app.api.base_v1.schema.cloud_live import OrgCloudLive
-from app.api.base_v1.schema.vm_events import VmKilledEventList
+from app.api.base_v1.schema.vm_events import VmEventList
 from app.security.org_authority import OrgAuthority, require_org_authority
 from app.services.cloud.awake_time import AwakeTime
 from app.services.cloud.awake_time_errors import AwakeReportInvalid
 from app.services.cloud.cloud_live import CloudLive
 from app.services.cloud.vm_killed_events import VmKilledEvents
+from app.services.cloud.vm_refused_wakes import VmRefusedWakes
 
 router = APIRouter()
 
@@ -41,8 +42,11 @@ async def get_cloud_live(authority: OrgAuthority = Depends(require_org_authority
     )
 
 
-@router.get('/orgs/{org_id}/vm-events', response_model=VmKilledEventList)
-async def get_vm_events(authority: OrgAuthority = Depends(require_org_authority)) -> VmKilledEventList:
-    """The VMs Fleet lost without saving them in the last 30 days, newest first."""
-    events = await VmKilledEvents().for_org(authority.org_id, now=datetime.now(timezone.utc))
-    return VmKilledEventList(events=events)
+@router.get('/orgs/{org_id}/vm-events', response_model=VmEventList)
+async def get_vm_events(authority: OrgAuthority = Depends(require_org_authority)) -> VmEventList:
+    """The VMs Fleet lost without saving them and the scheduled wakes it held back in the last 30 days, newest first."""
+    now = datetime.now(timezone.utc)
+    return VmEventList(
+        events=await VmKilledEvents().for_org(authority.org_id, now=now),
+        refused_wakes=await VmRefusedWakes().for_org(authority.org_id, now=now),
+    )

@@ -166,6 +166,11 @@
           "title": "Secrets"
         },
         {
+          "level": 3,
+          "id": "stored-secrets-under-your-key-service",
+          "title": "Stored secrets under your key service"
+        },
+        {
           "level": 2,
           "id": "two-helm-details-worth-knowing",
           "title": "Two Helm details worth knowing"
@@ -863,6 +868,11 @@
           "level": 2,
           "id": "igni-server-0-16-0-the-unchecked-mode",
           "title": "igni server 0.16.0: the unchecked mode"
+        },
+        {
+          "level": 2,
+          "id": "igni-server-0-19-1-docker-only-where-a-profile-allows-it",
+          "title": "igni server 0.19.1: Docker only where a profile allows it"
         },
         {
           "level": 2,

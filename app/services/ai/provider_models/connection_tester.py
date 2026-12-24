@@ -67,7 +67,7 @@ class ConnectionTester:
         about to be added.
         """
         found = await self._nodes.get(node_id, by=by)
-        backend = self._node_rows.to_backend(found.node, found.org_id)
+        backend = await self._node_rows.to_backend(found.node, found.org_id)
         tester = ModelTester(credentials=self._credentials, client_factory=self._client_factory)
         return await tester.test(backend, model=backend.model_ids.get(model, model))
 

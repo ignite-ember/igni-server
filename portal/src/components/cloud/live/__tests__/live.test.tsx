@@ -3,6 +3,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
+import { HELD_BACK_WHY } from '../HeldBack'
 import { renderWithProviders } from '../../../../test/render'
 import { server } from '../../../../test/server'
 import { LiveNow, SAMPLE_NOTE } from '../LiveNow'
@@ -177,6 +178,20 @@ describe('a workspace stopped unexpectedly', () => {
     act(() => tiles.find((t) => t.getAttribute('aria-label')?.startsWith('Bea'))!.click())
     const bea = await screen.findByRole('region', { name: 'Bea details' })
     expect(within(bea).getByText(sentence)).toBeInTheDocument()
+  })
+
+  test('a scheduled start held back has its own list and is never a stop', async () => {
+    const wakes = [{ event_id: 'vmw-1', producer: { kind: 'person' as const, id: 'b' }, at: '2026-12-20T07:00:00Z', summary: 'A scheduled start was held back.' }]
+    server.use(http.get(URL, () => HttpResponse.json(snapshot([producer('a', 'Al'), producer('b', 'Bea')]))))
+    function WithHeld() {
+      return <LiveNow query={useCloudLive('org-1')} killed={[]} refusedWakes={wakes} />
+    }
+    renderWithProviders(<WithHeld />)
+    const list = await screen.findByRole('region', { name: 'Scheduled starts held back' })
+    expect(within(list).getByText('Bea')).toBeInTheDocument()
+    expect(within(list).getByText(HELD_BACK_WHY)).toBeInTheDocument()
+    expect(within(list).getByText(/^due .*20/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Stopped unexpectedly' })).not.toBeInTheDocument()
   })
 
   test('nothing lost: no list at all', async () => {

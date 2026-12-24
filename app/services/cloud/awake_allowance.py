@@ -52,6 +52,11 @@ class AwakeAllowance:
         return min(limits) if limits else None
 
     @staticmethod
+    def hours(seconds: int) -> str:
+        """Whole hours as they are, a part of an hour to two places: 10, 1.5, 0.06."""
+        return f'{seconds / 3600:.2f}'.rstrip('0').rstrip('.')
+
+    @staticmethod
     def month_of(day: date) -> str:
         return f'{day.year:04d}-{day.month:02d}'
 
@@ -83,7 +88,7 @@ class AwakeAllowance:
 
     async def _warn(self, org_id: str, month: str, level: int, *, used: int, allowance: int) -> None:
         """Each admin is told once per month and level."""
-        hours, limit = used // 3600, allowance // 3600
+        hours, limit = self.hours(used), self.hours(allowance)
         if level == 100:
             title = 'Your cloud has used its awake time for this month'
             body = (
@@ -117,7 +122,7 @@ class AwakeAllowance:
         found: list[AwakeQuotaOver] = []
         for row in await self._db.exhausted(self.month_of(today)):
             allowance = self.effective(row, await self.server_default())
-            hours = (allowance or 0) // 3600
+            hours = self.hours(allowance or 0)
             name = await self._db.org_name(row.org_id) or 'Your organisation'
             found.append(
                 AwakeQuotaOver(

@@ -15,6 +15,43 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **Stored secrets can be kept under a key in your own key service**: Vault or OpenBao Transit, AWS KMS, Google Cloud
+  KMS or Azure Key Vault (`SECRET_KMS_PROVIDER`). Each secret is encrypted with its own data key, which the service
+  wraps; the secret never leaves the server. `SECRET_ENCRYPTION_KEY` is still required. `tools/rotate_secret_key.py
+  --apply` moves the stored rows, and `--to-local --apply` moves them back. Off by default.
+- **A scheduled start held back by the awake-time allowance is shown, not lost.** Fleet reports a sleeping
+  workspace's scheduled wake it did not make because the organisation's awake time was used up (`wake_refused`).
+  igni server keeps it once per workspace and time, and the Usage page lists it under "Scheduled starts held back".
+  It is never counted among the workspaces stopped unexpectedly. `GET /v1/vm/events` answers it as `refused_wakes`.
+- **A VM profile says whether people may use a terminal and the files in their workspace.** Two switches on the
+  Behaviour tab, `terminal` (off in a new profile) and `files` (on), given to groups and apps like the rest of the
+  profile:
+  - igni enforces them inside the VM for every client, at the workspace's next policy poll, without a restart.
+    Needs igni 1.0.31 in the VM; an older igni ignores both;
+  - an app or an extension asks for a terminal the way it asks for the internet, and the admin sees it on the request;
+  - the group and app pages say what their people or users have; both are in the audit trail;
+  - t0060 keeps the terminal on for the default profile and for every profile a group has. `files` is on everywhere;
+  - `PUT` of a profile replaces it whole, as before: a client that leaves `terminal` out turns it off.
+
+### Fixed
+
+- **A part of an hour is shown in the awake-time messages**: an allowance of an hour and a half read as 1 hour, and a
+  shorter one as 0.
+
+### Security
+
+- **An app's users get a terminal only from a profile given to that app**, never from the organisation's default or a
+  group's profile. Until now a host connected to an app's workspace could open one in any app. **An app that offers
+  its users a terminal loses it until an org admin gives the app a profile with Terminal on.** So does an app whose
+  back end runs commands with the SDK's `session.run_shell()`: igni refuses both.
+
+## [0.19.1] - 2026-12-23
+
+**Docker only where a VM profile allows it.** The offline bundle carries **Fleet 0.2.1** (was 0.2.0). **Upgrade
+Fleet's node agents, then its gateway, to 0.2.1 first**: an older node is told nothing and runs Docker in every VM.
+
 ### Security
 
 - **Docker is off in an app's and a space's workspace unless its profile turns it on.** Docker is root inside the

@@ -90,6 +90,7 @@ class SettingsChecks:
         """Every check, without logging or raising."""
         findings = DeploymentFindings()
         self._secrets.encryption_key(findings)
+        self._secrets.key_service(findings)
         self._issuer(findings)
         self._portal_auth_bypass(findings)
         self._undeliverable_codes(findings)

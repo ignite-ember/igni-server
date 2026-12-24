@@ -8,8 +8,8 @@ import { useSavedFlash } from '../../ui/useSavedFlash'
 
 /**
  * A group's or app's own profile as a setting row, saved as it changes.
- * Giving internet access asks first and names who gets it: everyone in a
- * group, or the app.
+ * Giving internet access, or an app's users a terminal, asks first and
+ * names who gets it: everyone in a group, or the app.
  */
 export function ProfilePickerRow({
   who,
@@ -38,15 +38,20 @@ export function ProfilePickerRow({
   onAssign: (profileId: string | null) => Promise<unknown>
 }) {
   const [saved, flash] = useSavedFlash()
-  const [asking, setAsking] = useState<VmProfile | null>(null)
+  const [asking, setAsking] = useState<{ profile: VmProfile; internet: boolean; terminal: boolean } | null>(null)
   const fallback = profiles.find((p) => p.is_default)
   const commit = (profileId: string | null) => onAssign(profileId).then(flash, () => undefined)
   const choose = (profileId: string | null) => {
     const next = profiles.find((p) => p.id === profileId) ?? fallback
     const current = profiles.find((p) => p.id === value) ?? fallback
-    if (next?.internet && !current?.internet) setAsking(next)
+    const internet = next?.internet === true && !current?.internet
+    // The org default never gives an app's users a terminal, so only a profile of the app's own can.
+    const hasTerminal = value !== null && current?.terminal === true
+    const terminal = kind === 'app' && profileId !== null && next?.terminal === true && !hasTerminal
+    if (next && (internet || terminal)) setAsking({ profile: next, internet, terminal })
     else void commit(profileId)
   }
+  const grant = asking && [asking.internet && 'internet access', asking.terminal && 'a terminal'].filter(Boolean).join(' and ')
   return (
     <>
       <SettingRow
@@ -70,18 +75,19 @@ export function ProfilePickerRow({
       {asking && (
         <ConfirmDialog
           danger
-          title={`Give ${who} internet access?`}
-          confirmLabel="Give internet access"
+          title={`Give ${who} ${grant}?`}
+          confirmLabel={`Give ${grant}`}
           onConfirm={() => {
-            const id = asking.is_default ? null : asking.id
+            const id = asking.profile.is_default ? null : asking.profile.id
             setAsking(null)
             void commit(id)
           }}
           onCancel={() => setAsking(null)}
           consequence={
             <p>
-              {kind === 'group' ? `Everyone in ${who}` : who} gets a cloud workspace on {asking.name}, which can reach the internet, so code it
-              runs may send data out. It applies the next time each workspace starts or wakes.
+              {kind === 'group' ? `Everyone in ${who}` : who} gets a cloud workspace on {asking.profile.name}
+              {asking.internet && ', which can reach the internet, so code it runs may send data out. It applies the next time each workspace starts or wakes'}
+              .{asking.terminal && ' Its users can open a terminal there and run any command.'}
             </p>
           }
         />

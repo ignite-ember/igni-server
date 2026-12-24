@@ -23,7 +23,7 @@ import sqlalchemy as sa
 
 from alembic import op
 
-from app.services.secrets import decrypt_secret, encrypt_secret, SecretDecryptError
+from app.services.secrets import decrypt_secret, encrypt_local, SecretDecryptError
 
 revision: str = '0027'
 down_revision: Union[str, Sequence[str], None] = '0026'
@@ -57,7 +57,7 @@ def upgrade() -> None:
     # ciphertext.
     for row_id, value in _stored():
         if not _is_ciphertext(value):
-            _write(row_id, encrypt_secret(value))
+            _write(row_id, encrypt_local(value))
 
 
 def downgrade() -> None:

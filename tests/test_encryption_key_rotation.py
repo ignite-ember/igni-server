@@ -56,7 +56,7 @@ KEY_A = Fernet.generate_key().decode()
 KEY_B = Fernet.generate_key().decode()
 KEY_C = Fernet.generate_key().decode()
 
-#: Each module that calls `encrypt_secret`, and the column it writes.
+#: Each module that calls `encrypt_secret_async`, and the column it writes.
 _WRITES_CIPHERTEXT = {
     'app/db/sql/signing_keys.py': ('signing_keys', 'encrypted_private_key'),
     'app/db/sql/inference_nodes.py': ('inference_nodes', 'api_key'),
@@ -64,10 +64,14 @@ _WRITES_CIPHERTEXT = {
     'app/services/cloud/named_secrets.py': ('named_secrets', 'value'),
 }
 
-#: Modules that call `encrypt_secret` for a value held in Redis, not in a
+#: Modules that call `encrypt_local` for a value held in Redis, not in a
 #: column. The rotation tool does not walk Redis and need not: everything
 #: sealed there expires within its TTL (F151; `app/db/redis/sealed.py`).
 _SEALS_REDIS_VALUES = {'app/db/redis/sealed.py'}
+
+#: Where the forms that block on the key service may be called: the cipher
+#: itself, and the one module that runs them off the event loop.
+_MAY_BLOCK = {'app/services/secrets/cipher.py', 'app/services/secrets/off_loop.py'}
 
 
 @pytest.fixture
@@ -316,9 +320,9 @@ class TestTheToolCoversEveryEncryptedColumn:
                 if column.info.get('encrypted')
             }
 
-        assert marked(Base.metadata) == {(t, c) for t, _pk, c in SHARED_COLUMNS}, (
-            "a shared-plane column is marked info={'encrypted': True} and not in SHARED_COLUMNS, or the other way round"
-        )
+        assert marked(Base.metadata) == {
+            (t, c) for t, _pk, c in SHARED_COLUMNS
+        }, "a shared-plane column is marked info={'encrypted': True} and not in SHARED_COLUMNS, or the other way round"
         assert marked(TenantBase.metadata) == {(t, c) for t, _pk, c in TENANT_COLUMNS}, (
             "an organisation column is marked info={'encrypted': True} and not in TENANT_COLUMNS, "
             'or the other way round'
@@ -330,6 +334,8 @@ class TestTheToolCoversEveryEncryptedColumn:
         from tools.rotate_secret_key import ENCRYPTED_COLUMNS
 
         callers: set[str] = set()
+        blocking: set[str] = set()
+        local_callers: set[str] = set()
         fernet_users: set[str] = set()
         for path in (_ROOT / 'app').rglob('*.py'):
             relative = str(path.relative_to(_ROOT))
@@ -337,14 +343,28 @@ class TestTheToolCoversEveryEncryptedColumn:
                 if not isinstance(node, ast.Call):
                     continue
                 name = node.func.id if isinstance(node.func, ast.Name) else getattr(node.func, 'attr', '')
-                if name == 'encrypt_secret':
+                if name == 'encrypt_secret_async':
                     callers.add(relative)
+                if name in ('encrypt_secret', 'decrypt_secret') and relative not in _MAY_BLOCK:
+                    blocking.add(relative)
+                if name == 'encrypt_local' and relative not in _MAY_BLOCK:
+                    local_callers.add(relative)
                 if name in ('Fernet', 'MultiFernet'):
                     fernet_users.add(relative)
 
-        accounted = set(_WRITES_CIPHERTEXT) | _SEALS_REDIS_VALUES
+        assert not blocking, (
+            f'{sorted(blocking)} would hold the event loop while the key service answers: '
+            'use encrypt_secret_async, decrypt_secret_async or decrypt_secrets_async.'
+        )
+        # Redis values seal under SECRET_ENCRYPTION_KEY alone (`encrypt_local`),
+        # so a sign-in never waits on the key service; nothing else may.
+        assert local_callers == _SEALS_REDIS_VALUES, (
+            f'encrypt_local is called from {sorted(local_callers - _SEALS_REDIS_VALUES)}: a value stored '
+            'in a column must go through encrypt_secret_async, which uses the key service when one is set.'
+        )
+        accounted = set(_WRITES_CIPHERTEXT)
         assert callers == accounted, (
-            f'encrypt_secret is called from {sorted(callers - accounted)} too. Mark the column it '
+            f'encrypt_secret_async is called from {sorted(callers - accounted)} too. Mark the column it '
             "writes info={'encrypted': True}, add it to tools/rotate_secret_key.py, and record it here — "
             'or, for a value in Redis with a TTL, go through app/db/redis/sealed.py.'
         )

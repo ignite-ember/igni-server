@@ -64,7 +64,8 @@ class TestTheRule:
     def test_off_leaves_every_existing_version_as_it_was_and_on_is_a_new_one(self):
         off = VmProfileSettings(name='Standard')
         values = off.model_dump(mode='json')
-        values.pop('docker')
+        for field in ('docker', *ProfileVersion.ENFORCED_IN_THE_VM):
+            values.pop(field)
         for field, then in ProfileVersion.LATER_FIELDS.items():
             if field in values and values[field] in then:
                 values.pop(field)

@@ -8,11 +8,12 @@ import { Meter } from '../../../ui/Meter'
 import { PageLoading } from '../../../ui/PageShell'
 import { Switch } from '../../../ui/Switch'
 import type { KeepAwakeView } from '../keepawake/types'
+import { HeldBack } from './HeldBack'
 import { LiveCard } from './LiveCard'
 import { LiveGrid } from './LiveGrid'
 import { formatDuration, formatMib, nextOrder } from './liveModel'
 import type { CloudLiveRead } from './useCloudLive'
-import type { LiveNode, LiveProducer, VmKilledEvent } from './types'
+import type { LiveNode, LiveProducer, VmKilledEvent, VmRefusedWake } from './types'
 import { latestFor } from './useVmEvents'
 import { Waiting } from './Waiting'
 import './live.css'
@@ -101,12 +102,13 @@ export interface LiveRead {
 function Stopped({ events, producers }: { events: VmKilledEvent[]; producers: LiveProducer[] }) {
   const name = (e: VmKilledEvent) => producers.find((p) => p.kind === e.producer.kind && p.producer_id === e.producer.id)?.name ?? e.producer.id
   return (
-    <section className="live-stopped" aria-labelledby="live-stopped-head">
+    <section className="live-waiting" aria-labelledby="live-stopped-head">
       <h3 id="live-stopped-head">Stopped unexpectedly</h3>
       <ul>
         {events.map((e) => (
           <li key={e.event_id}>
-            <strong>{name(e)}</strong> {e.summary}
+            <strong>{name(e)}</strong>
+            <span className="live-waiting-why">{e.summary}</span>
           </li>
         ))}
       </ul>
@@ -114,7 +116,7 @@ function Stopped({ events, producers }: { events: VmKilledEvent[]; producers: Li
   )
 }
 
-export function LiveNow({ query: q, killed, keepAwake }: { query: LiveRead; killed?: VmKilledEvent[]; keepAwake?: KeepAwakeView }) {
+export function LiveNow({ query: q, killed, refusedWakes, keepAwake }: { query: LiveRead; killed?: VmKilledEvent[]; refusedWakes?: VmRefusedWake[]; keepAwake?: KeepAwakeView }) {
   const now = useNow()
   const producers = useStableProducers(q.data?.live.producers)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -168,6 +170,7 @@ export function LiveNow({ query: q, killed, keepAwake }: { query: LiveRead; kill
         </section>
       )}
       {live.waiting && <Waiting waiting={live.waiting} now={now} />}
+      {refusedWakes && refusedWakes.length > 0 && <HeldBack wakes={refusedWakes} producers={producers} />}
       {killed && killed.length > 0 && <Stopped events={killed} producers={producers} />}
     </div>
   )

@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from app.api.base_v1.schema.approvals import PackApprovals
 from app.api.base_v1.schema.portal.group_entries import OrgGroupPackEntry
 from app.api.base_v1.schema.portal.group_theme import GroupTheme
+from app.api.base_v1.schema.workspace_access import WorkspaceAccess
 from app.db.sql.models.org_group import GroupMode, LOCAL_AND_CLOUD
 
 
@@ -53,6 +54,10 @@ class OrgGroupPack(BaseModel):
     #: `bypassPermissions`); only in a machine's pack. Left out of every dump
     #: when null, so a person's pack, its signature and its ETag are what they were.
     user_modes: list[str] | None = Field(default=None, exclude_if=lambda value: value is None)
+    #: What the people using the workspace the pack is for may open in it, as
+    #: its VM profile says. Left out of every dump when null. A person's own
+    #: computer has no VM profile: igni ignores it there.
+    workspace: WorkspaceAccess | None = Field(default=None, exclude_if=lambda value: value is None)
     #: The organisation the group belongs to. Not part of the served
     #: payload (excluded from `as_payload`, so the response and its ETag
     #: are what they were); carried so the signed form can name it.

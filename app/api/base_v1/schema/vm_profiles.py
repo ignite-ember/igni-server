@@ -82,6 +82,9 @@ class VmProfileShape(BaseModel):
     #: asks; a node that may not grant internet (air-gapped, or without the
     #: capability) still starts the VM internal-only (§12.4).
     internet: bool = False
+    #: Whether the people using its workspaces may open a terminal in them. A security grant, asked for and
+    #: approved as `internet` is; an app's people get it only from a profile assigned to the app itself.
+    terminal: bool = False
 
     @model_validator(mode='after')
     def _volume_fits(self) -> VmProfileShape:
@@ -112,12 +115,15 @@ class VmProfileSettings(VmProfileShape):
         default=None, max_length=MAX_PRIVILEGED_PATHS
     )
     #: With `internet`, the only host names its VMs reach on the internet (and on which ports); empty: the whole
-    #: internet. Kept but without effect while `internet` is false. Fleet 0.1.23 enforces it per VM by name; an
+    #: internet. Kept but without effect while `internet` is false. Fleet 0.2.0 enforces it per VM by name; an
     #: older node grants such a profile no internet at all.
     egress_hosts: list[EgressHost] = Field(default_factory=list, max_length=MAX_EGRESS_HOSTS)
     #: Whether an app's and a space's VM with this profile runs Docker. Docker is root inside the VM, so off
     #: (the default) keeps their commands away from igni there; a person's VM runs it either way. Fleet 0.2.1.
     docker: bool = False
+    #: Whether the people using its workspaces may browse and read their files; igni enforces it there. The
+    #: agent's own tools, attachments and downloads through a signed link are not limited by it.
+    files: bool = True
 
     @field_validator('egress_hosts')
     @classmethod
@@ -238,6 +244,11 @@ class ProducerVmProfile(EffectiveVmProfile):
     #: This producer's volume, in GiB: the profile's, or more where an
     #: org admin grew it. It never shrinks.
     volume_gib: int
+    #: Whether the people using this producer's workspace may open a terminal: as the profile says, and for an
+    #: app or a space only when the profile is assigned to the app itself.
+    terminal: bool = False
+    #: Whether they may browse and read its files.
+    files: bool = True
 
 
 class GrowVolume(BaseModel):

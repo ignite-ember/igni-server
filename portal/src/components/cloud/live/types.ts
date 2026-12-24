@@ -62,6 +62,22 @@ export interface VmKilledEvent {
   summary: string
 }
 
+/** A scheduled wake held back because the organisation had used its month's awake time; the VM stayed as it was. */
+export interface VmRefusedWake {
+  event_id: string
+  producer: { kind: LiveKind; id: string }
+  at: string
+  /** The plain sentence: which start was held back, why, and when it is made after all. */
+  summary: string
+}
+
+/** `GET /portal/orgs/{org_id}/vm-events`: the last 30 days, each newest first. */
+export interface VmEvents {
+  events: VmKilledEvent[]
+  /** Absent while an older igni server still answers during an upgrade. */
+  refused_wakes?: VmRefusedWake[]
+}
+
 /** What a node's pull-through package cache holds, as the node last said; absent from a Fleet before 0.1.20. */
 export interface LiveNodePackageCache {
   /** The node's configuration has a package cache. */

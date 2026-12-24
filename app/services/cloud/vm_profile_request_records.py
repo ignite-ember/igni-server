@@ -31,8 +31,12 @@ class VmProfileRequestRecords:
 
     @staticmethod
     def version_of(settings: VmProfileRequestSettings) -> str:
-        """A digest of everything asked for: equal exactly when the requests are."""
-        return ProfileVersion.digest({'requested': settings.model_dump(mode='json')})
+        """A digest of everything asked for: equal exactly when the requests are.
+
+        `terminal` counts only when asked for, so requests decided before it existed stay decided.
+        """
+        asked = settings.model_dump(mode='json', exclude=None if settings.terminal else {'terminal'})
+        return ProfileVersion.digest({'requested': asked})
 
     @staticmethod
     def record(org_id: str, *, row: VmProfileRequest, name: str, caps: PlatformVmCapsBody) -> VmProfileRequestRecord:

@@ -251,6 +251,71 @@ const SHOTS: { name: string; run: (page: Page, mode: 'light' | 'dark') => Promis
     },
   },
   {
+    name: '12-terminal-files',
+    run: async (page, mode) => {
+      await open(page, mode, '/cloud-workspaces/profiles/p-isora?tab=behaviour', {
+        [`GET /v1/portal/orgs/${ORG}/vm-profiles`]: { ...OVERVIEW, profiles: [STANDARD, { ...PROFILE, terminal: true, files: true }] },
+        [`GET /v1/portal/orgs/${ORG}/vm-profiles/p-isora`]: { ...PROFILE, terminal: true, files: true },
+      })
+      await shoot(page.getByRole('tabpanel', { name: 'Behaviour' }), '12-terminal-files', mode)
+    },
+  },
+  {
+    name: '12-app-terminal',
+    run: async (page, mode) => {
+      const app = { ...ISORA_APP, group_id: null, group_name: null }
+      await open(page, mode, '/apps/a-isora?tab=cloud', {
+        'GET /v1/portal/apps/a-isora': app,
+        [`GET /v1/portal/orgs/${ORG}/vm-profiles`]: {
+          ...OVERVIEW,
+          profiles: [STANDARD, { ...PROFILE, terminal: true, files: true }],
+          apps: [{ id: 'a-isora', name: 'Isora', vm_profile_id: 'p-isora', group_id: null }],
+        },
+      })
+      await page.getByText(/terminal on, files on/).waitFor()
+      await shoot(page.locator('main'), '12-app-terminal', mode)
+    },
+  },
+  {
+    name: '12-group-terminal',
+    run: async (page, mode) => {
+      const group = {
+        id: 'g-eng', org_id: ORG, name: 'Engineering', description: null, default_model: null, theme: null, is_default: false, mode: 'local_and_cloud',
+        created_by_user_id: 'demo-user-001', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-15T00:00:00Z', member_count: 8, entry_count: 1,
+      }
+      await open(page, mode, '/groups/g-eng', {
+        'GET /v1/portal/groups/g-eng': group,
+        'GET /v1/portal/inference/models': { models: [] },
+        [`GET /v1/portal/orgs/${ORG}/vm-profiles`]: {
+          ...OVERVIEW,
+          profiles: [STANDARD, { ...PROFILE, name: 'Engineers', terminal: true, files: true }],
+          groups: [{ id: 'g-eng', name: 'Engineering', vm_profile_id: 'p-isora', member_count: 8 }],
+          apps: [],
+        },
+      })
+      await page.getByText(/terminal on, files on/i).scrollIntoViewIfNeeded()
+      await shoot(page.locator('main'), '12-group-terminal', mode)
+    },
+  },
+  {
+    name: '12-request-terminal',
+    run: async (page, mode) => {
+      await open(page, mode, '/cloud-workspaces?tab=profiles', {
+        [`GET /v1/portal/orgs/${ORG}/vm-profile-requests`]: {
+          requests: [
+            {
+              id: 'r-term', org_id: ORG, subject: { kind: 'app', id: 'a-isora', name: 'Isora' }, state: 'pending',
+              requested: { ...PROFILE, egress_hosts: [], terminal: true, files: true }, version: 'v1', packages_version: 'pv', within_caps: true,
+              requested_by: { kind: 'app', id: 'a-isora' }, requested_at: '2026-12-22T10:00:00Z', decided_by: null, decided_at: null, reason: null, profile_id: null,
+            },
+          ],
+        },
+      })
+      const request = page.getByRole('region', { name: 'Request of App Isora' })
+      await shoot(request, '12-request-terminal', mode)
+    },
+  },
+  {
     name: '11-docker-on',
     run: async (page, mode) => {
       await open(page, mode, '/cloud-workspaces/profiles/p-isora?tab=behaviour', {

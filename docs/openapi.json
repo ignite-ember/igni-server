@@ -1743,7 +1743,7 @@
         "type": "object"
       },
       "AwakeQuota": {
-        "description": "`GET /v1/platform/awake-quota`: every organisation at or over its month's allowance (Fleet 0.1.23).",
+        "description": "`GET /v1/platform/awake-quota`: every organisation at or over its month's allowance (Fleet 0.2.0).",
         "properties": {
           "over": {
             "items": {
@@ -14728,6 +14728,11 @@
             ],
             "title": "Expected Memory Mib"
           },
+          "files": {
+            "default": true,
+            "title": "Files",
+            "type": "boolean"
+          },
           "idle_before_pause_s": {
             "anyOf": [
               {
@@ -14785,6 +14790,11 @@
               }
             ],
             "title": "Setup Script"
+          },
+          "terminal": {
+            "default": false,
+            "title": "Terminal",
+            "type": "boolean"
           },
           "vcpus": {
             "title": "Vcpus",
@@ -15355,7 +15365,7 @@
         "type": "object"
       },
       "ReadinessReport": {
-        "description": "The `/ready` body.\n\n`checks` stays a plain `dict[str, str]` — `postgres` and `redis` —\nbecause its values are the published strings. The states behind them\nare typed; this is the rendering.",
+        "description": "The `/ready` body.\n\n`checks` stays a plain `dict[str, str]` — `postgres`, `redis` and, when\none is configured, `kms` — because its values are the published strings. The states behind them\nare typed; this is the rendering.",
         "properties": {
           "checks": {
             "additionalProperties": {
@@ -17204,6 +17214,16 @@
               }
             ],
             "title": "User Modes"
+          },
+          "workspace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceAccess"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -18187,6 +18207,13 @@
             "title": "Vm Profiles",
             "type": "array"
           },
+          "vm_refused_wakes": {
+            "items": {
+              "$ref": "#/components/schemas/VmRefusedWakeRow"
+            },
+            "title": "Vm Refused Wakes",
+            "type": "array"
+          },
           "vm_usage": {
             "items": {
               "$ref": "#/components/schemas/VmUsageRow"
@@ -18211,6 +18238,7 @@
           "api_keys",
           "producer_volumes",
           "vm_killed_events",
+          "vm_refused_wakes",
           "mcp_approvals",
           "events_owner",
           "notifications",
@@ -19374,6 +19402,30 @@
         "title": "VmCredentialRow",
         "type": "object"
       },
+      "VmEventList": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/VmKilledEventRecord"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "refused_wakes": {
+            "items": {
+              "$ref": "#/components/schemas/VmRefusedWakeRecord"
+            },
+            "title": "Refused Wakes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "events",
+          "refused_wakes"
+        ],
+        "title": "VmEventList",
+        "type": "object"
+      },
       "VmJobList": {
         "properties": {
           "jobs": {
@@ -19497,22 +19549,6 @@
           "cancelled_at"
         ],
         "title": "VmJobRow",
-        "type": "object"
-      },
-      "VmKilledEventList": {
-        "properties": {
-          "events": {
-            "items": {
-              "$ref": "#/components/schemas/VmKilledEventRecord"
-            },
-            "title": "Events",
-            "type": "array"
-          }
-        },
-        "required": [
-          "events"
-        ],
-        "title": "VmKilledEventList",
         "type": "object"
       },
       "VmKilledEventRecord": {
@@ -20098,6 +20134,11 @@
             ],
             "title": "Setup Script"
           },
+          "terminal": {
+            "default": false,
+            "title": "Terminal",
+            "type": "boolean"
+          },
           "vcpus": {
             "maximum": 256.0,
             "minimum": 1.0,
@@ -20165,6 +20206,11 @@
               }
             ],
             "title": "Expected Memory Mib"
+          },
+          "files": {
+            "default": true,
+            "title": "Files",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -20269,6 +20315,11 @@
               }
             ],
             "title": "Setup Script"
+          },
+          "terminal": {
+            "default": false,
+            "title": "Terminal",
+            "type": "boolean"
           },
           "updated_at": {
             "format": "date-time",
@@ -20389,6 +20440,11 @@
             ],
             "title": "Expected Memory Mib"
           },
+          "files": {
+            "default": true,
+            "title": "Files",
+            "type": "boolean"
+          },
           "idle_before_pause_s": {
             "anyOf": [
               {
@@ -20468,6 +20524,11 @@
             ],
             "title": "Setup Script"
           },
+          "terminal": {
+            "default": false,
+            "title": "Terminal",
+            "type": "boolean"
+          },
           "vcpus": {
             "maximum": 256.0,
             "minimum": 1.0,
@@ -20542,6 +20603,89 @@
           "apps"
         ],
         "title": "VmProfilesOverview",
+        "type": "object"
+      },
+      "VmRefusedWakeRecord": {
+        "description": "One scheduled wake held back, with the sentence the portal and the producer are shown.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          },
+          "producer": {
+            "$ref": "#/components/schemas/ProducerRef"
+          },
+          "reason": {
+            "const": "awake_quota",
+            "title": "Reason",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "org_id",
+          "producer",
+          "at",
+          "reason",
+          "summary",
+          "recorded_at"
+        ],
+        "title": "VmRefusedWakeRecord",
+        "type": "object"
+      },
+      "VmRefusedWakeRow": {
+        "additionalProperties": false,
+        "description": "`vm_refused_wakes`: a scheduled wake of their own VM held back by the awake-time allowance.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "producer_id": {
+            "title": "Producer Id",
+            "type": "string"
+          },
+          "producer_kind": {
+            "title": "Producer Kind",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "producer_kind",
+          "producer_id",
+          "at",
+          "reason",
+          "recorded_at"
+        ],
+        "title": "VmRefusedWakeRow",
         "type": "object"
       },
       "VmResetBody": {
@@ -21015,6 +21159,65 @@
         "title": "VmUsageSeries",
         "type": "object"
       },
+      "VmWakeRefusedReport": {
+        "description": "What the gateway reports of one scheduled wake Fleet did not make; the VM stays as it was.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "event_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "wake_refused",
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "node": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node"
+          },
+          "reason": {
+            "const": "awake_quota",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "kind",
+          "at",
+          "reason"
+        ],
+        "title": "VmWakeRefusedReport",
+        "type": "object"
+      },
       "WakeReason": {
         "properties": {
           "org_id": {
@@ -21065,6 +21268,25 @@
         ],
         "title": "Wire",
         "type": "string"
+      },
+      "WorkspaceAccess": {
+        "description": "The two values igni reads from its signed pack and enforces in the workspace.",
+        "properties": {
+          "files": {
+            "title": "Files",
+            "type": "boolean"
+          },
+          "terminal": {
+            "title": "Terminal",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "terminal",
+          "files"
+        ],
+        "title": "WorkspaceAccess",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -21081,7 +21303,7 @@
   },
   "info": {
     "title": "igni.sh: API",
-    "version": "0.19.0"
+    "version": "0.19.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -25913,7 +26135,15 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/VmKilledReport"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/VmKilledReport"
+                  },
+                  {
+                    "$ref": "#/components/schemas/VmWakeRefusedReport"
+                  }
+                ],
+                "title": "Body"
               }
             }
           },
@@ -25924,7 +26154,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VmKilledEventRecord"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/VmKilledEventRecord"
+                    },
+                    {
+                      "$ref": "#/components/schemas/VmRefusedWakeRecord"
+                    }
+                  ],
+                  "title": "Response Report V1 Platform Orgs  Org Id  Producers  Kind   Producer Id  Vm Events Post"
                 }
               }
             },
@@ -33474,7 +33712,7 @@
     },
     "/v1/portal/orgs/{org_id}/vm-events": {
       "get": {
-        "description": "The VMs Fleet lost without saving them in the last 30 days, newest first.",
+        "description": "The VMs Fleet lost without saving them and the scheduled wakes it held back in the last 30 days, newest first.",
         "operationId": "get_vm_events_v1_portal_orgs__org_id__vm_events_get",
         "parameters": [
           {
@@ -33492,7 +33730,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VmKilledEventList"
+                  "$ref": "#/components/schemas/VmEventList"
                 }
               }
             },
@@ -36663,14 +36901,14 @@
     },
     "/v1/vm/events": {
       "get": {
-        "description": "When the caller's own VM was stopped without being saved, why, and what its next start keeps.",
+        "description": "When the caller's own VM was stopped without being saved, why, and what its next start keeps.\n\nIts scheduled wakes held back by the awake-time allowance are told apart, as `refused_wakes`.",
         "operationId": "my_vm_events_v1_vm_events_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VmKilledEventList"
+                  "$ref": "#/components/schemas/VmEventList"
                 }
               }
             },

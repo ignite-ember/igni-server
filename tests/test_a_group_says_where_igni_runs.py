@@ -184,6 +184,7 @@ class TestThePack:
             'default_model',
             'theme',
             'mode',
+            'workspace',
         ]
         assert claims['policy'] == body
         assert claims['sub'] == ada

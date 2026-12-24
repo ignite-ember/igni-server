@@ -230,10 +230,10 @@ class TestATokenIsOnlyWhatItSaysItIs:
 class TestRotation:
     async def test_a_staged_key_is_published_before_it_signs(self, encryption_key):
         await SigningKeyDB().ensure()
-        first = KeyRing.from_rows(await SigningKeyDB().all())
+        first = await KeyRing.from_rows(await SigningKeyDB().all())
         staged = await SigningKeyDB().stage(activates_in=timedelta(minutes=10))
 
-        ring = KeyRing.from_rows(await SigningKeyDB().all())
+        ring = await KeyRing.from_rows(await SigningKeyDB().all())
 
         assert ring.kid == first.kid
         assert ring.verifying_key(staged.kid) is not None
@@ -242,17 +242,19 @@ class TestRotation:
         await SigningKeyDB().ensure()
         staged = await SigningKeyDB().stage(activates_in=timedelta(minutes=10))
 
-        later = KeyRing.from_rows(await SigningKeyDB().all(), now=datetime.now(timezone.utc) + timedelta(minutes=11))
+        later = await KeyRing.from_rows(
+            await SigningKeyDB().all(), now=datetime.now(timezone.utc) + timedelta(minutes=11)
+        )
 
         assert later.kid == staged.kid
 
     async def test_the_old_key_still_checks_what_it_signed(self, encryption_key):
         await SigningKeyDB().ensure()
-        before = KeyRing.from_rows(await SigningKeyDB().all())
+        before = await KeyRing.from_rows(await SigningKeyDB().all())
         token = JWTService(lambda: before).create_token('somebody')
         await SigningKeyDB().stage(activates_in=timedelta(seconds=0))
 
-        after = KeyRing.from_rows(await SigningKeyDB().all())
+        after = await KeyRing.from_rows(await SigningKeyDB().all())
 
         assert after.kid != before.kid
         assert JWTService(lambda: after).decode_token(token).user_id == 'somebody'

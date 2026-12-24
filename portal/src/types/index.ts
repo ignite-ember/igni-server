@@ -1155,6 +1155,10 @@ export interface VmProfileSettings {
   egress_hosts?: EgressHost[]
   /** Whether app and space workspaces of the profile run Docker (root inside the workspace); a person's always do. */
   docker?: boolean
+  /** Whether the people using its workspaces may open a terminal there; an app's users only when it is assigned to the app itself. */
+  terminal?: boolean
+  /** Whether they may browse and open the workspace's files; the agent's own work with files is unaffected. Absent: they may. */
+  files?: boolean
   /** Seconds a paused VM stays in memory before it goes to disk; null: 300. At most the server's `max_pause_s`. */
   pause_max_s?: number | null
   /**

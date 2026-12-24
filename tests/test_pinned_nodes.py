@@ -241,7 +241,7 @@ class TestEditing:
 
         stored = await stored_node(node_id)
         assert stored is not None
-        assert InferenceNodeDB().to_backend(stored, 'org').api_key == 'keep-me'
+        assert (await InferenceNodeDB().to_backend(stored, 'org')).api_key == 'keep-me'
 
     async def test_an_empty_key_clears_it(self, client, admin):
         """The explicit way to remove a credential."""

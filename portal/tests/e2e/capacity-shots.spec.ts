@@ -308,6 +308,24 @@ const SHOTS: { name: string; run: (page: Page, mode: 'light' | 'dark') => Promis
     },
   },
   {
+    name: '16-usage-starts-held-back',
+    run: async (page, mode) => {
+      const allowance = (at: string) => `A scheduled start due at 07:00 UTC on ${at} was held back because the organisation had used its month's awake time. The workspace starts for it once there is awake time again: at the start of the next month, or when the allowance is raised.`
+      await open(page, mode, '/cloud-workspaces', {
+        'GET /v1/portal/me': ADMIN,
+        [`GET /v1/portal/orgs/${ORG}/cloud-live`]: live([]),
+        [`GET /v1/portal/orgs/${ORG}/vm-events`]: {
+          events: [{ event_id: 'vmk-1', producer: { kind: 'app', id: 'app-2' }, at: '2026-12-06T21:14:05Z', reason: 'oom', next_start: 'clean_boot', processes_lost: true, summary: "This workspace's VM was stopped at 21:14 UTC on 6 Dec 2026 because the server it runs on ran out of memory." }],
+          refused_wakes: [
+            { event_id: 'vmw-2', producer: { kind: 'app', id: 'app-1' }, at: '2026-12-07T07:00:00Z', reason: 'awake_quota', summary: allowance('7 Dec 2026') },
+            { event_id: 'vmw-1', producer: { kind: 'app', id: 'app-6' }, at: '2026-12-06T07:00:00Z', reason: 'awake_quota', summary: allowance('6 Dec 2026') },
+          ],
+        },
+      })
+      await shoot(page.getByRole('region', { name: 'Now', exact: true }), '16-usage-starts-held-back', mode)
+    },
+  },
+  {
     name: '15-organisations',
     run: async (page, mode) => {
       await open(page, mode, '/organisations')

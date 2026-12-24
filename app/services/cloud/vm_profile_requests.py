@@ -171,12 +171,13 @@ class VmProfileRequests:
         """The profile an earlier approval made, replaced in place; or a new one."""
         existing = await self._profiles_db.get(authority.org_id, request.profile_id) if request.profile_id else None
         if existing is not None and not existing.is_default:
-            # What only the profile says (its pause, its privileged paths, its egress hosts, Docker) stays as it is.
+            # What only the profile says (its pause, privileged paths, egress hosts, Docker, files) stays as it is.
             settings = VmProfileSettings(
                 name=existing.name,
                 pause_max_s=existing.pause_max_s,
                 egress_hosts=[EgressHost.model_validate(entry) for entry in existing.egress_hosts or []],
                 docker=bool(existing.docker),
+                files=bool(existing.files),
                 **request.requested.model_dump(),
             )
             await self._profiles.replace(authority.org_id, existing.id, settings, by_user_id=authority.user_id)

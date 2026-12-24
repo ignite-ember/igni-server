@@ -115,6 +115,15 @@ export const INTERNET_REQUEST: VmProfileRequest = {
   version: 'v-web-1',
 }
 
+/** An app asking for a terminal in its workspace: its users would run any command there. */
+export const TERMINAL_REQUEST: VmProfileRequest = {
+  ...BROWSER_REQUEST,
+  id: 'r-term',
+  subject: { kind: 'app', id: 'app-term', name: 'Pair coder' },
+  requested: { ...BROWSER_REQUEST.requested, terminal: true },
+  version: 'v-term-1',
+}
+
 /** A layer build that is running now: the portal says so, with when it started and the step. */
 export const BUILDING_BUILD: LastLayerBuild = {
   layer_id: 'pkg-pv2-0123456789ab',

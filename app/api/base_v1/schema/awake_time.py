@@ -68,6 +68,6 @@ class AwakeQuotaOver(BaseModel):
 
 
 class AwakeQuota(BaseModel):
-    """`GET /v1/platform/awake-quota`: every organisation at or over its month's allowance (Fleet 0.1.23)."""
+    """`GET /v1/platform/awake-quota`: every organisation at or over its month's allowance (Fleet 0.2.0)."""
 
     over: list[AwakeQuotaOver]

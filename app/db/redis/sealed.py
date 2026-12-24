@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import hashlib
 
-from app.services.secrets import decrypt_secret, encrypt_secret
+from app.services.secrets import decrypt_local, encrypt_local
 
 __all__ = ['digest', 'seal', 'unseal']
 
@@ -55,9 +55,9 @@ def digest(code: str) -> str:
 
 def seal(plaintext: str) -> str:
     """Encrypt a value for Redis. See the module docstring for rotation."""
-    return encrypt_secret(plaintext)
+    return encrypt_local(plaintext)
 
 
 def unseal(sealed: str) -> str:
     """Decrypt a sealed value. Raises ``SecretDecryptError`` if no configured key opens it."""
-    return decrypt_secret(sealed)
+    return decrypt_local(sealed)

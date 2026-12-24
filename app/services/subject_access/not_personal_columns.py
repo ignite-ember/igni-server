@@ -179,6 +179,8 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'vm_profiles.internet',
         'vm_profiles.egress_hosts',
         'vm_profiles.docker',
+        'vm_profiles.terminal',
+        'vm_profiles.files',
         'vm_profiles.privileged_paths',
         'vm_profiles.pause_max_s',
         'vm_profiles.keep_awake_max_s',
@@ -232,6 +234,9 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'vm_killed_events.signal',
         'vm_killed_events.node',
         'vm_killed_events.message',
+        'vm_refused_wakes.event_id',
+        'vm_refused_wakes.node',
+        'vm_refused_wakes.message',
         'vm_profiles.volume_gib',
         'vm_profiles.volume_max_gib',
         # A secret's row id, and which kind of scope it belongs to. The

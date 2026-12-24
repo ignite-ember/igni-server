@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 
 class PendingPickup(BaseModel):
-    """An app's or a space's credential, taken off its row the one time it is picked up."""
+    """An app's or a space's credential waiting on its row; it leaves the row the one time it is picked up."""
 
     family_id: str
     #: The credential, still encrypted.

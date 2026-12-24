@@ -36,6 +36,7 @@ async def ask(
             version=record.version,
             packages_version=record.packages_version,
             internet=record.requested.internet,
+            terminal=record.requested.terminal,
             changed=changed,
             state=record.state,
         )

@@ -30,9 +30,13 @@ class ProfileVersion:
         'docker': (False,),
     }
 
+    #: What igni enforces inside a running VM, from the pack it polls: never in the digest, so changing one
+    #: neither re-provisions a VM nor rebuilds a layer.
+    ENFORCED_IN_THE_VM: tuple[str, ...] = ('terminal', 'files')
+
     @classmethod
     def of(cls, profile_id: str, effective: VmProfileSettings) -> str:
-        values = effective.model_dump(mode='json')
+        values = effective.model_dump(mode='json', exclude=set(cls.ENFORCED_IN_THE_VM))
         for field, then in cls.LATER_FIELDS.items():
             if field in values and values[field] in then:
                 values.pop(field)

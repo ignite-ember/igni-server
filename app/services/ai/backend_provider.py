@@ -34,6 +34,7 @@ response to being slow.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from pathlib import Path
@@ -43,6 +44,7 @@ from pydantic import ValidationError
 
 from app.config import settings
 from app.db.sql.inference_nodes import InferenceNodeDB
+from app.db.sql.models.inference_node import InferenceNode
 from app.services.ai.backend import InferenceBackend
 from app.services.ai.node_registry import NodeRegistry
 from app.services.secrets import SecretCipherUnavailable, SecretDecryptError
@@ -201,18 +203,18 @@ class InferenceBackendProvider:
             return []
 
         taken = self.static_backend_ids()
-        backends: list[InferenceBackend] = []
-        for row in rows:
-            if not row.enabled or str(row.node_id) in taken:
-                continue
-            try:
-                backends.append(self._pinned.to_backend(row, org_id))
-            except (SecretDecryptError, SecretCipherUnavailable) as exc:
-                # Its key will not decrypt (rotated without keeping the
-                # old one, or no key configured): this node goes, the
-                # others route.
-                logger.error('Skipping pinned node %s: its stored API key cannot be read: %s', row.node_id, exc)
-        return backends
+        usable = [row for row in rows if row.enabled and str(row.node_id) not in taken]
+        # Side by side: a key service that hangs costs one wait, not one per connection.
+        backends = await asyncio.gather(*(self._backend_of(row, org_id) for row in usable))
+        return [backend for backend in backends if backend is not None]
+
+    async def _backend_of(self, row: InferenceNode, org_id: str) -> InferenceBackend | None:
+        """The connection, or None when its key will not decrypt: it goes, the others route."""
+        try:
+            return await self._pinned.to_backend(row, org_id)
+        except (SecretDecryptError, SecretCipherUnavailable) as exc:
+            logger.error('Skipping pinned node %s: its stored API key cannot be read: %s', row.node_id, exc)
+            return None
 
     def _read_static(self) -> list[InferenceBackend]:
         raw = self._read_raw()

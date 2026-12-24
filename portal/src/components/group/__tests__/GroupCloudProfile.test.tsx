@@ -103,6 +103,18 @@ describe("the group's cloud workspace profile", () => {
     expect(where.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  test('says what its people may open in it, from the profile they get', async () => {
+    const profiles = [{ ...OVERVIEW.profiles[0], terminal: true, files: true }, { ...BROWSER, terminal: false, files: false }]
+    serve({ overview: { ...ON_BROWSER, profiles } })
+    const { unmount } = renderGroup()
+    expect(await screen.findByText(/Its people: terminal off, files off\./)).toBeInTheDocument()
+    unmount()
+
+    serve({ overview: { ...ON_BROWSER, profiles, groups: [{ ...ON_BROWSER.groups[0], vm_profile_id: null }] } })
+    renderGroup()
+    expect(await screen.findByText(/Its people: terminal on, files on\./)).toBeInTheDocument()
+  })
+
   test('At a glance names it, linking to the profile', async () => {
     serve()
     renderGroup()

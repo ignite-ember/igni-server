@@ -1,4 +1,5 @@
-"""Pydantic schemas for a cloud VM lost without being saved (`docs/service-identity.md` §12.6)."""
+"""Pydantic schemas for a cloud VM lost without being saved, and for a scheduled wake held back
+(`docs/service-identity.md` §12.6 and §12.7)."""
 
 from __future__ import annotations
 
@@ -42,6 +43,18 @@ class VmKilledReport(BaseModel):
     message: str | None = Field(default=None, max_length=MAX_MESSAGE)
 
 
+class VmWakeRefusedReport(BaseModel):
+    """What the gateway reports of one scheduled wake Fleet did not make; the VM stays as it was."""
+
+    event_id: str = Field(min_length=1, max_length=100, pattern=r'^[A-Za-z0-9_-]+$')
+    kind: Literal['wake_refused']
+    #: The wake time that was not made.
+    at: datetime
+    reason: Literal['awake_quota']
+    node: str | None = Field(default=None, max_length=200)
+    message: str | None = Field(default=None, max_length=MAX_MESSAGE)
+
+
 class VmKilledEventRecord(BaseModel):
     """One VM lost without being saved, with the sentence the portal and the producer are shown."""
 
@@ -61,5 +74,21 @@ class VmKilledEventRecord(BaseModel):
     recorded_at: datetime
 
 
-class VmKilledEventList(BaseModel):
+class VmRefusedWakeRecord(BaseModel):
+    """One scheduled wake held back, with the sentence the portal and the producer are shown."""
+
+    event_id: str
+    org_id: str
+    producer: ProducerRef
+    at: datetime
+    reason: Literal['awake_quota']
+    #: Plain words: which start was held back, why, and when it is made after all.
+    summary: str
+    recorded_at: datetime
+
+
+class VmEventList(BaseModel):
+    #: VMs lost without being saved.
     events: list[VmKilledEventRecord]
+    #: Scheduled wakes held back by the awake-time allowance.
+    refused_wakes: list[VmRefusedWakeRecord]

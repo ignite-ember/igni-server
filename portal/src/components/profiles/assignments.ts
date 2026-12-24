@@ -32,6 +32,18 @@ export function usersOf(profile: VmProfile, overview: VmProfilesOverview): Produ
   return [...overview.groups, ...overview.apps.filter((a) => !a.group_id)].filter((a) => a.vm_profile_id === profile.id)
 }
 
+/**
+ * What people may open in a workspace with the profile, in one sentence.
+ * An app's users get a terminal only from a profile *own* to the app: not
+ * the org default, and not its group's.
+ */
+export function opensLine(kind: 'group' | 'app', profile: VmProfile | undefined, own = true): string {
+  if (!profile) return ''
+  const terminal = profile.terminal === true && (kind === 'group' || own)
+  const files = profile.files !== false
+  return `${kind === 'group' ? 'Its people' : 'Its users'}: terminal ${terminal ? 'on' : 'off'}, files ${files ? 'on' : 'off'}.`
+}
+
 /** The apps in a group, which get its profile in place of their own. */
 export function appsIn(groupId: string, overview: VmProfilesOverview | undefined): AppAssignment[] {
   return overview?.apps.filter((a) => a.group_id === groupId) ?? []

@@ -1,33 +1,29 @@
-"""The licence's core is one implementation, copied: igni server's and each paid module's must not drift.
+"""The licence's core is one implementation, copied into each paid module: `SHA256SUMS` is the version they carry.
 
-Each paid module verifies the licence itself (docs/licence-file.md), so the
-code is in each repository rather than shared through igni server. This
-holds the copies together when the siblings are checked out beside this
-repository, the way `test_the_docs_name_real_things` checks sibling paths.
+Each module verifies the licence itself (docs/licence-file.md), so the code
+is in each repository. The same list is committed beside every copy, each
+repository holds its own files to it, and DocChain's CI compares its list
+with the one on this repository's `main`. Nothing here needs a sibling
+checkout, so nothing here can be skipped.
 """
 
 from __future__ import annotations
 
+import hashlib
 import pathlib
 
-import pytest
+_CORE = pathlib.Path(__file__).resolve().parent.parent / 'app' / 'services' / 'licence'
+_LIST = 'SHA256SUMS'
+_CHANGED = (
+    'The licence core changed. Write the list again (`cd app/services/licence && shasum -a 256 *.py > SHA256SUMS`) '
+    'and carry the files and the list to app/licence/ in igni__docchain and igni__code-index; '
+    'igni__cloudvm/crates/licence follows the same rules in Rust (docs/licence-file.md).'
+)
 
-_HERE = pathlib.Path(__file__).resolve().parent.parent / 'app' / 'services' / 'licence'
-_COPIES = {
-    'igni__code-index': 'app/licence',
-    'igni__docchain': 'app/licence',
-}
-_FILES = sorted(path.name for path in _HERE.glob('*.py'))
 
+def test_the_core_is_the_version_its_list_names() -> None:
+    files = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in _CORE.glob('*.py')}
+    lines = [line.split() for line in (_CORE / _LIST).read_text().splitlines()]
 
-@pytest.mark.parametrize('repository', sorted(_COPIES))
-@pytest.mark.parametrize('name', _FILES)
-def test_each_module_carries_the_same_file(repository: str, name: str) -> None:
-    root = _HERE.parents[3] / repository
-    if not root.is_dir():
-        pytest.skip(f'{repository} is not checked out beside this repository')
-
-    assert (root / _COPIES[repository] / name).read_bytes() == (_HERE / name).read_bytes(), (
-        f'{repository}/{_COPIES[repository]}/{name} differs from app/services/licence/{name}: '
-        'change every copy together (docs/licence-file.md)'
-    )
+    assert files, f'no licence core at {_CORE}'
+    assert {name: digest for digest, name in lines} == files, _CHANGED
