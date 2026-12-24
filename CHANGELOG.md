@@ -15,6 +15,15 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-24
+
+**Stored secrets can be kept under your own key service**, **a VM profile says whether people get a terminal and the
+files**, **Docker runs only where a profile allows it**, and scheduled starts held back by the awake allowance are
+shown. The offline bundle carries **Fleet 0.2.1** (was 0.2.0) and **DocChain 0.4.1** (was 0.4.0). **Upgrade Fleet's
+node agents, then its gateway, to 0.2.1 first**: an older node is told nothing and runs Docker in every VM. The
+terminal and files need igni 1.0.31 in the VM, which Fleet 0.2.1's image carries. 0.19.1 was never published; its
+change is here. The chart stays 0.9.0.
+
 ### Added
 
 - **Stored secrets can be kept under a key in your own key service**: Vault or OpenBao Transit, AWS KMS, Google Cloud
@@ -42,24 +51,16 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ### Security
 
-- **An app's users get a terminal only from a profile given to that app**, never from the organisation's default or a
-  group's profile. Until now a host connected to an app's workspace could open one in any app. **An app that offers
-  its users a terminal loses it until an org admin gives the app a profile with Terminal on.** So does an app whose
-  back end runs commands with the SDK's `session.run_shell()`: igni refuses both.
-
-## [0.19.1] - 2026-12-23
-
-**Docker only where a VM profile allows it.** The offline bundle carries **Fleet 0.2.1** (was 0.2.0). **Upgrade
-Fleet's node agents, then its gateway, to 0.2.1 first**: an older node is told nothing and runs Docker in every VM.
-
-### Security
-
 - **Docker is off in an app's and a space's workspace unless its profile turns it on.** Docker is root inside the
   VM, so an app's or an end user's commands could reach igni there through it. A VM profile's new `docker` (the
   Behaviour tab's "Docker in app workspaces", with a warning, audited) decides; a person's workspace runs it as
   before. The producers feed carries the decision, resolved for each producer, and Fleet 0.2.1 enforces it. t0059
   keeps it on for every existing profile whose setup script mentions Docker, so an app built on Docker keeps
   working; **any other app that runs Docker loses it at its next start until an org admin turns it on.**
+- **An app's users get a terminal only from a profile given to that app**, never from the organisation's default or a
+  group's profile. Until now a host connected to an app's workspace could open one in any app. **An app that offers
+  its users a terminal loses it until an org admin gives the app a profile with Terminal on.** So does an app whose
+  back end runs commands with the SDK's `session.run_shell()`: igni refuses both.
 
 ## [0.19.0] - 2026-12-23
 
