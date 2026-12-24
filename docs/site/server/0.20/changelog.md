@@ -6,19 +6,19 @@ igni server is the API, the portal and the migrations. It versions on its own ca
 
 | Package | What it is | Repository | Version now |
 |---|---|---|---|
-| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.19.1 |
+| igni server | the API, the portal, the migrations | `ignite-ember/igni-server` | 0.20.0 |
 
 The **Helm chart** version (`0.9.0`) moves independently of the server app version. Keep the two separate.
 
 ## What is published
 
-As of 2026-12-23:
+As of 2026-12-24:
 
 | | Published |
 |---|---|
-| igni server | the git tags **v0.19.1** (and **v0.19.0**, **v0.18.0**, **v0.17.1**, **v0.17.0**, **v0.16.3**, **v0.16.2**, **v0.16.1**, **v0.16.0**, **v0.15.0**, **v0.14.2**, **v0.14.1**, **v0.14.0**, **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
+| igni server | the git tags **v0.20.0** (and **v0.19.0**, **v0.18.0**, **v0.17.1**, **v0.17.0**, **v0.16.3**, **v0.16.2**, **v0.16.1**, **v0.16.0**, **v0.15.0**, **v0.14.2**, **v0.14.1**, **v0.14.0**, **v0.13.0**, **v0.12.3**, **v0.12.2**, **v0.12.1**, **v0.11.0**, **v0.10.0**, **v0.9.0**, **v0.8.1**, **v0.8.0**, **v0.7.1**, **v0.7.0**) |
 
-**This documentation describes 0.19.1** — the current release, which is the version the rest of the server pages are written against.
+**This documentation describes 0.20.0** — the current release, which is the version the rest of the server pages are written against.
 
 ## igni server 0.7.0: the pools are gone
 
@@ -215,11 +215,15 @@ The offline bundle carries Fleet 0.1.10 (igni-core 1.0.15 in its guest image), A
 - **Cloud workspaces · Usage says which suspended workspaces will not start**: a node that does not keep the image its suspended VMs are bound to leaves them unable to start.
 - **The API image ships the fixed OpenSSL, libzstd and glibc.**
 
-## igni server 0.19.1: Docker only where a profile allows it
+## igni server 0.20.0: your key service, terminal and files per profile, Docker only where allowed
 
-**Upgrade Fleet to 0.2.1 first** (node agents, then the gateway). The offline bundle carries Fleet 0.2.1, DocChain 0.4.0 and CodeIndex 0.1.4. The chart stays 0.9.0.
+**Upgrade Fleet to 0.2.1 first** (node agents, then the gateway; builder nodes need `bubblewrap`). The offline bundle carries Fleet 0.2.1, DocChain 0.4.1 and CodeIndex 0.1.4. The chart stays 0.9.0. 0.19.1 was never published; its change is here.
 
-- **Docker is off in an app's and a space's workspace unless its profile turns it on.** Docker is root inside a workspace, so a command that can use it can reach igni there. A person's own workspace runs it as before. An org admin ticks **Docker in app workspaces** on a profile's Behaviour tab, which shows a warning and is audited. A profile whose setup script set Docker up before this release keeps it on; any other app that runs Docker loses it at its next start until an admin turns it on.
+- **Docker is off in an app's and a space's workspace unless its profile turns it on.** Docker is root inside a workspace, so a command that can use it can reach igni there. A person's own workspace runs it as before. An org admin ticks **Docker in app workspaces** on a profile's Behaviour tab, which shows a warning and is audited. A profile whose setup script set Docker up keeps it on; any other app that runs Docker loses it at its next start until an admin turns it on.
+- **A VM profile says whether people get a terminal and the files**, enforced by igni 1.0.31 in the VM. An app's users get a terminal only from a profile given to that app.
+- **Stored secrets can be kept under your own key service**: Vault or OpenBao Transit, AWS KMS, Google Cloud KMS or Azure Key Vault (`SECRET_KMS_PROVIDER`, off by default).
+- **Scheduled starts held back by the awake allowance** are shown on the Usage page, not lost.
+- **Fleet 0.2.1 hardens the outer wall**: layer builds in a sandbox with a network of their own, per-VM limits on console, disk and connections, forged packets dropped, and the host's tools kept off a guest's volume.
 
 ## igni server 0.19.0: a tamper-evident trail and an enforced allowance
 
