@@ -424,6 +424,46 @@
         "title": "AgentToolsResponse",
         "type": "object"
       },
+      "AndroidKeyAttestation": {
+        "additionalProperties": false,
+        "description": "Android key attestation: each key's certificate chain, leaf first.",
+        "properties": {
+          "format": {
+            "const": "android-key",
+            "title": "Format",
+            "type": "string"
+          },
+          "quick": {
+            "items": {
+              "maxLength": 8192,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 2,
+            "title": "Quick",
+            "type": "array"
+          },
+          "strong": {
+            "items": {
+              "maxLength": 8192,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 2,
+            "title": "Strong",
+            "type": "array"
+          }
+        },
+        "required": [
+          "format",
+          "quick",
+          "strong"
+        ],
+        "title": "AndroidKeyAttestation",
+        "type": "object"
+      },
       "AnthropicError": {
         "properties": {
           "message": {
@@ -966,6 +1006,36 @@
           "placed_at"
         ],
         "title": "AppLegalHoldRow",
+        "type": "object"
+      },
+      "AppleAppAttestation": {
+        "additionalProperties": false,
+        "description": "App Attest: the attested key's id as Apple gives it, and the attestation object, base64url CBOR.",
+        "properties": {
+          "format": {
+            "const": "apple-app-attest",
+            "title": "Format",
+            "type": "string"
+          },
+          "key_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Key Id",
+            "type": "string"
+          },
+          "object": {
+            "maxLength": 16384,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Object",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format",
+          "key_id",
+          "object"
+        ],
+        "title": "AppleAppAttestation",
         "type": "object"
       },
       "ApproveBuildPaths": {
@@ -4621,6 +4691,349 @@
         "title": "DetectedLimits",
         "type": "object"
       },
+      "DeviceChallenge": {
+        "description": "`POST /v1/me/devices/challenge`: a one-time value for this session's next registration.",
+        "properties": {
+          "challenge": {
+            "title": "Challenge",
+            "type": "string"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "challenge",
+          "expires_in"
+        ],
+        "title": "DeviceChallenge",
+        "type": "object"
+      },
+      "DeviceKeyRow": {
+        "additionalProperties": false,
+        "description": "`device_keys`: the signing keys of a phone they registered.",
+        "properties": {
+          "device_id": {
+            "title": "Device Id",
+            "type": "string"
+          },
+          "kid": {
+            "title": "Kid",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id",
+          "role",
+          "kid"
+        ],
+        "title": "DeviceKeyRow",
+        "type": "object"
+      },
+      "DeviceKeys": {
+        "additionalProperties": false,
+        "properties": {
+          "quick": {
+            "$ref": "#/components/schemas/Jwk"
+          },
+          "strong": {
+            "$ref": "#/components/schemas/Jwk"
+          }
+        },
+        "required": [
+          "quick",
+          "strong"
+        ],
+        "title": "DeviceKeys",
+        "type": "object"
+      },
+      "DeviceKids": {
+        "properties": {
+          "quick": {
+            "title": "Quick",
+            "type": "string"
+          },
+          "strong": {
+            "title": "Strong",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quick",
+          "strong"
+        ],
+        "title": "DeviceKids",
+        "type": "object"
+      },
+      "DeviceList": {
+        "description": "`GET /v1/me/devices`: the person's phones that are not revoked, oldest first.",
+        "properties": {
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceRead"
+            },
+            "title": "Devices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "devices"
+        ],
+        "title": "DeviceList",
+        "type": "object"
+      },
+      "DeviceRead": {
+        "properties": {
+          "attested": {
+            "title": "Attested",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "platform",
+          "name",
+          "created_at",
+          "attested"
+        ],
+        "title": "DeviceRead",
+        "type": "object"
+      },
+      "DeviceRefusal": {
+        "description": "Why a registration was refused. `error` is stable; `detail` is for a person.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "error": {
+            "enum": [
+              "no_organisation",
+              "challenge_unknown",
+              "attestation_refused",
+              "key_registered",
+              "too_many_devices"
+            ],
+            "title": "Error",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "detail"
+        ],
+        "title": "DeviceRefusal",
+        "type": "object"
+      },
+      "DeviceRegistered": {
+        "description": "`POST /v1/me/devices`: the new device, which the phone keeps to deregister and to name in its pushes.",
+        "properties": {
+          "attested": {
+            "title": "Attested",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kids": {
+            "$ref": "#/components/schemas/DeviceKids"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "platform",
+          "name",
+          "created_at",
+          "attested",
+          "kids"
+        ],
+        "title": "DeviceRegistered",
+        "type": "object"
+      },
+      "DeviceRegistration": {
+        "additionalProperties": false,
+        "description": "`POST /v1/me/devices`.",
+        "properties": {
+          "attestation": {
+            "discriminator": {
+              "mapping": {
+                "android-key": "#/components/schemas/AndroidKeyAttestation",
+                "apple-app-attest": "#/components/schemas/AppleAppAttestation",
+                "none": "#/components/schemas/NoAttestation"
+              },
+              "propertyName": "format"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AppleAppAttestation"
+              },
+              {
+                "$ref": "#/components/schemas/AndroidKeyAttestation"
+              },
+              {
+                "$ref": "#/components/schemas/NoAttestation"
+              }
+            ],
+            "title": "Attestation"
+          },
+          "challenge": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Challenge",
+            "type": "string"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/DeviceKeys"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "platform": {
+            "enum": [
+              "ios",
+              "android"
+            ],
+            "title": "Platform",
+            "type": "string"
+          }
+        },
+        "required": [
+          "platform",
+          "name",
+          "challenge",
+          "keys",
+          "attestation"
+        ],
+        "title": "DeviceRegistration",
+        "type": "object"
+      },
+      "DeviceRow": {
+        "additionalProperties": false,
+        "description": "`devices`: a phone they registered to sign their decisions, or revoked.",
+        "properties": {
+          "app_attest_key_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Attest Key Id"
+          },
+          "attestation": {
+            "title": "Attestation",
+            "type": "string"
+          },
+          "attested": {
+            "title": "Attested",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "revoked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked By"
+          },
+          "security_level": {
+            "title": "Security Level",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "platform",
+          "name",
+          "attestation",
+          "attested",
+          "security_level",
+          "app_attest_key_id",
+          "created_at",
+          "revoked_at",
+          "revoked_by"
+        ],
+        "title": "DeviceRow",
+        "type": "object"
+      },
       "DiscardAppRequest": {
         "properties": {
           "start_fresh": {
@@ -7134,6 +7547,53 @@
         "type": "object"
       },
       "JsonValue": {},
+      "Jwk": {
+        "additionalProperties": false,
+        "description": "A P-256 public key as JWK. `kid`, where sent, must be its RFC 7638 thumbprint.",
+        "properties": {
+          "crv": {
+            "const": "P-256",
+            "title": "Crv",
+            "type": "string"
+          },
+          "kid": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kid"
+          },
+          "kty": {
+            "const": "EC",
+            "title": "Kty",
+            "type": "string"
+          },
+          "x": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "X",
+            "type": "string"
+          },
+          "y": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Y",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kty",
+          "crv",
+          "x",
+          "y"
+        ],
+        "title": "Jwk",
+        "type": "object"
+      },
       "JwkSet": {
         "description": "What `/.well-known/jwks.json` serves, and what a client registers.",
         "properties": {
@@ -10074,6 +10534,28 @@
           "order"
         ],
         "title": "NewPriority",
+        "type": "object"
+      },
+      "NoAttestation": {
+        "additionalProperties": false,
+        "description": "The phone cannot attest (a simulator, an emulator, an old phone), and says why.",
+        "properties": {
+          "format": {
+            "const": "none",
+            "title": "Format",
+            "type": "string"
+          },
+          "why": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format"
+        ],
+        "title": "NoAttestation",
         "type": "object"
       },
       "NodeDrainRequest": {
@@ -18067,6 +18549,20 @@
             "title": "Apps",
             "type": "array"
           },
+          "device_keys": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceKeyRow"
+            },
+            "title": "Device Keys",
+            "type": "array"
+          },
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceRow"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
           "event_attachments": {
             "items": {
               "$ref": "#/components/schemas/EventAttachmentRow"
@@ -18240,6 +18736,8 @@
           "vm_killed_events",
           "vm_refused_wakes",
           "mcp_approvals",
+          "devices",
+          "device_keys",
           "events_owner",
           "notifications",
           "producer_exports",
@@ -24135,6 +24633,162 @@
         "summary": "Set Events Owner",
         "tags": [
           "Cloud"
+        ]
+      }
+    },
+    "/v1/me/devices": {
+      "get": {
+        "description": "The person's phones that are not revoked, oldest first.",
+        "operationId": "my_devices_v1_me_devices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "My Devices",
+        "tags": [
+          "Devices"
+        ]
+      },
+      "post": {
+        "description": "Register this phone: its two public keys, attested, against a challenge from this session.",
+        "operationId": "register_device_v1_me_devices_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceRegistration"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRegistered"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not a person’s own signed-in session"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRefusal"
+                }
+              }
+            },
+            "description": "The challenge is spent or unknown, a key is taken, or too many phones"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRefusal"
+                }
+              }
+            },
+            "description": "`attestation_refused`: the attestation does not show a trusted phone"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Register Device",
+        "tags": [
+          "Devices"
+        ]
+      }
+    },
+    "/v1/me/devices/challenge": {
+      "post": {
+        "description": "A one-time value for this session's next registration, good for `expires_in` seconds.",
+        "operationId": "device_challenge_v1_me_devices_challenge_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceChallenge"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Device Challenge",
+        "tags": [
+          "Devices"
+        ]
+      }
+    },
+    "/v1/me/devices/{device_id}": {
+      "delete": {
+        "description": "Revoke one of the person's phones: its keys verify nothing from now on. The record stays.",
+        "operationId": "revoke_device_v1_me_devices__device_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such phone, or it is revoked already"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Revoke Device",
+        "tags": [
+          "Devices"
         ]
       }
     },

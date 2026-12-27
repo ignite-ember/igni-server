@@ -349,6 +349,25 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
         'person_mcp_approvals.server_name': INCLUDED,
         'person_mcp_approvals.source': INCLUDED,
         'person_mcp_approvals.approved_at': INCLUDED,
+        # The phones they registered to sign their decisions: what each
+        # is called, how it attested, where its keys live, and when it
+        # was registered and revoked, and by whom. Included whole: a
+        # decision signed on a phone is traced to it by these.
+        'devices.id': INCLUDED,
+        'devices.user_id': INCLUDED,
+        'devices.platform': INCLUDED,
+        'devices.name': INCLUDED,
+        'devices.attestation': INCLUDED,
+        'devices.attested': INCLUDED,
+        'devices.security_level': INCLUDED,
+        'devices.app_attest_key_id': INCLUDED,
+        'devices.created_at': INCLUDED,
+        'devices.revoked_at': INCLUDED,
+        'devices.revoked_by': INCLUDED,
+        # Each phone's two keys, by the `kid` a signed decision names.
+        'device_keys.device_id': INCLUDED,
+        'device_keys.role': INCLUDED,
+        'device_keys.kid': INCLUDED,
         # Which side — their computer or their cloud VM — they chose to
         # receive their service events, and when.
         'person_event_owner.user_id': INCLUDED,

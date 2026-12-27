@@ -349,6 +349,23 @@ ACTIVITIES: tuple[Activity, ...] = (
             'removed with the organisation.'
         ),
     ),
+    Activity(
+        key='devices',
+        name='Phones that sign decisions',
+        purpose=(
+            'Know which phones each person registered from igni mobile, so a decision signed on a phone '
+            'is checked against a key the person registered from a phone that proved it is a trusted one, '
+            'and can be traced to that phone afterwards. A registration holds what the phone calls '
+            'itself, how it attested and where its keys live, its public keys, and who revoked it.'
+        ),
+        subjects='Members of an organisation who registered a phone from igni mobile, and whoever revoked one.',
+        tables=('devices', 'device_keys'),
+        retention=(
+            'For the life of the organisation, revoked phones too: revoking one records when and by whom '
+            'and keeps the rest, as the trace of which phone signed what, and its keys verify nothing '
+            'from then on.'
+        ),
+    ),
 )
 
 

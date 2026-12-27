@@ -4,7 +4,7 @@ One row model per statement in `CreatedThingsDB.things_they_created`,
 its fields exactly the statement's columns in the same order (see
 `SubjectRow`).
 
-Just over 300 lines, and kept whole: it is 22 row models for the one
+Just over 300 lines, and kept whole: it is 28 row models for the one
 read, and splitting them would part rows that one statement group returns.
 """
 
@@ -213,6 +213,30 @@ class McpApprovalRow(SubjectRow):
     approved_at: datetime
 
 
+class DeviceRow(SubjectRow):
+    """`devices`: a phone they registered to sign their decisions, or revoked."""
+
+    id: str
+    user_id: str
+    platform: str
+    name: str
+    attestation: str
+    attested: bool
+    security_level: str
+    app_attest_key_id: str | None
+    created_at: datetime
+    revoked_at: datetime | None
+    revoked_by: str | None
+
+
+class DeviceKeyRow(SubjectRow):
+    """`device_keys`: the signing keys of a phone they registered."""
+
+    device_id: str
+    role: str
+    kid: str
+
+
 class EventsOwnerRow(SubjectRow):
     """`person_event_owner`: which side they chose to receive their service events."""
 
@@ -354,6 +378,8 @@ class ThingsTheyCreated(BaseModel):
     vm_killed_events: list[VmKilledEventRow]
     vm_refused_wakes: list[VmRefusedWakeRow]
     mcp_approvals: list[McpApprovalRow]
+    devices: list[DeviceRow]
+    device_keys: list[DeviceKeyRow]
     events_owner: list[EventsOwnerRow]
     notifications: list[ReceivedNotificationRow]
     producer_exports: list[ProducerExportRow]
