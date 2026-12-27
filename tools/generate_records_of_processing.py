@@ -432,6 +432,20 @@ NO_PERSONAL_DATA: tuple[tuple[str, str], ...] = (
         'a number, a database name and a state. The organisation itself is '
         'recorded under *Organisations and groups*.',
     ),
+    (
+        'docchain_decision_watches',
+        "The DocChain watch that tells igni server of an organisation's "
+        'approval decisions: the watch id, the DocChain client it belongs to '
+        'and its signing secret, sealed. Configuration, naming nobody. '
+        'Removed when an org admin drops it, or with the organisation.',
+    ),
+    (
+        'docchain_events_taken',
+        'Which DocChain watch events igni server has handled, by watch id and '
+        'sequence number, so a delivery DocChain retries is handled once. '
+        'Numbers, naming nobody; rows older than two days are deleted as later '
+        'deliveries arrive.',
+    ),
 )
 
 

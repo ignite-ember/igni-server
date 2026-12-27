@@ -28,6 +28,7 @@ from .endpoints.cloud import (
 from .endpoints.identity import (
     clients as identity_clients,
     directory as identity_directory,
+    docchain_events as identity_docchain_events,
     extensions as identity_extensions,
     revocations as identity_revocations,
     service_events as identity_events,
@@ -64,6 +65,7 @@ from .endpoints.portal import (
     cloud_usage as portal_cloud_usage,
     connection_tests,
     deployment as portal_deployment,
+    docchain_decisions as portal_docchain_decisions,
     erasure,
     extension_priority,
     group_entries,
@@ -115,6 +117,7 @@ router.include_router(identity_directory.router, tags=['Directory'])
 router.include_router(identity_extensions.router)
 router.include_router(identity_notifications.router)
 router.include_router(identity_events.router)
+router.include_router(identity_docchain_events.router)
 router.include_router(identity_vm_profile.router)
 router.include_router(identity_revocations.router)
 # Documents are not served here. They live in `igni__docchain`, which
@@ -142,6 +145,7 @@ portal_router.include_router(portal_secrets.router, tags=['Portal - Secrets'])
 portal_router.include_router(portal_cloud_insights.router, tags=['Portal - Cloud use'])
 portal_router.include_router(portal_cloud_usage.router, tags=['Portal - Cloud use'])
 portal_router.include_router(portal_keep_awake.router, tags=['Portal - Cloud use'])
+portal_router.include_router(portal_docchain_decisions.router, tags=['Portal - DocChain'])
 portal_router.include_router(portal_vm_credentials.router, tags=['Portal - VM credentials'])
 portal_router.include_router(portal_api_keys.router, tags=['Portal - API keys'])
 portal_router.include_router(space_limits.router, tags=['Portal - Spaces'])

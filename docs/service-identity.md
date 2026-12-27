@@ -1973,6 +1973,9 @@ A service reaching a producer — a person or an app — outside any call
   extension's own chat — starting a run, or waiting for the run going. No
   extension code is involved, and an approval is never answered.
 
+igni server delivers one kind of event itself, for DocChain's extension: `approval_decided`, when an agent's ask is
+decided in DocChain, to the person whose run asked (`docs/docchain-decisions.md`).
+
 Send a message when you know what the agent should read; send an event
 when the extension should decide what happens.
 
