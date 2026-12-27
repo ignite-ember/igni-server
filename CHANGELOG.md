@@ -27,6 +27,11 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 - **Services read a person's phone keys** (`GET /v1/directory/people/{user_id}/device-keys`,
   [docs/devices.md](docs/devices.md)): the person's active phone keys as a JWK set, each with its `kid` and `role`, for a
   service checking a decision signed on a phone. Kept by the service for at most 30 seconds.
+- **The vendors' attestation roots ship with igni server** (`app/services/devices/roots/`): Google's three hardware
+  attestation roots (RSA, ECDSA P-384 and ML-DSA-87) and the Apple App Attestation Root CA, each pinned by its SHA-256
+  in `tests/test_the_vendor_attestation_roots.py`, so real phones register attested. An Android chain's own copy of
+  its root is matched by key and no longer dated, since Google's 2016 certificate for its RSA root expired on
+  2026-05-24 and older phones still send it. A root the installed `cryptography` cannot read is left out with a warning.
 
 ## [0.20.0] - 2026-12-24
 
