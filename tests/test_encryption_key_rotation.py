@@ -62,6 +62,7 @@ _WRITES_CIPHERTEXT = {
     'app/db/sql/inference_nodes.py': ('inference_nodes', 'api_key'),
     'app/services/cloud/vm_credentials.py': ('vm_credentials', 'pending_pickup'),
     'app/services/cloud/named_secrets.py': ('named_secrets', 'value'),
+    'app/services/docchain/decision_watch.py': ('docchain_decision_watches', 'secret_sealed'),
 }
 
 #: Modules that call `encrypt_local` for a value held in Redis, not in a

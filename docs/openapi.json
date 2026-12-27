@@ -4219,6 +4219,66 @@
         "title": "CredentialCheck",
         "type": "string"
       },
+      "DecisionWatchSet": {
+        "description": "The organisation's watch of decisions in its DocChain, and the signing secret DocChain showed for its webhook.",
+        "properties": {
+          "secret": {
+            "maxLength": 500,
+            "minLength": 16,
+            "title": "Secret",
+            "type": "string"
+          },
+          "watch_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Watch Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "watch_id",
+          "secret"
+        ],
+        "title": "DecisionWatchSet",
+        "type": "object"
+      },
+      "DecisionWatchView": {
+        "description": "Where DocChain is to send the organisation's events, and the watch they are taken from. Never the secret.",
+        "properties": {
+          "set_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set At"
+          },
+          "watch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watch Id"
+          },
+          "webhook_url": {
+            "title": "Webhook Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "webhook_url"
+        ],
+        "title": "DecisionWatchView",
+        "type": "object"
+      },
       "DeleteAccountResponse": {
         "properties": {
           "message": {
@@ -5633,6 +5693,25 @@
           "updated_at"
         ],
         "title": "EventsOwnerRow",
+        "type": "object"
+      },
+      "EventsTaken": {
+        "description": "What came of a webhook call: events acted on now, and those dropped as already taken.",
+        "properties": {
+          "repeats": {
+            "title": "Repeats",
+            "type": "integer"
+          },
+          "taken": {
+            "title": "Taken",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "taken",
+          "repeats"
+        ],
+        "title": "EventsTaken",
         "type": "object"
       },
       "ExchangeRequest": {
@@ -23915,6 +23994,199 @@
         ]
       }
     },
+    "/v1/docchain/watch-events": {
+      "post": {
+        "description": "Events of igni's watch of decisions: each acted on once, however often it is sent.",
+        "operationId": "watch_events_v1_docchain_watch_events_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-docchain-signature",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Docchain-Signature"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$defs": {
+                  "DecisionMark": {
+                    "description": "A `decided` event's ledger entry: its place in the document's ledger, and approve, reject or withdraw.",
+                    "properties": {
+                      "kind": {
+                        "title": "Kind",
+                        "type": "string"
+                      },
+                      "seq": {
+                        "title": "Seq",
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "seq",
+                      "kind"
+                    ],
+                    "title": "DecisionMark",
+                    "type": "object"
+                  },
+                  "WatchEvent": {
+                    "properties": {
+                      "at": {
+                        "format": "date-time",
+                        "title": "At",
+                        "type": "string"
+                      },
+                      "decision": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/DecisionMark"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "document_id": {
+                        "title": "Document Id",
+                        "type": "string"
+                      },
+                      "event": {
+                        "title": "Event",
+                        "type": "string"
+                      },
+                      "n": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "N"
+                      },
+                      "recipients": {
+                        "items": {
+                          "$ref": "#/$defs/WatchRecipient"
+                        },
+                        "title": "Recipients",
+                        "type": "array"
+                      },
+                      "recipients_more": {
+                        "default": false,
+                        "title": "Recipients More",
+                        "type": "boolean"
+                      },
+                      "seq": {
+                        "title": "Seq",
+                        "type": "integer"
+                      },
+                      "slug": {
+                        "title": "Slug",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "seq",
+                      "at",
+                      "event",
+                      "document_id",
+                      "slug"
+                    ],
+                    "title": "WatchEvent",
+                    "type": "object"
+                  },
+                  "WatchRecipient": {
+                    "properties": {
+                      "email": {
+                        "default": "",
+                        "title": "Email",
+                        "type": "string"
+                      },
+                      "user_id": {
+                        "title": "User Id",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "user_id"
+                    ],
+                    "title": "WatchRecipient",
+                    "type": "object"
+                  }
+                },
+                "properties": {
+                  "events": {
+                    "items": {
+                      "$ref": "#/$defs/WatchEvent"
+                    },
+                    "maxItems": 100,
+                    "title": "Events",
+                    "type": "array"
+                  },
+                  "gap": {
+                    "default": false,
+                    "title": "Gap",
+                    "type": "boolean"
+                  },
+                  "watch_id": {
+                    "title": "Watch Id",
+                    "type": "string"
+                  },
+                  "watch_name": {
+                    "default": "",
+                    "title": "Watch Name",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "watch_id"
+                ],
+                "title": "WatchBatch",
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventsTaken"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Watch Events",
+        "tags": [
+          "Directory"
+        ]
+      }
+    },
     "/v1/extensions": {
       "get": {
         "description": "What this producer gets: a person, through their one group; an app, through its own list.",
@@ -32113,6 +32385,149 @@
         "summary": "Get Cloud Usage",
         "tags": [
           "Portal - Cloud use"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/docchain/decision-watch": {
+      "delete": {
+        "description": "Take no more events: any DocChain sends after this is refused.",
+        "operationId": "drop_v1_portal_orgs__org_id__docchain_decision_watch_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Drop",
+        "tags": [
+          "Portal - DocChain"
+        ]
+      },
+      "get": {
+        "description": "The URL to give DocChain's webhook, and the watch set, if any.",
+        "operationId": "read_v1_portal_orgs__org_id__docchain_decision_watch_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionWatchView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Read",
+        "tags": [
+          "Portal - DocChain"
+        ]
+      },
+      "put": {
+        "description": "Take the organisation's decisions from this watch, checked with this secret, in place of any set before.",
+        "operationId": "put_v1_portal_orgs__org_id__docchain_decision_watch_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionWatchSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionWatchView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put",
+        "tags": [
+          "Portal - DocChain"
         ]
       }
     },
