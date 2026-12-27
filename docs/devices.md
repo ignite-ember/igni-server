@@ -79,8 +79,10 @@ What binds the keys to the registration:
 each key's chain, leaf first, base64url DER) is checked offline, so an
 air-gapped deployment can use it. For each key: the chain ends at a Google
 hardware attestation root in the `google` folder of
-`app/services/devices/roots/`, each
-certificate signed by the next, and only the leaf describes a key; the
+`app/services/devices/roots/`, matched by its key (the chain's own copy
+of the root is not dated: Google's 2016 certificate for its RSA root
+expired on 2026-05-24 and phones still send it), each certificate below
+it in date and signed by the next, and only the leaf describes a key; the
 leaf's key is the registered key; it is kept in the TEE or StrongBox, was
 made there, signs with EC P-256 and carries the challenge; the bootloader
 is locked and the system verified; the app that made it is
@@ -103,6 +105,13 @@ exchange later.
 **No attestation** (`{"format": "none", "why"}`: a simulator, an emulator)
 is refused unless `MOBILE_ALLOW_UNATTESTED_DEVICES=true`, a lab's switch;
 the device is then registered with `attested: false`.
+
+igni server ships with the roots Google and Apple publish: Google's
+three (RSA, ECDSA and ML-DSA) and the Apple App Attestation Root CA. The
+folder's `README.md` lists each with its SHA-256, and
+`tests/test_the_vendor_attestation_roots.py` pins them. A root whose key
+the installed `cryptography` cannot read (the ML-DSA one, below the
+version `uv.lock` pins) is left out with a warning.
 
 A platform whose roots folder is empty, or whose app identity setting is
 unset, refuses every attested registration from it and says which.
