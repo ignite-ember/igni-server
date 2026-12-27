@@ -126,6 +126,28 @@ class DeviceList(BaseModel):
     devices: list[DeviceRead]
 
 
+class OrganisationDevice(BaseModel):
+    """A phone as an organisation's admin sees it: whose it is, and whether and by whom it was revoked."""
+
+    id: str
+    user_id: str
+    platform: str
+    name: str
+    created_at: datetime
+    attested: bool
+    #: Where its keys live as attested: `strongbox`, `tee`, `app-attest` or `unattested`.
+    security_level: str
+    revoked_at: datetime | None
+    #: Who revoked it: the person, an admin of the organisation, or `scim:identity-provider`.
+    revoked_by: str | None
+
+
+class OrganisationDeviceList(BaseModel):
+    """`GET /v1/portal/devices`: the organisation's phones, oldest first."""
+
+    devices: list[OrganisationDevice]
+
+
 DeviceRefusalError = Literal[
     'no_organisation', 'challenge_unknown', 'attestation_refused', 'key_registered', 'too_many_devices'
 ]

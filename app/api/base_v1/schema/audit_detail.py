@@ -363,3 +363,9 @@ class DeviceRevokedAudit(BaseModel):
 
     platform: str
     name: str
+
+
+class DeviceRevokedByAdminAudit(DeviceRevokedAudit):
+    """A phone an organisation's admin revoked, and whose it was."""
+
+    user_id: str

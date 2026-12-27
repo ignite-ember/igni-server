@@ -66,6 +66,7 @@ from .endpoints.portal import (
     cloud_usage as portal_cloud_usage,
     connection_tests,
     deployment as portal_deployment,
+    devices as portal_devices,
     erasure,
     extension_priority,
     group_entries,
@@ -148,6 +149,8 @@ portal_router.include_router(portal_cloud_usage.router, tags=['Portal - Cloud us
 portal_router.include_router(portal_keep_awake.router, tags=['Portal - Cloud use'])
 portal_router.include_router(portal_vm_credentials.router, tags=['Portal - VM credentials'])
 portal_router.include_router(portal_api_keys.router, tags=['Portal - API keys'])
+# The organisation's phones, whose keys sign its people's decisions (docs/devices.md).
+portal_router.include_router(portal_devices.router, tags=['Portal - Devices'])
 portal_router.include_router(space_limits.router, tags=['Portal - Spaces'])
 portal_router.include_router(run_limits.router, tags=['Portal - Run limits'])
 portal_router.include_router(capacity_limits.router, tags=['Portal - Running limits'])

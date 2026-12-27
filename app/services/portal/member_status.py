@@ -9,9 +9,11 @@ the Team page, which reads the membership.
 
 Both now go through :class:`MemberStatus`, which sets the membership and
 the account together and, on deactivation, stops the person's VM
-credentials. Deactivating the account withdraws every session the person
-holds in the same statement (:meth:`AccountSessionsDB.set_deactivated`); bringing
-them back re-admits none of them.
+credentials and API keys and revokes their phones, whose keys would
+otherwise still sign their decisions (docs/devices.md). Deactivating the
+account withdraws every session the person holds in the same statement
+(:meth:`AccountSessionsDB.set_deactivated`); bringing them back re-admits
+none of them, and none of their phones: they register a phone again.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ from __future__ import annotations
 from app.db.sql.account_sessions import AccountSessionsDB
 from app.db.sql.team import TeamDB
 from app.services.cloud.vm_credentials import VmCredentials
+from app.services.devices.administration import OrganisationDevices
 from app.services.identity.account_refusals import AccountRefusals
 from app.services.identity.api_keys import ApiKeys
 
@@ -33,18 +36,20 @@ class MemberStatus:
         team: TeamDB | None = None,
         sessions: AccountSessionsDB | None = None,
         vm_credentials: VmCredentials | None = None,
+        devices: OrganisationDevices | None = None,
     ) -> None:
         self._team = team or TeamDB()
         self._sessions = sessions or AccountSessionsDB()
         self._vm_credentials = vm_credentials or VmCredentials()
+        self._devices = devices or OrganisationDevices()
 
-    async def set_in_org(self, org_id: str, user_id: str, *, active: bool) -> str:
-        """One membership, as an org admin sets it. Answers the status it had."""
+    async def set_in_org(self, org_id: str, user_id: str, *, active: bool, by: str) -> str:
+        """One membership, as an org admin (`by`) sets it. Answers the status it had."""
         old_status = await self._team.update_status(org_id, user_id=user_id, status=ACTIVE if active else DEACTIVATED)
-        await self._account(user_id, active=active)
+        await self._account(user_id, active=active, by=by)
         return old_status
 
-    async def set_everywhere(self, user_id: str, *, active: bool) -> list[str]:
+    async def set_everywhere(self, user_id: str, *, active: bool, by: str) -> list[str]:
         """Every membership of the person, as their identity provider sets it. Answers the organisations changed.
 
         Only a membership that is active or deactivated moves: an
@@ -54,13 +59,14 @@ class MemberStatus:
         changed = await self._team.move_status(
             user_id, from_status=DEACTIVATED if active else ACTIVE, to_status=ACTIVE if active else DEACTIVATED
         )
-        await self._account(user_id, active=active)
+        await self._account(user_id, active=active, by=by)
         return changed
 
-    async def _account(self, user_id: str, *, active: bool) -> None:
+    async def _account(self, user_id: str, *, active: bool, by: str) -> None:
         """The account, which is what actually deprovisions: the membership alone is read by the portal only."""
         with AccountRefusals():
             await self._sessions.set_deactivated(user_id, deactivated=not active)
         if not active:
             await self._vm_credentials.revoke_person(user_id)
             await ApiKeys().revoke_person(user_id)
+            await self._devices.revoke_person(user_id, by=by)

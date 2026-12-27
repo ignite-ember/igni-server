@@ -162,6 +162,8 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     ('POST', '/portal/apps/{other}/vm-credential'),
     # So are API keys: another organisation's key is not found (§22).
     ('DELETE', '/portal/api-keys/{other}'),
+    # And phones: another organisation's phone is not found (docs/devices.md).
+    ('DELETE', '/portal/devices/{other}'),
     # Named secrets: another organisation's group, app or profile is not found.
     ('GET', '/portal/groups/{group}/secrets'),
     ('PUT', '/portal/groups/{group}/secrets/{other}'),

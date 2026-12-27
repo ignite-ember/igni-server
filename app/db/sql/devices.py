@@ -43,16 +43,43 @@ class DevicesDB(TenantData):
         async with self.session_scope(org_id) as session:
             return await session.get(Device, device_id)
 
-    async def revoke(self, org_id: str, *, user_id: str, device_id: str, by: str, at: datetime) -> Device | None:
-        """Revoke the person's active device; None when they have no such device, or it is revoked already."""
+    async def in_organisation(self, org_id: str, *, user_id: str | None = None, revoked: bool = False) -> list[Device]:
+        """The organisation's devices, or one person's, oldest first: the active ones, and the revoked too if asked."""
+        query = select(Device).order_by(Device.created_at, Device.id)
+        if user_id is not None:
+            query = query.where(Device.user_id == user_id)
+        if not revoked:
+            query = query.where(Device.revoked_at.is_(None))
+        async with self.session_scope(org_id) as session:
+            return list((await session.execute(query)).scalars().all())
+
+    async def revoke(self, org_id: str, *, user_id: str | None, device_id: str, by: str, at: datetime) -> Device | None:
+        """Revoke an active device; None when there is no such device, or it is revoked already.
+
+        `user_id` is whose it must be, as a person revokes their own; None
+        for whoever's it is, as an organisation's admin revokes one.
+        """
         query = (
             update(Device)
-            .where(Device.id == device_id, Device.user_id == user_id, Device.revoked_at.is_(None))
+            .where(Device.id == device_id, Device.revoked_at.is_(None))
+            .values(revoked_at=at, revoked_by=by)
+            .returning(Device)
+        )
+        if user_id is not None:
+            query = query.where(Device.user_id == user_id)
+        async with self.session_scope(org_id) as session:
+            return (await session.execute(query)).scalar_one_or_none()
+
+    async def revoke_person(self, org_id: str, user_id: str, *, by: str, at: datetime) -> list[Device]:
+        """Revoke every active device of the person: the ones revoked now."""
+        query = (
+            update(Device)
+            .where(Device.user_id == user_id, Device.revoked_at.is_(None))
             .values(revoked_at=at, revoked_by=by)
             .returning(Device)
         )
         async with self.session_scope(org_id) as session:
-            return (await session.execute(query)).scalar_one_or_none()
+            return list((await session.execute(query)).scalars().all())
 
     async def active_keys(self, org_id: str, user_id: str) -> list[DeviceKey]:
         """The keys of the person's active devices: the only keys a signed decision verifies against."""

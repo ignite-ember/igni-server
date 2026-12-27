@@ -32,6 +32,11 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   in `tests/test_the_vendor_attestation_roots.py`, so real phones register attested. An Android chain's own copy of
   its root is matched by key and no longer dated, since Google's 2016 certificate for its RSA root expired on
   2026-05-24 and older phones still send it. A root the installed `cryptography` cannot read is left out with a warning.
+- **Admins revoke phones, and leaving revokes them all** (`/v1/portal/devices`, [docs/devices.md](docs/devices.md)): an
+  org admin lists the organisation's phones, or one person's, revoked ones on request with who revoked each, and revokes
+  any of them. Deactivation, by an admin or over SCIM, and removal from the organisation revoke every phone of the
+  person's, so nothing they sign on one verifies from then on; decisions signed before stay valid. A person brought back
+  registers their phone again.
 
 ## [0.20.0] - 2026-12-24
 
