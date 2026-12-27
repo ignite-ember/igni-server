@@ -21,6 +21,12 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'registered_clients.redirect_uris',
         'registered_clients.jwks',
         'registered_clients.thumbprint',
+        # A phone's public keys: what checks a signature it made. The
+        # key's `kid` and App Attest's key id, which name them, are
+        # classified in `personal_columns.py` and exported.
+        'devices.app_attest_public_key',
+        'device_keys.x',
+        'device_keys.y',
         'registered_clients.state',
         'registered_clients.created_at',
         'registered_clients.decided_at',

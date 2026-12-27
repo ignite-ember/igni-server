@@ -336,3 +336,30 @@ class DecisionRelayedAudit(BaseModel):
     status: int
     #: Replicas asked before that answer.
     attempts: int
+
+
+class DeviceRegisteredAudit(BaseModel):
+    """A phone registered: how it attested, where its keys live, and each key's `kid`."""
+
+    platform: str
+    attestation: str
+    attested: bool
+    security_level: str
+    quick_kid: str
+    strong_kid: str
+
+
+class DeviceRefusedAudit(BaseModel):
+    """A phone's registration refused, and why: a refused attestation is what an auditor looks for."""
+
+    platform: str
+    attestation: str
+    error: str
+    detail: str
+
+
+class DeviceRevokedAudit(BaseModel):
+    """A phone revoked: its keys verify nothing from now on."""
+
+    platform: str
+    name: str

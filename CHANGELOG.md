@@ -15,6 +15,16 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **Phones register as devices with attested signing keys** (`/v1/me/devices`, [docs/devices.md](docs/devices.md)):
+  igni mobile registers a quick and a strong P-256 key against a one-time challenge, attested by App Attest on iOS or
+  by Android key attestation, which is checked offline. A phone that cannot attest is refused unless
+  `MOBILE_ALLOW_UNATTESTED_DEVICES` is set; revoking a device takes its keys out of the person's active keys. Each
+  registration, refusal and revocation is audited; a subject access request returns the person's phones and their keys'
+  `kid`s, and the records of processing list them. New settings: `MOBILE_IOS_TEAM_ID`,
+  `MOBILE_ANDROID_CERT_FINGERPRINTS`, `MOBILE_APP_ATTEST_ENVIRONMENT`. Tenant migration `t0062_devices`.
+
 ## [0.20.0] - 2026-12-24
 
 **Stored secrets can be kept under your own key service**, **a VM profile says whether people get a terminal and the

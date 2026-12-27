@@ -1,8 +1,9 @@
 import os
+import re
 from typing import Literal
 from urllib.parse import quote_plus, unquote
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_PATH = '/'
@@ -539,6 +540,58 @@ class Settings(BaseSettings):
     # administrator rolling this out wants the button to say what they
     # told everybody it would say.
     oidc_display_name: str = Field(default='SSO', description='Label for the OIDC sign-in button')
+
+    # ── igni mobile ──────────────────────────────────────────────────
+    # A phone registers as a device with two signing keys, and its
+    # registration is attested (`/v1/me/devices`, docs/devices.md): App
+    # Attest names the app by Team ID and bundle id, Android's key
+    # attestation by package and signing certificate. A deployment that
+    # names neither refuses attested registrations from that platform.
+    # SRV-3 (`feat/mobile-oidc-client`) adds the same two settings for its
+    # app-link files: keep one of each when the branches meet.
+    mobile_ios_team_id: str = Field(
+        default='',
+        description='Apple Team ID signing igni mobile for iOS; empty refuses App Attest registrations',
+    )
+    mobile_android_cert_fingerprints: list[str] = Field(
+        default=[],
+        description='SHA-256 fingerprints of igni mobile for Android signing certificates; empty refuses '
+        'key-attested registrations',
+    )
+    #: Which App Attest environment's keys a registration may carry. A store
+    #: or MDM build is `production`; Xcode's debug builds attest in
+    #: `development`, which a production deployment must not accept.
+    mobile_app_attest_environment: Literal['production', 'development'] = Field(
+        default='production', description='App Attest environment registrations must come from'
+    )
+    #: A lab's switch: phones that cannot attest (a simulator, an emulator,
+    #: a rooted test phone) register anyway, marked unattested. Never on
+    #: where a decision signed on a phone has to mean a trusted phone.
+    mobile_allow_unattested_devices: bool = Field(
+        default=False, description='Register phones that cannot attest, marked unattested (labs only)'
+    )
+
+    @field_validator('mobile_ios_team_id')
+    @classmethod
+    def _a_team_id(cls, value: str) -> str:
+        """Ten upper-case letters and digits, as Apple issues them; a typo would trust a different app."""
+        team_id = value.strip()
+        if team_id and not re.fullmatch(r'[A-Z0-9]{10}', team_id):
+            raise ValueError(f'MOBILE_IOS_TEAM_ID {team_id!r} is not an Apple Team ID (ten letters and digits)')
+        return team_id
+
+    @field_validator('mobile_android_cert_fingerprints')
+    @classmethod
+    def _sha256_fingerprints(cls, value: list[str]) -> list[str]:
+        """Upper-case colon-separated hex, the form Android compares; a malformed one verifies nothing."""
+        fingerprints = [fingerprint.strip().upper() for fingerprint in value if fingerprint.strip()]
+        for fingerprint in fingerprints:
+            if not re.fullmatch(r'([0-9A-F]{2}:){31}[0-9A-F]{2}', fingerprint):
+                raise ValueError(
+                    f'MOBILE_ANDROID_CERT_FINGERPRINTS has {fingerprint!r}, which is not a SHA-256 '
+                    'fingerprint (32 bytes as AB:CD:..., from `keytool -list -v` or the Play Console)'
+                )
+        return fingerprints
 
     # Portal
     portal_auth_bypass: bool = Field(default=False, description='Bypass portal auth (dev only)')

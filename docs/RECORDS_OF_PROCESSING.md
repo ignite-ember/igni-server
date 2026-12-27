@@ -19,7 +19,7 @@
 
 igni runs in the customer's own infrastructure and no data reaches the vendor, so the customer is the controller and there is no processor relationship to describe. What a controller cannot write without the vendor is the inventory: what the software stores, why, and for how long. That is what follows.
 
-It covers **280 classified personal-data columns across 56 tables**, plus one table whose personal data lives in a JSON payload, grouped into 9 processing activities.
+It covers **294 classified personal-data columns across 58 tables**, plus one table whose personal data lives in a JSON payload, grouped into 10 processing activities.
 
 ## Documents are processed by a paired service
 
@@ -243,6 +243,23 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 | Table | Held | Returned on a subject-access request | Withheld | Not personal |
 |---|---|---|---|---|
 | `cloud_vm_usage` | 20 | `bucket_start`, `cpu_pct_max`, `cpu_pct_sum`, `disk_read_bytes_per_s_max`, `disk_read_bytes_per_s_sum`, `disk_write_bytes_per_s_max`, `disk_write_bytes_per_s_sum`, `memory_limit_mib`, `memory_used_mib_max`, `memory_used_mib_sum`, `network_in_bytes_per_s_max`, `network_in_bytes_per_s_sum`, `network_out_bytes_per_s_max`, `network_out_bytes_per_s_sum`, `node_id`, `org_id`, `producer_id`, `producer_kind`, `resolution_s`, `samples` | — | 0 |
+
+### Phones that sign decisions
+
+**Purpose (30(1)(b)).** Know which phones each person registered from igni mobile, so a decision signed on a phone is checked against a key the person registered from a phone that proved it is a trusted one, and can be traced to that phone afterwards. A registration holds what the phone calls itself, how it attested and where its keys live, its public keys, and who revoked it.
+
+**Legal basis (30(1)(b)).** `__CONTROLLER_TO_COMPLETE__`
+
+**Categories of data subject (30(1)(c)).** Members of an organisation who registered a phone from igni mobile, and whoever revoked one.
+
+**Retention (30(1)(f)).** For the life of the organisation, revoked phones too: revoking one records when and by whom and keeps the rest, as the trace of which phone signed what, and its keys verify nothing from then on.
+
+**Categories of personal data (30(1)(c)).**
+
+| Table | Held | Returned on a subject-access request | Withheld | Not personal |
+|---|---|---|---|---|
+| `devices` | 11 | `app_attest_key_id`, `attestation`, `attested`, `created_at`, `id`, `name`, `platform`, `revoked_at`, `revoked_by`, `security_level`, `user_id` | — | 1 |
+| `device_keys` | 3 | `device_id`, `kid`, `role` | — | 2 |
 
 ## Tables that hold no personal data
 

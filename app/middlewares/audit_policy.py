@@ -33,6 +33,9 @@ _AUDITED_PREFIXES = (
     # A person choosing whether their desktop or their cloud VM receives
     # their service events.
     '/v1/me/cloud',
+    # A person registering a phone, whose keys then sign their decisions,
+    # and revoking one (docs/devices.md).
+    '/v1/me/devices',
     # An identity provider creating, changing, deactivating and deleting
     # people. Not under `/v1` because the standard fixes the path.
     '/scim/v2',
