@@ -44,6 +44,28 @@ organisation and the session's `iat`). A refusal is
 | 409 | `too_many_devices` | The person has 10 active devices. |
 | 403 | `no_organisation` | The person is in no organisation. |
 
+## Services read a person's keys
+
+A service checking a decision signed on a phone (DocChain) reads the
+person's active keys with its service token, for the organisation the
+token names, like the rest of the directory
+([service-identity.md](service-identity.md) §7):
+
+`GET /v1/directory/people/{user_id}/device-keys` answers a JWK set, oldest
+phone first:
+
+```json
+{"keys": [{"kty": "EC", "crv": "P-256", "x": "…", "y": "…",
+           "kid": "<RFC 7638 thumbprint>", "use": "sig", "alg": "ES256",
+           "role": "quick", "device_id": "dev_…"}]}
+```
+
+A revoked phone's keys are not in it, and a former member's set is empty;
+somebody who is not a member is a 404. A service keeps the answer at most
+`Cache-Control: private, max-age=30`, so a revoked key verifies for at most
+30 seconds after it was revoked, at a service that kept it. A person's
+own session, an app's or a platform client's token is refused.
+
 ## What the attestation must show
 
 What binds the keys to the registration:
