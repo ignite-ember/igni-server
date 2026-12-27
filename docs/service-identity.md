@@ -338,6 +338,7 @@ is never a parameter:
 | `GET /v1/directory/organisation` | `org_id`, `name`, `slug`, `tenant_number`, `domains` — derive your per-organisation database and Redis index from `tenant_number` |
 | `GET /v1/directory/members?query=&limit=&include_former=&role=&after=` | people: `user_id`, `email`, `name`, `role`, `status`, `super_admin`; prefix search on address or name, in address order; at most 500 a page, `after=` the last address pages on, `role=` only that role |
 | `GET /v1/directory/people/{user_id}` | one person, present or former; 404 otherwise |
+| `GET /v1/directory/people/{user_id}/device-keys` | the person's active phone keys, a JWK set: each key's `kid`, `role` (`quick` or `strong`) and `device_id`; empty for a former member; `Cache-Control: private, max-age=30` ([devices.md](devices.md)) |
 | `POST /v1/directory/people/resolve` `{"identities": [...]}` | user ids or addresses → present and former members only |
 | `GET /v1/directory/apps` | the organisation's apps: `app_id`, `name`, whether this service's extension is enabled for each (`enabled`) |
 

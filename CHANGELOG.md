@@ -24,6 +24,9 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   registration, refusal and revocation is audited; a subject access request returns the person's phones and their keys'
   `kid`s, and the records of processing list them. New settings: `MOBILE_IOS_TEAM_ID`,
   `MOBILE_ANDROID_CERT_FINGERPRINTS`, `MOBILE_APP_ATTEST_ENVIRONMENT`. Tenant migration `t0062_devices`.
+- **Services read a person's phone keys** (`GET /v1/directory/people/{user_id}/device-keys`,
+  [docs/devices.md](docs/devices.md)): the person's active phone keys as a JWK set, each with its `kid` and `role`, for a
+  service checking a decision signed on a phone. Kept by the service for at most 30 seconds.
 
 ## [0.20.0] - 2026-12-24
 

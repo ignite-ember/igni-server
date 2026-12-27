@@ -28,6 +28,7 @@ from .endpoints.cloud import (
 )
 from .endpoints.identity import (
     clients as identity_clients,
+    device_keys as identity_device_keys,
     directory as identity_directory,
     extensions as identity_extensions,
     revocations as identity_revocations,
@@ -113,6 +114,8 @@ router.include_router(messages.router, tags=['Chat'])
 router.include_router(identity_clients.router, tags=['Identity'])
 router.include_router(identity_token.router, tags=['Identity'])
 router.include_router(identity_directory.router, tags=['Directory'])
+# A person's phone keys, which a service checks a decision signed on a phone against (docs/devices.md).
+router.include_router(identity_device_keys.router, tags=['Directory'])
 router.include_router(identity_extensions.router)
 router.include_router(identity_notifications.router)
 router.include_router(identity_events.router)

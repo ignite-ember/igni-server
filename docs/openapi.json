@@ -4710,6 +4710,71 @@
         "title": "DeviceChallenge",
         "type": "object"
       },
+      "DeviceJwk": {
+        "description": "One active phone key, as a JWK (RFC 7517) with igni's two members beside it.",
+        "properties": {
+          "alg": {
+            "const": "ES256",
+            "default": "ES256",
+            "title": "Alg",
+            "type": "string"
+          },
+          "crv": {
+            "const": "P-256",
+            "default": "P-256",
+            "title": "Crv",
+            "type": "string"
+          },
+          "device_id": {
+            "description": "The phone the key is on",
+            "title": "Device Id",
+            "type": "string"
+          },
+          "kid": {
+            "description": "The key's RFC 7638 thumbprint: what a signed decision names as `device_key_id`",
+            "title": "Kid",
+            "type": "string"
+          },
+          "kty": {
+            "const": "EC",
+            "default": "EC",
+            "title": "Kty",
+            "type": "string"
+          },
+          "role": {
+            "description": "`quick` signs without a prompt; `strong` needs a biometric each time it signs",
+            "enum": [
+              "quick",
+              "strong"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "use": {
+            "const": "sig",
+            "default": "sig",
+            "title": "Use",
+            "type": "string"
+          },
+          "x": {
+            "title": "X",
+            "type": "string"
+          },
+          "y": {
+            "title": "Y",
+            "type": "string"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "kid",
+          "role",
+          "device_id"
+        ],
+        "title": "DeviceJwk",
+        "type": "object"
+      },
       "DeviceKeyRow": {
         "additionalProperties": false,
         "description": "`device_keys`: the signing keys of a phone they registered.",
@@ -4733,6 +4798,20 @@
           "kid"
         ],
         "title": "DeviceKeyRow",
+        "type": "object"
+      },
+      "DeviceKeySet": {
+        "description": "A person's active phone keys; empty for somebody with none, or who has left.",
+        "properties": {
+          "keys": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceJwk"
+            },
+            "title": "Keys",
+            "type": "array"
+          }
+        },
+        "title": "DeviceKeySet",
         "type": "object"
       },
       "DeviceKeys": {
@@ -24408,6 +24487,54 @@
           }
         ],
         "summary": "Person",
+        "tags": [
+          "Directory"
+        ]
+      }
+    },
+    "/v1/directory/people/{user_id}/device-keys": {
+      "get": {
+        "description": "The person's active phone keys, oldest phone first.",
+        "operationId": "device_keys_v1_directory_people__user_id__device_keys_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceKeySet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Device Keys",
         "tags": [
           "Directory"
         ]
