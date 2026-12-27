@@ -39,6 +39,7 @@ from app.db.sql.models.user import User
 from app.db.sql.org_domains import OrgDomainDB
 from app.db.sql.schemas.org_domain import AdmissionRefused
 from app.db.sql.user import UserDB
+from app.security.scim_token import SCIM_ACTOR
 from app.services.auth.passwords import Passwords
 from app.services.portal.member_status import MemberStatus
 from app.services.scim.refusals import OffEveryDomain
@@ -101,7 +102,7 @@ class ScimService:
         # A provider may create somebody already deactivated — a leaver
         # synced for the first time. Honoured rather than assumed active.
         if not payload.active:
-            await self._member_status.set_everywhere(user.user_id, active=False)
+            await self._member_status.set_everywhere(user.user_id, active=False, by=SCIM_ACTOR)
             # Re-read so the response carries the deactivated flag. Kept
             # only if it finds the row: the account was created moments
             # ago, so a miss means something removed it concurrently, and
@@ -120,8 +121,9 @@ class ScimService:
         each organisation the person is in — see :class:`MemberStatus`.
         Deactivating withdraws every session the person holds, in the same
         statement, so a directory removal stops them on their next request
-        rather than when their token happens to expire.
+        rather than when their token happens to expire, and revokes their
+        phones, so nothing they sign on one verifies from then on.
         """
-        await self._member_status.set_everywhere(user_id, active=active)
+        await self._member_status.set_everywhere(user_id, active=active, by=SCIM_ACTOR)
         logger.info('scim: %s %s', 'deactivated' if not active else 'reactivated', user_id)
         return await self._users.get_by_user_id(user_id)

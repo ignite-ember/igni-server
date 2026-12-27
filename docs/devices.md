@@ -10,9 +10,9 @@ signing keys, made in the phone's secure hardware:
 
 Each key's `kid` is its RFC 7638 thumbprint, which a signed decision
 names. Only an active device's keys verify: revoking a device (the
-person, from the phone or by Sign Out) takes its keys out of the person's
-active keys at once, and keeps the record, so a decision it signed can
-still be traced to it. The phone's side is igni mobile's
+person, from the phone or by Sign Out, or an admin, below) takes its keys
+out of the person's active keys at once, and keeps the record, so a
+decision it signed can still be traced to it. The phone's side is igni mobile's
 `clients/web/src/mobile/device.ts`; `tests/test_a_device_binding_is_the_one_the_phone_makes.py`
 pins the hashes both sides compute.
 
@@ -43,6 +43,38 @@ organisation and the session's `iat`). A refusal is
 | 409 | `key_registered` | One of the keys is registered already. |
 | 409 | `too_many_devices` | The person has 10 active devices. |
 | 403 | `no_organisation` | The person is in no organisation. |
+
+## Admins revoke phones, and leaving revokes them all
+
+A lost phone, or a leaver's, is a credential still out there. An admin of
+the organisation sees its phones and revokes any of them; not a member,
+and not a session an API key bought. A revocation is audited with whose
+phone it was (`detail.user_id`).
+
+| Route | Answer |
+| --- | --- |
+| `GET /v1/portal/devices` | `{"devices": [{"id", "user_id", "platform", "name", "created_at", "attested", "security_level", "revoked_at", "revoked_by"}]}`: the organisation's active phones, oldest first. `?user_id=` for one person's, `?revoked=true` for the revoked ones too. |
+| `DELETE /v1/portal/devices/{id}` | `204`; `404` for a phone that is not the organisation's or is revoked already. |
+
+The ways a person stops being a member revoke every phone of theirs, the
+way they already stop the person's sessions, VM credentials and API keys:
+
+- an admin deactivating them (`PATCH /v1/portal/team/{id}/status`): in
+  every organisation they are in, as the account is deactivated;
+- the identity provider deprovisioning them over SCIM, by `active: false`
+  or `DELETE /scim/v2/Users/{id}`: the same;
+- an admin removing them (`DELETE /v1/portal/team/{id}`): in that
+  organisation.
+
+`revoked_by` says who: the person's id, the admin's, or
+`scim:identity-provider`. Bringing a person back brings no phone back:
+they register theirs again, and igni mobile offers to.
+
+A decision signed before a revocation stays valid. The service that took
+it checked the signature then and keeps its record; nothing checks it
+again, and the phone's row and keys are kept, so the record still traces
+to the phone. A service that kept the person's keys may accept the
+revoked phone's signature for up to 30 seconds more (below).
 
 ## Services read a person's keys
 
