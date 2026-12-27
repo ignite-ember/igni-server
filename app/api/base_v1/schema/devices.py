@@ -149,7 +149,12 @@ class OrganisationDeviceList(BaseModel):
 
 
 DeviceRefusalError = Literal[
-    'no_organisation', 'challenge_unknown', 'attestation_refused', 'key_registered', 'too_many_devices'
+    'no_organisation',
+    'challenge_unknown',
+    'attestation_refused',
+    'key_registered',
+    'too_many_devices',
+    'revocation_list_unavailable',
 ]
 
 

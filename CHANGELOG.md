@@ -37,6 +37,11 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   any of them. Deactivation, by an admin or over SCIM, and removal from the organisation revoke every phone of the
   person's, so nothing they sign on one verifies from then on; decisions signed before stay valid. A person brought back
   registers their phone again.
+- **Google's revocation list of Android attestation keys, checked where asked** (`MOBILE_ANDROID_REVOCATION_LIST_URL`,
+  [docs/devices.md](docs/devices.md)): off by default, so nothing is fetched and Android attestation stays offline. Set
+  to Google's list or a mirror, an Android registration whose chain holds a revoked or suspended certificate is
+  refused, and one that cannot be checked is refused with `503 revocation_list_unavailable` without spending its
+  challenge. The list is kept for an hour, and the last one read stands in for a day when it cannot be read.
 
 ## [0.20.0] - 2026-12-24
 

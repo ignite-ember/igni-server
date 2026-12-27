@@ -12,14 +12,15 @@ the phone's two keys:
 - the phone's bootloader is locked and it booted a verified system;
 - the app that asked for it is igni mobile, signed with a certificate
   this deployment names (`MOBILE_ANDROID_CERT_FINGERPRINTS`);
-- the strong key cannot be used without a strong biometric, each time.
-
-Not checked: Google's revocation list of attestation keys, which is
-online (`android.googleapis.com/attestation/status`).
+- the strong key cannot be used without a strong biometric, each time;
+- where the deployment reads Google's revocation list
+  (`MOBILE_ANDROID_REVOCATION_LIST_URL`, `revocation_list.py`), no
+  certificate in the chain is on it.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime, timezone
 
 from cryptography import x509
@@ -58,8 +59,20 @@ class AndroidKeyVerifier:
         self._signers = {fingerprint.replace(':', '').upper() for fingerprint in signer_fingerprints}
         self._now = now
 
-    def verify(self, chain: list[str], *, jwk: Jwk, binding: DeviceBinding, role: str) -> str:
-        """Where the key lives (`tee` or `strongbox`); AttestationRefused saying why not."""
+    def verify(
+        self,
+        chain: list[str],
+        *,
+        jwk: Jwk,
+        binding: DeviceBinding,
+        role: str,
+        revoked: Mapping[int, str] | None = None,
+    ) -> str:
+        """Where the key lives (`tee` or `strongbox`); AttestationRefused saying why not.
+
+        `revoked` is Google's revocation list, where the deployment reads it:
+        each listed certificate's serial number, and why it is listed.
+        """
         what = f"the {role} key's attestation"
         if not self._signers:
             raise AttestationRefused(
@@ -67,6 +80,7 @@ class AndroidKeyVerifier:
             )
         certificates = CertificateChain.of_der([b64url_decode(der) for der in chain], what=what)
         certificates.verify(self._roots, now=self._now or datetime.now(timezone.utc), root_included=True)
+        self._not_revoked(certificates, revoked or {}, what=what)
         description = self._description(certificates, what=what)
         self._same_key(certificates.leaf, jwk, what=what)
         level = self._in_hardware(description, what=what)
@@ -79,6 +93,14 @@ class AndroidKeyVerifier:
         if role == 'strong':
             self._biometric_each_time(hardware, what=what)
         return level
+
+    @staticmethod
+    def _not_revoked(chain: CertificateChain, revoked: Mapping[int, str], *, what: str) -> None:
+        for certificate in chain.certificates:
+            if certificate.serial_number in revoked:
+                raise AttestationRefused(
+                    f"a certificate in {what} is on Google's revocation list ({revoked[certificate.serial_number]})"
+                )
 
     @staticmethod
     def _description(chain: CertificateChain, *, what: str) -> KeyDescription:

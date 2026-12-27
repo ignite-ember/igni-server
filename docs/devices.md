@@ -43,6 +43,7 @@ organisation and the session's `iat`). A refusal is
 | 409 | `key_registered` | One of the keys is registered already. |
 | 409 | `too_many_devices` | The person has 10 active devices. |
 | 403 | `no_organisation` | The person is in no organisation. |
+| 503 | `revocation_list_unavailable` | The deployment checks Android phones against Google's revocation list and could not read it; the challenge is not spent. |
 
 ## Admins revoke phones, and leaving revokes them all
 
@@ -120,8 +121,20 @@ made there, signs with EC P-256 and carries the challenge; the bootloader
 is locked and the system verified; the app that made it is
 `sh.igni.mobile`, signed with a certificate in
 `MOBILE_ANDROID_CERT_FINGERPRINTS`. The strong key must need a strong
-biometric each time it signs. Not checked: Google's online revocation
-list of attestation keys.
+biometric each time it signs.
+
+**Google's revocation list**, of attestation certificates whose keys
+leaked or whose phones' keystores had a flaw, is checked only where a
+deployment asks: set `MOBILE_ANDROID_REVOCATION_LIST_URL` to
+`https://android.googleapis.com/attestation/status`, or to a mirror of it
+for a deployment that cannot reach Google. Unset, nothing is fetched and
+the check above stays offline. Set, a chain holding a listed certificate,
+revoked or suspended, is refused (`attestation_refused`, with Google's
+reason). The list is read when an Android phone registers and kept for an
+hour; if it cannot be read, the last list read in the past day stands in,
+and with none the registration is refused with `503`
+`revocation_list_unavailable`, before its challenge is spent, so the phone
+can try again with it. An iPhone's registration never reads it.
 
 **App Attest** (`{"format": "apple-app-attest", "key_id", "object"}`) is
 checked as Apple's "Validating apps that connect to your server" says:
@@ -156,3 +169,4 @@ unset, refuses every attested registration from it and says which.
 | `MOBILE_ANDROID_CERT_FINGERPRINTS` | `[]` | SHA-256 fingerprints of igni mobile for Android's signing certificates, as JSON. |
 | `MOBILE_APP_ATTEST_ENVIRONMENT` | `production` | `development` accepts Xcode's debug builds. |
 | `MOBILE_ALLOW_UNATTESTED_DEVICES` | `false` | Labs only. |
+| `MOBILE_ANDROID_REVOCATION_LIST_URL` | empty | Google's revocation list of Android attestation keys, or a mirror; empty checks none and fetches nothing. |

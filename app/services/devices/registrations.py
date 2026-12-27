@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime, timezone
 import secrets
 
 from fastapi import status
 
 from app.api.base_v1.schema.devices import (
+    AndroidKeyAttestation,
     DeviceChallenge,
     DeviceKids,
     DeviceList,
@@ -24,6 +26,7 @@ from app.security.producer import ProducerCaller
 from app.services.devices.attestations import Attestations, AttestedDevice
 from app.services.devices.binding import DeviceBinding
 from app.services.devices.errors import AttestationRefused, DeviceRegistrationRefused
+from app.services.devices.revocation_list import AndroidRevocationList, RevocationListUnavailable
 
 #: More phones than anyone carries; a cap on what one leaked session can register.
 MAX_ACTIVE_DEVICES = 10
@@ -36,10 +39,12 @@ class DeviceRegistrations:
         attestations: Attestations,
         devices: DevicesDB | None = None,
         challenges: DeviceChallengeDB | None = None,
+        revocation_list: AndroidRevocationList | None = None,
     ) -> None:
         self._attestations = attestations
         self._devices = devices or DevicesDB()
         self._challenges = challenges or DeviceChallengeDB()
+        self._revocation_list = revocation_list
 
     async def challenge(self, caller: ProducerCaller, *, session_issued_at: int) -> DeviceChallenge:
         pending = PendingDeviceChallenge(
@@ -52,6 +57,8 @@ class DeviceRegistrations:
     ) -> tuple[DeviceRegistered, AttestedDevice]:
         """The registered device and what its attestation settled; DeviceRegistrationRefused saying why not."""
         org_id = self._org(caller)
+        # Before the challenge is spent: a phone refused for want of the list may ask again with it.
+        revoked = await self._revoked(registration)
         pending = await self._challenges.redeem(registration.challenge)
         if pending != PendingDeviceChallenge(user_id=caller.id, org_id=org_id, session_issued_at=session_issued_at):
             raise self._refused(
@@ -62,7 +69,7 @@ class DeviceRegistrations:
         binding = DeviceBinding(registration.challenge, quick=registration.keys.quick, strong=registration.keys.strong)
         try:
             self._keys_hold_together(registration, binding)
-            attested = self._attestations.check(registration, binding)
+            attested = self._attestations.check(registration, binding, revoked=revoked)
         except AttestationRefused as refused:
             raise self._refused(
                 'attestation_refused', refused.reason, status.HTTP_422_UNPROCESSABLE_CONTENT
@@ -101,6 +108,20 @@ class DeviceRegistrations:
         return await self._devices.revoke(
             self._org(caller), user_id=caller.id, device_id=device_id, by=caller.id, at=datetime.now(timezone.utc)
         )
+
+    async def _revoked(self, registration: DeviceRegistration) -> Mapping[int, str]:
+        """Google's revocation list, for an Android key attestation where the deployment reads it."""
+        if self._revocation_list is None or not isinstance(registration.attestation, AndroidKeyAttestation):
+            return {}
+        try:
+            return await self._revocation_list.revoked()
+        except RevocationListUnavailable as unavailable:
+            raise self._refused(
+                'revocation_list_unavailable',
+                'This server checks Android phones against Google’s revocation list and could not read it: '
+                'try again later.',
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+            ) from unavailable
 
     @staticmethod
     def _org(caller: ProducerCaller) -> str:

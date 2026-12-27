@@ -570,6 +570,15 @@ class Settings(BaseSettings):
     mobile_allow_unattested_devices: bool = Field(
         default=False, description='Register phones that cannot attest, marked unattested (labs only)'
     )
+    #: Off by default, so nothing is fetched from Google: an air-gapped
+    #: deployment checks Android key attestation offline. Set, an Android
+    #: registration whose chain holds a revoked or suspended attestation
+    #: certificate is refused, and one that cannot be checked too.
+    mobile_android_revocation_list_url: str = Field(
+        default='',
+        description="Where to read Google's revocation list of Android attestation keys "
+        "(https://android.googleapis.com/attestation/status, or a mirror); empty checks none",
+    )
 
     @field_validator('mobile_ios_team_id')
     @classmethod
@@ -579,6 +588,15 @@ class Settings(BaseSettings):
         if team_id and not re.fullmatch(r'[A-Z0-9]{10}', team_id):
             raise ValueError(f'MOBILE_IOS_TEAM_ID {team_id!r} is not an Apple Team ID (ten letters and digits)')
         return team_id
+
+    @field_validator('mobile_android_revocation_list_url')
+    @classmethod
+    def _a_list_address(cls, value: str) -> str:
+        """An http(s) address, or nothing; anything else would never be read and refuse every Android phone."""
+        url = value.strip()
+        if url and not re.fullmatch(r'https?://[^\s/]+(/\S*)?', url):
+            raise ValueError(f'MOBILE_ANDROID_REVOCATION_LIST_URL {url!r} is not an http(s) address')
+        return url
 
     @field_validator('mobile_android_cert_fingerprints')
     @classmethod

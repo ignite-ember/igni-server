@@ -28,6 +28,7 @@ from app.services.devices.app_attest import AppAttestVerifier
 from app.services.devices.attestations import Attestations
 from app.services.devices.errors import DeviceRegistrationRefused
 from app.services.devices.registrations import DeviceRegistrations
+from app.services.devices.revocation_list import AndroidRevocationList
 from app.services.devices.trust_roots import AttestationRoots
 
 router = APIRouter(prefix='/me/devices', dependencies=[Depends(no_api_key_session)])
@@ -43,6 +44,11 @@ _REFUSALS: dict[int | str, dict[str, object]] = {
     422: {
         'model': DeviceRefusal,
         'description': '`attestation_refused`: the attestation does not show a trusted phone',
+    },
+    503: {
+        'model': DeviceRefusal,
+        'description': '`revocation_list_unavailable`: Google’s revocation list, which this server checks Android '
+        'phones against, could not be read',
     },
 }
 
@@ -65,7 +71,8 @@ def registrations(roots: AttestationRoots = Depends(attestation_roots)) -> Devic
         ),
         allow_unattested=settings.mobile_allow_unattested_devices,
     )
-    return DeviceRegistrations(attestations=attestations)
+    url = settings.mobile_android_revocation_list_url
+    return DeviceRegistrations(attestations=attestations, revocation_list=AndroidRevocationList(url) if url else None)
 
 
 @router.post('/challenge', response_model=DeviceChallenge)

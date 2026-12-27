@@ -4913,7 +4913,8 @@
               "challenge_unknown",
               "attestation_refused",
               "key_registered",
-              "too_many_devices"
+              "too_many_devices",
+              "revocation_list_unavailable"
             ],
             "title": "Error",
             "type": "string"
@@ -24922,6 +24923,16 @@
               }
             },
             "description": "`attestation_refused`: the attestation does not show a trusted phone"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRefusal"
+                }
+              }
+            },
+            "description": "`revocation_list_unavailable`: Google’s revocation list, which this server checks Android phones against, could not be read"
           }
         },
         "security": [

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from pydantic import BaseModel
 
 from app.api.base_v1.schema.devices import (
@@ -37,7 +39,10 @@ class Attestations:
         self._apple = apple
         self._allow_unattested = allow_unattested
 
-    def check(self, registration: DeviceRegistration, binding: DeviceBinding) -> AttestedDevice:
+    def check(
+        self, registration: DeviceRegistration, binding: DeviceBinding, *, revoked: Mapping[int, str] | None = None
+    ) -> AttestedDevice:
+        """What the attestation settles; AttestationRefused saying why not. `revoked`: Google's list, where read."""
         attestation = registration.attestation
         if isinstance(attestation, NoAttestation):
             if not self._allow_unattested:
@@ -55,12 +60,21 @@ class Attestations:
                 client_data_hash=binding.client_data_hash(),
             )
             return AttestedDevice(attested=True, security_level='app-attest', app_attest=key)
-        return AttestedDevice(attested=True, security_level=self._android_level(attestation, registration, binding))
+        return AttestedDevice(
+            attested=True, security_level=self._android_level(attestation, registration, binding, revoked or {})
+        )
 
     def _android_level(
-        self, attestation: AndroidKeyAttestation, registration: DeviceRegistration, binding: DeviceBinding
+        self,
+        attestation: AndroidKeyAttestation,
+        registration: DeviceRegistration,
+        binding: DeviceBinding,
+        revoked: Mapping[int, str],
     ) -> str:
-        quick = self._android.verify(attestation.quick, jwk=registration.keys.quick, binding=binding, role='quick')
-        strong = self._android.verify(attestation.strong, jwk=registration.keys.strong, binding=binding, role='strong')
+        keys = registration.keys
+        quick = self._android.verify(attestation.quick, jwk=keys.quick, binding=binding, role='quick', revoked=revoked)
+        strong = self._android.verify(
+            attestation.strong, jwk=keys.strong, binding=binding, role='strong', revoked=revoked
+        )
         # The weaker of the two: a decision may be signed with either.
         return 'strongbox' if quick == strong == 'strongbox' else 'tee'

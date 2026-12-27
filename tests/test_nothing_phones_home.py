@@ -70,6 +70,9 @@ _ALLOWED_HOSTS: dict[str, str] = {
     'bedrock.{}.amazonaws.com': "a region's Bedrock control plane, asked for its models only when an admin tests or "
     'refreshes a bedrock connection in that region, and by its health check',
     '{}-aiplatform.googleapis.com': "a region's Vertex AI host, only for a Vertex backend in that region",
+    # Google's revocation list of Android attestation keys, read only when an
+    # operator sets MOBILE_ANDROID_REVOCATION_LIST_URL to it (docs/devices.md).
+    'android.googleapis.com': "Google's attestation revocation list, only with MOBILE_ANDROID_REVOCATION_LIST_URL set",
     # The customer's own key service, called only with SECRET_KMS_PROVIDER set.
     'cloudkms.googleapis.com': "Google Cloud KMS, only when the operator keeps stored secrets under a key there",
     'vault.azure.net': 'the Entra ID scope Azure Key Vault tokens are issued for, never fetched',
@@ -333,9 +336,9 @@ class TestNoTelemetryDependency:
         lock = (_ROOT / 'uv.lock').read_text()
 
         # A package that is definitely there, matched the same way.
-        assert re.search(r'^name = "fastapi"$', lock, re.M), (
-            'the lock-file format has changed and the telemetry scan is matching nothing'
-        )
+        assert re.search(
+            r'^name = "fastapi"$', lock, re.M
+        ), 'the lock-file format has changed and the telemetry scan is matching nothing'
 
     def test_the_portal_has_none(self):
         import json
