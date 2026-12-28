@@ -19,6 +19,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.api.base_v1.schema.approvals import GroupApprovalRules, GroupApprovals, PackApprovals
 from app.db.sql.group_approvals import GroupApprovalsDB, StoredGroupApprovals
+from app.db.sql.group_summaries import GroupSummariesDB
 from app.db.sql.models.org_app import ASK
 from app.db.sql.team import TeamDB
 
@@ -40,10 +41,12 @@ class GroupApprovalsService:
         *,
         store: GroupApprovalsDB | None = None,
         team: TeamDB | None = None,
+        groups: GroupSummariesDB | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._store = store or GroupApprovalsDB()
         self._team = team or TeamDB()
+        self._groups = groups or GroupSummariesDB()
         self._clock = clock or (lambda: datetime.now(timezone.utc))
 
     async def of_group(self, org_id: str, group_id: str) -> GroupApprovals:
@@ -94,6 +97,20 @@ class GroupApprovalsService:
             docchain_project=settings.docchain_project,
             approvers=approvers or None,
         )
+
+    async def approvers_of(self, org_id: str, user_id: str) -> set[str]:
+        """Who decides the person's asks: the active approvers their group names, as their pack names them.
+
+        Empty for a person in no group, or whose group names nobody, in which case they decide their own agent's
+        asks. Read only: a person in no group is not put in one here.
+        """
+        group = await self._groups.get_active_user_group_summary(user_id, org_id)
+        if group is None or group.org_id != org_id:
+            return set()
+        stored = await self._store.of_group(org_id, group.id)
+        if stored is None or not stored.approvers:
+            return set()
+        return await self._team.active_among(org_id, stored.approvers)
 
     @staticmethod
     def _read(stored: StoredGroupApprovals, *, group_id: str) -> GroupApprovals:
