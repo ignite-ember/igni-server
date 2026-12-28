@@ -997,7 +997,7 @@ covers **all of them**, so the person has one list, one count and one
 | `GET /v1/notifications?unread_only=&source=&limit=` | the person's notifications from every organisation they are in, merged newest first: `id`, `org_id` (where it happened), `source` (extension id), `kind`, `title`, `body`, `actor`, `target`, `created_at`, `delivered_at`, `read_at`. `limit` is over the merged list. Listing marks what it answers delivered — only that. |
 | `GET /v1/notifications/counts` | `{"unread": n, "by_source": {"igni.docchain": 2, ...}}`, summed over every organisation — the badge on each extension |
 | `POST /v1/notifications/read` `{"ids": [...]}` or `{"source": "..."}` or `{}` (all) | marks read, in every organisation; ids need not say which |
-| `GET /v1/notifications/stream` | server-sent events carrying only a cursor: "something changed for you", whichever organisation it changed in. The host lists again when woken; correctness never depends on the stream. |
+| `GET /v1/notifications/stream` | server-sent events carrying only a cursor: "something changed for you", whichever organisation it changed in (`waiting`; `approval` when it is an ask waiting for you to decide on it, `docs/docchain-decisions.md`). The host lists again when woken; correctness never depends on the stream. |
 
 A membership that ends takes its organisation's notifications with it:
 from then on that organisation is not read, so its notifications leave

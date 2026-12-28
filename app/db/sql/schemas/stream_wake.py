@@ -6,8 +6,9 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-#: `waiting`: there is something newer in the list. `policy`: the person's group or its mode changed.
-StreamEvent = Literal['waiting', 'policy']
+#: `waiting`: there is something newer in the list. `policy`: the person's group or its mode changed. `approval`:
+#: something newer in the list, and it is an ask waiting for the person to decide on it.
+StreamEvent = Literal['waiting', 'policy', 'approval']
 
 
 class StreamWake(BaseModel):

@@ -24,12 +24,15 @@ async def shipped(
     *,
     permissions: dict[str, object] | None = None,
     vm: dict[str, object] | None = None,
+    contributes: dict[str, object] | None = None,
 ) -> RegisteredService:
     """An approved service that has uploaded its extension, approved by every organisation that exists now."""
     service = RegisteredService(name=extension_id, base_url=f'https://{extension_id.split(".")[-1]}.example.com')
     await service.approve()
     await service.approve_everywhere()
-    response = await upload(client, service, extension_id, '1.0.0', permissions=permissions, vm=vm)
+    response = await upload(
+        client, service, extension_id, '1.0.0', permissions=permissions, vm=vm, contributes=contributes
+    )
     assert response.status_code == 200, response.text
     return service
 
@@ -42,6 +45,7 @@ async def upload(
     *,
     permissions: dict[str, object] | None = None,
     vm: dict[str, object] | None = None,
+    contributes: dict[str, object] | None = None,
 ) -> Response:
     """The service uploading a version of its extension; igni's answer."""
     manifest: dict[str, object] = {'id': extension_id, 'version': version, 'name': extension_id}
@@ -49,6 +53,8 @@ async def upload(
         manifest['permissions'] = permissions
     if vm is not None:
         manifest['vm'] = vm
+    if contributes is not None:
+        manifest['contributes'] = contributes
     bundle = ExtensionBundle.of(manifest)
     response = await client.put(
         f'/clients/{service.client_id}/extension',

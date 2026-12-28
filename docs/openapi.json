@@ -24952,6 +24952,18 @@
                   },
                   "WatchEvent": {
                     "properties": {
+                      "approvers": {
+                        "items": {
+                          "$ref": "#/$defs/WatchRecipient"
+                        },
+                        "title": "Approvers",
+                        "type": "array"
+                      },
+                      "approvers_more": {
+                        "default": false,
+                        "title": "Approvers More",
+                        "type": "boolean"
+                      },
                       "at": {
                         "format": "date-time",
                         "title": "At",
@@ -26235,7 +26247,7 @@
     },
     "/v1/notifications/stream": {
       "get": {
-        "description": "Server-sent events saying \"there is something newer for you\".\n\nLossy, in-process, and carrying a cursor rather than contents; the\nlist is what is true.",
+        "description": "Server-sent events saying \"there is something newer for you\".\n\n``waiting``, or ``approval`` when it is an ask waiting for you to\ndecide on it; ``policy`` when your group policy changed. Lossy, and\ncarrying a cursor rather than contents; the list is what is true.",
         "operationId": "stream_notifications_v1_notifications_stream_get",
         "parameters": [
           {
