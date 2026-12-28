@@ -5,9 +5,9 @@ an `agent_action` document and the run waits (DocChain's `docs/DECISIONS_AND_APP
 approver may decide from the phone, the portal or DocChain itself, while nobody has the asking run's window open.
 This is how igni server hears of it and wakes that run.
 
-**Status:** built: the webhook route, the check, the drop of repeats, the wake (SRV-4, SRV-6). Not built: telling
-approvers that an ask waits for them (SRV-5: `pending` events are taken and handed to `AskNotices`, which only logs);
-igni server making the watch itself (an org admin makes it, below).
+**Status:** built: the webhook route, the check, the drop of repeats, the wake (SRV-4, SRV-6), and telling approvers
+that an ask waits for them (SRV-5). Not built: igni server making the watch itself (an org admin makes it, below), and
+reaching a phone whose app is closed (push, SRV-7).
 
 ## The watch
 
@@ -55,8 +55,31 @@ No igni token: DocChain signs each call, and the signature is the authentication
 
 ## `pending`: an ask waits (SRV-5)
 
-Handed to `AskNotices.waiting(org_id, event)`. SRV-5 makes this an `approval` notification to each approver the ask's
-policy names, carrying only the organisation and the document's slug.
+Handed to `AskNotices.waiting(docchain, event)`. A `pending` event names the ask's approvers (`approvers`: the people
+its policy names in DocChain, a group as its members, while they may read it; DocChain's `docs/WATCHES.md`,
+"Decisions"), apart from its `recipients`, the run's starter. Each approver gets one notification from DocChain's
+extension:
+
+```json
+{"org_id": "…", "source": "igni.docchain", "kind": "approval", "title": "An agent is waiting for your approval",
+ "body": "", "actor": "", "target": {"page": "igni.docchain", "params": {"slug": "<the ask's slug>"}}}
+```
+
+- **The organisation and the slug, nothing more.** Not the tool, its input or who asked: the approver reads the ask
+  in DocChain, as they may. The target opens DocChain's page at the ask; an extension without that page gets no
+  target.
+- **Only the organisation's people.** An approver who is not an active member is told nothing, as with any service's
+  notification (`docs/service-identity.md` §10.1).
+- **Once per version.** Keyed `approval:<document_id>:<n>`: the same version sent again tells nobody twice, and a later
+  version that waits is told again.
+- **Within seconds, without push.** The people told are woken with an `approval` event on their notification stream
+  (`GET /v1/notifications/stream`: `event: approval`, its `id` the cursor, as `waiting` has), on every server process:
+  the wake travels through Postgres `NOTIFY` (`igni_approval_waiting`), as a changed group policy does, because
+  DocChain's call reaches one replica and the approver's stream may be held by another. A client that does not know
+  `approval` reads it as `waiting`, so igni reads the list, its counts move, and igni mobile reads its asks again.
+- **Taken either way.** An ask naming nobody, more than DocChain lists (over 1,000: the first 1,000 are told), or
+  arriving while DocChain's extension is not uploaded is logged and taken; a failed write fails the call, and DocChain
+  sends it again.
 
 ## `decided`: the run that asked is woken (SRV-6)
 

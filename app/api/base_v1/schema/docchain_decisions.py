@@ -45,6 +45,10 @@ class WatchEvent(BaseModel):
     recipients: list[WatchRecipient] = Field(default_factory=list)
     recipients_more: bool = False
     decision: DecisionMark | None = None
+    #: A `pending` event's deciders: the people the ask's policy names, a group as its members, while they may read it.
+    approvers: list[WatchRecipient] = Field(default_factory=list)
+    #: More deciders than `approvers` lists (over 1,000).
+    approvers_more: bool = False
 
 
 class WatchBatch(BaseModel):

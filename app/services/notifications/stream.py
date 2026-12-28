@@ -36,6 +36,8 @@ EVENT_WAITING = 'waiting'
 EVENT_RECONNECT = 'reconnect'
 #: Your group or its mode changed; fetch your group pack again.
 EVENT_POLICY = 'policy'
+#: There is something newer, and it is an ask waiting for you to decide on it; read the list, or your asks.
+EVENT_APPROVAL = 'approval'
 #: A policy frame: no id, so the client's place in the list stays where it was.
 POLICY_FRAME = f'event: {EVENT_POLICY}\ndata: 1\n\n'
 
@@ -153,6 +155,8 @@ class NotificationChannel:
             return KEEPALIVE_FRAME
         if wake.event == EVENT_POLICY:
             return POLICY_FRAME
+        if wake.event == EVENT_APPROVAL:
+            return self._frame(wake.cursor, EVENT_APPROVAL)
         return self._frame(wake.cursor, EVENT_WAITING)
 
     def _frame(self, cursor: str, event: str) -> str:
