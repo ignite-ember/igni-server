@@ -15,6 +15,15 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **A group's approval settings reach its people's igni.** An org admin sets a group's tier rules, the tier from which a
+  decision has to be signed on a phone, the DocChain project requests go to and who decides them: the **Approvals**
+  section of the group's **General** tab, or `GET` and `PUT /v1/portal/groups/{group_id}/approvals`, audited. Each
+  person in the group gets them in their signed pack as `approvals`, with mode `ask`; a group without settings leaves
+  the pack, its signature and its ETag as they were. Tenant migration t0063 adds `org_groups.approvals` and
+  `org_group_approvers` ([docs/group-approvals.md](docs/group-approvals.md)).
+
 ## [0.20.0] - 2026-12-24
 
 **Stored secrets can be kept under your own key service**, **a VM profile says whether people get a terminal and the

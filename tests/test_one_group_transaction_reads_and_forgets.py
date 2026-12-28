@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.sql.group_approvals import GroupApprovalsDB
 from app.db.sql.group_entries import GroupEntriesDB
 from app.db.sql.group_extensions import GroupExtensionsDB
 from app.db.sql.group_members import GroupMembersDB
@@ -156,6 +157,7 @@ class TestWritingAGroup:
                     members=GroupMembersDB(),
                     entries=GroupEntriesDB(),
                     extensions=GroupExtensionsDB(),
+                    approvals=GroupApprovalsDB(),
                 )
                 await tx.add(row)
 

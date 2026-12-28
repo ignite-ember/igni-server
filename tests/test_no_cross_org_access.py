@@ -72,6 +72,8 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     ('PATCH', '/portal/groups/{group}/entries/{other}'),
     ('DELETE', '/portal/groups/{group}/entries/{other}'),
     ('POST', '/portal/groups/{group}/entries/{other}/reset'),
+    ('GET', '/portal/groups/{group}/approvals'),
+    ('PUT', '/portal/groups/{group}/approvals'),
     ('GET', '/portal/groups/{group}/extensions'),
     ('PUT', '/portal/groups/{group}/extensions/{other}'),
     ('GET', '/portal/groups/{group}/members'),

@@ -163,7 +163,7 @@ Entry content is capped at 256 KB and the entry name must be a plain filename (l
 
 **An agent file igni would not load is refused when it is saved**, with a `422` saying why, rather than saved and then failing in every session of the group: missing or unparseable front matter (or front matter that is not a mapping), a missing `name` or `description`, an `mcp_servers` that is neither a list of names nor `none`, and section markers igni's loader refuses (a `{{PERSISTING}}` inside a section, for one). The main agent is held to the marker rules only, since igni reads only its body.
 
-A group's page has the tabs **General** (its name, where igni runs, unchecked mode, its default model and its cloud workspace profile), **People**, **Configuration** (its entries), **Extensions** and, for the organisation's admins, **Secrets** (see *Named secrets* below).
+A group's page has the tabs **General** (its name, where igni runs, unchecked mode, approvals, its default model and its cloud workspace profile), **People**, **Configuration** (its entries), **Extensions** and, for the organisation's admins, **Secrets** (see *Named secrets* below).
 
 Members pick changes up by polling `GET /v1/portal/me/group/pack`, which is ETag-revalidated: an unchanged pack costs a 304 with no body. The client re-asks when its cache is over **300 seconds** old, forces a conditional request at session start and at sign-in, and fetches at once when igni server's notification stream sends a `policy` event — the person moved to another group or out of one, their group deleted, its mode changed (igni-core 1.0.14 and later). A pack that failed to load is asked for again on the next look. It materialises entries under `~/.igni/group-policy/<kind>/` — agents as `<name>.md`, skills as `<name>/SKILL.md`, workflows `.mjs`, tools `.py`, scripts `.sh` (executable), MCPs `.json`. A hook reaches a script its own group ships through the `{group_scripts}` placeholder, which the client expands to wherever it put them. Disabled entries are omitted from the pack entirely.
 
@@ -185,6 +185,30 @@ app's workflow cannot choose it.
 curl -X PATCH https://igni.example.com/v1/portal/groups/$GROUP_ID \
   -H "Authorization: Bearer $TOKEN" -H "X-Org-Id: $ORG_ID" \
   -H 'Content-Type: application/json' -d '{"allow_unchecked": true}'
+```
+
+### Approvals
+
+A group's approval settings say how serious each request an agent makes to act is, where it is recorded, who decides
+it, and from which tier the decision has to be signed on a phone. Org admins set them in the **Approvals** section of
+the group's **General** tab; the Default group takes them too:
+
+- **Tiers**: ordered rules, each a permission category (`shell_execute`, `git_destructive`, …) or a tool such as
+  `Bash(rm *)`, with a tier from 0 to 3. The first rule a request matches gives its tier; no match is tier 1. A tier
+  only labels a request: igni's rules still decide what is asked.
+- **DocChain project**: requests are published there, so they can be decided from a phone.
+- **Who decides**: people in the organisation. A person cannot decide their own requests, so name somebody else for
+  each person whose requests go to DocChain. Somebody who leaves the organisation stops being asked.
+- **Signed on a phone**: from this tier up, a decision has to be signed on the approver's phone.
+
+They reach each person in the group in their signed pack as `approvals`, at igni's next check, and a change is audited
+with the settings before and after. `docs/group-approvals.md` has the details.
+
+```bash
+curl -X PUT https://igni.example.com/v1/portal/groups/$GROUP_ID/approvals \
+  -H "Authorization: Bearer $TOKEN" -H "X-Org-Id: $ORG_ID" -H 'Content-Type: application/json' \
+  -d '{"tiers": [{"match": "git_destructive", "tier": 3}], "require_signed_from_tier": 2,
+       "docchain_project": "'$PROJECT_ID'", "approvers": ["'$APPROVER_ID'"]}'
 ```
 
 ### Switching a capability off for everyone

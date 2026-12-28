@@ -68,6 +68,7 @@ from .endpoints.portal import (
     docchain_decisions as portal_docchain_decisions,
     erasure,
     extension_priority,
+    group_approvals,
     group_entries,
     group_extensions,
     group_members,
@@ -138,6 +139,7 @@ portal_router.include_router(groups.router, tags=['Portal - Groups'])
 portal_router.include_router(group_members.router, tags=['Portal - Groups'])
 portal_router.include_router(group_entries.router, tags=['Portal - Groups'])
 portal_router.include_router(group_extensions.router, tags=['Portal - Groups'])
+portal_router.include_router(group_approvals.router, tags=['Portal - Groups'])
 portal_router.include_router(group_pack.router, tags=['Portal - Groups'])
 portal_router.include_router(portal_apps.router, tags=['Portal - Apps'])
 portal_router.include_router(portal_vm_profiles.router, tags=['Portal - VM profiles'])

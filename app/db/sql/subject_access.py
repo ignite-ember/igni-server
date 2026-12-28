@@ -27,6 +27,7 @@ from app.db.sql.schemas.subject_access import (
     AccountRow,
     AuditEventRow,
     DeploymentRoleRow,
+    GroupApproverRoleRow,
     GroupMembershipRow,
     ModelUsageRow,
     OrganisationMembershipRow,
@@ -108,6 +109,15 @@ class SubjectAccessDB(SubjectReads, metaclass=SingletonMeta):
             org_id,
             GroupMembershipRow,
             'SELECT group_id, added_by_user_id, added_at FROM org_group_members WHERE user_id = :u',
+            SubjectBinds(user_id=user_id),
+        )
+
+    async def group_approver_roles(self, org_id: str, *, user_id: str) -> list[GroupApproverRoleRow]:
+        """The groups whose people's asks they decide."""
+        return await self._org_rows(
+            org_id,
+            GroupApproverRoleRow,
+            'SELECT group_id, added_by_user_id, added_at FROM org_group_approvers WHERE user_id = :u',
             SubjectBinds(user_id=user_id),
         )
 

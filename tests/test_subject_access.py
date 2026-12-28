@@ -620,6 +620,7 @@ class TestTheExport:
             'organisation_memberships',
             'organisations_owned',
             'group_memberships',
+            'group_approver_roles',
             'model_usage',
             'own_activity',
             'things_they_created',
@@ -864,6 +865,9 @@ class _FakeDB:
         return []
 
     async def group_memberships(self, org_id: str, *, user_id: str) -> list:
+        return []
+
+    async def group_approver_roles(self, org_id: str, *, user_id: str) -> list:
         return []
 
     async def own_secrets(self, org_id: str, *, user_id: str) -> list:
@@ -1394,7 +1398,7 @@ class TestWhichSectionsAnExportReads:
             db=_FakeDB(), services=_RecordingServices(sections={'CodeIndex': {}})
         ).export(email='someone@example.com', org_id='org-1')
 
-        assert report.sections.present_count() == 12
+        assert report.sections.present_count() == 13
         assert report.sections.note is None
         assert report.sections.things_they_created == ThingsTheyCreated.model_validate(
             {name: [] for name in ThingsTheyCreated.model_fields}
