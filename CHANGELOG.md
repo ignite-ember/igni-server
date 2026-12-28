@@ -24,9 +24,11 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   registration, refusal and revocation is audited; a subject access request returns the person's phones and their keys'
   `kid`s, and the records of processing list them. New settings: `MOBILE_IOS_TEAM_ID`,
   `MOBILE_ANDROID_CERT_FINGERPRINTS`, `MOBILE_APP_ATTEST_ENVIRONMENT`. Tenant migration `t0064_devices`.
-- **Services read a person's phone keys** (`GET /v1/directory/people/{user_id}/device-keys`,
-  [docs/devices.md](docs/devices.md)): the person's active phone keys as a JWK set, each with its `kid` and `role`, for a
-  service checking a decision signed on a phone. Kept by the service for at most 30 seconds.
+- **Services, and a person's own igni, read phone keys** (`GET /v1/directory/people/{user_id}/device-keys`,
+  [docs/devices.md](docs/devices.md)): a person's active phone keys as a JWK set, each with its `kid` and `role`, for
+  checking a decision signed on a phone. A service reads anyone's in its organisation. A person's own session, on their
+  desktop or cloud VM, reads only their own keys and those of the approvers their group names; anyone else's is
+  answered as a non-member's. Kept by the caller for at most 30 seconds.
 - **The vendors' attestation roots ship with igni server** (`app/services/devices/roots/`): Google's three hardware
   attestation roots (RSA, ECDSA P-384 and ML-DSA-87) and the Apple App Attestation Root CA, each pinned by its SHA-256
   in `tests/test_the_vendor_attestation_roots.py`, so real phones register attested. An Android chain's own copy of

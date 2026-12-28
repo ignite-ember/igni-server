@@ -38,6 +38,7 @@ async def acme(db):
     service = RegisteredService()
     await service.approve(in_orgs=(str(org.id), str(globex.id)))
     return {
+        'ada': str(ada.user_id),
         'org': str(org.id),
         'globex': str(globex.id),
         'max': str(max_.user_id),
@@ -90,7 +91,7 @@ class TestTheKeySet:
         device_id, keys = await _phone(acme['org'], acme['max'])
         headers = await _service(client, acme, acme['org'])
 
-        response = await client.get(f"/directory/people/{acme['max']}/device-keys", headers=headers)
+        response = await client.get(f'/directory/people/{acme["max"]}/device-keys', headers=headers)
 
         assert response.status_code == 200, response.text
         assert response.headers['cache-control'] == 'private, max-age=30'
@@ -109,7 +110,7 @@ class TestTheKeySet:
         signature = keys.strong.sign(signed, ec.ECDSA(hashes.SHA256()))
         headers = await _service(client, acme, acme['org'])
 
-        listed = (await client.get(f"/directory/people/{acme['max']}/device-keys", headers=headers)).json()['keys']
+        listed = (await client.get(f'/directory/people/{acme["max"]}/device-keys', headers=headers)).json()['keys']
         strong = next(key for key in listed if key['role'] == 'strong')
 
         DeviceBinding.public_key(Jwk(kty=strong['kty'], crv=strong['crv'], x=strong['x'], y=strong['y'])).verify(
@@ -122,7 +123,7 @@ class TestTheKeySet:
         second, _ = await _phone(acme['org'], acme['max'], name='iPad')
         headers = await _service(client, acme, acme['org'])
 
-        listed = (await client.get(f"/directory/people/{acme['max']}/device-keys", headers=headers)).json()['keys']
+        listed = (await client.get(f'/directory/people/{acme["max"]}/device-keys', headers=headers)).json()['keys']
 
         assert [(key['device_id'], key['role']) for key in listed] == [
             (first, 'quick'),
@@ -134,7 +135,7 @@ class TestTheKeySet:
     async def test_somebody_with_no_phone_has_none(self, client, acme):
         headers = await _service(client, acme, acme['org'])
 
-        response = await client.get(f"/directory/people/{acme['max']}/device-keys", headers=headers)
+        response = await client.get(f'/directory/people/{acme["max"]}/device-keys', headers=headers)
 
         assert (response.status_code, response.json()) == (200, {'keys': []})
 
@@ -148,7 +149,7 @@ class TestWhatIsLeftOut:
         )
         headers = await _service(client, acme, acme['org'])
 
-        listed = (await client.get(f"/directory/people/{acme['max']}/device-keys", headers=headers)).json()['keys']
+        listed = (await client.get(f'/directory/people/{acme["max"]}/device-keys', headers=headers)).json()['keys']
 
         assert {key['device_id'] for key in listed} == {kept}
 
@@ -156,7 +157,7 @@ class TestWhatIsLeftOut:
         await _phone(acme['org'], acme['left'])
         headers = await _service(client, acme, acme['org'])
 
-        response = await client.get(f"/directory/people/{acme['left']}/device-keys", headers=headers)
+        response = await client.get(f'/directory/people/{acme["left"]}/device-keys', headers=headers)
 
         assert (response.status_code, response.json()) == (200, {'keys': []})
 
@@ -164,20 +165,30 @@ class TestWhatIsLeftOut:
         await _phone(acme['globex'], acme['gus'])
         headers = await _service(client, acme, acme['org'])
 
-        response = await client.get(f"/directory/people/{acme['gus']}/device-keys", headers=headers)
+        response = await client.get(f'/directory/people/{acme["gus"]}/device-keys', headers=headers)
 
         assert (response.status_code, response.json()) == (404, {'detail': 'Not a member of this organisation'})
 
 
 class TestWhoMayAsk:
-    async def test_a_person_may_not(self, client, acme):
-        response = await client.get(
-            f"/directory/people/{acme['max']}/device-keys", headers=auth_header(make_token(acme['max']))
+    async def test_a_person_only_for_themselves_and_their_approvers(self, client, acme):
+        """Max's own igni reads Max's keys, and Ada's only if she approves for Max's group.
+
+        The rest is in `test_a_persons_igni_reads_its_approvers_phone_keys`.
+        """
+        ada = await client.get(
+            f'/directory/people/{acme["ada"]}/device-keys',
+            headers=auth_header(make_token(acme['max'], org_id=acme['org'])),
+        )
+        own = await client.get(
+            f'/directory/people/{acme["max"]}/device-keys',
+            headers=auth_header(make_token(acme['max'], org_id=acme['org'])),
         )
 
-        assert response.status_code == 401
+        assert (ada.status_code, ada.json()) == (404, {'detail': 'Not a member of this organisation'})
+        assert (own.status_code, own.json()) == (200, {'keys': []})
 
     async def test_nobody_without_a_token(self, client, acme):
-        response = await client.get(f"/directory/people/{acme['max']}/device-keys")
+        response = await client.get(f'/directory/people/{acme["max"]}/device-keys')
 
         assert response.status_code == 401

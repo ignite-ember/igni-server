@@ -24858,7 +24858,7 @@
     },
     "/v1/directory/people/{user_id}/device-keys": {
       "get": {
-        "description": "The person's active phone keys, oldest phone first.",
+        "description": "The person's active phone keys, oldest phone first.\n\nFor a registered service, anyone's in its organisation. For a person's own igni, their own and those of the\napprovers their group names; anyone else's is answered as a non-member's (404).",
         "operationId": "device_keys_v1_directory_people__user_id__device_keys_get",
         "parameters": [
           {

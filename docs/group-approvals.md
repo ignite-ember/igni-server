@@ -22,6 +22,11 @@ whom it acts for. So the person may decide what their own igni asked, and the ag
 approvers decide instead of the person, as named; the person is one of them only when the group names them too. From
 `require_signed_from_tier` up, whoever decides signs on their phone.
 
+The person's igni checks that signature itself before the call runs, against the decider's active phone keys from
+`GET /v1/directory/people/{user_id}/device-keys` ([devices.md](devices.md)). With their own session it reads only
+their own keys and those of the active approvers their group names, which are the only decisions on their asks it acts
+on; anyone else's is answered as a non-member's.
+
 ## Setting them
 
 | Call | Does |
@@ -57,7 +62,7 @@ nobody who left is asked to decide.
 
 igni-core reads the claim as `ApprovalsPolicy` (its `src/igni_core/core/sandbox_approvals/schemas.py`), the same way for
 a person's pack as for a VM's. Stamping an ask with its tier and its signing tier, and publishing it to the project, are
-in igni-core's approvals branches (CORE-4 to CORE-6), not yet in a release.
+in igni-core's approvals branches (CORE-4 to CORE-6, and CORE-11 for checking the signature), not yet in a release.
 
 ## Where they are kept
 

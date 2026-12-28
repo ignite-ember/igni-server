@@ -76,12 +76,21 @@ again, and the phone's row and keys are kept, so the record still traces
 to the phone. A service that kept the person's keys may accept the
 revoked phone's signature for up to 30 seconds more (below).
 
-## Services read a person's keys
+## Who reads a person's keys
 
-A service checking a decision signed on a phone (DocChain) reads the
-person's active keys with its service token, for the organisation the
-token names, like the rest of the directory
-([service-identity.md](service-identity.md) §7):
+Two kinds of caller check a decision signed on a phone against the
+person's active keys, for the organisation their token names:
+
+- a service (DocChain), with its service token, like the rest of the
+  directory ([service-identity.md](service-identity.md) §7), for anyone in
+  that organisation;
+- a person's own igni, with their session on their desktop or their cloud
+  VM, before it runs the call a decision allows. It reads only the
+  person's own keys and those of the approvers their group names
+  ([group-approvals.md](group-approvals.md)); with nobody named, only the
+  person's own. Anyone else's is answered as somebody who is not a member
+  (the same 404), so the route tells a person nothing about who is in the
+  organisation.
 
 `GET /v1/directory/people/{user_id}/device-keys` answers a JWK set, oldest
 phone first:
@@ -93,10 +102,11 @@ phone first:
 ```
 
 A revoked phone's keys are not in it, and a former member's set is empty;
-somebody who is not a member is a 404. A service keeps the answer at most
+somebody who is not a member is a 404. A caller keeps the answer at most
 `Cache-Control: private, max-age=30`, so a revoked key verifies for at most
-30 seconds after it was revoked, at a service that kept it. A person's
-own session, an app's or a platform client's token is refused.
+30 seconds after it was revoked, at a caller that kept it. An approver
+taken off the group, or who left, is no longer readable by the group's
+people. An app's or a platform client's token is refused.
 
 ## What the attestation must show
 
