@@ -130,7 +130,7 @@ async def test_the_gateway_and_services_hear_of_it_within_a_second(client, world
         'revocations'
     ]
 
-    [entry] = waited.json()['revocations']
+    entry, agent = waited.json()['revocations']
     assert (entry['kind'], entry['org_id'], entry['subject_id'], entry['reason']) == (
         'person',
         acme.org_id,
@@ -140,7 +140,9 @@ async def test_the_gateway_and_services_hear_of_it_within_a_second(client, world
     assert entry['incarnation']
     assert entry['not_before_ms'] >= int(time.time() * 1000) - 5000
     assert answered - removed_at < 1.0
-    assert [e['subject_id'] for e in seen_by_service] == [ada]
+    # Their agent's token stops with theirs (`docs/service-identity.md` §9.3).
+    assert agent == {**entry, 'kind': 'app', 'subject_id': f'agent-{ada}', 'incarnation': None}
+    assert [e['subject_id'] for e in seen_by_service] == [ada, f'agent-{ada}']
 
 
 async def test_the_feed_long_poll_answers_on_the_change(client, world):
@@ -166,9 +168,9 @@ async def test_withdrawn_sessions_are_revoked_in_every_organisation(client, worl
     start = (await client.get('/platform/revocations', headers=world['gateway'])).json()['cursor']
 
     await client.post('/portal/me/revoke-sessions', headers=auth_header(world['session']))
-    [entry] = (await client.get('/platform/revocations', params={'since': start}, headers=world['gateway'])).json()[
-        'revocations'
-    ]
+    entry, agent = (
+        await client.get('/platform/revocations', params={'since': start}, headers=world['gateway'])
+    ).json()['revocations']
 
     assert (entry['kind'], entry['org_id'], entry['subject_id'], entry['reason']) == (
         'person',
@@ -176,6 +178,7 @@ async def test_withdrawn_sessions_are_revoked_in_every_organisation(client, worl
         world['ada'],
         'sessions_withdrawn',
     )
+    assert (agent['kind'], agent['org_id'], agent['subject_id']) == ('app', None, f'agent-{world["ada"]}')
 
 
 async def test_a_deleted_app_or_space_token_is_refused_at_once(client):
@@ -216,7 +219,7 @@ async def test_a_service_lists_what_it_serves_and_follows_them_all_on_one_cursor
     ).json()['revocations']
 
     assert served == {'organisations': [{'org_id': acme.org_id, 'name': 'acme'}]}
-    assert [(e['org_id'], e['subject_id']) for e in every] == [(acme.org_id, ada)]
+    assert [(e['org_id'], e['subject_id']) for e in every] == [(acme.org_id, ada), (acme.org_id, f'agent-{ada}')]
 
 
 async def test_revocations_are_exact_to_the_millisecond(client, world):
@@ -224,9 +227,9 @@ async def test_revocations_are_exact_to_the_millisecond(client, world):
     start = (await client.get('/platform/revocations', headers=world['gateway'])).json()['cursor']
 
     await client.delete(f'/portal/team/{ada}', headers=acme.admin)
-    [entry] = (await client.get('/platform/revocations', params={'since': start}, headers=world['gateway'])).json()[
-        'revocations'
-    ]
+    entry, _agent = (
+        await client.get('/platform/revocations', params={'since': start}, headers=world['gateway'])
+    ).json()['revocations']
     await asyncio.sleep(0.01)
     later = jwt.decode(make_token(ada, org_id=acme.org_id), options={'verify_signature': False})
 
@@ -257,6 +260,6 @@ async def test_a_service_starts_following_with_a_token_for_no_organisation(clien
     assert (claims['token_use'], claims['scope']) == ('service', 'revocations')
     assert 'org' not in claims
     assert [o['org_id'] for o in served.json()['organisations']] == [acme.org_id]
-    assert [e['subject_id'] for e in every.json()['revocations']] == [ada]
+    assert [e['subject_id'] for e in every.json()['revocations']] == [ada, f'agent-{ada}']
     assert one.status_code == 400
     assert elsewhere.status_code == 401

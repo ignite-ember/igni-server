@@ -74,6 +74,7 @@ class SubjectAccessService:
         only for the organisation whose administrator is asking."""
         db = self._db
         report.section(Section.GROUP_MEMBERSHIPS, rows=await db.group_memberships(org_id, user_id=user_id))
+        report.section(Section.GROUP_APPROVER_ROLES, rows=await db.group_approver_roles(org_id, user_id=user_id))
         report.section(Section.MODEL_USAGE, rows=await db.model_usage(org_id, user_id=user_id), cap=ACTIVITY_LIMIT)
         report.section(Section.OWN_ACTIVITY, rows=await db.own_activity(org_id, user_id=user_id), cap=ACTIVITY_LIMIT)
         report.things_they_created(await db.things_they_created(org_id=org_id, user_id=user_id))

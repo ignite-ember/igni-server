@@ -20,6 +20,7 @@ from app.db.sql.schemas.subject_access_created import (
     DeviceRow,
     EventAttachmentRow,
     EventsOwnerRow,
+    GroupApproverNamedRow,
     GroupEntryRow,
     GroupExtensionRow,
     InferenceNodeRow,
@@ -72,6 +73,14 @@ class CreatedThingsDB(SubjectReads):
                 org_id,
                 GroupExtensionRow,
                 'SELECT group_id, extension_id, enabled_at FROM org_group_extensions WHERE enabled_by_user_id = :u',
+                SubjectBinds(user_id=user_id),
+            ),
+            # The approvers they named for a group, by group and when: who
+            # they named is the other person's own record.
+            group_approvers=await self._org_rows(
+                org_id,
+                GroupApproverNamedRow,
+                'SELECT group_id, added_at FROM org_group_approvers WHERE added_by_user_id = :u',
                 SubjectBinds(user_id=user_id),
             ),
             # Apps they registered or own, and the extensions they

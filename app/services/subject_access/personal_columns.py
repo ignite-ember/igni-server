@@ -97,6 +97,10 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
         'org_group_members.group_id': INCLUDED,
         'org_group_members.added_by_user_id': INCLUDED,
         'org_group_members.added_at': INCLUDED,
+        'org_group_approvers.user_id': INCLUDED,
+        'org_group_approvers.group_id': INCLUDED,
+        'org_group_approvers.added_by_user_id': INCLUDED,
+        'org_group_approvers.added_at': INCLUDED,
         # ── Their own activity ────────────────────────────────────────────
         'audit_events.actor_user_id': INCLUDED,
         'audit_events.actor_email': INCLUDED,

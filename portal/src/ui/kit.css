@@ -1439,6 +1439,31 @@ a.hero-chip:hover {
   overflow-wrap: anywhere;
 }
 
+/* A group's approvals: who decides, a person per row with its remove button; and the tier rules, a rule, its tier and remove per row. */
+.approver-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.approver-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.tier-rule-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, 9rem) auto;
+  gap: var(--space-4);
+  align-items: center;
+}
+
 /* A profile's egress hosts: a row per host — the name, its ports as chips with a small field to add one, remove. */
 .egress-hosts {
   display: flex;

@@ -43,6 +43,13 @@ class GroupExtensionRow(SubjectRow):
     enabled_at: datetime
 
 
+class GroupApproverNamedRow(SubjectRow):
+    """`org_group_approvers`: somebody they named to decide a group's asks. Who, is the other person's and not given."""
+
+    group_id: str
+    added_at: datetime
+
+
 class CreatedAppRow(SubjectRow):
     """`org_apps` they registered or own."""
 
@@ -364,6 +371,7 @@ class ThingsTheyCreated(BaseModel):
     groups: list[CreatedGroupRow]
     group_entries: list[GroupEntryRow]
     group_extensions: list[GroupExtensionRow]
+    group_approvers: list[GroupApproverNamedRow]
     apps: list[CreatedAppRow]
     app_extensions: list[AppExtensionRow]
     vm_profiles: list[VmProfileRow]

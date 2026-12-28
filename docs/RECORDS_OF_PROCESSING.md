@@ -19,7 +19,7 @@
 
 igni runs in the customer's own infrastructure and no data reaches the vendor, so the customer is the controller and there is no processor relationship to describe. What a controller cannot write without the vendor is the inventory: what the software stores, why, and for how long. That is what follows.
 
-It covers **294 classified personal-data columns across 58 tables**, plus one table whose personal data lives in a JSON payload, grouped into 10 processing activities.
+It covers **298 classified personal-data columns across 59 tables**, plus one table whose personal data lives in a JSON payload, grouped into 10 processing activities.
 
 ## Documents are processed by a paired service
 
@@ -75,7 +75,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 ### Organisations and groups
 
-**Purpose (30(1)(b)).** Scope every request to one organisation and decide which model and tools a member may reach. Group membership is what makes a configuration apply to a person rather than to a whole deployment.
+**Purpose (30(1)(b)).** Scope every request to one organisation and decide which model and tools a member may reach. Group membership is what makes a configuration apply to a person rather than to a whole deployment. A group can also name who decides its people's agent requests to act.
 
 **Legal basis (30(1)(b)).** `__CONTROLLER_TO_COMPLETE__`
 
@@ -88,10 +88,11 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 | Table | Held | Returned on a subject-access request | Withheld | Not personal |
 |---|---|---|---|---|
 | `organizations` | 5 | `created_at`, `display_name`, `id`, `owner_user_id`, `slug` | — | 1 |
-| `org_groups` | 3 | `created_at`, `created_by_user_id`, `name` | — | 10 |
+| `org_groups` | 3 | `created_at`, `created_by_user_id`, `name` | — | 11 |
 | `org_group_members` | 4 | `added_at`, `added_by_user_id`, `group_id`, `user_id` | — | 1 |
 | `org_group_entries` | 3 | `created_at`, `created_by_user_id`, `entry_name` | — | 13 |
 | `org_group_extensions` | 4 | `enabled_at`, `enabled_by_user_id`, `extension_id`, `group_id` | — | 1 |
+| `org_group_approvers` | 4 | `added_at`, `added_by_user_id`, `group_id`, `user_id` | — | 1 |
 
 ### Telling somebody that something concerns them
 
@@ -277,6 +278,8 @@ The shared database holds these as well. None has a column that could name a per
 | `signing_keys` | The deployment's own token-signing keys: a key id, the public half, and the private half encrypted under `SECRET_ENCRYPTION_KEY`. Superseded keys are pruned once no token they signed can still be alive. |
 | `vm_profile_builds` | The last build of each VM profile's layer, as the cloud's gateway reported it: the layer, its packages version, ready or failed, when and on which node, the paths it dropped or needed and the build log's reason. Software configuration, not people. Replaced by the next build; removed with the profile. |
 | `tenants` | Which database holds each organisation's rows: an organisation id, a number, a database name and a state. The organisation itself is recorded under *Organisations and groups*. |
+| `docchain_decision_watches` | The DocChain watch that tells igni server of an organisation's approval decisions: the watch id, the DocChain client it belongs to and its signing secret, sealed. Configuration, naming nobody. Removed when an org admin drops it, or with the organisation. |
+| `docchain_events_taken` | Which DocChain watch events igni server has handled, by watch id and sequence number, so a delivery DocChain retries is handled once. Numbers, naming nobody; rows older than two days are deleted as later deliveries arrive. |
 
 ## A note on the columns marked withheld
 

@@ -4,7 +4,9 @@ No client authentication: the presented token is the credential, and the
 result is only ever for the named audience — the service's URL
 (`docs/service-identity.md` §9) — and never a registered service's that
 the organisation has not approved. An app may also trade
-its own token for one of its spaces' (§17.2).
+its own token for one of its spaces' (§17.2). A person's session may ask
+for their agent's token instead of theirs (`actor=agent`, §9.3): what a
+person's igni writes as, so the person can decide on what it asks.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from app.db.sql.registered_clients import RegisteredClientDB
 from app.db.sql.service_extensions import ServiceExtensionDB
 from app.services.auth.jwt_service import JWTService, TokenUse
 from app.services.auth.token_claims import CustomClaims, VerifiedClaims
+from app.services.identity.agent_tokens import AGENT, AgentTokens
 from app.services.identity.errors import OAuthError
 from app.services.identity.organisation_extension_gate import OrganisationExtensionGate
 from app.services.identity.people_in_organisations import PeopleInOrganisations
@@ -45,6 +48,7 @@ class TokenExchangeGrant:
         tokens: JWTService | None = None,
         people: PeopleInOrganisations | None = None,
         person_tokens: PersonTokens | None = None,
+        agent_tokens: AgentTokens | None = None,
         spaces: SpaceTokens | None = None,
         registry: ClientRegistry | None = None,
         gate: OrganisationExtensionGate | None = None,
@@ -55,6 +59,7 @@ class TokenExchangeGrant:
         self._tokens = tokens or JWTService()
         self._people = people or PeopleInOrganisations()
         self._person_tokens = person_tokens or PersonTokens(self._tokens)
+        self._agent_tokens = agent_tokens or AgentTokens(self._tokens)
         self._spaces = spaces or SpaceTokens(self._tokens)
         self._registry = registry or ClientRegistry()
         self._gate = gate or OrganisationExtensionGate()
@@ -65,6 +70,8 @@ class TokenExchangeGrant:
     async def grant(self, request: TokenRequest) -> IssuedTokens:
         if request.subject_token_type not in (ACCESS_TOKEN_TYPE, JWT_TOKEN_TYPE):
             raise OAuthError.invalid_request(f'subject_token_type must be {ACCESS_TOKEN_TYPE}')
+        if request.actor not in (None, '', AGENT):
+            raise OAuthError.invalid_request(f'actor must be {AGENT}, or left out')
         if request.space is not None:
             return await self._as_space(request)
         claims = self._tokens.decode_token(request.subject_token or '')
@@ -79,6 +86,8 @@ class TokenExchangeGrant:
             raise OAuthError.invalid_target('this session is pinned to a different organisation')
         await self._approved_here(org_id, audience)
         person = await self._people.check(claims.user_id, org_id, issued_at=claims.issued_at)
+        if request.actor == AGENT:
+            return IssuedTokens.access(self._agent_tokens.access(audience, person), issued_token_type=ACCESS_TOKEN_TYPE)
         return IssuedTokens.access(self._person_tokens.access(audience, person), issued_token_type=ACCESS_TOKEN_TYPE)
 
     async def _producer_for_service(self, request: TokenRequest) -> IssuedTokens:
@@ -86,7 +95,9 @@ class TokenExchangeGrant:
 
         The result is the producer's own kind of token (`token_use` `app`
         or `space`, with the same claims), its `aud` the service's URL: a
-        service that accepts only people's `user` tokens refuses it.
+        service that accepts only people's `user` tokens refuses it. An
+        `actor` of `agent` changes nothing: an app or a space already
+        writes as itself.
         """
         token = request.subject_token or ''
         app = self._tokens.verify(token, audience=self._tokens.issuer, use=TokenUse.APP)
