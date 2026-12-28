@@ -14,11 +14,13 @@ and a space's VMs keep the app's own policy (`approvals` on the app); they do no
 | `tiers` | Ordered rules, each a permission category (`shell_execute`, `git_destructive`, …) or a `Tool` / `Tool(pattern)` rule, with a tier from 0 to 3. The first rule an ask matches gives its tier; no match, or 0, is tier 1. A tier only labels an ask: igni's rules still decide whether a call is asked at all. |
 | `require_signed_from_tier` | From this tier up, a decision has to be signed on the approver's phone (1 to 3, or none). igni stamps each ask with it and lets the call run only on a signed decision. |
 | `docchain_project` | The DocChain project igni publishes its asks to, so they can be decided from a phone or from DocChain. None: asks stay on the computer they were raised on. |
-| `approvers` | Who decides those asks: people in the organisation, by user id. None: igni names the person who asked, whom DocChain does not let decide. |
+| `approvers` | Who decides those asks: people in the organisation, by user id. None: the person whose igni asked decides. |
 
-DocChain never lets the writer of a version decide it, and a person's igni writes their asks as them. So a person
-cannot decide their own asks: a group whose people's asks go to DocChain needs, for each person, an approver who is
-somebody else.
+DocChain never lets the writer of a version decide it. A person's igni writes their asks as their agent, not as them
+(`docs/service-identity.md` §9.3): DocChain records the agent, `app:agent-<user id>`, as the writer and the person as
+whom it acts for. So the person may decide what their own igni asked, and the agent never decides its own ask. Named
+approvers decide instead of the person, as named; the person is one of them only when the group names them too. From
+`require_signed_from_tier` up, whoever decides signs on their phone.
 
 ## Setting them
 

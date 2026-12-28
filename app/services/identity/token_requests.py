@@ -36,6 +36,9 @@ class TokenRequest(BaseModel):
     subject_token: str | None = None
     subject_token_type: str | None = None
     audience: str | None = None
+    #: `token-exchange`: `agent` for the person's agent's token instead of
+    #: theirs (`app.services.identity.agent_tokens`, §9.3).
+    actor: str | None = None
     #: `urn:igni:params:oauth:grant-type:vm-credential`: the VM's own
     #: credential (`app.services.cloud.vm_credentials`).
     vm_credential: str | None = None

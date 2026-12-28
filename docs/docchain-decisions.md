@@ -12,7 +12,10 @@ igni server making the watch itself (an org admin makes it, below).
 ## The watch
 
 DocChain tells of decisions through a watch (DocChain's `docs/WATCHES.md`, "Decisions"). Each organisation keeps one,
-made in its DocChain as the app igni's agents write asks as:
+made in its DocChain. DocChain tells a watch only of documents its owner may read: an app's VMs write their asks as
+the app, so a watch made as the app hears all of them; a person's igni writes as the person's own agent
+(`docs/service-identity.md` §9.3), and its asks are read by that agent, the person and the ask's approvers, so a watch
+made as a person hears only those they decide or started. A watch that hears every person's asks is not built yet.
 
 ```json
 POST {docchain}/docchain/watches

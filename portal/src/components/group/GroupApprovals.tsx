@@ -164,9 +164,9 @@ export function GroupApprovals({ groupId }: { groupId: string }) {
       </div>
 
       {nobodyDecides && (
-        <Callout tone="attention">
-          Nobody is named to decide. A person can&apos;t decide their own
-          requests, so name at least one approver.
+        <Callout>
+          Nobody is named to decide, so each person decides what their own igni
+          asks.
         </Callout>
       )}
 
