@@ -122,7 +122,8 @@ ACTIVITIES: tuple[Activity, ...] = (
             'Scope every request to one organisation and decide which model '
             'and tools a member may reach. Group membership is what makes a '
             'configuration apply to a person rather than to a whole '
-            'deployment.'
+            "deployment. A group can also name who decides its people's "
+            'agent requests to act.'
         ),
         subjects='Members of an organisation in the deployment.',
         tables=(
@@ -131,6 +132,7 @@ ACTIVITIES: tuple[Activity, ...] = (
             'org_group_members',
             'org_group_entries',
             'org_group_extensions',
+            'org_group_approvers',
         ),
         retention='For the life of the organisation or the membership.',
     ),

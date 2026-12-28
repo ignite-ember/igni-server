@@ -6296,6 +6296,109 @@
         "title": "GrantsComparison",
         "type": "object"
       },
+      "GroupApprovals": {
+        "additionalProperties": false,
+        "description": "A group's approval settings, as an org admin reads and sets them (`/v1/portal/groups/{group_id}/approvals`).",
+        "properties": {
+          "approvers": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Approvers",
+            "type": "array"
+          },
+          "docchain_project": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Docchain Project"
+          },
+          "require_signed_from_tier": {
+            "anyOf": [
+              {
+                "maximum": 3.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Require Signed From Tier"
+          },
+          "tiers": {
+            "items": {
+              "$ref": "#/components/schemas/TierRule"
+            },
+            "maxItems": 100,
+            "title": "Tiers",
+            "type": "array"
+          }
+        },
+        "title": "GroupApprovals",
+        "type": "object"
+      },
+      "GroupApproverNamedRow": {
+        "additionalProperties": false,
+        "description": "`org_group_approvers`: somebody they named to decide a group's asks. Who, is the other person's and not given.",
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_id",
+          "added_at"
+        ],
+        "title": "GroupApproverNamedRow",
+        "type": "object"
+      },
+      "GroupApproverRoleRow": {
+        "additionalProperties": false,
+        "description": "`org_group_approvers`: one group whose people's asks they decide.",
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "added_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added By User Id"
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_id",
+          "added_by_user_id",
+          "added_at"
+        ],
+        "title": "GroupApproverRoleRow",
+        "type": "object"
+      },
       "GroupAssignment": {
         "description": "A group's profile, which every person in it gets.",
         "properties": {
@@ -13029,8 +13132,33 @@
         "type": "object"
       },
       "PackApprovals": {
-        "description": "The `approvals` claim of the pack an app's or a space's VM gets.",
+        "description": "The `approvals` claim of a pack: an app's or a space's VM policy, or a person's group's settings.\n\nigni-core reads it as `ApprovalsPolicy` (`core/sandbox_approvals/schemas.py`).\nA machine's pack carries only `mode` and `set_on`. A person's carries\ntheir group's settings, with mode `ask`, so nothing else about how their\nigni runs changes. Each setting is left out of every dump while unset,\nso an app's claim, its signature and its ETag are what they were.",
         "properties": {
+          "approvers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approvers"
+          },
+          "docchain_project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Docchain Project"
+          },
           "mode": {
             "enum": [
               "ask",
@@ -13040,9 +13168,34 @@
             "title": "Mode",
             "type": "string"
           },
+          "require_signed_from_tier": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Require Signed From Tier"
+          },
           "set_on": {
             "title": "Set On",
             "type": "string"
+          },
+          "tiers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TierRule"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiers"
           }
         },
         "required": [
@@ -17730,6 +17883,20 @@
             ],
             "title": "Deployment Role"
           },
+          "group_approver_roles": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GroupApproverRoleRow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Approver Roles"
+          },
           "group_memberships": {
             "anyOf": [
               {
@@ -18167,6 +18334,13 @@
             "title": "Events Owner",
             "type": "array"
           },
+          "group_approvers": {
+            "items": {
+              "$ref": "#/components/schemas/GroupApproverNamedRow"
+            },
+            "title": "Group Approvers",
+            "type": "array"
+          },
           "group_entries": {
             "items": {
               "$ref": "#/components/schemas/GroupEntryRow"
@@ -18305,6 +18479,7 @@
           "groups",
           "group_entries",
           "group_extensions",
+          "group_approvers",
           "apps",
           "app_extensions",
           "vm_profiles",
@@ -18330,6 +18505,29 @@
           "inference_nodes"
         ],
         "title": "ThingsTheyCreated",
+        "type": "object"
+      },
+      "TierRule": {
+        "additionalProperties": false,
+        "description": "One tier rule: the asks it matches are labelled with its tier (igni-core `TierRule`).\n\n`match` is a permission category (`shell_execute`, `git_destructive`,\n…) or a `Tool` / `Tool(pattern)` rule written as igni's permission rules\nare. The first rule that matches an ask gives its tier.",
+        "properties": {
+          "match": {
+            "maxLength": 300,
+            "title": "Match",
+            "type": "string"
+          },
+          "tier": {
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Tier",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "match",
+          "tier"
+        ],
+        "title": "TierRule",
         "type": "object"
       },
       "TokenResponse": {
@@ -29181,6 +29379,110 @@
           }
         ],
         "summary": "Update Group",
+        "tags": [
+          "Portal - Groups"
+        ]
+      }
+    },
+    "/v1/portal/groups/{group_id}/approvals": {
+      "get": {
+        "description": "The group's approval settings; all empty when it has none. Admin-only.",
+        "operationId": "get_group_approvals_v1_portal_groups__group_id__approvals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupApprovals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Group Approvals",
+        "tags": [
+          "Portal - Groups"
+        ]
+      },
+      "put": {
+        "description": "Make the group's approval settings these; all empty clears them. Admin-only.\n\nThey reach each of the group's people at igni's next pack poll. Every\napprover has to be an active member of the organisation (422 names\nwho is not). Audited with the settings before and after.",
+        "operationId": "set_group_approvals_v1_portal_groups__group_id__approvals_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupApprovals"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupApprovals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Group Approvals",
         "tags": [
           "Portal - Groups"
         ]

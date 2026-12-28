@@ -19,7 +19,7 @@
 
 igni runs in the customer's own infrastructure and no data reaches the vendor, so the customer is the controller and there is no processor relationship to describe. What a controller cannot write without the vendor is the inventory: what the software stores, why, and for how long. That is what follows.
 
-It covers **280 classified personal-data columns across 56 tables**, plus one table whose personal data lives in a JSON payload, grouped into 9 processing activities.
+It covers **284 classified personal-data columns across 57 tables**, plus one table whose personal data lives in a JSON payload, grouped into 9 processing activities.
 
 ## Documents are processed by a paired service
 
@@ -75,7 +75,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 ### Organisations and groups
 
-**Purpose (30(1)(b)).** Scope every request to one organisation and decide which model and tools a member may reach. Group membership is what makes a configuration apply to a person rather than to a whole deployment.
+**Purpose (30(1)(b)).** Scope every request to one organisation and decide which model and tools a member may reach. Group membership is what makes a configuration apply to a person rather than to a whole deployment. A group can also name who decides its people's agent requests to act.
 
 **Legal basis (30(1)(b)).** `__CONTROLLER_TO_COMPLETE__`
 
@@ -88,10 +88,11 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 | Table | Held | Returned on a subject-access request | Withheld | Not personal |
 |---|---|---|---|---|
 | `organizations` | 5 | `created_at`, `display_name`, `id`, `owner_user_id`, `slug` | — | 1 |
-| `org_groups` | 3 | `created_at`, `created_by_user_id`, `name` | — | 10 |
+| `org_groups` | 3 | `created_at`, `created_by_user_id`, `name` | — | 11 |
 | `org_group_members` | 4 | `added_at`, `added_by_user_id`, `group_id`, `user_id` | — | 1 |
 | `org_group_entries` | 3 | `created_at`, `created_by_user_id`, `entry_name` | — | 13 |
 | `org_group_extensions` | 4 | `enabled_at`, `enabled_by_user_id`, `extension_id`, `group_id` | — | 1 |
+| `org_group_approvers` | 4 | `added_at`, `added_by_user_id`, `group_id`, `user_id` | — | 1 |
 
 ### Telling somebody that something concerns them
 
