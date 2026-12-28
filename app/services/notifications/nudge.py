@@ -43,6 +43,19 @@ class Nudger:
             except Exception as exc:  # noqa: BLE001 — a nudge, not the news
                 logger.debug('could not wake %s: %s', user_id, exc)
 
+    async def approval_waiting(self, user_ids: set[str], *, cursor: str = '') -> None:
+        """Wake these accounts on every server process: an ask waits for them to decide on it. Lossy on purpose.
+
+        Across processes, as a changed policy is, because DocChain's webhook reaches one replica and the
+        approver's stream may be held by another; the relay on each process, this one's included, wakes its own.
+        """
+        if not user_ids:
+            return
+        try:
+            await self._signals.notify_approval(user_ids, cursor)
+        except Exception:  # noqa: BLE001 — the notification is stored; the next listing finds it
+            logger.warning('could not wake %d approvers about an ask', len(user_ids), exc_info=True)
+
     async def policy_changed(self, user_ids: set[str]) -> None:
         """Wake these accounts on every server process: their group or its mode changed. Lossy on purpose."""
         if not user_ids:

@@ -93,6 +93,10 @@ class Listeners(metaclass=SingletonMeta):
         """
         self._put(user_id, StreamWake(event='waiting', cursor=cursor))
 
+    def notify_approval(self, user_id: str, cursor: str) -> None:
+        """Tell one account's listeners an ask waits for them to decide on it. Never raises, never blocks."""
+        self._put(user_id, StreamWake(event='approval', cursor=cursor))
+
     def notify_policy(self, user_id: str) -> None:
         """Tell one account's listeners their group or its mode changed. Never raises, never blocks."""
         self._put(user_id, StreamWake(event='policy'))

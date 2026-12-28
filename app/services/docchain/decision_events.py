@@ -4,7 +4,7 @@ DocChain calls `POST /v1/docchain/watch-events` with up to 100 events of one wat
 secret (`DocChainSignature`). igni server finds the organisation by the watch, checks the signature with the secret it
 keeps sealed for it, and acts on each event it has not acted on before:
 
-* `pending`: an ask waits for a decision. Its approvers are told (`AskNotices`, SRV-5).
+* `pending`: an ask waits for a decision. The approvers it names are told (`AskNotices`, SRV-5).
 * `decided`: an ask was approved, rejected or withdrawn. The run that asked is woken (`DecisionWakes`, SRV-6).
 
 DocChain sends at least once, so an event can come again, alone or in a later batch: an event is marked taken after
@@ -87,7 +87,7 @@ class DecisionEvents:
                 repeats += 1
                 continue
             if event.event == PENDING:
-                await self._notices.waiting(org_id, event)
+                await self._notices.waiting(docchain, event)
             elif event.event == DECIDED:
                 await self._wakes.wake(docchain, event)
             if await self._taken.take(org_id, watch.watch_id, event.seq):

@@ -1,4 +1,5 @@
-"""Hearing, on this process, whose group policy changed on any process, and waking their streams."""
+"""Hearing, on this process, whose group policy changed on any process, and who has an ask waiting for them, and
+waking their streams."""
 
 from __future__ import annotations
 
@@ -56,10 +57,14 @@ class PolicyRelay:
         for user_id in user_ids:
             self._notifier.notify_policy(user_id)
 
+    def _wake_approval(self, user_ids: list[str], cursor: str) -> None:
+        for user_id in user_ids:
+            self._notifier.notify_approval(user_id, cursor)
+
     async def _loop(self) -> None:
         while True:
             try:
-                async with self._signals.listening(self._wake) as alive:
+                async with self._signals.listening(self._wake, self._wake_approval) as alive:
                     self._listening.set()
                     while alive():
                         await asyncio.sleep(self._alive_check_s)
