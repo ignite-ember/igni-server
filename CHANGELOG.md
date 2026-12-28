@@ -23,6 +23,11 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   person in the group gets them in their signed pack as `approvals`, with mode `ask`; a group without settings leaves
   the pack, its signature and its ETag as they were. Tenant migration t0063 adds `org_groups.approvals` and
   `org_group_approvers` ([docs/group-approvals.md](docs/group-approvals.md)).
+- **A person's igni writes its asks as their agent, so the person can decide on them.** With `actor=agent`, a person's
+  token exchange returns their agent's own token for the service: an app's kind of token for `agent-<user id>`, naming
+  the person in `agent_of`. DocChain then records the agent as the writer and the person as whom it acts for, and the
+  person may approve what their agent asked when the group names no approvers; the agent never approves its own ask. A
+  person's revocation now also revokes their agent's token ([docs/service-identity.md](docs/service-identity.md) §9.3).
 
 ## [0.20.0] - 2026-12-24
 

@@ -843,6 +843,42 @@ that serves apps or spaces accepts these `token_use` values with `aud` =
 its own URL; the host hands them to the extension exactly as a person's
 (the loopback above).
 
+### 9.3 A person's agent's token for a service
+
+A person decides on what their agent asks: an ask igni writes to DocChain
+is decided by the approvers the person's group names, or by the person when
+it names nobody. DocChain never lets a version's writer decide on it, so the
+agent cannot write as the person. A person's igni asks for **its own**
+token instead, with `actor=agent` on the person's exchange:
+
+```
+POST {igni}/v1/oauth/token
+grant_type=urn:ietf:params:oauth:grant-type:token-exchange
+subject_token=<the person's session>
+subject_token_type=urn:ietf:params:oauth:token-type:access_token
+audience=<the service's URL>
+actor=agent
+→ 200 {"access_token", "expires_in": 600, "issued_token_type": "urn:ietf:params:oauth:token-type:access_token"}
+→ 400 invalid_request: an actor other than agent
+```
+
+Every check is the person's own exchange's (§9): the organisation, the
+service approved there, the person still in it. The result is an app's
+kind of token for the person's agent, so the service records the agent as
+the writer and takes the person as whom it acts for (DocChain's
+`X-DocChain-Acting-For`, which it accepts only from an app):
+
+| `token_use` | `sub` | Claims |
+|---|---|---|
+| `app` | `agent-<the person's user id>` | `org`, `kind` = `app`, `name` (`<the person's name>'s igni`), `agent_of` (the person's user id) |
+
+Nothing else of the person's: no `email`, `org_role` or `group`, so a
+service gives the agent nothing for being them, and the agent never
+decides as them. A person's revocation (§21) is told as their agent's too,
+an `app` row for `agent-<user id>`, so the agent's token stops with theirs.
+An app's or a space's own token (§9.2) with `actor=agent` gets what it
+gets without: an app or a space already writes as itself.
+
 ### 9.1 The extension's page: a cross-origin call with the token
 
 The extension's page gets the same token from the host (`bridge.service`)
@@ -2746,6 +2782,10 @@ GET /v1/revocations?scope=served&since=<cursor>&wait=25           (any of its to
   `iat_ms` beside `iat`, so a token issued just after a removal in the
   same second stands. A person removed and added back signs in again:
   their new tokens are after `not_before_ms`.
+- **A person's agent** (§9.3): each person's revocation comes with the
+  same one for their agent, `kind` `app` and `subject_id`
+  `agent-<user id>`, so a service that matches `app` tokens by their `sub`
+  stops the agent's token with the person's.
 - **Which organisations a service serves:** `GET /v1/organisations/served`
   (any of its service tokens, or — at start-up, before it knows an
   organisation to name — one with `scope=revocations` and no
