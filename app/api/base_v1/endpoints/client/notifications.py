@@ -94,8 +94,9 @@ async def stream_notifications(
 ):
     """Server-sent events saying "there is something newer for you".
 
-    Lossy, in-process, and carrying a cursor rather than contents; the
-    list is what is true.
+    ``waiting``, or ``approval`` when it is an ask waiting for you to
+    decide on it; ``policy`` when your group policy changed. Lossy, and
+    carrying a cursor rather than contents; the list is what is true.
     """
     user_id = await subjects.resolve_existing_user_id(token)
 

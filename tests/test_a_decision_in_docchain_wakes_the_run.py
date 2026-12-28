@@ -19,6 +19,7 @@ import pytest
 
 from app.api.base_v1.schema.docchain_decisions import WatchEvent
 from app.config import settings
+from app.security.service_caller import ServiceCaller
 from app.services.docchain.ask_notices import AskNotices
 from tests.cloud_world import CloudOrg, platform, shipped
 
@@ -100,8 +101,9 @@ async def _pulled(client, org_id: str, person: str) -> list[dict]:
 def notices(monkeypatch) -> list[tuple[str, str]]:
     told: list[tuple[str, str]] = []
 
-    async def waiting(self, org_id: str, event: WatchEvent) -> None:
-        told.append((org_id, event.document_id))
+    async def waiting(self, docchain: ServiceCaller, event: WatchEvent) -> int:
+        told.append((docchain.org_id, event.document_id))
+        return 1
 
     monkeypatch.setattr(AskNotices, 'waiting', waiting)
     return told
