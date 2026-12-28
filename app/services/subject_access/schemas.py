@@ -17,6 +17,7 @@ from app.db.sql.schemas.subject_access import (
     AccountRow,
     AuditEventRow,
     DeploymentRoleRow,
+    GroupApproverRoleRow,
     GroupMembershipRow,
     ModelUsageRow,
     OrganisationMembershipRow,
@@ -117,6 +118,7 @@ class Section(StrEnum):
     ORGANISATION_MEMBERSHIPS = 'organisation_memberships'
     ORGANISATIONS_OWNED = 'organisations_owned'
     GROUP_MEMBERSHIPS = 'group_memberships'
+    GROUP_APPROVER_ROLES = 'group_approver_roles'
     MODEL_USAGE = 'model_usage'
     OWN_ACTIVITY = 'own_activity'
     OWN_SECRETS = 'own_secrets'
@@ -150,6 +152,8 @@ class SubjectAccessSections(BaseModel):
     organisation_memberships: list[OrganisationMembershipRow] | None = Field(default=None, exclude_if=_absent)
     organisations_owned: list[OrganisationOwnedRow] | None = Field(default=None, exclude_if=_absent)
     group_memberships: list[GroupMembershipRow] | None = Field(default=None, exclude_if=_absent)
+    #: The groups whose people's asks they decide.
+    group_approver_roles: list[GroupApproverRoleRow] | None = Field(default=None, exclude_if=_absent)
     model_usage: list[ModelUsageRow] | None = Field(default=None, exclude_if=_absent)
     own_activity: list[AuditEventRow] | None = Field(default=None, exclude_if=_absent)
     #: Grouped by kind of thing, as `SubjectAccessDB.things_they_created` returns it.

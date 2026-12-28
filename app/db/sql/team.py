@@ -92,6 +92,23 @@ class TeamDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
             result = await session.execute(_membership(org_id, user_id).where(OrgMembership.status == 'active'))
             return result.scalars().first()
 
+    async def active_among(self, org_id: str, user_ids: list[str]) -> set[str]:
+        """Which of *user_ids* are active members of the org, with an account not deactivated."""
+        if not user_ids:
+            return set()
+        async with self.session_scope() as session:
+            rows = await session.execute(
+                select(OrgMembership.user_id)
+                .join(User, User.user_id == OrgMembership.user_id)
+                .where(
+                    OrgMembership.org_id == org_id,
+                    OrgMembership.status == 'active',
+                    OrgMembership.user_id.in_(user_ids),
+                    User.deactivated_at.is_(None),
+                )
+            )
+            return {str(user_id) for user_id in rows.scalars().all()}
+
     async def get_member_by_email(self, org_id: str, email: str) -> OrgMembership | None:
         """Get a membership by org + invited email."""
         async with self.session_scope() as session:

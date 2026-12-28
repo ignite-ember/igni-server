@@ -921,6 +921,25 @@ export interface OrgGroup {
 /** Where igni runs for a group's people (`org_groups.mode`). */
 export type GroupMode = 'local' | 'cloud' | 'local_and_cloud'
 
+/** One tier rule of a group's approval settings: the agent requests it matches get its tier (0 to 3). */
+export interface ApprovalTierRule {
+  /** A permission category (`shell_execute`), or a `Tool` / `Tool(pattern)` rule. */
+  match: string
+  tier: number
+}
+
+/** A group's approval settings: GET and PUT /portal/groups/{group_id}/approvals (docs/group-approvals.md). */
+export interface GroupApprovalSettings {
+  /** In order; the first rule a request matches gives its tier. */
+  tiers: ApprovalTierRule[]
+  /** From which tier a decision has to be signed on a phone; null is never. */
+  require_signed_from_tier: number | null
+  /** The DocChain project requests are published to; null keeps them on the computer. */
+  docchain_project: string | null
+  /** Who decides: user ids of people in the organisation. */
+  approvers: string[]
+}
+
 export interface OrgGroupDetail extends OrgGroup {
   member_count: number
   entry_count: number

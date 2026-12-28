@@ -23,7 +23,7 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   `MOBILE_ALLOW_UNATTESTED_DEVICES` is set; revoking a device takes its keys out of the person's active keys. Each
   registration, refusal and revocation is audited; a subject access request returns the person's phones and their keys'
   `kid`s, and the records of processing list them. New settings: `MOBILE_IOS_TEAM_ID`,
-  `MOBILE_ANDROID_CERT_FINGERPRINTS`, `MOBILE_APP_ATTEST_ENVIRONMENT`. Tenant migration `t0062_devices`.
+  `MOBILE_ANDROID_CERT_FINGERPRINTS`, `MOBILE_APP_ATTEST_ENVIRONMENT`. Tenant migration `t0064_devices`.
 - **Services read a person's phone keys** (`GET /v1/directory/people/{user_id}/device-keys`,
   [docs/devices.md](docs/devices.md)): the person's active phone keys as a JWK set, each with its `kid` and `role`, for a
   service checking a decision signed on a phone. Kept by the service for at most 30 seconds.
@@ -37,6 +37,17 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   any of them. Deactivation, by an admin or over SCIM, and removal from the organisation revoke every phone of the
   person's, so nothing they sign on one verifies from then on; decisions signed before stay valid. A person brought back
   registers their phone again.
+- **A group's approval settings reach its people's igni.** An org admin sets a group's tier rules, the tier from which a
+  decision has to be signed on a phone, the DocChain project requests go to and who decides them: the **Approvals**
+  section of the group's **General** tab, or `GET` and `PUT /v1/portal/groups/{group_id}/approvals`, audited. Each
+  person in the group gets them in their signed pack as `approvals`, with mode `ask`; a group without settings leaves
+  the pack, its signature and its ETag as they were. Tenant migration t0063 adds `org_groups.approvals` and
+  `org_group_approvers` ([docs/group-approvals.md](docs/group-approvals.md)).
+- **A person's igni writes its asks as their agent, so the person can decide on them.** With `actor=agent`, a person's
+  token exchange returns their agent's own token for the service: an app's kind of token for `agent-<user id>`, naming
+  the person in `agent_of`. DocChain then records the agent as the writer and the person as whom it acts for, and the
+  person may approve what their agent asked when the group names no approvers; the agent never approves its own ask. A
+  person's revocation now also revokes their agent's token ([docs/service-identity.md](docs/service-identity.md) §9.3).
 
 ## [0.20.0] - 2026-12-24
 

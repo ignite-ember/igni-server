@@ -5,8 +5,8 @@ registration was attested, and when it was revoked. `device_keys`: its
 quick and strong P-256 public keys, each under its RFC 7638 thumbprint,
 which is the `kid` a signed decision names (docs/devices.md).
 
-Revision ID: t0062_devices
-Revises: t0061_vm_refused_wakes
+Revision ID: t0064_devices
+Revises: t0063_group_approvals
 Create Date: 2026-12-27
 
 """
@@ -17,8 +17,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = 't0062_devices'
-down_revision: Union[str, Sequence[str], None] = 't0061_vm_refused_wakes'
+revision: str = 't0064_devices'
+down_revision: Union[str, Sequence[str], None] = 't0063_group_approvals'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

@@ -395,6 +395,11 @@
         },
         {
           "level": 3,
+          "id": "approvals",
+          "title": "Approvals"
+        },
+        {
+          "level": 3,
           "id": "switching-a-capability-off-for-everyone",
           "title": "Switching a capability off for everyone"
         },

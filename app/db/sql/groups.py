@@ -123,7 +123,7 @@ class GroupsDB(GroupAggregate):
     async def copy_group(
         self, org_id: str, *, from_group_id: str, settings: GroupSettings, by_user_id: str | None
     ) -> OrgGroup:
-        """A new group holding a copy of another's entries and extensions — and nobody.
+        """A new group holding a copy of another's entries, extensions and approval settings — and nobody in it.
 
         One transaction: a copy is all of it or none of it, never a
         group that exists with half its entries. The settings it is
@@ -132,7 +132,8 @@ class GroupsDB(GroupAggregate):
         names on the front. The VM profile is a setting like the theme,
         but it is the source's: the copy's people get the same microVM.
         People are not copied: a person is in one group, and the copy
-        starts empty of them.
+        starts empty of them. Its approval settings are the source's,
+        approvers included: they decide for the copy's people too.
         """
         async with self._transaction(org_id) as tx:
             source = await tx.group(group_id=from_group_id)
@@ -142,6 +143,7 @@ class GroupsDB(GroupAggregate):
             group = settings.new_group(
                 org_id=org_id, by_user_id=by_user_id, is_default=False, vm_profile_id=source.vm_profile_id, at=now
             )
+            group.approvals = source.approvals
             await tx.add(group)
             await tx.copy_contents(from_group_id=from_group_id, to_group_id=group.id, by_user_id=by_user_id, at=now)
             await tx.flush()

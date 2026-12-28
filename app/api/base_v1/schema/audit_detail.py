@@ -213,6 +213,12 @@ class GroupUncheckedChangedAudit(BaseModel):
     allow_unchecked: Change
 
 
+class GroupApprovalsSetAudit(BaseModel):
+    """A group's approval settings, changed (`docs/group-approvals.md`): all of them, as JSON, before and after."""
+
+    approvals: Change
+
+
 class EventsOwnerSetAudit(BaseModel):
     """Which side pulls a person's service events: their desktop (`local`) or their cloud VM (`cloud`)."""
 
