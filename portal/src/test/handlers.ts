@@ -161,7 +161,7 @@ export const defaultHandlers = [
   http.get('/v1/portal/group-memberships', () => HttpResponse.json({ memberships: [] })),
   http.get('/v1/portal/groups/:groupId/entries', () => HttpResponse.json({ entries: [], total: 0 })),
   http.get('/v1/portal/groups/:groupId/approvals', () =>
-    HttpResponse.json({ tiers: [], require_signed_from_tier: null, docchain_project: null, approvers: [] }),
+    HttpResponse.json({ tiers: [], require_signed_from_tier: null, docchain_project: null, remote: false, approvers: [] }),
   ),
   // No named secrets anywhere.
   http.get('/v1/portal/groups/:groupId/secrets', () => HttpResponse.json({ secrets: [] })),

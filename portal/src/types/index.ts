@@ -926,6 +926,8 @@ export interface ApprovalTierRule {
   /** A permission category (`shell_execute`), or a `Tool` / `Tool(pattern)` rule. */
   match: string
   tier: number
+  /** Seconds its requests wait for a decision before igni declines them (60 to 30 days); null is igni's default. */
+  ttl_seconds: number | null
 }
 
 /** A group's approval settings: GET and PUT /portal/groups/{group_id}/approvals (docs/group-approvals.md). */
@@ -936,6 +938,8 @@ export interface GroupApprovalSettings {
   require_signed_from_tier: number | null
   /** The DocChain project requests are published to; null keeps them on the computer. */
   docchain_project: string | null
+  /** A request nobody at the computer can answer waits for a decision from a phone; needs a DocChain project. */
+  remote: boolean
   /** Who decides: user ids of people in the organisation. */
   approvers: string[]
 }

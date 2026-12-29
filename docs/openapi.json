@@ -6320,6 +6320,11 @@
             ],
             "title": "Docchain Project"
           },
+          "remote": {
+            "default": false,
+            "title": "Remote",
+            "type": "boolean"
+          },
           "require_signed_from_tier": {
             "anyOf": [
               {
@@ -13168,6 +13173,17 @@
             "title": "Mode",
             "type": "string"
           },
+          "remote": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remote"
+          },
           "require_signed_from_tier": {
             "anyOf": [
               {
@@ -13187,7 +13203,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/TierRule"
+                  "$ref": "#/components/schemas/PackTierRule"
                 },
                 "type": "array"
               },
@@ -13203,6 +13219,36 @@
           "set_on"
         ],
         "title": "PackApprovals",
+        "type": "object"
+      },
+      "PackTierRule": {
+        "description": "A tier rule as a pack carries it: `ttl_seconds` is left out while unset, so the pack is signed as before.",
+        "properties": {
+          "match": {
+            "title": "Match",
+            "type": "string"
+          },
+          "tier": {
+            "title": "Tier",
+            "type": "integer"
+          },
+          "ttl_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ttl Seconds"
+          }
+        },
+        "required": [
+          "match",
+          "tier"
+        ],
+        "title": "PackTierRule",
         "type": "object"
       },
       "PasswordResetResponse": {
@@ -18509,7 +18555,7 @@
       },
       "TierRule": {
         "additionalProperties": false,
-        "description": "One tier rule: the asks it matches are labelled with its tier (igni-core `TierRule`).\n\n`match` is a permission category (`shell_execute`, `git_destructive`,\n…) or a `Tool` / `Tool(pattern)` rule written as igni's permission rules\nare. The first rule that matches an ask gives its tier.",
+        "description": "One tier rule: the asks it matches are labelled with its tier (igni-core `TierRule`).\n\n`match` is a permission category (`shell_execute`, `git_destructive`,\n…) or a `Tool` / `Tool(pattern)` rule written as igni's permission rules\nare. The first rule that matches an ask gives its tier, and how long the\nask waits for a decision before igni declines it.",
         "properties": {
           "match": {
             "maxLength": 300,
@@ -18521,6 +18567,19 @@
             "minimum": 0.0,
             "title": "Tier",
             "type": "integer"
+          },
+          "ttl_seconds": {
+            "anyOf": [
+              {
+                "maximum": 2592000.0,
+                "minimum": 60.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ttl Seconds"
           }
         },
         "required": [

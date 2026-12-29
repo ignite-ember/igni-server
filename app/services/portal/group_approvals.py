@@ -3,7 +3,9 @@
 `docs/group-approvals.md`. igni-core reads them from the pack's `approvals`
 claim (`ApprovalsPolicy`): it labels each ask with a tier, publishes its
 asks to the DocChain project for the approvers to decide, and from the
-signing tier up lets a call run only on a decision signed on a phone.
+signing tier up lets a call run only on a decision signed on a phone. It
+declines an ask its tier rule's `ttl_seconds` left unanswered, and with
+`remote` a run nobody is at waits for a phone rather than being refused.
 A person's pack carries them with mode `ask`, which is what a person's igni
 does without them, so they change nothing else.
 """
@@ -17,7 +19,7 @@ import logging
 from fastapi import HTTPException, status
 from pydantic import BaseModel, ValidationError
 
-from app.api.base_v1.schema.approvals import GroupApprovalRules, GroupApprovals, PackApprovals
+from app.api.base_v1.schema.approvals import GroupApprovalRules, GroupApprovals, PackApprovals, PackTierRule
 from app.db.sql.group_approvals import GroupApprovalsDB, StoredGroupApprovals
 from app.db.sql.models.org_app import ASK
 from app.db.sql.team import TeamDB
@@ -89,10 +91,11 @@ class GroupApprovalsService:
         return PackApprovals(
             mode=ASK,
             set_on=f'group {group_id}',
-            tiers=list(settings.tiers) or None,
+            tiers=[PackTierRule.of(rule) for rule in settings.tiers] or None,
             require_signed_from_tier=settings.require_signed_from_tier,
             docchain_project=settings.docchain_project,
             approvers=approvers or None,
+            remote=True if settings.remote else None,
         )
 
     @staticmethod

@@ -90,8 +90,10 @@ class OrgGroup(TenantBase):
     #: it on; rides the signed pack, and igni refuses the mode without it.
     allow_unchecked: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('false'), default=False)
     #: The group's approval settings besides who approves, as JSON validated
-    #: by `GroupApprovalRules`: the tier rules, from which tier a decision is
-    #: signed on a phone, and the DocChain project its people's asks go to.
+    #: by `GroupApprovalRules`: the tier rules (each with how long its asks
+    #: wait), from which tier a decision is signed on a phone, the DocChain
+    #: project its people's asks go to, and whether a run nobody is at waits
+    #: for a phone. A key a row predates reads as unset.
     #: Who approves is `org_group_approvers`. Null is no settings, which is
     #: every row that predates it; set whenever any setting is, approvers
     #: alone included. Rides each of the group's people's packs.

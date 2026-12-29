@@ -189,17 +189,23 @@ curl -X PATCH https://igni.example.com/v1/portal/groups/$GROUP_ID \
 
 ### Approvals
 
-A group's approval settings say how serious each request an agent makes to act is, where it is recorded, who decides
-it, and from which tier the decision has to be signed on a phone. Org admins set them in the **Approvals** section of
-the group's **General** tab; the Default group takes them too:
+A group's approval settings say how serious each request an agent makes to act is, how long it waits for a decision,
+where it is recorded, who decides it, and from which tier the decision has to be signed on a phone. Org admins set them
+in the **Approvals** section of the group's **General** tab; the Default group takes them too:
 
 - **Tiers**: ordered rules, each a permission category (`shell_execute`, `git_destructive`, …) or a tool such as
   `Bash(rm *)`, with a tier from 0 to 3. The first rule a request matches gives its tier; no match is tier 1. A tier
   only labels a request: igni's rules still decide what is asked.
+- **Waits**: each rule also says how long its requests wait for a decision, from a minute to 30 days. A request nobody
+  decides in time is declined, and the call does not run. The default is 24 hours once requests go to a DocChain
+  project, and no limit otherwise.
 - **DocChain project**: requests are published there, so they can be decided from a phone.
-- **Who decides**: people in the organisation. A person cannot decide their own requests, so name somebody else for
-  each person whose requests go to DocChain. Somebody who leaves the organisation stops being asked.
+- **Who decides**: people in the organisation. When nobody is named, each person decides what their own igni asks.
+  Somebody who leaves the organisation stops being asked.
 - **Signed on a phone**: from this tier up, a decision has to be signed on the approver's phone.
+- **When nobody is at the computer**: a scheduled or unattended run's request is refused, unless this is set to wait
+  for a decision from a phone. It then waits while the person has a phone set up, until the request expires. Waiting
+  needs a DocChain project.
 
 They reach each person in the group in their signed pack as `approvals`, at igni's next check, and a change is audited
 with the settings before and after. `docs/group-approvals.md` has the details.
@@ -207,8 +213,8 @@ with the settings before and after. `docs/group-approvals.md` has the details.
 ```bash
 curl -X PUT https://igni.example.com/v1/portal/groups/$GROUP_ID/approvals \
   -H "Authorization: Bearer $TOKEN" -H "X-Org-Id: $ORG_ID" -H 'Content-Type: application/json' \
-  -d '{"tiers": [{"match": "git_destructive", "tier": 3}], "require_signed_from_tier": 2,
-       "docchain_project": "'$PROJECT_ID'", "approvers": ["'$APPROVER_ID'"]}'
+  -d '{"tiers": [{"match": "git_destructive", "tier": 3, "ttl_seconds": 3600}], "require_signed_from_tier": 2,
+       "docchain_project": "'$PROJECT_ID'", "remote": true, "approvers": ["'$APPROVER_ID'"]}'
 ```
 
 ### Switching a capability off for everyone

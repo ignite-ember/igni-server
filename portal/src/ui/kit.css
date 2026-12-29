@@ -1459,7 +1459,7 @@ a.hero-chip:hover {
 
 .tier-rule-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(7rem, 9rem) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, 9rem) minmax(9rem, 11rem) auto;
   gap: var(--space-4);
   align-items: center;
 }

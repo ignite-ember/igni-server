@@ -15,15 +15,24 @@ import { Icon } from "../../ui/Icon";
 import { Select, TextInput } from "../../ui/inputs";
 import { SavedTick } from "../../ui/SavedTick";
 import { useSavedFlash } from "../../ui/useSavedFlash";
-import { NO_APPROVAL_SETTINGS, settingsToSave } from "./approvalSettings";
+import {
+  NO_APPROVAL_SETTINGS,
+  settingsToSave,
+  WAITS,
+  waitLabel,
+} from "./approvalSettings";
 
 const NEVER = "never";
+const DEFAULT_WAIT = "default";
+const REFUSE = "refuse";
+const PHONE = "phone";
 const TIERS = [0, 1, 2, 3];
 
 /**
  * A group's approval settings (docs/group-approvals.md): the tier each
- * agent request is labelled with, from which tier a decision is signed on a
- * phone, the DocChain project requests go to, and who decides them. Edited
+ * agent request is labelled with and how long it waits, from which tier a
+ * decision is signed on a phone, the DocChain project requests go to, who
+ * decides them, and whether a run nobody is at waits for a phone. Edited
  * together and saved with one button, since a project with nobody to
  * decide is only half a setting. Each person's igni gets them at its next
  * check.
@@ -89,8 +98,10 @@ export function GroupApprovals({ groupId }: { groupId: string }) {
   const addable = people.filter(
     (member) => !shown.approvers.includes(member.user_id),
   );
-  const nobodyDecides =
-    Boolean(shown.docchain_project?.trim()) && shown.approvers.length === 0;
+  const hasProject = Boolean(shown.docchain_project?.trim());
+  const nobodyDecides = hasProject && shown.approvers.length === 0;
+  // What a rule without its own wait gets from igni: 24 hours once requests go to DocChain.
+  const defaultWait = hasProject ? "24 hours" : "no limit";
 
   return (
     <form
@@ -197,6 +208,25 @@ export function GroupApprovals({ groupId }: { groupId: string }) {
         </Select>
       </Field>
 
+      <Field
+        label="When nobody is at the computer"
+        hint={
+          hasProject
+            ? "A scheduled or unattended run's request. It can wait for a decision from a phone, while the person has one set up, until the request expires."
+            : "A scheduled or unattended run's request is refused. Waiting for a phone needs a DocChain project."
+        }
+      >
+        <Select
+          aria-label="When nobody is at the computer"
+          value={hasProject && shown.remote ? PHONE : REFUSE}
+          disabled={!hasProject}
+          onChange={(event) => edit({ remote: event.target.value === PHONE })}
+        >
+          <option value={REFUSE}>Refuse the request</option>
+          <option value={PHONE}>Wait for a decision from a phone</option>
+        </Select>
+      </Field>
+
       <div
         className="ui-field"
         role="group"
@@ -209,7 +239,8 @@ export function GroupApprovals({ groupId }: { groupId: string }) {
           The first rule a request matches gives its tier; no match is tier 1. A
           rule is a permission category such as shell_execute, or a tool such as
           Bash(rm *). Tiers only label requests: igni&apos;s rules still decide
-          what is asked.
+          what is asked. A request nobody decides within its rule&apos;s wait
+          is declined.
         </p>
         {shown.tiers.map((rule, index) => (
           <div key={index} className="tier-rule-row">
@@ -234,6 +265,32 @@ export function GroupApprovals({ groupId }: { groupId: string }) {
                 </option>
               ))}
             </Select>
+            <Select
+              aria-label={`How long rule ${index + 1}'s requests wait`}
+              value={
+                rule.ttl_seconds == null
+                  ? DEFAULT_WAIT
+                  : String(rule.ttl_seconds)
+              }
+              onChange={(event) =>
+                editRule(index, {
+                  ttl_seconds:
+                    event.target.value === DEFAULT_WAIT
+                      ? null
+                      : Number(event.target.value),
+                })
+              }
+            >
+              <option value={DEFAULT_WAIT}>Waits {defaultWait}</option>
+              {(rule.ttl_seconds == null || WAITS.includes(rule.ttl_seconds)
+                ? WAITS
+                : [...WAITS, rule.ttl_seconds].sort((a, b) => a - b)
+              ).map((seconds) => (
+                <option key={seconds} value={String(seconds)}>
+                  Waits {waitLabel(seconds)}
+                </option>
+              ))}
+            </Select>
             <Button
               type="button"
               variant="icon"
@@ -252,7 +309,9 @@ export function GroupApprovals({ groupId }: { groupId: string }) {
             size="sm"
             icon={<Icon name="plus" />}
             onClick={() =>
-              edit({ tiers: [...shown.tiers, { match: "", tier: 1 }] })
+              edit({
+                tiers: [...shown.tiers, { match: "", tier: 1, ttl_seconds: null }],
+              })
             }
           >
             Add a rule

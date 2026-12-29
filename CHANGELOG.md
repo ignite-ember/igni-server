@@ -28,6 +28,12 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   the person in `agent_of`. DocChain then records the agent as the writer and the person as whom it acts for, and the
   person may approve what their agent asked when the group names no approvers; the agent never approves its own ask. A
   person's revocation now also revokes their agent's token ([docs/service-identity.md](docs/service-identity.md) §9.3).
+- **A group says how long its people's requests wait, and whether a run nobody is at waits for a phone.** Each tier
+  rule may carry `ttl_seconds`, from a minute to 30 days: igni declines a request nobody decided in time. `remote: true`
+  lets a scheduled or unattended run's request wait for a decision from a phone instead of being refused; it needs a
+  DocChain project (422 without one). Both are in the group's **Approvals** section and reach the pack's `approvals`;
+  either left unset is left out of the pack, so a group that sets neither is signed as before. Needs igni with
+  CORE-7 and CORE-8 ([docs/group-approvals.md](docs/group-approvals.md)).
 
 ## [0.20.0] - 2026-12-24
 

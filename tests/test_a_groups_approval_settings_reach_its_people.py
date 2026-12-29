@@ -1,7 +1,8 @@
 """A group's approval settings reach its people's igni (SRV-14, `docs/group-approvals.md`).
 
-An org admin sets a group's tier rules, signing tier, DocChain project and
-approvers with `PUT /v1/portal/groups/{group_id}/approvals`. Each person
+An org admin sets a group's tier rules (each with how long its asks wait),
+signing tier, DocChain project, whether a run nobody is at waits for a phone,
+and approvers with `PUT /v1/portal/groups/{group_id}/approvals`. Each person
 in the group gets them in their signed pack as `approvals`, with mode
 `ask`, which is what igni-core reads (`ApprovalsPolicy`). A group without
 settings leaves the pack as it was; an approver who left is left out; an
@@ -21,6 +22,7 @@ from sqlalchemy import select, update
 from app.api.base_v1.schema.approvals import PackApprovals
 from app.config import settings
 from app.db.sql.group_person_erasure import GroupPersonErasureDB
+from app.db.sql.models.org_group import OrgGroup
 from app.db.sql.models.org_group_approver import OrgGroupApprover
 from app.db.sql.models.org_membership import OrgMembership
 from app.db.sql.subject_access import SubjectAccessDB
@@ -30,12 +32,15 @@ from tests.conftest import audit_rows
 
 pytestmark = pytest.mark.anyio
 
-NONE = {'tiers': [], 'require_signed_from_tier': None, 'docchain_project': None, 'approvers': []}
+NONE = {'tiers': [], 'require_signed_from_tier': None, 'docchain_project': None, 'remote': False, 'approvers': []}
 RULES = [
     {'match': 'git_destructive', 'tier': 3},
     {'match': 'Bash(rm *)', 'tier': 2},
     {'match': 'shell_execute', 'tier': 1},
 ]
+#: RULES as the API reads them back: every setting shown, unset ones as null.
+RULES_READ = [{**rule, 'ttl_seconds': None} for rule in RULES]
+HOUR, DAY = 60 * 60, 24 * 60 * 60
 
 
 @pytest.fixture(autouse=True)
@@ -100,9 +105,10 @@ class TestSettingThem:
 
         assert put.status_code == 200, put.text
         expected = {
-            'tiers': RULES,
+            'tiers': RULES_READ,
             'require_signed_from_tier': 2,
             'docchain_project': 'p-1',
+            'remote': False,
             'approvers': sorted([ada, bob]),
         }
         assert put.json() == expected
@@ -161,6 +167,15 @@ class TestSettingThem:
             {'approvers': ['  ']},
             {'docchain_project': 'p' * 201},
             {'mode': 'sandbox'},
+            {'tiers': [{'match': 'shell_execute', 'tier': 1, 'ttl_seconds': 59}]},
+            {'tiers': [{'match': 'shell_execute', 'tier': 1, 'ttl_seconds': 30 * DAY + 1}]},
+            {'tiers': [{'match': 'shell_execute', 'tier': 1, 'ttl_seconds': '3600'}]},
+            {'tiers': [{'match': 'shell_execute', 'tier': 1, 'ttl_seconds': 3600.5}]},
+            {'tiers': [{'match': 'shell_execute', 'tier': 1, 'ttl_seconds': True}]},
+            {'docchain_project': 'p-1', 'remote': 'yes'},
+            {'docchain_project': 'p-1', 'remote': 1},
+            {'remote': True},
+            {'docchain_project': '  ', 'remote': True},
         ],
     )
     async def test_settings_igni_cannot_read_are_refused(self, client, acme, body):
@@ -195,7 +210,7 @@ class TestTheAudit:
     async def test_a_change_is_audited_with_the_settings_before_and_after(self, client, acme):
         legal = await acme.group('Legal')
         bob, _ = await acme.person('bob@acme.com')
-        settings_on = {'tiers': [], 'require_signed_from_tier': None, 'docchain_project': 'p-1', 'approvers': [bob]}
+        settings_on = {**NONE, 'docchain_project': 'p-1', 'approvers': [bob]}
 
         await _put(client, acme, legal, settings_on)
         await _put(client, acme, legal, settings_on)
@@ -327,7 +342,7 @@ class TestWhereTheyAreKept:
         copy = await client.post(f'/portal/groups/{legal}/copy', json={'name': 'Legal 2'}, headers=acme.admin)
 
         assert copy.status_code == 201, copy.text
-        assert await _get(client, acme, copy.json()['id']) == stored
+        assert await _get(client, acme, copy.json()['id']) == {**stored, 'tiers': RULES_READ, 'remote': False}
 
     async def test_a_deleted_group_takes_its_approvers(self, client, acme):
         legal = await acme.group('Legal')
@@ -348,3 +363,139 @@ class TestWhereTheyAreKept:
 
         assert [(row.group_id, row.added_by_user_id) for row in roles] == [(legal, acme.admin_id)]
         assert [row.group_id for row in named.group_approvers] == [legal]
+
+
+class TestHowLongAnAskWaitsAndWhetherItWaitsForAPhone:
+    """`ttl_seconds` on a tier rule (igni-core CORE-7) and `remote` (CORE-8) reach the pack as igni reads them."""
+
+    async def test_the_admin_sets_and_reads_them(self, client, acme):
+        legal = await acme.group('Legal')
+        body = {
+            'tiers': [
+                {'match': 'git_destructive', 'tier': 3, 'ttl_seconds': HOUR},
+                {'match': 'shell_execute', 'tier': 1, 'ttl_seconds': None},
+            ],
+            'require_signed_from_tier': None,
+            'docchain_project': 'p-1',
+            'remote': True,
+            'approvers': [],
+        }
+
+        put = await _put(client, acme, legal, body)
+
+        assert put.status_code == 200, put.text
+        assert put.json() == body
+        assert await _get(client, acme, legal) == body
+
+    async def test_the_shortest_and_the_longest_are_taken(self, client, acme):
+        legal = await acme.group('Legal')
+        tiers = [
+            {'match': 'git_destructive', 'tier': 3, 'ttl_seconds': 60},
+            {'match': 'shell_execute', 'tier': 1, 'ttl_seconds': 30 * DAY},
+        ]
+
+        put = await _put(client, acme, legal, {'tiers': tiers})
+
+        assert put.status_code == 200, put.text
+        assert (await _get(client, acme, legal))['tiers'] == tiers
+
+    async def test_a_person_gets_them_signed(self, client, acme):
+        legal = await acme.group('Legal')
+        _, session = await acme.person('ada@acme.com', legal)
+        await _put(
+            client,
+            acme,
+            legal,
+            {
+                'tiers': [
+                    {'match': 'git_destructive', 'tier': 3, 'ttl_seconds': 15 * 60},
+                    {'match': 'shell_execute', 'tier': 1},
+                ],
+                'docchain_project': 'p-1',
+                'remote': True,
+            },
+        )
+
+        body, policy, _ = await _signed_policy(client, session)
+
+        claim = {
+            'mode': 'ask',
+            'set_on': f'group {legal}',
+            'tiers': [
+                {'match': 'git_destructive', 'tier': 3, 'ttl_seconds': 15 * 60},
+                {'match': 'shell_execute', 'tier': 1},
+            ],
+            'docchain_project': 'p-1',
+            'remote': True,
+        }
+        assert body['approvals'] == claim
+        assert policy['approvals'] == claim
+
+    async def test_remote_off_and_no_lifetime_are_left_out_of_the_pack(self, client, acme):
+        legal = await acme.group('Legal')
+        _, session = await acme.person('ada@acme.com', legal)
+        await _put(client, acme, legal, {'tiers': RULES_READ, 'docchain_project': 'p-1', 'remote': False})
+
+        _, policy, _ = await _signed_policy(client, session)
+
+        assert policy['approvals'] == {
+            'mode': 'ask',
+            'set_on': f'group {legal}',
+            'tiers': RULES,
+            'docchain_project': 'p-1',
+        }
+
+    async def test_either_one_reaches_the_next_poll(self, client, acme):
+        legal = await acme.group('Legal')
+        _, session = await acme.person('ada@acme.com', legal)
+        await _put(client, acme, legal, {'tiers': RULES[:1], 'docchain_project': 'p-1'})
+        _, _, etag = await _signed_policy(client, session)
+
+        await _put(client, acme, legal, {'tiers': [{**RULES[0], 'ttl_seconds': HOUR}], 'docchain_project': 'p-1'})
+        _, lifetime, with_lifetime = await _signed_policy(client, session)
+        with_an_hour = {'tiers': [{**RULES[0], 'ttl_seconds': HOUR}], 'docchain_project': 'p-1'}
+        await _put(client, acme, legal, {**with_an_hour, 'remote': True})
+        _, remote, with_remote = await _signed_policy(client, session)
+
+        assert len({etag, with_lifetime, with_remote}) == 3
+        assert lifetime['approvals']['tiers'] == [{**RULES[0], 'ttl_seconds': HOUR}]
+        assert 'remote' not in lifetime['approvals']
+        assert remote['approvals']['remote'] is True
+
+    async def test_settings_stored_before_them_read_as_unset(self, client, acme):
+        """A group set before the two keys existed: its stored JSON lacks them, and reads, and its pack is unchanged."""
+        legal = await acme.group('Legal')
+        _, session = await acme.person('ada@acme.com', legal)
+        await _put(client, acme, legal, {'tiers': RULES, 'docchain_project': 'p-1'})
+        _, policy, etag = await _signed_policy(client, session)
+        async with TenantSessions().session_scope(acme.org_id) as db:
+            await db.execute(
+                update(OrgGroup)
+                .where(OrgGroup.id == legal)
+                .values(approvals=json.dumps({'tiers': RULES, 'docchain_project': 'p-1'}))
+            )
+
+        read = await _get(client, acme, legal)
+        _, policy_after, etag_after = await _signed_policy(client, session)
+
+        assert read == {**NONE, 'tiers': RULES_READ, 'docchain_project': 'p-1'}
+        assert policy_after['approvals'] == policy['approvals']
+        assert etag_after == etag
+
+    async def test_a_change_to_either_is_audited(self, client, acme):
+        legal = await acme.group('Legal')
+        before = {**NONE, 'tiers': RULES_READ[:1], 'docchain_project': 'p-1'}
+        after = {**before, 'tiers': [{**RULES[0], 'ttl_seconds': DAY}], 'remote': True}
+
+        await _put(client, acme, legal, before)
+        await _put(client, acme, legal, after)
+
+        rows = [r for r in audit_rows(actor_user_id=acme.admin_id) if r['method'] == 'PUT']
+        detail = rows[0]['detail']['approvals']
+        assert json.loads(detail['from']) == before
+        assert json.loads(detail['to']) == after
+
+    def test_an_apps_claim_still_gains_no_keys(self):
+        claim = PackApprovals(mode='ask', set_on='app a-1', remote=None)
+
+        assert json.loads(claim.model_dump_json()) == {'mode': 'ask', 'set_on': 'app a-1'}
