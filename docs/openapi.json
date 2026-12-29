@@ -24620,6 +24620,9 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "description": "A person's further space's VM: its events come through the gateway"
+          },
           "409": {
             "description": "`{\"error\": \"events_owned_elsewhere\", \"owner\": \"cloud\"}`"
           }

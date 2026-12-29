@@ -2092,7 +2092,8 @@ its own credential — the person's session on the desktop, the VM's token
 | `POST /v1/me/events/ack` `{"event_ids": [...], "not_handled": [...]}` | `{"delivered": n}`, as the platform's, counting only the person's own events; anybody else's ids are left alone. Audited |
 
   An app's token is a 403 (an app's events reach it through the
-  gateway).
+  gateway), and so is the pull with the session a person's further
+  space's VM buys (§17.7).
 
 - **One side owns a person's events** (igni-core
   `docs/design/local-cloud-switch.md` §7). igni on the desktop and igni
@@ -2620,7 +2621,9 @@ answers for the person: `GET /v1/portal/me/group/pack` is their group's
 pack, with `workspace` (what may be opened) from the space's profile;
 `/v1/me/mcp-approvals` and `/v1/me/secrets` are theirs. A route the
 desktop alone asks (`/v1/me/spaces`, `/v1/me/vm-profiles`) refuses it, as
-it refuses their own VM's session. Once the space is deleted the session
+it refuses their own VM's session, and so does `POST /v1/me/events/pull`
+(403): the person's events are not the space's, which reach it through
+the gateway. Once the space is deleted the session
 is a 401 (`This space no longer exists`).
 
 **What it does is recorded with the space.** Every audited request with

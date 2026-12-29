@@ -168,6 +168,10 @@ async def require_producer(caller: ProducerCaller = Depends(current_producer)) -
     return caller
 
 
+#: The refusal a route only a person's own sessions may use gives anything else.
+OWN_SESSION_ONLY = "Only a person's own session asks this"
+
+
 async def require_desktop_person(
     caller: ProducerCaller = Depends(require_producer), token: str | None = Depends(_bearer)
 ) -> ProducerCaller:
@@ -178,7 +182,21 @@ async def require_desktop_person(
     the person's own computer, so a VM has no business answering it.
     """
     if caller.kind != PERSON or JWTService().decode_token(token or '').is_a_vms:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only a person's own session asks this")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=OWN_SESSION_ONLY)
+    return caller
+
+
+async def require_no_space(caller: ProducerCaller = Depends(require_producer)) -> ProducerCaller:
+    """A producer, but not the session a person's further space's VM buys (§17.7).
+
+    That session answers as the person, so on `/v1/me/events/pull` it would
+    lease the person's own events, which are igni on their desktop's (or
+    their own VM's), to the space. A space's events reach it through the
+    gateway, as its own producer's. Refused as a desktop-only route refuses
+    a VM's session.
+    """
+    if caller.space_id is not None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=OWN_SESSION_ONLY)
     return caller
 
 

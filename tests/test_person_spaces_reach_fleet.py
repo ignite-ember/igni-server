@@ -403,6 +403,16 @@ class TestTheVmActsAsThePerson:
 
         assert response.status_code == 403
 
+    async def test_it_cannot_pull_the_persons_events(self, client, signed_in):
+        """Her events are her desktop's or her own VM's; the space's reach it through the gateway."""
+        from app.security.producer import OWN_SESSION_ONLY
+
+        from_the_space = await client.post('/me/events/pull', headers=signed_in['vm'])
+        from_her_desktop = await client.post('/me/events/pull', headers=signed_in['session'])
+
+        assert (from_the_space.status_code, from_the_space.json()['detail']) == (403, OWN_SESSION_ONLY)
+        assert from_her_desktop.status_code == 200, from_her_desktop.text
+
 
 class TestAnEventReachesThePerson:
     @staticmethod
