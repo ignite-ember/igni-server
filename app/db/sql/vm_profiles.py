@@ -194,6 +194,23 @@ class VmProfilesDB(TenantData):
                 listed.setdefault(str(group_id), []).append(str(profile_id))
         return listed
 
+    async def group_spaces(self, org_id: str, group_id: str) -> tuple[str | None, int, list[VmProfile]] | None:
+        """The group's own profile id (None for the default), its `max_spaces`, and the profiles it lists, in order.
+
+        None for no such group.
+        """
+        async with self.session_scope(org_id) as session:
+            group = await session.get(OrgGroup, group_id)
+            if group is None:
+                return None
+            rows = await session.execute(
+                select(VmProfile)
+                .join(OrgGroupVmProfile, OrgGroupVmProfile.vm_profile_id == VmProfile.id)
+                .where(OrgGroupVmProfile.group_id == group_id)
+                .order_by(OrgGroupVmProfile.created_at, OrgGroupVmProfile.vm_profile_id)
+            )
+            return group.vm_profile_id, group.max_spaces, list(rows.scalars().all())
+
     async def set_space_profiles(
         self, org_id: str, group_id: str, profile_ids: list[str], *, max_spaces: int
     ) -> OrgGroup | None:

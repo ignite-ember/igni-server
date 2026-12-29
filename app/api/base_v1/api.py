@@ -20,6 +20,7 @@ from .endpoints.cloud import (
     my_cloud as cloud_my_cloud,
     my_events as cloud_my_events,
     my_secrets as cloud_my_secrets,
+    my_spaces as cloud_my_spaces,
     space_secrets as cloud_space_secrets,
     spaces as cloud_spaces,
     vm_commands as cloud_vm_commands,
@@ -208,6 +209,7 @@ router.include_router(cloud_my_events.router, tags=['Events'])
 # Whether a person has a cloud igni to use from the desktop, and who pulls
 # their events (igni-core docs/design/local-cloud-switch.md §2.1, §7).
 router.include_router(cloud_my_cloud.router, tags=['Cloud'])
+router.include_router(cloud_my_spaces.router, tags=['Cloud'])
 # An app's spaces: a producer per end user of the app (§17).
 router.include_router(cloud_spaces.router, tags=['Spaces'])
 # Named secrets: an app's for its spaces, and the merged set a cloud VM's igni reads.

@@ -23,6 +23,7 @@ from app.db.sql.schemas.subject_access_created import (
     InferenceNodeRow,
     LegalHoldRow,
     McpApprovalRow,
+    PersonSpaceRow,
     ProducerEventRow,
     ProducerExportRow,
     ProducerFeedRow,
@@ -187,6 +188,14 @@ class CreatedThingsDB(SubjectReads):
                 org_id,
                 EventsOwnerRow,
                 'SELECT owner, updated_at FROM person_event_owner WHERE user_id = :u',
+                SubjectBinds(user_id=user_id),
+            ),
+            # Their own cloud machines: each space they keep, their default one among them.
+            spaces=await self._org_rows(
+                org_id,
+                PersonSpaceRow,
+                'SELECT id, name, vm_profile_id, is_default, created_at, last_used_at '
+                'FROM app_spaces WHERE owner_user_id = :u',
                 SubjectBinds(user_id=user_id),
             ),
             # What they were told about, and when they read it. Only

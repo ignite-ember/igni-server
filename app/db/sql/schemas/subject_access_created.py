@@ -220,6 +220,17 @@ class EventsOwnerRow(SubjectRow):
     updated_at: datetime
 
 
+class PersonSpaceRow(SubjectRow):
+    """`app_spaces` of their own (§17.6): their cloud machines, the default one among them."""
+
+    id: str
+    name: str
+    vm_profile_id: str | None
+    is_default: bool
+    created_at: datetime
+    last_used_at: datetime | None
+
+
 class ReceivedNotificationRow(SubjectRow):
     """`notifications` addressed to them."""
 
@@ -355,6 +366,7 @@ class ThingsTheyCreated(BaseModel):
     vm_refused_wakes: list[VmRefusedWakeRow]
     mcp_approvals: list[McpApprovalRow]
     events_owner: list[EventsOwnerRow]
+    spaces: list[PersonSpaceRow]
     notifications: list[ReceivedNotificationRow]
     producer_exports: list[ProducerExportRow]
     revocations: list[RevocationRow]

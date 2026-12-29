@@ -15,6 +15,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.api.base_v1.schema.person_spaces import PersonSpace
 from app.db.sql.models.org_group import GroupMode
 from app.db.sql.models.person_event_owner import EventsOwner
 
@@ -47,6 +48,13 @@ class CloudDiscovery(BaseModel):
     events_owner: EventsOwner = Field(description="Who pulls this person's service events")
     group: CloudGroup | None = Field(description='For display; null for a person in no group')
     producer: str = Field(description="The gateway's producer id, for logs and support")
+    spaces: list[PersonSpace] = Field(
+        default_factory=list,
+        description=(
+            "The person's spaces (§17.6), their default one first: the fields above describe that one. "
+            'Each further one is its own VM, `space:<id>`, on its own profile'
+        ),
+    )
 
     def etag(self) -> str:
         """A validator over the whole answer: it changes exactly when a field does."""

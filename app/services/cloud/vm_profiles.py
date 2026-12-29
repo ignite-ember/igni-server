@@ -359,7 +359,7 @@ class VmProfiles:
             space = await self._spaces.get(org_id, producer.id)
             if space is None:
                 raise SpaceNotInOrg()
-            producer = ProducerRef(kind=APP, id=space.app_id)
+            producer = ProducerRef(kind=APP, id=space.owning_app_id)
         if producer.kind == APP:
             app = await self._apps.get(org_id, producer.id)
             if app is None:

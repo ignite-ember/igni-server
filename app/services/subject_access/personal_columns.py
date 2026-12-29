@@ -216,6 +216,10 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
         # An app's own name for one of its users (a space, §17). It names
         # somebody of the app's, never an igni account, so no export about
         # an igni person reaches it: the app answers for its users.
+        # A person's own space (§17.6): whose it is, what they called it and when they last used it.
+        'app_spaces.owner_user_id': INCLUDED,
+        'app_spaces.name': INCLUDED,
+        'app_spaces.last_used_at': INCLUDED,
         'app_spaces.external_id': ColumnClassification.withheld(
             "An app's own name for one of its users. It never names an igni "
             "account, so nothing of yours is in it; the app's operator answers for "

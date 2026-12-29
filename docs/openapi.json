@@ -3016,6 +3016,14 @@
             ],
             "description": "Why it is unavailable; null when it is available",
             "title": "Reason"
+          },
+          "spaces": {
+            "description": "The person's spaces (§17.6), their default one first: the fields above describe that one. Each further one is its own VM, `space:<id>`, on its own profile",
+            "items": {
+              "$ref": "#/components/schemas/PersonSpace"
+            },
+            "title": "Spaces",
+            "type": "array"
           }
         },
         "required": [
@@ -10030,6 +10038,47 @@
         "title": "ModuleStatus",
         "type": "object"
       },
+      "MyVmProfiles": {
+        "description": "`GET /v1/me/vm-profiles`: what the new-space form offers, and how many more spaces the person may make.",
+        "properties": {
+          "group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpaceGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_spaces": {
+            "description": "How many spaces the person may keep, their default one included",
+            "title": "Max Spaces",
+            "type": "integer"
+          },
+          "profiles": {
+            "description": "The group's own profile first, then the ones it lists",
+            "items": {
+              "$ref": "#/components/schemas/SpaceProfile"
+            },
+            "title": "Profiles",
+            "type": "array"
+          },
+          "spaces": {
+            "description": "How many they keep now, their default one included",
+            "title": "Spaces",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "group",
+          "max_spaces",
+          "spaces",
+          "profiles"
+        ],
+        "title": "MyVmProfiles",
+        "type": "object"
+      },
       "Name": {
         "description": "A person's name, in the three parts SCIM splits it into.",
         "properties": {
@@ -10149,6 +10198,29 @@
           "order"
         ],
         "title": "NewPriority",
+        "type": "object"
+      },
+      "NewSpace": {
+        "description": "`POST /v1/me/spaces`: a further space, on a profile the person's group offers.",
+        "properties": {
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "profile_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Profile Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "profile_id"
+        ],
+        "title": "NewSpace",
         "type": "object"
       },
       "NodeDrainRequest": {
@@ -13352,6 +13424,129 @@
           "super_admin"
         ],
         "title": "Person",
+        "type": "object"
+      },
+      "PersonSpace": {
+        "description": "One of a person's spaces: a cloud machine of their own.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_default": {
+            "description": "The VM the person always had; it runs on their group's own profile",
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "producer": {
+            "description": "The gateway's producer: `person:<user id>` for the default space, `space:<id>` for another",
+            "title": "Producer",
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/SpaceProfileRef",
+            "description": "The profile it runs on"
+          },
+          "profile_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it runs on another profile than the one picked for it; null when it runs on that one",
+            "title": "Profile Note"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "is_default",
+          "producer",
+          "profile",
+          "created_at",
+          "last_used_at"
+        ],
+        "title": "PersonSpace",
+        "type": "object"
+      },
+      "PersonSpaceRow": {
+        "additionalProperties": false,
+        "description": "`app_spaces` of their own (§17.6): their cloud machines, the default one among them.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "vm_profile_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vm Profile Id"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "vm_profile_id",
+          "is_default",
+          "created_at",
+          "last_used_at"
+        ],
+        "title": "PersonSpaceRow",
         "type": "object"
       },
       "PickedUp": {
@@ -17384,6 +17579,58 @@
         "title": "SpaceCapsResponse",
         "type": "object"
       },
+      "SpaceChange": {
+        "description": "`PATCH /v1/me/spaces/{id}`: a new name, a new profile, or both.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          }
+        },
+        "title": "SpaceChange",
+        "type": "object"
+      },
+      "SpaceGroup": {
+        "description": "The person's group, for display.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "SpaceGroup",
+        "type": "object"
+      },
       "SpacePage": {
         "properties": {
           "next": {
@@ -17410,6 +17657,86 @@
           "next"
         ],
         "title": "SpacePage",
+        "type": "object"
+      },
+      "SpaceProfile": {
+        "description": "A profile the person may pick for a space, with what a space on it gets (effective, within the caps).",
+        "properties": {
+          "docker": {
+            "description": "Whether a further space on it runs Docker",
+            "title": "Docker",
+            "type": "boolean"
+          },
+          "files": {
+            "title": "Files",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "internet": {
+            "title": "Internet",
+            "type": "boolean"
+          },
+          "is_group_profile": {
+            "description": "The group's own profile, which their default space runs on",
+            "title": "Is Group Profile",
+            "type": "boolean"
+          },
+          "memory_mib": {
+            "title": "Memory Mib",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "terminal": {
+            "title": "Terminal",
+            "type": "boolean"
+          },
+          "vcpus": {
+            "title": "Vcpus",
+            "type": "integer"
+          },
+          "volume_max_gib": {
+            "title": "Volume Max Gib",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "is_group_profile",
+          "memory_mib",
+          "vcpus",
+          "volume_max_gib",
+          "docker",
+          "terminal",
+          "files",
+          "internet"
+        ],
+        "title": "SpaceProfile",
+        "type": "object"
+      },
+      "SpaceProfileRef": {
+        "description": "A VM profile by id and name, for display.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "SpaceProfileRef",
         "type": "object"
       },
       "SpaceQuotaBody": {
@@ -18240,6 +18567,13 @@
             "title": "Revocations",
             "type": "array"
           },
+          "spaces": {
+            "items": {
+              "$ref": "#/components/schemas/PersonSpaceRow"
+            },
+            "title": "Spaces",
+            "type": "array"
+          },
           "vm_commands": {
             "items": {
               "$ref": "#/components/schemas/VmCommandRow"
@@ -18316,6 +18650,7 @@
           "vm_refused_wakes",
           "mcp_approvals",
           "events_owner",
+          "spaces",
           "notifications",
           "producer_exports",
           "revocations",
@@ -24531,6 +24866,195 @@
         "summary": "Report Secret Uses",
         "tags": [
           "Secrets"
+        ]
+      }
+    },
+    "/v1/me/spaces": {
+      "post": {
+        "description": "A further space of the person's own, on a profile their group offers. Audited.",
+        "operationId": "make_space_v1_me_spaces_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSpace"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonSpace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "`{\"error\": \"space_not_found\"}`: no space of yours by that id"
+          },
+          "409": {
+            "description": "`{\"error\": …, \"detail\": …}`: `space_limit`, `profile_not_offered`, `space_name_taken`, `default_space_kept`, `default_space_profile` or `group_local_only`"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Make Space",
+        "tags": [
+          "Cloud"
+        ]
+      }
+    },
+    "/v1/me/spaces/{space_id}": {
+      "delete": {
+        "description": "Delete one of the person's further spaces: its VM is erased. The default space is kept. Audited.",
+        "operationId": "delete_space_v1_me_spaces__space_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space_id",
+            "required": true,
+            "schema": {
+              "title": "Space Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "`{\"error\": \"space_not_found\"}`: no space of yours by that id"
+          },
+          "409": {
+            "description": "`{\"error\": …, \"detail\": …}`: `space_limit`, `profile_not_offered`, `space_name_taken`, `default_space_kept`, `default_space_profile` or `group_local_only`"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Space",
+        "tags": [
+          "Cloud"
+        ]
+      },
+      "patch": {
+        "description": "Rename one of the person's spaces, or move a further one to another profile their group offers. Audited.",
+        "operationId": "change_space_v1_me_spaces__space_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space_id",
+            "required": true,
+            "schema": {
+              "title": "Space Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonSpace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "`{\"error\": \"space_not_found\"}`: no space of yours by that id"
+          },
+          "409": {
+            "description": "`{\"error\": …, \"detail\": …}`: `space_limit`, `profile_not_offered`, `space_name_taken`, `default_space_kept`, `default_space_profile` or `group_local_only`"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Change Space",
+        "tags": [
+          "Cloud"
+        ]
+      }
+    },
+    "/v1/me/vm-profiles": {
+      "get": {
+        "description": "The profiles the person's group offers for a space, its own first, and how many spaces they may keep.",
+        "operationId": "my_vm_profiles_v1_me_vm_profiles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyVmProfiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "My Vm Profiles",
+        "tags": [
+          "Cloud"
         ]
       }
     },
