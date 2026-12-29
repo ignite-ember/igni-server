@@ -17,6 +17,17 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ### Added
 
+- **A person's further spaces reach Fleet, and their VMs work as the person.** The producers feed lists each as
+  `space:<id>` with `owner: {"kind": "person", "id"}`, on the profile it runs on, active by its person's standing
+  and group mode, under their legal hold. A `vm-sign-in` naming `space` issues that space's VM credential; it buys
+  the person's session carrying `space`, `space_name` and the space's id as `inc`, so igni in the space gets the
+  person's group pack (with the space's own `workspace`), approvals and secrets, and every audited request it makes
+  records `{"space_id"}`. `POST /v1/platform/orgs/{org_id}/producers/space/{space_id}/sign-in-wanted` (and
+  `.../scheduled-sign-in/check`) tells the person their space's runs wait, naming it. Signing out, removal and
+  deactivation revoke the spaces' credentials too; a person sees and revokes them among their own. The export
+  includes the spaces' VM records. Shared-plane migration 0055 (`producer_feed.owner_user_id`) and tenant migration
+  t0064 (a group's listed profiles mark spaces). The contract Fleet and igni-core build on is
+  `docs/service-identity.md` §17.7.
 - **People make, rename and delete their own spaces.** A person's cloud VM becomes their default space (still
   `person:<id>`, on their group's profile, never deleted); `POST /v1/me/spaces`, `PATCH /v1/me/spaces/{id}` and
   `DELETE /v1/me/spaces/{id}` make further ones (`space:<id>`) on a profile their group offers, within its

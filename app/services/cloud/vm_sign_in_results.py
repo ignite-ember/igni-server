@@ -16,3 +16,5 @@ class VmSignInResult(BaseModel):
     org_id: str
     credential_id: str
     occasion: VmSignInOccasion | None = None
+    #: The person's own further space whose VM was signed in (§17.7); None for their own VM.
+    space_id: str | None = None

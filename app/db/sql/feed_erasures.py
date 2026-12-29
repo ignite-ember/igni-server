@@ -25,7 +25,13 @@ class FeedErasures(FeedTransaction):
         listed again with `legal_hold`, so the gateway stops (or resumes)
         erasing its VM after inactivity (§12.3) at once.
         """
-        return await self._hold(await self._person_rows(user_id, org_id), held=held, released=self._after_retention)
+        scheduled = await self._hold(
+            await self._person_rows(user_id, org_id), held=held, released=self._after_retention
+        )
+        # Their own spaces' rows are held with them; a removed one, released, is erased at once, as when it went.
+        return scheduled + await self._hold(
+            await self._space_rows(user_id, org_id), held=held, released=self._at_once, mark_removed=True
+        )
 
     async def reschedule_app(self, org_id: str, app_id: str, *, held: bool) -> list[Scheduled]:
         """A legal hold placed on an app or released: the app's rows and its spaces'.
@@ -89,6 +95,15 @@ class FeedErasures(FeedTransaction):
     def _at_once(row: ProducerFeedEntry, now: datetime) -> datetime:
         """A released app's or space's erasure: now, as when it was removed."""
         return now
+
+    async def _space_rows(self, user_id: str, org_id: str | None = None) -> list[ProducerFeedEntry]:
+        """Every row of the person's own spaces (§17.6)."""
+        query = select(ProducerFeedEntry).where(
+            ProducerFeedEntry.producer_kind == SPACE, ProducerFeedEntry.owner_user_id == user_id
+        )
+        if org_id is not None:
+            query = query.where(ProducerFeedEntry.org_id == org_id)
+        return list((await self._session.execute(query)).scalars().all())
 
     async def _person_rows(self, user_id: str, org_id: str | None = None) -> list[ProducerFeedEntry]:
         query = select(ProducerFeedEntry).where(
@@ -176,11 +191,14 @@ class FeedErasures(FeedTransaction):
         stands. A row already erased and handed over goes at once.
         """
         now = datetime.now(timezone.utc)
-        found = await self._person_rows(user_id)
+        # Their own VM's rows, and their own spaces' (§17.6).
+        found = [*await self._person_rows(user_id), *await self._space_rows(user_id)]
         await self._session.execute(
             delete(ProducerFeedEntry).where(
-                ProducerFeedEntry.producer_kind == PERSON,
-                ProducerFeedEntry.producer_id == user_id,
+                or_(
+                    and_(ProducerFeedEntry.producer_kind == PERSON, ProducerFeedEntry.producer_id == user_id),
+                    and_(ProducerFeedEntry.producer_kind == SPACE, ProducerFeedEntry.owner_user_id == user_id),
+                ),
                 ProducerFeedEntry.erase_at <= now,
                 ProducerFeedEntry.seen_removed_at.is_not(None),
             )

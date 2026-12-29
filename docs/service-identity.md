@@ -163,7 +163,7 @@ answers the same.
 | `client_credentials` | a **platform client**, as itself (§11) | a platform token for igni: `sub` = client id, `aud` = issuer, `token_use` = `platform`; no `org` |
 | `authorization_code` + `code_verifier` + `redirect_uri` | a client, for a person who signed in through igni | a user token for that client, and a refresh token |
 | `refresh_token` | the same client | a new user token and refresh token — refused once the person is deleted, deactivated, removed from the organisation, or has had their sessions withdrawn, and once the client has revoked the sign-in (§3.1) |
-| `urn:igni:params:oauth:grant-type:vm-sign-in` (optional `occasion=scheduled_task`) | the person's **cloud igni**, with the session of their own sign-in through the gateway (§16) | a 15-minute session token and their VM's credential |
+| `urn:igni:params:oauth:grant-type:vm-sign-in` (optional `occasion=scheduled_task`, `space`) | the person's **cloud igni**, with the session of their own sign-in through the gateway (§16); `space` names one of their further spaces (§17.7) | a 15-minute session token and their VM's credential |
 | `urn:igni:params:oauth:grant-type:vm-credential` (optional `use`) | a producer's **VM**, with its own VM credential (§16) | a 15-minute token for the producer and the rotated credential |
 | `urn:igni:params:oauth:grant-type:api-key` | a **program** a person gave their API key to (§22) | a 15-minute session as that person, pinned to the key's organisation |
 | `urn:ietf:params:oauth:grant-type:token-exchange` + `space=<space_id>` | an **app**, no client authentication | `subject_token` = the app's own token, `subject_token_type` = `urn:ietf:params:oauth:token-type:access_token` → a `space` token for one of its spaces (§17.2) |
@@ -1050,7 +1050,7 @@ with the producer: a wake reads it there and never asks igni server.
 ```
 GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000, default 500; wait 0–30 s
 → 200 {"producers": [{"org_id", "producer": {"kind": "person"|"app"|"space", "id"}, "incarnation",
-                      "owner": {"kind": "app", "id"} | null,
+                      "owner": {"kind": "app"|"person", "id"} | null,
                       "active", "inactive_reason", "removed", "erase_at", "profile_version", "packages_version",
                       "profile": {"profile_id", "profile_name", "memory_mib", "normal_memory_mib",
                                   "expected_memory_mib", "vcpus", "idle_before_pause_s",
@@ -1069,13 +1069,16 @@ GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000,
   group's mode goes to or from `local`, or they get another effective
   profile (a group move, a profile edited, a cap lowered); an app when it is registered, the cloud is enabled or
   disabled for it, it is deleted, its profile changes, or it is put in or taken out of a group, or its group's
-  profile or mode changes (§11.4). A deleted
+  profile or mode changes (§11.4). A person's further space (§17.7) when
+  it is made, deleted, put on another profile, or its person's standing,
+  group or group's list of profiles changes. A deleted
   organisation's producers are listed inactive.
 - **`producer.kind`:** `person`, `app` or `space` (§17).
-- **`owner`:** a space's app, `{"kind": "app", "id": <app_id>}`, so the
-  gateway provisions a space with its owner before any of its tokens has
-  connected; kept on the row once the space is gone. `null` for a person
-  or an app.
+- **`owner`:** a space's app, `{"kind": "app", "id": <app_id>}`, or — a
+  person's further space (§17.7) — its person, `{"kind": "person", "id":
+  <user_id>}`, so the gateway provisions a space with its owner before any
+  of its tokens has connected; kept on the row once the space is gone.
+  `null` for a person or an app.
 - **`active`:** a person is an active member and not deactivated; an app
   is registered **and has the cloud enabled** (a working VM credential,
   §16); a space is declared and its app registered. Inactive and not
@@ -1132,7 +1135,8 @@ GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000,
   removed. A producer whose volume an admin grew (§12.1) is listed
   again with the larger `volume_gib`; it only ever grows.
 - **`legal_hold`:** a legal hold stands on the producer (§18.2): on the
-  person in this organisation, or on the app — which covers its spaces.
+  person in this organisation — which covers their own spaces — or on the
+  app — which covers its spaces.
   The gateway erases nothing of the VM after inactivity while it does
   (§12.2); a hold placed or released lists the row again at once.
 - **`changed_at`:** when igni server saw the change, not necessarily when
@@ -2264,7 +2268,8 @@ organisation=<org_id>                            // when the session is not pinn
 → 200 {"access_token", "expires_in": 900, "vm_credential"}
 ```
 
-Only a person's session is accepted — a platform, service or app token
+A sign-in naming `space` is for one of the person's further spaces
+(§17.7). Only a person's session is accepted — a platform, service or app token
 is `invalid_grant`, and so is a session from an API key (§22). A person whose group runs igni only on their
 computers is `invalid_grant` with `"reason": "group_local_only"`, and no
 credential is issued (igni-core `docs/design/local-cloud-switch.md`
@@ -2539,6 +2544,113 @@ pass the limit or share a name. A person's spaces are in their
 subject-access export (`things_they_created.spaces`); deleting their
 account, or erasing them (`POST /v1/portal/erasure`), deletes every space
 of theirs in the organisation as `DELETE` does.
+
+### 17.7 A person's space in the cloud: the feed, its credential, its VM
+
+A person's further space runs as its person: their group pack, MCP
+approvals, secrets and git credentials, with the space named beside them.
+This is the contract the gateway (Fleet FLEET-5) and igni in the VM
+(igni-core CORE-10) build on. A default space is none of this: its
+producer is `person:<id>`, exactly as before.
+
+**In the feed (§11.3)** a further space is a row of its own:
+
+```
+{"producer": {"kind": "space", "id": <space id>}, "incarnation": <space id>,
+ "owner": {"kind": "person", "id": <user id>}, "profile": {...}, "active", "inactive_reason", "legal_hold", ...}
+```
+
+- `profile` is the one the space runs on: the one its person picked while
+  their group offers it (the group's own, or one it lists, §12.9), and the
+  group's own otherwise. `docker` is the profile's own, as for an app's
+  space. The space's volume is its own.
+- `active` while its person is an active member whose group may use the
+  cloud; a group that runs igni only locally lists it inactive with
+  `inactive_reason: "group_local_only"`, as their own VM. A person
+  deactivated or removed has it inactive, not removed.
+- `legal_hold` is its person's: a hold on them holds their spaces.
+- Deleted, it is `removed` with `erase_at` now; its `owner` stays.
+- `incarnation` is the space's id and never changes: a space deleted and
+  made again under the same name is a new id.
+
+The gateway opens a space for a person's connection only when the row's
+`owner` is that person (FLEET-5), and passes `IGNI_PRODUCER=space:<id>`
+and `IGNI_PRODUCER_OWNER=person:<user id>` to its VM.
+
+**Its VM signs in** with the person's own session, naming the space:
+
+```
+POST {igni}/v1/oauth/token
+grant_type=urn:igni:params:oauth:grant-type:vm-sign-in
+subject_token=<the person's igni session>
+space=<space id>                                  // from IGNI_PRODUCER
+organisation=<org_id>                             // when the session is not pinned to one
+→ 200 {"access_token", "expires_in": 900, "vm_credential"}
+→ 400 invalid_grant  — not a further space of this person's in the organisation (another person's,
+                       an app's, the default one), or anything §16 refuses for their own VM
+```
+
+Everything §16 says of a person's VM holds: only their live session, never
+an API key's; `group_local_only` refused, at sign-in and renewal, without
+revoking; `occasion=scheduled_task` never undoing a revocation somebody
+chose; the 90-day idle clock moved only by a client or a scheduled run.
+The family is the space's (`producer: {"kind": "space", "id"}`, created by
+the person): renewing it with `vm-credential` is as for any VM. It is
+revoked when the space is deleted (`space_removed`), and when its person
+signs out everywhere, is removed or deactivated — or is found gone at a
+renewal (`signed_out_or_removed`). The person sees and revokes it on the
+portal among their own (`GET` / `DELETE /v1/portal/vm-credentials`). The
+sign-in's audit row adds `{"space_id"}` to `{"grant", "occasion"}`.
+
+**The token it buys** is the person's session, not a space token:
+
+| Claim | Value |
+|---|---|
+| `sub` | the person's user id |
+| `token_use` / `kind` | `session` / `person` |
+| `org`, `org_name`, `group` | as on their own VM's session |
+| `inc` | the space's id: the feed row's `incarnation` (their own VM's carries their membership) |
+| `space` | the space's id |
+| `space_name` | its name when the token was issued (a snapshot: `/v1/me/cloud` has the current one) |
+
+So igni in the VM reads its tenant as `person:<sub>`, which equals
+`IGNI_PRODUCER_OWNER`, and the space as `space`, which equals
+`IGNI_PRODUCER`'s id (CORE-10). Every route a person's session reaches
+answers for the person: `GET /v1/portal/me/group/pack` is their group's
+pack, with `workspace` (what may be opened) from the space's profile;
+`/v1/me/mcp-approvals` and `/v1/me/secrets` are theirs. A route the
+desktop alone asks (`/v1/me/spaces`, `/v1/me/vm-profiles`) refuses it, as
+it refuses their own VM's session. Once the space is deleted the session
+is a 401 (`This space no longer exists`).
+
+**What it does is recorded with the space.** Every audited request with
+such a session is attributed to the person and adds `{"space_id"}` to its
+`detail` — an MCP server approved in a space, for one.
+
+**Its scheduled runs waiting for a sign-in** reach the person's
+notifications naming the space (platform token):
+
+```
+POST /v1/platform/orgs/{org_id}/producers/space/{space_id}/sign-in-wanted  {"incarnation": <space id>, "waiting"}
+→ 200 {"notified": true|false}   // false: its VM is signed in already
+→ 404 not a person's further space (an app's is never signed in), the owner no active member, another incarnation
+→ 409 group_local_only
+POST /v1/platform/orgs/{org_id}/producers/space/{space_id}/scheduled-sign-in/check   → 204 | 404 | 409, as for a person
+```
+
+The notification is `kind: "cloud_sign_in"`, titled "Your scheduled tasks
+in Research are waiting for you to sign in", its target `{"page":
+"cloud_sign_in", "params": {"org_id", "space_id"}}`, so the button signs in
+that space's VM. Signing a VM in marks only its own notification read: a
+space's, or the person's own VM's.
+
+The node agent's other per-producer calls (`.../producers/space/{id}/...`:
+commands, events, volumes) know a person's further space as they know an
+app's. Like the person's own VM, it is never erased for inactivity
+(`vm-resets` is a 409): it is kept until they delete it. In the subject-access export the person's
+`producer_feed`, `vm_credentials`, `vm_commands`, `events`,
+`producer_volumes`, `vm_killed_events`, `vm_refused_wakes`,
+`producer_exports` and `vm_usage` include their spaces'.
 
 ## 18. Retention: how long a removed member's VM is kept
 

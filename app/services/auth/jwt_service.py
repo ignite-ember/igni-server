@@ -98,13 +98,17 @@ class JWTService:
         group: str | None = None,
         incarnation: str | None = None,
         api_key_id: str | None = None,
+        space_id: str | None = None,
+        space_name: str | None = None,
     ) -> str:
         """A session for `user_id`, optionally pinned to an organisation and carrying its group there.
 
         *incarnation* — the membership a VM's token is for (§11.3) — is
         carried as `inc`, so the gateway can match it to the feed.
         *api_key_id* — the personal API key the session was exchanged for
-        (§22) — is carried as `api_key`. Empty values are left out.
+        (§22) — is carried as `api_key`. *space_id* and *space_name* — the
+        person's own space a VM's session is for (§17.7) — as `space` and
+        `space_name`. Empty values are left out.
         """
         claims = CustomClaims(
             kind=PERSON,
@@ -113,6 +117,8 @@ class JWTService:
             org_name=org_name or None,
             inc=incarnation or None,
             api_key=api_key_id or None,
+            space=space_id or None,
+            space_name=space_name or None,
         )
         return self.sign(
             subject=user_id,

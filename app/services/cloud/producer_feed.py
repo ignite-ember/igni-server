@@ -161,6 +161,10 @@ class ProducerFeed:
                 if kind == SPACE:
                     for app_id in targets.apps.get(org_id, set()):
                         ids.update(await states.spaces_of(app_id))
+                    # A person marked — moved, deactivated, removed — may change their own spaces too.
+                    people = sorted(targets.ids[org_id][PERSON]) if org_id in targets.ids else []
+                    if people:
+                        ids.update(await states.spaces_of_people(people))
                 if ids:
                     listed = sorted(ids)
                     changes = changes.plus(await numbering.record(org_id, kind, listed, await states.of(kind, listed)))
@@ -208,7 +212,11 @@ class ProducerFeed:
             ),
             volume_gib=row.volume_gib,
             erase_at=row.erase_at,
-            owner=ProducerRef(kind=APP, id=row.owner_app_id) if row.owner_app_id else None,
+            owner=(
+                ProducerRef(kind=PERSON, id=row.owner_user_id)
+                if row.owner_user_id
+                else ProducerRef(kind=APP, id=row.owner_app_id) if row.owner_app_id else None
+            ),
             legal_hold=row.legal_hold,
             layer_rebuild_at=row.layer_rebuild_at,
             keep_awake_until=row.keep_awake_until,

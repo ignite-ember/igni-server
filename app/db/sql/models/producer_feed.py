@@ -48,6 +48,7 @@ class ProducerFeedEntry(Base):
         PrimaryKeyConstraint('org_id', 'producer_kind', 'producer_id', 'incarnation', name='pk_producer_feed'),
         Index('uq_producer_feed_seq', 'seq', unique=True),
         Index('idx_producer_feed_org', 'org_id', 'producer_kind'),
+        Index('idx_producer_feed_owner_user', 'owner_user_id', postgresql_where=text('owner_user_id IS NOT NULL')),
     )
 
     #: No foreign key: the row must outlive a deleted organisation, so
@@ -76,8 +77,10 @@ class ProducerFeedEntry(Base):
     #: The producer's volume in GiB (§12.1): the profile's, or more where
     #: an admin grew it.
     volume_gib: Mapped[int] = Column(Integer, nullable=False)
-    #: A space's app, which owns it; null for a person or an app.
+    #: A space's app, which owns it; null for a person, an app, or a person's space.
     owner_app_id: Mapped[str | None] = Column(Text, nullable=True)
+    #: A person's space's owner (§17.6); null for anything else.
+    owner_user_id: Mapped[str | None] = Column(Text, nullable=True)
     #: When igni server saw the change.
     changed_at: Mapped[datetime] = Column(
         TIMESTAMP(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)

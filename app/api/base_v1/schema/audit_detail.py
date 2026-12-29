@@ -291,6 +291,12 @@ class VmSignInAudit(BaseModel):
     occasion: str | None = None
 
 
+class VmSignInSpaceAudit(BaseModel):
+    """The person's own further space whose VM was signed in (§17.7)."""
+
+    space_id: str
+
+
 class ItemDeliveredAudit(BaseModel):
     producer: str
     kind: str

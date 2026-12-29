@@ -286,10 +286,12 @@ class AppLegalHoldRow(SubjectRow):
 
 
 class ProducerFeedRow(SubjectRow):
-    """`producer_feed`: what the gateway was last told about their VM."""
+    """`producer_feed`: what the gateway was last told about their VM, and their own spaces' (§17.7)."""
 
     producer_kind: str
     producer_id: str
+    #: Them, for one of their own spaces; null for their own VM.
+    owner_user_id: str | None = None
     active: bool
     #: Why they are listed inactive although a member: `group_local_only`.
     inactive_reason: str | None

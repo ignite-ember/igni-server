@@ -8,14 +8,17 @@ from typing import ClassVar
 from app.db.sql.models.app_space import SPACE
 from app.db.sql.models.org_group import LOCAL
 from app.db.sql.models.producer_feed import GROUP_LOCAL_ONLY, PERSON
+from app.db.sql.models.producer_volume import ProducerVolumeSize
 from app.db.sql.models.registered_client import APP
+from app.db.sql.person_spaces import PersonSpacesDB
 from app.db.sql.producer_feed import ProducerFeedDB
 from app.db.sql.producer_feed_tenant import ProducerFeedTenantDB
 from app.db.sql.producer_volumes import ProducerVolumesDB
 from app.db.sql.retention import RetentionDB
-from app.db.sql.schemas.producer_feed import Census, ProducerKey
+from app.db.sql.schemas.producer_feed import Census, ProducerKey, ProducerState
 from app.db.sql.schemas.tenancy import OrganisationDetached
 from app.db.sql.spaces import SpacesDB
+from app.db.sql.vm_profiles import VmProfilesDB
 from app.services.cloud.producer_profiles import ProducerProfiles
 from app.services.cloud.retention_rules import Retention
 
@@ -166,7 +169,19 @@ class AppStates(KindStates):
 
 
 class SpaceStates(KindStates):
-    """A space is there while declared and its app registered; it has its app's profile, and its app's group's mode."""
+    """An app's space, or a person's further one (§17.6).
+
+    An app's space is there while declared and its app registered; it has
+    its app's profile, and its app's group's mode.
+
+    A person's further space is there while it is not deleted. It runs on
+    the profile its person picked while their group offers it — the group's
+    own, or one the group lists — and on the group's own otherwise. It is
+    active while its person is an active member whose group may use the
+    cloud (`group_local_only` otherwise), and under a legal hold while they
+    are. Its owner is the person. A default space is no producer of this
+    kind: its producer is the person.
+    """
 
     kind = SPACE
 
@@ -176,18 +191,23 @@ class SpaceStates(KindStates):
         feed: ProducerFeedDB | None = None,
         tenant: ProducerFeedTenantDB | None = None,
         spaces: SpacesDB | None = None,
+        people: PersonSpacesDB | None = None,
+        profiles: VmProfilesDB | None = None,
         volumes: ProducerVolumesDB | None = None,
         holds: RetentionDB | None = None,
     ) -> None:
         self._feed = feed or ProducerFeedDB()
         self._tenant = tenant or ProducerFeedTenantDB()
         self._spaces = spaces or SpacesDB()
+        self._people = people or PersonSpacesDB()
+        self._profiles = profiles or VmProfilesDB()
         self._volumes = volumes or ProducerVolumesDB()
         self._holds = holds or RetentionDB()
 
     async def current(self, org_id: str) -> list[str]:
         try:
-            return list(await self._spaces.apps_of(org_id, None))
+            apps = list(await self._spaces.apps_of(org_id, None))
+            return apps + [space.id for space in await self._people.further(org_id, None)]
         except OrganisationDetached:
             return []
 
@@ -198,12 +218,19 @@ class SpaceStates(KindStates):
         except OrganisationDetached:
             return []
 
+    async def of_people(self, org_id: str, user_ids: list[str]) -> list[str]:
+        """Every further space of these people."""
+        try:
+            return await self._people.further_of(org_id, user_ids)
+        except OrganisationDetached:
+            return []
+
     async def of(self, org_id: str, *, ids: list[str], profiles: ProducerProfiles) -> Census:
         apps_of = await self._spaces.apps_of(org_id, ids)
         owners = sorted(set(apps_of.values()))
         registered = set(await self._feed.apps_in(org_id, owners))
         held = {app.app_id: app for app in await self._tenant.apps(org_id, sorted(registered))}
-        grown = await self._volumes.of(org_id, SPACE, list(apps_of))
+        grown = await self._volumes.of(org_id, SPACE, ids)
         # A hold on the app covers its spaces.
         on_hold = await self._holds.held_apps(org_id)
         states = [
@@ -219,5 +246,51 @@ class SpaceStates(KindStates):
             for space_id, app_id in apps_of.items()
             if app_id in held
         ]
+        people_held = {hold.user_id for hold in await self._holds.holds(org_id)}
+        states += await self._of_people(org_id, [i for i in ids if i not in apps_of], profiles, grown, people_held)
         there = {state.key.producer_id for state in states}
-        return Census(states=states, removed={space_id for space_id in ids if space_id not in there}, held_apps=on_hold)
+        return Census(
+            states=states,
+            removed={space_id for space_id in ids if space_id not in there},
+            held_apps=on_hold,
+            held_people=people_held,
+        )
+
+    async def _of_people(
+        self,
+        org_id: str,
+        ids: list[str],
+        profiles: ProducerProfiles,
+        grown: dict[str, ProducerVolumeSize],
+        people_held: set[str],
+    ) -> list[ProducerState]:
+        """People's further spaces among *ids*, each on its own profile while its person's group offers it."""
+        rows = await self._people.further(org_id, ids) if ids else []
+        if not rows:
+            return []
+        owners = sorted({row.owner_user_id or '' for row in rows})
+        members = await self._feed.members_in(org_id, owners)
+        groups = await self._tenant.groups_of(org_id, list(members))
+        listed = await self._profiles.space_profiles(org_id, sorted({g for g in groups.values() if g}))
+        states = []
+        for row in rows:
+            owner = row.owner_user_id or ''
+            member, group = members.get(owner), groups.get(owner)
+            own = profiles.own_of_group(group)
+            offered = row.vm_profile_id is not None and (
+                row.vm_profile_id == own or row.vm_profile_id in listed.get(group or '', [])
+            )
+            local_only = profiles.mode_of(group) == LOCAL
+            active_member = member is not None and member.active
+            states.append(
+                profiles.state(
+                    self._key(org_id, row.id),
+                    profile_id=row.vm_profile_id if offered else own,
+                    active=active_member and not local_only,
+                    inactive_reason=GROUP_LOCAL_ONLY if active_member and local_only else None,
+                    owner_user_id=owner,
+                    grown=grown.get(row.id),
+                    legal_hold=owner in people_held,
+                )
+            )
+        return states

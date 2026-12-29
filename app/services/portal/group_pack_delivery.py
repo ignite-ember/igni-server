@@ -7,6 +7,7 @@ import hashlib
 
 from app.api.base_v1.schema.portal.group_pack import OrgGroupPack, SignedNoPack, SignedOrgGroupPack
 from app.api.base_v1.schema.workspace_access import WorkspaceAccess
+from app.db.sql.models.app_space import SPACE
 from app.security.producer import ProducerCaller, ProducerRef
 from app.services.auth.jwt_service import PERSON
 from app.services.cloud.approvals_policy import ApprovalsPolicy
@@ -46,8 +47,13 @@ class GroupPackDelivery:
         self._approvals = approvals or ApprovalsPolicy()
         self._profiles = profiles or VmProfiles()
 
-    async def answer(self, *, user_id: str, org_id: str | None, held_etag: str | None) -> PackAnswer:
+    async def answer(
+        self, *, user_id: str, org_id: str | None, held_etag: str | None, space_id: str | None = None
+    ) -> PackAnswer:
         """The pack for the group `user_id` is in within `org_id`, revalidated against `held_etag`.
+
+        For igni in one of their further spaces (*space_id*, §17.7) the pack
+        is still theirs; what may be opened in the workspace is the space's.
 
         The ETag is bound to what the signature depends on (who it is
         signed for, and with which key — `GroupPackSigner.binding`), so a
@@ -55,7 +61,8 @@ class GroupPackDelivery:
         or with a key that has since been rotated out.
         """
         pack = await self._packs.get_my_group_pack(user_id=user_id, org_id=org_id)
-        workspace = await self._workspace(org_id, ProducerRef(kind=PERSON, id=user_id))
+        vm = ProducerRef(kind=SPACE, id=space_id) if space_id else ProducerRef(kind=PERSON, id=user_id)
+        workspace = await self._workspace(org_id, vm)
         return self._answer(pack, subject=user_id, org_id=org_id, held_etag=held_etag, workspace=workspace)
 
     async def answer_machine(self, caller: ProducerCaller, *, held_etag: str | None) -> PackAnswer:

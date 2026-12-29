@@ -14798,7 +14798,7 @@
       },
       "ProducerFeedRow": {
         "additionalProperties": false,
-        "description": "`producer_feed`: what the gateway was last told about their VM.",
+        "description": "`producer_feed`: what the gateway was last told about their VM, and their own spaces' (§17.7).",
         "properties": {
           "active": {
             "title": "Active",
@@ -14874,6 +14874,17 @@
           "legal_hold": {
             "title": "Legal Hold",
             "type": "boolean"
+          },
+          "owner_user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner User Id"
           },
           "producer_id": {
             "title": "Producer Id",
@@ -26316,6 +26327,123 @@
           }
         ],
         "summary": "Sign In Wanted",
+        "tags": [
+          "Platform - VM credentials"
+        ]
+      }
+    },
+    "/v1/platform/orgs/{org_id}/producers/space/{space_id}/scheduled-sign-in/check": {
+      "post": {
+        "description": "204 when a person's further space may be bound with their live session now; 409 or 404 as above.",
+        "operationId": "space_scheduled_sign_in_check_v1_platform_orgs__org_id__producers_space__space_id__scheduled_sign_in_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "space_id",
+            "required": true,
+            "schema": {
+              "title": "Space Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Space Scheduled Sign In Check",
+        "tags": [
+          "Platform - VM credentials"
+        ]
+      }
+    },
+    "/v1/platform/orgs/{org_id}/producers/space/{space_id}/sign-in-wanted": {
+      "post": {
+        "description": "Tell a person their further space's scheduled runs wait for them, naming the space; 404 for an app's.",
+        "operationId": "space_sign_in_wanted_v1_platform_orgs__org_id__producers_space__space_id__sign_in_wanted_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "space_id",
+            "required": true,
+            "schema": {
+              "title": "Space Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInWantedBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInWantedAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Space Sign In Wanted",
         "tags": [
           "Platform - VM credentials"
         ]

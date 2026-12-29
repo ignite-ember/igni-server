@@ -41,6 +41,7 @@ from app.db.sql.models.app_space import SPACE
 from app.db.sql.models.registered_client import APP
 from app.db.sql.models.vm_profile import VmProfile
 from app.db.sql.models.vm_profile_build import VmProfileBuild
+from app.db.sql.person_spaces import PersonSpacesDB
 from app.db.sql.registered_clients import RegisteredClientDB
 from app.db.sql.spaces import SpacesDB
 from app.db.sql.team import TeamDB
@@ -95,6 +96,7 @@ class VmProfiles:
         self._quotas = quotas or VmQuotas()
         self._clients = clients or RegisteredClientDB()
         self._spaces = spaces or SpacesDB()
+        self._person_spaces = PersonSpacesDB()
         self._team = team or TeamDB()
         self._groups = groups or GroupExtensions()
         self._apps = apps or AppsDB()
@@ -355,10 +357,10 @@ class VmProfiles:
 
     async def _assignment(self, org_id: str, producer: ProducerRef) -> ProfileAssignment:
         if producer.kind == SPACE:
-            # A space's VM gets its app's profile.
+            # A space's VM gets its app's profile; a person's further space the one it runs on.
             space = await self._spaces.get(org_id, producer.id)
             if space is None:
-                raise SpaceNotInOrg()
+                return await self._person_space(org_id, producer.id)
             producer = ProducerRef(kind=APP, id=space.owning_app_id)
         if producer.kind == APP:
             app = await self._apps.get(org_id, producer.id)
@@ -373,6 +375,20 @@ class VmProfiles:
         group = await self._groups.group_of(producer.id, org_id)
         return ProfileAssignment(profile_id=await self._db.of_group(org_id, group) if group else None, to='group')
 
+    async def _person_space(self, org_id: str, space_id: str) -> ProfileAssignment:
+        """A person's further space: the profile picked while their group offers it, else the group's own (§17.6)."""
+        space = await self._person_spaces.by_id(org_id, space_id)
+        if space is None or space.is_default or space.owner_user_id is None:
+            raise SpaceNotInOrg()
+        if await self._team.get_active_member(org_id, space.owner_user_id) is None:
+            raise SpaceNotInOrg()
+        group = await self._groups.group_of(space.owner_user_id, org_id)
+        own = await self._db.of_group(org_id, group) if group else None
+        picked = space.vm_profile_id
+        listed = (await self._db.space_profiles(org_id, [group])).get(group, []) if group else []
+        offered = picked is not None and (picked == (own or (await self.default(org_id)).id) or picked in listed)
+        return ProfileAssignment(profile_id=picked if offered else own, to='space')
+
     async def access(self, org_id: str, producer: ProducerRef) -> WorkspaceAccess:
         """What the people using the producer's workspace may open in it. Raises `ProducerNotInOrg`."""
         assignment = await self._assignment(org_id, producer)
@@ -382,7 +398,12 @@ class VmProfiles:
     @staticmethod
     def _access(kind: str, profile: VmProfile, assignment: ProfileAssignment) -> WorkspaceAccess:
         """*profile*'s two values; the terminal in an app's workspace needs the profile assigned to the app itself."""
-        may_open = kind not in (APP, SPACE) or (assignment.to == 'app' and assignment.profile_id == profile.id)
+        may_open = (
+            kind not in (APP, SPACE)
+            # A person's own further space is theirs, as their default one is.
+            or assignment.to == 'space'
+            or (assignment.to == 'app' and assignment.profile_id == profile.id)
+        )
         return WorkspaceAccess(terminal=bool(profile.terminal) and may_open, files=bool(profile.files))
 
     async def for_producer(self, org_id: str, producer: ProducerRef) -> ProducerVmProfile:
