@@ -11,6 +11,8 @@
 view, and "who looked at the member list" is not what an auditor asks.
 """
 
+import re
+
 _MUTATING_METHODS = frozenset({'POST', 'PUT', 'PATCH', 'DELETE'})
 
 # Surfaces where a mutation is a privileged act.
@@ -47,6 +49,11 @@ _AUDITED_PREFIXES = (
 #: registration TTL. A suffix, so it is a rule about timer endpoints
 #: rather than a list of node ids (F114).
 _TIMER_PATH_SUFFIXES = ('/heartbeat',)
+
+#: A phone's push token, which igni sends each time it runs: dozens of rows
+#: a person a day that say nothing new. The route records the ones that are
+#: new or changed itself (`RequestAudit.record_regardless`).
+_RESENT_EACH_LAUNCH = re.compile(r'^/v1/me/devices/[^/]+/push$')
 
 #: Mutations audited wherever they are mounted.
 _AUDITED_SUFFIXES = (
@@ -106,7 +113,7 @@ def is_auditable(method: str, path: str) -> bool:
         return True
     if method.upper() not in _MUTATING_METHODS:
         return False
-    if path.endswith(_TIMER_PATH_SUFFIXES):
+    if path.endswith(_TIMER_PATH_SUFFIXES) or _RESENT_EACH_LAUNCH.match(path):
         return False
     if path.endswith(_AUDITED_SUFFIXES):
         return True

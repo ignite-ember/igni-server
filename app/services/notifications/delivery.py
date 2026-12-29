@@ -68,6 +68,12 @@ class NotificationDelivery:
         with one bad target writes nothing. ``wake='approval'`` wakes
         the people told with an ``approval`` event, on every process.
         """
+        return len(await self.written(caller, notifications, wake=wake))
+
+    async def written(
+        self, caller: ServiceCaller, notifications: list[ServiceNotification], *, wake: StreamEvent = 'waiting'
+    ) -> list[NotificationRef]:
+        """``deliver``, answering the rows written: whom each told, now and not before."""
         extension = await self._extensions.of(caller.client_id)
         if extension is None:
             raise NoExtension(
@@ -95,7 +101,7 @@ class NotificationDelivery:
                 await self._nudger.approval_waiting({ref.user_id for ref in written}, cursor=cursor)
             else:
                 await self._nudger.wake({ref.user_id for ref in written}, cursor=cursor)
-        return len(written)
+        return written
 
     async def _one(
         self, caller: ServiceCaller, extension: ServiceExtension, notification: ServiceNotification

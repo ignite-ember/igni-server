@@ -54,6 +54,16 @@ class Device(TenantBase):
     revoked_at: Mapped[datetime | None] = Column(TIMESTAMP(timezone=True), nullable=True)
     #: Who revoked it: the person, or an administrator.
     revoked_by: Mapped[str | None] = Column(Text, nullable=True)
+    #: Where igni's push relay reaches the phone (SRV-7, "the device's relay
+    #: token"): `apns` or `fcm`, the token the push service issued, and for
+    #: APNs which of Apple's environments issued it. The phone sends it each
+    #: time igni runs, and it is kept only while the deployment sends pushes.
+    #: Cleared when the relay says the token is gone, and when the phone is
+    #: revoked.
+    push_provider: Mapped[str | None] = Column(Text, nullable=True)
+    push_token: Mapped[str | None] = Column(Text, nullable=True)
+    push_environment: Mapped[str | None] = Column(Text, nullable=True)
+    push_token_at: Mapped[datetime | None] = Column(TIMESTAMP(timezone=True), nullable=True)
 
 
 class DeviceKey(TenantBase):

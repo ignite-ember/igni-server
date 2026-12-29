@@ -358,14 +358,17 @@ ACTIVITIES: tuple[Activity, ...] = (
             'Know which phones each person registered from igni mobile, so a decision signed on a phone '
             'is checked against a key the person registered from a phone that proved it is a trusted one, '
             'and can be traced to that phone afterwards. A registration holds what the phone calls '
-            'itself, how it attested and where its keys live, its public keys, and who revoked it.'
+            'itself, how it attested and where its keys live, its public keys, and who revoked it; and, '
+            'where the deployment sends approval pushes, the push token that lets the phone be told an '
+            'ask waits for them.'
         ),
         subjects='Members of an organisation who registered a phone from igni mobile, and whoever revoked one.',
         tables=('devices', 'device_keys'),
         retention=(
             'For the life of the organisation, revoked phones too: revoking one records when and by whom '
             'and keeps the rest, as the trace of which phone signed what, and its keys verify nothing '
-            'from then on.'
+            'from then on. A push token goes when the phone is revoked, and when the push service says '
+            'it will not work again.'
         ),
     ),
 )
@@ -657,9 +660,11 @@ def render() -> str:
         '(`tests/test_igni_reaches_nothing_outside_the_network.py`). The scan '
         'has caught two real outbound requests since it was written (F94, '
         "F126). The recipients a deployment can acquire are the customer's "
-        'choice: the model endpoint, a mail relay, an OpenTelemetry collector, and the web pages and search '
-        "engine the client's agent may reach unless `air_gapped: true` is set "
-        '(`docs/SUPPLIERS.md`, `docs/NETWORK_DIAGRAM.md`).'
+        'choice: the model endpoint, a mail relay, an OpenTelemetry collector, the web pages and search '
+        "engine the client's agent may reach unless `air_gapped: true` is set, and, only with "
+        "`PUSH_RELAY_ENABLED` on and never under `IGNI_AIR_GAPPED`, Ignite Ember's push relay, which is told "
+        "an organisation's id, an ask's slug and its approvers' phones' push tokens, and passes them to Apple's "
+        'or Google\'s push service (`docs/devices.md`, "Pushes"; `docs/SUPPLIERS.md`, `docs/NETWORK_DIAGRAM.md`).'
     )
     w('')
     w(

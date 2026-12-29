@@ -368,6 +368,13 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
         'devices.created_at': INCLUDED,
         'devices.revoked_at': INCLUDED,
         'devices.revoked_by': INCLUDED,
+        # Where igni's push relay reaches the phone, while the deployment
+        # sends approval pushes: the push service, its token for the phone,
+        # and when the phone last gave it. The phone's own, so included.
+        'devices.push_provider': INCLUDED,
+        'devices.push_token': INCLUDED,
+        'devices.push_environment': INCLUDED,
+        'devices.push_token_at': INCLUDED,
         # Each phone's two keys, by the `kid` a signed decision names.
         'device_keys.device_id': INCLUDED,
         'device_keys.role': INCLUDED,

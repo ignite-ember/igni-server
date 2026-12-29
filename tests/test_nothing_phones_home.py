@@ -73,6 +73,10 @@ _ALLOWED_HOSTS: dict[str, str] = {
     # The customer's own key service, called only with SECRET_KMS_PROVIDER set.
     'cloudkms.googleapis.com': "Google Cloud KMS, only when the operator keeps stored secrets under a key there",
     'vault.azure.net': 'the Entra ID scope Azure Key Vault tokens are issued for, never fetched',
+    # Ignite Ember's own, and the one host of ours: SRV-7's approval pushes
+    # (`TestThePushRelayIsTheOnlyHostPushesAdd` below).
+    'push.igni.sh': "igni's push relay, the default PUSH_RELAY_URL: reached only with PUSH_RELAY_ENABLED on and a "
+    "PUSH_RELAY_KEY, never under IGNI_AIR_GAPPED, and told an organisation's id, an ask's slug and phones' push tokens",
     # Examples in docstrings, schema descriptions and log samples.
     'vault': 'an example Vault address in a setting description',
     'localhost': 'a local default or an example',
@@ -296,6 +300,58 @@ class TestNoHostIsNamedWithoutAReason:
         empty = sorted(host for host, why in _ALLOWED_HOSTS.items() if len(why.strip()) < 10)
 
         assert not empty, f'allow-list entries with no real reason: {empty}'
+
+
+class TestThePushRelayIsTheOnlyHostPushesAdd:
+    """SRV-7. A locked phone hears of an ask only through igni's push relay,
+    so a deployment that wants that sends the relay an organisation's id, an
+    ask's slug and its approvers' phones' push tokens. That is a choice the
+    operator makes, not a default, and not one an air-gapped deployment can
+    make. These hold the setting to that; the runtime proofs, that nothing
+    leaves with the relay off and only the relay's host is reached with it
+    on, are in `test_igni_reaches_nothing_outside_the_network.py`
+    (`TestApprovalPushes`).
+    """
+
+    _NAMES = ('PUSH_RELAY_ENABLED', 'PUSH_RELAY_KEY', 'PUSH_RELAY_URL', 'IGNI_AIR_GAPPED')
+
+    def _settings(self, monkeypatch, **values):
+        from app.config import Settings
+
+        for name in self._NAMES:
+            monkeypatch.delenv(name, raising=False)
+        return Settings(_env_file=None, **values)
+
+    def test_it_is_off_unless_the_operator_turns_it_on(self, monkeypatch):
+        unset = self._settings(monkeypatch)
+        a_key_alone = self._settings(monkeypatch, push_relay_key='igr_key')
+
+        assert (unset.push_relay_enabled, unset.push_relay_on) == (False, False)
+        assert a_key_alone.push_relay_on is False
+
+    def test_turned_on_it_needs_the_deployments_key(self, monkeypatch):
+        assert self._settings(monkeypatch, push_relay_enabled=True).push_relay_on is False
+        assert self._settings(monkeypatch, push_relay_enabled=True, push_relay_key='igr_key').push_relay_on is True
+
+    def test_air_gapped_keeps_it_off_whatever_else_is_set(self, monkeypatch):
+        monkeypatch.setenv('IGNI_AIR_GAPPED', '1')
+        from app.config import Settings
+
+        gapped = Settings(_env_file=None, push_relay_enabled=True, push_relay_key='igr_key')
+
+        assert gapped.igni_air_gapped is True
+        assert gapped.push_relay_on is False
+
+    def test_the_relays_host_is_named_once_as_the_settings_default(self):
+        from app.config import Settings
+
+        assert Settings.model_fields['push_relay_url'].default == 'https://push.igni.sh'
+        assert sorted(set(_hosts_named_in_app()['push.igni.sh'])) == ['app/config.py']
+
+    def test_it_is_the_only_ignite_ember_host_named(self):
+        ours = sorted(h for h in _hosts_named_in_app() if h == 'igni.sh' or h.endswith('.igni.sh'))
+
+        assert ours == ['push.igni.sh']
 
 
 class TestNoTelemetryDependency:

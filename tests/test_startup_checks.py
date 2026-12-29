@@ -364,3 +364,38 @@ class TestWhereOneTimeCodesGoWithNoRelay:
         signature = inspect.signature(EmailDelivery.record_undeliverable_code)
         assert signature.return_annotation in (None, 'None')
         assert 'return code' not in inspect.getsource(EmailDelivery.record_undeliverable_code)
+
+
+class TestApprovalPushes:
+    """SRV-7. Pushes turned on that cannot go out are said out loud: a phone
+    that never buzzes looks broken, not misconfigured."""
+
+    def test_off_says_nothing(self):
+        with _settings(**_clean(push_relay_enabled=False, push_relay_key='', igni_air_gapped=True)):
+            assert SettingsChecks().check() == []
+
+    def test_on_with_its_key_says_nothing(self):
+        with _settings(**_clean(push_relay_enabled=True, push_relay_key='igr_key', igni_air_gapped=False)):
+            assert SettingsChecks().check() == []
+
+    def test_on_without_a_key_says_no_phone_is_pushed(self):
+        with _settings(**_clean(push_relay_enabled=True, push_relay_key='', igni_air_gapped=False)):
+            (problem,) = SettingsChecks().check()
+
+        assert 'no PUSH_RELAY_KEY, so no phone is pushed' in problem
+
+    def test_on_and_air_gapped_says_the_air_gap_wins(self):
+        with _settings(**_clean(push_relay_enabled=True, push_relay_key='igr_key', igni_air_gapped=True)):
+            (problem,) = SettingsChecks().check()
+
+        assert 'IGNI_AIR_GAPPED keeps it off' in problem
+
+    def test_a_relay_in_the_clear_is_called_out_outside_dev(self):
+        clear = {'push_relay_enabled': True, 'push_relay_key': 'igr_key', 'push_relay_url': 'http://push.example'}
+        with _settings(**_clean(**clear)):
+            (problem,) = SettingsChecks().check()
+        with _settings(**_clean(**clear, app_env='dev')):
+            in_dev = SettingsChecks().check()
+
+        assert 'cross the network in the clear' in problem
+        assert not any('PUSH_RELAY_URL' in p for p in in_dev)

@@ -371,6 +371,13 @@ class DeviceRevokedAudit(BaseModel):
     name: str
 
 
+class DevicePushTokenAudit(BaseModel):
+    """A phone gave a new push token for igni's push relay. Which push service, never the token."""
+
+    provider: str
+    environment: str | None
+
+
 class DeviceRevokedByAdminAudit(DeviceRevokedAudit):
     """A phone an organisation's admin revoked, and whose it was."""
 

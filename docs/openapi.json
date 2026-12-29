@@ -4926,6 +4926,41 @@
         "title": "DeviceList",
         "type": "object"
       },
+      "DevicePushToken": {
+        "additionalProperties": false,
+        "description": "`PUT /v1/me/devices/{id}/push`: where igni's push relay reaches this phone (igni mobile's `src/mobile/push.ts`).\n\nSRV-7's \"relay token\": the token the phone's push service issued it,\nwhich igni server keeps on the device and hands the relay with each push\nfor one of the phone's asks.",
+        "properties": {
+          "environment": {
+            "default": "production",
+            "enum": [
+              "production",
+              "sandbox"
+            ],
+            "title": "Environment",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "apns",
+              "fcm"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "token"
+        ],
+        "title": "DevicePushToken",
+        "type": "object"
+      },
       "DeviceRead": {
         "properties": {
           "attested": {
@@ -5125,6 +5160,51 @@
             "title": "Platform",
             "type": "string"
           },
+          "push_environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Push Environment"
+          },
+          "push_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Push Provider"
+          },
+          "push_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Push Token"
+          },
+          "push_token_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Push Token At"
+          },
           "revoked_at": {
             "anyOf": [
               {
@@ -5168,7 +5248,11 @@
           "app_attest_key_id",
           "created_at",
           "revoked_at",
-          "revoked_by"
+          "revoked_by",
+          "push_provider",
+          "push_token",
+          "push_environment",
+          "push_token_at"
         ],
         "title": "DeviceRow",
         "type": "object"
@@ -25483,6 +25567,60 @@
           }
         ],
         "summary": "Revoke Device",
+        "tags": [
+          "Devices"
+        ]
+      }
+    },
+    "/v1/me/devices/{device_id}/push": {
+      "put": {
+        "description": "Where igni's push relay reaches this phone, which igni sends each time it runs (SRV-7, docs/devices.md).\n\nA server that sends no pushes (`PUSH_RELAY_ENABLED` off, no\n`PUSH_RELAY_KEY`, or `IGNI_AIR_GAPPED`) answers 404 and keeps nothing,\nwhich igni mobile takes to mean no pushes.",
+        "operationId": "give_push_token_v1_me_devices__device_id__push_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevicePushToken"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such phone, it is revoked, or this server sends no pushes"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Give Push Token",
         "tags": [
           "Devices"
         ]

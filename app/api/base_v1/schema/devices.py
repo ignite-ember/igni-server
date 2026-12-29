@@ -7,14 +7,20 @@ are that file's, field for field.
 from __future__ import annotations
 
 from datetime import datetime
+import re
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 #: base64url without padding, as JOSE writes it.
 _B64URL = r'^[A-Za-z0-9_-]+$'
 #: A P-256 coordinate: 32 bytes, 43 base64url characters.
 _COORDINATE = r'^[A-Za-z0-9_-]{43}$'
+#: An APNs device token, hex: 32 bytes today, and Apple says it may grow.
+#: The push relay takes the same (igni-push-relay, `targets.py`).
+_APNS_TOKEN = re.compile(r'^[0-9a-f]{64,200}$')
+#: An FCM registration token.
+_FCM_TOKEN = re.compile(r'^[A-Za-z0-9_:-]{32,4096}$')
 
 
 class Jwk(BaseModel):
@@ -85,6 +91,33 @@ class DeviceRegistration(BaseModel):
     challenge: str = Field(min_length=1, max_length=100)
     keys: DeviceKeys
     attestation: Attestation
+
+
+class DevicePushToken(BaseModel):
+    """`PUT /v1/me/devices/{id}/push`: where igni's push relay reaches this phone (igni mobile's `src/mobile/push.ts`).
+
+    SRV-7's "relay token": the token the phone's push service issued it,
+    which igni server keeps on the device and hands the relay with each push
+    for one of the phone's asks.
+    """
+
+    model_config = ConfigDict(extra='forbid')
+
+    provider: Literal['apns', 'fcm']
+    token: str = Field(min_length=1, max_length=4096)
+    #: Which of Apple's environments issued an APNs token: `production` for a
+    #: store or MDM build, `sandbox` for one Xcode built. FCM has one.
+    environment: Literal['production', 'sandbox'] = 'production'
+
+    @model_validator(mode='after')
+    def _a_token_of_its_provider(self) -> DevicePushToken:
+        if self.provider == 'apns':
+            self.token = self.token.lower()
+            if not _APNS_TOKEN.fullmatch(self.token):
+                raise ValueError('an APNs token is 64 to 200 hex characters')
+        elif not _FCM_TOKEN.fullmatch(self.token):
+            raise ValueError('an FCM token is 32 to 4096 letters, digits, "_", ":" or "-"')
+        return self
 
 
 class DeviceChallenge(BaseModel):

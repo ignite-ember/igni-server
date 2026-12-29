@@ -12,7 +12,8 @@ C7, OR-4. SOC 2 CC3 and GDPR Article 28 ask who else touches the data.
 processor.** The software runs in the customer's infrastructure and nothing
 reaches us — DP-5, defended by rules in each repository after two outbound calls
 were found and removed. There is no Article 28 agreement to sign with us because
-there is no processing to contract for.
+there is no processing to contract for, unless the customer turns on approval
+pushes to phones (R-F), which an air-gapped deployment cannot.
 
 That sentence is true and it is also three different claims, so this document
 separates them:
@@ -21,7 +22,7 @@ separates them:
 |---|---|---|
 | **Suppliers** | Base images, package registries, the build system | **No.** They decide what the customer installs, not what happens to their data |
 | **Recipients a deployment may acquire** | The model endpoint, an SMTP relay, monitoring | **Only if the customer configures them** — and then they are the customer's processors |
-| **The vendor** | — | **No.** Nothing, by any path |
+| **The vendor** | igni's push relay | **No**, unless the customer turns on approval pushes (R-F): then an organisation's id, an ask's id and phones' push tokens |
 
 Conflating the three is how a supplier register becomes either alarming or
 useless: a list that treats a base image as a data processor is noise, and one
@@ -126,8 +127,9 @@ these are the customer's processors to assess, not sub-processors of ours.
 | R-A | The model endpoint | Nothing. There is no default endpoint; an unconfigured deployment serves a `NoModelConfigured` placeholder rather than calling anywhere. |
 | R-B | An SMTP relay or SES | Nothing without a relay configured. |
 | R-C | A Prometheus scrape and a log shipper | Nothing. `/metrics` answers 404 without a token configured. |
-| R-D | The vendor | Nothing, and there is no setting that would change it. |
+| R-D | The vendor | Nothing. The only setting that would change it is `PUSH_RELAY_ENABLED` (R-F), which `IGNI_AIR_GAPPED` overrules. |
 | R-E | An OpenTelemetry collector | Nothing. There is no default endpoint; without one no provider is built. |
+| R-F | igni's push relay, which the vendor runs | Nothing. Off unless the operator turns it on, and only once the customer holds a key from the vendor. |
 
 ### R-A — The model endpoint
 
@@ -155,11 +157,11 @@ these are the customer's processors to assess, not sub-processors of ours.
 
 ### R-D — The vendor
 
-**What reaches it.** **Nothing.** No telemetry, no online licence check (the licence is an offline signed file), no error reporting. The client's update checks go to pypi.org and github.com, not to a vendor host, and `air_gapped: true` turns them off.
+**What reaches it.** **Nothing.** No telemetry, no online licence check (the licence is an offline signed file), no error reporting. The client's update checks go to pypi.org and github.com, not to a vendor host, and `air_gapped: true` turns them off. The one flow to the vendor there can be is one the customer turns on: approval pushes, R-F.
 
-**Configured by.** Not configurable, because there is nothing to configure. DP-5, defended by a source scan and a runtime test in each repository after two outbound calls were found — the CLI checking PyPI and the desktop updater calling github.com on every launch, both now behind a switch.
+**Configured by.** Nothing to configure but R-F. DP-5, defended by a source scan and a runtime test in each repository after two outbound calls were found — the CLI checking PyPI and the desktop updater calling github.com on every launch, both now behind a switch.
 
-**What the customer has to do.** None. This is why there is no Article 28 agreement to sign with the vendor, and why this register has no sub-processors to declare.
+**What the customer has to do.** None, unless the customer turns on R-F. This is why there is no Article 28 agreement to sign with the vendor by default, and why this register has no sub-processors to declare.
 
 ### R-E — An OpenTelemetry collector
 
@@ -168,6 +170,14 @@ these are the customer's processors to assess, not sub-processors of ours.
 **Configured by.** `OTEL_EXPORTER_OTLP_ENDPOINT` on the server; `telemetry.otlp` in the client's managed settings or group policy, or the same variables. Never a user's or a repository's config. Under `air_gapped: true` the client refuses a collector outside the network.
 
 **What the customer has to do.** Usually inside the customer's own boundary, like R-C. A hosted tracing service is a processor; with `capture_content: true` it holds source code, and R-A's reasoning applies.
+
+### R-F — igni's push relay, which the vendor runs
+
+**What reaches it.** When an ask waits for approval: the organisation's id, the ask's DocChain slug, and the push tokens of its approvers' phones. No name, address, tool, prompt or content: a phone shows "An agent is waiting on you" and reads the ask itself, from the customer's own servers. The relay hands the two ids and each token to Apple's or Google's push service, which deliver it, and keeps nothing (SRV-7, SRV-9; `docs/devices.md`, "Pushes").
+
+**Configured by.** `PUSH_RELAY_ENABLED`, with a `PUSH_RELAY_KEY` the vendor issues the deployment; `PUSH_RELAY_URL` names the relay. `IGNI_AIR_GAPPED` keeps it off whatever else is set.
+
+**What the customer has to do.** **A customer who turns this on makes the vendor a recipient**: a push token identifies a person's phone, so the vendor processes personal data for the customer, which needs an Article 28 agreement and an entry in their Article 30 record, and Apple and Google are onward recipients. Without it, a phone hears of an ask only while igni is open.
 
 ## A fact a customer should check for themselves
 

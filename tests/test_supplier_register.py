@@ -147,10 +147,24 @@ class TestTheThreeCategoriesStaySeparate:
         assert 'source code' in recipient.reaches
         assert 'Article 28' in recipient.obligation
 
-    def test_the_vendor_row_says_nothing_by_any_path(self):
+    def test_the_vendor_row_says_nothing_and_names_the_one_setting_that_changes_it(self):
+        """Approval pushes (SRV-7) are the one flow to the vendor there can
+        be, so the row names that setting rather than claiming there is none."""
         recipient = next(r for r in RECIPIENTS if r.name == 'The vendor')
         assert '**Nothing.**' in recipient.reaches
-        assert 'no setting that would change it' in recipient.default
+        assert 'The only setting that would change it is `PUSH_RELAY_ENABLED`' in recipient.default
+
+    def test_the_push_relay_is_off_by_default_and_never_air_gapped(self):
+        """R-F is held to the code: off unless chosen, and overruled by the air-gap switch."""
+        from app.config import Settings
+
+        recipient = next(r for r in RECIPIENTS if r.ref == 'R-F')
+        assert '`PUSH_RELAY_ENABLED`' in recipient.configured_by
+        assert '`IGNI_AIR_GAPPED` keeps it off' in recipient.configured_by
+        assert 'Article 28' in recipient.obligation
+        assert Settings.model_fields['push_relay_enabled'].default is False
+        on_but_gapped = Settings(_env_file=None, push_relay_enabled=True, push_relay_key='k', igni_air_gapped=True)
+        assert on_but_gapped.push_relay_on is False
 
     def test_nothing_receives_anything_by_default(self):
         """ "We send telemetry unless you turn it off" is the claim this

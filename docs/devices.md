@@ -21,7 +21,8 @@ pins the hashes both sides compute.
 All under `/v1/me/devices`, for a person's own signed-in session only:
 not an app, a space, a cloud VM's session, or a session an API key
 bought. Each POST and DELETE is audited, a refused registration with the
-reason it was refused.
+reason it was refused; a push token only when it is new or changed, since
+igni sends it each time it runs.
 
 | Route | Answer |
 | --- | --- |
@@ -29,6 +30,7 @@ reason it was refused.
 | `POST /v1/me/devices` | `201` and `{"id", "platform", "name", "created_at", "attested", "kids": {"quick", "strong"}}`; or a refusal, below. |
 | `GET /v1/me/devices` | `{"devices": [{"id", "platform", "name", "created_at", "attested"}]}`: the person's active devices, oldest first. |
 | `DELETE /v1/me/devices/{id}` | `204`; `404` for a device that is not the person's or is revoked already. |
+| `PUT /v1/me/devices/{id}/push` | `204`: the phone's push token is kept (see [Pushes](#pushes)); `404` where the server sends no pushes, or for a device that is not the person's or is revoked. |
 
 A registration is `{"platform": "ios" | "android", "name", "challenge",
 "keys": {"quick": JWK, "strong": JWK}, "attestation"}`. It spends its
@@ -158,6 +160,51 @@ version `uv.lock` pins) is left out with a warning.
 A platform whose roots folder is empty, or whose app identity setting is
 unset, refuses every attested registration from it and says which.
 
+## Pushes
+
+A phone hears of an ask while igni is open (SRV-5). To show one on a
+locked phone, a push has to come from Apple or Google, with the
+credentials of igni's app, which are Ignite Ember's: no self-hosted
+server can hold them. So where the operator chooses, igni server asks
+**igni's push relay** (SRV-9, the `igni-push-relay` service Ignite Ember
+runs) to push for it. Off by default.
+
+- **Turning it on.** `PUSH_RELAY_ENABLED=true` and `PUSH_RELAY_KEY`, the
+  key Ignite Ember issued the deployment, which igni server sends as a
+  bearer token; the relay keeps only its hash. `PUSH_RELAY_URL` is
+  `https://push.igni.sh` unless Ignite Ember says otherwise.
+  `IGNI_AIR_GAPPED=true`, the same switch as the client's, keeps pushes
+  off whatever else is set. A server whose pushes are off, or turned on
+  without a key, says so at startup.
+- **The phone's token.** Once set up for approvals, igni mobile sends
+  `PUT /v1/me/devices/{id}/push` with `{"provider": "apns" | "fcm",
+  "token", "environment": "production" | "sandbox"}` each time igni runs:
+  the token its push service issued it, and for APNs which of Apple's
+  environments issued it. It is kept on the device. A server that sends
+  no pushes answers `404` and keeps nothing, which the phone takes to
+  mean no pushes. A revoked phone's token is forgotten with it.
+- **What is sent.** When an ask waits, each approver told of it now gets
+  their active phones with a token named to the relay in one call,
+  `POST /v1/pushes` with `{"org", "slug", "to": [{"provider", "token",
+  "environment"}]}`: the organisation's id, the ask's DocChain slug and the
+  tokens, never the tool, its input, who asked or why. The relay pushes
+  "An agent is waiting on you" with the two ids; the phone reads the ask
+  itself before it shows more. DocChain sending the same version again
+  pushes nobody twice.
+- **Dead tokens.** The relay answers each phone `sent`, `gone` or
+  `failed`. A `gone` token (APNs 410, FCM `UNREGISTERED`) is dropped from
+  its phone, unless the phone has sent a new one since; the phone sends
+  its new token the next time igni runs.
+- **When it fails.** A relay that cannot be reached, refuses the key or
+  answers otherwise is logged, without any token, and the ask's
+  notification stands.
+
+`tests/test_nothing_phones_home.py` allows the relay's host, as the
+setting's default, and no other host of Ignite Ember's;
+`tests/test_igni_reaches_nothing_outside_the_network.py` shows an ask
+reaching nothing outside the network with pushes off or air-gapped, and
+only the relay's host with them on.
+
 ## Settings
 
 | Setting | Default | |
@@ -166,3 +213,7 @@ unset, refuses every attested registration from it and says which.
 | `MOBILE_ANDROID_CERT_FINGERPRINTS` | `[]` | SHA-256 fingerprints of igni mobile for Android's signing certificates, as JSON. |
 | `MOBILE_APP_ATTEST_ENVIRONMENT` | `production` | `development` accepts Xcode's debug builds. |
 | `MOBILE_ALLOW_UNATTESTED_DEVICES` | `false` | Labs only. |
+| `PUSH_RELAY_ENABLED` | `false` | Push approvals to phones through igni's push relay. |
+| `PUSH_RELAY_KEY` | empty | The deployment's key for the relay, from Ignite Ember. A secret. |
+| `PUSH_RELAY_URL` | `https://push.igni.sh` | The relay. |
+| `IGNI_AIR_GAPPED` | `false` | Keeps pushes off, whatever else is set. |

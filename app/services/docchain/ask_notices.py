@@ -12,6 +12,9 @@ extension has the page.
   version once however often DocChain sends it, and again for a later version that waits.
 * **Now.** The people told are woken with an `approval` event on their notification stream, on every server process
   (`Nudger.approval_waiting`), so an open igni reads its asks within seconds, without push.
+* **Pushed.** Where the deployment sends pushes (SRV-7), the people told now have their phones pushed through igni's
+  push relay with the organisation and the slug (`ApprovalPushes`), so a locked phone shows the ask too. A push that
+  does not go out is logged, and the notification stands.
 * **Never a lost event.** An ask that names nobody, more than DocChain lists, or arrives while DocChain's extension is
   not uploaded is logged and taken: sending it again would change nothing. A failed write fails the event, and
   DocChain sends it again.
@@ -27,6 +30,7 @@ from app.api.base_v1.schema.notification import ServiceNotification
 from app.db.sql.schemas.notification import NotificationTarget
 from app.db.sql.service_extensions import ServiceExtensionDB
 from app.security.service_caller import ServiceCaller
+from app.services.devices.approval_pushes import ApprovalPushes
 from app.services.docchain.decision_watch import DOCCHAIN_EXTENSION
 from app.services.notifications.delivery import NotificationDelivery
 
@@ -42,10 +46,15 @@ DOCCHAIN_PAGE = DOCCHAIN_EXTENSION
 
 class AskNotices:
     def __init__(
-        self, *, delivery: NotificationDelivery | None = None, extensions: ServiceExtensionDB | None = None
+        self,
+        *,
+        delivery: NotificationDelivery | None = None,
+        extensions: ServiceExtensionDB | None = None,
+        pushes: ApprovalPushes | None = None,
     ) -> None:
         self._delivery = delivery or NotificationDelivery()
         self._extensions = extensions or ServiceExtensionDB()
+        self._pushes = pushes or ApprovalPushes()
 
     async def waiting(self, docchain: ServiceCaller, event: WatchEvent) -> int:
         """Tell the approvers `event` names that its ask waits for them. Answers how many were told now."""
@@ -77,4 +86,12 @@ class AskNotices:
             event_key=f'{APPROVAL}:{event.document_id}:{event.n or 0}',
             recipients=people,
         )
-        return await self._delivery.deliver(docchain, [notice], wake=APPROVAL)
+        told = await self._delivery.written(docchain, [notice], wake=APPROVAL)
+        try:
+            await self._pushes.ask_waits(org_id, event.slug, {ref.user_id for ref in told})
+        except Exception as exc:  # the notice is written; a push is a courtesy on top
+            # The type only: a database error's message can carry its parameters, a push token among them.
+            logger.error(
+                'Pushing an ask failed (%s; org %s, document %s)', type(exc).__name__, org_id, event.document_id
+            )
+        return len(told)
