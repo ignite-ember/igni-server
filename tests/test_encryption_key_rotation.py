@@ -63,6 +63,7 @@ _WRITES_CIPHERTEXT = {
     'app/services/cloud/vm_credentials.py': ('vm_credentials', 'pending_pickup'),
     'app/services/cloud/named_secrets.py': ('named_secrets', 'value'),
     'app/services/docchain/decision_watch.py': ('docchain_decision_watches', 'secret_sealed'),
+    'app/db/sql/devices.py': ('devices', 'push_token'),
 }
 
 #: Modules that call `encrypt_local` for a value held in Redis, not in a
@@ -452,6 +453,8 @@ _SECRET_NAMED_BUT_NOT_A_SECRET = {
     ('user_roles', 'email_verification_token'): 'a dead column',
     # A timestamp, not a token.
     ('users', 'tokens_valid_after'): 'a timestamp',
+    # When a phone last gave its push token; the token itself is sealed.
+    ('devices', 'push_token_at'): 'a timestamp',
     # Counts of model tokens.
     ('chat_usage', 'input_tokens'): 'a count',
     ('chat_usage', 'output_tokens'): 'a count',

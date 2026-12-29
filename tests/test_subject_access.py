@@ -372,7 +372,7 @@ class TestTheCoverageRule:
         their columns must not lose or invent one."""
         reasons = ColumnRegistry().withheld_reasons()
 
-        assert len(reasons) == 26, sorted(reasons)
+        assert len(reasons) == 27, sorted(reasons)
         assert set(reasons) == ColumnRegistry().columns_with(ColumnVerdict.WITHHELD)
         assert reasons['users.hashed_password'].startswith('A password hash, excluded deliberately.')
 
@@ -1150,6 +1150,11 @@ _WITHHELD_AS_IT_ALWAYS_WENT_OUT = {
         "The value of a secret given to your own cloud VM's agents. A "
         'credential, excluded deliberately: it is never shown again to anyone '
         'once saved, and its name is in the export.'
+    ),
+    'devices.push_token': (
+        "The address Apple's or Google's push service gave your phone, through which "
+        'igni reaches it. Kept sealed, as a credential: your phone holds it, and whether '
+        'one is held, which service issued it and when your phone gave it are in the export.'
     ),
 }
 

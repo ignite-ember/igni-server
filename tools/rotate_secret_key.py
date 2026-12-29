@@ -128,6 +128,7 @@ TENANT_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ('named_secrets', 'id', 'value'),
     ('inference_nodes', 'id', 'api_key'),
     ('inference_nodes', 'id', 'credential'),
+    ('devices', 'id', 'push_token'),
 )
 
 #: Every column holding a Fernet ciphertext, wherever it lives.

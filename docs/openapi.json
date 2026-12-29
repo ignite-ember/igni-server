@@ -5182,17 +5182,6 @@
             ],
             "title": "Push Provider"
           },
-          "push_token": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Push Token"
-          },
           "push_token_at": {
             "anyOf": [
               {
@@ -5250,7 +5239,6 @@
           "revoked_at",
           "revoked_by",
           "push_provider",
-          "push_token",
           "push_environment",
           "push_token_at"
         ],

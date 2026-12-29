@@ -235,7 +235,6 @@ class DeviceRow(SubjectRow):
     revoked_at: datetime | None
     revoked_by: str | None
     push_provider: str | None
-    push_token: str | None
     push_environment: str | None
     push_token_at: datetime | None
 

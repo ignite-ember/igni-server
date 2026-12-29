@@ -46,6 +46,7 @@ _WITHHELD_WIRE_ORDER = (
     'org_model_budgets.updated_by_user_id',
     'named_secrets.updated_by',
     'named_secrets.value',
+    'devices.push_token',
 )
 
 

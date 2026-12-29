@@ -198,7 +198,7 @@ class CreatedThingsDB(SubjectReads):
                 org_id,
                 DeviceRow,
                 'SELECT id, user_id, platform, name, attestation, attested, security_level, app_attest_key_id, '
-                'created_at, revoked_at, revoked_by, push_provider, push_token, push_environment, push_token_at '
+                'created_at, revoked_at, revoked_by, push_provider, push_environment, push_token_at '
                 'FROM devices WHERE user_id = :u OR revoked_by = :u',
                 SubjectBinds(user_id=user_id),
             ),
