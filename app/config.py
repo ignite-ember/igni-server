@@ -1,8 +1,9 @@
 import os
+import re
 from typing import Literal
 from urllib.parse import quote_plus, unquote
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_PATH = '/'
@@ -539,6 +540,98 @@ class Settings(BaseSettings):
     # administrator rolling this out wants the button to say what they
     # told everybody it would say.
     oidc_display_name: str = Field(default='SSO', description='Label for the OIDC sign-in button')
+
+    # ── igni mobile ──────────────────────────────────────────────────
+    # A phone registers as a device with two signing keys, and its
+    # registration is attested (`/v1/me/devices`, docs/devices.md): App
+    # Attest names the app by Team ID and bundle id, Android's key
+    # attestation by package and signing certificate. A deployment that
+    # names neither refuses attested registrations from that platform.
+    # SRV-3 (`feat/mobile-oidc-client`) adds the same two settings for its
+    # app-link files: keep one of each when the branches meet.
+    mobile_ios_team_id: str = Field(
+        default='',
+        description='Apple Team ID signing igni mobile for iOS; empty refuses App Attest registrations',
+    )
+    mobile_android_cert_fingerprints: list[str] = Field(
+        default=[],
+        description='SHA-256 fingerprints of igni mobile for Android signing certificates; empty refuses '
+        'key-attested registrations',
+    )
+    #: Which App Attest environment's keys a registration may carry. A store
+    #: or MDM build is `production`; Xcode's debug builds attest in
+    #: `development`, which a production deployment must not accept.
+    mobile_app_attest_environment: Literal['production', 'development'] = Field(
+        default='production', description='App Attest environment registrations must come from'
+    )
+    #: A lab's switch: phones that cannot attest (a simulator, an emulator,
+    #: a rooted test phone) register anyway, marked unattested. Never on
+    #: where a decision signed on a phone has to mean a trusted phone.
+    mobile_allow_unattested_devices: bool = Field(
+        default=False, description='Register phones that cannot attest, marked unattested (labs only)'
+    )
+
+    # ── Pushes to phones (SRV-7) ─────────────────────────────────────
+    # igni server reaches nothing outside the customer's network, so a
+    # locked phone hears of an ask only through igni's push relay (SRV-9):
+    # igni server sends it the organisation's id, the ask's slug and the
+    # approver's phones' push tokens, and the relay, which holds Apple's
+    # and Google's credentials for igni's app, pushes (docs/devices.md,
+    # "Pushes"). Off unless the operator turns it on and sets the relay's
+    # address and key from Ignite Ember: no address is built in, and
+    # `tests/test_nothing_phones_home.py` holds the code to naming no host
+    # of Ignite Ember's. Never on in an air-gapped deployment, whatever
+    # else is set.
+    #: The same switch as the client's and the decisions service's
+    #: (`IGNI_AIR_GAPPED`): nothing leaves the network, pushes included.
+    igni_air_gapped: bool = Field(
+        default=False, description='The deployment is air-gapped: nothing is sent outside its network, pushes included'
+    )
+    push_relay_enabled: bool = Field(
+        default=False,
+        description="Send approval pushes to people's phones through igni's push relay. Off unless set; "
+        'IGNI_AIR_GAPPED keeps it off',
+    )
+    push_relay_url: str = Field(
+        default='',
+        description="igni's push relay, which turns an ask's id into a push. No default: pushes stay off "
+        'until it is set, to the address Ignite Ember gives with the key',
+    )
+    push_relay_key: str = Field(
+        default='', description="This deployment's key for the push relay, issued by Ignite Ember"
+    )
+
+    @property
+    def push_relay_on(self) -> bool:
+        """Whether approval pushes go out: chosen, a relay and a key to send them with, and not air-gapped."""
+        return (
+            self.push_relay_enabled
+            and bool(self.push_relay_url.strip())
+            and bool(self.push_relay_key)
+            and not self.igni_air_gapped
+        )
+
+    @field_validator('mobile_ios_team_id')
+    @classmethod
+    def _a_team_id(cls, value: str) -> str:
+        """Ten upper-case letters and digits, as Apple issues them; a typo would trust a different app."""
+        team_id = value.strip()
+        if team_id and not re.fullmatch(r'[A-Z0-9]{10}', team_id):
+            raise ValueError(f'MOBILE_IOS_TEAM_ID {team_id!r} is not an Apple Team ID (ten letters and digits)')
+        return team_id
+
+    @field_validator('mobile_android_cert_fingerprints')
+    @classmethod
+    def _sha256_fingerprints(cls, value: list[str]) -> list[str]:
+        """Upper-case colon-separated hex, the form Android compares; a malformed one verifies nothing."""
+        fingerprints = [fingerprint.strip().upper() for fingerprint in value if fingerprint.strip()]
+        for fingerprint in fingerprints:
+            if not re.fullmatch(r'([0-9A-F]{2}:){31}[0-9A-F]{2}', fingerprint):
+                raise ValueError(
+                    f'MOBILE_ANDROID_CERT_FINGERPRINTS has {fingerprint!r}, which is not a SHA-256 '
+                    'fingerprint (32 bytes as AB:CD:..., from `keytool -list -v` or the Play Console)'
+                )
+        return fingerprints
 
     # Portal
     portal_auth_bypass: bool = Field(default=False, description='Bypass portal auth (dev only)')

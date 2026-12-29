@@ -424,6 +424,46 @@
         "title": "AgentToolsResponse",
         "type": "object"
       },
+      "AndroidKeyAttestation": {
+        "additionalProperties": false,
+        "description": "Android key attestation: each key's certificate chain, leaf first.",
+        "properties": {
+          "format": {
+            "const": "android-key",
+            "title": "Format",
+            "type": "string"
+          },
+          "quick": {
+            "items": {
+              "maxLength": 8192,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 2,
+            "title": "Quick",
+            "type": "array"
+          },
+          "strong": {
+            "items": {
+              "maxLength": 8192,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 2,
+            "title": "Strong",
+            "type": "array"
+          }
+        },
+        "required": [
+          "format",
+          "quick",
+          "strong"
+        ],
+        "title": "AndroidKeyAttestation",
+        "type": "object"
+      },
       "AnthropicError": {
         "properties": {
           "message": {
@@ -966,6 +1006,36 @@
           "placed_at"
         ],
         "title": "AppLegalHoldRow",
+        "type": "object"
+      },
+      "AppleAppAttestation": {
+        "additionalProperties": false,
+        "description": "App Attest: the attested key's id as Apple gives it, and the attestation object, base64url CBOR.",
+        "properties": {
+          "format": {
+            "const": "apple-app-attest",
+            "title": "Format",
+            "type": "string"
+          },
+          "key_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Key Id",
+            "type": "string"
+          },
+          "object": {
+            "maxLength": 16384,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Object",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format",
+          "key_id",
+          "object"
+        ],
+        "title": "AppleAppAttestation",
         "type": "object"
       },
       "ApproveBuildPaths": {
@@ -4227,6 +4297,66 @@
         "title": "CredentialCheck",
         "type": "string"
       },
+      "DecisionWatchSet": {
+        "description": "The organisation's watch of decisions in its DocChain, and the signing secret DocChain showed for its webhook.",
+        "properties": {
+          "secret": {
+            "maxLength": 500,
+            "minLength": 16,
+            "title": "Secret",
+            "type": "string"
+          },
+          "watch_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Watch Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "watch_id",
+          "secret"
+        ],
+        "title": "DecisionWatchSet",
+        "type": "object"
+      },
+      "DecisionWatchView": {
+        "description": "Where DocChain is to send the organisation's events, and the watch they are taken from. Never the secret.",
+        "properties": {
+          "set_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set At"
+          },
+          "watch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watch Id"
+          },
+          "webhook_url": {
+            "title": "Webhook Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "webhook_url"
+        ],
+        "title": "DecisionWatchView",
+        "type": "object"
+      },
       "DeleteAccountResponse": {
         "properties": {
           "message": {
@@ -4627,6 +4757,500 @@
           "model"
         ],
         "title": "DetectedLimits",
+        "type": "object"
+      },
+      "DeviceChallenge": {
+        "description": "`POST /v1/me/devices/challenge`: a one-time value for this session's next registration.",
+        "properties": {
+          "challenge": {
+            "title": "Challenge",
+            "type": "string"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "challenge",
+          "expires_in"
+        ],
+        "title": "DeviceChallenge",
+        "type": "object"
+      },
+      "DeviceJwk": {
+        "description": "One active phone key, as a JWK (RFC 7517) with igni's two members beside it.",
+        "properties": {
+          "alg": {
+            "const": "ES256",
+            "default": "ES256",
+            "title": "Alg",
+            "type": "string"
+          },
+          "crv": {
+            "const": "P-256",
+            "default": "P-256",
+            "title": "Crv",
+            "type": "string"
+          },
+          "device_id": {
+            "description": "The phone the key is on",
+            "title": "Device Id",
+            "type": "string"
+          },
+          "kid": {
+            "description": "The key's RFC 7638 thumbprint: what a signed decision names as `device_key_id`",
+            "title": "Kid",
+            "type": "string"
+          },
+          "kty": {
+            "const": "EC",
+            "default": "EC",
+            "title": "Kty",
+            "type": "string"
+          },
+          "role": {
+            "description": "`quick` signs without a prompt; `strong` needs a biometric each time it signs",
+            "enum": [
+              "quick",
+              "strong"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "use": {
+            "const": "sig",
+            "default": "sig",
+            "title": "Use",
+            "type": "string"
+          },
+          "x": {
+            "title": "X",
+            "type": "string"
+          },
+          "y": {
+            "title": "Y",
+            "type": "string"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "kid",
+          "role",
+          "device_id"
+        ],
+        "title": "DeviceJwk",
+        "type": "object"
+      },
+      "DeviceKeyRow": {
+        "additionalProperties": false,
+        "description": "`device_keys`: the signing keys of a phone they registered.",
+        "properties": {
+          "device_id": {
+            "title": "Device Id",
+            "type": "string"
+          },
+          "kid": {
+            "title": "Kid",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id",
+          "role",
+          "kid"
+        ],
+        "title": "DeviceKeyRow",
+        "type": "object"
+      },
+      "DeviceKeySet": {
+        "description": "A person's active phone keys; empty for somebody with none, or who has left.",
+        "properties": {
+          "keys": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceJwk"
+            },
+            "title": "Keys",
+            "type": "array"
+          }
+        },
+        "title": "DeviceKeySet",
+        "type": "object"
+      },
+      "DeviceKeys": {
+        "additionalProperties": false,
+        "properties": {
+          "quick": {
+            "$ref": "#/components/schemas/Jwk"
+          },
+          "strong": {
+            "$ref": "#/components/schemas/Jwk"
+          }
+        },
+        "required": [
+          "quick",
+          "strong"
+        ],
+        "title": "DeviceKeys",
+        "type": "object"
+      },
+      "DeviceKids": {
+        "properties": {
+          "quick": {
+            "title": "Quick",
+            "type": "string"
+          },
+          "strong": {
+            "title": "Strong",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quick",
+          "strong"
+        ],
+        "title": "DeviceKids",
+        "type": "object"
+      },
+      "DeviceList": {
+        "description": "`GET /v1/me/devices`: the person's phones that are not revoked, oldest first.",
+        "properties": {
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceRead"
+            },
+            "title": "Devices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "devices"
+        ],
+        "title": "DeviceList",
+        "type": "object"
+      },
+      "DevicePushToken": {
+        "additionalProperties": false,
+        "description": "`PUT /v1/me/devices/{id}/push`: where igni's push relay reaches this phone (igni mobile's `src/mobile/push.ts`).\n\nSRV-7's \"relay token\": the token the phone's push service issued it,\nwhich igni server keeps on the device and hands the relay with each push\nfor one of the phone's asks.",
+        "properties": {
+          "environment": {
+            "default": "production",
+            "enum": [
+              "production",
+              "sandbox"
+            ],
+            "title": "Environment",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "apns",
+              "fcm"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "token"
+        ],
+        "title": "DevicePushToken",
+        "type": "object"
+      },
+      "DeviceRead": {
+        "properties": {
+          "attested": {
+            "title": "Attested",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "platform",
+          "name",
+          "created_at",
+          "attested"
+        ],
+        "title": "DeviceRead",
+        "type": "object"
+      },
+      "DeviceRefusal": {
+        "description": "Why a registration was refused. `error` is stable; `detail` is for a person.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "error": {
+            "enum": [
+              "no_organisation",
+              "challenge_unknown",
+              "attestation_refused",
+              "key_registered",
+              "too_many_devices"
+            ],
+            "title": "Error",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "detail"
+        ],
+        "title": "DeviceRefusal",
+        "type": "object"
+      },
+      "DeviceRegistered": {
+        "description": "`POST /v1/me/devices`: the new device, which the phone keeps to deregister and to name in its pushes.",
+        "properties": {
+          "attested": {
+            "title": "Attested",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kids": {
+            "$ref": "#/components/schemas/DeviceKids"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "platform",
+          "name",
+          "created_at",
+          "attested",
+          "kids"
+        ],
+        "title": "DeviceRegistered",
+        "type": "object"
+      },
+      "DeviceRegistration": {
+        "additionalProperties": false,
+        "description": "`POST /v1/me/devices`.",
+        "properties": {
+          "attestation": {
+            "discriminator": {
+              "mapping": {
+                "android-key": "#/components/schemas/AndroidKeyAttestation",
+                "apple-app-attest": "#/components/schemas/AppleAppAttestation",
+                "none": "#/components/schemas/NoAttestation"
+              },
+              "propertyName": "format"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AppleAppAttestation"
+              },
+              {
+                "$ref": "#/components/schemas/AndroidKeyAttestation"
+              },
+              {
+                "$ref": "#/components/schemas/NoAttestation"
+              }
+            ],
+            "title": "Attestation"
+          },
+          "challenge": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Challenge",
+            "type": "string"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/DeviceKeys"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "platform": {
+            "enum": [
+              "ios",
+              "android"
+            ],
+            "title": "Platform",
+            "type": "string"
+          }
+        },
+        "required": [
+          "platform",
+          "name",
+          "challenge",
+          "keys",
+          "attestation"
+        ],
+        "title": "DeviceRegistration",
+        "type": "object"
+      },
+      "DeviceRow": {
+        "additionalProperties": false,
+        "description": "`devices`: a phone they registered to sign their decisions, or revoked.",
+        "properties": {
+          "app_attest_key_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Attest Key Id"
+          },
+          "attestation": {
+            "title": "Attestation",
+            "type": "string"
+          },
+          "attested": {
+            "title": "Attested",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          },
+          "push_environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Push Environment"
+          },
+          "push_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Push Provider"
+          },
+          "push_token_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Push Token At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "revoked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked By"
+          },
+          "security_level": {
+            "title": "Security Level",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "platform",
+          "name",
+          "attestation",
+          "attested",
+          "security_level",
+          "app_attest_key_id",
+          "created_at",
+          "revoked_at",
+          "revoked_by",
+          "push_provider",
+          "push_environment",
+          "push_token_at"
+        ],
+        "title": "DeviceRow",
         "type": "object"
       },
       "DiscardAppRequest": {
@@ -5643,6 +6267,25 @@
         "title": "EventsOwnerRow",
         "type": "object"
       },
+      "EventsTaken": {
+        "description": "What came of a webhook call: events acted on now, and those dropped as already taken.",
+        "properties": {
+          "repeats": {
+            "title": "Repeats",
+            "type": "integer"
+          },
+          "taken": {
+            "title": "Taken",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "taken",
+          "repeats"
+        ],
+        "title": "EventsTaken",
+        "type": "object"
+      },
       "ExchangeRequest": {
         "properties": {
           "code": {
@@ -6223,6 +6866,109 @@
           "wider"
         ],
         "title": "GrantsComparison",
+        "type": "object"
+      },
+      "GroupApprovals": {
+        "additionalProperties": false,
+        "description": "A group's approval settings, as an org admin reads and sets them (`/v1/portal/groups/{group_id}/approvals`).",
+        "properties": {
+          "approvers": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Approvers",
+            "type": "array"
+          },
+          "docchain_project": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Docchain Project"
+          },
+          "require_signed_from_tier": {
+            "anyOf": [
+              {
+                "maximum": 3.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Require Signed From Tier"
+          },
+          "tiers": {
+            "items": {
+              "$ref": "#/components/schemas/TierRule"
+            },
+            "maxItems": 100,
+            "title": "Tiers",
+            "type": "array"
+          }
+        },
+        "title": "GroupApprovals",
+        "type": "object"
+      },
+      "GroupApproverNamedRow": {
+        "additionalProperties": false,
+        "description": "`org_group_approvers`: somebody they named to decide a group's asks. Who, is the other person's and not given.",
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_id",
+          "added_at"
+        ],
+        "title": "GroupApproverNamedRow",
+        "type": "object"
+      },
+      "GroupApproverRoleRow": {
+        "additionalProperties": false,
+        "description": "`org_group_approvers`: one group whose people's asks they decide.",
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "added_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added By User Id"
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_id",
+          "added_by_user_id",
+          "added_at"
+        ],
+        "title": "GroupApproverRoleRow",
         "type": "object"
       },
       "GroupAssignment": {
@@ -7217,6 +7963,53 @@
         "type": "object"
       },
       "JsonValue": {},
+      "Jwk": {
+        "additionalProperties": false,
+        "description": "A P-256 public key as JWK. `kid`, where sent, must be its RFC 7638 thumbprint.",
+        "properties": {
+          "crv": {
+            "const": "P-256",
+            "title": "Crv",
+            "type": "string"
+          },
+          "kid": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kid"
+          },
+          "kty": {
+            "const": "EC",
+            "title": "Kty",
+            "type": "string"
+          },
+          "x": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "X",
+            "type": "string"
+          },
+          "y": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Y",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kty",
+          "crv",
+          "x",
+          "y"
+        ],
+        "title": "Jwk",
+        "type": "object"
+      },
       "JwkSet": {
         "description": "What `/.well-known/jwks.json` serves, and what a client registers.",
         "properties": {
@@ -10223,6 +11016,28 @@
         "title": "NewSpace",
         "type": "object"
       },
+      "NoAttestation": {
+        "additionalProperties": false,
+        "description": "The phone cannot attest (a simulator, an emulator, an old phone), and says why.",
+        "properties": {
+          "format": {
+            "const": "none",
+            "title": "Format",
+            "type": "string"
+          },
+          "why": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format"
+        ],
+        "title": "NoAttestation",
+        "type": "object"
+      },
       "NodeDrainRequest": {
         "description": "Optionally, why.\n\nOptional because requiring a reason during an incident is friction at\nthe worst moment, and a required field people fill with \".\" is worse\nthan an empty one. Bounded so it cannot become a place to store\nsomething.",
         "properties": {
@@ -12880,6 +13695,93 @@
         "title": "OrganisationConnectionsView",
         "type": "object"
       },
+      "OrganisationDevice": {
+        "description": "A phone as an organisation's admin sees it: whose it is, and whether and by whom it was revoked.",
+        "properties": {
+          "attested": {
+            "title": "Attested",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "revoked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked By"
+          },
+          "security_level": {
+            "title": "Security Level",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "platform",
+          "name",
+          "created_at",
+          "attested",
+          "security_level",
+          "revoked_at",
+          "revoked_by"
+        ],
+        "title": "OrganisationDevice",
+        "type": "object"
+      },
+      "OrganisationDeviceList": {
+        "description": "`GET /v1/portal/devices`: the organisation's phones, oldest first.",
+        "properties": {
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/OrganisationDevice"
+            },
+            "title": "Devices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "devices"
+        ],
+        "title": "OrganisationDeviceList",
+        "type": "object"
+      },
       "OrganisationExtension": {
         "description": "One service approved for the server, with this organisation's decision.",
         "properties": {
@@ -13097,8 +13999,33 @@
         "type": "object"
       },
       "PackApprovals": {
-        "description": "The `approvals` claim of the pack an app's or a space's VM gets.",
+        "description": "The `approvals` claim of a pack: an app's or a space's VM policy, or a person's group's settings.\n\nigni-core reads it as `ApprovalsPolicy` (`core/sandbox_approvals/schemas.py`).\nA machine's pack carries only `mode` and `set_on`. A person's carries\ntheir group's settings, with mode `ask`, so nothing else about how their\nigni runs changes. Each setting is left out of every dump while unset,\nso an app's claim, its signature and its ETag are what they were.",
         "properties": {
+          "approvers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approvers"
+          },
+          "docchain_project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Docchain Project"
+          },
           "mode": {
             "enum": [
               "ask",
@@ -13108,9 +14035,34 @@
             "title": "Mode",
             "type": "string"
           },
+          "require_signed_from_tier": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Require Signed From Tier"
+          },
           "set_on": {
             "title": "Set On",
             "type": "string"
+          },
+          "tiers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TierRule"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiers"
           }
         },
         "required": [
@@ -18064,6 +19016,20 @@
             ],
             "title": "Deployment Role"
           },
+          "group_approver_roles": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GroupApproverRoleRow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Approver Roles"
+          },
           "group_memberships": {
             "anyOf": [
               {
@@ -18480,6 +19446,20 @@
             "title": "Apps",
             "type": "array"
           },
+          "device_keys": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceKeyRow"
+            },
+            "title": "Device Keys",
+            "type": "array"
+          },
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceRow"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
           "event_attachments": {
             "items": {
               "$ref": "#/components/schemas/EventAttachmentRow"
@@ -18499,6 +19479,13 @@
               "$ref": "#/components/schemas/EventsOwnerRow"
             },
             "title": "Events Owner",
+            "type": "array"
+          },
+          "group_approvers": {
+            "items": {
+              "$ref": "#/components/schemas/GroupApproverNamedRow"
+            },
+            "title": "Group Approvers",
             "type": "array"
           },
           "group_entries": {
@@ -18646,6 +19633,7 @@
           "groups",
           "group_entries",
           "group_extensions",
+          "group_approvers",
           "apps",
           "app_extensions",
           "vm_profiles",
@@ -18660,6 +19648,8 @@
           "vm_killed_events",
           "vm_refused_wakes",
           "mcp_approvals",
+          "devices",
+          "device_keys",
           "events_owner",
           "spaces",
           "notifications",
@@ -18672,6 +19662,29 @@
           "inference_nodes"
         ],
         "title": "ThingsTheyCreated",
+        "type": "object"
+      },
+      "TierRule": {
+        "additionalProperties": false,
+        "description": "One tier rule: the asks it matches are labelled with its tier (igni-core `TierRule`).\n\n`match` is a permission category (`shell_execute`, `git_destructive`,\n…) or a `Tool` / `Tool(pattern)` rule written as igni's permission rules\nare. The first rule that matches an ask gives its tier.",
+        "properties": {
+          "match": {
+            "maxLength": 300,
+            "title": "Match",
+            "type": "string"
+          },
+          "tier": {
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Tier",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "match",
+          "tier"
+        ],
+        "title": "TierRule",
         "type": "object"
       },
       "TokenResponse": {
@@ -24336,6 +25349,259 @@
         ]
       }
     },
+    "/v1/directory/people/{user_id}/device-keys": {
+      "get": {
+        "description": "The person's active phone keys, oldest phone first.\n\nFor a registered service, anyone's in its organisation. For a person's own igni, their own and those of the\napprovers their group names; anyone else's is answered as a non-member's (404).",
+        "operationId": "device_keys_v1_directory_people__user_id__device_keys_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceKeySet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Device Keys",
+        "tags": [
+          "Directory"
+        ]
+      }
+    },
+    "/v1/docchain/watch-events": {
+      "post": {
+        "description": "Events of igni's watch of decisions: each acted on once, however often it is sent.",
+        "operationId": "watch_events_v1_docchain_watch_events_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-docchain-signature",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Docchain-Signature"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$defs": {
+                  "DecisionMark": {
+                    "description": "A `decided` event's ledger entry: its place in the document's ledger, and approve, reject or withdraw.",
+                    "properties": {
+                      "kind": {
+                        "title": "Kind",
+                        "type": "string"
+                      },
+                      "seq": {
+                        "title": "Seq",
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "seq",
+                      "kind"
+                    ],
+                    "title": "DecisionMark",
+                    "type": "object"
+                  },
+                  "WatchEvent": {
+                    "properties": {
+                      "approvers": {
+                        "items": {
+                          "$ref": "#/$defs/WatchRecipient"
+                        },
+                        "title": "Approvers",
+                        "type": "array"
+                      },
+                      "approvers_more": {
+                        "default": false,
+                        "title": "Approvers More",
+                        "type": "boolean"
+                      },
+                      "at": {
+                        "format": "date-time",
+                        "title": "At",
+                        "type": "string"
+                      },
+                      "decision": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/DecisionMark"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "document_id": {
+                        "title": "Document Id",
+                        "type": "string"
+                      },
+                      "event": {
+                        "title": "Event",
+                        "type": "string"
+                      },
+                      "n": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "N"
+                      },
+                      "recipients": {
+                        "items": {
+                          "$ref": "#/$defs/WatchRecipient"
+                        },
+                        "title": "Recipients",
+                        "type": "array"
+                      },
+                      "recipients_more": {
+                        "default": false,
+                        "title": "Recipients More",
+                        "type": "boolean"
+                      },
+                      "seq": {
+                        "title": "Seq",
+                        "type": "integer"
+                      },
+                      "slug": {
+                        "title": "Slug",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "seq",
+                      "at",
+                      "event",
+                      "document_id",
+                      "slug"
+                    ],
+                    "title": "WatchEvent",
+                    "type": "object"
+                  },
+                  "WatchRecipient": {
+                    "properties": {
+                      "email": {
+                        "default": "",
+                        "title": "Email",
+                        "type": "string"
+                      },
+                      "user_id": {
+                        "title": "User Id",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "user_id"
+                    ],
+                    "title": "WatchRecipient",
+                    "type": "object"
+                  }
+                },
+                "properties": {
+                  "events": {
+                    "items": {
+                      "$ref": "#/$defs/WatchEvent"
+                    },
+                    "maxItems": 100,
+                    "title": "Events",
+                    "type": "array"
+                  },
+                  "gap": {
+                    "default": false,
+                    "title": "Gap",
+                    "type": "boolean"
+                  },
+                  "watch_id": {
+                    "title": "Watch Id",
+                    "type": "string"
+                  },
+                  "watch_name": {
+                    "default": "",
+                    "title": "Watch Name",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "watch_id"
+                ],
+                "title": "WatchBatch",
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventsTaken"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Watch Events",
+        "tags": [
+          "Directory"
+        ]
+      }
+    },
     "/v1/extensions": {
       "get": {
         "description": "What this producer gets: a person, through their one group; an app, through its own list.",
@@ -24556,6 +25822,216 @@
         "summary": "Set Events Owner",
         "tags": [
           "Cloud"
+        ]
+      }
+    },
+    "/v1/me/devices": {
+      "get": {
+        "description": "The person's phones that are not revoked, oldest first.",
+        "operationId": "my_devices_v1_me_devices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "My Devices",
+        "tags": [
+          "Devices"
+        ]
+      },
+      "post": {
+        "description": "Register this phone: its two public keys, attested, against a challenge from this session.",
+        "operationId": "register_device_v1_me_devices_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceRegistration"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRegistered"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not a person’s own signed-in session"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRefusal"
+                }
+              }
+            },
+            "description": "The challenge is spent or unknown, a key is taken, or too many phones"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRefusal"
+                }
+              }
+            },
+            "description": "`attestation_refused`: the attestation does not show a trusted phone"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Register Device",
+        "tags": [
+          "Devices"
+        ]
+      }
+    },
+    "/v1/me/devices/challenge": {
+      "post": {
+        "description": "A one-time value for this session's next registration, good for `expires_in` seconds.",
+        "operationId": "device_challenge_v1_me_devices_challenge_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceChallenge"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Device Challenge",
+        "tags": [
+          "Devices"
+        ]
+      }
+    },
+    "/v1/me/devices/{device_id}": {
+      "delete": {
+        "description": "Revoke one of the person's phones: its keys verify nothing from now on. The record stays.",
+        "operationId": "revoke_device_v1_me_devices__device_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such phone, or it is revoked already"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Revoke Device",
+        "tags": [
+          "Devices"
+        ]
+      }
+    },
+    "/v1/me/devices/{device_id}/push": {
+      "put": {
+        "description": "Where igni's push relay reaches this phone, which igni sends each time it runs (SRV-7, docs/devices.md).\n\nA server that sends no pushes (`PUSH_RELAY_ENABLED` off, no\n`PUSH_RELAY_URL` or `PUSH_RELAY_KEY`, or `IGNI_AIR_GAPPED`) answers 404 and keeps nothing,\nwhich igni mobile takes to mean no pushes.",
+        "operationId": "give_push_token_v1_me_devices__device_id__push_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevicePushToken"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such phone, it is revoked, or this server sends no pushes"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Give Push Token",
+        "tags": [
+          "Devices"
         ]
       }
     },
@@ -25510,7 +26986,7 @@
     },
     "/v1/notifications/stream": {
       "get": {
-        "description": "Server-sent events saying \"there is something newer for you\".\n\nLossy, in-process, and carrying a cursor rather than contents; the\nlist is what is true.",
+        "description": "Server-sent events saying \"there is something newer for you\".\n\n``waiting``, or ``approval`` when it is an ask waiting for you to\ndecide on it; ``policy`` when your group policy changed. Lossy, and\ncarrying a cursor rather than contents; the list is what is true.",
         "operationId": "stream_notifications_v1_notifications_stream_get",
         "parameters": [
           {
@@ -29197,6 +30673,119 @@
         ]
       }
     },
+    "/v1/portal/devices": {
+      "get": {
+        "description": "The organisation's phones that are not revoked, oldest first; the revoked ones too if asked.",
+        "operationId": "organisation_devices_v1_portal_devices_get",
+        "parameters": [
+          {
+            "description": "Only this person’s phones.",
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this person’s phones.",
+              "title": "User Id"
+            }
+          },
+          {
+            "description": "The revoked phones too, with who revoked each and when.",
+            "in": "query",
+            "name": "revoked",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "The revoked phones too, with who revoked each and when.",
+              "title": "Revoked",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganisationDeviceList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Organisation Devices",
+        "tags": [
+          "Portal - Devices"
+        ]
+      }
+    },
+    "/v1/portal/devices/{device_id}": {
+      "delete": {
+        "description": "Revoke anybody's phone: its keys verify nothing from now on. Decisions it signed before stay valid.",
+        "operationId": "revoke_device_v1_portal_devices__device_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such phone in this organisation, or it is revoked already"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Revoke Device",
+        "tags": [
+          "Portal - Devices"
+        ]
+      }
+    },
     "/v1/portal/erasure": {
       "post": {
         "description": "Erase one person from the services that hold their work (GDPR Art. 17). Redacted in place, because other people's work is in the same records.",
@@ -29639,6 +31228,110 @@
           }
         ],
         "summary": "Update Group",
+        "tags": [
+          "Portal - Groups"
+        ]
+      }
+    },
+    "/v1/portal/groups/{group_id}/approvals": {
+      "get": {
+        "description": "The group's approval settings; all empty when it has none. Admin-only.",
+        "operationId": "get_group_approvals_v1_portal_groups__group_id__approvals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupApprovals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Group Approvals",
+        "tags": [
+          "Portal - Groups"
+        ]
+      },
+      "put": {
+        "description": "Make the group's approval settings these; all empty clears them. Admin-only.\n\nThey reach each of the group's people at igni's next pack poll. Every\napprover has to be an active member of the organisation (422 names\nwho is not). Audited with the settings before and after.",
+        "operationId": "set_group_approvals_v1_portal_groups__group_id__approvals_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupApprovals"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupApprovals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Group Approvals",
         "tags": [
           "Portal - Groups"
         ]
@@ -32843,6 +34536,149 @@
         "summary": "Get Cloud Usage",
         "tags": [
           "Portal - Cloud use"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/docchain/decision-watch": {
+      "delete": {
+        "description": "Take no more events: any DocChain sends after this is refused.",
+        "operationId": "drop_v1_portal_orgs__org_id__docchain_decision_watch_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Drop",
+        "tags": [
+          "Portal - DocChain"
+        ]
+      },
+      "get": {
+        "description": "The URL to give DocChain's webhook, and the watch set, if any.",
+        "operationId": "read_v1_portal_orgs__org_id__docchain_decision_watch_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionWatchView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Read",
+        "tags": [
+          "Portal - DocChain"
+        ]
+      },
+      "put": {
+        "description": "Take the organisation's decisions from this watch, checked with this secret, in place of any set before.",
+        "operationId": "put_v1_portal_orgs__org_id__docchain_decision_watch_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionWatchSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionWatchView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put",
+        "tags": [
+          "Portal - DocChain"
         ]
       }
     },

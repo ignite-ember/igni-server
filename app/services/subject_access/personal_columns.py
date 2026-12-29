@@ -97,6 +97,10 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
         'org_group_members.group_id': INCLUDED,
         'org_group_members.added_by_user_id': INCLUDED,
         'org_group_members.added_at': INCLUDED,
+        'org_group_approvers.user_id': INCLUDED,
+        'org_group_approvers.group_id': INCLUDED,
+        'org_group_approvers.added_by_user_id': INCLUDED,
+        'org_group_approvers.added_at': INCLUDED,
         # ── Their own activity ────────────────────────────────────────────
         'audit_events.actor_user_id': INCLUDED,
         'audit_events.actor_email': INCLUDED,
@@ -353,6 +357,37 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
         'person_mcp_approvals.server_name': INCLUDED,
         'person_mcp_approvals.source': INCLUDED,
         'person_mcp_approvals.approved_at': INCLUDED,
+        # The phones they registered to sign their decisions: what each
+        # is called, how it attested, where its keys live, and when it
+        # was registered and revoked, and by whom. Included whole: a
+        # decision signed on a phone is traced to it by these.
+        'devices.id': INCLUDED,
+        'devices.user_id': INCLUDED,
+        'devices.platform': INCLUDED,
+        'devices.name': INCLUDED,
+        'devices.attestation': INCLUDED,
+        'devices.attested': INCLUDED,
+        'devices.security_level': INCLUDED,
+        'devices.app_attest_key_id': INCLUDED,
+        'devices.created_at': INCLUDED,
+        'devices.revoked_at': INCLUDED,
+        'devices.revoked_by': INCLUDED,
+        # Where igni's push relay reaches the phone, while the deployment
+        # sends approval pushes: the push service, its token for the phone,
+        # and when the phone last gave it. The phone's own, so included,
+        # except the token itself, which is kept sealed as a credential.
+        'devices.push_provider': INCLUDED,
+        'devices.push_token': ColumnClassification.withheld(
+            "The address Apple's or Google's push service gave your phone, through which "
+            'igni reaches it. Kept sealed, as a credential: your phone holds it, and whether '
+            'one is held, which service issued it and when your phone gave it are in the export.'
+        ),
+        'devices.push_environment': INCLUDED,
+        'devices.push_token_at': INCLUDED,
+        # Each phone's two keys, by the `kid` a signed decision names.
+        'device_keys.device_id': INCLUDED,
+        'device_keys.role': INCLUDED,
+        'device_keys.kid': INCLUDED,
         # Which side — their computer or their cloud VM — they chose to
         # receive their service events, and when.
         'person_event_owner.user_id': INCLUDED,

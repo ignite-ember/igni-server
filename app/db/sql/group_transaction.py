@@ -1,7 +1,7 @@
 """One transaction on one organisation's group aggregate.
 
 A group owns rows in several tables, each with its own class
-(`GroupMembersDB`, `GroupEntriesDB`, `GroupExtensionsDB`). A change that
+(`GroupMembersDB`, `GroupEntriesDB`, `GroupExtensionsDB`, `GroupApprovalsDB`). A change that
 reaches more than one of them has to happen in one transaction, so those
 classes take the caller's session for that part of their work.
 `GroupTransaction` is the one place that hands it to them: the classes
@@ -19,6 +19,7 @@ from sqlalchemy import ColumnElement, func, insert, literal, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.sql.group_approvals import GroupApprovalsDB
 from app.db.sql.group_entries import GroupEntriesDB
 from app.db.sql.group_extensions import GroupExtensionsDB
 from app.db.sql.group_members import GroupMembersDB
@@ -41,12 +42,14 @@ class GroupTransaction:
         members: GroupMembersDB,
         entries: GroupEntriesDB,
         extensions: GroupExtensionsDB,
+        approvals: GroupApprovalsDB,
     ) -> None:
         self._session = session
         self._org_id = org_id
         self._members = members
         self._entries = entries
         self._extensions = extensions
+        self._approvals = approvals
 
     # ── The groups themselves ───────────────────────────────────────
 
@@ -106,11 +109,14 @@ class GroupTransaction:
     async def copy_contents(
         self, *, from_group_id: str, to_group_id: str, by_user_id: str | None, at: datetime
     ) -> None:
-        """Copy one group's entries, then its extensions, then its spaces settings, into another."""
+        """Copy one group's entries, its extensions, its approvers and its spaces settings into another."""
         await self._entries.copy_into(
             self._session, from_group_id=from_group_id, to_group_id=to_group_id, by_user_id=by_user_id, at=at
         )
         await self._extensions.copy_into(
+            self._session, from_group_id=from_group_id, to_group_id=to_group_id, by_user_id=by_user_id, at=at
+        )
+        await self._approvals.copy_into(
             self._session, from_group_id=from_group_id, to_group_id=to_group_id, by_user_id=by_user_id, at=at
         )
         await self._copy_spaces(from_group_id=from_group_id, to_group_id=to_group_id)
@@ -134,8 +140,9 @@ class GroupTransaction:
     # ── A person who is gone ────────────────────────────────────────
 
     async def forget_member(self, *, user_id: str) -> None:
-        """Their membership goes; where they placed somebody, their name is cleared."""
+        """Their membership and their place as an approver go; where they placed somebody, their name is cleared."""
         await self._members.forget(self._session, user_id=user_id)
+        await self._approvals.forget_approver(self._session, user_id=user_id)
 
     async def forget_creator(self, *, user_id: str) -> None:
         """Groups they created stay; their name on them is cleared."""
@@ -144,9 +151,10 @@ class GroupTransaction:
         )
 
     async def forget_contributor(self, *, user_id: str) -> None:
-        """Entries they created and extensions they switched on stay; their name on them is cleared."""
+        """Entries they created, extensions they switched on and approvers they named stay; their name is cleared."""
         await self._entries.forget_creator(self._session, user_id=user_id)
         await self._extensions.forget_enabler(self._session, user_id=user_id)
+        await self._approvals.forget_adder(self._session, user_id=user_id)
 
     async def _first(self, *where: ColumnElement[bool]) -> OrgGroup | None:
         result = await self._session.execute(select(OrgGroup).where(OrgGroup.org_id == self._org_id, *where))
@@ -167,16 +175,23 @@ class GroupAggregate(TenantScoped):
         members: GroupMembersDB | None = None,
         entries: GroupEntriesDB | None = None,
         extensions: GroupExtensionsDB | None = None,
+        approvals: GroupApprovalsDB | None = None,
     ) -> None:
         super().__init__(sessions=sessions)
         self._members = members or GroupMembersDB()
         self._entries = entries or GroupEntriesDB()
         self._extensions = extensions or GroupExtensionsDB()
+        self._approvals = approvals or GroupApprovalsDB()
 
     @asynccontextmanager
     async def _transaction(self, org_id: str) -> AsyncIterator[GroupTransaction]:
         """A transaction on the organisation's database: committed on success, rolled back on error."""
         async with self.session_scope(org_id) as session:
             yield GroupTransaction(
-                session, org_id=org_id, members=self._members, entries=self._entries, extensions=self._extensions
+                session,
+                org_id=org_id,
+                members=self._members,
+                entries=self._entries,
+                extensions=self._extensions,
+                approvals=self._approvals,
             )

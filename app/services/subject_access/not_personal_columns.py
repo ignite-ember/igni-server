@@ -21,6 +21,12 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'registered_clients.redirect_uris',
         'registered_clients.jwks',
         'registered_clients.thumbprint',
+        # A phone's public keys: what checks a signature it made. The
+        # key's `kid` and App Attest's key id, which name them, are
+        # classified in `personal_columns.py` and exported.
+        'devices.app_attest_public_key',
+        'device_keys.x',
+        'device_keys.y',
         'registered_clients.state',
         'registered_clients.created_at',
         'registered_clients.decided_at',
@@ -40,6 +46,7 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'user_roles.id',
         'org_memberships.id',
         'org_group_members.id',
+        'org_group_approvers.id',
         'org_groups.id',
         'org_group_entries.id',
         'org_group_extensions.id',
@@ -99,6 +106,7 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         # decision about a group, not anything about one of them.
         'org_groups.mode',
         'org_groups.allow_unchecked',
+        'org_groups.approvals',
         'org_groups.updated_at',
         'org_group_entries.kind',
         'org_group_entries.content',

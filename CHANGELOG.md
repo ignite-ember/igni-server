@@ -41,6 +41,51 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   starts at 1, so no group gains a space until an admin raises it; a group's own profile is always one they may
   pick. Audited; copying a group copies both. Tenant migration t0062 (`org_group_vm_profiles`,
   `org_groups.max_spaces`).
+- **Phones register as devices with attested signing keys** (`/v1/me/devices`, [docs/devices.md](docs/devices.md)):
+  igni mobile registers a quick and a strong P-256 key against a one-time challenge, attested by App Attest on iOS or
+  by Android key attestation, which is checked offline. A phone that cannot attest is refused unless
+  `MOBILE_ALLOW_UNATTESTED_DEVICES` is set; revoking a device takes its keys out of the person's active keys. Each
+  registration, refusal and revocation is audited; a subject access request returns the person's phones and their keys'
+  `kid`s, and the records of processing list them. New settings: `MOBILE_IOS_TEAM_ID`,
+  `MOBILE_ANDROID_CERT_FINGERPRINTS`, `MOBILE_APP_ATTEST_ENVIRONMENT`. Tenant migration `t0064_devices`.
+- **Services, and a person's own igni, read phone keys** (`GET /v1/directory/people/{user_id}/device-keys`,
+  [docs/devices.md](docs/devices.md)): a person's active phone keys as a JWK set, each with its `kid` and `role`, for
+  checking a decision signed on a phone. A service reads anyone's in its organisation. A person's own session, on their
+  desktop or cloud VM, reads only their own keys and those of the approvers their group names; anyone else's is
+  answered as a non-member's. Kept by the caller for at most 30 seconds.
+- **The vendors' attestation roots ship with igni server** (`app/services/devices/roots/`): Google's three hardware
+  attestation roots (RSA, ECDSA P-384 and ML-DSA-87) and the Apple App Attestation Root CA, each pinned by its SHA-256
+  in `tests/test_the_vendor_attestation_roots.py`, so real phones register attested. An Android chain's own copy of
+  its root is matched by key and no longer dated, since Google's 2016 certificate for its RSA root expired on
+  2026-05-24 and older phones still send it. A root the installed `cryptography` cannot read is left out with a warning.
+- **Admins revoke phones, and leaving revokes them all** (`/v1/portal/devices`, [docs/devices.md](docs/devices.md)): an
+  org admin lists the organisation's phones, or one person's, revoked ones on request with who revoked each, and revokes
+  any of them. Deactivation, by an admin or over SCIM, and removal from the organisation revoke every phone of the
+  person's, so nothing they sign on one verifies from then on; decisions signed before stay valid. A person brought back
+  registers their phone again.
+- **A group's approval settings reach its people's igni.** An org admin sets a group's tier rules, the tier from which a
+  decision has to be signed on a phone, the DocChain project requests go to and who decides them: the **Approvals**
+  section of the group's **General** tab, or `GET` and `PUT /v1/portal/groups/{group_id}/approvals`, audited. Each
+  person in the group gets them in their signed pack as `approvals`, with mode `ask`; a group without settings leaves
+  the pack, its signature and its ETag as they were. Tenant migration t0063 adds `org_groups.approvals` and
+  `org_group_approvers` ([docs/group-approvals.md](docs/group-approvals.md)).
+- **Approval pushes go through igni's push relay, where the operator opts in** (`PUT /v1/me/devices/{id}/push`,
+  [docs/devices.md](docs/devices.md), "Pushes"): igni mobile gives its push token, and when an ask waits, each
+  approver's phones are pushed through the relay Ignite Ember runs, which is sent the organisation's id, the ask's slug
+  and the phones' tokens and nothing else. A token the relay reports gone is dropped; a revoked phone's is forgotten.
+  Off by default: `PUSH_RELAY_ENABLED` with the `PUSH_RELAY_URL` and `PUSH_RELAY_KEY` Ignite Ember gives turns it on,
+  and `IGNI_AIR_GAPPED` keeps it off whatever else is set; off, the route answers 404, which the phone takes to mean no
+  pushes, and nothing leaves the network. No relay address is built in, so the code names no Ignite Ember host and
+  pushes stay off until an operator sets one. A push token is audited when new or changed, by provider only. It is
+  stored sealed, as the other credentials at rest are, and the key rotation tool re-seals it; a subject-access export
+  says which service issued it and when, not the token. The supplier register, the DPIA, the records of processing and
+  the network diagram name the relay as a recipient the customer can choose. Tenant migrations `t0065_device_push` and
+  `t0066_push_token_sealed`, which drops any token stored before it was sealed; the phone gives it again.
+- **A person's igni writes its asks as their agent, so the person can decide on them.** With `actor=agent`, a person's
+  token exchange returns their agent's own token for the service: an app's kind of token for `agent-<user id>`, naming
+  the person in `agent_of`. DocChain then records the agent as the writer and the person as whom it acts for, and the
+  person may approve what their agent asked when the group names no approvers; the agent never approves its own ask. A
+  person's revocation now also revokes their agent's token ([docs/service-identity.md](docs/service-identity.md) §9.3).
 
 ## [0.20.0] - 2026-12-24
 

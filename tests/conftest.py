@@ -309,8 +309,10 @@ def no_egress(request: pytest.FixtureRequest):
     counts as inside and what the guard cannot see.
 
     `@pytest.mark.reaches_outside_on_purpose` is for the guard's own
-    tests, which have to make an attempt to prove one is seen. The guard
-    still refuses inside them; only this assertion stands aside.
+    tests, which have to make an attempt to prove one is seen, and for the
+    one proving that approval pushes reach the push relay's host and no
+    other (SRV-7). The guard still refuses inside them; only this
+    assertion stands aside.
     """
     with EgressGuard(network=InternalNetwork()).watching() as log:
         yield log

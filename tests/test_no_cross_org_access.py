@@ -72,6 +72,8 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     ('PATCH', '/portal/groups/{group}/entries/{other}'),
     ('DELETE', '/portal/groups/{group}/entries/{other}'),
     ('POST', '/portal/groups/{group}/entries/{other}/reset'),
+    ('GET', '/portal/groups/{group}/approvals'),
+    ('PUT', '/portal/groups/{group}/approvals'),
     ('GET', '/portal/groups/{group}/extensions'),
     ('PUT', '/portal/groups/{group}/extensions/{other}'),
     ('GET', '/portal/groups/{group}/members'),
@@ -149,6 +151,10 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     ('GET', '/portal/orgs/{org_b}/legal-holds'),
     ('PUT', '/portal/orgs/{org_b}/legal-holds/{victim}'),
     ('DELETE', '/portal/orgs/{org_b}/legal-holds/{victim}'),
+    # The DocChain watch that tells igni server of the organisation's approval decisions.
+    ('GET', '/portal/orgs/{org_b}/docchain/decision-watch'),
+    ('PUT', '/portal/orgs/{org_b}/docchain/decision-watch'),
+    ('DELETE', '/portal/orgs/{org_b}/docchain/decision-watch'),
     ('PUT', '/portal/orgs/{org_b}/legal-holds/apps/{other}'),
     ('DELETE', '/portal/orgs/{org_b}/legal-holds/apps/{other}'),
     # Where each erasure stands, and discarding a removed member's VM (§18.5).
@@ -163,6 +169,8 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     ('POST', '/portal/apps/{other}/vm-credential'),
     # So are API keys: another organisation's key is not found (§22).
     ('DELETE', '/portal/api-keys/{other}'),
+    # And phones: another organisation's phone is not found (docs/devices.md).
+    ('DELETE', '/portal/devices/{other}'),
     # Named secrets: another organisation's group, app or profile is not found.
     ('GET', '/portal/groups/{group}/secrets'),
     ('PUT', '/portal/groups/{group}/secrets/{other}'),

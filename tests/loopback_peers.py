@@ -34,6 +34,8 @@ class PeerRequest(BaseModel):
     method: str
     path: str
     body: bytes = b''
+    #: Lower-cased names.
+    headers: dict[str, str] = {}
 
 
 class PeerReply(BaseModel):
@@ -79,7 +81,12 @@ class LoopbackPeer:
         class Handler(BaseHTTPRequestHandler):
             def _serve(self) -> None:
                 length = int(self.headers.get('content-length') or 0)
-                request = PeerRequest(method=self.command, path=self.path, body=self.rfile.read(length))
+                request = PeerRequest(
+                    method=self.command,
+                    path=self.path,
+                    body=self.rfile.read(length),
+                    headers={name.lower(): value for name, value in self.headers.items()},
+                )
                 peer.requests.append(request)
                 reply = peer.answer(request)
                 self.send_response(reply.status)
@@ -202,3 +209,32 @@ class StubModuleService(LoopbackPeer):
         if urlsplit(request.path).path.startswith('/v1/igni/'):
             return PeerReply(status=204)
         return PeerReply(status=404)
+
+
+class StubPushRelay(LoopbackPeer):
+    """igni's push relay (SRV-9): `POST /v1/pushes`, one outcome per phone named.
+
+    Every phone is `sent` unless `outcomes` says otherwise by token. `status`
+    other than 200 answers the whole call so, as the relay does to a key it
+    does not know (401) or when it is down (503).
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.outcomes: dict[str, str] = {}
+        self.status = 200
+
+    def pushes(self) -> list[PeerRequest]:
+        return [r for r in self.requests if r.method == 'POST' and r.path == '/v1/pushes']
+
+    def bodies(self) -> list[dict]:
+        return [json.loads(r.body) for r in self.pushes()]
+
+    def answer(self, request: PeerRequest) -> PeerReply:
+        if self.status != 200:
+            return PeerReply.json_of({'detail': 'no'}, status=self.status)
+        if (request.method, request.path) != ('POST', '/v1/pushes'):
+            return PeerReply(status=404)
+        to = json.loads(request.body)['to']
+        results = [{'status': self.outcomes.get(phone['token'], 'sent'), 'reason': ''} for phone in to]
+        return PeerReply.json_of({'results': results})

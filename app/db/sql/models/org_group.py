@@ -100,6 +100,13 @@ class OrgGroup(TenantBase):
     #: every tool call runs, with no check at all. Off unless an admin turns
     #: it on; rides the signed pack, and igni refuses the mode without it.
     allow_unchecked: Mapped[bool] = Column(Boolean, nullable=False, server_default=text('false'), default=False)
+    #: The group's approval settings besides who approves, as JSON validated
+    #: by `GroupApprovalRules`: the tier rules, from which tier a decision is
+    #: signed on a phone, and the DocChain project its people's asks go to.
+    #: Who approves is `org_group_approvers`. Null is no settings, which is
+    #: every row that predates it; set whenever any setting is, approvers
+    #: alone included. Rides each of the group's people's packs.
+    approvals: Mapped[str | None] = Column(Text, nullable=True)
 
     # ``SET NULL`` and nullable: this records who made the row, and the
     # row has to outlive them. With ``NO ACTION`` and ``NOT NULL``,

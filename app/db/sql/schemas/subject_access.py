@@ -83,6 +83,14 @@ class GroupMembershipRow(SubjectRow):
     added_at: datetime
 
 
+class GroupApproverRoleRow(SubjectRow):
+    """`org_group_approvers`: one group whose people's asks they decide."""
+
+    group_id: str
+    added_by_user_id: str | None
+    added_at: datetime
+
+
 class OwnSecretRow(SubjectRow):
     """`named_secrets`: one secret given to their own cloud VM, by name; never its value."""
 

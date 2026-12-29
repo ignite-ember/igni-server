@@ -44,6 +44,8 @@ class CustomClaims(BaseModel):
     scope: str | None = None
     #: The client a token was issued to.
     azp: str | None = None
+    #: Whose agent an agent's token is for: the person it acts for (§9.3).
+    agent_of: str | None = None
     #: The sign-in a refresh token belongs to, and the token's own id.
     grant: str | None = None
     jti: str | None = None

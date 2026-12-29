@@ -16,8 +16,11 @@ from app.db.sql.schemas.subject_access_created import (
     AppLegalHoldRow,
     CreatedAppRow,
     CreatedGroupRow,
+    DeviceKeyRow,
+    DeviceRow,
     EventAttachmentRow,
     EventsOwnerRow,
+    GroupApproverNamedRow,
     GroupEntryRow,
     GroupExtensionRow,
     InferenceNodeRow,
@@ -71,6 +74,14 @@ class CreatedThingsDB(SubjectReads):
                 org_id,
                 GroupExtensionRow,
                 'SELECT group_id, extension_id, enabled_at FROM org_group_extensions WHERE enabled_by_user_id = :u',
+                SubjectBinds(user_id=user_id),
+            ),
+            # The approvers they named for a group, by group and when: who
+            # they named is the other person's own record.
+            group_approvers=await self._org_rows(
+                org_id,
+                GroupApproverNamedRow,
+                'SELECT group_id, added_at FROM org_group_approvers WHERE added_by_user_id = :u',
                 SubjectBinds(user_id=user_id),
             ),
             # Apps they registered or own, and the extensions they
@@ -188,6 +199,23 @@ class CreatedThingsDB(SubjectReads):
                 org_id,
                 McpApprovalRow,
                 'SELECT server_name, source, approved_at FROM person_mcp_approvals WHERE user_id = :u',
+                SubjectBinds(user_id=user_id),
+            ),
+            # Phones they registered to sign their decisions, revoked ones too.
+            devices=await self._org_rows(
+                org_id,
+                DeviceRow,
+                'SELECT id, user_id, platform, name, attestation, attested, security_level, app_attest_key_id, '
+                'created_at, revoked_at, revoked_by, push_provider, push_environment, push_token_at '
+                'FROM devices WHERE user_id = :u OR revoked_by = :u',
+                SubjectBinds(user_id=user_id),
+            ),
+            # And each of their phones' keys, by the kid a signed decision names.
+            device_keys=await self._org_rows(
+                org_id,
+                DeviceKeyRow,
+                'SELECT device_id, role, kid FROM device_keys WHERE device_id IN '
+                '(SELECT id FROM devices WHERE user_id = :u)',
                 SubjectBinds(user_id=user_id),
             ),
             # Which side they chose to receive their service events.

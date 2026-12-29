@@ -24,6 +24,7 @@ from app.security.account_domains import email_domain
 from app.services.cloud.named_secrets import NamedSecrets
 from app.services.cloud.producer_feed import ProducerFeed
 from app.services.cloud.vm_credentials import VmCredentials
+from app.services.devices.administration import OrganisationDevices
 from app.services.identity.api_keys import ApiKeys
 from app.services.portal.member_status import MemberStatus
 from app.services.portal.session_withdrawal import SessionWithdrawal
@@ -257,7 +258,7 @@ class TeamService:
         # `MemberStatus` says why the account is the half that deprovisions.
         with TeamRefusals():
             old_status = await MemberStatus(team=self._db).set_in_org(
-                current_user.org_id, user_id, active=new_status == 'active'
+                current_user.org_id, user_id, active=new_status == 'active', by=current_user.user_id
             )
 
         return StatusChangeResponse(user_id=user_id, old_status=old_status, new_status=new_status)
@@ -310,4 +311,5 @@ class TeamService:
                 await self._db.delete(current_user.org_id, user_id)
         await VmCredentials().revoke_person(user_id, org_ids=[current_user.org_id])
         await ApiKeys().revoke_person(user_id, org_ids=[current_user.org_id])
+        await OrganisationDevices().revoke_person(user_id, by=current_user.user_id, org_ids=[current_user.org_id])
         await NamedSecrets().forget_person(current_user.org_id, user_id)

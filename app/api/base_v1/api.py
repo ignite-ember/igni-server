@@ -18,6 +18,7 @@ from .endpoints.cloud import (
     decisions as cloud_decisions,
     mcp_approvals as cloud_mcp_approvals,
     my_cloud as cloud_my_cloud,
+    my_devices as cloud_my_devices,
     my_events as cloud_my_events,
     my_secrets as cloud_my_secrets,
     my_spaces as cloud_my_spaces,
@@ -28,7 +29,9 @@ from .endpoints.cloud import (
 )
 from .endpoints.identity import (
     clients as identity_clients,
+    device_keys as identity_device_keys,
     directory as identity_directory,
+    docchain_events as identity_docchain_events,
     extensions as identity_extensions,
     revocations as identity_revocations,
     service_events as identity_events,
@@ -65,8 +68,11 @@ from .endpoints.portal import (
     cloud_usage as portal_cloud_usage,
     connection_tests,
     deployment as portal_deployment,
+    devices as portal_devices,
+    docchain_decisions as portal_docchain_decisions,
     erasure,
     extension_priority,
+    group_approvals,
     group_entries,
     group_extensions,
     group_members,
@@ -113,9 +119,12 @@ router.include_router(messages.router, tags=['Chat'])
 router.include_router(identity_clients.router, tags=['Identity'])
 router.include_router(identity_token.router, tags=['Identity'])
 router.include_router(identity_directory.router, tags=['Directory'])
+# A person's phone keys, which a service checks a decision signed on a phone against (docs/devices.md).
+router.include_router(identity_device_keys.router, tags=['Directory'])
 router.include_router(identity_extensions.router)
 router.include_router(identity_notifications.router)
 router.include_router(identity_events.router)
+router.include_router(identity_docchain_events.router)
 router.include_router(identity_vm_profile.router)
 router.include_router(identity_revocations.router)
 # Documents are not served here. They live in `igni__docchain`, which
@@ -136,6 +145,7 @@ portal_router.include_router(groups.router, tags=['Portal - Groups'])
 portal_router.include_router(group_members.router, tags=['Portal - Groups'])
 portal_router.include_router(group_entries.router, tags=['Portal - Groups'])
 portal_router.include_router(group_extensions.router, tags=['Portal - Groups'])
+portal_router.include_router(group_approvals.router, tags=['Portal - Groups'])
 portal_router.include_router(group_pack.router, tags=['Portal - Groups'])
 portal_router.include_router(portal_apps.router, tags=['Portal - Apps'])
 portal_router.include_router(portal_vm_profiles.router, tags=['Portal - VM profiles'])
@@ -143,8 +153,11 @@ portal_router.include_router(portal_secrets.router, tags=['Portal - Secrets'])
 portal_router.include_router(portal_cloud_insights.router, tags=['Portal - Cloud use'])
 portal_router.include_router(portal_cloud_usage.router, tags=['Portal - Cloud use'])
 portal_router.include_router(portal_keep_awake.router, tags=['Portal - Cloud use'])
+portal_router.include_router(portal_docchain_decisions.router, tags=['Portal - DocChain'])
 portal_router.include_router(portal_vm_credentials.router, tags=['Portal - VM credentials'])
 portal_router.include_router(portal_api_keys.router, tags=['Portal - API keys'])
+# The organisation's phones, whose keys sign its people's decisions (docs/devices.md).
+portal_router.include_router(portal_devices.router, tags=['Portal - Devices'])
 portal_router.include_router(space_limits.router, tags=['Portal - Spaces'])
 portal_router.include_router(run_limits.router, tags=['Portal - Run limits'])
 portal_router.include_router(capacity_limits.router, tags=['Portal - Running limits'])
@@ -210,6 +223,7 @@ router.include_router(cloud_my_events.router, tags=['Events'])
 # their events (igni-core docs/design/local-cloud-switch.md §2.1, §7).
 router.include_router(cloud_my_cloud.router, tags=['Cloud'])
 router.include_router(cloud_my_spaces.router, tags=['Cloud'])
+router.include_router(cloud_my_devices.router, tags=['Devices'])
 # An app's spaces: a producer per end user of the app (§17).
 router.include_router(cloud_spaces.router, tags=['Spaces'])
 # Named secrets: an app's for its spaces, and the merged set a cloud VM's igni reads.

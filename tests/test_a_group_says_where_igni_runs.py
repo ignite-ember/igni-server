@@ -219,9 +219,7 @@ class TestTheCrossRepoFixture:
     def test_it_verifies_under_its_own_key_and_names_who_it_is_for(self, fixture):
         [key] = fixture['jwks']['keys']
 
-        claims = jwt.decode(
-            fixture['signed_pack'], jwt.PyJWK(key), algorithms=['RS256'], options={'verify_aud': False}
-        )
+        claims = jwt.decode(fixture['signed_pack'], jwt.PyJWK(key), algorithms=['RS256'], options={'verify_aud': False})
 
         assert _segment(fixture['signed_pack'], 0)['typ'] == PACK_TYPE
         assert (claims['iss'], claims['sub'], claims['org'], claims['token_use']) == (
@@ -325,7 +323,10 @@ class TestTheFeed:
         await feed.poll()
         revoked = (await client.get('/platform/revocations', params={'since': cursor}, headers=gateway)).json()
 
-        assert [(r['subject_id'], r['reason']) for r in revoked['revocations']] == [(ada, 'inactive')]
+        assert [(r['subject_id'], r['reason']) for r in revoked['revocations']] == [
+            (ada, 'inactive'),
+            (f'agent-{ada}', 'inactive'),
+        ]
 
     async def test_the_trigger_marks_the_groups_people_and_apps_on_a_change_of_mode(self, client, acme):
         legal = await acme.group('Legal')

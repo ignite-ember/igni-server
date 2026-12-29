@@ -117,7 +117,10 @@ from app.services.secrets import (
 from app.services.secrets.kms.factory import key_service
 
 #: Ciphertext columns in the shared plane: `(table, primary key, column)`.
-SHARED_COLUMNS: tuple[tuple[str, str, str], ...] = (('signing_keys', 'kid', 'encrypted_private_key'),)
+SHARED_COLUMNS: tuple[tuple[str, str, str], ...] = (
+    ('signing_keys', 'kid', 'encrypted_private_key'),
+    ('docchain_decision_watches', 'org_id', 'secret_sealed'),
+)
 
 #: Ciphertext columns in every organisation's own database.
 TENANT_COLUMNS: tuple[tuple[str, str, str], ...] = (
@@ -125,6 +128,7 @@ TENANT_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ('named_secrets', 'id', 'value'),
     ('inference_nodes', 'id', 'api_key'),
     ('inference_nodes', 'id', 'credential'),
+    ('devices', 'id', 'push_token'),
 )
 
 #: Every column holding a Fernet ciphertext, wherever it lives.
