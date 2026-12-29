@@ -8,7 +8,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import ValidationError
 
-from app.api.base_v1.schema.audit_detail import TokenGrantAudit, VmSignInAudit
+from app.api.base_v1.schema.audit_detail import TokenGrantAudit, VmSignInAudit, VmSignInSpaceAudit
 from app.middlewares.request_audit import RequestAudit
 from app.services.cloud.vm_credential_grants import VM_GRANTS, VM_SIGN_IN, VmCredentialGrants
 from app.services.identity.api_keys import API_KEY, ApiKeys, ApiKeyString
@@ -69,6 +69,8 @@ async def _vm_sign_in(request: Request, body: TokenRequest) -> IssuedTokens:
     RequestAudit.of(request).add_detail(VmSignInAudit(occasion=body.occasion or None))
     signed_in = await VmCredentialGrants().sign_in(body)
     RequestAudit.of(request).attribute_to(user_id=signed_in.user_id, email=None, org_id=signed_in.org_id)
+    if signed_in.space_id is not None:
+        RequestAudit.of(request).add_detail(VmSignInSpaceAudit(space_id=signed_in.space_id))
     RequestAudit.of(request).set_target(target_type='vm_credential', target_id=signed_in.credential_id)
     return signed_in.issued
 

@@ -85,7 +85,9 @@ async def get_my_group_pack(
     held_etag = request.headers.get('if-none-match')
     with GroupRefusals():
         if caller.kind == PERSON:
-            answer = await GroupPackDelivery().answer(user_id=caller.id, org_id=caller.org_id, held_etag=held_etag)
+            answer = await GroupPackDelivery().answer(
+                user_id=caller.id, org_id=caller.org_id, held_etag=held_etag, space_id=caller.space_id
+            )
         else:
             answer = await GroupPackDelivery().answer_machine(caller, held_etag=held_etag)
     if answer.body is None:

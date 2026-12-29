@@ -172,7 +172,11 @@ class FeedNumbering(FeedTransaction):
     def _remove(self, row: ProducerFeedEntry, census: Census, now: datetime) -> Scheduled:
         """Removed now: its erasure scheduled after its retention, or not at all while held."""
         days = census.erase_after_days.get(row.producer_id, 0)
-        held = row.producer_id in census.held or (row.owner_app_id or '') in census.held_apps
+        held = (
+            row.producer_id in census.held
+            or (row.owner_app_id or '') in census.held_apps
+            or (row.owner_user_id or '') in census.held_people
+        )
         row.removed = True
         row.removed_at = now
         row.erase_after_days = days
@@ -197,6 +201,7 @@ class FeedNumbering(FeedTransaction):
                     'vm_profile': state.profile.model_dump(mode='json'),
                     'volume_gib': state.volume_gib,
                     'owner_app_id': state.owner_app_id,
+                    'owner_user_id': state.owner_user_id,
                     'incarnation': state.incarnation,
                     'changed_at': now,
                     'seq': next(numbers),

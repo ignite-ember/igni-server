@@ -48,6 +48,10 @@ class ProducerStates:
         """Every space of one app."""
         return await self._spaces.of_app(self._org_id, app_id)
 
+    async def spaces_of_people(self, user_ids: list[str]) -> list[str]:
+        """Every further space of these people (§17.6): what changes with them changes their spaces."""
+        return await self._spaces.of_people(self._org_id, user_ids)
+
     async def of(self, kind: str, ids: list[str]) -> Census:
         """What each of these is now: there (active or not), removed by its owner, or neither.
 

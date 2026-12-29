@@ -399,6 +399,7 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
         # are a producer still, and when that changed.
         'producer_feed.producer_kind': INCLUDED,
         'producer_feed.producer_id': INCLUDED,
+        'producer_feed.owner_user_id': INCLUDED,
         'producer_feed.active': INCLUDED,
         'producer_feed.inactive_reason': INCLUDED,
         'producer_feed.changed_at': INCLUDED,

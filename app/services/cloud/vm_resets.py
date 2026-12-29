@@ -19,6 +19,7 @@ from fastapi import HTTPException, status
 from app.api.base_v1.schema.vm_resets import VmResetBody, VmResetResponse
 from app.db.sql.audit_events import AuditEventDB, AuditRecord
 from app.db.sql.models.app_space import SPACE
+from app.db.sql.person_spaces import PersonSpacesDB
 from app.db.sql.retention import RetentionDB
 from app.db.sql.spaces import SpacesDB
 from app.db.sql.vm_credentials import VmCredentialsDB
@@ -42,6 +43,9 @@ class VmResets:
         """Refuse what may not be erased now; the profile's `erase_after_idle_days` when it may."""
         if producer.kind == PERSON:
             raise self._conflict("A member's VM is never erased for inactivity: it is kept while they are a member")
+        if producer.kind == SPACE and await PersonSpacesDB().by_id(org_id, producer.id) is not None:
+            # A person's further space is theirs, as their own VM is (§17.7).
+            raise self._conflict("A member's space is never erased for inactivity: it is kept until they delete it")
         if await VolumeSizes.incarnation(org_id, producer) != body.incarnation:
             raise self._conflict(f'{body.incarnation} is not the current life of this {producer.kind}')
         profile = await VmProfiles().for_producer(org_id, producer)

@@ -48,12 +48,14 @@ class ProducerFeedItem(BaseModel):
     #: The producer's volume in GiB (§12.1). It only ever grows: a larger
     #: one is the gateway's cue to grow the volume.
     volume_gib: int
-    #: Who owns the producer: a space's app (`{"kind": "app", "id"}`), so
-    #: the node provisions it with its owner; null for a person or an app.
+    #: Who owns the producer, so the node provisions it with its owner: an
+    #: app's space its app (`{"kind": "app", "id"}`), a person's space its
+    #: person (`{"kind": "person", "id"}`, §17.7); null for a person or an app.
     owner: ProducerRef | None = None
     #: A legal hold stands on the person in this organisation (§18.2):
     #: nothing of their VM is erased for inactivity (§12.3) while it does.
-    #: Always false for an app or a space.
+    #: A person's own space carries its person's hold (§17.7); an app and
+    #: its spaces carry the app's.
     legal_hold: bool = False
     #: When someone last asked for the profile's layer to be built again
     #: (§12.5: the portal's Rebuild, or the profile saved while its last

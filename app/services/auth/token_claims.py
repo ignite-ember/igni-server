@@ -36,6 +36,10 @@ class CustomClaims(BaseModel):
     #: A space's app, and its id in that app (§17).
     app: str | None = None
     external_id: str | None = None
+    #: The person's own space a VM's session is for, and its name (§17.7);
+    #: absent from the session of the person's default VM, and from every other token.
+    space: str | None = None
+    space_name: str | None = None
     #: A service token's scope when it names no organisation (§21).
     scope: str | None = None
     #: The client a token was issued to.
@@ -89,6 +93,9 @@ class TokenClaims(BaseModel):
     #: short-lived session a person's VM buys with its credential, so it
     #: tells that token from the person's own.
     incarnation: str | None = None
+    #: The person's own further space a VM's session is for (`space`,
+    #: §17.7). Set only on the session that space's VM buys with its credential.
+    space_id: str | None = None
 
     @property
     def is_a_vms(self) -> bool:
@@ -105,4 +112,5 @@ class TokenClaims(BaseModel):
             group=claims.group or None,
             api_key_id=claims.api_key or None,
             incarnation=claims.inc or None,
+            space_id=claims.space or None,
         )

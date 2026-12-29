@@ -31,8 +31,10 @@ class ProducerState(BaseModel):
     profile: EffectiveVmProfile
     #: Its volume in GiB: the profile's, or more where an admin grew it.
     volume_gib: int
-    #: A space's app; None for a person or an app.
+    #: A space's app; None for a person, an app, or a person's space.
     owner_app_id: str | None = None
+    #: A person's space's owner (§17.6); None for anything else.
+    owner_user_id: str | None = None
     #: Which life of the producer this is: a person's membership in the
     #: organisation (a new one each time they are added), an app's or a
     #: space's own id. A new incarnation is a new VM.
@@ -70,6 +72,8 @@ class Census(BaseModel):
     held: set[str] = Field(default_factory=set)
     #: Apps under a legal hold: their spaces, removed, are not erased either.
     held_apps: set[str] = Field(default_factory=set)
+    #: People under a legal hold: their own spaces, removed, are not erased either.
+    held_people: set[str] = Field(default_factory=set)
 
 
 class FeedApp(BaseModel):

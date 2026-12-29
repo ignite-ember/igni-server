@@ -52,7 +52,8 @@ class TokenRequest(BaseModel):
     #: following revocations and the organisations it serves (§3, §21).
     scope: str | None = None
     #: Token exchange: the space an app acts as, with its own token as
-    #: `subject_token` (`docs/service-identity.md` §17.2).
+    #: `subject_token` (`docs/service-identity.md` §17.2). `vm-sign-in`:
+    #: the person's own further space whose VM signs in (§17.7).
     space: str | None = None
 
 

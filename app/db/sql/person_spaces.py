@@ -14,8 +14,10 @@ import uuid
 
 from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.sql.bind_chunks import chunks
 from app.db.sql.models.app_space import AppSpace
 from app.db.sql.spaces import SPACES_LOCK
 from app.db.sql.tenancy import TenantData
@@ -60,7 +62,7 @@ class PersonSpacesDB(TenantData):
             await self._name_free(session, user_id, name, but=None)
             space = AppSpace(id=str(uuid.uuid4()), owner_user_id=user_id, name=name, vm_profile_id=profile_id)
             session.add(space)
-            await session.flush()
+            await self._flush(session)
             return space
 
     async def change(
@@ -77,8 +79,52 @@ class PersonSpacesDB(TenantData):
                 space.name = name
             if profile_id is not None:
                 space.vm_profile_id = profile_id
-            await session.flush()
+            await self._flush(session)
             return space
+
+    @staticmethod
+    async def _flush(session: AsyncSession) -> None:
+        """Write, with the name taken as a refusal and not a 500.
+
+        Making and renaming run under `SPACES_LOCK` after `_name_free`, so
+        the unique name index should never be what refuses; should a write
+        outside the lock ever race one, it is still the person's 409.
+        """
+        try:
+            await session.flush()
+        except IntegrityError as exc:
+            raise PersonSpaceNameTaken() from exc
+
+    async def further(self, org_id: str, space_ids: list[str] | None) -> list[AppSpace]:
+        """Each of these (every one, for None) that is a person's further space — the feed's producers.
+
+        A default space is not among them: its producer is the person.
+        """
+        query = select(AppSpace).where(AppSpace.owner_user_id.is_not(None), ~AppSpace.is_default)
+        async with self.session_scope(org_id) as session:
+            if space_ids is None:
+                return list((await session.execute(query)).scalars().all())
+            found: list[AppSpace] = []
+            for part in chunks(space_ids):
+                found += (await session.execute(query.where(AppSpace.id.in_(part)))).scalars().all()
+            return found
+
+    async def further_of(self, org_id: str, user_ids: list[str]) -> list[str]:
+        """The further spaces of these people."""
+        found: list[str] = []
+        async with self.session_scope(org_id) as session:
+            for part in chunks(user_ids):
+                rows = await session.execute(
+                    select(AppSpace.id).where(AppSpace.owner_user_id.in_(part), ~AppSpace.is_default)
+                )
+                found += [str(space_id) for space_id in rows.scalars().all()]
+        return found
+
+    async def by_id(self, org_id: str, space_id: str) -> AppSpace | None:
+        """A person's space by this id, whoever's; None for none, or for an app's."""
+        async with self.session_scope(org_id) as session:
+            found = await session.get(AppSpace, space_id)
+            return found if found is not None and found.owner_kind == 'person' else None
 
     async def of_person(self, org_id: str, user_id: str) -> list[str]:
         """Every space of the person's in the organisation, their default one included."""
