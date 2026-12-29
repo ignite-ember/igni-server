@@ -295,6 +295,11 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
         'vm_refused_wakes.at': INCLUDED,
         'vm_refused_wakes.reason': INCLUDED,
         'vm_refused_wakes.recorded_at': INCLUDED,
+        # The DocChain asks igni in one of their further spaces raised: the
+        # ask's slug and the space, so a decision on it woke that space.
+        'docchain_ask_spaces.slug': INCLUDED,
+        'docchain_ask_spaces.space_id': INCLUDED,
+        'docchain_ask_spaces.recorded_at': INCLUDED,
         # Commands they asked for, or that ran in their own VM, and what
         # came of them — the output is their VM's.
         'vm_commands.requested_by_kind': INCLUDED,

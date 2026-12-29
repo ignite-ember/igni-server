@@ -18,6 +18,7 @@ from app.db.sql.schemas.subject_access_created import (
     CreatedGroupRow,
     DeviceKeyRow,
     DeviceRow,
+    DocChainAskSpaceRow,
     EventAttachmentRow,
     EventsOwnerRow,
     GroupApproverNamedRow,
@@ -193,6 +194,14 @@ class CreatedThingsDB(SubjectReads):
                 'SELECT producer_kind, producer_id, at, reason, recorded_at '
                 "FROM vm_refused_wakes WHERE (producer_kind = 'person' AND producer_id = :u) "
                 "OR (producer_kind = 'space' AND producer_id IN (SELECT id FROM app_spaces WHERE owner_user_id = :u))",
+                SubjectBinds(user_id=user_id),
+            ),
+            # The DocChain asks their further spaces raised.
+            docchain_ask_spaces=await self._org_rows(
+                org_id,
+                DocChainAskSpaceRow,
+                'SELECT slug, space_id, recorded_at FROM docchain_ask_spaces '
+                'WHERE space_id IN (SELECT id FROM app_spaces WHERE owner_user_id = :u)',
                 SubjectBinds(user_id=user_id),
             ),
             mcp_approvals=await self._org_rows(

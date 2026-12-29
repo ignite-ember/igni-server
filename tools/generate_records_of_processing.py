@@ -253,6 +253,7 @@ ACTIVITIES: tuple[Activity, ...] = (
             'producer_volumes',
             'vm_killed_events',
             'vm_refused_wakes',
+            'docchain_ask_spaces',
             'legal_holds',
             'app_legal_holds',
             'revocations',

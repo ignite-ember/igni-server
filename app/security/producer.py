@@ -200,6 +200,22 @@ async def require_no_space(caller: ProducerCaller = Depends(require_producer)) -
     return caller
 
 
+#: The refusal a route only a person's further space's VM may use gives anything else.
+FURTHER_SPACE_ONLY = "Only a person's further space's VM asks this"
+
+
+async def require_further_space(caller: ProducerCaller = Depends(require_producer)) -> ProducerCaller:
+    """The session a person's further space's VM buys (§17.7), and nothing else.
+
+    It answers as the person and carries the space, so what such a route
+    records is the space's, never the person's own desktop's or default
+    VM's, whose items already reach them as the person's.
+    """
+    if caller.kind != PERSON or caller.space_id is None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=FURTHER_SPACE_ONLY)
+    return caller
+
+
 async def in_a_vm(token: str | None = Depends(_bearer)) -> bool:
     """Whether a person's session is the one their cloud VM buys with its credential (it carries `inc`)."""
     return JWTService().decode_token(token or '').is_a_vms

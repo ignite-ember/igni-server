@@ -19,6 +19,7 @@ from .endpoints.cloud import (
     mcp_approvals as cloud_mcp_approvals,
     my_cloud as cloud_my_cloud,
     my_devices as cloud_my_devices,
+    my_docchain_asks as cloud_my_docchain_asks,
     my_events as cloud_my_events,
     my_secrets as cloud_my_secrets,
     my_spaces as cloud_my_spaces,
@@ -224,6 +225,7 @@ router.include_router(cloud_my_events.router, tags=['Events'])
 router.include_router(cloud_my_cloud.router, tags=['Cloud'])
 router.include_router(cloud_my_spaces.router, tags=['Cloud'])
 router.include_router(cloud_my_devices.router, tags=['Devices'])
+router.include_router(cloud_my_docchain_asks.router, tags=['Cloud'])
 # An app's spaces: a producer per end user of the app (§17).
 router.include_router(cloud_spaces.router, tags=['Spaces'])
 # Named secrets: an app's for its spaces, and the merged set a cloud VM's igni reads.

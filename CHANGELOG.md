@@ -17,6 +17,16 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ### Added
 
+- **A decision on an ask from a person's further space wakes that space** (SRV-6, `docs/docchain-decisions.md`).
+  DocChain's watch event names the ask and its person, not where it was raised, so the decision used to wake the
+  person's desktop or default VM while the run waited in the space. igni in a further space now records each ask it
+  publishes, with the space's own session (`PUT /v1/me/docchain-asks/{slug}`, `204`; `403` for any other session;
+  `409 ask_recorded_elsewhere` when another space recorded it first), and the decision's `approval_decided` item goes
+  to `space:<id>`. A decision for anybody else, on an ask no space recorded, or after the space is deleted wakes the
+  person as before. A further space now has its person's extensions for service items, which until now gave it none.
+  Not audited (bookkeeping, as a push token); in the person's subject-access export, through their space; kept 31 days
+  and dropped with its space. `write_default_seed_migration.py` now follows a migration that joins two heads. Tenant
+  migration `t0068_docchain_ask_spaces`; `t0067` and shared-plane `0056` only join the approvals and spaces chains.
 - **A person's further spaces reach Fleet, and their VMs work as the person.** The producers feed lists each as
   `space:<id>` with `owner: {"kind": "person", "id"}`, on the profile it runs on, active by its person's standing
   and group mode, under their legal hold. A `vm-sign-in` naming `space` issues that space's VM credential; it buys

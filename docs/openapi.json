@@ -5447,6 +5447,32 @@
         "title": "DistributedExtension",
         "type": "object"
       },
+      "DocChainAskSpaceRow": {
+        "additionalProperties": false,
+        "description": "`docchain_ask_spaces`: a DocChain ask igni in one of their further spaces raised, and that space.",
+        "properties": {
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "space_id": {
+            "title": "Space Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "space_id",
+          "recorded_at"
+        ],
+        "title": "DocChainAskSpaceRow",
+        "type": "object"
+      },
       "DomainRequest": {
         "properties": {
           "domain": {
@@ -19460,6 +19486,13 @@
             "title": "Devices",
             "type": "array"
           },
+          "docchain_ask_spaces": {
+            "items": {
+              "$ref": "#/components/schemas/DocChainAskSpaceRow"
+            },
+            "title": "Docchain Ask Spaces",
+            "type": "array"
+          },
           "event_attachments": {
             "items": {
               "$ref": "#/components/schemas/EventAttachmentRow"
@@ -19647,6 +19680,7 @@
           "producer_volumes",
           "vm_killed_events",
           "vm_refused_wakes",
+          "docchain_ask_spaces",
           "mcp_approvals",
           "devices",
           "device_keys",
@@ -26032,6 +26066,56 @@
         "summary": "Give Push Token",
         "tags": [
           "Devices"
+        ]
+      }
+    },
+    "/v1/me/docchain-asks/{slug}": {
+      "put": {
+        "description": "The calling further space raised this DocChain ask, so a decision on it wakes the space.\n\nigni records each ask before DocChain can decide it. Recording it again\nis a no-op; the first space to record an ask keeps it.",
+        "operationId": "record_ask_v1_me_docchain_asks__slug__put",
+        "parameters": [
+          {
+            "description": "The ask's document's slug in DocChain",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "description": "The ask's document's slug in DocChain",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not a person's further space's VM: its asks already wake the person"
+          },
+          "409": {
+            "description": "`{\"error\": \"ask_recorded_elsewhere\", \"detail\": …}`: another space recorded this ask first"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Record Ask",
+        "tags": [
+          "Cloud"
         ]
       }
     },

@@ -96,6 +96,15 @@ from DocChain's extension, the way a service delivers any item (`docs/service-id
 ```
 
 - It wakes the person's cloud VM, or reaches their desktop, whichever holds their events, as any item does.
+- **An ask from one of the person's further spaces wakes that space** (`"producer": {"kind": "space", "id": …}`), whose
+  run waits on it. DocChain's event does not say where an ask was raised, so igni in a further space records each ask
+  it publishes before DocChain can decide it: `PUT /v1/me/docchain-asks/{slug}` with the space's own session, `204`,
+  again a no-op. Only that session records (anything else is `403`), the space is the session's and never the
+  request's, and the first space to record an ask keeps it (`409 {"error": "ask_recorded_elsewhere"}` for another).
+  A decision for anybody else, on an ask no space recorded, or after the space is deleted wakes the person as above.
+  igni server keeps the slug and the space for 31 days, past the longest an ask waits, and drops them with the space;
+  the person's subject-access export includes them.
+  A further space has its person's extensions, so DocChain's items reach it as they reach the person.
 - **Once per decision.** The `event_key` keeps one item per person and ledger entry, however often it is sent.
   An approval and a later withdrawal are two items.
 - **Only where to look.** igni in the VM reads the ask's decisions from DocChain itself, checks them, and acts on what

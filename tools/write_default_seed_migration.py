@@ -31,41 +31,60 @@ from app.services.portal.entry_kinds import ALLOWED_CONTENT_TYPE  # noqa: E402
 Seed = list[tuple[str, str, str]]
 
 _REVISION = re.compile(r"^revision: str = '([^']+)'", re.MULTILINE)
-_DOWN = re.compile(r"^down_revision: [^=]+= '([^']+)'", re.MULTILINE)
+_DOWN = re.compile(r"^down_revision: [^=]+= (.+)$", re.MULTILINE)
+_NAMES = re.compile(r"'([^']+)'")
 
 
-def _revisions() -> dict[str, tuple[str | None, Path]]:
-    out: dict[str, tuple[str | None, Path]] = {}
+def _revisions() -> dict[str, tuple[tuple[str, ...], Path]]:
+    """Each revision, with the ones it revises: two for a migration that joins two heads."""
+    out: dict[str, tuple[tuple[str, ...], Path]] = {}
     for path in VERSIONS.glob('t*.py'):
         source = path.read_text(encoding='utf-8')
         revision = _REVISION.search(source)
         if revision:
             down = _DOWN.search(source)
-            out[revision.group(1)] = (down.group(1) if down else None, path)
+            out[revision.group(1)] = (tuple(_NAMES.findall(down.group(1))) if down else (), path)
     return out
 
 
-def _head(revisions: dict[str, tuple[str | None, Path]]) -> str:
-    downs = {down for down, _ in revisions.values()}
+def _head(revisions: dict[str, tuple[tuple[str, ...], Path]]) -> str:
+    downs = {down for parents, _ in revisions.values() for down in parents}
     heads = [revision for revision in revisions if revision not in downs]
     if len(heads) != 1:
         raise SystemExit(f'alembic_tenant has {len(heads)} heads ({heads}); merge them first.')
     return heads[0]
 
 
-def _previous_frozen_seed(revisions: dict[str, tuple[str | None, Path]], head: str) -> tuple[str, Seed]:
-    """The `_SEED` of the newest migration that froze one, walking down from head."""
-    revision: str | None = head
-    while revision:
-        down, path = revisions[revision]
-        if '\n_SEED: ' in path.read_text(encoding='utf-8'):
-            spec = importlib.util.spec_from_file_location(f'seed_{revision}', path)
-            assert spec is not None and spec.loader is not None
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            return revision, list(module._SEED)
-        revision = down
-    raise SystemExit('No earlier migration froze a seed; this script starts from t0025.')
+def _ancestors(revisions: dict[str, tuple[tuple[str, ...], Path]], revision: str) -> set[str]:
+    """Every revision `revision` comes after, through both parents of a merge."""
+    seen: set[str] = set()
+    stack = list(revisions[revision][0])
+    while stack:
+        down = stack.pop()
+        if down not in seen and down in revisions:
+            seen.add(down)
+            stack.extend(revisions[down][0])
+    return seen
+
+
+def _previous_frozen_seed(revisions: dict[str, tuple[tuple[str, ...], Path]], head: str) -> tuple[str, Seed]:
+    """The `_SEED` of the newest migration that froze one, walking down from head through every parent."""
+    frozen = [
+        revision
+        for revision in _ancestors(revisions, head) | {head}
+        if '\n_SEED: ' in revisions[revision][1].read_text(encoding='utf-8')
+    ]
+    newest = [revision for revision in frozen if not any(revision in _ancestors(revisions, other) for other in frozen)]
+    if not newest:
+        raise SystemExit('No earlier migration froze a seed; this script starts from t0025.')
+    if len(newest) > 1:
+        raise SystemExit(f'Two branches each froze a seed ({sorted(newest)}); join them by hand first.')
+    revision = newest[0]
+    spec = importlib.util.spec_from_file_location(f'seed_{revision}', revisions[revision][1])
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return revision, list(module._SEED)
 
 
 def _literal(text: str) -> str:

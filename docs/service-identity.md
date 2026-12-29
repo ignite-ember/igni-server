@@ -2670,6 +2670,14 @@ is a 401 (`This space no longer exists`).
 such a session is attributed to the person and adds `{"space_id"}` to its
 `detail` — an MCP server approved in a space, for one.
 
+**A service's items reach it with its person's extensions.** A service
+delivering to `{"kind": "space", "id": <space id>}` (§15) is held to the
+extensions the person's group turns on, as for the person, and the
+gateway's pull for the space leases them. A DocChain decision on an ask
+the space raised wakes the space rather than the person: igni in it
+records each ask it publishes with `PUT /v1/me/docchain-asks/{slug}`, a
+route only this session may use (`docs/docchain-decisions.md`).
+
 **Its scheduled runs waiting for a sign-in** reach the person's
 notifications naming the space (platform token):
 
@@ -2692,7 +2700,7 @@ commands, events, volumes) know a person's further space as they know an
 app's. Like the person's own VM, it is never erased for inactivity
 (`vm-resets` is a 409): it is kept until they delete it. In the subject-access export the person's
 `producer_feed`, `vm_credentials`, `vm_commands`, `events`,
-`producer_volumes`, `vm_killed_events`, `vm_refused_wakes`,
+`producer_volumes`, `vm_killed_events`, `vm_refused_wakes`, `docchain_ask_spaces`,
 `producer_exports` and `vm_usage` include their spaces'.
 
 ## 18. Retention: how long a removed member's VM is kept

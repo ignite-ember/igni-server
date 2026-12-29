@@ -212,6 +212,14 @@ class VmRefusedWakeRow(SubjectRow):
     recorded_at: datetime
 
 
+class DocChainAskSpaceRow(SubjectRow):
+    """`docchain_ask_spaces`: a DocChain ask igni in one of their further spaces raised, and that space."""
+
+    slug: str
+    space_id: str
+    recorded_at: datetime
+
+
 class McpApprovalRow(SubjectRow):
     """`person_mcp_approvals` they gave."""
 
@@ -401,6 +409,7 @@ class ThingsTheyCreated(BaseModel):
     producer_volumes: list[ProducerVolumeRow]
     vm_killed_events: list[VmKilledEventRow]
     vm_refused_wakes: list[VmRefusedWakeRow]
+    docchain_ask_spaces: list[DocChainAskSpaceRow]
     mcp_approvals: list[McpApprovalRow]
     devices: list[DeviceRow]
     device_keys: list[DeviceKeyRow]
