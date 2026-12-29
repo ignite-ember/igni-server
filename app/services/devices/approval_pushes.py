@@ -35,8 +35,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from app.config import settings
-from app.db.sql.devices import DevicesDB
-from app.db.sql.models.device import Device
+from app.db.sql.devices import DevicesDB, PushTarget
 
 logger = logging.getLogger(__name__)
 
@@ -96,14 +95,14 @@ class ApprovalPushes:
         return pushed
 
     async def _push(
-        self, client: httpx.AsyncClient, org_id: str, slug: str, phones: list[Device], pushed: PushRound
+        self, client: httpx.AsyncClient, org_id: str, slug: str, phones: list[PushTarget], pushed: PushRound
     ) -> None:
         body = {
             'org': org_id,
             'slug': slug,
             'to': [
-                {'provider': phone.push_provider, 'token': phone.push_token}
-                | ({'environment': phone.push_environment} if phone.push_environment else {})
+                {'provider': phone.provider, 'token': phone.token}
+                | ({'environment': phone.environment} if phone.environment else {})
                 for phone in phones
             ],
         }
@@ -112,8 +111,8 @@ class ApprovalPushes:
             pushed.failed += len(phones)
             return
         for phone, outcome in zip(phones, answer.results):
-            if outcome.status == 'gone' and phone.push_token:
-                await self._devices.drop_push_token(org_id, device_id=phone.id, token=phone.push_token)
+            if outcome.status == 'gone':
+                await self._devices.drop_push_token(org_id, device_id=phone.device_id, token=phone.token)
             setattr(pushed, outcome.status, getattr(pushed, outcome.status) + 1)
 
     @staticmethod

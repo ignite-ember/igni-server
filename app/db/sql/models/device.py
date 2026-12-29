@@ -59,9 +59,10 @@ class Device(TenantBase):
     #: APNs which of Apple's environments issued it. The phone sends it each
     #: time igni runs, and it is kept only while the deployment sends pushes.
     #: Cleared when the relay says the token is gone, and when the phone is
-    #: revoked.
+    #: revoked. The token is stored sealed (`encrypt_secret_async`), as the
+    #: other credentials at rest are; `DevicesDB` seals and opens it.
     push_provider: Mapped[str | None] = Column(Text, nullable=True)
-    push_token: Mapped[str | None] = Column(Text, nullable=True)
+    push_token: Mapped[str | None] = Column(Text, nullable=True, info={'encrypted': True})
     push_environment: Mapped[str | None] = Column(Text, nullable=True)
     push_token_at: Mapped[datetime | None] = Column(TIMESTAMP(timezone=True), nullable=True)
 

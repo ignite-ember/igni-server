@@ -25,6 +25,7 @@ from app.config import settings
 from app.db.sql.devices import DevicesDB
 from app.db.sql.models.device import Device
 from app.services.devices import approval_pushes
+from app.services.secrets import decrypt_secret_async, encrypt_secret_async
 from tests.conftest import audit_rows
 from tests.docchain_asks import (
     android_token,
@@ -70,7 +71,8 @@ async def _give(client, person, device_id: str, body: dict):
 async def _kept(world, device_id: str) -> tuple[str | None, str | None, str | None]:
     device = await DevicesDB().get(world['acme'].org_id, device_id)
     assert device is not None
-    return device.push_provider, device.push_token, device.push_environment
+    token = await decrypt_secret_async(device.push_token) if device.push_token else None
+    return device.push_provider, token, device.push_environment
 
 
 class TestAPhoneGivesItsPushToken:
@@ -264,12 +266,12 @@ class TestAnAskPushesItsApprovers:
         org_id, cy = world['acme'].org_id, world['cy']
         device_id = await phone(org_id, cy[0], push=iphone_token())
         newer = iphone_token()
-        stale = (await DevicesDB().get(org_id, device_id)).push_token
+        (stale,) = await DevicesDB().push_targets(org_id, [cy[0]])
         await DevicesDB().give_push_token(
             org_id, user_id=cy[0], device_id=device_id, push=newer, at=datetime.now(timezone.utc)
         )
 
-        dropped = await DevicesDB().drop_push_token(org_id, device_id=device_id, token=stale)
+        dropped = await DevicesDB().drop_push_token(org_id, device_id=device_id, token=stale.token)
 
         assert dropped is False
         assert await _kept(world, device_id) == ('apns', newer.token, 'production')
@@ -297,7 +299,11 @@ class TestAnAskPushesItsApprovers:
             await session.execute(
                 update(Device)
                 .where(Device.id == device_id)
-                .values(push_provider='apns', push_token=kept.token, push_environment='production')
+                .values(
+                    push_provider='apns',
+                    push_token=await encrypt_secret_async(kept.token),
+                    push_environment='production',
+                )
             )
 
         await send_events(client, [pending(1, ada[0], cy[0])])

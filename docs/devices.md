@@ -181,7 +181,11 @@ runs) to push for it. Off by default.
   `PUT /v1/me/devices/{id}/push` with `{"provider": "apns" | "fcm",
   "token", "environment": "production" | "sandbox"}` each time igni runs:
   the token its push service issued it, and for APNs which of Apple's
-  environments issued it. It is kept on the device. A server that sends
+  environments issued it. It is kept on the device, the token sealed as
+  igni server's other credentials at rest are (`SECRET_ENCRYPTION_KEY` or
+  the key service; `tools/rotate_secret_key.py` re-seals it), and opened
+  only to hand it to the relay. A subject-access export says which service
+  issued it and when, not the token. A server that sends
   no pushes answers `404` and keeps nothing, which the phone takes to
   mean no pushes. A revoked phone's token is forgotten with it.
 - **What is sent.** When an ask waits, each approver told of it now gets

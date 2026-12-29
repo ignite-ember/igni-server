@@ -52,9 +52,11 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   Off by default: `PUSH_RELAY_ENABLED` with the `PUSH_RELAY_URL` and `PUSH_RELAY_KEY` Ignite Ember gives turns it on,
   and `IGNI_AIR_GAPPED` keeps it off whatever else is set; off, the route answers 404, which the phone takes to mean no
   pushes, and nothing leaves the network. No relay address is built in, so the code names no Ignite Ember host and
-  pushes stay off until an operator sets one. A push token is audited when new or changed, by provider only. The supplier register, the
-  DPIA, the records of processing and the network diagram name the relay as a recipient the customer can choose.
-  Tenant migration `t0065_device_push`.
+  pushes stay off until an operator sets one. A push token is audited when new or changed, by provider only. It is
+  stored sealed, as the other credentials at rest are, and the key rotation tool re-seals it; a subject-access export
+  says which service issued it and when, not the token. The supplier register, the DPIA, the records of processing and
+  the network diagram name the relay as a recipient the customer can choose. Tenant migrations `t0065_device_push` and
+  `t0066_push_token_sealed`, which drops any token stored before it was sealed; the phone gives it again.
 - **A person's igni writes its asks as their agent, so the person can decide on them.** With `actor=agent`, a person's
   token exchange returns their agent's own token for the service: an app's kind of token for `agent-<user id>`, naming
   the person in `agent_of`. DocChain then records the agent as the writer and the person as whom it acts for, and the

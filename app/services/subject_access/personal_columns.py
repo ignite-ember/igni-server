@@ -370,9 +370,14 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
         'devices.revoked_by': INCLUDED,
         # Where igni's push relay reaches the phone, while the deployment
         # sends approval pushes: the push service, its token for the phone,
-        # and when the phone last gave it. The phone's own, so included.
+        # and when the phone last gave it. The phone's own, so included,
+        # except the token itself, which is kept sealed as a credential.
         'devices.push_provider': INCLUDED,
-        'devices.push_token': INCLUDED,
+        'devices.push_token': ColumnClassification.withheld(
+            "The address Apple's or Google's push service gave your phone, through which "
+            'igni reaches it. Kept sealed, as a credential: your phone holds it, and whether '
+            'one is held, which service issued it and when your phone gave it are in the export.'
+        ),
         'devices.push_environment': INCLUDED,
         'devices.push_token_at': INCLUDED,
         # Each phone's two keys, by the `kid` a signed decision names.

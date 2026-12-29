@@ -259,7 +259,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 | Table | Held | Returned on a subject-access request | Withheld | Not personal |
 |---|---|---|---|---|
-| `devices` | 15 | `app_attest_key_id`, `attestation`, `attested`, `created_at`, `id`, `name`, `platform`, `push_environment`, `push_provider`, `push_token`, `push_token_at`, `revoked_at`, `revoked_by`, `security_level`, `user_id` | — | 1 |
+| `devices` | 15 | `app_attest_key_id`, `attestation`, `attested`, `created_at`, `id`, `name`, `platform`, `push_environment`, `push_provider`, `push_token_at`, `revoked_at`, `revoked_by`, `security_level`, `user_id` | `push_token` | 1 |
 | `device_keys` | 3 | `device_id`, `kid`, `role` | — | 2 |
 
 ## Tables that hold no personal data
