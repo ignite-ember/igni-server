@@ -1419,10 +1419,11 @@ organisation per UTC day (`org_awake_days`), and the month is the sum of its day
 |---|---|---|
 | `GET /v1/portal/vm-caps` | anybody signed in | the caps |
 | `PUT /v1/portal/vm-caps` | super admin | set them |
-| `GET /v1/portal/orgs/{org_id}/vm-profiles` | that org's admins, super admin | `{org_id, caps, quota, default_profile_id, profiles: [{id, name, is_default, …fields, version, packages_version, within_caps}], groups: [{id, name, vm_profile_id, member_count}], apps: [{id, name, vm_profile_id, group_id}]}` — an app with a `group_id` runs on its group's profile, not its own (§11.4) |
+| `GET /v1/portal/orgs/{org_id}/vm-profiles` | that org's admins, super admin | `{org_id, caps, quota, default_profile_id, profiles: [{id, name, is_default, …fields, version, packages_version, within_caps}], groups: [{id, name, vm_profile_id, member_count, space_profile_ids, max_spaces}], apps: [{id, name, vm_profile_id, group_id}]}` — an app with a `group_id` runs on its group's profile, not its own (§11.4) |
 | `GET /v1/portal/orgs/{org_id}/vm-profiles/{profile_id}` | the same | one profile, the same object as its entry in the list above, `last_build` included; 404 when the organisation has no profile by that id (another organisation's among them) |
 | `POST` / `PUT` / `DELETE /v1/portal/orgs/{org_id}/vm-profiles[/{profile_id}]` | the same | define (201), replace whole, delete (204; its groups and apps go back to the default) |
 | `PUT /v1/portal/orgs/{org_id}/groups/{group_id}/vm-profile`, `.../apps/{app_id}/vm-profile` `{"profile_id": id \| null}` | the same | assign; null is the default |
+| `PUT /v1/portal/orgs/{org_id}/groups/{group_id}/space-profiles` `{"profile_ids": [id], "max_spaces": n}` | the same | the profiles the group's people may pick for a further space, and how many spaces each may keep (§12.9): both whole; answers `{group_id, vm_profile_id, space_profile_ids, max_spaces}`. 404 for a group or a profile the organisation does not have, 422 for `max_spaces` outside 1–20 |
 | `GET` / `PUT /v1/portal/orgs/{org_id}/vm-quota` `{"awake_vm_seconds_per_month"}` | read: the same; write: super admin | the ceiling, with the organisation's own, the server's default, the allowance in effect, `exhausted` and `enforced: true` |
 | `PUT /v1/portal/orgs/{org_id}/vm-quota/own` `{"own_awake_vm_seconds_per_month"}` | that org's admins, super admin | the organisation's own allowance, at most the ceiling (422 above it) |
 | `GET` / `PUT /v1/portal/awake-allowance` `{"awake_vm_seconds_per_month"}` | super admin | the server's default for an organisation with no ceiling; enforced at once |
@@ -1465,7 +1466,7 @@ callout above Now, one sentence per entry.
 
 The organisation is in the path because the super admin defines and
 assigns profiles in any organisation without being a member of it.
-Copying a group copies its profile.
+Copying a group copies its profile, and its spaces settings (§12.9).
 
 **What a producer's VM gets** reaches the gateway only on its row in the
 producers feed (§11.3), which the gateway keeps and hands the node agent
@@ -1885,6 +1886,25 @@ for each organisation's default profile and for every profile a group had, so
 no person lost a terminal; every other profile, and each new one, starts with
 it off. An app's users had one until now: they keep it only when an admin
 gives the app a profile that opens it.
+
+### 12.9 A group's spaces: the profiles its people may pick, and how many
+
+A person's cloud VM is their **default space**, on their group's profile
+(§12). A group may also let its people keep further spaces, each its own
+VM on a profile they pick. Two settings on the group decide it:
+
+| Setting | Meaning |
+|---|---|
+| `space_profile_ids` | the profiles, besides the group's own, its people may pick for a further space (`org_group_vm_profiles`). The group's own profile is always theirs to pick, listed or not. Empty (the default) offers no other |
+| `max_spaces` | how many spaces each of its people may keep, **the default space included**: 1 (the default) is the one VM a person always had, so no group gains a space until an admin raises it. 1–20 |
+
+An org admin (or a super admin, in any organisation) sets both, whole, on
+the VM profile assignments page or with
+`PUT /v1/portal/orgs/{org_id}/groups/{group_id}/space-profiles`; the call
+is audited with both values. The profiles page's `groups` carry them. A
+profile taken off the list takes no new space. Deleting a profile takes it
+off every list; deleting a group deletes its list. Copying a group copies
+both.
 
 ## 13. Commands in a producer's VM
 

@@ -15,6 +15,7 @@ from app.api.base_v1.schema.egress_host import EgressHost, EgressHosts, MAX_EGRE
 from app.api.base_v1.schema.last_layer_build import LastLayerBuild
 from app.api.base_v1.schema.vm_commands import Requester
 from app.config import settings
+from app.db.sql.models.org_group import MAX_SPACES
 from app.security.producer import ProducerRef
 
 #: The largest setup script, in characters.
@@ -217,6 +218,40 @@ class GroupAssignment(ProducerAssignment):
 
     #: How many people are in the group.
     member_count: int = 0
+    #: The profiles, besides `vm_profile_id`, its people may pick for a further space (§12.9).
+    space_profile_ids: list[str] = Field(default_factory=list)
+    #: How many spaces each of its people may keep, their default space included; 1 is no further one.
+    max_spaces: int = 1
+
+
+#: The most profiles one group may list for its people's spaces.
+MAX_SPACE_PROFILES = 64
+
+
+class GroupSpaceProfilesBody(BaseModel):
+    """`PUT .../groups/{group_id}/space-profiles`: both settings, whole."""
+
+    #: The profiles, besides the group's own, its people may pick for a further space. The group's own
+    #: profile is always theirs, listed or not; empty offers no other.
+    profile_ids: list[str] = Field(default_factory=list, max_length=MAX_SPACE_PROFILES)
+    #: How many spaces each of its people may keep, their default space included.
+    max_spaces: int = Field(ge=1, le=MAX_SPACES)
+
+    @field_validator('profile_ids')
+    @classmethod
+    def _once_each(cls, value: list[str]) -> list[str]:
+        """Each profile once, in the order first named."""
+        return list(dict.fromkeys(value))
+
+
+class GroupSpaceProfiles(BaseModel):
+    """A group's spaces settings, as stored."""
+
+    group_id: str
+    #: Null: the organisation's default profile, on which each of its people's default space runs.
+    vm_profile_id: str | None
+    space_profile_ids: list[str]
+    max_spaces: int
 
 
 class AppAssignment(ProducerAssignment):

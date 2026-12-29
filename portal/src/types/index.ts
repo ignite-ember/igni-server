@@ -1288,6 +1288,18 @@ export interface ProducerAssignment {
 /** A group's profile, which every person in it gets. */
 export interface GroupAssignment extends ProducerAssignment {
   member_count: number
+  /** The profiles, besides its own, its people may pick for a further space (service-identity §12.9). */
+  space_profile_ids?: string[]
+  /** How many spaces each of its people may keep, their default one included; 1 is no further one. */
+  max_spaces?: number
+}
+
+/** PUT /portal/orgs/{org_id}/groups/{group_id}/space-profiles: a group's spaces settings, as stored. */
+export interface GroupSpaceProfiles {
+  group_id: string
+  vm_profile_id: string | null
+  space_profile_ids: string[]
+  max_spaces: number
 }
 
 /** An app's own profile, which it gets only while it is in no group. */

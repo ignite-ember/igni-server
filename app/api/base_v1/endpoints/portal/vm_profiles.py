@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from app.api.base_v1.schema.approve_build_paths import ApproveBuildPaths
 from app.api.base_v1.schema.audit_detail import (
+    GroupSpaceProfilesAudit,
     PathsChange,
     ProfilePrivilegedPathsAudit,
     VmProfileAssignedAudit,
@@ -25,6 +26,8 @@ from app.api.base_v1.schema.vm_profile_requests import (
 from app.api.base_v1.schema.vm_profile_saved import VmProfileSaved
 from app.api.base_v1.schema.vm_profiles import (
     AssignVmProfile,
+    GroupSpaceProfiles,
+    GroupSpaceProfilesBody,
     OrgOwnAwakeBody,
     OrgVmQuotaBody,
     OrgVmQuotaResponse,
@@ -179,6 +182,25 @@ async def assign_group(
         await VmProfiles().assign_group(authority.org_id, group_id, body.profile_id)
     RequestAudit.of(request).add_detail(VmProfileAssignedAudit(vm_profile_id=body.profile_id))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put('/orgs/{org_id}/groups/{group_id}/space-profiles', response_model=GroupSpaceProfiles)
+async def set_group_space_profiles(
+    request: Request,
+    group_id: str,
+    body: GroupSpaceProfilesBody,
+    authority: OrgAuthority = Depends(require_org_authority),
+) -> GroupSpaceProfiles:
+    """The profiles the group's people may pick for a further space, and how many spaces each may keep (§12.9).
+
+    Both, whole: a profile left out is taken off the list. 404 for a group or a profile not in the organisation.
+    """
+    with VmProfileRefusals():
+        stored = await VmProfiles().set_space_profiles(authority.org_id, group_id, body)
+    RequestAudit.of(request).add_detail(
+        GroupSpaceProfilesAudit(space_profile_ids=stored.space_profile_ids, max_spaces=stored.max_spaces)
+    )
+    return stored
 
 
 @router.put('/orgs/{org_id}/apps/{app_id}/vm-profile', status_code=status.HTTP_204_NO_CONTENT)

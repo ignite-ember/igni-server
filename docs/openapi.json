@@ -6224,6 +6224,11 @@
             "title": "Id",
             "type": "string"
           },
+          "max_spaces": {
+            "default": 1,
+            "title": "Max Spaces",
+            "type": "integer"
+          },
           "member_count": {
             "default": 0,
             "title": "Member Count",
@@ -6232,6 +6237,13 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "space_profile_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Space Profile Ids",
+            "type": "array"
           },
           "vm_profile_id": {
             "anyOf": [
@@ -6392,6 +6404,69 @@
           "added_at"
         ],
         "title": "GroupMembershipRow",
+        "type": "object"
+      },
+      "GroupSpaceProfiles": {
+        "description": "A group's spaces settings, as stored.",
+        "properties": {
+          "group_id": {
+            "title": "Group Id",
+            "type": "string"
+          },
+          "max_spaces": {
+            "title": "Max Spaces",
+            "type": "integer"
+          },
+          "space_profile_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Space Profile Ids",
+            "type": "array"
+          },
+          "vm_profile_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vm Profile Id"
+          }
+        },
+        "required": [
+          "group_id",
+          "vm_profile_id",
+          "space_profile_ids",
+          "max_spaces"
+        ],
+        "title": "GroupSpaceProfiles",
+        "type": "object"
+      },
+      "GroupSpaceProfilesBody": {
+        "description": "`PUT .../groups/{group_id}/space-profiles`: both settings, whole.",
+        "properties": {
+          "max_spaces": {
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Max Spaces",
+            "type": "integer"
+          },
+          "profile_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "title": "Profile Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "max_spaces"
+        ],
+        "title": "GroupSpaceProfilesBody",
         "type": "object"
       },
       "GroupTheme": {
@@ -32480,6 +32555,73 @@
         "summary": "Revoke Organisation Extension",
         "tags": [
           "Portal - Registered clients"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/groups/{group_id}/space-profiles": {
+      "put": {
+        "description": "The profiles the group's people may pick for a further space, and how many spaces each may keep (§12.9).\n\nBoth, whole: a profile left out is taken off the list. 404 for a group or a profile not in the organisation.",
+        "operationId": "set_group_space_profiles_v1_portal_orgs__org_id__groups__group_id__space_profiles_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupSpaceProfilesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupSpaceProfiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Group Space Profiles",
+        "tags": [
+          "Portal - VM profiles"
         ]
       }
     },
