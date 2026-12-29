@@ -118,15 +118,21 @@ class TestAPhoneGivesItsPushToken:
         assert len(audit_rows(target_type='device', target_id=device_id)) == 2
 
     @pytest.mark.parametrize(
-        ('enabled', 'key', 'air_gapped'),
-        [(False, 'igr_key', False), (True, '', False), (True, 'igr_key', True)],
-        ids=['not chosen', 'no key', 'air-gapped'],
+        ('enabled', 'url', 'key', 'air_gapped'),
+        [
+            (False, 'https://relay.example.com', 'igr_key', False),
+            (True, '', 'igr_key', False),
+            (True, 'https://relay.example.com', '', False),
+            (True, 'https://relay.example.com', 'igr_key', True),
+        ],
+        ids=['not chosen', 'no address', 'no key', 'air-gapped'],
     )
     async def test_where_pushes_are_off_it_is_404_and_nothing_is_kept(
-        self, client, world, monkeypatch, enabled, key, air_gapped
+        self, client, world, monkeypatch, enabled, url, key, air_gapped
     ):
         """igni mobile takes 404 or 405 to mean no pushes."""
         monkeypatch.setattr(settings, 'push_relay_enabled', enabled)
+        monkeypatch.setattr(settings, 'push_relay_url', url)
         monkeypatch.setattr(settings, 'push_relay_key', key)
         monkeypatch.setattr(settings, 'igni_air_gapped', air_gapped)
         cy = world['cy']
@@ -344,8 +350,8 @@ class TestAnAskPushesItsApprovers:
 
     @pytest.mark.parametrize(
         ('setting', 'value'),
-        [('push_relay_enabled', False), ('push_relay_key', ''), ('igni_air_gapped', True)],
-        ids=['not chosen', 'no key', 'air-gapped'],
+        [('push_relay_enabled', False), ('push_relay_url', ''), ('push_relay_key', ''), ('igni_air_gapped', True)],
+        ids=['not chosen', 'no address', 'no key', 'air-gapped'],
     )
     async def test_where_pushes_are_off_the_relay_hears_nothing(
         self, client, world, relay, monkeypatch, setting, value

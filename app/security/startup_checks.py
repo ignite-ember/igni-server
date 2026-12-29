@@ -210,7 +210,7 @@ class SettingsChecks:
         """Pushes turned on that will not go out, or would go out in the clear.
 
         `PUSH_RELAY_ENABLED` is overruled by `IGNI_AIR_GAPPED` and needs a
-        `PUSH_RELAY_KEY`; either way `PUT /v1/me/devices/{id}/push` answers
+        `PUSH_RELAY_URL` and a `PUSH_RELAY_KEY`; either way `PUT /v1/me/devices/{id}/push` answers
         404 and no phone is pushed, which looks like a broken phone rather
         than a setting. And the key and the phones' tokens travel to the
         relay, so outside dev an address that is not HTTPS is called out.
@@ -222,12 +222,22 @@ class SettingsChecks:
                 'PUSH_RELAY_ENABLED is on, and IGNI_AIR_GAPPED keeps it off: nothing leaves an air-gapped '
                 'deployment, so no phone is pushed. Phones still hear of an ask while igni is open.'
             )
-        elif not self._settings.push_relay_key:
-            findings.warn(
-                'PUSH_RELAY_ENABLED is on with no PUSH_RELAY_KEY, so no phone is pushed. Set the key '
-                'Ignite Ember issued this deployment, or turn PUSH_RELAY_ENABLED off.'
-            )
-        if not self._is_development() and not self._settings.push_relay_url.startswith('https://'):
+        else:
+            missing = [
+                name
+                for name, value in (
+                    ('PUSH_RELAY_URL', self._settings.push_relay_url.strip()),
+                    ('PUSH_RELAY_KEY', self._settings.push_relay_key),
+                )
+                if not value
+            ]
+            if missing:
+                findings.warn(
+                    f'PUSH_RELAY_ENABLED is on with no {" or ".join(missing)}, so no phone is pushed. Set the '
+                    'relay address and key Ignite Ember issued this deployment, or turn PUSH_RELAY_ENABLED off.'
+                )
+        url = self._settings.push_relay_url.strip()
+        if url and not self._is_development() and not url.startswith('https://'):
             findings.warn(
                 f"PUSH_RELAY_URL is {self._settings.push_relay_url!r}, so the deployment key and the phones' "
                 "push tokens cross the network in the clear. Use the relay's https:// address."

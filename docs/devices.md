@@ -169,13 +169,14 @@ server can hold them. So where the operator chooses, igni server asks
 **igni's push relay** (SRV-9, the `igni-push-relay` service Ignite Ember
 runs) to push for it. Off by default.
 
-- **Turning it on.** `PUSH_RELAY_ENABLED=true` and `PUSH_RELAY_KEY`, the
-  key Ignite Ember issued the deployment, which igni server sends as a
-  bearer token; the relay keeps only its hash. `PUSH_RELAY_URL` is
-  `https://push.igni.sh` unless Ignite Ember says otherwise.
-  `IGNI_AIR_GAPPED=true`, the same switch as the client's, keeps pushes
-  off whatever else is set. A server whose pushes are off, or turned on
-  without a key, says so at startup.
+- **Turning it on.** `PUSH_RELAY_ENABLED=true`, `PUSH_RELAY_URL`, the
+  relay's address, and `PUSH_RELAY_KEY`, the key Ignite Ember issued the
+  deployment, which igni server sends as a bearer token; the relay keeps
+  only its hash. No address is built in: Ignite Ember gives it with the
+  key, and until it is set no phone is pushed. `IGNI_AIR_GAPPED=true`,
+  the same switch as the client's, keeps pushes off whatever else is set.
+  A server whose pushes are turned on but cannot go out (air-gapped, or no
+  address or key) says so at startup.
 - **The phone's token.** Once set up for approvals, igni mobile sends
   `PUT /v1/me/devices/{id}/push` with `{"provider": "apns" | "fcm",
   "token", "environment": "production" | "sandbox"}` each time igni runs:
@@ -215,5 +216,5 @@ only the relay's host with them on.
 | `MOBILE_ALLOW_UNATTESTED_DEVICES` | `false` | Labs only. |
 | `PUSH_RELAY_ENABLED` | `false` | Push approvals to phones through igni's push relay. |
 | `PUSH_RELAY_KEY` | empty | The deployment's key for the relay, from Ignite Ember. A secret. |
-| `PUSH_RELAY_URL` | `https://push.igni.sh` | The relay. |
+| `PUSH_RELAY_URL` | empty | The relay's address, from Ignite Ember with the key. Empty, no phone is pushed. |
 | `IGNI_AIR_GAPPED` | `false` | Keeps pushes off, whatever else is set. |
