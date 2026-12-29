@@ -2113,7 +2113,7 @@ its own credential — the person's session on the desktop, the VM's token
 
 | Call (a person's own session; an app, a space or a VM's token is a 403) | Does |
 |---|---|
-| `GET /v1/me/cloud` | `{"cloud": "available"\|"unavailable", "reason", "gateway_url", "mode", "events_owner": "local"\|"cloud", "group": {id, name}, "producer": "person:<id>"}` — see below. `ETag` and `Cache-Control: private, max-age=60`; the tag held is a 304 |
+| `GET /v1/me/cloud` | `{"cloud": "available"\|"unavailable", "reason", "gateway_url", "mode", "events_owner": "local"\|"cloud", "group": {id, name}, "producer": "person:<id>", "spaces": [...]}` — see below; `spaces` are the person's own (§17.6), the default first, which the rest describes. `ETag` and `Cache-Control: private, max-age=60`; the tag held is a 304 |
 | `PUT /v1/me/cloud/events-owner` `{"owner": "local"\|"cloud"}` | the same answer, with the new owner; `409 {"error": "mode_forbids", "detail"}` when the group runs igni in the other place only. Audited, with `{"events_owner": {"from", "to"}}` |
 
   `GET /v1/me/cloud` is what the desktop builds its Local / Cloud switch
@@ -2353,6 +2353,9 @@ by the app and in its app's group, if it has one (§11.4). In the VM igni runs a
 for its user — 1–200 characters, no `/`, unique within the app. The
 external id may name a person of the app's; igni server only stores it.
 
+A person may keep spaces of their own too — several cloud machines, each
+on a profile their group offers: §17.6.
+
 ### 17.1 Declaring spaces (the app's own token)
 
 Every call takes the app's token (§11.1, `token_use=app`), and `{app_id}`
@@ -2480,6 +2483,62 @@ space deletes its secrets; a person's go when they leave the
 organisation. An app discarded with `start_fresh` (§18.5) hands its own
 secrets to the fresh app; its spaces do not carry over, and their secrets
 go with them.
+
+### 17.6 A person's own spaces
+
+A person may keep several cloud machines, each a **space** on a VM profile
+their group offers (§12.9). Their **default space** is the VM they always
+had: producer `person:<id>`, its volume and chats, on their group's own
+profile, which it cannot leave; it is never deleted. Each **further
+space** is a producer of its own, `space:<id>`, on the profile they picked.
+The group's `max_spaces` counts the default one, so a group nobody edited
+gives each person their one VM and nothing more.
+
+A person's space is a row of `app_spaces` owned by the person
+(`owner_user_id`) rather than by an app: its name, unique to them whatever
+its case (1–64 characters, trimmed, no control characters), the profile
+they picked (`vm_profile_id`; null on the default), `is_default` and
+`last_used_at`. The default space's row is made the first time the person's
+spaces are read. App spaces' calls, limits (§17.4) and tokens never see a
+person's.
+
+The person's own session only — an app, a space or a cloud VM's token is
+a 403 — and making, changing and deleting are audited under `/v1/me/spaces`:
+
+| Call | Does |
+|---|---|
+| `GET /v1/me/vm-profiles` | `{"group": {id, name} \| null, "max_spaces", "spaces": <how many they keep, the default included>, "profiles": [{id, name, is_group_profile, memory_mib, vcpus, volume_max_gib, docker, terminal, files, internet}]}` — what the new-space form offers: the group's own profile first, then those it lists, each with what a space on it gets (within the caps). `docker` is the profile's own: a further space runs Docker only on a profile with Docker on |
+| `POST /v1/me/spaces` `{"name", "profile_id"}` | 201 with the space. Audited with `{"space_name", "profile_id"}` |
+| `PATCH /v1/me/spaces/{id}` `{"name"?, "profile_id"?}` | 200 with the space: renamed, moved to another profile the group offers, or both. The default space may be renamed; its profile is the group's. Audited with each that changed, `{"from", "to"}` |
+| `DELETE /v1/me/spaces/{id}` | 204. As an app's deleted space (§17.1): its VM credential is revoked, its pending events dropped, and the gateway erases its VM. Audited with the name and profile it had |
+
+A space, in these answers and in `/v1/me/cloud`'s `spaces`:
+`{"id", "name", "is_default", "producer": "person:<user id>" | "space:<id>",
+"profile": {id, name}, "profile_note", "created_at", "last_used_at"}`.
+`profile` is the one it runs on; `profile_note` says why that is not the
+one picked — the group no longer offers it ("Large is no longer offered to
+your group, so this space runs on Standard from its next start"), or it
+was deleted — and is null otherwise. Offered again, the space runs on it
+again.
+
+**Refusals** are `{"error": <token>, "detail": <a sentence the app shows>}`:
+
+| Status | `error` | When |
+|---|---|---|
+| 409 | `space_limit` | one more would pass the group's `max_spaces` |
+| 409 | `profile_not_offered` | the profile is neither the group's own nor one it lists (another organisation's among them) |
+| 409 | `space_name_taken` | they have a space by that name, whatever its case |
+| 409 | `default_space_kept` | deleting the default space |
+| 409 | `default_space_profile` | moving the default space off the group's profile |
+| 409 | `group_local_only` | making a space in a group that runs igni only on its people's computers |
+| 404 | `space_not_found` | no space of theirs by that id — another person's or an app's among them |
+
+Making, renaming and repicking run under the lock that serialises
+declaring an app's spaces in the organisation, so requests at once never
+pass the limit or share a name. A person's spaces are in their
+subject-access export (`things_they_created.spaces`); deleting their
+account, or erasing them (`POST /v1/portal/erasure`), deletes every space
+of theirs in the organisation as `DELETE` does.
 
 ## 18. Retention: how long a removed member's VM is kept
 

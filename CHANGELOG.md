@@ -17,6 +17,13 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ### Added
 
+- **People make, rename and delete their own spaces.** A person's cloud VM becomes their default space (still
+  `person:<id>`, on their group's profile, never deleted); `POST /v1/me/spaces`, `PATCH /v1/me/spaces/{id}` and
+  `DELETE /v1/me/spaces/{id}` make further ones (`space:<id>`) on a profile their group offers, within its
+  `max_spaces`. `GET /v1/me/vm-profiles` is the new-space form's list, and `GET /v1/me/cloud` adds `spaces`, the
+  default first. A refusal is `{"error", "detail"}` the app can show (`space_limit`, `profile_not_offered`,
+  `space_name_taken`, …). Audited; in the subject-access export; deleted with the account or on erasure. A space
+  whose profile the group stops offering runs on the group's own and says why. Tenant migration t0063.
 - **A group lists the VM profiles its people may pick for a further space, and how many spaces they may keep.**
   `PUT /v1/portal/orgs/{org_id}/groups/{group_id}/space-profiles` sets both, whole, and the VM profile assignments
   page shows and edits them per group. `max_spaces` counts each person's default space (their VM until now) and

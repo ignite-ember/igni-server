@@ -31,6 +31,11 @@
           "type": "string",
           "description": "The gateway's producer id for this person (`person:<id>`), for logs and support.",
           "pattern": "^person:.+$"
+        },
+        "spaces": {
+          "description": "The person's spaces (igni server service-identity §17.6), their default one first: the fields above describe that one. Each further one is its own VM, `space:<id>`, on its own profile. Absent from an igni server older than spaces: read that as the default space alone.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/Space"}
         }
       },
       "allOf": [
@@ -141,6 +146,31 @@
     "EventsOwner": {
       "description": "Which side pulls this person's service events (design §7): local is the desktop, cloud the gateway for the VM. local mode makes it local, cloud mode cloud; local_and_cloud the person's last choice, local until they first choose.",
       "enum": ["local", "cloud"]
+    },
+    "Space": {
+      "description": "One of the person's spaces: a cloud machine of their own.",
+      "type": "object",
+      "required": ["id", "name", "is_default", "producer", "profile", "profile_note", "created_at", "last_used_at"],
+      "additionalProperties": true,
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1, "maxLength": 64},
+        "is_default": {"type": "boolean", "description": "The VM the person always had, producer `person:<id>`, on their group's own profile."},
+        "producer": {"type": "string", "pattern": "^(person|space):.+$"},
+        "profile": {
+          "description": "The VM profile it runs on.",
+          "type": "object",
+          "required": ["id", "name"],
+          "additionalProperties": true,
+          "properties": {"id": {"type": "string"}, "name": {"type": "string"}}
+        },
+        "profile_note": {
+          "description": "Why it runs on another profile than the one picked for it; null when it runs on that one.",
+          "oneOf": [{"type": "string"}, {"type": "null"}]
+        },
+        "created_at": {"type": "string", "format": "date-time"},
+        "last_used_at": {"oneOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]}
+      }
     },
     "Group": {
       "type": "object",

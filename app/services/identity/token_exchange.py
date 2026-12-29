@@ -123,7 +123,7 @@ class TokenExchangeGrant:
         space = await self._spaces.live(org_id, space_claims.sub, app_id=space_claims.app or '')
         if space is None:
             raise OAuthError.invalid_grant('this space no longer exists')
-        await self._app_extension_enabled(org_id, space.app_id, audience)
+        await self._app_extension_enabled(org_id, space.owning_app_id, audience)
         return self._spaces.sign(org_id, space, lifetime=ACCESS_LIFETIME, audience=audience)
 
     async def _as_space(self, request: TokenRequest) -> IssuedTokens:

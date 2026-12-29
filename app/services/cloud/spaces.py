@@ -108,9 +108,9 @@ class Spaces:
     def record(org_id: str, row: AppSpace) -> SpaceRecord:
         return SpaceRecord(
             space_id=row.id,
-            app_id=row.app_id,
+            app_id=row.owning_app_id,
             org_id=org_id,
-            external_id=row.external_id,
+            external_id=row.external_id or '',
             producer=ProducerRef(kind=SPACE, id=row.id),
             created_at=row.created_at,
         )

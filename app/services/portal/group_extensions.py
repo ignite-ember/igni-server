@@ -148,7 +148,7 @@ class GroupExtensions:
         if caller.kind == SPACE and caller.org_id:
             # A space has its app's extensions: it is one more VM of the app.
             space = await SpacesDB().get(caller.org_id, caller.id)
-            return await self.of_app(space.app_id, caller.org_id) if space is not None else Entitlement()
+            return await self.of_app(space.owning_app_id, caller.org_id) if space is not None else Entitlement()
         return await self.of_person(caller.id, caller.org_id)
 
     async def group_of(self, user_id: str, org_id: str | None) -> str | None:

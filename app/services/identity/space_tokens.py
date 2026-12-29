@@ -25,7 +25,7 @@ class SpaceTokens:
         space = await SpacesDB().get(org_id, space_id)
         if space is None or (app_id is not None and space.app_id != app_id):
             return None
-        client = await RegisteredClientDB().app(org_id, space.app_id)
+        client = await RegisteredClientDB().app(org_id, space.owning_app_id)
         return space if client is not None and client.state == 'approved' else None
 
     def sign(self, org_id: str, space: AppSpace, *, lifetime: timedelta, audience: str | None = None) -> str:
@@ -35,5 +35,5 @@ class SpaceTokens:
             audience=audience or self._tokens.issuer,
             use=TokenUse.SPACE,
             lifetime=lifetime,
-            claims=CustomClaims(org=org_id, kind=SPACE, app=space.app_id, external_id=space.external_id),
+            claims=CustomClaims(org=org_id, kind=SPACE, app=space.owning_app_id, external_id=space.external_id),
         )

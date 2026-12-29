@@ -140,7 +140,7 @@ class KeepAwake:
                     out[(row.producer_kind, row.producer_id)] = app.app_id
             elif row.producer_kind == SPACE:
                 space = await spaces.get(org_id, row.producer_id)
-                if space is not None:
+                if space is not None and space.external_id is not None:
                     out[(row.producer_kind, row.producer_id)] = space.external_id
         return out
 

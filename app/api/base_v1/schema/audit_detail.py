@@ -226,6 +226,27 @@ class EventsOwnerSetAudit(BaseModel):
     events_owner: Change
 
 
+class SpaceMadeAudit(BaseModel):
+    """A person made a further space of their own: its name and the profile they picked."""
+
+    space_name: str
+    profile_id: str
+
+
+class SpaceChangedAudit(BaseModel):
+    """A person renamed one of their spaces, repicked its profile, or both: each that changed."""
+
+    space_name: Change | None = None
+    profile_id: Change | None = None
+
+
+class SpaceDeletedAudit(BaseModel):
+    """A person deleted one of their further spaces: the name it had, and the profile it ran on."""
+
+    space_name: str
+    profile_id: str
+
+
 class VmProfileDecisionAudit(BaseModel):
     subject: str
     state: str

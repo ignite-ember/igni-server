@@ -50,7 +50,7 @@ class VmResets:
         app_id = producer.id
         if producer.kind == SPACE:
             space = await SpacesDB().get(org_id, producer.id)
-            app_id = space.app_id if space is not None else app_id
+            app_id = space.owning_app_id if space is not None else app_id
         hold = await RetentionDB().app_hold(org_id, app_id)
         if hold is not None:
             raise self._conflict(

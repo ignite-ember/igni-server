@@ -368,5 +368,8 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         'app_spaces.id',
         'app_spaces.app_id',
         'app_spaces.created_at',
+        # A person's space: the profile it runs on and whether it is their default one. Configuration.
+        'app_spaces.vm_profile_id',
+        'app_spaces.is_default',
     }
 )

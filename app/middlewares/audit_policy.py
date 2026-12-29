@@ -33,6 +33,8 @@ _AUDITED_PREFIXES = (
     # A person choosing whether their desktop or their cloud VM receives
     # their service events.
     '/v1/me/cloud',
+    # A person making, renaming and deleting their own cloud machines.
+    '/v1/me/spaces',
     # An identity provider creating, changing, deactivating and deleting
     # people. Not under `/v1` because the standard fixes the path.
     '/scim/v2',
