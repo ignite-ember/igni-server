@@ -19,7 +19,7 @@
 
 igni runs in the customer's own infrastructure and no data reaches the vendor, so the customer is the controller and there is no processor relationship to describe. What a controller cannot write without the vendor is the inventory: what the software stores, why, and for how long. That is what follows.
 
-It covers **298 classified personal-data columns across 59 tables**, plus one table whose personal data lives in a JSON payload, grouped into 10 processing activities.
+It covers **302 classified personal-data columns across 59 tables**, plus one table whose personal data lives in a JSON payload, grouped into 10 processing activities.
 
 ## Documents are processed by a paired service
 
@@ -41,7 +41,7 @@ Two things here are deliberately blank, because a vendor filling them in would b
 
 ## Recipients and transfers
 
-**Article 30(1)(d) recipients: none by default.** Nothing in the server sends personal data to a third party. Rules in each repository defend this rather than a promise: every outbound host named in code is on an allow-list with a reason, no vendor telemetry package may appear in a lock file (the OTLP exporters only, which send to the customer's own collector and have no default endpoint), and the check fails on its own staleness (`tests/test_nothing_phones_home.py`); a runtime test fails on any connection outside the network (`tests/test_igni_reaches_nothing_outside_the_network.py`). The scan has caught two real outbound requests since it was written (F94, F126). The recipients a deployment can acquire are the customer's choice: the model endpoint, a mail relay, an OpenTelemetry collector, and the web pages and search engine the client's agent may reach unless `air_gapped: true` is set (`docs/SUPPLIERS.md`, `docs/NETWORK_DIAGRAM.md`).
+**Article 30(1)(d) recipients: none by default.** Nothing in the server sends personal data to a third party. Rules in each repository defend this rather than a promise: every outbound host named in code is on an allow-list with a reason, no vendor telemetry package may appear in a lock file (the OTLP exporters only, which send to the customer's own collector and have no default endpoint), and the check fails on its own staleness (`tests/test_nothing_phones_home.py`); a runtime test fails on any connection outside the network (`tests/test_igni_reaches_nothing_outside_the_network.py`). The scan has caught two real outbound requests since it was written (F94, F126). The recipients a deployment can acquire are the customer's choice: the model endpoint, a mail relay, an OpenTelemetry collector, the web pages and search engine the client's agent may reach unless `air_gapped: true` is set, and, only with `PUSH_RELAY_ENABLED` on and never under `IGNI_AIR_GAPPED`, Ignite Ember's push relay, which is told an organisation's id, an ask's slug and its approvers' phones' push tokens, and passes them to Apple's or Google's push service (`docs/devices.md`, "Pushes"; `docs/SUPPLIERS.md`, `docs/NETWORK_DIAGRAM.md`).
 
 Services a super admin has approved — the DocChain service, CodeIndex — read members' names and addresses from this server's directory, one organisation at a time. They are deployments the customer runs, not third parties, so they belong in the controller's own record as further processing rather than as recipients; each keeps its own.
 
@@ -247,19 +247,19 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 ### Phones that sign decisions
 
-**Purpose (30(1)(b)).** Know which phones each person registered from igni mobile, so a decision signed on a phone is checked against a key the person registered from a phone that proved it is a trusted one, and can be traced to that phone afterwards. A registration holds what the phone calls itself, how it attested and where its keys live, its public keys, and who revoked it.
+**Purpose (30(1)(b)).** Know which phones each person registered from igni mobile, so a decision signed on a phone is checked against a key the person registered from a phone that proved it is a trusted one, and can be traced to that phone afterwards. A registration holds what the phone calls itself, how it attested and where its keys live, its public keys, and who revoked it; and, where the deployment sends approval pushes, the push token that lets the phone be told an ask waits for them.
 
 **Legal basis (30(1)(b)).** `__CONTROLLER_TO_COMPLETE__`
 
 **Categories of data subject (30(1)(c)).** Members of an organisation who registered a phone from igni mobile, and whoever revoked one.
 
-**Retention (30(1)(f)).** For the life of the organisation, revoked phones too: revoking one records when and by whom and keeps the rest, as the trace of which phone signed what, and its keys verify nothing from then on.
+**Retention (30(1)(f)).** For the life of the organisation, revoked phones too: revoking one records when and by whom and keeps the rest, as the trace of which phone signed what, and its keys verify nothing from then on. A push token goes when the phone is revoked, and when the push service says it will not work again.
 
 **Categories of personal data (30(1)(c)).**
 
 | Table | Held | Returned on a subject-access request | Withheld | Not personal |
 |---|---|---|---|---|
-| `devices` | 11 | `app_attest_key_id`, `attestation`, `attested`, `created_at`, `id`, `name`, `platform`, `revoked_at`, `revoked_by`, `security_level`, `user_id` | — | 1 |
+| `devices` | 15 | `app_attest_key_id`, `attestation`, `attested`, `created_at`, `id`, `name`, `platform`, `push_environment`, `push_provider`, `push_token`, `push_token_at`, `revoked_at`, `revoked_by`, `security_level`, `user_id` | — | 1 |
 | `device_keys` | 3 | `device_id`, `kid`, `role` | — | 2 |
 
 ## Tables that hold no personal data

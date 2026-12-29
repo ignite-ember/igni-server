@@ -3,17 +3,24 @@
 The person's own signed-in session only: not an app, a space or a cloud
 VM, and not a session an API key bought, because a registered phone's
 keys are a credential (docs/devices.md). Every registration, refusal and
-revocation is audited.
+revocation is audited, and a phone's push token when it is new or
+changed, not each time igni sends it again.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordBearer
 
-from app.api.base_v1.schema.audit_detail import DeviceRefusedAudit, DeviceRegisteredAudit, DeviceRevokedAudit
+from app.api.base_v1.schema.audit_detail import (
+    DevicePushTokenAudit,
+    DeviceRefusedAudit,
+    DeviceRegisteredAudit,
+    DeviceRevokedAudit,
+)
 from app.api.base_v1.schema.devices import (
     DeviceChallenge,
     DeviceList,
+    DevicePushToken,
     DeviceRefusal,
     DeviceRegistered,
     DeviceRegistration,
@@ -147,4 +154,39 @@ async def revoke_device(
     if revoked is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='No such phone')
     RequestAudit.of(request).add_detail(DeviceRevokedAudit(platform=revoked.platform, name=revoked.name))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put(
+    '/{device_id}/push',
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={404: {'description': 'No such phone, it is revoked, or this server sends no pushes'}},
+)
+async def give_push_token(
+    request: Request,
+    device_id: str,
+    body: DevicePushToken,
+    caller: ProducerCaller = Depends(require_desktop_person),
+    service: DeviceRegistrations = Depends(registrations),
+) -> Response:
+    """Where igni's push relay reaches this phone, which igni sends each time it runs (SRV-7, docs/devices.md).
+
+    A server that sends no pushes (`PUSH_RELAY_ENABLED` off, no
+    `PUSH_RELAY_KEY`, or `IGNI_AIR_GAPPED`) answers 404 and keeps nothing,
+    which igni mobile takes to mean no pushes.
+    """
+    if not settings.push_relay_on:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='This server sends no pushes')
+    changed = await service.give_push_token(caller, device_id, body)
+    if changed is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='No such phone')
+    if changed:
+        audit = RequestAudit.of(request)
+        audit.record_regardless()
+        audit.set_target(target_type='device', target_id=device_id)
+        audit.add_detail(
+            DevicePushTokenAudit(
+                provider=body.provider, environment=body.environment if body.provider == 'apns' else None
+            )
+        )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

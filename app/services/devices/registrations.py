@@ -11,6 +11,7 @@ from app.api.base_v1.schema.devices import (
     DeviceChallenge,
     DeviceKids,
     DeviceList,
+    DevicePushToken,
     DeviceRead,
     DeviceRefusal,
     DeviceRefusalError,
@@ -100,6 +101,12 @@ class DeviceRegistrations:
         """The device the person revoked; None when they have no such device, or it is revoked already."""
         return await self._devices.revoke(
             self._org(caller), user_id=caller.id, device_id=device_id, by=caller.id, at=datetime.now(timezone.utc)
+        )
+
+    async def give_push_token(self, caller: ProducerCaller, device_id: str, push: DevicePushToken) -> bool | None:
+        """Keep where the push relay reaches the person's phone. None: no such active phone; else whether it changed."""
+        return await self._devices.give_push_token(
+            self._org(caller), user_id=caller.id, device_id=device_id, push=push, at=datetime.now(timezone.utc)
         )
 
     @staticmethod
