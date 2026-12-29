@@ -11,6 +11,10 @@ One side owns a person's events (igni-core `docs/design/local-cloud-switch.md`
 desktop reads as "idle and ask again later". Acknowledging and fetching
 attachments stay open for what was leased before.
 
+A person's further space's VM (§17.7) cannot pull here: its session answers
+as the person, but the person's events are not the space's, which reach it
+through the gateway. A 403, as on a route only the desktop asks.
+
 An item's attachments are fetched here by whichever igni delivers it —
 the desktop with the person's session, a VM with its own token (§16) —
 so a person's or an app's token is taken, for that producer's own items.
@@ -22,7 +26,7 @@ from fastapi.responses import JSONResponse
 from app.api.base_v1.schema.audit_detail import EventsNotHandledAudit
 from app.api.base_v1.schema.producer_events import AckedEvents, AckEvents, PulledEvents
 from app.middlewares.request_audit import RequestAudit
-from app.security.producer import ProducerCaller, require_producer
+from app.security.producer import ProducerCaller, require_no_space, require_producer
 from app.services.cloud.events_owner_errors import EventsOwnerRefused
 from app.services.cloud.events_owner_refusals import EventsOwnerRefusals
 from app.services.cloud.producer_event_refusals import ProducerEventRefusals
@@ -35,9 +39,12 @@ router = APIRouter(prefix='/me/events')
 @router.post(
     '/pull',
     response_model=PulledEvents,
-    responses={409: {'description': '`{"error": "events_owned_elsewhere", "owner": "cloud"}`'}},
+    responses={
+        403: {'description': "A person's further space's VM: its events come through the gateway"},
+        409: {'description': '`{"error": "events_owned_elsewhere", "owner": "cloud"}`'},
+    },
 )
-async def pull(caller: ProducerCaller = Depends(require_producer)) -> PulledEvents | JSONResponse:
+async def pull(caller: ProducerCaller = Depends(require_no_space)) -> PulledEvents | JSONResponse:
     try:
         with ProducerEventRefusals():
             return await ProducerEvents().pull_mine(caller)
