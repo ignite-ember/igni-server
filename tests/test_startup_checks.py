@@ -374,15 +374,35 @@ class TestApprovalPushes:
         with _settings(**_clean(push_relay_enabled=False, push_relay_key='', igni_air_gapped=True)):
             assert SettingsChecks().check() == []
 
-    def test_on_with_its_key_says_nothing(self):
-        with _settings(**_clean(push_relay_enabled=True, push_relay_key='igr_key', igni_air_gapped=False)):
+    RELAY = 'https://push.example'
+
+    def test_on_with_its_address_and_key_says_nothing(self):
+        on = {'push_relay_enabled': True, 'push_relay_url': self.RELAY, 'push_relay_key': 'igr_key'}
+        with _settings(**_clean(**on, igni_air_gapped=False)):
             assert SettingsChecks().check() == []
 
     def test_on_without_a_key_says_no_phone_is_pushed(self):
-        with _settings(**_clean(push_relay_enabled=True, push_relay_key='', igni_air_gapped=False)):
+        on = {'push_relay_enabled': True, 'push_relay_url': self.RELAY, 'push_relay_key': ''}
+        with _settings(**_clean(**on, igni_air_gapped=False)):
             (problem,) = SettingsChecks().check()
 
         assert 'no PUSH_RELAY_KEY, so no phone is pushed' in problem
+
+    def test_on_without_an_address_says_no_phone_is_pushed(self):
+        """No relay address is built in: the operator sets the one Ignite Ember gives."""
+        on = {'push_relay_enabled': True, 'push_relay_url': '', 'push_relay_key': 'igr_key'}
+        with _settings(**_clean(**on, igni_air_gapped=False)):
+            (problem,) = SettingsChecks().check()
+
+        assert 'no PUSH_RELAY_URL, so no phone is pushed' in problem
+        assert 'in the clear' not in problem
+
+    def test_on_with_neither_names_both(self):
+        on = {'push_relay_enabled': True, 'push_relay_url': '', 'push_relay_key': ''}
+        with _settings(**_clean(**on, igni_air_gapped=False)):
+            (problem,) = SettingsChecks().check()
+
+        assert 'no PUSH_RELAY_URL or PUSH_RELAY_KEY, so no phone is pushed' in problem
 
     def test_on_and_air_gapped_says_the_air_gap_wins(self):
         with _settings(**_clean(push_relay_enabled=True, push_relay_key='igr_key', igni_air_gapped=True)):

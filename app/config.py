@@ -577,10 +577,11 @@ class Settings(BaseSettings):
     # igni server sends it the organisation's id, the ask's slug and the
     # approver's phones' push tokens, and the relay, which holds Apple's
     # and Google's credentials for igni's app, pushes (docs/devices.md,
-    # "Pushes"). Off unless the operator turns it on and holds a key from
-    # Ignite Ember; never on in an air-gapped deployment, whatever else is
-    # set. `tests/test_nothing_phones_home.py` allows the relay's host for
-    # this and nothing else.
+    # "Pushes"). Off unless the operator turns it on and sets the relay's
+    # address and key from Ignite Ember: no address is built in, and
+    # `tests/test_nothing_phones_home.py` holds the code to naming no host
+    # of Ignite Ember's. Never on in an air-gapped deployment, whatever
+    # else is set.
     #: The same switch as the client's and the decisions service's
     #: (`IGNI_AIR_GAPPED`): nothing leaves the network, pushes included.
     igni_air_gapped: bool = Field(
@@ -592,7 +593,9 @@ class Settings(BaseSettings):
         'IGNI_AIR_GAPPED keeps it off',
     )
     push_relay_url: str = Field(
-        default='https://push.igni.sh', description="igni's push relay, which turns an ask's id into a push"
+        default='',
+        description="igni's push relay, which turns an ask's id into a push. No default: pushes stay off "
+        'until it is set, to the address Ignite Ember gives with the key',
     )
     push_relay_key: str = Field(
         default='', description="This deployment's key for the push relay, issued by Ignite Ember"
@@ -600,8 +603,13 @@ class Settings(BaseSettings):
 
     @property
     def push_relay_on(self) -> bool:
-        """Whether approval pushes go out: chosen, a key to send them with, and not air-gapped."""
-        return self.push_relay_enabled and bool(self.push_relay_key) and not self.igni_air_gapped
+        """Whether approval pushes go out: chosen, a relay and a key to send them with, and not air-gapped."""
+        return (
+            self.push_relay_enabled
+            and bool(self.push_relay_url.strip())
+            and bool(self.push_relay_key)
+            and not self.igni_air_gapped
+        )
 
     @field_validator('mobile_ios_team_id')
     @classmethod

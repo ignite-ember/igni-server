@@ -6,8 +6,9 @@ when SRV-5 tells approvers that an ask waits (`AskNotices`), each one's
 active phones that gave a push token are named to igni's push relay (SRV-9),
 which pushes for igni server.
 
-* **Off unless chosen.** Only with `PUSH_RELAY_ENABLED` on and a
-  `PUSH_RELAY_KEY` from Ignite Ember, and never under `IGNI_AIR_GAPPED`
+* **Off unless chosen.** Only with `PUSH_RELAY_ENABLED` on, and the
+  `PUSH_RELAY_URL` and `PUSH_RELAY_KEY` Ignite Ember gives (no address is
+  built in), and never under `IGNI_AIR_GAPPED`
   (`Settings.push_relay_on`). Off, nothing is read and nothing is sent.
 * **Ids only.** The relay is sent the organisation's id, the ask's slug and
   each phone's push token: not the tool, its input, who asked or why. The

@@ -172,7 +172,7 @@ async def give_push_token(
     """Where igni's push relay reaches this phone, which igni sends each time it runs (SRV-7, docs/devices.md).
 
     A server that sends no pushes (`PUSH_RELAY_ENABLED` off, no
-    `PUSH_RELAY_KEY`, or `IGNI_AIR_GAPPED`) answers 404 and keeps nothing,
+    `PUSH_RELAY_URL` or `PUSH_RELAY_KEY`, or `IGNI_AIR_GAPPED`) answers 404 and keeps nothing,
     which igni mobile takes to mean no pushes.
     """
     if not settings.push_relay_on:

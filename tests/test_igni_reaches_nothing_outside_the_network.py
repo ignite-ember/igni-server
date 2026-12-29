@@ -227,11 +227,15 @@ class TestModules:
 class TestApprovalPushes:
     """SRV-7. An ask waits, and its approver's phone has given a push token.
 
-    With the relay off, which is the default, nothing leaves. With it on,
-    the one host reached is the relay's, `push.igni.sh` unless the operator
-    names another; the guard refuses it here as an air-gapped network would,
-    and igni carries on, the notice written.
+    With the relay off, which is the default, nothing leaves; nor with it
+    turned on but no relay address set, as none is built in. With it on,
+    the one host reached is the relay's, the one `PUSH_RELAY_URL` names;
+    the guard refuses it here as an air-gapped network would, and igni
+    carries on, the notice written.
     """
+
+    #: The address an operator sets, as Ignite Ember gives it with the key.
+    RELAY = 'https://relay.example.com'
 
     @pytest.fixture(autouse=True)
     def _sealing(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -241,6 +245,7 @@ class TestApprovalPushes:
 
         monkeypatch.setattr(settings, 'secret_encryption_key', Fernet.generate_key().decode())
         monkeypatch.setattr(settings, 'push_relay_key', 'igr_' + uuid.uuid4().hex)
+        monkeypatch.setattr(settings, 'push_relay_url', self.RELAY)
 
     async def _an_ask_waits_for_a_phone(self, client: httpx.AsyncClient) -> dict[str, str]:
         world = await docchain_world(client, 'ada', 'cy')
@@ -258,6 +263,19 @@ class TestApprovalPushes:
         from app.config import settings
 
         monkeypatch.setattr(settings, 'push_relay_enabled', False)
+
+        await self._an_ask_waits_for_a_phone(client)
+
+        assert not running.attempts, running.report()
+
+    async def test_with_no_relay_address_an_ask_reaches_nothing_outside(
+        self, running: EgressLog, client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+    ):
+        from app.config import settings
+
+        monkeypatch.setattr(settings, 'push_relay_enabled', True)
+        monkeypatch.setattr(settings, 'igni_air_gapped', False)
+        monkeypatch.setattr(settings, 'push_relay_url', '')
 
         await self._an_ask_waits_for_a_phone(client)
 
@@ -287,7 +305,7 @@ class TestApprovalPushes:
         await self._an_ask_waits_for_a_phone(client)
 
         assert running.attempts, 'nothing was attempted, so this proves nothing about where a push goes'
-        assert {a.destination for a in running.attempts} == {'push.igni.sh'}, running.report()
+        assert {a.destination for a in running.attempts} == {'relay.example.com'}, running.report()
 
 
 @pytest.mark.reaches_outside_on_purpose

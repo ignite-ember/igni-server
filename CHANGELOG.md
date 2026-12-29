@@ -49,10 +49,10 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   [docs/devices.md](docs/devices.md), "Pushes"): igni mobile gives its push token, and when an ask waits, each
   approver's phones are pushed through the relay Ignite Ember runs, which is sent the organisation's id, the ask's slug
   and the phones' tokens and nothing else. A token the relay reports gone is dropped; a revoked phone's is forgotten.
-  Off by default: `PUSH_RELAY_ENABLED` with a `PUSH_RELAY_KEY` from Ignite Ember turns it on, and `IGNI_AIR_GAPPED`
-  keeps it off whatever else is set; off, the route answers 404, which the phone takes to mean no pushes, and nothing
-  leaves the network. The relay's host, `push.igni.sh` by default (`PUSH_RELAY_URL`), is the one Ignite Ember host the
-  no-outbound test allows. A push token is audited when new or changed, by provider only. The supplier register, the
+  Off by default: `PUSH_RELAY_ENABLED` with the `PUSH_RELAY_URL` and `PUSH_RELAY_KEY` Ignite Ember gives turns it on,
+  and `IGNI_AIR_GAPPED` keeps it off whatever else is set; off, the route answers 404, which the phone takes to mean no
+  pushes, and nothing leaves the network. No relay address is built in, so the code names no Ignite Ember host and
+  pushes stay off until an operator sets one. A push token is audited when new or changed, by provider only. The supplier register, the
   DPIA, the records of processing and the network diagram name the relay as a recipient the customer can choose.
   Tenant migration `t0065_device_push`.
 - **A person's igni writes its asks as their agent, so the person can decide on them.** With `actor=agent`, a person's
