@@ -124,6 +124,13 @@ class VmProfileAssignedAudit(BaseModel):
     vm_profile_id: str | None
 
 
+class GroupSpaceProfilesAudit(BaseModel):
+    """A group's spaces settings as saved: the further profiles its people may pick, and the limit."""
+
+    space_profile_ids: list[str]
+    max_spaces: int
+
+
 class SecretSetAudit(BaseModel):
     """A secret stored or its value replaced: where and by what name, never the value."""
 

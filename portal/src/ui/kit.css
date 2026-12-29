@@ -996,6 +996,20 @@
   border-radius: var(--radius);
 }
 
+/* A group's spaces: its limit beside the profiles its people may pick (GroupSpacesSetting). */
+.group-spaces {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+
+.group-spaces-limit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
 .segmented {
   display: inline-flex;
   gap: var(--space-1);

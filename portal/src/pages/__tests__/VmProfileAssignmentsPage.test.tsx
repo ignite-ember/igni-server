@@ -1,14 +1,16 @@
 /**
  * Who gets which cloud workspace profile, the Cloud workspaces tab of its
- * own, read-only: each group's profile with its people, and each app's —
- * from its group while it is in one. Nothing is changed here: each chip
- * links to the one place it is, a group's page or an app's Cloud tab. Only
+ * own: each group's profile with its people, and each app's — from its
+ * group while it is in one. A profile is not changed here: each chip links
+ * to the one place it is, a group's page or an app's Cloud tab. Only
  * another organisation's, whose pages a super admin cannot open, keeps
- * its pickers.
+ * its pickers. Each group's spaces — how many each person may keep, and
+ * the profiles they may pick — are set here.
  */
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/server'
 import { chooseOption } from '../../test/chooseOption'
@@ -138,6 +140,107 @@ describe('VmProfileAssignmentsPage', () => {
 
     await chooseOption(screen.getByRole('combobox', { name: 'Profile of Support' }), 'p-browser')
     await expect.poll(() => assigned).toEqual({ profile_id: 'p-browser' })
+  })
+
+  test('a group nobody edited allows one space each, on its own profile, and lists no other', async () => {
+    serve()
+    renderTab()
+
+    const spaces = await screen.findByRole('region', { name: 'Spaces' })
+    expect(within(spaces).getByText('One space each, on Browser. Their default space runs on Browser.')).toBeInTheDocument()
+    expect(within(spaces).getByRole('spinbutton', { name: 'Spaces each person in Legal may keep' })).toHaveValue(1)
+    const legal = within(spaces).getByRole('group', { name: "Profiles Legal's people may pick" })
+    // Its own profile is always theirs; the others are offered, none ticked.
+    expect(within(legal).getByRole('checkbox', { name: 'Browser (the group’s own)' })).toBeChecked()
+    expect(within(legal).getByRole('checkbox', { name: 'Browser (the group’s own)' })).toBeDisabled()
+    expect(within(legal).getByRole('checkbox', { name: 'Standard' })).not.toBeChecked()
+  })
+
+  test('an admin allows another profile and three spaces, each saved whole as it changes', async () => {
+    const saved: unknown[] = []
+    // The server keeps what it was sent, and the page reads it back.
+    let stored = ASSIGNED
+    server.use(
+      http.get('/v1/portal/orgs/:orgId/vm-profiles', () => HttpResponse.json(stored)),
+      http.put('/v1/portal/orgs/:orgId/groups/g-support/space-profiles', async ({ request }) => {
+        const body = (await request.json()) as { profile_ids: string[]; max_spaces: number }
+        saved.push(body)
+        stored = {
+          ...stored,
+          groups: stored.groups.map((g) => (g.id === 'g-support' ? { ...g, space_profile_ids: body.profile_ids, max_spaces: body.max_spaces } : g)),
+        }
+        return HttpResponse.json({ group_id: 'g-support', vm_profile_id: null, space_profile_ids: body.profile_ids, max_spaces: body.max_spaces })
+      }),
+    )
+    renderTab()
+
+    const spaces = await screen.findByRole('region', { name: 'Spaces' })
+    const support = within(spaces).getByRole('group', { name: "Profiles Support's people may pick" })
+    await userEvent.click(within(support).getByRole('checkbox', { name: 'Browser' }))
+    await expect.poll(() => saved).toEqual([{ profile_ids: ['p-browser'], max_spaces: 1 }])
+    await expect.poll(() => within(support).getByRole('checkbox', { name: 'Browser' })).toBeChecked()
+
+    const limit = within(spaces).getByRole('spinbutton', { name: 'Spaces each person in Support may keep' })
+    fireEvent.change(limit, { target: { value: '3' } })
+    fireEvent.blur(limit)
+    await expect.poll(() => saved).toEqual([
+      { profile_ids: ['p-browser'], max_spaces: 1 },
+      { profile_ids: ['p-browser'], max_spaces: 3 },
+    ])
+    expect(await within(spaces).findByText('Up to 3 spaces each. Their default space runs on Standard.')).toBeInTheDocument()
+  })
+
+  test('a limit outside one to twenty is not sent, and the row says why', async () => {
+    let sent = false
+    serve()
+    server.use(
+      http.put('/v1/portal/orgs/:orgId/groups/:groupId/space-profiles', () => {
+        sent = true
+        return HttpResponse.json({})
+      }),
+    )
+    renderTab()
+
+    const spaces = await screen.findByRole('region', { name: 'Spaces' })
+    const limit = within(spaces).getByRole('spinbutton', { name: 'Spaces each person in Legal may keep' })
+    fireEvent.change(limit, { target: { value: '21' } })
+    fireEvent.blur(limit)
+
+    expect(await within(spaces).findByText('Between 1 and 20.')).toBeInTheDocument()
+    expect(sent).toBe(false)
+  })
+
+  test("says the server's refusal in the group's row", async () => {
+    serve()
+    server.use(
+      http.put('/v1/portal/orgs/:orgId/groups/:groupId/space-profiles', () =>
+        HttpResponse.json({ detail: 'VM profile not found' }, { status: 404 }),
+      ),
+    )
+    renderTab()
+
+    const spaces = await screen.findByRole('region', { name: 'Spaces' })
+    const legal = within(spaces).getByRole('group', { name: "Profiles Legal's people may pick" })
+    await userEvent.click(within(legal).getByRole('checkbox', { name: 'Standard' }))
+
+    expect(await within(spaces).findByText('VM profile not found')).toBeInTheDocument()
+  })
+
+  test("another organisation's groups' spaces are set there too", async () => {
+    let saved: unknown = null
+    serve()
+    server.use(
+      http.get('/v1/portal/orgs/other-org/vm-profiles', () => HttpResponse.json(ASSIGNED)),
+      http.put('/v1/portal/orgs/other-org/groups/g-legal/space-profiles', async ({ request }) => {
+        saved = await request.json()
+        return HttpResponse.json({ group_id: 'g-legal', vm_profile_id: 'p-browser', space_profile_ids: ['p-default'], max_spaces: 1 })
+      }),
+    )
+    renderTab('/cloud-workspaces?tab=assignments&org=other-org')
+
+    const spaces = await screen.findByRole('region', { name: 'Spaces' })
+    await userEvent.click(within(spaces).getByRole('checkbox', { name: 'Standard' }))
+    await expect.poll(() => saved).toEqual({ profile_ids: ['p-default'], max_spaces: 1 })
   })
 
   test('says when there are no groups or apps yet', async () => {

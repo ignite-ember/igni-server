@@ -52,6 +52,7 @@ const PHRASES: Record<string, string> = {
   'POST /orgs/{org_id}/vm-profile-requests/{request_id}/approve': 'approved a workspace setup request',
   'POST /orgs/{org_id}/vm-profile-requests/{request_id}/reject': 'rejected a workspace setup request',
   'PUT /orgs/{org_id}/groups/{group_id}/vm-profile': "changed a group's workspace profile",
+  'PUT /orgs/{org_id}/groups/{group_id}/space-profiles': "changed how many workspaces a group's people may keep",
   'PUT /orgs/{org_id}/apps/{app_id}/vm-profile': "changed an app's workspace profile",
   'PUT /orgs/{org_id}/run-quota': "changed the organisation's agent limits",
   'PUT /run-caps': "changed the server's default agent limits",

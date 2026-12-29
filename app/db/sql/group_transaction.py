@@ -15,7 +15,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy import ColumnElement, func, insert, literal, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +24,7 @@ from app.db.sql.group_extensions import GroupExtensionsDB
 from app.db.sql.group_members import GroupMembersDB
 from app.db.sql.models.named_secret import GROUP_SCOPE
 from app.db.sql.models.org_group import OrgGroup
+from app.db.sql.models.org_group_vm_profile import OrgGroupVmProfile
 from app.db.sql.named_secrets import NamedSecretsDB
 from app.db.sql.schemas.group import GroupNameTaken, GroupTally
 from app.db.sql.tenancy import TenantScoped, TenantSessions
@@ -105,12 +106,29 @@ class GroupTransaction:
     async def copy_contents(
         self, *, from_group_id: str, to_group_id: str, by_user_id: str | None, at: datetime
     ) -> None:
-        """Copy one group's entries, then its extensions, into another."""
+        """Copy one group's entries, then its extensions, then its spaces settings, into another."""
         await self._entries.copy_into(
             self._session, from_group_id=from_group_id, to_group_id=to_group_id, by_user_id=by_user_id, at=at
         )
         await self._extensions.copy_into(
             self._session, from_group_id=from_group_id, to_group_id=to_group_id, by_user_id=by_user_id, at=at
+        )
+        await self._copy_spaces(from_group_id=from_group_id, to_group_id=to_group_id)
+
+    async def _copy_spaces(self, *, from_group_id: str, to_group_id: str) -> None:
+        """The profiles its people may pick for a further space, and how many spaces they may keep (§12.9)."""
+        source = await self._session.get(OrgGroup, from_group_id)
+        copy = await self._session.get(OrgGroup, to_group_id)
+        if source is None or copy is None:
+            return
+        copy.max_spaces = source.max_spaces
+        await self._session.execute(
+            insert(OrgGroupVmProfile).from_select(
+                ['group_id', 'vm_profile_id'],
+                select(literal(to_group_id), OrgGroupVmProfile.vm_profile_id).where(
+                    OrgGroupVmProfile.group_id == from_group_id
+                ),
+            )
         )
 
     # ── A person who is gone ────────────────────────────────────────

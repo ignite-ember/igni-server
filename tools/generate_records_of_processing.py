@@ -390,6 +390,11 @@ NO_PERSONAL_DATA: tuple[tuple[str, str], ...] = (
         'declares it, or with the registration it belongs to.',
     ),
     (
+        'org_group_vm_profiles',
+        "The VM profiles a group's people may pick for a further space: a group, a profile and when it "
+        'was listed. Configuration, naming nobody. Removed with the group or the profile.',
+    ),
+    (
         'org_domains',
         'The email domains each organisation claims — `acme.com`, not '
         "anybody's address — which decide the organisation a new account "

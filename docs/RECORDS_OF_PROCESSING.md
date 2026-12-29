@@ -88,7 +88,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 | Table | Held | Returned on a subject-access request | Withheld | Not personal |
 |---|---|---|---|---|
 | `organizations` | 5 | `created_at`, `display_name`, `id`, `owner_user_id`, `slug` | — | 1 |
-| `org_groups` | 3 | `created_at`, `created_by_user_id`, `name` | — | 10 |
+| `org_groups` | 3 | `created_at`, `created_by_user_id`, `name` | — | 11 |
 | `org_group_members` | 4 | `added_at`, `added_by_user_id`, `group_id`, `user_id` | — | 1 |
 | `org_group_entries` | 3 | `created_at`, `created_by_user_id`, `entry_name` | — | 13 |
 | `org_group_extensions` | 4 | `enabled_at`, `enabled_by_user_id`, `extension_id`, `group_id` | — | 1 |
@@ -254,6 +254,7 @@ The shared database holds these as well. None has a column that could name a per
 | `cloud_usage_buckets` | How many of the gateway's live snapshots the usage history sampled in each minute or fifteen minutes. Counts of snapshots, naming nobody. |
 | `service_extensions` | The extension each registered service ships to people's machines: the bundle archive itself (up to 400 MiB of wheels), its manifest, a summary of its plugin, its digest and the service's signature over it. Software, uploaded by a service and distributed to every signed-in machine once a super admin approves the service. Removed with the registration it belongs to. |
 | `extension_assets` | The files a registered service's extension runs that are not Python — a database distribution, a Java runtime, a model — one row per digest: the bytes (up to 1 GiB each), their size and the service's signature over them. Software, uploaded by a service beside its extension and distributed with it. Removed when no version the service holds declares it, or with the registration it belongs to. |
+| `org_group_vm_profiles` | The VM profiles a group's people may pick for a further space: a group, a profile and when it was listed. Configuration, naming nobody. Removed with the group or the profile. |
 | `org_domains` | The email domains each organisation claims — `acme.com`, not anybody's address — which decide the organisation a new account joins. |
 | `organisation_deletion_notices` | Which registered services have yet to confirm that an organisation was deleted: the deleted organisation's id, the service, how many calls went unconfirmed, when to call again and what the last call got back. No person is named. A row goes when its service confirms, or with the service's registration. |
 | `revoked_grants` | Sign-ins a registered service has ended (RFC 7009 revocation): a random sign-in id, the client it was at, and when it was revoked and stops mattering. No person is named — the id is only in the refresh tokens the service held. Pruned once no refresh token of the sign-in can still be valid, 30 days at most. |

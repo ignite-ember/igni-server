@@ -11,6 +11,7 @@ from sqlalchemy import (
     ForeignKey,
     func,
     Index,
+    Integer,
     Text,
     text,
     TIMESTAMP,
@@ -30,6 +31,9 @@ LOCAL_AND_CLOUD: Final = 'local_and_cloud'
 
 GroupMode = Literal['local', 'cloud', 'local_and_cloud']
 
+#: The most spaces a group may let each of its people keep, the default one included.
+MAX_SPACES: Final = 20
+
 
 class OrgGroup(TenantBase):
     __tablename__ = 'org_groups'
@@ -41,6 +45,7 @@ class OrgGroup(TenantBase):
         # ``--autogenerate`` propose swapping one for the other.
         UniqueConstraint('org_id', 'name', name='uq_org_groups_org_name'),
         CheckConstraint("mode IN ('local', 'cloud', 'local_and_cloud')", name='ck_org_groups_mode'),
+        CheckConstraint(f'max_spaces BETWEEN 1 AND {MAX_SPACES}', name='ck_org_groups_max_spaces'),
     )
 
     id: Mapped[str] = Column(Text, primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -70,6 +75,12 @@ class OrgGroup(TenantBase):
     #: The VM profile its producers' microVMs get in the cloud; null is
     #: the organisation's default profile.
     vm_profile_id: Mapped[str | None] = Column(Text, ForeignKey('vm_profiles.id', ondelete='SET NULL'), nullable=True)
+    #: How many spaces each of its people may keep, their default space
+    #: included (`docs/service-identity.md` §12.9). 1, the default, is the
+    #: one VM a person always had: nobody gains a space until an admin
+    #: raises it. The profiles they may pick for the others are
+    #: `OrgGroupVmProfile` rows.
+    max_spaces: Mapped[int] = Column(Integer, nullable=False, server_default=text('1'), default=1)
     # The group seeded with what igni ships, one per org. A flag
     # rather than a name match: an admin who renames it has adopted it,
     # and matching on 'Default' would hand them a fresh one the next

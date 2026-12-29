@@ -26,6 +26,8 @@ from app.api.base_v1.schema.vm_profiles import (
     AppAssignment,
     DEFAULT_PAUSE_MAX_S,
     GroupAssignment,
+    GroupSpaceProfiles,
+    GroupSpaceProfilesBody,
     PlatformVmCapsBody,
     ProducerVmProfile,
     VmProfileResponse,
@@ -204,6 +206,7 @@ class VmProfiles:
         builds = {build.profile_id: build for build in await self._builds.of_org(org_id)}
         groups = await self._db.groups(org_id)
         tallies = await self._group_rows.tallies(org_id, group_ids=[group.id for group in groups])
+        listed = await self._db.space_profiles(org_id)
         return VmProfilesOverview(
             org_id=org_id,
             caps=caps,
@@ -216,6 +219,8 @@ class VmProfiles:
                     name=group.name,
                     vm_profile_id=group.vm_profile_id,
                     member_count=tallies[group.id].member_count,
+                    space_profile_ids=listed.get(group.id, []),
+                    max_spaces=group.max_spaces,
                 )
                 for group in groups
             ],
@@ -318,6 +323,23 @@ class VmProfiles:
         await self._assignable(org_id, profile_id)
         if not await self._db.assign_group(org_id, group_id, profile_id):
             raise GroupNotFound()
+
+    async def set_space_profiles(self, org_id: str, group_id: str, body: GroupSpaceProfilesBody) -> GroupSpaceProfiles:
+        """The profiles a group's people may pick for a further space, and how many spaces each may keep (§12.9).
+
+        Both whole: a profile left out is taken off the list, and takes no new space.
+        """
+        for profile_id in body.profile_ids:
+            await self._profile(org_id, profile_id)
+        group = await self._db.set_space_profiles(org_id, group_id, body.profile_ids, max_spaces=body.max_spaces)
+        if group is None:
+            raise GroupNotFound()
+        return GroupSpaceProfiles(
+            group_id=group_id,
+            vm_profile_id=group.vm_profile_id,
+            space_profile_ids=(await self._db.space_profiles(org_id, [group_id])).get(group_id, []),
+            max_spaces=group.max_spaces,
+        )
 
     async def assign_app(self, org_id: str, app_id: str, profile_id: str | None) -> None:
         await self._assignable(org_id, profile_id)

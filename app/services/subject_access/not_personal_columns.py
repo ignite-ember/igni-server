@@ -166,6 +166,9 @@ NOT_PERSONAL_COLUMNS: frozenset[str] = frozenset(
         # quota, and how the node agent handled a command. Configuration
         # and plumbing; who decided or asked is classified in `personal_columns.py`.
         'org_groups.vm_profile_id',
+        # How many spaces a group lets each of its people keep (§12.9): the
+        # organisation's limit for a group, not anything about one of them.
+        'org_groups.max_spaces',
         'org_apps.vm_profile_id',
         'org_apps.group_id',
         'registered_clients.org_id',

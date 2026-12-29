@@ -15,6 +15,15 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **A group lists the VM profiles its people may pick for a further space, and how many spaces they may keep.**
+  `PUT /v1/portal/orgs/{org_id}/groups/{group_id}/space-profiles` sets both, whole, and the VM profile assignments
+  page shows and edits them per group. `max_spaces` counts each person's default space (their VM until now) and
+  starts at 1, so no group gains a space until an admin raises it; a group's own profile is always one they may
+  pick. Audited; copying a group copies both. Tenant migration t0062 (`org_group_vm_profiles`,
+  `org_groups.max_spaces`).
+
 ## [0.20.0] - 2026-12-24
 
 **Stored secrets can be kept under your own key service**, **a VM profile says whether people get a terminal and the
