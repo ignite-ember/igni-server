@@ -5961,6 +5961,16 @@
             ],
             "title": "Name"
           },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProducerRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "producer": {
             "$ref": "#/components/schemas/ProducerRef"
           },
@@ -14004,6 +14014,88 @@
         "title": "OrganisationOwnedRow",
         "type": "object"
       },
+      "OrganisationSpace": {
+        "description": "A person's further space, as an admin of their organisation sees it (§17.8).",
+        "properties": {
+          "active": {
+            "description": "Its VM may run: false while its person is deactivated or their group runs igni only locally",
+            "title": "Active",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When its VM last signed in or was used by a client or a scheduled run; null for never",
+            "title": "Last Used At"
+          },
+          "legal_hold": {
+            "description": "Its person is under a legal hold: erased, its data is kept until the hold is released",
+            "title": "Legal Hold",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/SpaceOwner"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/SpaceProfileRef",
+            "description": "The profile it runs on"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "owner",
+          "profile",
+          "active",
+          "legal_hold",
+          "created_at",
+          "last_used_at"
+        ],
+        "title": "OrganisationSpace",
+        "type": "object"
+      },
+      "OrganisationSpaces": {
+        "description": "`GET /v1/portal/orgs/{org_id}/spaces`: every further space of the organisation's people.",
+        "properties": {
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          },
+          "spaces": {
+            "items": {
+              "$ref": "#/components/schemas/OrganisationSpace"
+            },
+            "title": "Spaces",
+            "type": "array"
+          }
+        },
+        "required": [
+          "org_id",
+          "spaces"
+        ],
+        "title": "OrganisationSpaces",
+        "type": "object"
+      },
       "OutputLimitSource": {
         "description": "Who decided a model's maximum output: an admin on the model, the connection, or the server's own listing.",
         "enum": [
@@ -18629,6 +18721,44 @@
           "name"
         ],
         "title": "SpaceGroup",
+        "type": "object"
+      },
+      "SpaceOwner": {
+        "description": "The person whose space it is, for display.",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "full_name"
+        ],
+        "title": "SpaceOwner",
         "type": "object"
       },
       "SpacePage": {
@@ -36604,6 +36734,110 @@
         "summary": "Set Quota",
         "tags": [
           "Portal - Spaces"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/spaces": {
+      "get": {
+        "description": "Every further space of the organisation's people, with its owner, its profile and its last use.",
+        "operationId": "people_spaces_v1_portal_orgs__org_id__spaces_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganisationSpaces"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "People Spaces",
+        "tags": [
+          "Portal - Cloud use"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/spaces/{space_id}": {
+      "delete": {
+        "description": "Erase a person's further space: its VM, volume and keys go, or wait for a legal hold on them. Audited.",
+        "operationId": "erase_space_v1_portal_orgs__org_id__spaces__space_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space_id",
+            "required": true,
+            "schema": {
+              "title": "Space Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "`{\"error\": \"space_not_found\"}`: nobody here has a space by that id"
+          },
+          "409": {
+            "description": "`{\"error\": \"default_space_kept\"}`: a person's default space goes only with them"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Erase Space",
+        "tags": [
+          "Portal - Cloud use"
         ]
       }
     },

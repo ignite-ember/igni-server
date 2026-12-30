@@ -28,9 +28,10 @@ class FeedErasures(FeedTransaction):
         scheduled = await self._hold(
             await self._person_rows(user_id, org_id), held=held, released=self._after_retention
         )
-        # Their own spaces' rows are held with them; a removed one, released, is erased at once, as when it went.
+        # Their own spaces' rows are held with them. A removed one, released, is erased after what it was removed
+        # under: at once for one deleted, the retention for one that went with them.
         return scheduled + await self._hold(
-            await self._space_rows(user_id, org_id), held=held, released=self._at_once, mark_removed=True
+            await self._space_rows(user_id, org_id), held=held, released=self._after_retention, mark_removed=True
         )
 
     async def reschedule_app(self, org_id: str, app_id: str, *, held: bool) -> list[Scheduled]:
@@ -116,14 +117,14 @@ class FeedErasures(FeedTransaction):
     async def discard_person(
         self, org_id: str, user_id: str, incarnation: str | None, *, by_user_id: str
     ) -> list[Scheduled]:
-        """A removed member's incarnations (or the one named) erased now instead of after the retention.
+        """A removed member's incarnations and spaces (or the one named) erased now instead of after the retention.
 
         The caller has made sure no legal hold stands. One already due is
         left as it is.
         """
         now = datetime.now(timezone.utc)
         moved: list[ProducerFeedEntry] = []
-        for row in await self._person_rows(user_id, org_id):
+        for row in [*await self._person_rows(user_id, org_id), *await self._space_rows(user_id, org_id)]:
             if not row.removed or row.erasure_done_at is not None or incarnation not in (None, row.incarnation):
                 continue
             if row.erase_at is not None and row.erase_at <= now:

@@ -22,6 +22,7 @@ from app.db.sql.team import TeamDB
 from app.db.sql.user import UserDB
 from app.security.account_domains import email_domain
 from app.services.cloud.named_secrets import NamedSecrets
+from app.services.cloud.person_spaces import PersonSpaces
 from app.services.cloud.producer_feed import ProducerFeed
 from app.services.cloud.vm_credentials import VmCredentials
 from app.services.devices.administration import OrganisationDevices
@@ -313,3 +314,5 @@ class TeamService:
         await ApiKeys().revoke_person(user_id, org_ids=[current_user.org_id])
         await OrganisationDevices().revoke_person(user_id, by=current_user.user_id, org_ids=[current_user.org_id])
         await NamedSecrets().forget_person(current_user.org_id, user_id)
+        # The feed removed their spaces with them; the spaces themselves go now, so none is theirs if they come back.
+        await PersonSpaces().forget_person(current_user.org_id, user_id)

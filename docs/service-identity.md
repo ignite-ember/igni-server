@@ -1136,8 +1136,9 @@ GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000,
 - **`removed`:** the owner removed the producer for good: it is never
   usable again, and its VM is suspended at once; the gateway **erases
   its state, volume and keys at `erase_at`** (§18). Only: a space deleted by
-  its app; an app deleted (and its spaces with it); a person **removed
-  from the organisation** (the organisation owns that VM's data), their
+  its app, its person or an admin; an app deleted (and its spaces with it);
+  a person **removed from the organisation**, their spaces with them (the
+  organisation owns those VMs' data), their
   account deleted, or the person erased (`POST /v1/portal/erasure`); an
   organisation deleted (every producer of it). A removed row is always
   `active: false` and is never changed again but for `erase_at`.
@@ -1147,7 +1148,8 @@ GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000,
   organisation's igni database: `igni-cloud db erase-producer --org
   <org_id> --producer <kind>:<id> --incarnation <incarnation>`, §18.3): at once for a space, an app, an
   account or an organisation deleted and for a person erased on request;
-  the organisation's retention after a member's removal. `null` while a
+  the organisation's retention after a member's removal, their spaces
+  included. `null` while a
   legal hold stands (or on a row that is not removed). A hold placed or
   released lists the row again with the new `erase_at`.
 - **`incarnation`:** which life of the producer the row is, and so which
@@ -2584,7 +2586,9 @@ declaring an app's spaces in the organisation, so requests at once never
 pass the limit or share a name. A person's spaces are in their
 subject-access export (`things_they_created.spaces`); deleting their
 account, or erasing them (`POST /v1/portal/erasure`), deletes every space
-of theirs in the organisation as `DELETE` does.
+of theirs in the organisation as `DELETE` does. Removing them from the
+organisation deletes every one too, their VMs kept as long as their own
+is; an admin sees and erases people's spaces (§17.8).
 
 ### 17.7 A person's space in the cloud: the feed, its credential, its VM
 
@@ -2608,9 +2612,11 @@ producer is `person:<id>`, exactly as before.
 - `active` while its person is an active member whose group may use the
   cloud; a group that runs igni only locally lists it inactive with
   `inactive_reason: "group_local_only"`, as their own VM. A person
-  deactivated or removed has it inactive, not removed.
+  deactivated has it inactive, not removed.
 - `legal_hold` is its person's: a hold on them holds their spaces.
-- Deleted, it is `removed` with `erase_at` now; its `owner` stays.
+- Deleted, by its person or an admin, it is `removed` with `erase_at`
+  now; removed with its person, `erase_at` is their own VM's (§17.8). Its
+  `owner` stays.
 - `incarnation` is the space's id and never changes: a space deleted and
   made again under the same name is a new id.
 
@@ -2698,10 +2704,36 @@ space's, or the person's own VM's.
 The node agent's other per-producer calls (`.../producers/space/{id}/...`:
 commands, events, volumes) know a person's further space as they know an
 app's. Like the person's own VM, it is never erased for inactivity
-(`vm-resets` is a 409): it is kept until they delete it. In the subject-access export the person's
+(`vm-resets` is a 409): it is kept until they or an admin delete it, or they are removed. In the subject-access export the person's
 `producer_feed`, `vm_credentials`, `vm_commands`, `events`,
 `producer_volumes`, `vm_killed_events`, `vm_refused_wakes`, `docchain_ask_spaces`,
 `producer_exports` and `vm_usage` include their spaces'.
+
+### 17.8 Admins see and erase people's spaces
+
+An org admin (or the super admin) sees every further space of the
+organisation's people and may erase one. A default space is not listed:
+it is the person's own VM, which goes only with them (§18.5). An app's
+spaces are the app's (§17.1).
+
+| Call | Does |
+|---|---|
+| `GET /v1/portal/orgs/{org_id}/spaces` | `{"org_id", "spaces": [{id, name, "owner": {id, email, full_name}, "profile": {id, name}, "active", "legal_hold", "created_at", "last_used_at"}]}`, by the owner's address, then the name. `profile`, `active` and `legal_hold` are what the feed says of it (§17.7): the profile it runs on, not always the one picked. `last_used_at` is when its VM last signed in, or was used by a client or a scheduled run; null for never |
+| `DELETE /v1/portal/orgs/{org_id}/spaces/{space_id}` | 204. The space is deleted as if its person had: its credential is revoked, its pending events are dropped, and the gateway erases its VM, volume and keys. Audited with `{"person", "space_name", "profile_id"}`. 409 `default_space_kept`; 404 `space_not_found` for an app's, another organisation's or none — `{"error", "detail"}`, as §17.6 |
+
+Under a **legal hold** on its person (§18.2) an erased space is gone at
+once and cannot be used again; its data waits (`erase_at: null`), and is
+erased when the hold is released.
+
+**A person removed from the organisation loses all their spaces with
+their own VM.** The feed lists each `removed` as they go, whichever way
+their membership ended, with the `erase_at` of their own VM: the
+removal plus the organisation's retention, or null under a legal hold
+(§18.1). Added again, they start with their default space alone. An
+account deleted, or a person erased on request, takes their spaces at
+once. A person **deactivated** — by an admin, or by their directory over
+SCIM, whose `DELETE` deactivates too — keeps them, suspended, as they
+keep their own VM: removing them on the Team page is what erases both.
 
 ## 18. Retention: how long a removed member's VM is kept
 
@@ -2716,10 +2748,10 @@ the feed, and every step of it audited.
 
 | What | Erased |
 |---|---|
-| a person removed from an organisation | `removed_member_retention_days` after the removal (default **30**; `0` at once), unless a legal hold stands |
+| a person removed from an organisation, their own spaces with them (§17.8) | `removed_member_retention_days` after the removal (default **30**; `0` at once), unless a legal hold stands |
 | a person erased on request (`POST /v1/portal/erasure`) | at once, overriding the retention — **refused while a legal hold stands** (409, saying where; the refusal is audited) |
 | a person's account deleted; a space or an app deleted or **discarded**; an organisation deleted | at once |
-| a removed member's VM **discarded** by an org admin (§18.5) | at once, overriding the retention — **refused while a legal hold stands** (409, naming it) |
+| a removed member's VM and spaces **discarded** by an org admin (§18.5) | at once, overriding the retention — **refused while a legal hold stands** (409, naming it) |
 
 | Call | Who | Does |
 |---|---|---|
@@ -2862,19 +2894,22 @@ request, with `{"why": "discarded", "erasure", "fresh_app"}`.
 Audited as the portal request and, per incarnation, `why: "discarded"`
 in the erasure trail. An export of that incarnation (§18.4) still
 requested or ready is not ended by the discard, but none can be taken
-once the erasure is done; the portal warns.
+once the erasure is done; the portal warns. Their spaces' VMs (§17.8) are
+discarded with theirs; `incarnation` may name one space's instead, its id.
 
 **Where each erasure stands** — `GET /v1/portal/orgs/{org_id}/erasures`
 (its org admins, super admin) → `{"org_id", "erasures": [...]}`, every
 removed or discarded producer the feed still keeps (§11.3), newest first:
 
 ```
-{"producer": {"kind", "id"}, "name", "incarnation", "removed_at", "erase_at",
+{"producer": {"kind", "id"}, "owner": {"kind": "person", "id"} | null, "name", "incarnation", "removed_at", "erase_at",
  "state": "scheduled" | "held" | "erasing" | "erased", "erased_at", "legal_hold",
  "exports", "discarded_by_user_id", "discarded_at"}
 ```
 
-`name` is the person's email, or the app's name when it was discarded.
+`owner` is the person a space of their own belonged to, null for anything
+else. `name` is the person's email — a space's person's too — or the
+app's name when it was discarded.
 `erasing` means due and not yet reported done by the gateway; `erased`
 that it was (§18.3).
 

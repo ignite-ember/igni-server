@@ -90,6 +90,22 @@ class ProducerFeedDB(SQLAlchemySessionManager, metaclass=SingletonMeta):
         async with self.session_scope() as session:
             return sorted(str(org_id) for org_id in (await session.execute(query)).scalars().all() if org_id)
 
+    async def live(self, org_id: str, kind: str, producer_ids: list[str]) -> dict[str, ProducerFeedEntry]:
+        """The row of each of these producers the feed lists and has not reported removed."""
+        found: dict[str, ProducerFeedEntry] = {}
+        async with self.session_scope() as session:
+            for part in chunks(producer_ids):
+                rows = await session.execute(
+                    select(ProducerFeedEntry).where(
+                        ProducerFeedEntry.org_id == org_id,
+                        ProducerFeedEntry.producer_kind == kind,
+                        ProducerFeedEntry.producer_id.in_(part),
+                        ProducerFeedEntry.removed.is_(False),
+                    )
+                )
+                found.update({row.producer_id: row for row in rows.scalars().all()})
+        return found
+
     async def removed_in(self, org_id: str) -> list[ProducerFeedEntry]:
         """Every removed incarnation of the organisation's producers the feed still keeps, newest first."""
         async with self.session_scope() as session:

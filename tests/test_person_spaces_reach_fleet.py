@@ -182,14 +182,14 @@ class TestTheFeed:
         assert (row['removed'], row['owner']) == (True, {'kind': 'person', 'id': legal['ada']})
         assert row['erase_at'] is not None
 
-    async def test_a_person_removed_has_them_inactive(self, client, acme, gateway, legal):
-        """Inactive, not removed: removing a person's spaces with them is SRV-13's."""
+    async def test_a_person_removed_has_them_removed_too(self, client, acme, gateway, legal):
+        """With their own VM, and as long kept (§17.8, `test_admins_see_and_erase_peoples_spaces.py`)."""
         assert await _feed(client, gateway, 'space', legal['space'])
         response = await client.delete(f'/portal/team/{legal["ada"]}', headers=acme.admin)
         assert response.status_code < 300, response.text
 
         row = (await _feed(client, gateway, 'space', legal['space']))[-1]
-        assert (row['active'], row['owner']) == (False, {'kind': 'person', 'id': legal['ada']})
+        assert (row['removed'], row['active'], row['owner']) == (True, False, {'kind': 'person', 'id': legal['ada']})
 
     async def test_the_platform_may_ask_after_it(self, client, acme, gateway, legal):
         """A producer route the node agent calls knows the space, as it knows an app's."""
@@ -198,7 +198,6 @@ class TestTheFeed:
         )
 
         assert response.status_code == 200, response.text
-
 
     async def test_it_is_never_erased_for_inactivity(self, client, acme, gateway, legal):
         response = await client.post(

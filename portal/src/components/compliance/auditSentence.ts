@@ -56,6 +56,7 @@ const PHRASES: Record<string, string> = {
   'POST /me/spaces': 'made a cloud workspace of their own',
   'PATCH /me/spaces/{space_id}': 'changed one of their cloud workspaces',
   'DELETE /me/spaces/{space_id}': 'deleted one of their cloud workspaces',
+  'DELETE /orgs/{org_id}/spaces/{space_id}': "deleted someone's cloud space",
   'PUT /orgs/{org_id}/apps/{app_id}/vm-profile': "changed an app's workspace profile",
   'PUT /orgs/{org_id}/run-quota': "changed the organisation's agent limits",
   'PUT /run-caps': "changed the server's default agent limits",

@@ -87,7 +87,9 @@ class ErasureRecord(BaseModel):
     """A removed or discarded producer's VM and where its erasure stands (§18.5)."""
 
     producer: ProducerRef
-    #: The person's email, or the app's name when it was discarded; null when unknown.
+    #: Whose space it was, for a person's own (§17.6); null for anything else.
+    owner: ProducerRef | None = None
+    #: The person's email (a space's person's too), or the app's name when it was discarded; null when unknown.
     name: str | None
     incarnation: str
     removed_at: datetime | None

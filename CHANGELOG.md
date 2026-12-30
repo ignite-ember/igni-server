@@ -17,6 +17,13 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ### Added
 
+- **Admins see and erase the spaces people make, and a removed person's go with them** (SRV-13,
+  `docs/service-identity.md` §17.8). `GET /v1/portal/orgs/{org_id}/spaces` lists every further space with its owner,
+  profile and last use; `DELETE /v1/portal/orgs/{org_id}/spaces/{space_id}` erases one as its person could, audited
+  with whose it was. Cloud workspaces has a **People's spaces** tab for both. Removing somebody from the organisation
+  now removes their spaces from the producers feed with their own VM, kept for the same retention and under the same
+  legal hold (they were left inactive); a discard (`POST …/members/{user_id}/discard`) covers them, and
+  `GET …/erasures` names a space's `owner`. Deactivation, by an admin or over SCIM, still only suspends them.
 - **A decision on an ask from a person's further space wakes that space** (SRV-6, `docs/docchain-decisions.md`).
   DocChain's watch event names the ask and its person, not where it was raised, so the decision used to wake the
   person's desktop or default VM while the run waited in the space. igni in a further space now records each ask it
