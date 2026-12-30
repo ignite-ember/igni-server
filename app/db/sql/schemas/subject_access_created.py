@@ -4,7 +4,7 @@ One row model per statement in `CreatedThingsDB.things_they_created`,
 its fields exactly the statement's columns in the same order (see
 `SubjectRow`).
 
-Just over 300 lines, and kept whole: it is 22 row models for the one
+Just over 300 lines, and kept whole: it is 28 row models for the one
 read, and splitting them would part rows that one statement group returns.
 """
 
@@ -41,6 +41,13 @@ class GroupExtensionRow(SubjectRow):
     group_id: str
     extension_id: str
     enabled_at: datetime
+
+
+class GroupApproverNamedRow(SubjectRow):
+    """`org_group_approvers`: somebody they named to decide a group's asks. Who, is the other person's and not given."""
+
+    group_id: str
+    added_at: datetime
 
 
 class CreatedAppRow(SubjectRow):
@@ -205,6 +212,14 @@ class VmRefusedWakeRow(SubjectRow):
     recorded_at: datetime
 
 
+class DocChainAskSpaceRow(SubjectRow):
+    """`docchain_ask_spaces`: a DocChain ask igni in one of their further spaces raised, and that space."""
+
+    slug: str
+    space_id: str
+    recorded_at: datetime
+
+
 class McpApprovalRow(SubjectRow):
     """`person_mcp_approvals` they gave."""
 
@@ -213,11 +228,49 @@ class McpApprovalRow(SubjectRow):
     approved_at: datetime
 
 
+class DeviceRow(SubjectRow):
+    """`devices`: a phone they registered to sign their decisions, or revoked."""
+
+    id: str
+    user_id: str
+    platform: str
+    name: str
+    attestation: str
+    attested: bool
+    security_level: str
+    app_attest_key_id: str | None
+    created_at: datetime
+    revoked_at: datetime | None
+    revoked_by: str | None
+    push_provider: str | None
+    push_environment: str | None
+    push_token_at: datetime | None
+
+
+class DeviceKeyRow(SubjectRow):
+    """`device_keys`: the signing keys of a phone they registered."""
+
+    device_id: str
+    role: str
+    kid: str
+
+
 class EventsOwnerRow(SubjectRow):
     """`person_event_owner`: which side they chose to receive their service events."""
 
     owner: str
     updated_at: datetime
+
+
+class PersonSpaceRow(SubjectRow):
+    """`app_spaces` of their own (§17.6): their cloud machines, the default one among them."""
+
+    id: str
+    name: str
+    vm_profile_id: str | None
+    is_default: bool
+    created_at: datetime
+    last_used_at: datetime | None
 
 
 class ReceivedNotificationRow(SubjectRow):
@@ -275,10 +328,12 @@ class AppLegalHoldRow(SubjectRow):
 
 
 class ProducerFeedRow(SubjectRow):
-    """`producer_feed`: what the gateway was last told about their VM."""
+    """`producer_feed`: what the gateway was last told about their VM, and their own spaces' (§17.7)."""
 
     producer_kind: str
     producer_id: str
+    #: Them, for one of their own spaces; null for their own VM.
+    owner_user_id: str | None = None
     active: bool
     #: Why they are listed inactive although a member: `group_local_only`.
     inactive_reason: str | None
@@ -340,6 +395,7 @@ class ThingsTheyCreated(BaseModel):
     groups: list[CreatedGroupRow]
     group_entries: list[GroupEntryRow]
     group_extensions: list[GroupExtensionRow]
+    group_approvers: list[GroupApproverNamedRow]
     apps: list[CreatedAppRow]
     app_extensions: list[AppExtensionRow]
     vm_profiles: list[VmProfileRow]
@@ -353,8 +409,12 @@ class ThingsTheyCreated(BaseModel):
     producer_volumes: list[ProducerVolumeRow]
     vm_killed_events: list[VmKilledEventRow]
     vm_refused_wakes: list[VmRefusedWakeRow]
+    docchain_ask_spaces: list[DocChainAskSpaceRow]
     mcp_approvals: list[McpApprovalRow]
+    devices: list[DeviceRow]
+    device_keys: list[DeviceKeyRow]
     events_owner: list[EventsOwnerRow]
+    spaces: list[PersonSpaceRow]
     notifications: list[ReceivedNotificationRow]
     producer_exports: list[ProducerExportRow]
     revocations: list[RevocationRow]

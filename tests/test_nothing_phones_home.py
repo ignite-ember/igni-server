@@ -298,6 +298,67 @@ class TestNoHostIsNamedWithoutAReason:
         assert not empty, f'allow-list entries with no real reason: {empty}'
 
 
+class TestThePushRelayIsTheOnlyHostPushesAdd:
+    """SRV-7. A locked phone hears of an ask only through igni's push relay,
+    so a deployment that wants that sends the relay an organisation's id, an
+    ask's slug and its approvers' phones' push tokens. That is a choice the
+    operator makes, not a default, and not one an air-gapped deployment can
+    make. These hold the setting to that; the runtime proofs, that nothing
+    leaves with the relay off and only the relay's host is reached with it
+    on, are in `test_igni_reaches_nothing_outside_the_network.py`
+    (`TestApprovalPushes`).
+    """
+
+    _NAMES = ('PUSH_RELAY_ENABLED', 'PUSH_RELAY_KEY', 'PUSH_RELAY_URL', 'IGNI_AIR_GAPPED')
+
+    def _settings(self, monkeypatch, **values):
+        from app.config import Settings
+
+        for name in self._NAMES:
+            monkeypatch.delenv(name, raising=False)
+        return Settings(_env_file=None, **values)
+
+    def test_it_is_off_unless_the_operator_turns_it_on(self, monkeypatch):
+        unset = self._settings(monkeypatch)
+        a_key_alone = self._settings(monkeypatch, push_relay_key='igr_key')
+
+        assert (unset.push_relay_enabled, unset.push_relay_on) == (False, False)
+        assert a_key_alone.push_relay_on is False
+
+    def test_turned_on_it_needs_the_relays_address_and_the_deployments_key(self, monkeypatch):
+        relay = 'https://push.example.test'
+        on = {'push_relay_enabled': True}
+
+        assert self._settings(monkeypatch, **on).push_relay_on is False
+        assert self._settings(monkeypatch, **on, push_relay_key='igr_key').push_relay_on is False
+        assert self._settings(monkeypatch, **on, push_relay_url=relay).push_relay_on is False
+        assert self._settings(monkeypatch, **on, push_relay_url='  ', push_relay_key='igr_key').push_relay_on is False
+        assert self._settings(monkeypatch, **on, push_relay_url=relay, push_relay_key='igr_key').push_relay_on is True
+
+    def test_air_gapped_keeps_it_off_whatever_else_is_set(self, monkeypatch):
+        monkeypatch.setenv('IGNI_AIR_GAPPED', '1')
+        from app.config import Settings
+
+        gapped = Settings(
+            _env_file=None,
+            push_relay_enabled=True,
+            push_relay_url='https://push.example.test',
+            push_relay_key='igr_key',
+        )
+
+        assert gapped.igni_air_gapped is True
+        assert gapped.push_relay_on is False
+
+    def test_no_relay_address_is_built_in(self):
+        """The operator sets the address Ignite Ember gives with the key: until
+        then pushes stay off, and the code names no host of Ignite Ember's."""
+        from app.config import Settings
+
+        assert Settings.model_fields['push_relay_url'].default == ''
+        ours = sorted(h for h in _hosts_named_in_app() if h == 'igni.sh' or h.endswith('.igni.sh'))
+        assert ours == []
+
+
 class TestNoTelemetryDependency:
     def test_the_python_lock_has_none(self):
         """`uv.lock` rather than `pyproject.toml`: a telemetry package

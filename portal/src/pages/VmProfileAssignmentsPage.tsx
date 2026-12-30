@@ -1,10 +1,13 @@
 /**
- * Who gets which cloud workspace profile, read-only: each group's, which
- * everyone in it and each app in it gets, and each app in no group's own.
- * Each profile chip links to the one place it is changed: a group's page,
- * or the Cloud tab of an app in no group. A super admin may open any
- * organisation's with `?org=`; another organisation's group and app pages
- * are not theirs to open, so there each row keeps its picker.
+ * Who gets which cloud workspace profile: each group's, which everyone in
+ * it and each app in it gets, and each app in no group's own. Each profile
+ * chip links to the one place it is changed: a group's page, or the Cloud
+ * tab of an app in no group. A super admin may open any organisation's with
+ * `?org=`; another organisation's group and app pages are not theirs to
+ * open, so there each row keeps its picker.
+ *
+ * Each group's spaces are set here (service-identity §12.9): how many cloud
+ * workspaces each of its people may keep, and the profiles they may pick.
  */
 
 import { useQuery } from '@tanstack/react-query'
@@ -14,6 +17,7 @@ import client from '../api/client'
 import { refusalOf } from '../api/refusal'
 import { appsIn, cloudProfileOf, groupProfileReaches } from '../components/profiles/assignments'
 import { CloudProfileSetting } from '../components/profiles/CloudProfileSetting'
+import { GroupSpacesSetting } from '../components/profiles/GroupSpacesSetting'
 import { ProfileChip } from '../components/profiles/ProfileChip'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useMe } from '../hooks/useMe'
@@ -77,6 +81,23 @@ function OwnProfileRow({ app, overview }: { app: AppAssignment; overview: VmProf
   )
 }
 
+const SPACES =
+  "How many cloud workspaces each person in a group may keep, their default one included, and the profiles they may pick for the others. A group's own profile is always one of them."
+
+/** Each group's spaces: how many each person may keep, and the profiles they may pick. Saved as each changes. */
+function SpacesSection({ orgId, overview }: { orgId: string; overview: VmProfilesOverview }) {
+  // With no group there is nobody to give a space; the Groups section already says so.
+  if (overview.groups.length === 0) return null
+  return (
+    <DetailSection title="Spaces" count={overview.groups.length} description={SPACES}>
+      {overview.groups.map((group) => (
+        // Keyed by the stored limit too, so the field starts again from what the server holds.
+        <GroupSpacesSetting key={`${group.id}:${group.max_spaces ?? 1}`} orgId={orgId} group={group} overview={overview} />
+      ))}
+    </DetailSection>
+  )
+}
+
 /** Another organisation's: its groups and apps with their pickers, since their pages are not this admin's to open. */
 function OtherOrgSections({ orgId, overview }: { orgId: string; overview: VmProfilesOverview }) {
   return (
@@ -100,6 +121,7 @@ function OtherOrgSections({ orgId, overview }: { orgId: string; overview: VmProf
           />
         ))}
       </DetailSection>
+      <SpacesSection orgId={orgId} overview={overview} />
       <DetailSection title="Apps" count={overview.apps.length}>
         {overview.apps.length === 0 && <p className="help-line">No apps yet.</p>}
         {overview.apps.map((app) =>
@@ -169,6 +191,8 @@ export function VmProfileAssignmentsPage({ frame }: { frame: PageFrame }) {
               <GroupRow key={group.id} group={group} mode={modeOf(group.id)} overview={data} />
             ))}
           </DetailSection>
+
+          <SpacesSection orgId={orgId} overview={data} />
 
           <DetailSection title="Apps" count={data.apps.length}>
             {data.apps.length === 0 && <p className="help-line">No apps yet.</p>}

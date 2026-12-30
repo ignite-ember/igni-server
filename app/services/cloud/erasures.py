@@ -78,13 +78,19 @@ class Erasures:
             return 'held'
         return 'erasing' if row.erase_at <= (now or datetime.now(timezone.utc)) else 'scheduled'
 
+    @staticmethod
+    def _person_of(row: ProducerFeedEntry) -> str | None:
+        """The person whose VM it was: their own, or one of their spaces'. None for an app or its space."""
+        return row.producer_id if row.producer_kind == PERSON else row.owner_user_id
+
     async def _names(self, rows: builtins.list[ProducerFeedEntry]) -> dict[str, str]:
         names: dict[str, str] = {}
         for row in rows:
-            if row.producer_kind == PERSON and row.producer_id not in names:
-                user = await self._users.get_by_user_id(row.producer_id)
+            person = self._person_of(row)
+            if person is not None and person not in names:
+                user = await self._users.get_by_user_id(person)
                 if user is not None and user.email:
-                    names[row.producer_id] = str(user.email)
+                    names[person] = str(user.email)
         return names
 
     async def _live_exports(self, org_id: str) -> dict[tuple[str, str], int]:
@@ -100,7 +106,8 @@ class Erasures:
     ) -> ErasureRecord:
         return ErasureRecord(
             producer=ProducerRef.stored(row.producer_kind, row.producer_id),
-            name=row.discarded_label or names.get(row.producer_id),
+            owner=ProducerRef(kind=PERSON, id=row.owner_user_id) if row.owner_user_id else None,
+            name=row.discarded_label or names.get(self._person_of(row) or ''),
             incarnation=row.incarnation,
             removed_at=row.removed_at,
             erase_at=row.erase_at,
@@ -134,19 +141,21 @@ class Erasures:
     async def discard_member(
         self, authority: OrgAuthority, *, user_id: str, incarnation: str | None
     ) -> DiscardedMember:
-        """A removed member's VM erased now, instead of after the retention. Never a current member's."""
+        """A removed member's VM and spaces erased now, instead of after the retention. Never a current member's."""
         org_id = authority.org_id
         hold = await self._retention.hold(org_id, user_id)
         if hold is not None:
             raise LegalHoldStands(placed_at=hold.placed_at, reason=hold.reason)
         await self._feed.drain()
+        now = datetime.now(timezone.utc)
         rows = [
             row
             for row in await self._feed_rows.removed_in(org_id)
-            if row.producer_kind == PERSON
-            and row.producer_id == user_id
+            if self._person_of(row) == user_id
             and incarnation in (None, row.incarnation)
             and row.erasure_done_at is None
+            # A space already due — one they deleted themselves — is nothing waiting.
+            and (row.producer_kind == PERSON or row.erase_at is None or row.erase_at > now)
         ]
         if not rows:
             member = await self._team.get_member(org_id, user_id)
@@ -154,7 +163,8 @@ class Erasures:
                 raise CurrentMemberKept()
             raise NothingToDiscard()
         await self._feed.discard_person(org_id, user_id, incarnation, by_user_id=authority.user_id)
-        return DiscardedMember(erasures=await self.of(org_id, kind=PERSON, producer_id=user_id))
+        theirs = [row for row in await self._feed_rows.removed_in(org_id) if self._person_of(row) == user_id]
+        return DiscardedMember(erasures=await self._records(org_id, theirs))
 
     async def done(
         self, org_id: str, *, producer: ProducerRef, body: ErasureDoneBody, by_client_id: str

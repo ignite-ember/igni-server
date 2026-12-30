@@ -1,5 +1,8 @@
 """Whether a person has a cloud igni to use from the desktop, where its gateway is, and who owns their events.
 
+With it, the person's spaces (§17.6): the default one, which the rest of
+the answer describes, first.
+
 igni server answers *whether*; the gateway answers *how it is right
 now* (asleep, waking, running, signed in) on its own `GET /v1/me`, to a
 token it already accepts. igni server never asks the gateway (igni-core
@@ -34,6 +37,7 @@ from app.db.sql.producer_feed import ProducerFeedDB
 from app.db.sql.schemas.group import GroupSummary
 from app.security.producer import ProducerCaller
 from app.services.cloud.events_owner import EventOwners
+from app.services.cloud.person_spaces import PersonSpaces
 from app.services.deployment_licence.service import DeploymentLicence
 from app.services.licence import Module, Operation
 from app.services.portal.default_group import DefaultGroup
@@ -48,12 +52,14 @@ class CloudDiscoveries:
         members: GroupMembersDB | None = None,
         feed: ProducerFeedDB | None = None,
         owners: EventOwners | None = None,
+        spaces: PersonSpaces | None = None,
     ) -> None:
         self._licence = licence
         self._default_group = default_group or DefaultGroup()
         self._members = members or GroupMembersDB()
         self._feed = feed or ProducerFeedDB()
         self._owners = owners or EventOwners()
+        self._spaces = spaces or PersonSpaces(default_group=self._default_group)
 
     @staticmethod
     def gateway_url() -> str | None:
@@ -73,6 +79,7 @@ class CloudDiscoveries:
             events_owner=await self._owners.of(org_id, caller.id),
             group=CloudGroup(id=group.id, name=group.name) if group is not None else None,
             producer=f'{caller.kind}:{caller.id}',
+            spaces=await self._spaces.listed(org_id, caller.id),
         )
 
     async def set_events_owner(self, caller: ProducerCaller, owner: EventsOwner) -> CloudDiscoveryChange:

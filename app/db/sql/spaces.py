@@ -1,4 +1,9 @@
-"""An app's spaces, in the organisation's own database; the limits on them, on the shared plane."""
+"""An app's spaces, in the organisation's own database; the limits on them, on the shared plane.
+
+`app_spaces` also holds people's own spaces (§17.6), which `PersonSpacesDB`
+reads and writes. Everything here is about an app's: a person's space is
+never returned, counted or listed by `SpacesDB`.
+"""
 
 from __future__ import annotations
 
@@ -17,7 +22,10 @@ from app.utils.singleton import SingletonMeta
 
 #: Serialises declaring spaces within one organisation's database, so two
 #: at once cannot both pass the count.
-_SPACES_LOCK = 0x5350414345
+SPACES_LOCK = 0x5350414345
+
+#: An app's space, not a person's.
+_AN_APPS = AppSpace.owner_user_id.is_(None)
 
 
 class SpaceLimitReached(Exception):
@@ -26,8 +34,10 @@ class SpaceLimitReached(Exception):
 
 class SpacesDB(TenantData):
     async def get(self, org_id: str, space_id: str) -> AppSpace | None:
+        """The app's space by this id; None for none, or for a person's."""
         async with self.session_scope(org_id) as session:
-            return await session.get(AppSpace, space_id)
+            found = await session.get(AppSpace, space_id)
+            return found if found is not None and found.owner_kind == 'app' else None
 
     async def by_external(self, org_id: str, app_id: str, external_id: str) -> AppSpace | None:
         async with self.session_scope(org_id) as session:
@@ -45,7 +55,7 @@ class SpacesDB(TenantData):
         so the limits hold when declarations race.
         """
         async with self.session_scope(org_id) as session:
-            await session.execute(text('SELECT pg_advisory_xact_lock(:k)'), {'k': _SPACES_LOCK})
+            await session.execute(text('SELECT pg_advisory_xact_lock(:k)'), {'k': SPACES_LOCK})
             found = (
                 (
                     await session.execute(
@@ -66,7 +76,7 @@ class SpacesDB(TenantData):
                 if int(count or 0) >= per_app:
                     raise SpaceLimitReached(f'This app may have at most {per_app} spaces')
             if per_org is not None:
-                count = await session.scalar(select(func.count()).select_from(AppSpace))
+                count = await session.scalar(select(func.count()).select_from(AppSpace).where(_AN_APPS))
                 if int(count or 0) >= per_org:
                     raise SpaceLimitReached(f'This organisation may have at most {per_org} spaces')
             session.add(space)
@@ -82,25 +92,28 @@ class SpacesDB(TenantData):
             return list(rows.scalars().all())
 
     async def remove(self, org_id: str, space_ids: list[str]) -> None:
-        """Delete the spaces, and their secrets with them."""
+        """Delete the spaces, and their secrets with them — an app's or a person's."""
         async with self.session_scope(org_id) as session:
             for part in chunks(space_ids):
                 await session.execute(NamedSecretsDB.forgetting(SPACE_SCOPE, part))
                 await session.execute(delete(AppSpace).where(AppSpace.id.in_(part)))
 
     async def count(self, org_id: str) -> int:
+        """How many spaces the organisation's apps have; people's own are not counted against these limits."""
         async with self.session_scope(org_id) as session:
-            return int(await session.scalar(select(func.count()).select_from(AppSpace)) or 0)
+            return int(await session.scalar(select(func.count()).select_from(AppSpace).where(_AN_APPS)) or 0)
 
     async def apps_of(self, org_id: str, space_ids: list[str] | None) -> dict[str, str]:
         """Each of these spaces (every one, for None) that exists, with its app."""
         found: dict[str, str] = {}
         async with self.session_scope(org_id) as session:
             if space_ids is None:
-                rows = await session.execute(select(AppSpace.id, AppSpace.app_id))
+                rows = await session.execute(select(AppSpace.id, AppSpace.app_id).where(_AN_APPS))
                 return {str(space_id): str(app_id) for space_id, app_id in rows.all()}
             for part in chunks(space_ids):
-                rows = await session.execute(select(AppSpace.id, AppSpace.app_id).where(AppSpace.id.in_(part)))
+                rows = await session.execute(
+                    select(AppSpace.id, AppSpace.app_id).where(AppSpace.id.in_(part), _AN_APPS)
+                )
                 found.update({str(space_id): str(app_id) for space_id, app_id in rows.all()})
         return found
 

@@ -81,6 +81,11 @@ data:
   OIDC_EMAIL_CLAIM: {{ .Values.sso.emailClaim | quote }}
   OIDC_LINK_BY_EMAIL: {{ .Values.sso.linkByEmail | quote }}
 
+  {{- /* `toJson`: a list, which pydantic reads from the environment as JSON. */}}
+  {{- $mobile := .Values.mobile | default dict }}
+  MOBILE_IOS_TEAM_ID: {{ $mobile.iosTeamId | default "" | quote }}
+  MOBILE_ANDROID_CERT_FINGERPRINTS: {{ $mobile.androidCertFingerprints | default list | toJson | quote }}
+
   {{- /*
   `toJson` rather than `quote`: the setting is a list, and
   `OAUTH_PROVIDERS=google` is a startup crash rather than a

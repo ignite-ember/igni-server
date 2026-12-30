@@ -12,6 +12,7 @@ import { DetailSection } from '../../ui/DetailSection'
 import { countOf } from '../../utils/plural'
 import { appsIn, groupProfileReaches, profileLabel } from '../profiles/assignments'
 import { CloudProfileSetting } from '../profiles/CloudProfileSetting'
+import { GroupApprovals } from './GroupApprovals'
 import { GroupMode } from './GroupMode'
 import { GroupModel } from './GroupModel'
 import { GroupUnchecked, UNCHECKED_REMOVES } from './GroupUnchecked'
@@ -155,6 +156,15 @@ export function GeneralTab({
       >
         <GroupUnchecked groupId={group.id} current={group.allow_unchecked} isAdmin={isAdmin} />
       </DetailSection>
+
+      {isAdmin && (
+        <DetailSection
+          title="Approvals"
+          description="How serious each request an agent makes to act is, where it is recorded, who decides it, and from which tier the decision is signed on a phone. Each person's igni gets these at its next check."
+        >
+          <GroupApprovals groupId={group.id} />
+        </DetailSection>
+      )}
 
       {showProfile && (
         <DetailSection title="Cloud workspace">

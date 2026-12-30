@@ -21,6 +21,7 @@ from app.db.sql.group_extensions import GroupExtensionsDB
 from app.db.sql.groups import GroupsDB
 from app.db.sql.models.app_space import SPACE
 from app.db.sql.models.registered_client import APP
+from app.db.sql.person_spaces import PersonSpacesDB
 from app.db.sql.schemas.group import GroupSummary
 from app.db.sql.service_extensions import ServiceExtensionDB
 from app.db.sql.spaces import SpacesDB
@@ -146,9 +147,15 @@ class GroupExtensions:
         if caller.kind == APP and caller.org_id:
             return await self.of_app(caller.id, caller.org_id)
         if caller.kind == SPACE and caller.org_id:
-            # A space has its app's extensions: it is one more VM of the app.
+            # An app's space has its app's extensions: it is one more VM of the app.
             space = await SpacesDB().get(caller.org_id, caller.id)
-            return await self.of_app(space.app_id, caller.org_id) if space is not None else Entitlement()
+            if space is not None:
+                return await self.of_app(space.owning_app_id, caller.org_id)
+            # A person's further space has its person's, as its pack is theirs (§17.7).
+            mine = await PersonSpacesDB().by_id(caller.org_id, caller.id)
+            if mine is not None and mine.owner_user_id is not None and not mine.is_default:
+                return await self.of_person(mine.owner_user_id, caller.org_id)
+            return Entitlement()
         return await self.of_person(caller.id, caller.org_id)
 
     async def group_of(self, user_id: str, org_id: str | None) -> str | None:

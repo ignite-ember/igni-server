@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 from typing import Any, cast
 import uuid
 
-from sqlalchemy import func, select, Update, update
+from sqlalchemy import func, or_, select, Update, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import CursorResult
 
@@ -169,8 +169,21 @@ class NotificationsDB(TenantData):
         orgs = await self._organizations.provisioned_member_org_ids(user_id)
         return sum(await asyncio.gather(*(self._apply(org_id, statement) for org_id in orgs)))
 
-    async def withdraw(self, *, org_id: str, user_id: str, source: str, kind: str) -> int:
-        """Mark what is still waiting of one source's kind read, in one organisation."""
+    async def withdraw(
+        self,
+        *,
+        org_id: str,
+        user_id: str,
+        source: str,
+        kind: str,
+        keyed: str | None = None,
+        not_keyed: str | None = None,
+    ) -> int:
+        """Mark what is still waiting of one source's kind read, in one organisation.
+
+        Only those whose `event_key` starts with *keyed*, when given; none
+        whose key starts with *not_keyed*, when given.
+        """
         statement = (
             update(Notification)
             .where(
@@ -181,6 +194,12 @@ class NotificationsDB(TenantData):
             )
             .values(read_at=datetime.now(timezone.utc))
         )
+        if keyed is not None:
+            statement = statement.where(Notification.event_key.startswith(keyed, autoescape=True))
+        if not_keyed is not None:
+            statement = statement.where(
+                or_(Notification.event_key.is_(None), ~Notification.event_key.startswith(not_keyed, autoescape=True))
+            )
         return await self._apply(org_id, statement)
 
     async def _apply(self, org_id: str, statement: Update) -> int:

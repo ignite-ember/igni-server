@@ -36,6 +36,9 @@ class TokenRequest(BaseModel):
     subject_token: str | None = None
     subject_token_type: str | None = None
     audience: str | None = None
+    #: `token-exchange`: `agent` for the person's agent's token instead of
+    #: theirs (`app.services.identity.agent_tokens`, §9.3).
+    actor: str | None = None
     #: `urn:igni:params:oauth:grant-type:vm-credential`: the VM's own
     #: credential (`app.services.cloud.vm_credentials`).
     vm_credential: str | None = None
@@ -52,7 +55,8 @@ class TokenRequest(BaseModel):
     #: following revocations and the organisations it serves (§3, §21).
     scope: str | None = None
     #: Token exchange: the space an app acts as, with its own token as
-    #: `subject_token` (`docs/service-identity.md` §17.2).
+    #: `subject_token` (`docs/service-identity.md` §17.2). `vm-sign-in`:
+    #: the person's own further space whose VM signs in (§17.7).
     space: str | None = None
 
 

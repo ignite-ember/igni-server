@@ -47,6 +47,13 @@ ALLOWED_ROOT_PATHS = {
     # public keys. See docs/service-identity.md.
     '/.well-known/openid-configuration',
     '/.well-known/jwks.json',
+    # Apple's and Android's: a phone fetches these from exactly this path
+    # before it lets igni mobile take one of this host's links as a
+    # Universal Link or an App Link, and follows no redirect to find them.
+    # Public by nature: they name an app, nobody's data. See
+    # app/services/auth/mobile_app_links.py.
+    '/.well-known/apple-app-site-association',
+    '/.well-known/assetlinks.json',
 }
 
 

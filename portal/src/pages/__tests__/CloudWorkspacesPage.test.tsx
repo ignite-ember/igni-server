@@ -95,12 +95,12 @@ function Where() {
 }
 
 describe('CloudWorkspacesPage', () => {
-  test('an admin lands on Usage, first of six tabs, under one h1, and switches tabs', async () => {
+  test('an admin lands on Usage, first of seven tabs, under one h1, and switches tabs', async () => {
     serve('admin')
     renderWithProviders(<CloudWorkspacesPage />, { route: '/cloud-workspaces' })
 
     const tabs = await screen.findByRole('group', { name: 'Cloud workspaces' })
-    expect(within(tabs).getAllByRole('button').map((b) => b.textContent?.replace(/\d+$/, ''))).toEqual(['Usage', 'Profiles', 'Assignments', 'Commands', 'Background access', 'Limits'])
+    expect(within(tabs).getAllByRole('button').map((b) => b.textContent?.replace(/\d+$/, ''))).toEqual(['Usage', 'Profiles', 'Assignments', "People's spaces", 'Commands', 'Background access', 'Limits'])
     expect(within(tabs).getByRole('button', { name: 'Usage' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Cloud workspaces')
@@ -299,6 +299,20 @@ describe('CloudWorkspacesPage', () => {
     await userEvent.type(hours, '10')
     await userEvent.tab()
     await vi.waitFor(() => expect(sent).toEqual({ awake_vm_seconds_per_month: 36000 }))
+  })
+
+  test("an admin sees people's spaces beside the rest; a member has no such tab", async () => {
+    serve('admin')
+    server.use(http.get('/v1/portal/orgs/demo-org-001/spaces', () => HttpResponse.json({ org_id: 'demo-org-001', spaces: [] })))
+    const { unmount } = renderWithProviders(<CloudWorkspacesPage />, { route: '/cloud-workspaces?tab=spaces' })
+    expect(await screen.findByText('Nobody has made a space')).toBeInTheDocument()
+    unmount()
+
+    serve('member')
+    renderWithProviders(<CloudWorkspacesPage />, { route: '/cloud-workspaces?tab=spaces' })
+    const tabs = await screen.findByRole('group', { name: 'Cloud workspaces' })
+    expect(within(tabs).queryByRole('button', { name: /spaces$/ })).not.toBeInTheDocument()
+    expect(seen).not.toContain('GET /v1/portal/orgs/demo-org-001/spaces')
   })
 
   test('a member has no Limits tab', async () => {

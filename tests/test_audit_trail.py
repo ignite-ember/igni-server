@@ -123,6 +123,9 @@ class TestTheRuleItself:
             # produced no sample.
             ('GET', '/v1/portal/access-review'),
             ('GET', '/v1/portal/access-review?dormant_days=90'),
+            # A phone registered and revoked: its keys sign decisions.
+            ('POST', '/v1/me/devices'),
+            ('DELETE', '/v1/me/devices/dev_1'),
         ],
     )
     def test_these_are_recorded(self, method, path):
@@ -140,6 +143,12 @@ class TestTheRuleItself:
             ('GET', '/ready'),
             ('POST', '/v1/webhooks/github'),
             ('POST', '/v1/chat/completions'),
+            # A phone's push token, sent each time igni runs: the route records
+            # it itself when it is new or changed (SRV-7).
+            ('PUT', '/v1/me/devices/dev_1/push'),
+            # A further space's igni noting which asks it raised, once per ask:
+            # bookkeeping for SRV-6's wakes; the ask is DocChain's record.
+            ('PUT', '/v1/me/docchain-asks/abc123'),
         ],
     )
     def test_these_are_not(self, method, path):

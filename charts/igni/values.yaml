@@ -253,6 +253,23 @@ sso:
   # addresses, on is account takeover by email match.
   linkByEmail: false
 
+# ── igni mobile ──────────────────────────────────────────────────────
+#
+# The phone app signs in through SSO with nothing to set here: its code
+# comes back on its own scheme, `sh.igni.mobile:/auth/callback`, after a
+# tap on a Continue page igni server shows. These values say which app is
+# igni's. Once either is set, a sign-in must carry the phone's own
+# attestation that it comes from that app, so set both: phones on a
+# platform left empty cannot sign in. Phones also need them to register
+# their signing keys, and they fill `/.well-known/`'s
+# `apple-app-site-association` and `assetlinks.json` (404 until set).
+mobile:
+  # The Apple Team ID that signs igni mobile for iOS, e.g. ABCDE12345.
+  iosTeamId: ""
+  # SHA-256 fingerprints of the certificates igni mobile for Android is
+  # signed with (AB:CD:...), e.g. the Play Console's app signing key.
+  androidCertFingerprints: []
+
 # ── Social sign-in ───────────────────────────────────────────────────
 #
 # The exception rather than the strategy. People authenticate through

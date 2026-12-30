@@ -15,7 +15,8 @@ who it concerns*; this decides, so no service has to:
   batch is processed in order after recipients are resolved to accounts,
   so the first notification that reaches a person with a key wins.
 
-Then whoever got something new is woken.
+Then whoever got something new is woken: on this process, or, for an ask
+waiting for its approvers (``wake='approval'``), on every process.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from app.db.sql.directory import OrgDirectoryDB
 from app.db.sql.models.service_extension import ServiceExtension
 from app.db.sql.notifications import NotificationsDB
 from app.db.sql.schemas.notification import NotificationDraft, NotificationRef
+from app.db.sql.schemas.stream_wake import StreamEvent
 from app.db.sql.service_extensions import ServiceExtensionDB
 from app.security.service_caller import ServiceCaller
 from app.services.notifications.nudge import Nudger
@@ -57,12 +59,21 @@ class NotificationDelivery:
         """The instance a route gets from ``Depends``."""
         return cls()
 
-    async def deliver(self, caller: ServiceCaller, notifications: list[ServiceNotification]) -> int:
+    async def deliver(
+        self, caller: ServiceCaller, notifications: list[ServiceNotification], *, wake: StreamEvent = 'waiting'
+    ) -> int:
         """Write every notification for the people it reaches. Answers how many rows.
 
         Every notification is checked before any is written, so a batch
-        with one bad target writes nothing.
+        with one bad target writes nothing. ``wake='approval'`` wakes
+        the people told with an ``approval`` event, on every process.
         """
+        return len(await self.written(caller, notifications, wake=wake))
+
+    async def written(
+        self, caller: ServiceCaller, notifications: list[ServiceNotification], *, wake: StreamEvent = 'waiting'
+    ) -> list[NotificationRef]:
+        """``deliver``, answering the rows written: whom each told, now and not before."""
         extension = await self._extensions.of(caller.client_id)
         if extension is None:
             raise NoExtension(
@@ -85,8 +96,12 @@ class NotificationDelivery:
             written.extend(await self._one(caller, extension, notification))
         if written:
             newest = max((ref.created_at for ref in written if ref.created_at), default=None)
-            await self._nudger.wake({ref.user_id for ref in written}, cursor=newest.isoformat() if newest else '')
-        return len(written)
+            cursor = newest.isoformat() if newest else ''
+            if wake == 'approval':
+                await self._nudger.approval_waiting({ref.user_id for ref in written}, cursor=cursor)
+            else:
+                await self._nudger.wake({ref.user_id for ref in written}, cursor=cursor)
+        return written
 
     async def _one(
         self, caller: ServiceCaller, extension: ServiceExtension, notification: ServiceNotification

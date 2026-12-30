@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 
@@ -16,6 +16,7 @@ from app.db.sql import SQLAlchemySessionManager
 from app.db.sql.models.named_secret import PROFILE_SCOPE
 from app.db.sql.models.org_app import OrgApp
 from app.db.sql.models.org_group import OrgGroup
+from app.db.sql.models.org_group_vm_profile import OrgGroupVmProfile
 from app.db.sql.models.org_vm_quota import OrgVmQuota
 from app.db.sql.models.platform_vm_caps import PlatformVmCaps
 from app.db.sql.models.vm_profile import VmProfile
@@ -179,6 +180,62 @@ class VmProfilesDB(TenantData):
         async with self.session_scope(org_id) as session:
             group = await session.get(OrgGroup, group_id)
             return group.vm_profile_id if group is not None else None
+
+    async def space_profiles(self, org_id: str, group_ids: list[str] | None = None) -> dict[str, list[str]]:
+        """The profiles each group lists for its people's further spaces (every group's, for None)."""
+        query = select(OrgGroupVmProfile.group_id, OrgGroupVmProfile.vm_profile_id).order_by(
+            OrgGroupVmProfile.group_id, OrgGroupVmProfile.created_at, OrgGroupVmProfile.vm_profile_id
+        )
+        if group_ids is not None:
+            query = query.where(OrgGroupVmProfile.group_id.in_(group_ids))
+        listed: dict[str, list[str]] = {}
+        async with self.session_scope(org_id) as session:
+            for group_id, profile_id in (await session.execute(query)).all():
+                listed.setdefault(str(group_id), []).append(str(profile_id))
+        return listed
+
+    async def group_spaces(self, org_id: str, group_id: str) -> tuple[str | None, int, list[VmProfile]] | None:
+        """The group's own profile id (None for the default), its `max_spaces`, and the profiles it lists, in order.
+
+        None for no such group.
+        """
+        async with self.session_scope(org_id) as session:
+            group = await session.get(OrgGroup, group_id)
+            if group is None:
+                return None
+            rows = await session.execute(
+                select(VmProfile)
+                .join(OrgGroupVmProfile, OrgGroupVmProfile.vm_profile_id == VmProfile.id)
+                .where(OrgGroupVmProfile.group_id == group_id)
+                .order_by(OrgGroupVmProfile.created_at, OrgGroupVmProfile.vm_profile_id)
+            )
+            return group.vm_profile_id, group.max_spaces, list(rows.scalars().all())
+
+    async def set_space_profiles(
+        self, org_id: str, group_id: str, profile_ids: list[str], *, max_spaces: int
+    ) -> OrgGroup | None:
+        """Give the group exactly these further profiles and this limit, in one transaction; None for no group.
+
+        A profile kept on the list keeps its row, so the order it was first
+        listed in stays.
+        """
+        async with self.session_scope(org_id) as session:
+            group = await session.get(OrgGroup, group_id, with_for_update=True)
+            if group is None:
+                return None
+            group.max_spaces = max_spaces
+            await session.execute(
+                delete(OrgGroupVmProfile).where(
+                    OrgGroupVmProfile.group_id == group_id, OrgGroupVmProfile.vm_profile_id.not_in(profile_ids)
+                )
+            )
+            if profile_ids:
+                await session.execute(
+                    insert(OrgGroupVmProfile)
+                    .values([{'group_id': group_id, 'vm_profile_id': profile_id} for profile_id in profile_ids])
+                    .on_conflict_do_nothing()
+                )
+            return group
 
     async def of_app(self, org_id: str, app_id: str) -> tuple[bool, str | None]:
         """Whether the app exists in the organisation, and its profile."""

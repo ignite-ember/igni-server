@@ -23,6 +23,7 @@ from app.db.sql.team import TeamDB
 from app.db.sql.tenant_registry import TenantRegistryDB
 from app.db.sql.user import UserDB
 from app.services.cloud.named_secrets import NamedSecrets
+from app.services.cloud.person_spaces import PersonSpaces
 from app.services.cloud.producer_feed import ProducerFeed
 from app.services.identity.account_refusals import AccountRefusals
 from app.services.identity.organisation_deletion_wake import DeletionWake, ProcessDeletionWake
@@ -54,6 +55,7 @@ class UserService:
         secrets: NamedSecrets | None = None,
         extension_approvals: OrganisationExtensionApprovalDB | None = None,
         connections: InferenceNodeDB | None = None,
+        spaces: PersonSpaces | None = None,
     ) -> None:
         self._user_db = users or UserDB()
         self._org_db = orgs or OrganizationDB()
@@ -65,6 +67,7 @@ class UserService:
         self._secrets = secrets or NamedSecrets()
         self._extension_approvals = extension_approvals or OrganisationExtensionApprovalDB()
         self._connections = connections or InferenceNodeDB()
+        self._spaces = spaces or PersonSpaces()
 
     async def get_me(self, current_user: PortalAccount) -> UserMeResponse:
         """Return the current user's profile with org context."""
@@ -214,5 +217,6 @@ class UserService:
                 await self._secrets.forget_person(org_id, user_id)
                 await self._extension_approvals.forget_decider(org_id, user_id=user_id)
                 await self._connections.forget_creator(org_id, user_id)
+                await self._spaces.forget_person(org_id, user_id)
             except (SQLAlchemyError, OSError, OrganisationDetached, CommandError):
                 logger.exception('Could not clear a deleted account from organisation %s', org_id)

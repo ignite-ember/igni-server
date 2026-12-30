@@ -7,11 +7,13 @@ import hashlib
 
 from app.api.base_v1.schema.portal.group_pack import OrgGroupPack, SignedNoPack, SignedOrgGroupPack
 from app.api.base_v1.schema.workspace_access import WorkspaceAccess
+from app.db.sql.models.app_space import SPACE
 from app.security.producer import ProducerCaller, ProducerRef
 from app.services.auth.jwt_service import PERSON
 from app.services.cloud.approvals_policy import ApprovalsPolicy
 from app.services.cloud.vm_profile_errors import ProducerNotInOrg
 from app.services.cloud.vm_profiles import VmProfiles
+from app.services.portal.group_approvals import GroupApprovalsService
 from app.services.portal.group_pack_service import GroupPackService
 from app.services.portal.group_pack_signature import GroupPackSigner
 
@@ -40,22 +42,38 @@ class GroupPackDelivery:
         signer: GroupPackSigner | None = None,
         approvals: ApprovalsPolicy | None = None,
         profiles: VmProfiles | None = None,
+        group_approvals: GroupApprovalsService | None = None,
     ) -> None:
         self._packs = packs or GroupPackService()
         self._signer = signer or GroupPackSigner()
         self._approvals = approvals or ApprovalsPolicy()
         self._profiles = profiles or VmProfiles()
+        self._group_approvals = group_approvals or GroupApprovalsService()
 
-    async def answer(self, *, user_id: str, org_id: str | None, held_etag: str | None) -> PackAnswer:
+    async def answer(
+        self, *, user_id: str, org_id: str | None, held_etag: str | None, space_id: str | None = None
+    ) -> PackAnswer:
         """The pack for the group `user_id` is in within `org_id`, revalidated against `held_etag`.
+
+        For igni in one of their further spaces (*space_id*, §17.7) the pack
+        is still theirs; what may be opened in the workspace is the space's.
 
         The ETag is bound to what the signature depends on (who it is
         signed for, and with which key — `GroupPackSigner.binding`), so a
         304 never leaves a client holding a pack signed for somebody else
         or with a key that has since been rotated out.
+
+        The group's approval settings ride it as `approvals`
+        (`docs/group-approvals.md`); a group without any leaves the pack,
+        its signature and its ETag as they were.
         """
         pack = await self._packs.get_my_group_pack(user_id=user_id, org_id=org_id)
-        workspace = await self._workspace(org_id, ProducerRef(kind=PERSON, id=user_id))
+        if pack is not None and pack.org_id:
+            pack = pack.model_copy(
+                update={'approvals': await self._group_approvals.for_person_pack(pack.org_id, pack.group_id)}
+            )
+        vm = ProducerRef(kind=SPACE, id=space_id) if space_id else ProducerRef(kind=PERSON, id=user_id)
+        workspace = await self._workspace(org_id, vm)
         return self._answer(pack, subject=user_id, org_id=org_id, held_etag=held_etag, workspace=workspace)
 
     async def answer_machine(self, caller: ProducerCaller, *, held_etag: str | None) -> PackAnswer:

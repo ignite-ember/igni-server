@@ -19,7 +19,7 @@
 
 igni runs in the customer's own infrastructure and no data reaches the vendor, so the customer is the controller and there is no processor relationship to describe. What a controller cannot write without the vendor is the inventory: what the software stores, why, and for how long. That is what follows.
 
-It covers **280 classified personal-data columns across 56 tables**, plus one table whose personal data lives in a JSON payload, grouped into 9 processing activities.
+It covers **309 classified personal-data columns across 60 tables**, plus one table whose personal data lives in a JSON payload, grouped into 10 processing activities.
 
 ## Documents are processed by a paired service
 
@@ -41,7 +41,7 @@ Two things here are deliberately blank, because a vendor filling them in would b
 
 ## Recipients and transfers
 
-**Article 30(1)(d) recipients: none by default.** Nothing in the server sends personal data to a third party. Rules in each repository defend this rather than a promise: every outbound host named in code is on an allow-list with a reason, no vendor telemetry package may appear in a lock file (the OTLP exporters only, which send to the customer's own collector and have no default endpoint), and the check fails on its own staleness (`tests/test_nothing_phones_home.py`); a runtime test fails on any connection outside the network (`tests/test_igni_reaches_nothing_outside_the_network.py`). The scan has caught two real outbound requests since it was written (F94, F126). The recipients a deployment can acquire are the customer's choice: the model endpoint, a mail relay, an OpenTelemetry collector, and the web pages and search engine the client's agent may reach unless `air_gapped: true` is set (`docs/SUPPLIERS.md`, `docs/NETWORK_DIAGRAM.md`).
+**Article 30(1)(d) recipients: none by default.** Nothing in the server sends personal data to a third party. Rules in each repository defend this rather than a promise: every outbound host named in code is on an allow-list with a reason, no vendor telemetry package may appear in a lock file (the OTLP exporters only, which send to the customer's own collector and have no default endpoint), and the check fails on its own staleness (`tests/test_nothing_phones_home.py`); a runtime test fails on any connection outside the network (`tests/test_igni_reaches_nothing_outside_the_network.py`). The scan has caught two real outbound requests since it was written (F94, F126). The recipients a deployment can acquire are the customer's choice: the model endpoint, a mail relay, an OpenTelemetry collector, the web pages and search engine the client's agent may reach unless `air_gapped: true` is set, and, only with `PUSH_RELAY_ENABLED` on and never under `IGNI_AIR_GAPPED`, Ignite Ember's push relay, which is told an organisation's id, an ask's slug and its approvers' phones' push tokens, and passes them to Apple's or Google's push service (`docs/devices.md`, "Pushes"; `docs/SUPPLIERS.md`, `docs/NETWORK_DIAGRAM.md`).
 
 Services a super admin has approved — the DocChain service, CodeIndex — read members' names and addresses from this server's directory, one organisation at a time. They are deployments the customer runs, not third parties, so they belong in the controller's own record as further processing rather than as recipients; each keeps its own.
 
@@ -75,7 +75,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 
 ### Organisations and groups
 
-**Purpose (30(1)(b)).** Scope every request to one organisation and decide which model and tools a member may reach. Group membership is what makes a configuration apply to a person rather than to a whole deployment.
+**Purpose (30(1)(b)).** Scope every request to one organisation and decide which model and tools a member may reach. Group membership is what makes a configuration apply to a person rather than to a whole deployment. A group can also name who decides its people's agent requests to act.
 
 **Legal basis (30(1)(b)).** `__CONTROLLER_TO_COMPLETE__`
 
@@ -88,10 +88,11 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 | Table | Held | Returned on a subject-access request | Withheld | Not personal |
 |---|---|---|---|---|
 | `organizations` | 5 | `created_at`, `display_name`, `id`, `owner_user_id`, `slug` | — | 1 |
-| `org_groups` | 3 | `created_at`, `created_by_user_id`, `name` | — | 10 |
+| `org_groups` | 3 | `created_at`, `created_by_user_id`, `name` | — | 12 |
 | `org_group_members` | 4 | `added_at`, `added_by_user_id`, `group_id`, `user_id` | — | 1 |
 | `org_group_entries` | 3 | `created_at`, `created_by_user_id`, `entry_name` | — | 13 |
 | `org_group_extensions` | 4 | `enabled_at`, `enabled_by_user_id`, `extension_id`, `group_id` | — | 1 |
+| `org_group_approvers` | 4 | `added_at`, `added_by_user_id`, `group_id`, `user_id` | — | 1 |
 
 ### Telling somebody that something concerns them
 
@@ -182,11 +183,12 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 | `vm_jobs` | 7 | `cancelled_at`, `cancelled_by_id`, `command`, `created_at`, `requested_as`, `requested_by_id`, `requested_by_kind` | — | 4 |
 | `producer_events` | 17 | `action`, `attachment_ids`, `created_at`, `delivered_at`, `event_type`, `extension_id`, `failed_reason`, `kind`, `not_handled_reason`, `payload`, `producer_id`, `producer_kind`, `start_run`, `state`, `text`, `thread`, `title` | — | 7 |
 | `service_attachments` | 8 | `content_type`, `created_at`, `event_id`, `expires_at`, `filename`, `sha256`, `size` | `content` | 2 |
-| `producer_feed` | 14 | `active`, `changed_at`, `discarded_at`, `discarded_by_user_id`, `erase_at`, `erased`, `erasure_done_at`, `inactive_reason`, `legal_hold`, `producer_id`, `producer_kind`, `removed`, `removed_at`, `seen_removed_at` | — | 12 |
+| `producer_feed` | 15 | `active`, `changed_at`, `discarded_at`, `discarded_by_user_id`, `erase_at`, `erased`, `erasure_done_at`, `inactive_reason`, `legal_hold`, `owner_user_id`, `producer_id`, `producer_kind`, `removed`, `removed_at`, `seen_removed_at` | — | 12 |
 | `producer_feed_marks` | 1 | — | `producer_id` | 3 |
 | `producer_volumes` | 7 | `gib`, `grown_as`, `grown_at`, `grown_by_id`, `grown_by_kind`, `producer_id`, `producer_kind` | — | 1 |
 | `vm_killed_events` | 8 | `at`, `next_start`, `oom`, `processes_lost`, `producer_id`, `producer_kind`, `reason`, `recorded_at` | — | 6 |
 | `vm_refused_wakes` | 5 | `at`, `producer_id`, `producer_kind`, `reason`, `recorded_at` | — | 3 |
+| `docchain_ask_spaces` | 3 | `recorded_at`, `slug`, `space_id` | — | 0 |
 | `legal_holds` | 4 | `placed_at`, `placed_by_user_id`, `reason`, `user_id` | — | 1 |
 | `app_legal_holds` | 3 | `placed_at`, `placed_by_user_id`, `reason` | — | 2 |
 | `revocations` | 3 | `created_at`, `reason`, `subject_id` | — | 5 |
@@ -199,7 +201,7 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 | `platform_vm_caps` | 1 | — | `updated_by_user_id` | 8 |
 | `org_vm_quotas` | 1 | — | `updated_by_user_id` | 5 |
 | `platform_awake_allowance` | 0 | — | — | 3 |
-| `app_spaces` | 1 | — | `external_id` | 3 |
+| `app_spaces` | 4 | `last_used_at`, `name`, `owner_user_id` | `external_id` | 5 |
 | `platform_space_caps` | 1 | — | `updated_by_user_id` | 4 |
 | `org_space_quotas` | 1 | — | `updated_by_user_id` | 4 |
 | `platform_run_caps` | 1 | — | `updated_by_user_id` | 6 |
@@ -244,6 +246,23 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 |---|---|---|---|---|
 | `cloud_vm_usage` | 20 | `bucket_start`, `cpu_pct_max`, `cpu_pct_sum`, `disk_read_bytes_per_s_max`, `disk_read_bytes_per_s_sum`, `disk_write_bytes_per_s_max`, `disk_write_bytes_per_s_sum`, `memory_limit_mib`, `memory_used_mib_max`, `memory_used_mib_sum`, `network_in_bytes_per_s_max`, `network_in_bytes_per_s_sum`, `network_out_bytes_per_s_max`, `network_out_bytes_per_s_sum`, `node_id`, `org_id`, `producer_id`, `producer_kind`, `resolution_s`, `samples` | — | 0 |
 
+### Phones that sign decisions
+
+**Purpose (30(1)(b)).** Know which phones each person registered from igni mobile, so a decision signed on a phone is checked against a key the person registered from a phone that proved it is a trusted one, and can be traced to that phone afterwards. A registration holds what the phone calls itself, how it attested and where its keys live, its public keys, and who revoked it; and, where the deployment sends approval pushes, the push token that lets the phone be told an ask waits for them.
+
+**Legal basis (30(1)(b)).** `__CONTROLLER_TO_COMPLETE__`
+
+**Categories of data subject (30(1)(c)).** Members of an organisation who registered a phone from igni mobile, and whoever revoked one.
+
+**Retention (30(1)(f)).** For the life of the organisation, revoked phones too: revoking one records when and by whom and keeps the rest, as the trace of which phone signed what, and its keys verify nothing from then on. A push token goes when the phone is revoked, and when the push service says it will not work again.
+
+**Categories of personal data (30(1)(c)).**
+
+| Table | Held | Returned on a subject-access request | Withheld | Not personal |
+|---|---|---|---|---|
+| `devices` | 15 | `app_attest_key_id`, `attestation`, `attested`, `created_at`, `id`, `name`, `platform`, `push_environment`, `push_provider`, `push_token_at`, `revoked_at`, `revoked_by`, `security_level`, `user_id` | `push_token` | 1 |
+| `device_keys` | 3 | `device_id`, `kid`, `role` | — | 2 |
+
 ## Tables that hold no personal data
 
 The shared database holds these as well. None has a column that could name a person, so none is classified and no activity above claims it; they are listed so that this record accounts for every table rather than only the ones that hold personal data. All of them are in the shared plane's backup.
@@ -254,12 +273,15 @@ The shared database holds these as well. None has a column that could name a per
 | `cloud_usage_buckets` | How many of the gateway's live snapshots the usage history sampled in each minute or fifteen minutes. Counts of snapshots, naming nobody. |
 | `service_extensions` | The extension each registered service ships to people's machines: the bundle archive itself (up to 400 MiB of wheels), its manifest, a summary of its plugin, its digest and the service's signature over it. Software, uploaded by a service and distributed to every signed-in machine once a super admin approves the service. Removed with the registration it belongs to. |
 | `extension_assets` | The files a registered service's extension runs that are not Python — a database distribution, a Java runtime, a model — one row per digest: the bytes (up to 1 GiB each), their size and the service's signature over them. Software, uploaded by a service beside its extension and distributed with it. Removed when no version the service holds declares it, or with the registration it belongs to. |
+| `org_group_vm_profiles` | The VM profiles a group's people may pick for a further space: a group, a profile and when it was listed. Configuration, naming nobody. Removed with the group or the profile. |
 | `org_domains` | The email domains each organisation claims — `acme.com`, not anybody's address — which decide the organisation a new account joins. |
 | `organisation_deletion_notices` | Which registered services have yet to confirm that an organisation was deleted: the deleted organisation's id, the service, how many calls went unconfirmed, when to call again and what the last call got back. No person is named. A row goes when its service confirms, or with the service's registration. |
 | `revoked_grants` | Sign-ins a registered service has ended (RFC 7009 revocation): a random sign-in id, the client it was at, and when it was revoked and stops mattering. No person is named — the id is only in the refresh tokens the service held. Pruned once no refresh token of the sign-in can still be valid, 30 days at most. |
 | `signing_keys` | The deployment's own token-signing keys: a key id, the public half, and the private half encrypted under `SECRET_ENCRYPTION_KEY`. Superseded keys are pruned once no token they signed can still be alive. |
 | `vm_profile_builds` | The last build of each VM profile's layer, as the cloud's gateway reported it: the layer, its packages version, ready or failed, when and on which node, the paths it dropped or needed and the build log's reason. Software configuration, not people. Replaced by the next build; removed with the profile. |
 | `tenants` | Which database holds each organisation's rows: an organisation id, a number, a database name and a state. The organisation itself is recorded under *Organisations and groups*. |
+| `docchain_decision_watches` | The DocChain watch that tells igni server of an organisation's approval decisions: the watch id, the DocChain client it belongs to and its signing secret, sealed. Configuration, naming nobody. Removed when an org admin drops it, or with the organisation. |
+| `docchain_events_taken` | Which DocChain watch events igni server has handled, by watch id and sequence number, so a delivery DocChain retries is handled once. Numbers, naming nobody; rows older than two days are deleted as later deliveries arrive. |
 
 ## A note on the columns marked withheld
 

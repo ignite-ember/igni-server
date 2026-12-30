@@ -35,6 +35,7 @@ import secrets
 
 from fastapi import HTTPException, status
 
+from app.db.sql.models.app_space import SPACE
 from app.db.sql.models.registered_client import APP
 from app.db.sql.models.vm_credential import (
     APP_REMOVED,
@@ -46,6 +47,7 @@ from app.db.sql.models.vm_credential import (
     VmCredential,
 )
 from app.db.sql.organizations import OrganizationDB
+from app.db.sql.person_spaces import PersonSpacesDB
 from app.db.sql.registered_clients import RegisteredClientDB
 from app.db.sql.revocations import FeedSignals
 from app.db.sql.vm_credentials import VmCredentialsDB
@@ -71,6 +73,7 @@ class VmCredentials:
         self._organizations = organizations or OrganizationDB()
         self._clients = clients or RegisteredClientDB()
         self._signals = signals or FeedSignals()
+        self._person_spaces = PersonSpacesDB()
 
     async def issue(
         self, org_id: str, producer: ProducerRef, *, by_kind: str, by_id: str, for_pickup: bool
@@ -136,18 +139,23 @@ class VmCredentials:
     # ── The portal ──────────────────────────────────────────────────
 
     async def listed(self, caller: ProducerCaller) -> VmCredentialList:
-        """An org admin sees the organisation's; anybody else their own."""
+        """An org admin sees the organisation's; anybody else their own — a person's spaces' included (§17.7)."""
         org_id = caller.org_id or ''
         if caller.is_org_admin:
             rows = await self._db.active(org_id)
         else:
             rows = await self._db.active(org_id, producer_kind=caller.kind, producer_id=caller.id)
+            for space_id in await self._spaces_of(caller):
+                rows += await self._db.active(org_id, producer_kind=SPACE, producer_id=space_id)
         return VmCredentialList(credentials=[VmCredentialRecord.of(org_id, row) for row in rows])
 
     async def revoke(self, caller: ProducerCaller, credential_id: str) -> None:
         org_id = caller.org_id or ''
         row = await self._db.get(org_id, credential_id)
-        own = row is not None and (row.producer_kind, row.producer_id) == (caller.kind, caller.id)
+        own = row is not None and (
+            (row.producer_kind, row.producer_id) == (caller.kind, caller.id)
+            or (row.producer_kind == SPACE and row.producer_id in await self._spaces_of(caller))
+        )
         if row is None or not (own or caller.is_org_admin):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='VM credential not found')
         reason = REVOKED_BY_PERSON if own else REVOKED_BY_ADMIN
@@ -155,12 +163,20 @@ class VmCredentials:
         # An app whose credential goes is inactive: wake the long polls now.
         await self._signals.notify()
 
+    async def _spaces_of(self, caller: ProducerCaller) -> list[str]:
+        """A person's own spaces, whose VMs are theirs; none for an app or a space."""
+        if caller.kind != PERSON or caller.org_id is None:
+            return []
+        return await self._person_spaces.of_person(caller.org_id, caller.id)
+
     async def revoke_person(self, user_id: str, *, org_ids: list[str] | None = None) -> None:
-        """A person signed out, left or was deactivated: their VMs' credentials stop now."""
+        """A person signed out, left or was deactivated: their VMs' credentials stop now — their spaces' too (§17.7)."""
         for org_id in (
             org_ids if org_ids is not None else await self._organizations.member_org_ids(user_id, active_only=False)
         ):
             await self._db.revoke_producer(org_id, PERSON, user_id, reason=SIGNED_OUT)
+            for space_id in await self._person_spaces.of_person(org_id, user_id):
+                await self._db.revoke_producer(org_id, SPACE, space_id, reason=SIGNED_OUT)
 
     async def revoke_app(self, org_id: str, app_id: str) -> None:
         await self._db.revoke_producer(org_id, APP, app_id, reason=APP_REMOVED)

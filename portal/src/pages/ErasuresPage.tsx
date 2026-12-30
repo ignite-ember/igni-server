@@ -45,6 +45,15 @@ const KINDS: Record<Erasure['producer']['kind'], string> = {
   space: "An app's space",
 }
 
+function kindOf(row: Erasure): string {
+  return row.owner ? "A person's space" : KINDS[row.producer.kind]
+}
+
+/** Whose workspace it was: the person's own, or a space of theirs. */
+function personOf(row: Erasure): string | null {
+  return row.producer.kind === 'person' ? row.producer.id : (row.owner?.id ?? null)
+}
+
 function nameOf(row: Erasure): string {
   return row.name ?? row.producer.id
 }
@@ -152,12 +161,12 @@ export function ErasuresPage() {
     queryClient.invalidateQueries({ queryKey: ['legal-holds', orgId] })
   }
   const holdPath = (row: Erasure) =>
-    row.producer.kind === 'person'
-      ? `/portal/orgs/${orgId}/legal-holds/${row.producer.id}`
+    personOf(row)
+      ? `/portal/orgs/${orgId}/legal-holds/${personOf(row)}`
       : `/portal/orgs/${orgId}/legal-holds/apps/${row.producer.id}`
 
   const discard = useMutation({
-    mutationFn: (row: Erasure) => client.post(`/portal/orgs/${orgId}/members/${row.producer.id}/discard`, { incarnation: row.incarnation }),
+    mutationFn: (row: Erasure) => client.post(`/portal/orgs/${orgId}/members/${personOf(row)}/discard`, { incarnation: row.incarnation }),
     onSuccess: () => {
       refresh()
       setPending(null)
@@ -180,7 +189,7 @@ export function ErasuresPage() {
   const rows = list.data?.erasures ?? []
   const menuFor = (row: Erasure): MenuEntry[] => {
     const items: MenuEntry[] = []
-    if (row.producer.kind !== 'space' && row.state === 'held') {
+    if ((row.producer.kind !== 'space' || row.owner) && row.state === 'held') {
       items.push({ label: 'Release hold', icon: 'lock', onSelect: () => setPending({ kind: 'release', row }) })
     }
     if (row.producer.kind !== 'space' && row.state === 'scheduled') {
@@ -189,8 +198,9 @@ export function ErasuresPage() {
       const to = `/compliance/retention/hold/${row.producer.kind}/${encodeURIComponent(row.producer.id)}${org ? `?org=${encodeURIComponent(org)}` : ''}`
       items.push({ label: 'Hold', icon: 'lock', onSelect: () => navigate(to) })
     }
-    if (row.producer.kind === 'person' && row.state === 'scheduled') {
-      items.push({ kind: 'divider' }, { label: 'Delete now', icon: 'trash', danger: true, onSelect: () => setPending({ kind: 'delete', row }) })
+    if (personOf(row) && row.state === 'scheduled') {
+      if (items.length > 0) items.push({ kind: 'divider' })
+      items.push({ label: 'Delete now', icon: 'trash', danger: true, onSelect: () => setPending({ kind: 'delete', row }) })
     }
     return items
   }
@@ -202,7 +212,7 @@ export function ErasuresPage() {
       render: (row) => (
         <>
           <span className="cell-truncate">{nameOf(row)}</span>
-          <span className="cell-sub">{KINDS[row.producer.kind]}</span>
+          <span className="cell-sub">{kindOf(row)}</span>
         </>
       ),
     },
@@ -249,7 +259,7 @@ export function ErasuresPage() {
 
       {pending?.kind === 'delete' && (
         <ConfirmDialog
-          title={`Delete ${nameOf(pending.row)}'s workspace now?`}
+          title={`Delete ${nameOf(pending.row)}'s ${pending.row.owner ? 'space' : 'workspace'} now?`}
           consequence={
             <>
               <p>
@@ -275,7 +285,7 @@ export function ErasuresPage() {
       {pending?.kind === 'release' && (
         <ConfirmDialog
           title={`Release the hold on ${nameOf(pending.row)}?`}
-          consequence="Their workspace goes back on the schedule and is deleted on its date, or at once if that date has passed."
+          consequence="Their workspace, and any space of theirs, goes back on the schedule and is deleted on its date, or at once if that date has passed."
           confirmLabel="Release hold"
           busy={release.isPending}
           error={release.isError ? refusalOf(release.error) : undefined}

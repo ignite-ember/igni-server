@@ -34,7 +34,8 @@ from tests.licence_kit import EXPIRES, FakeClock, licence_file, payload, signed,
 pytestmark = pytest.mark.anyio
 
 GATEWAY = 'https://fleet.acme.example'
-#: igni-sdk's `contracts/cloud-discovery.schema.json`, copied (igni-sdk feat/local-cloud-switch, 2d4e752).
+#: igni-sdk's `contracts/cloud-discovery.schema.json`, copied (igni-sdk feat/local-cloud-switch, 2d4e752),
+#: with `spaces` and `$defs/Space` added here first (SRV-11): igni-sdk's own copy is to gain the same.
 CONTRACT = Path(__file__).parent / 'fixtures' / 'contracts' / 'cloud-discovery.schema.json'
 
 
@@ -85,7 +86,10 @@ class TestWhatItAnswers:
         legal = await acme.group('Legal')
         ada, session = await acme.person('ada@acme.com', legal)
 
-        assert await _cloud(client, session) == {
+        answer = await _cloud(client, session)
+        [default] = answer.pop('spaces')
+
+        assert answer == {
             'cloud': 'available',
             'reason': None,
             'gateway_url': GATEWAY,
@@ -94,6 +98,8 @@ class TestWhatItAnswers:
             'group': {'id': legal, 'name': 'Legal'},
             'producer': f'person:{ada}',
         }
+        # Their one space, the default: the VM the rest of the answer describes.
+        assert (default['is_default'], default['producer']) == (True, f'person:{ada}')
 
     async def test_a_cloud_only_group_owns_its_events_in_the_cloud(self, client, acme, fleet, licence):
         legal = await acme.group('Legal')

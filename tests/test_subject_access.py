@@ -372,7 +372,7 @@ class TestTheCoverageRule:
         their columns must not lose or invent one."""
         reasons = ColumnRegistry().withheld_reasons()
 
-        assert len(reasons) == 26, sorted(reasons)
+        assert len(reasons) == 27, sorted(reasons)
         assert set(reasons) == ColumnRegistry().columns_with(ColumnVerdict.WITHHELD)
         assert reasons['users.hashed_password'].startswith('A password hash, excluded deliberately.')
 
@@ -620,6 +620,7 @@ class TestTheExport:
             'organisation_memberships',
             'organisations_owned',
             'group_memberships',
+            'group_approver_roles',
             'model_usage',
             'own_activity',
             'things_they_created',
@@ -864,6 +865,9 @@ class _FakeDB:
         return []
 
     async def group_memberships(self, org_id: str, *, user_id: str) -> list:
+        return []
+
+    async def group_approver_roles(self, org_id: str, *, user_id: str) -> list:
         return []
 
     async def own_secrets(self, org_id: str, *, user_id: str) -> list:
@@ -1147,6 +1151,11 @@ _WITHHELD_AS_IT_ALWAYS_WENT_OUT = {
         'credential, excluded deliberately: it is never shown again to anyone '
         'once saved, and its name is in the export.'
     ),
+    'devices.push_token': (
+        "The address Apple's or Google's push service gave your phone, through which "
+        'igni reaches it. Kept sealed, as a credential: your phone holds it, and whether '
+        'one is held, which service issued it and when your phone gave it are in the export.'
+    ),
 }
 
 
@@ -1394,7 +1403,7 @@ class TestWhichSectionsAnExportReads:
             db=_FakeDB(), services=_RecordingServices(sections={'CodeIndex': {}})
         ).export(email='someone@example.com', org_id='org-1')
 
-        assert report.sections.present_count() == 12
+        assert report.sections.present_count() == 13
         assert report.sections.note is None
         assert report.sections.things_they_created == ThingsTheyCreated.model_validate(
             {name: [] for name in ThingsTheyCreated.model_fields}

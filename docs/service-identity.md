@@ -163,7 +163,7 @@ answers the same.
 | `client_credentials` | a **platform client**, as itself (§11) | a platform token for igni: `sub` = client id, `aud` = issuer, `token_use` = `platform`; no `org` |
 | `authorization_code` + `code_verifier` + `redirect_uri` | a client, for a person who signed in through igni | a user token for that client, and a refresh token |
 | `refresh_token` | the same client | a new user token and refresh token — refused once the person is deleted, deactivated, removed from the organisation, or has had their sessions withdrawn, and once the client has revoked the sign-in (§3.1) |
-| `urn:igni:params:oauth:grant-type:vm-sign-in` (optional `occasion=scheduled_task`) | the person's **cloud igni**, with the session of their own sign-in through the gateway (§16) | a 15-minute session token and their VM's credential |
+| `urn:igni:params:oauth:grant-type:vm-sign-in` (optional `occasion=scheduled_task`, `space`) | the person's **cloud igni**, with the session of their own sign-in through the gateway (§16); `space` names one of their further spaces (§17.7) | a 15-minute session token and their VM's credential |
 | `urn:igni:params:oauth:grant-type:vm-credential` (optional `use`) | a producer's **VM**, with its own VM credential (§16) | a 15-minute token for the producer and the rotated credential |
 | `urn:igni:params:oauth:grant-type:api-key` | a **program** a person gave their API key to (§22) | a 15-minute session as that person, pinned to the key's organisation |
 | `urn:ietf:params:oauth:grant-type:token-exchange` + `space=<space_id>` | an **app**, no client authentication | `subject_token` = the app's own token, `subject_token_type` = `urn:ietf:params:oauth:token-type:access_token` → a `space` token for one of its spaces (§17.2) |
@@ -338,6 +338,7 @@ is never a parameter:
 | `GET /v1/directory/organisation` | `org_id`, `name`, `slug`, `tenant_number`, `domains` — derive your per-organisation database and Redis index from `tenant_number` |
 | `GET /v1/directory/members?query=&limit=&include_former=&role=&after=` | people: `user_id`, `email`, `name`, `role`, `status`, `super_admin`; prefix search on address or name, in address order; at most 500 a page, `after=` the last address pages on, `role=` only that role |
 | `GET /v1/directory/people/{user_id}` | one person, present or former; 404 otherwise |
+| `GET /v1/directory/people/{user_id}/device-keys` | the person's active phone keys, a JWK set: each key's `kid`, `role` (`quick` or `strong`) and `device_id`; empty for a former member; `Cache-Control: private, max-age=30` ([devices.md](devices.md)) |
 | `POST /v1/directory/people/resolve` `{"identities": [...]}` | user ids or addresses → present and former members only |
 | `GET /v1/directory/apps` | the organisation's apps: `app_id`, `name`, whether this service's extension is enabled for each (`enabled`) |
 
@@ -843,6 +844,42 @@ that serves apps or spaces accepts these `token_use` values with `aud` =
 its own URL; the host hands them to the extension exactly as a person's
 (the loopback above).
 
+### 9.3 A person's agent's token for a service
+
+A person decides on what their agent asks: an ask igni writes to DocChain
+is decided by the approvers the person's group names, or by the person when
+it names nobody. DocChain never lets a version's writer decide on it, so the
+agent cannot write as the person. A person's igni asks for **its own**
+token instead, with `actor=agent` on the person's exchange:
+
+```
+POST {igni}/v1/oauth/token
+grant_type=urn:ietf:params:oauth:grant-type:token-exchange
+subject_token=<the person's session>
+subject_token_type=urn:ietf:params:oauth:token-type:access_token
+audience=<the service's URL>
+actor=agent
+→ 200 {"access_token", "expires_in": 600, "issued_token_type": "urn:ietf:params:oauth:token-type:access_token"}
+→ 400 invalid_request: an actor other than agent
+```
+
+Every check is the person's own exchange's (§9): the organisation, the
+service approved there, the person still in it. The result is an app's
+kind of token for the person's agent, so the service records the agent as
+the writer and takes the person as whom it acts for (DocChain's
+`X-DocChain-Acting-For`, which it accepts only from an app):
+
+| `token_use` | `sub` | Claims |
+|---|---|---|
+| `app` | `agent-<the person's user id>` | `org`, `kind` = `app`, `name` (`<the person's name>'s igni`), `agent_of` (the person's user id) |
+
+Nothing else of the person's: no `email`, `org_role` or `group`, so a
+service gives the agent nothing for being them, and the agent never
+decides as them. A person's revocation (§21) is told as their agent's too,
+an `app` row for `agent-<user id>`, so the agent's token stops with theirs.
+An app's or a space's own token (§9.2) with `actor=agent` gets what it
+gets without: an app or a space already writes as itself.
+
 ### 9.1 The extension's page: a cross-origin call with the token
 
 The extension's page gets the same token from the host (`bridge.service`)
@@ -960,7 +997,7 @@ covers **all of them**, so the person has one list, one count and one
 | `GET /v1/notifications?unread_only=&source=&limit=` | the person's notifications from every organisation they are in, merged newest first: `id`, `org_id` (where it happened), `source` (extension id), `kind`, `title`, `body`, `actor`, `target`, `created_at`, `delivered_at`, `read_at`. `limit` is over the merged list. Listing marks what it answers delivered — only that. |
 | `GET /v1/notifications/counts` | `{"unread": n, "by_source": {"igni.docchain": 2, ...}}`, summed over every organisation — the badge on each extension |
 | `POST /v1/notifications/read` `{"ids": [...]}` or `{"source": "..."}` or `{}` (all) | marks read, in every organisation; ids need not say which |
-| `GET /v1/notifications/stream` | server-sent events carrying only a cursor: "something changed for you", whichever organisation it changed in. The host lists again when woken; correctness never depends on the stream. |
+| `GET /v1/notifications/stream` | server-sent events carrying only a cursor: "something changed for you", whichever organisation it changed in (`waiting`; `approval` when it is an ask waiting for you to decide on it, `docs/docchain-decisions.md`). The host lists again when woken; correctness never depends on the stream. |
 
 A membership that ends takes its organisation's notifications with it:
 from then on that organisation is not read, so its notifications leave
@@ -1050,7 +1087,7 @@ with the producer: a wake reads it there and never asks igni server.
 ```
 GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000, default 500; wait 0–30 s
 → 200 {"producers": [{"org_id", "producer": {"kind": "person"|"app"|"space", "id"}, "incarnation",
-                      "owner": {"kind": "app", "id"} | null,
+                      "owner": {"kind": "app"|"person", "id"} | null,
                       "active", "inactive_reason", "removed", "erase_at", "profile_version", "packages_version",
                       "profile": {"profile_id", "profile_name", "memory_mib", "normal_memory_mib",
                                   "expected_memory_mib", "vcpus", "idle_before_pause_s",
@@ -1069,13 +1106,16 @@ GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000,
   group's mode goes to or from `local`, or they get another effective
   profile (a group move, a profile edited, a cap lowered); an app when it is registered, the cloud is enabled or
   disabled for it, it is deleted, its profile changes, or it is put in or taken out of a group, or its group's
-  profile or mode changes (§11.4). A deleted
+  profile or mode changes (§11.4). A person's further space (§17.7) when
+  it is made, deleted, put on another profile, or its person's standing,
+  group or group's list of profiles changes. A deleted
   organisation's producers are listed inactive.
 - **`producer.kind`:** `person`, `app` or `space` (§17).
-- **`owner`:** a space's app, `{"kind": "app", "id": <app_id>}`, so the
-  gateway provisions a space with its owner before any of its tokens has
-  connected; kept on the row once the space is gone. `null` for a person
-  or an app.
+- **`owner`:** a space's app, `{"kind": "app", "id": <app_id>}`, or — a
+  person's further space (§17.7) — its person, `{"kind": "person", "id":
+  <user_id>}`, so the gateway provisions a space with its owner before any
+  of its tokens has connected; kept on the row once the space is gone.
+  `null` for a person or an app.
 - **`active`:** a person is an active member and not deactivated; an app
   is registered **and has the cloud enabled** (a working VM credential,
   §16); a space is declared and its app registered. Inactive and not
@@ -1096,8 +1136,9 @@ GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000,
 - **`removed`:** the owner removed the producer for good: it is never
   usable again, and its VM is suspended at once; the gateway **erases
   its state, volume and keys at `erase_at`** (§18). Only: a space deleted by
-  its app; an app deleted (and its spaces with it); a person **removed
-  from the organisation** (the organisation owns that VM's data), their
+  its app, its person or an admin; an app deleted (and its spaces with it);
+  a person **removed from the organisation**, their spaces with them (the
+  organisation owns those VMs' data), their
   account deleted, or the person erased (`POST /v1/portal/erasure`); an
   organisation deleted (every producer of it). A removed row is always
   `active: false` and is never changed again but for `erase_at`.
@@ -1107,7 +1148,8 @@ GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000,
   organisation's igni database: `igni-cloud db erase-producer --org
   <org_id> --producer <kind>:<id> --incarnation <incarnation>`, §18.3): at once for a space, an app, an
   account or an organisation deleted and for a person erased on request;
-  the organisation's retention after a member's removal. `null` while a
+  the organisation's retention after a member's removal, their spaces
+  included. `null` while a
   legal hold stands (or on a row that is not removed). A hold placed or
   released lists the row again with the new `erase_at`.
 - **`incarnation`:** which life of the producer the row is, and so which
@@ -1132,7 +1174,8 @@ GET /v1/platform/producers?since=<cursor>&limit=500&wait=25   // limit 1–1000,
   removed. A producer whose volume an admin grew (§12.1) is listed
   again with the larger `volume_gib`; it only ever grows.
 - **`legal_hold`:** a legal hold stands on the producer (§18.2): on the
-  person in this organisation, or on the app — which covers its spaces.
+  person in this organisation — which covers their own spaces — or on the
+  app — which covers its spaces.
   The gateway erases nothing of the VM after inactivity while it does
   (§12.2); a hold placed or released lists the row again at once.
 - **`changed_at`:** when igni server saw the change, not necessarily when
@@ -1419,10 +1462,11 @@ organisation per UTC day (`org_awake_days`), and the month is the sum of its day
 |---|---|---|
 | `GET /v1/portal/vm-caps` | anybody signed in | the caps |
 | `PUT /v1/portal/vm-caps` | super admin | set them |
-| `GET /v1/portal/orgs/{org_id}/vm-profiles` | that org's admins, super admin | `{org_id, caps, quota, default_profile_id, profiles: [{id, name, is_default, …fields, version, packages_version, within_caps}], groups: [{id, name, vm_profile_id, member_count}], apps: [{id, name, vm_profile_id, group_id}]}` — an app with a `group_id` runs on its group's profile, not its own (§11.4) |
+| `GET /v1/portal/orgs/{org_id}/vm-profiles` | that org's admins, super admin | `{org_id, caps, quota, default_profile_id, profiles: [{id, name, is_default, …fields, version, packages_version, within_caps}], groups: [{id, name, vm_profile_id, member_count, space_profile_ids, max_spaces}], apps: [{id, name, vm_profile_id, group_id}]}` — an app with a `group_id` runs on its group's profile, not its own (§11.4) |
 | `GET /v1/portal/orgs/{org_id}/vm-profiles/{profile_id}` | the same | one profile, the same object as its entry in the list above, `last_build` included; 404 when the organisation has no profile by that id (another organisation's among them) |
 | `POST` / `PUT` / `DELETE /v1/portal/orgs/{org_id}/vm-profiles[/{profile_id}]` | the same | define (201), replace whole, delete (204; its groups and apps go back to the default) |
 | `PUT /v1/portal/orgs/{org_id}/groups/{group_id}/vm-profile`, `.../apps/{app_id}/vm-profile` `{"profile_id": id \| null}` | the same | assign; null is the default |
+| `PUT /v1/portal/orgs/{org_id}/groups/{group_id}/space-profiles` `{"profile_ids": [id], "max_spaces": n}` | the same | the profiles the group's people may pick for a further space, and how many spaces each may keep (§12.9): both whole; answers `{group_id, vm_profile_id, space_profile_ids, max_spaces}`. 404 for a group or a profile the organisation does not have, 422 for `max_spaces` outside 1–20 |
 | `GET` / `PUT /v1/portal/orgs/{org_id}/vm-quota` `{"awake_vm_seconds_per_month"}` | read: the same; write: super admin | the ceiling, with the organisation's own, the server's default, the allowance in effect, `exhausted` and `enforced: true` |
 | `PUT /v1/portal/orgs/{org_id}/vm-quota/own` `{"own_awake_vm_seconds_per_month"}` | that org's admins, super admin | the organisation's own allowance, at most the ceiling (422 above it) |
 | `GET` / `PUT /v1/portal/awake-allowance` `{"awake_vm_seconds_per_month"}` | super admin | the server's default for an organisation with no ceiling; enforced at once |
@@ -1465,7 +1509,7 @@ callout above Now, one sentence per entry.
 
 The organisation is in the path because the super admin defines and
 assigns profiles in any organisation without being a member of it.
-Copying a group copies its profile.
+Copying a group copies its profile, and its spaces settings (§12.9).
 
 **What a producer's VM gets** reaches the gateway only on its row in the
 producers feed (§11.3), which the gateway keeps and hands the node agent
@@ -1886,6 +1930,25 @@ no person lost a terminal; every other profile, and each new one, starts with
 it off. An app's users had one until now: they keep it only when an admin
 gives the app a profile that opens it.
 
+### 12.9 A group's spaces: the profiles its people may pick, and how many
+
+A person's cloud VM is their **default space**, on their group's profile
+(§12). A group may also let its people keep further spaces, each its own
+VM on a profile they pick. Two settings on the group decide it:
+
+| Setting | Meaning |
+|---|---|
+| `space_profile_ids` | the profiles, besides the group's own, its people may pick for a further space (`org_group_vm_profiles`). The group's own profile is always theirs to pick, listed or not. Empty (the default) offers no other |
+| `max_spaces` | how many spaces each of its people may keep, **the default space included**: 1 (the default) is the one VM a person always had, so no group gains a space until an admin raises it. 1–20 |
+
+An org admin (or a super admin, in any organisation) sets both, whole, on
+the VM profile assignments page or with
+`PUT /v1/portal/orgs/{org_id}/groups/{group_id}/space-profiles`; the call
+is audited with both values. The profiles page's `groups` carry them. A
+profile taken off the list takes no new space. Deleting a profile takes it
+off every list; deleting a group deletes its list. Copying a group copies
+both.
+
 ## 13. Commands in a producer's VM
 
 A command runs as root in one producer's VM with `/bin/sh -c`. Who may
@@ -1972,6 +2035,9 @@ A service reaching a producer — a person or an app — outside any call
   chat its `thread` names (opened for it the first time) or the
   extension's own chat — starting a run, or waiting for the run going. No
   extension code is involved, and an approval is never answered.
+
+igni server delivers one kind of event itself, for DocChain's extension: `approval_decided`, when an agent's ask is
+decided in DocChain, to the person whose run asked (`docs/docchain-decisions.md`).
 
 Send a message when you know what the agent should read; send an event
 when the extension should decide what happens.
@@ -2068,7 +2134,8 @@ its own credential — the person's session on the desktop, the VM's token
 | `POST /v1/me/events/ack` `{"event_ids": [...], "not_handled": [...]}` | `{"delivered": n}`, as the platform's, counting only the person's own events; anybody else's ids are left alone. Audited |
 
   An app's token is a 403 (an app's events reach it through the
-  gateway).
+  gateway), and so is the pull with the session a person's further
+  space's VM buys (§17.7).
 
 - **One side owns a person's events** (igni-core
   `docs/design/local-cloud-switch.md` §7). igni on the desktop and igni
@@ -2093,7 +2160,7 @@ its own credential — the person's session on the desktop, the VM's token
 
 | Call (a person's own session; an app, a space or a VM's token is a 403) | Does |
 |---|---|
-| `GET /v1/me/cloud` | `{"cloud": "available"\|"unavailable", "reason", "gateway_url", "mode", "events_owner": "local"\|"cloud", "group": {id, name}, "producer": "person:<id>"}` — see below. `ETag` and `Cache-Control: private, max-age=60`; the tag held is a 304 |
+| `GET /v1/me/cloud` | `{"cloud": "available"\|"unavailable", "reason", "gateway_url", "mode", "events_owner": "local"\|"cloud", "group": {id, name}, "producer": "person:<id>", "spaces": [...]}` — see below; `spaces` are the person's own (§17.6), the default first, which the rest describes. `ETag` and `Cache-Control: private, max-age=60`; the tag held is a 304 |
 | `PUT /v1/me/cloud/events-owner` `{"owner": "local"\|"cloud"}` | the same answer, with the new owner; `409 {"error": "mode_forbids", "detail"}` when the group runs igni in the other place only. Audited, with `{"events_owner": {"from", "to"}}` |
 
   `GET /v1/me/cloud` is what the desktop builds its Local / Cloud switch
@@ -2244,7 +2311,8 @@ organisation=<org_id>                            // when the session is not pinn
 → 200 {"access_token", "expires_in": 900, "vm_credential"}
 ```
 
-Only a person's session is accepted — a platform, service or app token
+A sign-in naming `space` is for one of the person's further spaces
+(§17.7). Only a person's session is accepted — a platform, service or app token
 is `invalid_grant`, and so is a session from an API key (§22). A person whose group runs igni only on their
 computers is `invalid_grant` with `"reason": "group_local_only"`, and no
 credential is issued (igni-core `docs/design/local-cloud-switch.md`
@@ -2332,6 +2400,9 @@ by the app and in its app's group, if it has one (§11.4). In the VM igni runs a
 `space_id` is igni server's (a UUID); `external_id` is the app's own name
 for its user — 1–200 characters, no `/`, unique within the app. The
 external id may name a person of the app's; igni server only stores it.
+
+A person may keep spaces of their own too — several cloud machines, each
+on a profile their group offers: §17.6.
 
 ### 17.1 Declaring spaces (the app's own token)
 
@@ -2461,6 +2532,209 @@ organisation. An app discarded with `start_fresh` (§18.5) hands its own
 secrets to the fresh app; its spaces do not carry over, and their secrets
 go with them.
 
+### 17.6 A person's own spaces
+
+A person may keep several cloud machines, each a **space** on a VM profile
+their group offers (§12.9). Their **default space** is the VM they always
+had: producer `person:<id>`, its volume and chats, on their group's own
+profile, which it cannot leave; it is never deleted. Each **further
+space** is a producer of its own, `space:<id>`, on the profile they picked.
+The group's `max_spaces` counts the default one, so a group nobody edited
+gives each person their one VM and nothing more.
+
+A person's space is a row of `app_spaces` owned by the person
+(`owner_user_id`) rather than by an app: its name, unique to them whatever
+its case (1–64 characters, trimmed, no control characters), the profile
+they picked (`vm_profile_id`; null on the default), `is_default` and
+`last_used_at`. The default space's row is made the first time the person's
+spaces are read. App spaces' calls, limits (§17.4) and tokens never see a
+person's.
+
+The person's own session only — an app, a space or a cloud VM's token is
+a 403 — and making, changing and deleting are audited under `/v1/me/spaces`:
+
+| Call | Does |
+|---|---|
+| `GET /v1/me/vm-profiles` | `{"group": {id, name} \| null, "max_spaces", "spaces": <how many they keep, the default included>, "profiles": [{id, name, is_group_profile, memory_mib, vcpus, volume_max_gib, docker, terminal, files, internet}]}` — what the new-space form offers: the group's own profile first, then those it lists, each with what a space on it gets (within the caps). `docker` is the profile's own: a further space runs Docker only on a profile with Docker on |
+| `POST /v1/me/spaces` `{"name", "profile_id"}` | 201 with the space. Audited with `{"space_name", "profile_id"}` |
+| `PATCH /v1/me/spaces/{id}` `{"name"?, "profile_id"?}` | 200 with the space: renamed, moved to another profile the group offers, or both. The default space may be renamed; its profile is the group's. Audited with each that changed, `{"from", "to"}` |
+| `DELETE /v1/me/spaces/{id}` | 204. As an app's deleted space (§17.1): its VM credential is revoked, its pending events dropped, and the gateway erases its VM. Audited with the name and profile it had |
+
+A space, in these answers and in `/v1/me/cloud`'s `spaces`:
+`{"id", "name", "is_default", "producer": "person:<user id>" | "space:<id>",
+"profile": {id, name}, "profile_note", "created_at", "last_used_at"}`.
+`profile` is the one it runs on; `profile_note` says why that is not the
+one picked — the group no longer offers it ("Large is no longer offered to
+your group, so this space runs on Standard from its next start"), or it
+was deleted — and is null otherwise. Offered again, the space runs on it
+again.
+
+**Refusals** are `{"error": <token>, "detail": <a sentence the app shows>}`:
+
+| Status | `error` | When |
+|---|---|---|
+| 409 | `space_limit` | one more would pass the group's `max_spaces` |
+| 409 | `profile_not_offered` | the profile is neither the group's own nor one it lists (another organisation's among them) |
+| 409 | `space_name_taken` | they have a space by that name, whatever its case |
+| 409 | `default_space_kept` | deleting the default space |
+| 409 | `default_space_profile` | moving the default space off the group's profile |
+| 409 | `group_local_only` | making a space in a group that runs igni only on its people's computers |
+| 404 | `space_not_found` | no space of theirs by that id — another person's or an app's among them |
+
+Making, renaming and repicking run under the lock that serialises
+declaring an app's spaces in the organisation, so requests at once never
+pass the limit or share a name. A person's spaces are in their
+subject-access export (`things_they_created.spaces`); deleting their
+account, or erasing them (`POST /v1/portal/erasure`), deletes every space
+of theirs in the organisation as `DELETE` does. Removing them from the
+organisation deletes every one too, their VMs kept as long as their own
+is; an admin sees and erases people's spaces (§17.8).
+
+### 17.7 A person's space in the cloud: the feed, its credential, its VM
+
+A person's further space runs as its person: their group pack, MCP
+approvals, secrets and git credentials, with the space named beside them.
+This is the contract the gateway (Fleet FLEET-5) and igni in the VM
+(igni-core CORE-10) build on. A default space is none of this: its
+producer is `person:<id>`, exactly as before.
+
+**In the feed (§11.3)** a further space is a row of its own:
+
+```
+{"producer": {"kind": "space", "id": <space id>}, "incarnation": <space id>,
+ "owner": {"kind": "person", "id": <user id>}, "profile": {...}, "active", "inactive_reason", "legal_hold", ...}
+```
+
+- `profile` is the one the space runs on: the one its person picked while
+  their group offers it (the group's own, or one it lists, §12.9), and the
+  group's own otherwise. `docker` is the profile's own, as for an app's
+  space. The space's volume is its own.
+- `active` while its person is an active member whose group may use the
+  cloud; a group that runs igni only locally lists it inactive with
+  `inactive_reason: "group_local_only"`, as their own VM. A person
+  deactivated has it inactive, not removed.
+- `legal_hold` is its person's: a hold on them holds their spaces.
+- Deleted, by its person or an admin, it is `removed` with `erase_at`
+  now; removed with its person, `erase_at` is their own VM's (§17.8). Its
+  `owner` stays.
+- `incarnation` is the space's id and never changes: a space deleted and
+  made again under the same name is a new id.
+
+The gateway opens a space for a person's connection only when the row's
+`owner` is that person (FLEET-5), and passes `IGNI_PRODUCER=space:<id>`
+and `IGNI_PRODUCER_OWNER=person:<user id>` to its VM.
+
+**Its VM signs in** with the person's own session, naming the space:
+
+```
+POST {igni}/v1/oauth/token
+grant_type=urn:igni:params:oauth:grant-type:vm-sign-in
+subject_token=<the person's igni session>
+space=<space id>                                  // from IGNI_PRODUCER
+organisation=<org_id>                             // when the session is not pinned to one
+→ 200 {"access_token", "expires_in": 900, "vm_credential"}
+→ 400 invalid_grant  — not a further space of this person's in the organisation (another person's,
+                       an app's, the default one), or anything §16 refuses for their own VM
+```
+
+Everything §16 says of a person's VM holds: only their live session, never
+an API key's; `group_local_only` refused, at sign-in and renewal, without
+revoking; `occasion=scheduled_task` never undoing a revocation somebody
+chose; the 90-day idle clock moved only by a client or a scheduled run.
+The family is the space's (`producer: {"kind": "space", "id"}`, created by
+the person): renewing it with `vm-credential` is as for any VM. It is
+revoked when the space is deleted (`space_removed`), and when its person
+signs out everywhere, is removed or deactivated — or is found gone at a
+renewal (`signed_out_or_removed`). The person sees and revokes it on the
+portal among their own (`GET` / `DELETE /v1/portal/vm-credentials`). The
+sign-in's audit row adds `{"space_id"}` to `{"grant", "occasion"}`.
+
+**The token it buys** is the person's session, not a space token:
+
+| Claim | Value |
+|---|---|
+| `sub` | the person's user id |
+| `token_use` / `kind` | `session` / `person` |
+| `org`, `org_name`, `group` | as on their own VM's session |
+| `inc` | the space's id: the feed row's `incarnation` (their own VM's carries their membership) |
+| `space` | the space's id |
+| `space_name` | its name when the token was issued (a snapshot: `/v1/me/cloud` has the current one) |
+
+So igni in the VM reads its tenant as `person:<sub>`, which equals
+`IGNI_PRODUCER_OWNER`, and the space as `space`, which equals
+`IGNI_PRODUCER`'s id (CORE-10). Every route a person's session reaches
+answers for the person: `GET /v1/portal/me/group/pack` is their group's
+pack, with `workspace` (what may be opened) from the space's profile;
+`/v1/me/mcp-approvals` and `/v1/me/secrets` are theirs. A route the
+desktop alone asks (`/v1/me/spaces`, `/v1/me/vm-profiles`) refuses it, as
+it refuses their own VM's session, and so does `POST /v1/me/events/pull`
+(403): the person's events are not the space's, which reach it through
+the gateway. Once the space is deleted the session
+is a 401 (`This space no longer exists`).
+
+**What it does is recorded with the space.** Every audited request with
+such a session is attributed to the person and adds `{"space_id"}` to its
+`detail` — an MCP server approved in a space, for one.
+
+**A service's items reach it with its person's extensions.** A service
+delivering to `{"kind": "space", "id": <space id>}` (§15) is held to the
+extensions the person's group turns on, as for the person, and the
+gateway's pull for the space leases them. A DocChain decision on an ask
+the space raised wakes the space rather than the person: igni in it
+records each ask it publishes with `PUT /v1/me/docchain-asks/{slug}`, a
+route only this session may use (`docs/docchain-decisions.md`).
+
+**Its scheduled runs waiting for a sign-in** reach the person's
+notifications naming the space (platform token):
+
+```
+POST /v1/platform/orgs/{org_id}/producers/space/{space_id}/sign-in-wanted  {"incarnation": <space id>, "waiting"}
+→ 200 {"notified": true|false}   // false: its VM is signed in already
+→ 404 not a person's further space (an app's is never signed in), the owner no active member, another incarnation
+→ 409 group_local_only
+POST /v1/platform/orgs/{org_id}/producers/space/{space_id}/scheduled-sign-in/check   → 204 | 404 | 409, as for a person
+```
+
+The notification is `kind: "cloud_sign_in"`, titled "Your scheduled tasks
+in Research are waiting for you to sign in", its target `{"page":
+"cloud_sign_in", "params": {"org_id", "space_id"}}`, so the button signs in
+that space's VM. Signing a VM in marks only its own notification read: a
+space's, or the person's own VM's.
+
+The node agent's other per-producer calls (`.../producers/space/{id}/...`:
+commands, events, volumes) know a person's further space as they know an
+app's. Like the person's own VM, it is never erased for inactivity
+(`vm-resets` is a 409): it is kept until they or an admin delete it, or they are removed. In the subject-access export the person's
+`producer_feed`, `vm_credentials`, `vm_commands`, `events`,
+`producer_volumes`, `vm_killed_events`, `vm_refused_wakes`, `docchain_ask_spaces`,
+`producer_exports` and `vm_usage` include their spaces'.
+
+### 17.8 Admins see and erase people's spaces
+
+An org admin (or the super admin) sees every further space of the
+organisation's people and may erase one. A default space is not listed:
+it is the person's own VM, which goes only with them (§18.5). An app's
+spaces are the app's (§17.1).
+
+| Call | Does |
+|---|---|
+| `GET /v1/portal/orgs/{org_id}/spaces` | `{"org_id", "spaces": [{id, name, "owner": {id, email, full_name}, "profile": {id, name}, "active", "legal_hold", "created_at", "last_used_at"}]}`, by the owner's address, then the name. `profile`, `active` and `legal_hold` are what the feed says of it (§17.7): the profile it runs on, not always the one picked. `last_used_at` is when its VM last signed in, or was used by a client or a scheduled run; null for never |
+| `DELETE /v1/portal/orgs/{org_id}/spaces/{space_id}` | 204. The space is deleted as if its person had: its credential is revoked, its pending events are dropped, and the gateway erases its VM, volume and keys. Audited with `{"person", "space_name", "profile_id"}`. 409 `default_space_kept`; 404 `space_not_found` for an app's, another organisation's or none — `{"error", "detail"}`, as §17.6 |
+
+Under a **legal hold** on its person (§18.2) an erased space is gone at
+once and cannot be used again; its data waits (`erase_at: null`), and is
+erased when the hold is released.
+
+**A person removed from the organisation loses all their spaces with
+their own VM.** The feed lists each `removed` as they go, whichever way
+their membership ended, with the `erase_at` of their own VM: the
+removal plus the organisation's retention, or null under a legal hold
+(§18.1). Added again, they start with their default space alone. An
+account deleted, or a person erased on request, takes their spaces at
+once. A person **deactivated** — by an admin, or by their directory over
+SCIM, whose `DELETE` deactivates too — keeps them, suspended, as they
+keep their own VM: removing them on the Team page is what erases both.
+
 ## 18. Retention: how long a removed member's VM is kept
 
 The organisation is the controller of its members' work in the cloud.
@@ -2474,10 +2748,10 @@ the feed, and every step of it audited.
 
 | What | Erased |
 |---|---|
-| a person removed from an organisation | `removed_member_retention_days` after the removal (default **30**; `0` at once), unless a legal hold stands |
+| a person removed from an organisation, their own spaces with them (§17.8) | `removed_member_retention_days` after the removal (default **30**; `0` at once), unless a legal hold stands |
 | a person erased on request (`POST /v1/portal/erasure`) | at once, overriding the retention — **refused while a legal hold stands** (409, saying where; the refusal is audited) |
 | a person's account deleted; a space or an app deleted or **discarded**; an organisation deleted | at once |
-| a removed member's VM **discarded** by an org admin (§18.5) | at once, overriding the retention — **refused while a legal hold stands** (409, naming it) |
+| a removed member's VM and spaces **discarded** by an org admin (§18.5) | at once, overriding the retention — **refused while a legal hold stands** (409, naming it) |
 
 | Call | Who | Does |
 |---|---|---|
@@ -2620,19 +2894,22 @@ request, with `{"why": "discarded", "erasure", "fresh_app"}`.
 Audited as the portal request and, per incarnation, `why: "discarded"`
 in the erasure trail. An export of that incarnation (§18.4) still
 requested or ready is not ended by the discard, but none can be taken
-once the erasure is done; the portal warns.
+once the erasure is done; the portal warns. Their spaces' VMs (§17.8) are
+discarded with theirs; `incarnation` may name one space's instead, its id.
 
 **Where each erasure stands** — `GET /v1/portal/orgs/{org_id}/erasures`
 (its org admins, super admin) → `{"org_id", "erasures": [...]}`, every
 removed or discarded producer the feed still keeps (§11.3), newest first:
 
 ```
-{"producer": {"kind", "id"}, "name", "incarnation", "removed_at", "erase_at",
+{"producer": {"kind", "id"}, "owner": {"kind": "person", "id"} | null, "name", "incarnation", "removed_at", "erase_at",
  "state": "scheduled" | "held" | "erasing" | "erased", "erased_at", "legal_hold",
  "exports", "discarded_by_user_id", "discarded_at"}
 ```
 
-`name` is the person's email, or the app's name when it was discarded.
+`owner` is the person a space of their own belonged to, null for anything
+else. `name` is the person's email — a space's person's too — or the
+app's name when it was discarded.
 `erasing` means due and not yet reported done by the gateway; `erased`
 that it was (§18.3).
 
@@ -2743,6 +3020,10 @@ GET /v1/revocations?scope=served&since=<cursor>&wait=25           (any of its to
   `iat_ms` beside `iat`, so a token issued just after a removal in the
   same second stands. A person removed and added back signs in again:
   their new tokens are after `not_before_ms`.
+- **A person's agent** (§9.3): each person's revocation comes with the
+  same one for their agent, `kind` `app` and `subject_id`
+  `agent-<user id>`, so a service that matches `app` tokens by their `sub`
+  stops the agent's token with the person's.
 - **Which organisations a service serves:** `GET /v1/organisations/served`
   (any of its service tokens, or — at start-up, before it knows an
   organisation to name — one with `scope=revocations` and no

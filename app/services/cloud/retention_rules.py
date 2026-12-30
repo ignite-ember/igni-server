@@ -6,7 +6,8 @@ usable again — but its VM's state, volume and keys are erased only after
 the organisation's `removed_member_retention_days` (default 30; 0 is at
 once), bounded by the platform's maximum. A legal hold on the person
 stops that clock for every removed incarnation of theirs in the
-organisation until it is released. Spaces, apps, accounts and
+organisation until it is released. Their own spaces (§17.6) go with
+them and are kept as long. Spaces, apps, accounts and
 organisations deleted, and a person erased on request, are erased at
 once (`docs/service-identity.md` §18).
 """

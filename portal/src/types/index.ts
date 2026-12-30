@@ -921,6 +921,25 @@ export interface OrgGroup {
 /** Where igni runs for a group's people (`org_groups.mode`). */
 export type GroupMode = 'local' | 'cloud' | 'local_and_cloud'
 
+/** One tier rule of a group's approval settings: the agent requests it matches get its tier (0 to 3). */
+export interface ApprovalTierRule {
+  /** A permission category (`shell_execute`), or a `Tool` / `Tool(pattern)` rule. */
+  match: string
+  tier: number
+}
+
+/** A group's approval settings: GET and PUT /portal/groups/{group_id}/approvals (docs/group-approvals.md). */
+export interface GroupApprovalSettings {
+  /** In order; the first rule a request matches gives its tier. */
+  tiers: ApprovalTierRule[]
+  /** From which tier a decision has to be signed on a phone; null is never. */
+  require_signed_from_tier: number | null
+  /** The DocChain project requests are published to; null keeps them on the computer. */
+  docchain_project: string | null
+  /** Who decides: user ids of people in the organisation. */
+  approvers: string[]
+}
+
 export interface OrgGroupDetail extends OrgGroup {
   member_count: number
   entry_count: number
@@ -1288,6 +1307,18 @@ export interface ProducerAssignment {
 /** A group's profile, which every person in it gets. */
 export interface GroupAssignment extends ProducerAssignment {
   member_count: number
+  /** The profiles, besides its own, its people may pick for a further space (service-identity §12.9). */
+  space_profile_ids?: string[]
+  /** How many spaces each of its people may keep, their default one included; 1 is no further one. */
+  max_spaces?: number
+}
+
+/** PUT /portal/orgs/{org_id}/groups/{group_id}/space-profiles: a group's spaces settings, as stored. */
+export interface GroupSpaceProfiles {
+  group_id: string
+  vm_profile_id: string | null
+  space_profile_ids: string[]
+  max_spaces: number
 }
 
 /** An app's own profile, which it gets only while it is in no group. */
@@ -1458,6 +1489,8 @@ export type ErasureState = 'scheduled' | 'held' | 'erasing' | 'erased'
 /** A removed producer's VM on its way to erasure: a former member, a discarded app or space. */
 export interface Erasure {
   producer: { kind: 'person' | 'app' | 'space'; id: string }
+  /** Whose space it was, for a person's own; null or absent for anything else. */
+  owner?: { kind: 'person'; id: string } | null
   name: string | null
   incarnation: string
   removed_at: string | null
@@ -1492,6 +1525,20 @@ export interface PlatformSpaceCaps {
   max_spaces_per_app: number | null
   max_spaces_per_org: number | null
   updated_at: string | null
+}
+
+/** A further space a person made for themselves (`GET /portal/orgs/{id}/spaces`). */
+export interface PersonSpace {
+  id: string
+  name: string
+  owner: { id: string; email: string | null; full_name: string | null }
+  /** The profile it runs on. */
+  profile: { id: string; name: string }
+  /** Its VM may run: false while its person is deactivated or their group runs igni only on their computers. */
+  active: boolean
+  legal_hold: boolean
+  created_at: string
+  last_used_at: string | null
 }
 
 /** The organisation's app spaces against its own limit and the server's (`GET /portal/orgs/{id}/space-quota`). */

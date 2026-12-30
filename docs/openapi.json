@@ -424,6 +424,46 @@
         "title": "AgentToolsResponse",
         "type": "object"
       },
+      "AndroidKeyAttestation": {
+        "additionalProperties": false,
+        "description": "Android key attestation: each key's certificate chain, leaf first.",
+        "properties": {
+          "format": {
+            "const": "android-key",
+            "title": "Format",
+            "type": "string"
+          },
+          "quick": {
+            "items": {
+              "maxLength": 8192,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 2,
+            "title": "Quick",
+            "type": "array"
+          },
+          "strong": {
+            "items": {
+              "maxLength": 8192,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 2,
+            "title": "Strong",
+            "type": "array"
+          }
+        },
+        "required": [
+          "format",
+          "quick",
+          "strong"
+        ],
+        "title": "AndroidKeyAttestation",
+        "type": "object"
+      },
       "AnthropicError": {
         "properties": {
           "message": {
@@ -966,6 +1006,36 @@
           "placed_at"
         ],
         "title": "AppLegalHoldRow",
+        "type": "object"
+      },
+      "AppleAppAttestation": {
+        "additionalProperties": false,
+        "description": "App Attest: the attested key's id as Apple gives it, and the attestation object, base64url CBOR.",
+        "properties": {
+          "format": {
+            "const": "apple-app-attest",
+            "title": "Format",
+            "type": "string"
+          },
+          "key_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Key Id",
+            "type": "string"
+          },
+          "object": {
+            "maxLength": 16384,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Object",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format",
+          "key_id",
+          "object"
+        ],
+        "title": "AppleAppAttestation",
         "type": "object"
       },
       "ApproveBuildPaths": {
@@ -1903,6 +1973,17 @@
           }
         },
         "title": "Body_ack_v1_platform_orgs__org_id__vm_commands__command_id__ack_post",
+        "type": "object"
+      },
+      "Body_continue_to_app_v1_auth_mobile_continue_post": {
+        "properties": {
+          "ticket": {
+            "default": "",
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "title": "Body_continue_to_app_v1_auth_mobile_continue_post",
         "type": "object"
       },
       "BudgetPeriod": {
@@ -3016,6 +3097,14 @@
             ],
             "description": "Why it is unavailable; null when it is available",
             "title": "Reason"
+          },
+          "spaces": {
+            "description": "The person's spaces (§17.6), their default one first: the fields above describe that one. Each further one is its own VM, `space:<id>`, on its own profile",
+            "items": {
+              "$ref": "#/components/schemas/PersonSpace"
+            },
+            "title": "Spaces",
+            "type": "array"
           }
         },
         "required": [
@@ -4219,6 +4308,66 @@
         "title": "CredentialCheck",
         "type": "string"
       },
+      "DecisionWatchSet": {
+        "description": "The organisation's watch of decisions in its DocChain, and the signing secret DocChain showed for its webhook.",
+        "properties": {
+          "secret": {
+            "maxLength": 500,
+            "minLength": 16,
+            "title": "Secret",
+            "type": "string"
+          },
+          "watch_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Watch Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "watch_id",
+          "secret"
+        ],
+        "title": "DecisionWatchSet",
+        "type": "object"
+      },
+      "DecisionWatchView": {
+        "description": "Where DocChain is to send the organisation's events, and the watch they are taken from. Never the secret.",
+        "properties": {
+          "set_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set At"
+          },
+          "watch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watch Id"
+          },
+          "webhook_url": {
+            "title": "Webhook Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "webhook_url"
+        ],
+        "title": "DecisionWatchView",
+        "type": "object"
+      },
       "DeleteAccountResponse": {
         "properties": {
           "message": {
@@ -4621,6 +4770,500 @@
         "title": "DetectedLimits",
         "type": "object"
       },
+      "DeviceChallenge": {
+        "description": "`POST /v1/me/devices/challenge`: a one-time value for this session's next registration.",
+        "properties": {
+          "challenge": {
+            "title": "Challenge",
+            "type": "string"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "challenge",
+          "expires_in"
+        ],
+        "title": "DeviceChallenge",
+        "type": "object"
+      },
+      "DeviceJwk": {
+        "description": "One active phone key, as a JWK (RFC 7517) with igni's two members beside it.",
+        "properties": {
+          "alg": {
+            "const": "ES256",
+            "default": "ES256",
+            "title": "Alg",
+            "type": "string"
+          },
+          "crv": {
+            "const": "P-256",
+            "default": "P-256",
+            "title": "Crv",
+            "type": "string"
+          },
+          "device_id": {
+            "description": "The phone the key is on",
+            "title": "Device Id",
+            "type": "string"
+          },
+          "kid": {
+            "description": "The key's RFC 7638 thumbprint: what a signed decision names as `device_key_id`",
+            "title": "Kid",
+            "type": "string"
+          },
+          "kty": {
+            "const": "EC",
+            "default": "EC",
+            "title": "Kty",
+            "type": "string"
+          },
+          "role": {
+            "description": "`quick` signs without a prompt; `strong` needs a biometric each time it signs",
+            "enum": [
+              "quick",
+              "strong"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "use": {
+            "const": "sig",
+            "default": "sig",
+            "title": "Use",
+            "type": "string"
+          },
+          "x": {
+            "title": "X",
+            "type": "string"
+          },
+          "y": {
+            "title": "Y",
+            "type": "string"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "kid",
+          "role",
+          "device_id"
+        ],
+        "title": "DeviceJwk",
+        "type": "object"
+      },
+      "DeviceKeyRow": {
+        "additionalProperties": false,
+        "description": "`device_keys`: the signing keys of a phone they registered.",
+        "properties": {
+          "device_id": {
+            "title": "Device Id",
+            "type": "string"
+          },
+          "kid": {
+            "title": "Kid",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id",
+          "role",
+          "kid"
+        ],
+        "title": "DeviceKeyRow",
+        "type": "object"
+      },
+      "DeviceKeySet": {
+        "description": "A person's active phone keys; empty for somebody with none, or who has left.",
+        "properties": {
+          "keys": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceJwk"
+            },
+            "title": "Keys",
+            "type": "array"
+          }
+        },
+        "title": "DeviceKeySet",
+        "type": "object"
+      },
+      "DeviceKeys": {
+        "additionalProperties": false,
+        "properties": {
+          "quick": {
+            "$ref": "#/components/schemas/Jwk"
+          },
+          "strong": {
+            "$ref": "#/components/schemas/Jwk"
+          }
+        },
+        "required": [
+          "quick",
+          "strong"
+        ],
+        "title": "DeviceKeys",
+        "type": "object"
+      },
+      "DeviceKids": {
+        "properties": {
+          "quick": {
+            "title": "Quick",
+            "type": "string"
+          },
+          "strong": {
+            "title": "Strong",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quick",
+          "strong"
+        ],
+        "title": "DeviceKids",
+        "type": "object"
+      },
+      "DeviceList": {
+        "description": "`GET /v1/me/devices`: the person's phones that are not revoked, oldest first.",
+        "properties": {
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceRead"
+            },
+            "title": "Devices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "devices"
+        ],
+        "title": "DeviceList",
+        "type": "object"
+      },
+      "DevicePushToken": {
+        "additionalProperties": false,
+        "description": "`PUT /v1/me/devices/{id}/push`: where igni's push relay reaches this phone (igni mobile's `src/mobile/push.ts`).\n\nSRV-7's \"relay token\": the token the phone's push service issued it,\nwhich igni server keeps on the device and hands the relay with each push\nfor one of the phone's asks.",
+        "properties": {
+          "environment": {
+            "default": "production",
+            "enum": [
+              "production",
+              "sandbox"
+            ],
+            "title": "Environment",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "apns",
+              "fcm"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "token"
+        ],
+        "title": "DevicePushToken",
+        "type": "object"
+      },
+      "DeviceRead": {
+        "properties": {
+          "attested": {
+            "title": "Attested",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "platform",
+          "name",
+          "created_at",
+          "attested"
+        ],
+        "title": "DeviceRead",
+        "type": "object"
+      },
+      "DeviceRefusal": {
+        "description": "Why a registration was refused. `error` is stable; `detail` is for a person.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "error": {
+            "enum": [
+              "no_organisation",
+              "challenge_unknown",
+              "attestation_refused",
+              "key_registered",
+              "too_many_devices"
+            ],
+            "title": "Error",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "detail"
+        ],
+        "title": "DeviceRefusal",
+        "type": "object"
+      },
+      "DeviceRegistered": {
+        "description": "`POST /v1/me/devices`: the new device, which the phone keeps to deregister and to name in its pushes.",
+        "properties": {
+          "attested": {
+            "title": "Attested",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kids": {
+            "$ref": "#/components/schemas/DeviceKids"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "platform",
+          "name",
+          "created_at",
+          "attested",
+          "kids"
+        ],
+        "title": "DeviceRegistered",
+        "type": "object"
+      },
+      "DeviceRegistration": {
+        "additionalProperties": false,
+        "description": "`POST /v1/me/devices`.",
+        "properties": {
+          "attestation": {
+            "discriminator": {
+              "mapping": {
+                "android-key": "#/components/schemas/AndroidKeyAttestation",
+                "apple-app-attest": "#/components/schemas/AppleAppAttestation",
+                "none": "#/components/schemas/NoAttestation"
+              },
+              "propertyName": "format"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AppleAppAttestation"
+              },
+              {
+                "$ref": "#/components/schemas/AndroidKeyAttestation"
+              },
+              {
+                "$ref": "#/components/schemas/NoAttestation"
+              }
+            ],
+            "title": "Attestation"
+          },
+          "challenge": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Challenge",
+            "type": "string"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/DeviceKeys"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "platform": {
+            "enum": [
+              "ios",
+              "android"
+            ],
+            "title": "Platform",
+            "type": "string"
+          }
+        },
+        "required": [
+          "platform",
+          "name",
+          "challenge",
+          "keys",
+          "attestation"
+        ],
+        "title": "DeviceRegistration",
+        "type": "object"
+      },
+      "DeviceRow": {
+        "additionalProperties": false,
+        "description": "`devices`: a phone they registered to sign their decisions, or revoked.",
+        "properties": {
+          "app_attest_key_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Attest Key Id"
+          },
+          "attestation": {
+            "title": "Attestation",
+            "type": "string"
+          },
+          "attested": {
+            "title": "Attested",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          },
+          "push_environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Push Environment"
+          },
+          "push_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Push Provider"
+          },
+          "push_token_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Push Token At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "revoked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked By"
+          },
+          "security_level": {
+            "title": "Security Level",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "platform",
+          "name",
+          "attestation",
+          "attested",
+          "security_level",
+          "app_attest_key_id",
+          "created_at",
+          "revoked_at",
+          "revoked_by",
+          "push_provider",
+          "push_environment",
+          "push_token_at"
+        ],
+        "title": "DeviceRow",
+        "type": "object"
+      },
       "DiscardAppRequest": {
         "properties": {
           "start_fresh": {
@@ -4813,6 +5456,32 @@
           "apps"
         ],
         "title": "DistributedExtension",
+        "type": "object"
+      },
+      "DocChainAskSpaceRow": {
+        "additionalProperties": false,
+        "description": "`docchain_ask_spaces`: a DocChain ask igni in one of their further spaces raised, and that space.",
+        "properties": {
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "space_id": {
+            "title": "Space Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "space_id",
+          "recorded_at"
+        ],
+        "title": "DocChainAskSpaceRow",
         "type": "object"
       },
       "DomainRequest": {
@@ -5292,6 +5961,16 @@
             ],
             "title": "Name"
           },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProducerRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "producer": {
             "$ref": "#/components/schemas/ProducerRef"
           },
@@ -5633,6 +6312,25 @@
           "updated_at"
         ],
         "title": "EventsOwnerRow",
+        "type": "object"
+      },
+      "EventsTaken": {
+        "description": "What came of a webhook call: events acted on now, and those dropped as already taken.",
+        "properties": {
+          "repeats": {
+            "title": "Repeats",
+            "type": "integer"
+          },
+          "taken": {
+            "title": "Taken",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "taken",
+          "repeats"
+        ],
+        "title": "EventsTaken",
         "type": "object"
       },
       "ExchangeRequest": {
@@ -6217,12 +6915,120 @@
         "title": "GrantsComparison",
         "type": "object"
       },
+      "GroupApprovals": {
+        "additionalProperties": false,
+        "description": "A group's approval settings, as an org admin reads and sets them (`/v1/portal/groups/{group_id}/approvals`).",
+        "properties": {
+          "approvers": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Approvers",
+            "type": "array"
+          },
+          "docchain_project": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Docchain Project"
+          },
+          "require_signed_from_tier": {
+            "anyOf": [
+              {
+                "maximum": 3.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Require Signed From Tier"
+          },
+          "tiers": {
+            "items": {
+              "$ref": "#/components/schemas/TierRule"
+            },
+            "maxItems": 100,
+            "title": "Tiers",
+            "type": "array"
+          }
+        },
+        "title": "GroupApprovals",
+        "type": "object"
+      },
+      "GroupApproverNamedRow": {
+        "additionalProperties": false,
+        "description": "`org_group_approvers`: somebody they named to decide a group's asks. Who, is the other person's and not given.",
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_id",
+          "added_at"
+        ],
+        "title": "GroupApproverNamedRow",
+        "type": "object"
+      },
+      "GroupApproverRoleRow": {
+        "additionalProperties": false,
+        "description": "`org_group_approvers`: one group whose people's asks they decide.",
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "added_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added By User Id"
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_id",
+          "added_by_user_id",
+          "added_at"
+        ],
+        "title": "GroupApproverRoleRow",
+        "type": "object"
+      },
       "GroupAssignment": {
         "description": "A group's profile, which every person in it gets.",
         "properties": {
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "max_spaces": {
+            "default": 1,
+            "title": "Max Spaces",
+            "type": "integer"
           },
           "member_count": {
             "default": 0,
@@ -6232,6 +7038,13 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "space_profile_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Space Profile Ids",
+            "type": "array"
           },
           "vm_profile_id": {
             "anyOf": [
@@ -6392,6 +7205,69 @@
           "added_at"
         ],
         "title": "GroupMembershipRow",
+        "type": "object"
+      },
+      "GroupSpaceProfiles": {
+        "description": "A group's spaces settings, as stored.",
+        "properties": {
+          "group_id": {
+            "title": "Group Id",
+            "type": "string"
+          },
+          "max_spaces": {
+            "title": "Max Spaces",
+            "type": "integer"
+          },
+          "space_profile_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Space Profile Ids",
+            "type": "array"
+          },
+          "vm_profile_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vm Profile Id"
+          }
+        },
+        "required": [
+          "group_id",
+          "vm_profile_id",
+          "space_profile_ids",
+          "max_spaces"
+        ],
+        "title": "GroupSpaceProfiles",
+        "type": "object"
+      },
+      "GroupSpaceProfilesBody": {
+        "description": "`PUT .../groups/{group_id}/space-profiles`: both settings, whole.",
+        "properties": {
+          "max_spaces": {
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Max Spaces",
+            "type": "integer"
+          },
+          "profile_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "title": "Profile Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "max_spaces"
+        ],
+        "title": "GroupSpaceProfilesBody",
         "type": "object"
       },
       "GroupTheme": {
@@ -7134,6 +8010,53 @@
         "type": "object"
       },
       "JsonValue": {},
+      "Jwk": {
+        "additionalProperties": false,
+        "description": "A P-256 public key as JWK. `kid`, where sent, must be its RFC 7638 thumbprint.",
+        "properties": {
+          "crv": {
+            "const": "P-256",
+            "title": "Crv",
+            "type": "string"
+          },
+          "kid": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kid"
+          },
+          "kty": {
+            "const": "EC",
+            "title": "Kty",
+            "type": "string"
+          },
+          "x": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "X",
+            "type": "string"
+          },
+          "y": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Y",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kty",
+          "crv",
+          "x",
+          "y"
+        ],
+        "title": "Jwk",
+        "type": "object"
+      },
       "JwkSet": {
         "description": "What `/.well-known/jwks.json` serves, and what a client registers.",
         "properties": {
@@ -9955,6 +10878,47 @@
         "title": "ModuleStatus",
         "type": "object"
       },
+      "MyVmProfiles": {
+        "description": "`GET /v1/me/vm-profiles`: what the new-space form offers, and how many more spaces the person may make.",
+        "properties": {
+          "group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpaceGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_spaces": {
+            "description": "How many spaces the person may keep, their default one included",
+            "title": "Max Spaces",
+            "type": "integer"
+          },
+          "profiles": {
+            "description": "The group's own profile first, then the ones it lists",
+            "items": {
+              "$ref": "#/components/schemas/SpaceProfile"
+            },
+            "title": "Profiles",
+            "type": "array"
+          },
+          "spaces": {
+            "description": "How many they keep now, their default one included",
+            "title": "Spaces",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "group",
+          "max_spaces",
+          "spaces",
+          "profiles"
+        ],
+        "title": "MyVmProfiles",
+        "type": "object"
+      },
       "Name": {
         "description": "A person's name, in the three parts SCIM splits it into.",
         "properties": {
@@ -10074,6 +11038,51 @@
           "order"
         ],
         "title": "NewPriority",
+        "type": "object"
+      },
+      "NewSpace": {
+        "description": "`POST /v1/me/spaces`: a further space, on a profile the person's group offers.",
+        "properties": {
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "profile_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Profile Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "profile_id"
+        ],
+        "title": "NewSpace",
+        "type": "object"
+      },
+      "NoAttestation": {
+        "additionalProperties": false,
+        "description": "The phone cannot attest (a simulator, an emulator, an old phone), and says why.",
+        "properties": {
+          "format": {
+            "const": "none",
+            "title": "Format",
+            "type": "string"
+          },
+          "why": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format"
+        ],
+        "title": "NoAttestation",
         "type": "object"
       },
       "NodeDrainRequest": {
@@ -12733,6 +13742,93 @@
         "title": "OrganisationConnectionsView",
         "type": "object"
       },
+      "OrganisationDevice": {
+        "description": "A phone as an organisation's admin sees it: whose it is, and whether and by whom it was revoked.",
+        "properties": {
+          "attested": {
+            "title": "Attested",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "revoked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked By"
+          },
+          "security_level": {
+            "title": "Security Level",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "platform",
+          "name",
+          "created_at",
+          "attested",
+          "security_level",
+          "revoked_at",
+          "revoked_by"
+        ],
+        "title": "OrganisationDevice",
+        "type": "object"
+      },
+      "OrganisationDeviceList": {
+        "description": "`GET /v1/portal/devices`: the organisation's phones, oldest first.",
+        "properties": {
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/OrganisationDevice"
+            },
+            "title": "Devices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "devices"
+        ],
+        "title": "OrganisationDeviceList",
+        "type": "object"
+      },
       "OrganisationExtension": {
         "description": "One service approved for the server, with this organisation's decision.",
         "properties": {
@@ -12918,6 +14014,88 @@
         "title": "OrganisationOwnedRow",
         "type": "object"
       },
+      "OrganisationSpace": {
+        "description": "A person's further space, as an admin of their organisation sees it (§17.8).",
+        "properties": {
+          "active": {
+            "description": "Its VM may run: false while its person is deactivated or their group runs igni only locally",
+            "title": "Active",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When its VM last signed in or was used by a client or a scheduled run; null for never",
+            "title": "Last Used At"
+          },
+          "legal_hold": {
+            "description": "Its person is under a legal hold: erased, its data is kept until the hold is released",
+            "title": "Legal Hold",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/SpaceOwner"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/SpaceProfileRef",
+            "description": "The profile it runs on"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "owner",
+          "profile",
+          "active",
+          "legal_hold",
+          "created_at",
+          "last_used_at"
+        ],
+        "title": "OrganisationSpace",
+        "type": "object"
+      },
+      "OrganisationSpaces": {
+        "description": "`GET /v1/portal/orgs/{org_id}/spaces`: every further space of the organisation's people.",
+        "properties": {
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          },
+          "spaces": {
+            "items": {
+              "$ref": "#/components/schemas/OrganisationSpace"
+            },
+            "title": "Spaces",
+            "type": "array"
+          }
+        },
+        "required": [
+          "org_id",
+          "spaces"
+        ],
+        "title": "OrganisationSpaces",
+        "type": "object"
+      },
       "OutputLimitSource": {
         "description": "Who decided a model's maximum output: an admin on the model, the connection, or the server's own listing.",
         "enum": [
@@ -12950,8 +14128,33 @@
         "type": "object"
       },
       "PackApprovals": {
-        "description": "The `approvals` claim of the pack an app's or a space's VM gets.",
+        "description": "The `approvals` claim of a pack: an app's or a space's VM policy, or a person's group's settings.\n\nigni-core reads it as `ApprovalsPolicy` (`core/sandbox_approvals/schemas.py`).\nA machine's pack carries only `mode` and `set_on`. A person's carries\ntheir group's settings, with mode `ask`, so nothing else about how their\nigni runs changes. Each setting is left out of every dump while unset,\nso an app's claim, its signature and its ETag are what they were.",
         "properties": {
+          "approvers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approvers"
+          },
+          "docchain_project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Docchain Project"
+          },
           "mode": {
             "enum": [
               "ask",
@@ -12961,9 +14164,34 @@
             "title": "Mode",
             "type": "string"
           },
+          "require_signed_from_tier": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Require Signed From Tier"
+          },
           "set_on": {
             "title": "Set On",
             "type": "string"
+          },
+          "tiers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TierRule"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiers"
           }
         },
         "required": [
@@ -13277,6 +14505,129 @@
           "super_admin"
         ],
         "title": "Person",
+        "type": "object"
+      },
+      "PersonSpace": {
+        "description": "One of a person's spaces: a cloud machine of their own.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_default": {
+            "description": "The VM the person always had; it runs on their group's own profile",
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "producer": {
+            "description": "The gateway's producer: `person:<user id>` for the default space, `space:<id>` for another",
+            "title": "Producer",
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/SpaceProfileRef",
+            "description": "The profile it runs on"
+          },
+          "profile_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it runs on another profile than the one picked for it; null when it runs on that one",
+            "title": "Profile Note"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "is_default",
+          "producer",
+          "profile",
+          "created_at",
+          "last_used_at"
+        ],
+        "title": "PersonSpace",
+        "type": "object"
+      },
+      "PersonSpaceRow": {
+        "additionalProperties": false,
+        "description": "`app_spaces` of their own (§17.6): their cloud machines, the default one among them.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "vm_profile_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vm Profile Id"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "vm_profile_id",
+          "is_default",
+          "created_at",
+          "last_used_at"
+        ],
+        "title": "PersonSpaceRow",
         "type": "object"
       },
       "PickedUp": {
@@ -14528,7 +15879,7 @@
       },
       "ProducerFeedRow": {
         "additionalProperties": false,
-        "description": "`producer_feed`: what the gateway was last told about their VM.",
+        "description": "`producer_feed`: what the gateway was last told about their VM, and their own spaces' (§17.7).",
         "properties": {
           "active": {
             "title": "Active",
@@ -14604,6 +15955,17 @@
           "legal_hold": {
             "title": "Legal Hold",
             "type": "boolean"
+          },
+          "owner_user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner User Id"
           },
           "producer_id": {
             "title": "Producer Id",
@@ -17309,6 +18671,96 @@
         "title": "SpaceCapsResponse",
         "type": "object"
       },
+      "SpaceChange": {
+        "description": "`PATCH /v1/me/spaces/{id}`: a new name, a new profile, or both.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          }
+        },
+        "title": "SpaceChange",
+        "type": "object"
+      },
+      "SpaceGroup": {
+        "description": "The person's group, for display.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "SpaceGroup",
+        "type": "object"
+      },
+      "SpaceOwner": {
+        "description": "The person whose space it is, for display.",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "full_name"
+        ],
+        "title": "SpaceOwner",
+        "type": "object"
+      },
       "SpacePage": {
         "properties": {
           "next": {
@@ -17335,6 +18787,86 @@
           "next"
         ],
         "title": "SpacePage",
+        "type": "object"
+      },
+      "SpaceProfile": {
+        "description": "A profile the person may pick for a space, with what a space on it gets (effective, within the caps).",
+        "properties": {
+          "docker": {
+            "description": "Whether a further space on it runs Docker",
+            "title": "Docker",
+            "type": "boolean"
+          },
+          "files": {
+            "title": "Files",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "internet": {
+            "title": "Internet",
+            "type": "boolean"
+          },
+          "is_group_profile": {
+            "description": "The group's own profile, which their default space runs on",
+            "title": "Is Group Profile",
+            "type": "boolean"
+          },
+          "memory_mib": {
+            "title": "Memory Mib",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "terminal": {
+            "title": "Terminal",
+            "type": "boolean"
+          },
+          "vcpus": {
+            "title": "Vcpus",
+            "type": "integer"
+          },
+          "volume_max_gib": {
+            "title": "Volume Max Gib",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "is_group_profile",
+          "memory_mib",
+          "vcpus",
+          "volume_max_gib",
+          "docker",
+          "terminal",
+          "files",
+          "internet"
+        ],
+        "title": "SpaceProfile",
+        "type": "object"
+      },
+      "SpaceProfileRef": {
+        "description": "A VM profile by id and name, for display.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "SpaceProfileRef",
         "type": "object"
       },
       "SpaceQuotaBody": {
@@ -17650,6 +19182,20 @@
               }
             ],
             "title": "Deployment Role"
+          },
+          "group_approver_roles": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GroupApproverRoleRow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Approver Roles"
           },
           "group_memberships": {
             "anyOf": [
@@ -18067,6 +19613,27 @@
             "title": "Apps",
             "type": "array"
           },
+          "device_keys": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceKeyRow"
+            },
+            "title": "Device Keys",
+            "type": "array"
+          },
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceRow"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
+          "docchain_ask_spaces": {
+            "items": {
+              "$ref": "#/components/schemas/DocChainAskSpaceRow"
+            },
+            "title": "Docchain Ask Spaces",
+            "type": "array"
+          },
           "event_attachments": {
             "items": {
               "$ref": "#/components/schemas/EventAttachmentRow"
@@ -18086,6 +19653,13 @@
               "$ref": "#/components/schemas/EventsOwnerRow"
             },
             "title": "Events Owner",
+            "type": "array"
+          },
+          "group_approvers": {
+            "items": {
+              "$ref": "#/components/schemas/GroupApproverNamedRow"
+            },
+            "title": "Group Approvers",
             "type": "array"
           },
           "group_entries": {
@@ -18165,6 +19739,13 @@
             "title": "Revocations",
             "type": "array"
           },
+          "spaces": {
+            "items": {
+              "$ref": "#/components/schemas/PersonSpaceRow"
+            },
+            "title": "Spaces",
+            "type": "array"
+          },
           "vm_commands": {
             "items": {
               "$ref": "#/components/schemas/VmCommandRow"
@@ -18226,6 +19807,7 @@
           "groups",
           "group_entries",
           "group_extensions",
+          "group_approvers",
           "apps",
           "app_extensions",
           "vm_profiles",
@@ -18239,8 +19821,12 @@
           "producer_volumes",
           "vm_killed_events",
           "vm_refused_wakes",
+          "docchain_ask_spaces",
           "mcp_approvals",
+          "devices",
+          "device_keys",
           "events_owner",
+          "spaces",
           "notifications",
           "producer_exports",
           "revocations",
@@ -18251,6 +19837,29 @@
           "inference_nodes"
         ],
         "title": "ThingsTheyCreated",
+        "type": "object"
+      },
+      "TierRule": {
+        "additionalProperties": false,
+        "description": "One tier rule: the asks it matches are labelled with its tier (igni-core `TierRule`).\n\n`match` is a permission category (`shell_execute`, `git_destructive`,\n…) or a `Tool` / `Tool(pattern)` rule written as igni's permission rules\nare. The first rule that matches an ask gives its tier.",
+        "properties": {
+          "match": {
+            "maxLength": 300,
+            "title": "Match",
+            "type": "string"
+          },
+          "tier": {
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Tier",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "match",
+          "tier"
+        ],
+        "title": "TierRule",
         "type": "object"
       },
       "TokenResponse": {
@@ -21307,6 +22916,44 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/.well-known/apple-app-site-association": {
+      "get": {
+        "operationId": "apple_app_site_association__well_known_apple_app_site_association_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Apple App Site Association",
+        "tags": [
+          "igni mobile"
+        ]
+      }
+    },
+    "/.well-known/assetlinks.json": {
+      "get": {
+        "operationId": "asset_links__well_known_assetlinks_json_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Asset Links",
+        "tags": [
+          "igni mobile"
+        ]
+      }
+    },
     "/.well-known/jwks.json": {
       "get": {
         "operationId": "jwks__well_known_jwks_json_get",
@@ -22914,6 +24561,47 @@
         ]
       }
     },
+    "/v1/auth/mobile/continue": {
+      "post": {
+        "description": "The Continue to igni mobile page's button: spends the ticket, mints the code and sends the browser to the app's redirect with it. A spent or expired ticket gets a page saying to sign in again.",
+        "operationId": "continue_to_app_v1_auth_mobile_continue_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_continue_to_app_v1_auth_mobile_continue_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "303": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Continue To App",
+        "tags": [
+          "Authentication - OIDC"
+        ]
+      }
+    },
     "/v1/auth/oidc": {
       "get": {
         "description": "Redirect to the deployment's identity provider",
@@ -22926,6 +24614,76 @@
             "schema": {
               "default": "",
               "title": "Returnto",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A native app signing in (igni mobile); absent for the portal",
+            "in": "query",
+            "name": "client_id",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "A native app signing in (igni mobile); absent for the portal",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The native app's redirect, exactly as registered",
+            "in": "query",
+            "name": "redirect_uri",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "The native app's redirect, exactly as registered",
+              "title": "Redirect Uri",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The native app's PKCE challenge",
+            "in": "query",
+            "name": "code_challenge",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "The native app's PKCE challenge",
+              "title": "Code Challenge",
+              "type": "string"
+            }
+          },
+          {
+            "description": "S256; nothing else is accepted",
+            "in": "query",
+            "name": "code_challenge_method",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "S256; nothing else is accepted",
+              "title": "Code Challenge Method",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "response_type",
+            "required": false,
+            "schema": {
+              "default": "code",
+              "title": "Response Type",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The native app's own state, handed back on its redirect",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "The native app's own state, handed back on its redirect",
+              "title": "State",
               "type": "string"
             }
           }
@@ -23001,6 +24759,26 @@
           }
         },
         "summary": "Oidc Callback",
+        "tags": [
+          "Authentication - OIDC"
+        ]
+      }
+    },
+    "/v1/auth/oidc/token": {
+      "post": {
+        "description": "A native app's token request (RFC 6749 §4.1.3) with its PKCE verifier, form-encoded.",
+        "operationId": "native_token_v1_auth_oidc_token_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Native Token",
         "tags": [
           "Authentication - OIDC"
         ]
@@ -23915,6 +25693,259 @@
         ]
       }
     },
+    "/v1/directory/people/{user_id}/device-keys": {
+      "get": {
+        "description": "The person's active phone keys, oldest phone first.\n\nFor a registered service, anyone's in its organisation. For a person's own igni, their own and those of the\napprovers their group names; anyone else's is answered as a non-member's (404).",
+        "operationId": "device_keys_v1_directory_people__user_id__device_keys_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceKeySet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Device Keys",
+        "tags": [
+          "Directory"
+        ]
+      }
+    },
+    "/v1/docchain/watch-events": {
+      "post": {
+        "description": "Events of igni's watch of decisions: each acted on once, however often it is sent.",
+        "operationId": "watch_events_v1_docchain_watch_events_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-docchain-signature",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Docchain-Signature"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$defs": {
+                  "DecisionMark": {
+                    "description": "A `decided` event's ledger entry: its place in the document's ledger, and approve, reject or withdraw.",
+                    "properties": {
+                      "kind": {
+                        "title": "Kind",
+                        "type": "string"
+                      },
+                      "seq": {
+                        "title": "Seq",
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "seq",
+                      "kind"
+                    ],
+                    "title": "DecisionMark",
+                    "type": "object"
+                  },
+                  "WatchEvent": {
+                    "properties": {
+                      "approvers": {
+                        "items": {
+                          "$ref": "#/$defs/WatchRecipient"
+                        },
+                        "title": "Approvers",
+                        "type": "array"
+                      },
+                      "approvers_more": {
+                        "default": false,
+                        "title": "Approvers More",
+                        "type": "boolean"
+                      },
+                      "at": {
+                        "format": "date-time",
+                        "title": "At",
+                        "type": "string"
+                      },
+                      "decision": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/DecisionMark"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "document_id": {
+                        "title": "Document Id",
+                        "type": "string"
+                      },
+                      "event": {
+                        "title": "Event",
+                        "type": "string"
+                      },
+                      "n": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "N"
+                      },
+                      "recipients": {
+                        "items": {
+                          "$ref": "#/$defs/WatchRecipient"
+                        },
+                        "title": "Recipients",
+                        "type": "array"
+                      },
+                      "recipients_more": {
+                        "default": false,
+                        "title": "Recipients More",
+                        "type": "boolean"
+                      },
+                      "seq": {
+                        "title": "Seq",
+                        "type": "integer"
+                      },
+                      "slug": {
+                        "title": "Slug",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "seq",
+                      "at",
+                      "event",
+                      "document_id",
+                      "slug"
+                    ],
+                    "title": "WatchEvent",
+                    "type": "object"
+                  },
+                  "WatchRecipient": {
+                    "properties": {
+                      "email": {
+                        "default": "",
+                        "title": "Email",
+                        "type": "string"
+                      },
+                      "user_id": {
+                        "title": "User Id",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "user_id"
+                    ],
+                    "title": "WatchRecipient",
+                    "type": "object"
+                  }
+                },
+                "properties": {
+                  "events": {
+                    "items": {
+                      "$ref": "#/$defs/WatchEvent"
+                    },
+                    "maxItems": 100,
+                    "title": "Events",
+                    "type": "array"
+                  },
+                  "gap": {
+                    "default": false,
+                    "title": "Gap",
+                    "type": "boolean"
+                  },
+                  "watch_id": {
+                    "title": "Watch Id",
+                    "type": "string"
+                  },
+                  "watch_name": {
+                    "default": "",
+                    "title": "Watch Name",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "watch_id"
+                ],
+                "title": "WatchBatch",
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventsTaken"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Watch Events",
+        "tags": [
+          "Directory"
+        ]
+      }
+    },
     "/v1/extensions": {
       "get": {
         "description": "What this producer gets: a person, through their one group; an app, through its own list.",
@@ -24138,6 +26169,266 @@
         ]
       }
     },
+    "/v1/me/devices": {
+      "get": {
+        "description": "The person's phones that are not revoked, oldest first.",
+        "operationId": "my_devices_v1_me_devices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "My Devices",
+        "tags": [
+          "Devices"
+        ]
+      },
+      "post": {
+        "description": "Register this phone: its two public keys, attested, against a challenge from this session.",
+        "operationId": "register_device_v1_me_devices_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceRegistration"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRegistered"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not a person’s own signed-in session"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRefusal"
+                }
+              }
+            },
+            "description": "The challenge is spent or unknown, a key is taken, or too many phones"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRefusal"
+                }
+              }
+            },
+            "description": "`attestation_refused`: the attestation does not show a trusted phone"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Register Device",
+        "tags": [
+          "Devices"
+        ]
+      }
+    },
+    "/v1/me/devices/challenge": {
+      "post": {
+        "description": "A one-time value for this session's next registration, good for `expires_in` seconds.",
+        "operationId": "device_challenge_v1_me_devices_challenge_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceChallenge"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Device Challenge",
+        "tags": [
+          "Devices"
+        ]
+      }
+    },
+    "/v1/me/devices/{device_id}": {
+      "delete": {
+        "description": "Revoke one of the person's phones: its keys verify nothing from now on. The record stays.",
+        "operationId": "revoke_device_v1_me_devices__device_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such phone, or it is revoked already"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Revoke Device",
+        "tags": [
+          "Devices"
+        ]
+      }
+    },
+    "/v1/me/devices/{device_id}/push": {
+      "put": {
+        "description": "Where igni's push relay reaches this phone, which igni sends each time it runs (SRV-7, docs/devices.md).\n\nA server that sends no pushes (`PUSH_RELAY_ENABLED` off, no\n`PUSH_RELAY_URL` or `PUSH_RELAY_KEY`, or `IGNI_AIR_GAPPED`) answers 404 and keeps nothing,\nwhich igni mobile takes to mean no pushes.",
+        "operationId": "give_push_token_v1_me_devices__device_id__push_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevicePushToken"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such phone, it is revoked, or this server sends no pushes"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Give Push Token",
+        "tags": [
+          "Devices"
+        ]
+      }
+    },
+    "/v1/me/docchain-asks/{slug}": {
+      "put": {
+        "description": "The calling further space raised this DocChain ask, so a decision on it wakes the space.\n\nigni records each ask before DocChain can decide it. Recording it again\nis a no-op; the first space to record an ask keeps it.",
+        "operationId": "record_ask_v1_me_docchain_asks__slug__put",
+        "parameters": [
+          {
+            "description": "The ask's document's slug in DocChain",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "description": "The ask's document's slug in DocChain",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not a person's further space's VM: its asks already wake the person"
+          },
+          "409": {
+            "description": "`{\"error\": \"ask_recorded_elsewhere\", \"detail\": …}`: another space recorded this ask first"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Record Ask",
+        "tags": [
+          "Cloud"
+        ]
+      }
+    },
     "/v1/me/events/ack": {
       "post": {
         "description": "Delivered — and the events no handler took, `not_handled` with their reasons. Audited.",
@@ -24198,6 +26489,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "description": "A person's further space's VM: its events come through the gateway"
           },
           "409": {
             "description": "`{\"error\": \"events_owned_elsewhere\", \"owner\": \"cloud\"}`"
@@ -24456,6 +26750,195 @@
         "summary": "Report Secret Uses",
         "tags": [
           "Secrets"
+        ]
+      }
+    },
+    "/v1/me/spaces": {
+      "post": {
+        "description": "A further space of the person's own, on a profile their group offers. Audited.",
+        "operationId": "make_space_v1_me_spaces_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSpace"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonSpace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "`{\"error\": \"space_not_found\"}`: no space of yours by that id"
+          },
+          "409": {
+            "description": "`{\"error\": …, \"detail\": …}`: `space_limit`, `profile_not_offered`, `space_name_taken`, `default_space_kept`, `default_space_profile` or `group_local_only`"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Make Space",
+        "tags": [
+          "Cloud"
+        ]
+      }
+    },
+    "/v1/me/spaces/{space_id}": {
+      "delete": {
+        "description": "Delete one of the person's further spaces: its VM is erased. The default space is kept. Audited.",
+        "operationId": "delete_space_v1_me_spaces__space_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space_id",
+            "required": true,
+            "schema": {
+              "title": "Space Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "`{\"error\": \"space_not_found\"}`: no space of yours by that id"
+          },
+          "409": {
+            "description": "`{\"error\": …, \"detail\": …}`: `space_limit`, `profile_not_offered`, `space_name_taken`, `default_space_kept`, `default_space_profile` or `group_local_only`"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Space",
+        "tags": [
+          "Cloud"
+        ]
+      },
+      "patch": {
+        "description": "Rename one of the person's spaces, or move a further one to another profile their group offers. Audited.",
+        "operationId": "change_space_v1_me_spaces__space_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space_id",
+            "required": true,
+            "schema": {
+              "title": "Space Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonSpace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "`{\"error\": \"space_not_found\"}`: no space of yours by that id"
+          },
+          "409": {
+            "description": "`{\"error\": …, \"detail\": …}`: `space_limit`, `profile_not_offered`, `space_name_taken`, `default_space_kept`, `default_space_profile` or `group_local_only`"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Change Space",
+        "tags": [
+          "Cloud"
+        ]
+      }
+    },
+    "/v1/me/vm-profiles": {
+      "get": {
+        "description": "The profiles the person's group offers for a space, its own first, and how many spaces they may keep.",
+        "operationId": "my_vm_profiles_v1_me_vm_profiles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyVmProfiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "My Vm Profiles",
+        "tags": [
+          "Cloud"
         ]
       }
     },
@@ -24897,7 +27380,7 @@
     },
     "/v1/notifications/stream": {
       "get": {
-        "description": "Server-sent events saying \"there is something newer for you\".\n\nLossy, in-process, and carrying a cursor rather than contents; the\nlist is what is true.",
+        "description": "Server-sent events saying \"there is something newer for you\".\n\n``waiting``, or ``approval`` when it is an ask waiting for you to\ndecide on it; ``policy`` when your group policy changed. Lossy, and\ncarrying a cursor rather than contents; the list is what is true.",
         "operationId": "stream_notifications_v1_notifications_stream_get",
         "parameters": [
           {
@@ -25717,6 +28200,123 @@
           }
         ],
         "summary": "Sign In Wanted",
+        "tags": [
+          "Platform - VM credentials"
+        ]
+      }
+    },
+    "/v1/platform/orgs/{org_id}/producers/space/{space_id}/scheduled-sign-in/check": {
+      "post": {
+        "description": "204 when a person's further space may be bound with their live session now; 409 or 404 as above.",
+        "operationId": "space_scheduled_sign_in_check_v1_platform_orgs__org_id__producers_space__space_id__scheduled_sign_in_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "space_id",
+            "required": true,
+            "schema": {
+              "title": "Space Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Space Scheduled Sign In Check",
+        "tags": [
+          "Platform - VM credentials"
+        ]
+      }
+    },
+    "/v1/platform/orgs/{org_id}/producers/space/{space_id}/sign-in-wanted": {
+      "post": {
+        "description": "Tell a person their further space's scheduled runs wait for them, naming the space; 404 for an app's.",
+        "operationId": "space_sign_in_wanted_v1_platform_orgs__org_id__producers_space__space_id__sign_in_wanted_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "space_id",
+            "required": true,
+            "schema": {
+              "title": "Space Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInWantedBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInWantedAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Space Sign In Wanted",
         "tags": [
           "Platform - VM credentials"
         ]
@@ -28467,6 +31067,119 @@
         ]
       }
     },
+    "/v1/portal/devices": {
+      "get": {
+        "description": "The organisation's phones that are not revoked, oldest first; the revoked ones too if asked.",
+        "operationId": "organisation_devices_v1_portal_devices_get",
+        "parameters": [
+          {
+            "description": "Only this person’s phones.",
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this person’s phones.",
+              "title": "User Id"
+            }
+          },
+          {
+            "description": "The revoked phones too, with who revoked each and when.",
+            "in": "query",
+            "name": "revoked",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "The revoked phones too, with who revoked each and when.",
+              "title": "Revoked",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganisationDeviceList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Organisation Devices",
+        "tags": [
+          "Portal - Devices"
+        ]
+      }
+    },
+    "/v1/portal/devices/{device_id}": {
+      "delete": {
+        "description": "Revoke anybody's phone: its keys verify nothing from now on. Decisions it signed before stay valid.",
+        "operationId": "revoke_device_v1_portal_devices__device_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such phone in this organisation, or it is revoked already"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Revoke Device",
+        "tags": [
+          "Portal - Devices"
+        ]
+      }
+    },
     "/v1/portal/erasure": {
       "post": {
         "description": "Erase one person from the services that hold their work (GDPR Art. 17). Redacted in place, because other people's work is in the same records.",
@@ -28909,6 +31622,110 @@
           }
         ],
         "summary": "Update Group",
+        "tags": [
+          "Portal - Groups"
+        ]
+      }
+    },
+    "/v1/portal/groups/{group_id}/approvals": {
+      "get": {
+        "description": "The group's approval settings; all empty when it has none. Admin-only.",
+        "operationId": "get_group_approvals_v1_portal_groups__group_id__approvals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupApprovals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Group Approvals",
+        "tags": [
+          "Portal - Groups"
+        ]
+      },
+      "put": {
+        "description": "Make the group's approval settings these; all empty clears them. Admin-only.\n\nThey reach each of the group's people at igni's next pack poll. Every\napprover has to be an active member of the organisation (422 names\nwho is not). Audited with the settings before and after.",
+        "operationId": "set_group_approvals_v1_portal_groups__group_id__approvals_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupApprovals"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupApprovals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Group Approvals",
         "tags": [
           "Portal - Groups"
         ]
@@ -32116,6 +34933,149 @@
         ]
       }
     },
+    "/v1/portal/orgs/{org_id}/docchain/decision-watch": {
+      "delete": {
+        "description": "Take no more events: any DocChain sends after this is refused.",
+        "operationId": "drop_v1_portal_orgs__org_id__docchain_decision_watch_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Drop",
+        "tags": [
+          "Portal - DocChain"
+        ]
+      },
+      "get": {
+        "description": "The URL to give DocChain's webhook, and the watch set, if any.",
+        "operationId": "read_v1_portal_orgs__org_id__docchain_decision_watch_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionWatchView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Read",
+        "tags": [
+          "Portal - DocChain"
+        ]
+      },
+      "put": {
+        "description": "Take the organisation's decisions from this watch, checked with this secret, in place of any set before.",
+        "operationId": "put_v1_portal_orgs__org_id__docchain_decision_watch_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionWatchSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionWatchView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put",
+        "tags": [
+          "Portal - DocChain"
+        ]
+      }
+    },
     "/v1/portal/orgs/{org_id}/erasures": {
       "get": {
         "description": "Every removed or discarded producer's VM the feed still keeps, and where its erasure stands (§18.5).",
@@ -32480,6 +35440,73 @@
         "summary": "Revoke Organisation Extension",
         "tags": [
           "Portal - Registered clients"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/groups/{group_id}/space-profiles": {
+      "put": {
+        "description": "The profiles the group's people may pick for a further space, and how many spaces each may keep (§12.9).\n\nBoth, whole: a profile left out is taken off the list. 404 for a group or a profile not in the organisation.",
+        "operationId": "set_group_space_profiles_v1_portal_orgs__org_id__groups__group_id__space_profiles_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupSpaceProfilesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupSpaceProfiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Group Space Profiles",
+        "tags": [
+          "Portal - VM profiles"
         ]
       }
     },
@@ -33707,6 +36734,110 @@
         "summary": "Set Quota",
         "tags": [
           "Portal - Spaces"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/spaces": {
+      "get": {
+        "description": "Every further space of the organisation's people, with its owner, its profile and its last use.",
+        "operationId": "people_spaces_v1_portal_orgs__org_id__spaces_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganisationSpaces"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "People Spaces",
+        "tags": [
+          "Portal - Cloud use"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/spaces/{space_id}": {
+      "delete": {
+        "description": "Erase a person's further space: its VM, volume and keys go, or wait for a legal hold on them. Audited.",
+        "operationId": "erase_space_v1_portal_orgs__org_id__spaces__space_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space_id",
+            "required": true,
+            "schema": {
+              "title": "Space Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "`{\"error\": \"space_not_found\"}`: nobody here has a space by that id"
+          },
+          "409": {
+            "description": "`{\"error\": \"default_space_kept\"}`: a person's default space goes only with them"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Erase Space",
+        "tags": [
+          "Portal - Cloud use"
         ]
       }
     },

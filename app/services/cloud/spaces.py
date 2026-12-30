@@ -27,6 +27,7 @@ from app.api.base_v1.schema.spaces import (
     SpaceQuotaResponse,
     SpaceRecord,
 )
+from app.db.sql.docchain_ask_spaces import DocChainAskSpacesDB
 from app.db.sql.models.app_space import AppSpace, SPACE
 from app.db.sql.models.producer_event import PRODUCER_REMOVED
 from app.db.sql.models.registered_client import APP
@@ -108,9 +109,9 @@ class Spaces:
     def record(org_id: str, row: AppSpace) -> SpaceRecord:
         return SpaceRecord(
             space_id=row.id,
-            app_id=row.app_id,
+            app_id=row.owning_app_id,
             org_id=org_id,
-            external_id=row.external_id,
+            external_id=row.external_id or '',
             producer=ProducerRef(kind=SPACE, id=row.id),
             created_at=row.created_at,
         )
@@ -176,6 +177,7 @@ class Spaces:
         """These spaces are gone: their credentials stop, their events are dropped, and the feed says so."""
         await VmCredentialsDB().revoke_producers(org_id, SPACE, space_ids, reason=SPACE_REMOVED)
         await ProducerEventsDB().drop_for(org_id, producer_kind=SPACE, producer_ids=space_ids, reason=PRODUCER_REMOVED)
+        await DocChainAskSpacesDB().forget_spaces(org_id, space_ids)
         await self._db.remove(org_id, space_ids)
         # Their marks are in the organisation's database: wake the long polls now.
         await FeedSignals().notify()

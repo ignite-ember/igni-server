@@ -18,6 +18,11 @@ A person whose group runs igni only on their computers is refused both —
 `invalid_grant` with `reason: group_local_only` — so a VM somehow still
 awake cannot renew (igni-core `docs/design/local-cloud-switch.md` §6.3).
 The family is not revoked: moving the group back lets the VM renew again.
+
+A sign-in may name `space`: one of the person's own further spaces
+(§17.7). The family is that space's (`space:<id>`), its tokens the person's
+session carrying the space. Everything above holds for it as for their
+own VM, the person's group and standing deciding.
 """
 
 from __future__ import annotations
@@ -27,10 +32,12 @@ import logging
 
 from app.db.sql.audit_events import AuditEventDB, AuditRecord
 from app.db.sql.cloud_standing import CloudStandingDB
+from app.db.sql.models.app_space import SPACE
 from app.db.sql.models.org_group import LOCAL
 from app.db.sql.models.producer_feed import GROUP_LOCAL_ONLY
 from app.db.sql.models.vm_credential import IDLE
 from app.db.sql.organizations import OrganizationDB
+from app.db.sql.person_spaces import PersonSpacesDB
 from app.db.sql.vm_credentials import Rotation, VmCredentialsDB
 from app.security.producer import ProducerRef
 from app.services.auth.jwt_service import JWTService, PERSON
@@ -39,7 +46,7 @@ from app.services.cloud.vm_credential_records import VmCredentialRecord
 from app.services.cloud.vm_credential_string import VmCredentialString
 from app.services.cloud.vm_credential_uses import VmCredentialUse
 from app.services.cloud.vm_credentials import VmCredentials
-from app.services.cloud.vm_holders import TOKEN_LIFETIME, VmHolders
+from app.services.cloud.vm_holders import HolderGone, TOKEN_LIFETIME, VmHolders
 from app.services.cloud.vm_sign_in_occasions import VmSignInOccasion
 from app.services.cloud.vm_sign_in_results import VmSignInResult
 from app.services.identity.errors import OAuthError
@@ -69,6 +76,7 @@ class VmCredentialGrants:
         tokens: JWTService | None = None,
         standing: CloudStandingDB | None = None,
         sign_ins: ScheduledSignIns | None = None,
+        spaces: PersonSpacesDB | None = None,
     ) -> None:
         self._credentials = credentials or VmCredentials()
         self._db = db or VmCredentialsDB()
@@ -78,6 +86,7 @@ class VmCredentialGrants:
         self._tokens = tokens or JWTService()
         self._standing = standing or CloudStandingDB()
         self._sign_ins = sign_ins or ScheduledSignIns()
+        self._spaces = spaces or PersonSpacesDB()
 
     async def grant(self, request: TokenRequest) -> IssuedTokens:
         if request.grant_type == VM_SIGN_IN:
@@ -104,20 +113,34 @@ class VmCredentialGrants:
             raise OAuthError.invalid_target('this session is pinned to a different organisation')
         await self._people.check(claims.user_id, org_id, issued_at=claims.issued_at)
         await self._cloud_allowed(org_id, claims.user_id)
+        producer = await self._vm_of(org_id, claims.user_id, request.space)
         if occasion is not None:
-            latest = await self._db.latest(org_id, PERSON, claims.user_id)
+            latest = await self._db.latest(org_id, producer.kind, producer.id)
             occasion.allow_after(latest.revoked_reason if latest is not None else None)
-        issued = await self._credentials.issue(
-            org_id, ProducerRef(kind=PERSON, id=claims.user_id), by_kind=PERSON, by_id=claims.user_id, for_pickup=False
-        )
-        await self._sign_ins.withdraw(org_id, claims.user_id)
+        issued = await self._credentials.issue(org_id, producer, by_kind=PERSON, by_id=claims.user_id, for_pickup=False)
+        if producer.kind == PERSON:
+            await self._sign_ins.withdraw(org_id, claims.user_id)
+        else:
+            await self._sign_ins.withdraw_space(org_id, claims.user_id, producer.id)
         return VmSignInResult(
             issued=await self._tokens_for(org_id, issued.record, vm_credential=issued.vm_credential),
             user_id=claims.user_id,
             org_id=org_id,
             credential_id=issued.record.credential_id,
             occasion=occasion,
+            space_id=producer.id if producer.kind == SPACE else None,
         )
+
+    async def _vm_of(self, org_id: str, user_id: str, space_id: str | None) -> ProducerRef:
+        """The VM a sign-in is for: the person's own, or — `space` — one of their further spaces'."""
+        if space_id is None:
+            return ProducerRef(kind=PERSON, id=user_id)
+        space = await self._spaces.get(org_id, user_id, space_id)
+        if space is None:
+            raise OAuthError.invalid_grant('space is not one of your spaces in this organisation')
+        if space.is_default:
+            raise OAuthError.invalid_grant('this is your default space, whose VM is your own: sign in without space')
+        return ProducerRef(kind=SPACE, id=space.id)
 
     async def _exchange(self, request: TokenRequest) -> IssuedTokens:
         use = VmCredentialUse.of(request.use)
@@ -133,9 +156,11 @@ class VmCredentialGrants:
             await self._db.revoke(org_id, row.id, reason=IDLE, by_id=None)
             raise OAuthError.invalid_grant('this VM credential expired after 90 days unused')
         await self._still_allowed(org_id, credential)
-        if credential.producer.kind == PERSON:
-            await self._cloud_allowed(org_id, credential.producer.id)
-        counts = use is None or use.counts or credential.producer.kind != PERSON
+        person = await self._holders.of(credential.producer.kind).person_behind(org_id, credential.producer.id)
+        if person is not None:
+            await self._cloud_allowed(org_id, person)
+        # A person's VM — their own or a space of theirs — is used only for a client or a scheduled run.
+        counts = use is None or use.counts or person is None
         successor = await self._rotate(org_id, credential, presented, counts_as_use=counts)
         return await self._tokens_for(org_id, credential, vm_credential=successor.render())
 
@@ -205,6 +230,9 @@ class VmCredentialGrants:
         holder = self._holders.of(credential.producer.kind)
         try:
             await holder.check(org_id, credential)
+        except HolderGone as gone:
+            await self._db.revoke(org_id, credential.credential_id, reason=gone.revoke_reason, by_id=None)
+            raise
         except OAuthError:
             await self._db.revoke(org_id, credential.credential_id, reason=holder.gone, by_id=None)
             raise

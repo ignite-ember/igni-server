@@ -7,7 +7,9 @@ obtained as themselves (`client_credentials` with `private_key_jwt`); an
 app belongs to one organisation, is in no group and never acts for a
 person. **Spaces** are an app's end users, each a producer of its own,
 owned by the app; they present a `space` token, from the app's token
-exchange or their VM's credential.
+exchange or their VM's credential. A person's own further space (§17.7)
+is no such token: its VM acts as its person, with their session carrying
+the space, and the caller is the person with `space_id` set.
 
 Routes a producer may call — the extension listing, the commands in its
 own VM — take any of them, and get a `ProducerCaller` saying which.
@@ -21,8 +23,10 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from pydantic import BaseModel, TypeAdapter
 
+from app.api.base_v1.schema.acting_in_space import ActingInSpaceAudit
 from app.db.sql.models.app_space import SPACE
 from app.db.sql.models.registered_client import APP
+from app.db.sql.person_spaces import PersonSpacesDB
 from app.middlewares.request_audit import RequestAudit
 from app.security.portal_auth import get_current_account
 from app.services.auth.jwt_service import JWTService, PERSON, TokenUse
@@ -63,6 +67,8 @@ class ProducerCaller(BaseModel):
     name: str = ''
     #: A space's app.
     app_id: str | None = None
+    #: The person's own further space whose VM is calling, with the session it bought (§17.7).
+    space_id: str | None = None
 
     @property
     def ref(self) -> ProducerRef:
@@ -128,7 +134,26 @@ class Producers:
             org_role=account.org_role,
             is_super_admin=account.is_super_admin,
             name=account.email or '',
+            space_id=await self._space_of(request, token or '', account.user_id, account.org_id),
         )
+
+    async def _space_of(self, request: Request, token: str, user_id: str, org_id: str | None) -> str | None:
+        """The person's own further space a VM's session is for, recorded beside them; None for any other session.
+
+        401 once the space is deleted: its VM's session stops with it.
+        """
+        space_id = JWTService().decode_token(token).space_id
+        if space_id is None:
+            return None
+        space = await PersonSpacesDB().get(org_id or '', user_id, space_id) if org_id else None
+        if space is None or space.is_default:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail='This space no longer exists',
+                headers={'WWW-Authenticate': 'Bearer'},
+            )
+        RequestAudit.of(request).add_detail(ActingInSpaceAudit(space_id=space.id))
+        return space.id
 
 
 async def current_producer(request: Request, token: str | None = Depends(_bearer)) -> ProducerCaller:
@@ -143,6 +168,10 @@ async def require_producer(caller: ProducerCaller = Depends(current_producer)) -
     return caller
 
 
+#: The refusal a route only a person's own sessions may use gives anything else.
+OWN_SESSION_ONLY = "Only a person's own session asks this"
+
+
 async def require_desktop_person(
     caller: ProducerCaller = Depends(require_producer), token: str | None = Depends(_bearer)
 ) -> ProducerCaller:
@@ -153,7 +182,37 @@ async def require_desktop_person(
     the person's own computer, so a VM has no business answering it.
     """
     if caller.kind != PERSON or JWTService().decode_token(token or '').is_a_vms:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only a person's own session asks this")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=OWN_SESSION_ONLY)
+    return caller
+
+
+async def require_no_space(caller: ProducerCaller = Depends(require_producer)) -> ProducerCaller:
+    """A producer, but not the session a person's further space's VM buys (§17.7).
+
+    That session answers as the person, so on `/v1/me/events/pull` it would
+    lease the person's own events, which are igni on their desktop's (or
+    their own VM's), to the space. A space's events reach it through the
+    gateway, as its own producer's. Refused as a desktop-only route refuses
+    a VM's session.
+    """
+    if caller.space_id is not None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=OWN_SESSION_ONLY)
+    return caller
+
+
+#: The refusal a route only a person's further space's VM may use gives anything else.
+FURTHER_SPACE_ONLY = "Only a person's further space's VM asks this"
+
+
+async def require_further_space(caller: ProducerCaller = Depends(require_producer)) -> ProducerCaller:
+    """The session a person's further space's VM buys (§17.7), and nothing else.
+
+    It answers as the person and carries the space, so what such a route
+    records is the space's, never the person's own desktop's or default
+    VM's, whose items already reach them as the person's.
+    """
+    if caller.kind != PERSON or caller.space_id is None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=FURTHER_SPACE_ONLY)
     return caller
 
 

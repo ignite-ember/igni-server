@@ -88,6 +88,12 @@ _PUBLIC = {
     '/v1/auth/methods',
     '/v1/auth/oidc',
     '/v1/auth/oidc/callback',
+    # igni mobile's half of the OIDC dance (SRV-3): the Continue tap is
+    # authenticated by the one-time ticket on igni server's own page, and
+    # the token request by the one-time code and the app's PKCE verifier.
+    # Neither reads a token from anybody.
+    '/v1/auth/oidc/token',
+    '/v1/auth/mobile/continue',
     '/v1/auth/{provider}',
     '/v1/auth/{provider}/callback',
     '/health',
@@ -114,6 +120,10 @@ _PUBLIC = {
     '/v1/oauth/token',
     '/.well-known/openid-configuration',
     '/.well-known/jwks.json',
+    # What a phone reads before it hands igni mobile one of this host's
+    # links: public by nature, like the two above.
+    '/.well-known/apple-app-site-association',
+    '/.well-known/assetlinks.json',
 }
 
 

@@ -124,6 +124,13 @@ class VmProfileAssignedAudit(BaseModel):
     vm_profile_id: str | None
 
 
+class GroupSpaceProfilesAudit(BaseModel):
+    """A group's spaces settings as saved: the further profiles its people may pick, and the limit."""
+
+    space_profile_ids: list[str]
+    max_spaces: int
+
+
 class SecretSetAudit(BaseModel):
     """A secret stored or its value replaced: where and by what name, never the value."""
 
@@ -213,10 +220,45 @@ class GroupUncheckedChangedAudit(BaseModel):
     allow_unchecked: Change
 
 
+class GroupApprovalsSetAudit(BaseModel):
+    """A group's approval settings, changed (`docs/group-approvals.md`): all of them, as JSON, before and after."""
+
+    approvals: Change
+
+
 class EventsOwnerSetAudit(BaseModel):
     """Which side pulls a person's service events: their desktop (`local`) or their cloud VM (`cloud`)."""
 
     events_owner: Change
+
+
+class SpaceMadeAudit(BaseModel):
+    """A person made a further space of their own: its name and the profile they picked."""
+
+    space_name: str
+    profile_id: str
+
+
+class SpaceChangedAudit(BaseModel):
+    """A person renamed one of their spaces, repicked its profile, or both: each that changed."""
+
+    space_name: Change | None = None
+    profile_id: Change | None = None
+
+
+class SpaceDeletedAudit(BaseModel):
+    """A person deleted one of their further spaces: the name it had, and the profile it ran on."""
+
+    space_name: str
+    profile_id: str
+
+
+class SpaceErasedAudit(BaseModel):
+    """An admin erased a person's further space: whose it was, its name, and the profile it ran on."""
+
+    person: str
+    space_name: str
+    profile_id: str
 
 
 class VmProfileDecisionAudit(BaseModel):
@@ -261,6 +303,12 @@ class VmSignInAudit(BaseModel):
 
     grant: Literal['vm_sign_in'] = 'vm_sign_in'
     occasion: str | None = None
+
+
+class VmSignInSpaceAudit(BaseModel):
+    """The person's own further space whose VM was signed in (§17.7)."""
+
+    space_id: str
 
 
 class ItemDeliveredAudit(BaseModel):
@@ -336,3 +384,43 @@ class DecisionRelayedAudit(BaseModel):
     status: int
     #: Replicas asked before that answer.
     attempts: int
+
+
+class DeviceRegisteredAudit(BaseModel):
+    """A phone registered: how it attested, where its keys live, and each key's `kid`."""
+
+    platform: str
+    attestation: str
+    attested: bool
+    security_level: str
+    quick_kid: str
+    strong_kid: str
+
+
+class DeviceRefusedAudit(BaseModel):
+    """A phone's registration refused, and why: a refused attestation is what an auditor looks for."""
+
+    platform: str
+    attestation: str
+    error: str
+    detail: str
+
+
+class DeviceRevokedAudit(BaseModel):
+    """A phone revoked: its keys verify nothing from now on."""
+
+    platform: str
+    name: str
+
+
+class DevicePushTokenAudit(BaseModel):
+    """A phone gave a new push token for igni's push relay. Which push service, never the token."""
+
+    provider: str
+    environment: str | None
+
+
+class DeviceRevokedByAdminAudit(DeviceRevokedAudit):
+    """A phone an organisation's admin revoked, and whose it was."""
+
+    user_id: str

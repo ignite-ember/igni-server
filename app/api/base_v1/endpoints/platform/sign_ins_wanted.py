@@ -11,6 +11,10 @@ A platform token.
   VM for a scheduled task with the person's live session: 204, 404 for no
   active member, 409 after a revocation somebody chose.
 
+The `producers/space/{space_id}/...` pair is the same for a person's
+further space (§17.7): its person is told, naming the space. An app's
+space is 404: nobody signs it in.
+
 Nothing here issues a token or a credential.
 """
 
@@ -45,4 +49,28 @@ async def scheduled_sign_in_check(
 ) -> Response:
     """204 when the VM may be bound for a scheduled task now; 409 after a revocation somebody chose."""
     await ScheduledSignIns().check(org_id, user_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post('/orgs/{org_id}/producers/space/{space_id}/sign-in-wanted', response_model=SignInWantedAnswer)
+async def space_sign_in_wanted(
+    org_id: str,
+    space_id: str,
+    body: SignInWantedBody,
+    platform: PlatformCaller = Depends(require_platform),
+) -> SignInWantedAnswer:
+    """Tell a person their further space's scheduled runs wait for them, naming the space; 404 for an app's."""
+    return await ScheduledSignIns().space_wanted(org_id, space_id, body, by_client_id=platform.client_id)
+
+
+@router.post(
+    '/orgs/{org_id}/producers/space/{space_id}/scheduled-sign-in/check', status_code=status.HTTP_204_NO_CONTENT
+)
+async def space_scheduled_sign_in_check(
+    org_id: str,
+    space_id: str,
+    _platform: PlatformCaller = Depends(require_platform),
+) -> Response:
+    """204 when a person's further space may be bound with their live session now; 409 or 404 as above."""
+    await ScheduledSignIns().space_check(org_id, space_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

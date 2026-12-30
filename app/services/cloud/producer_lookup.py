@@ -13,6 +13,7 @@ from app.db.sql.models.app_space import SPACE
 from app.db.sql.models.producer_feed import PERSON
 from app.db.sql.models.registered_client import APP
 from app.db.sql.organizations import OrganizationDB
+from app.db.sql.person_spaces import PersonSpacesDB
 from app.db.sql.spaces import SpacesDB
 from app.db.sql.team import TeamDB
 from app.db.sql.vm_profiles import VmProfilesDB
@@ -69,13 +70,19 @@ class AppLookup(KindLookup):
 
 
 class SpaceLookup(KindLookup):
+    """An app's space, or a person's further one (§17.6); a default space's producer is its person."""
+
     kind = SPACE
 
-    def __init__(self, *, spaces: SpacesDB | None = None) -> None:
+    def __init__(self, *, spaces: SpacesDB | None = None, people: PersonSpacesDB | None = None) -> None:
         self._spaces = spaces or SpacesDB()
+        self._people = people or PersonSpacesDB()
 
     async def found(self, org_id: str, producer_id: str) -> bool:
-        return await self._spaces.get(org_id, producer_id) is not None
+        if await self._spaces.get(org_id, producer_id) is not None:
+            return True
+        space = await self._people.by_id(org_id, producer_id)
+        return space is not None and not space.is_default
 
 
 class ProducerLookup:

@@ -122,7 +122,8 @@ ACTIVITIES: tuple[Activity, ...] = (
             'Scope every request to one organisation and decide which model '
             'and tools a member may reach. Group membership is what makes a '
             'configuration apply to a person rather than to a whole '
-            'deployment.'
+            "deployment. A group can also name who decides its people's "
+            'agent requests to act.'
         ),
         subjects='Members of an organisation in the deployment.',
         tables=(
@@ -131,6 +132,7 @@ ACTIVITIES: tuple[Activity, ...] = (
             'org_group_members',
             'org_group_entries',
             'org_group_extensions',
+            'org_group_approvers',
         ),
         retention='For the life of the organisation or the membership.',
     ),
@@ -251,6 +253,7 @@ ACTIVITIES: tuple[Activity, ...] = (
             'producer_volumes',
             'vm_killed_events',
             'vm_refused_wakes',
+            'docchain_ask_spaces',
             'legal_holds',
             'app_legal_holds',
             'revocations',
@@ -349,6 +352,26 @@ ACTIVITIES: tuple[Activity, ...] = (
             'removed with the organisation.'
         ),
     ),
+    Activity(
+        key='devices',
+        name='Phones that sign decisions',
+        purpose=(
+            'Know which phones each person registered from igni mobile, so a decision signed on a phone '
+            'is checked against a key the person registered from a phone that proved it is a trusted one, '
+            'and can be traced to that phone afterwards. A registration holds what the phone calls '
+            'itself, how it attested and where its keys live, its public keys, and who revoked it; and, '
+            'where the deployment sends approval pushes, the push token that lets the phone be told an '
+            'ask waits for them.'
+        ),
+        subjects='Members of an organisation who registered a phone from igni mobile, and whoever revoked one.',
+        tables=('devices', 'device_keys'),
+        retention=(
+            'For the life of the organisation, revoked phones too: revoking one records when and by whom '
+            'and keeps the rest, as the trace of which phone signed what, and its keys verify nothing '
+            'from then on. A push token goes when the phone is revoked, and when the push service says '
+            'it will not work again.'
+        ),
+    ),
 )
 
 
@@ -388,6 +411,11 @@ NO_PERSONAL_DATA: tuple[tuple[str, str], ...] = (
         'over them. Software, uploaded by a service beside its extension and '
         'distributed with it. Removed when no version the service holds '
         'declares it, or with the registration it belongs to.',
+    ),
+    (
+        'org_group_vm_profiles',
+        "The VM profiles a group's people may pick for a further space: a group, a profile and when it "
+        'was listed. Configuration, naming nobody. Removed with the group or the profile.',
     ),
     (
         'org_domains',
@@ -431,6 +459,20 @@ NO_PERSONAL_DATA: tuple[tuple[str, str], ...] = (
         "Which database holds each organisation's rows: an organisation id, "
         'a number, a database name and a state. The organisation itself is '
         'recorded under *Organisations and groups*.',
+    ),
+    (
+        'docchain_decision_watches',
+        "The DocChain watch that tells igni server of an organisation's "
+        'approval decisions: the watch id, the DocChain client it belongs to '
+        'and its signing secret, sealed. Configuration, naming nobody. '
+        'Removed when an org admin drops it, or with the organisation.',
+    ),
+    (
+        'docchain_events_taken',
+        'Which DocChain watch events igni server has handled, by watch id and '
+        'sequence number, so a delivery DocChain retries is handled once. '
+        'Numbers, naming nobody; rows older than two days are deleted as later '
+        'deliveries arrive.',
     ),
 )
 
@@ -624,9 +666,11 @@ def render() -> str:
         '(`tests/test_igni_reaches_nothing_outside_the_network.py`). The scan '
         'has caught two real outbound requests since it was written (F94, '
         "F126). The recipients a deployment can acquire are the customer's "
-        'choice: the model endpoint, a mail relay, an OpenTelemetry collector, and the web pages and search '
-        "engine the client's agent may reach unless `air_gapped: true` is set "
-        '(`docs/SUPPLIERS.md`, `docs/NETWORK_DIAGRAM.md`).'
+        'choice: the model endpoint, a mail relay, an OpenTelemetry collector, the web pages and search '
+        "engine the client's agent may reach unless `air_gapped: true` is set, and, only with "
+        "`PUSH_RELAY_ENABLED` on and never under `IGNI_AIR_GAPPED`, Ignite Ember's push relay, which is told "
+        "an organisation's id, an ask's slug and its approvers' phones' push tokens, and passes them to Apple's "
+        'or Google\'s push service (`docs/devices.md`, "Pushes"; `docs/SUPPLIERS.md`, `docs/NETWORK_DIAGRAM.md`).'
     )
     w('')
     w(

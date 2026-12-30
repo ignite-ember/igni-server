@@ -67,6 +67,10 @@ class ProducerProfiles:
         """The profile a person in *group* gets; in no group yet, the Default group's."""
         return self._group_profiles.get(group) if group is not None else self._default_group_profile
 
+    def own_of_group(self, group: str | None) -> str:
+        """The profile id a person in *group* runs their default space on: the group's, else the organisation's."""
+        return self.of_group(group) or self._default.id
+
     def mode_of(self, group: str | None) -> str:
         """Where a person in *group* gets igni; in no group yet, where the Default group's people do."""
         if group is None:
@@ -89,6 +93,7 @@ class ProducerProfiles:
         active: bool,
         inactive_reason: str | None = None,
         owner: str | None = None,
+        owner_user_id: str | None = None,
         incarnation: str | None = None,
         grown: ProducerVolumeSize | None = None,
         legal_hold: bool = False,
@@ -107,6 +112,7 @@ class ProducerProfiles:
                 update={'docker': VmProfiles.docker_for(key.producer_kind, effective)}
             ),
             owner_app_id=owner,
+            owner_user_id=owner_user_id,
             incarnation=incarnation,
             volume_gib=VolumeSizes.of(effective, grown, incarnation),
             legal_hold=legal_hold,

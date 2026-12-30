@@ -68,6 +68,9 @@ scripts
 # the released image seeded new organisations with no agents or skills.
 !app/services/portal/default_group_agents/*.md
 !app/services/portal/default_group_skills/*.md
+# …and the note beside the attestation roots, saying which vendor roots
+# belong in that folder, for whoever adds them to an image.
+!app/services/devices/roots/*.md
 **/*.log
 
 # The other images' own build inputs.

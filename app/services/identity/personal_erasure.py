@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from app.db.sql.user import UserDB
 from app.services.cloud.legal_holds import LegalHolds
+from app.services.cloud.person_spaces import PersonSpaces
 from app.services.cloud.producer_feed import ProducerFeed
 from app.services.identity.service_subjects import ServiceSubjects
 
@@ -28,11 +29,13 @@ class PersonalErasure:
         legal_holds: LegalHolds | None = None,
         subjects: ServiceSubjects | None = None,
         feed: ProducerFeed | None = None,
+        spaces: PersonSpaces | None = None,
     ) -> None:
         self._users = users or UserDB()
         self._legal_holds = legal_holds or LegalHolds()
         self._subjects = subjects or ServiceSubjects()
         self._feed = feed or ProducerFeed()
+        self._spaces = spaces or PersonSpaces()
 
     async def erase(self, email: str, *, org_id: str) -> list[str]:
         """The services that confirmed, by name; empty for an address with no account.
@@ -48,6 +51,8 @@ class PersonalErasure:
         # Overrides the organisation's retention — but not a legal hold.
         await self._legal_holds.refuse_erasure_if_held(subject_id)
         services_told = await self._subjects.erase(subject_id, org_id=org_id)
+        # Their own spaces in this organisation go, and with them their further VMs.
+        await self._spaces.forget_person(org_id, subject_id)
         # The gateway's feed names them: removed now, so the gateway erases
         # their VMs, and the rows go once it has been told.
         await self._feed.erase_person(subject_id)
