@@ -193,6 +193,8 @@ class TestAnAuthorizationRequestIsCheckedBeforeAnythingIsSent:
             (AppPkce().challenge[:-1], 'S256'),
             (AppPkce().challenge[:-1] + '+', 'S256'),
         ],
+        # Named, since a challenge is random and CI's shards must collect the same names.
+        ids=['missing', 'too short', 'plain', 'no method', 'a character short', 'not base64url'],
     )
     async def test_a_missing_plain_or_malformed_challenge_is_refused(self, client, deployment, challenge, method):
         query = authorize_query(AppPkce(), code_challenge=challenge, code_challenge_method=method)
