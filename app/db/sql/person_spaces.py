@@ -152,15 +152,16 @@ class PersonSpacesDB(TenantData):
     async def _ensure_default(session: AsyncSession, user_id: str) -> None:
         """The person's default space, made if missing; a race leaves exactly one."""
         await session.execute(
-            insert(AppSpace)
-            .values(
+            insert(AppSpace).values(
                 id=str(uuid.uuid4()),
                 owner_user_id=user_id,
                 name=DEFAULT_SPACE_NAME,
                 is_default=True,
                 created_at=datetime.now(timezone.utc),
             )
-            .on_conflict_do_nothing(index_elements=['owner_user_id'], index_where=text('is_default'))
+            # Either index may catch the race first: one default a person, or one
+            # space of a name. Naming one index would raise on the other.
+            .on_conflict_do_nothing()
         )
 
     @staticmethod
