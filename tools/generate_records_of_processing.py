@@ -668,7 +668,7 @@ def render() -> str:
         "F126). The recipients a deployment can acquire are the customer's "
         'choice: the model endpoint, a mail relay, an OpenTelemetry collector, the web pages and search '
         "engine the client's agent may reach unless `air_gapped: true` is set, and, only with "
-        "`PUSH_RELAY_ENABLED` on and never under `IGNI_AIR_GAPPED`, Ignite Ember's push relay, which is told "
+        "`PUSH_RELAY_ENABLED` on and never under `IGNI_AIR_GAPPED`, the customer's own push relay, which is told "
         "an organisation's id, an ask's slug and its approvers' phones' push tokens, and passes them to Apple's "
         'or Google\'s push service (`docs/devices.md`, "Pushes"; `docs/SUPPLIERS.md`, `docs/NETWORK_DIAGRAM.md`).'
     )

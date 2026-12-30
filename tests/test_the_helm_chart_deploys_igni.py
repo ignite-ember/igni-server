@@ -94,6 +94,8 @@ _FULL = _MINIMAL + [
     '--set',
     'secrets.decisionsSecret=decisions-secret',
     '--set',
+    'secrets.pushRelayKey=push-relay-key',
+    '--set',
     'decisions.enabled=true',
     '--set',
     'decisions.image.repository=registry.example.com/igni/igni-decisions',
@@ -227,9 +229,9 @@ class TestTheChartRendersAtAll:
         success while measuring nothing, so the CI side is asserted here."""
         ci = (_ROOT / '.github/workflows/ci.yml').read_text()
 
-        assert 'helm' in ci.lower(), (
-            'CI does not install helm, so every assertion in this file skips there — and a skip is not a pass'
-        )
+        assert (
+            'helm' in ci.lower()
+        ), 'CI does not install helm, so every assertion in this file skips there — and a skip is not a pass'
 
 
 class TestEveryWorkloadIsHardened:
@@ -325,9 +327,9 @@ class TestTheProbesSayWhatTheyMean:
         across every replica."""
         container = _pod_specs(manifests)['igni-api']['containers'][0]
 
-        assert container['livenessProbe']['httpGet']['path'] == '/health', (
-            'the API liveness probe is not /health. If it is /ready, a database blip restarts every replica at once.'
-        )
+        assert (
+            container['livenessProbe']['httpGet']['path'] == '/health'
+        ), 'the API liveness probe is not /health. If it is /ready, a database blip restarts every replica at once.'
         assert container['readinessProbe']['httpGet']['path'] == '/ready'
 
     def test_the_migration_job_has_no_probes(self, manifests):
@@ -366,12 +368,12 @@ class TestTheMigrationRunsBeforeAnythingServes:
                     referenced.add(source[key]['name'])
 
         assert referenced, 'the migration job takes no configuration at all'
-        assert 'igni-config' not in referenced, (
-            'the migration hook reads igni-config, which does not exist when a hook runs on a first install'
-        )
-        assert 'igni-secrets' not in referenced, (
-            'the migration hook reads igni-secrets, which does not exist when a hook runs'
-        )
+        assert (
+            'igni-config' not in referenced
+        ), 'the migration hook reads igni-config, which does not exist when a hook runs on a first install'
+        assert (
+            'igni-secrets' not in referenced
+        ), 'the migration hook reads igni-secrets, which does not exist when a hook runs'
 
     def test_everything_the_hook_names_is_itself_a_hook_that_sorts_first(self, manifests):
         """A rule over the pod spec, because the list version missed one.
@@ -1076,9 +1078,9 @@ class TestBackupsAreOffUntilYouChooseWhereTheyGo:
     recovery."""
 
     def test_it_is_off_by_default(self, manifests):
-        assert not [m for m in manifests if m['kind'] == 'CronJob'], (
-            'a backup CronJob renders by default, which means the chart chose your storage for you'
-        )
+        assert not [
+            m for m in manifests if m['kind'] == 'CronJob'
+        ], 'a backup CronJob renders by default, which means the chart chose your storage for you'
 
     def test_enabling_it_without_a_claim_refuses(self):
         message = _refuse(*_MINIMAL, '--set', 'backup.enabled=true')
@@ -1099,9 +1101,9 @@ class TestBackupsAreOffUntilYouChooseWhereTheyGo:
         cron = next(m for m in rendered if m['kind'] == 'CronJob')
 
         assert cron['spec']['timeZone'] == 'Etc/UTC', cron['spec']
-        assert cron['spec']['concurrencyPolicy'] == 'Forbid', (
-            'two dumps of the same database at once is how a backup volume fills up'
-        )
+        assert (
+            cron['spec']['concurrencyPolicy'] == 'Forbid'
+        ), 'two dumps of the same database at once is how a backup volume fills up'
 
     def test_it_runs_once_rather_than_looping(self):
         """The same script, invoked differently: the compose stack loops
@@ -1349,9 +1351,9 @@ class TestAFileSettingCanBeMounted:
             '--set', 'extraEnv[0].name=INFERENCE_BACKENDS_PATH',
             '--set', 'extraEnv[0].value=/etc/igni/backends/backends.json',
         )  # fmt: skip
-        api = next(
-            m for m in _of_kind(rendered, 'Deployment') if m['metadata']['name'].endswith('-api')
-        )['spec']['template']['spec']
+        api = next(m for m in _of_kind(rendered, 'Deployment') if m['metadata']['name'].endswith('-api'))['spec'][
+            'template'
+        ]['spec']
         container = api['containers'][0]
 
         assert {'name': 'backends', 'configMap': {'name': 'igni-inference-backends'}} in api['volumes']

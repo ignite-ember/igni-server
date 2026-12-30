@@ -9,8 +9,9 @@ code comes back to it on a redirect it registered:
   anybody who unpacks it. PKCE, S256 only, is required instead: the
   code is bound to the app's challenge and redeemed only with its
   verifier.
-* **A private-use URI scheme**, `sh.igni.mobile:/auth/callback`: the
-  app's own id reversed into a scheme, with one slash (RFC 8252 §7.1).
+* **A private-use URI scheme**, `sh.igni.mobile:/auth/callback` unless
+  `MOBILE_APP_ID` names an organisation's own build: the app's own id,
+  reversed domain style, as a scheme, with one slash (RFC 8252 §7.1).
   One redirect for iOS and Android alike, whatever host the server is
   on. An HTTPS redirect claimed as a Universal Link or App Link was the
   first design and does not fit: every customer runs igni server on its
@@ -40,8 +41,9 @@ who answers it. Three guards stand in for what it cannot say:
 
 Registered here rather than through `/v1/clients`. That registry is for
 services that sign their own client assertions and wait for a super
-admin's approval; an app with no key has nothing to register with, and
-igni mobile is igni's own app, the same on every deployment.
+admin's approval; an app with no key has nothing to register with. Which
+build of igni mobile a deployment signs in is `MOBILE_APP_ID`: igni's own
+unless the organisation builds the app itself.
 """
 
 from __future__ import annotations
@@ -51,18 +53,14 @@ import re
 from pydantic import BaseModel
 
 from app.api.base_v1.schema.native_client import MAX_STATE_LENGTH, NativeAuthorization, S256_CHALLENGE_PATTERN
+from app.config import settings
 
 #: igni mobile's client id at `/v1/auth/oidc` and `/v1/auth/oidc/token`.
 IGNI_MOBILE = 'igni-mobile'
 
-#: igni mobile's iOS bundle id and Android application id, the same on
-#: both: `appId` in igni-app's `clients/mobile/capacitor.config.ts`.
-IGNI_MOBILE_APP_ID = 'sh.igni.mobile'
-
-#: Where igni mobile's sign-in comes back: a private-use scheme made of
-#: the app's id, then a path with one slash (RFC 8252 §7.1). igni-app's
-#: iOS `Info.plist` and Android manifest register the scheme.
-IGNI_MOBILE_REDIRECT_URI = f'{IGNI_MOBILE_APP_ID}:/auth/callback'
+#: Where the sign-in comes back, after the app's id as a private-use
+#: scheme: a path with one slash (RFC 8252 §7.1).
+CALLBACK_PATH = ':/auth/callback'
 
 #: The only challenge method: `plain` would put the verifier in the
 #: redirect, where it protects nothing.
@@ -110,7 +108,8 @@ class NativeClients:
     """The registered native apps, and the rules a sign-in request from one must meet."""
 
     def all(self) -> list[NativeClient]:
-        return [NativeClient(client_id=IGNI_MOBILE, name='igni mobile', redirect_uris=[IGNI_MOBILE_REDIRECT_URI])]
+        redirect_uri = f'{settings.mobile_app_id}{CALLBACK_PATH}'
+        return [NativeClient(client_id=IGNI_MOBILE, name='igni mobile', redirect_uris=[redirect_uri])]
 
     def get(self, client_id: str) -> NativeClient | None:
         return next((client for client in self.all() if client.client_id == client_id), None)
@@ -150,8 +149,6 @@ class NativeClients:
 __all__ = [
     'ChallengeRefused',
     'IGNI_MOBILE',
-    'IGNI_MOBILE_APP_ID',
-    'IGNI_MOBILE_REDIRECT_URI',
     'NativeAuthorizationRefused',
     'NativeClient',
     'NativeClients',

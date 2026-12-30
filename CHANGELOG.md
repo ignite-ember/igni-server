@@ -15,6 +15,14 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-30
+
+**People can keep further cloud spaces**, and **an agent's ask can be decided on a phone**, signed there where a group
+requires it. Both are off until an admin turns them on for a group. The offline bundle carries **Fleet 0.2.3** (was
+0.2.1). **Upgrade Fleet's node agents, then its gateway, to 0.2.3 first**: further spaces and asks decided elsewhere
+need igni 1.0.32 in the VM, which its image carries. Asks decided on a phone also need a DocChain with signed
+decisions; the bundle's 0.4.1 has none. The chart is 0.10.0: the app's id, signers and push relay under `mobile`.
+
 ### Added
 
 - **Admins see and erase the spaces people make, and a removed person's go with them** (SRV-13,
@@ -86,18 +94,22 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   person in the group gets them in their signed pack as `approvals`, with mode `ask`; a group without settings leaves
   the pack, its signature and its ETag as they were. Tenant migration t0063 adds `org_groups.approvals` and
   `org_group_approvers` ([docs/group-approvals.md](docs/group-approvals.md)).
-- **Approval pushes go through igni's push relay, where the operator opts in** (`PUT /v1/me/devices/{id}/push`,
+- **Approval pushes go through a push relay the customer runs, where the operator opts in** (`PUT /v1/me/devices/{id}/push`,
   [docs/devices.md](docs/devices.md), "Pushes"): igni mobile gives its push token, and when an ask waits, each
-  approver's phones are pushed through the relay Ignite Ember runs, which is sent the organisation's id, the ask's slug
+  approver's phones are pushed through that relay, which is sent the organisation's id, the ask's slug
   and the phones' tokens and nothing else. A token the relay reports gone is dropped; a revoked phone's is forgotten.
-  Off by default: `PUSH_RELAY_ENABLED` with the `PUSH_RELAY_URL` and `PUSH_RELAY_KEY` Ignite Ember gives turns it on,
+  Off by default: `PUSH_RELAY_ENABLED` with the `PUSH_RELAY_URL` and `PUSH_RELAY_KEY` of the relay turns it on,
   and `IGNI_AIR_GAPPED` keeps it off whatever else is set; off, the route answers 404, which the phone takes to mean no
   pushes, and nothing leaves the network. No relay address is built in, so the code names no Ignite Ember host and
   pushes stay off until an operator sets one. A push token is audited when new or changed, by provider only. It is
   stored sealed, as the other credentials at rest are, and the key rotation tool re-seals it; a subject-access export
   says which service issued it and when, not the token. The supplier register, the DPIA, the records of processing and
-  the network diagram name the relay as a recipient the customer can choose. Tenant migrations `t0065_device_push` and
+  the network diagram name Apple and Google, through the relay, as recipients the customer can choose. Tenant migrations `t0065_device_push` and
   `t0066_push_token_sealed`, which drops any token stored before it was sealed; the phone gives it again.
+- **An organisation can run its own build of igni mobile** ([docs/devices.md](docs/devices.md), "Your own build").
+  `MOBILE_APP_ID` (Helm: `mobile.appId`) names the app that signs in and registers phones, `sh.igni.mobile` unless set.
+  Pushes need it: Apple and Google push only for whoever signed the app, and Ignite Ember hosts no relay, so igni's
+  own app gets none. The chart also sets the relay: `mobile.pushRelay` and `secrets.pushRelayKey`.
 - **A person's igni writes its asks as their agent, so the person can decide on them.** With `actor=agent`, a person's
   token exchange returns their agent's own token for the service: an app's kind of token for `agent-<user id>`, naming
   the person in `agent_of`. DocChain then records the agent as the writer and the person as whom it acts for, and the
@@ -2162,7 +2174,9 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/ignite-ember/igni-server/compare/v0.20.0...v0.21.0
+[0.20.0]: https://github.com/ignite-ember/igni-server/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/ignite-ember/igni-server/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/ignite-ember/igni-server/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/ignite-ember/igni-server/compare/v0.17.0...v0.17.1

@@ -61,9 +61,16 @@ async def session_issued_at(token: str | None = Depends(_bearer)) -> int:
 
 def registrations(roots: AttestationRoots = Depends(attestation_roots)) -> DeviceRegistrations:
     attestations = Attestations(
-        android=AndroidKeyVerifier(roots.google, signer_fingerprints=settings.mobile_android_cert_fingerprints),
+        android=AndroidKeyVerifier(
+            roots.google,
+            package=settings.mobile_app_id,
+            signer_fingerprints=settings.mobile_android_cert_fingerprints,
+        ),
         apple=AppAttestVerifier(
-            roots.apple, team_id=settings.mobile_ios_team_id, environment=settings.mobile_app_attest_environment
+            roots.apple,
+            team_id=settings.mobile_ios_team_id,
+            bundle_id=settings.mobile_app_id,
+            environment=settings.mobile_app_attest_environment,
         ),
         allow_unattested=settings.mobile_allow_unattested_devices,
     )
@@ -164,7 +171,7 @@ async def give_push_token(
     caller: ProducerCaller = Depends(require_desktop_person),
     service: DeviceRegistrations = Depends(registrations),
 ) -> Response:
-    """Where igni's push relay reaches this phone, which igni sends each time it runs (SRV-7, docs/devices.md).
+    """Where the push relay reaches this phone, which igni sends each time it runs (SRV-7, docs/devices.md).
 
     A server that sends no pushes (`PUSH_RELAY_ENABLED` off, no
     `PUSH_RELAY_URL` or `PUSH_RELAY_KEY`, or `IGNI_AIR_GAPPED`) answers 404 and keeps nothing,

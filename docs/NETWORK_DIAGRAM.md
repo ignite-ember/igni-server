@@ -248,7 +248,7 @@ these settings.
 | P16 | igni API | Customer OpenTelemetry collector | OTLP over HTTP(S) (`/v1/traces`) or gRPC, `OTEL_EXPORTER_OTLP_ENDPOINT` | Traces of requests, outgoing calls and SQL statements. **Off by default; no default endpoint**; set only from the environment. No request body, query string or caller address. Outgoing calls (P7, M2) carry `traceparent` | Optional |
 | P17 | igni API | Decisions service (Laya) | HTTP to `DECISIONS_URL`, and `DECISIONS_GUARD_URL` / `DECISIONS_EXTENSIONS_URL` when set (8730 by default; each may list several replicas), with the shared `DECISIONS_SECRET` | Relays a cloud workspace's Bypass check and an extension's `host.decide` (`/v1/decisions/*`). **Off unless configured**; without it `/v1/decisions` answers 503 | Optional |
 | P18 | Decisions service | `huggingface.co` | HTTPS 443 | Downloads the model (about 1.6 GB) on first use. None when the model is pre-seeded and `decisions.airGapped` / `IGNI_AIR_GAPPED=1` is set | Optional |
-| P19 | igni API | igni's push relay, Ignite Ember's, at the `PUSH_RELAY_URL` the operator sets (none is built in); it calls Apple's (`api.push.apple.com`) and Google's (`fcm.googleapis.com`) push services | HTTPS 443, the deployment's `PUSH_RELAY_KEY` as a bearer token | Approval pushes: when an ask waits, the organisation's id, the ask's slug and the approvers' phones' push tokens, so a locked phone shows it (SRV-7, `docs/devices.md`, "Pushes"). **Off by default**: only with `PUSH_RELAY_ENABLED` and a key, never under `IGNI_AIR_GAPPED` | Optional |
+| P19 | igni API | The customer's push relay, at the `PUSH_RELAY_URL` the operator sets (none is built in); it calls Apple's (`api.push.apple.com`) and Google's (`fcm.googleapis.com`) push services | HTTPS 443, the deployment's `PUSH_RELAY_KEY` as a bearer token | Approval pushes: when an ask waits, the organisation's id, the ask's slug and the approvers' phones' push tokens, so a locked phone shows it (SRV-7, `docs/devices.md`, "Pushes"). **Off by default**: only with `PUSH_RELAY_ENABLED` and a key, never under `IGNI_AIR_GAPPED` | Optional |
 
 `/docs` and `/openapi.json` are served only inside the network and are not
 routed by Caddy or the Ingress.
@@ -303,10 +303,10 @@ module is served on its own hostname, never under igni's.
 ## 3. What crosses the boundary
 
 **From the server side, nothing at runtime by default.** The igni API,
-portal, CodeIndex and DocChain make no call to Ignite Ember unless the
-operator turns approval pushes on (P19), when the igni API tells igni's
-push relay an organisation's id, an ask's slug and phones' push tokens,
-and nothing else; `IGNI_AIR_GAPPED` keeps that off. Every host named in
+portal, CodeIndex and DocChain never call Ignite Ember. With approval pushes
+turned on (P19), the igni API tells the customer's own push relay an
+organisation's id, an ask's slug and phones' push tokens, which the relay
+passes to Apple and Google; `IGNI_AIR_GAPPED` keeps that off. Every host named in
 `igni-server/app` is on an allow-list in
 `tests/test_nothing_phones_home.py`, each with a reason: Google sign-in
 (inactive unless configured), the push relay (off unless configured) and

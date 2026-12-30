@@ -244,15 +244,13 @@ RECIPIENTS: tuple[Recipient, ...] = (
         'The vendor',
         '**Nothing.** No telemetry, no online licence check (the licence is an offline signed '
         'file), no error reporting. The client\'s update checks go to pypi.org and github.com, '
-        'not to a vendor host, and `air_gapped: true` turns them off. The one flow to the vendor '
-        'there can be is one the customer turns on: approval pushes, R-F.',
-        'Nothing to configure but R-F. DP-5, defended by a source scan and a runtime test in each '
+        'not to a vendor host, and `air_gapped: true` turns them off.',
+        'Nothing to configure. DP-5, defended by a source scan and a runtime test in each '
         'repository after two outbound calls were found — the CLI checking PyPI and the desktop '
         'updater calling github.com on every launch, both now behind a switch.',
-        'Nothing. The only setting that would change it is `PUSH_RELAY_ENABLED` (R-F), which '
-        '`IGNI_AIR_GAPPED` overrules.',
-        'None, unless the customer turns on R-F. This is why there is no Article 28 agreement to '
-        'sign with the vendor by default, and why this register has no sub-processors to declare.',
+        'Nothing. No setting changes it.',
+        'None. This is why there is no Article 28 agreement to sign with the vendor, '
+        'and why this register has no sub-processors to declare.',
     ),
     Recipient(
         'R-E',
@@ -271,19 +269,19 @@ RECIPIENTS: tuple[Recipient, ...] = (
     ),
     Recipient(
         'R-F',
-        "igni's push relay, which the vendor runs",
+        "Apple's and Google's push services, through the customer's own push relay",
         "When an ask waits for approval: the organisation's id, the ask's DocChain slug, and the push "
         "tokens of its approvers' phones. No name, address, tool, prompt or content: a phone shows "
         '"An agent is waiting on you" and reads the ask itself, from the customer\'s own servers. The '
         "relay hands the two ids and each token to Apple's or Google's push service, which deliver "
         'it, and keeps nothing (SRV-7, SRV-9; `docs/devices.md`, "Pushes").',
-        '`PUSH_RELAY_ENABLED`, with a `PUSH_RELAY_KEY` the vendor issues the deployment; '
+        '`PUSH_RELAY_ENABLED`, with the `PUSH_RELAY_KEY` the relay gave the deployment; '
         '`PUSH_RELAY_URL` names the relay. `IGNI_AIR_GAPPED` keeps it off whatever else is set.',
-        'Nothing. Off unless the operator turns it on, and only once the customer holds a key from the vendor.',
-        '**A customer who turns this on makes the vendor a recipient**: a push token identifies a '
-        "person's phone, so the vendor processes personal data for the customer, which needs an "
-        'Article 28 agreement and an entry in their Article 30 record, and Apple and Google are '
-        'onward recipients. Without it, a phone hears of an ask only while igni is open.',
+        'Nothing. Off unless the operator turns it on and runs a relay; the vendor runs none.',
+        '**A customer who turns this on makes Apple and Google recipients**, under its own developer '
+        "accounts: a push token identifies a person's phone, so it needs an entry in the customer's "
+        "Article 30 record. It takes the customer's own build of igni mobile. Without it, a phone hears "
+        'of an ask only while igni is open.',
     ),
 )
 
@@ -377,8 +375,7 @@ def render() -> str:
     out.append("processor.** The software runs in the customer's infrastructure and nothing")
     out.append('reaches us — DP-5, defended by rules in each repository after two outbound calls')
     out.append('were found and removed. There is no Article 28 agreement to sign with us because')
-    out.append('there is no processing to contract for, unless the customer turns on approval')
-    out.append('pushes to phones (R-F), which an air-gapped deployment cannot.')
+    out.append('there is no processing to contract for.')
     out.append('')
     out.append('That sentence is true and it is also three different claims, so this document')
     out.append('separates them:')
@@ -398,9 +395,8 @@ def render() -> str:
         ),
         (
             '**The vendor**',
-            "igni's push relay",
-            "**No**, unless the customer turns on approval pushes (R-F): then an organisation's id, "
-            "an ask's id and phones' push tokens",
+            'Ignite Ember',
+            '**No.** Nothing reaches us',
         ),
     ):
         out.append(f'| {category} | {examples} | {sees} |')

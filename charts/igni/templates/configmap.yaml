@@ -83,6 +83,10 @@ data:
 
   {{- /* `toJson`: a list, which pydantic reads from the environment as JSON. */}}
   {{- $mobile := .Values.mobile | default dict }}
+  {{- $pushRelay := $mobile.pushRelay | default dict }}
+  MOBILE_APP_ID: {{ $mobile.appId | default "sh.igni.mobile" | quote }}
+  PUSH_RELAY_ENABLED: {{ $pushRelay.enabled | default false | quote }}
+  PUSH_RELAY_URL: {{ $pushRelay.url | default "" | quote }}
   MOBILE_IOS_TEAM_ID: {{ $mobile.iosTeamId | default "" | quote }}
   MOBILE_ANDROID_CERT_FINGERPRINTS: {{ $mobile.androidCertFingerprints | default list | toJson | quote }}
 

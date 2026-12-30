@@ -356,9 +356,7 @@ def render() -> str:
     out.append("* **the vendor is not a processor.** The software runs entirely in the customer's")
     out.append('  infrastructure and no data reaches the vendor — asserted by rules in two')
     out.append('  repositories after two outbound calls were found and removed (DP-5). There is no')
-    out.append('  Article 28 agreement to write because there is no processing to contract for,')
-    out.append('  unless the customer turns on approval pushes to phones (below), which an')
-    out.append('  air-gapped deployment cannot;')
+    out.append('  Article 28 agreement to write because there is no processing to contract for;')
     out.append('* **so there is no third party here at all**, unless the customer adds one. That')
     out.append('  is the data-flow section below, and it is the most important page for a DPIA.')
     out.append('')
@@ -486,12 +484,12 @@ def render() -> str:
             'The customer, through each approval on the portal',
         ),
         (
-            "igni's push relay, which the vendor runs, if turned on",
+            "The push relay the customer runs, if turned on",
             "When an ask waits: the organisation's id, the ask's slug and its approvers' phones' push "
             "tokens, which the relay hands to Apple's or Google's push service",
             'The customer: `PUSH_RELAY_ENABLED`, off by default; `IGNI_AIR_GAPPED` keeps it off',
         ),
-        ('The vendor', '**Nothing**, but for the push relay above where it is turned on', '—'),
+        ('The vendor', '**Nothing**', '—'),
     ):
         out.append(f'| {destination} | {reaches} | {whose} |')
     out.append('')

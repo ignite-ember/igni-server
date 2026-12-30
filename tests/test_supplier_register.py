@@ -147,12 +147,12 @@ class TestTheThreeCategoriesStaySeparate:
         assert 'source code' in recipient.reaches
         assert 'Article 28' in recipient.obligation
 
-    def test_the_vendor_row_says_nothing_and_names_the_one_setting_that_changes_it(self):
-        """Approval pushes (SRV-7) are the one flow to the vendor there can
-        be, so the row names that setting rather than claiming there is none."""
+    def test_the_vendor_row_says_nothing_and_that_no_setting_changes_it(self):
+        """Ignite Ember hosts nothing for a customer: approval pushes (SRV-7) go
+        through a relay the customer runs, so no setting sends the vendor anything."""
         recipient = next(r for r in RECIPIENTS if r.name == 'The vendor')
         assert '**Nothing.**' in recipient.reaches
-        assert 'The only setting that would change it is `PUSH_RELAY_ENABLED`' in recipient.default
+        assert 'No setting changes it' in recipient.default
 
     def test_the_push_relay_is_off_by_default_and_never_air_gapped(self):
         """R-F is held to the code: off unless chosen, and overruled by the air-gap switch."""
@@ -161,7 +161,8 @@ class TestTheThreeCategoriesStaySeparate:
         recipient = next(r for r in RECIPIENTS if r.ref == 'R-F')
         assert '`PUSH_RELAY_ENABLED`' in recipient.configured_by
         assert '`IGNI_AIR_GAPPED` keeps it off' in recipient.configured_by
-        assert 'Article 28' in recipient.obligation
+        assert 'Apple and Google' in recipient.obligation
+        assert 'the vendor runs none' in recipient.default
         assert Settings.model_fields['push_relay_enabled'].default is False
         on_but_gapped = Settings(_env_file=None, push_relay_enabled=True, push_relay_key='k', igni_air_gapped=True)
         assert on_but_gapped.push_relay_on is False

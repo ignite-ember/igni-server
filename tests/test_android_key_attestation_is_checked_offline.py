@@ -35,7 +35,7 @@ def _binding(phone: PhoneKeys) -> DeviceBinding:
 
 
 def _verifier(attestor: AndroidAttestor, *, signers: tuple[str, ...] = (SIGNER_FINGERPRINT,)) -> AndroidKeyVerifier:
-    return AndroidKeyVerifier([attestor.root.cert], signer_fingerprints=list(signers))
+    return AndroidKeyVerifier([attestor.root.cert], package='sh.igni.mobile', signer_fingerprints=list(signers))
 
 
 def _strong(phone: PhoneKeys, attestor: AndroidAttestor, **changes) -> tuple[list[str], Jwk, DeviceBinding]:
@@ -144,7 +144,7 @@ def test_a_server_with_no_google_root_refuses(phone, attestor):
     chain, jwk, binding = _strong(phone, attestor)
 
     with pytest.raises(AttestationRefused) as refused:
-        AndroidKeyVerifier([], signer_fingerprints=[SIGNER_FINGERPRINT]).verify(
+        AndroidKeyVerifier([], package='sh.igni.mobile', signer_fingerprints=[SIGNER_FINGERPRINT]).verify(
             chain, jwk=jwk, binding=binding, role='strong'
         )
 
@@ -157,3 +157,18 @@ def test_a_chain_that_does_not_parse_is_refused(phone, attestor):
     assert _refusal(attestor, ['AAAA', *chain[1:]], jwk, binding) == (
         "a certificate in the strong key's attestation does not parse"
     )
+
+
+def test_an_organisation_s_own_build_is_trusted_under_its_own_package(phone):
+    """`MOBILE_APP_ID` names the package; igni's own is then another app."""
+    attestor = AndroidAttestor()
+    theirs = AndroidKeyVerifier(
+        [attestor.root.cert], package='com.example.igni', signer_fingerprints=[SIGNER_FINGERPRINT]
+    )
+
+    chain, jwk, binding = _strong(phone, attestor, package='com.example.igni')
+    assert theirs.verify(chain, jwk=jwk, binding=binding, role='strong') in ('tee', 'strongbox')
+
+    chain, jwk, binding = _strong(phone, attestor)
+    with pytest.raises(AttestationRefused, match='another app made'):
+        theirs.verify(chain, jwk=jwk, binding=binding, role='strong')
