@@ -145,6 +145,9 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     ('GET', '/portal/orgs/{org_b}/keep-awake'),
     ('PUT', '/portal/orgs/{org_b}/producers/{kind}/{victim}/keep-awake'),
     ('DELETE', '/portal/orgs/{org_b}/producers/{kind}/{victim}/keep-awake'),
+    # The spaces its people made for themselves, and erasing one (§17.8).
+    ('GET', '/portal/orgs/{org_b}/spaces'),
+    ('DELETE', '/portal/orgs/{org_b}/spaces/{other}'),
     # Retention and legal holds (§18) are the organisation's own.
     ('GET', '/portal/orgs/{org_b}/retention'),
     ('PUT', '/portal/orgs/{org_b}/retention'),

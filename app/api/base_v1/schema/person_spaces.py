@@ -49,6 +49,40 @@ class PersonSpace(BaseModel):
     last_used_at: datetime | None
 
 
+class SpaceOwner(BaseModel):
+    """The person whose space it is, for display."""
+
+    id: str
+    email: str | None
+    full_name: str | None
+
+
+class OrganisationSpace(BaseModel):
+    """A person's further space, as an admin of their organisation sees it (§17.8)."""
+
+    id: str
+    name: str
+    owner: SpaceOwner
+    profile: SpaceProfileRef = Field(description='The profile it runs on')
+    active: bool = Field(
+        description='Its VM may run: false while its person is deactivated or their group runs igni only locally'
+    )
+    legal_hold: bool = Field(
+        description='Its person is under a legal hold: erased, its data is kept until the hold is released'
+    )
+    created_at: datetime
+    last_used_at: datetime | None = Field(
+        description='When its VM last signed in or was used by a client or a scheduled run; null for never'
+    )
+
+
+class OrganisationSpaces(BaseModel):
+    """`GET /v1/portal/orgs/{org_id}/spaces`: every further space of the organisation's people."""
+
+    org_id: str
+    spaces: list[OrganisationSpace]
+
+
 class NewSpace(BaseModel):
     """`POST /v1/me/spaces`: a further space, on a profile the person's group offers."""
 

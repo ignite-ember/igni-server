@@ -78,6 +78,25 @@ class SpacesNotInCloud(PersonSpaceRefused):
         super().__init__('Your group runs igni only on your computer, so it has no cloud spaces.')
 
 
+class PersonsDefaultSpaceKept(PersonSpaceRefused):
+    """An admin asked to erase a person's default space: that is the person's own VM (§18.5)."""
+
+    error = 'default_space_kept'
+
+    def __init__(self) -> None:
+        super().__init__("This is the person's default space, their own cloud machine. It goes when they are removed.")
+
+
+class NobodysSpace(PersonSpaceRefused):
+    """No person of the organisation has a space by that id — an app's among them."""
+
+    error = 'space_not_found'
+    status_code = 404
+
+    def __init__(self) -> None:
+        super().__init__('Nobody in this organisation has a space by that id.')
+
+
 class SpaceNotFound(PersonSpaceRefused):
     """No space of the person's by that id — somebody else's among them."""
 

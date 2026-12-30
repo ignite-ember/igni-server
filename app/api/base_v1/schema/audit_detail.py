@@ -253,6 +253,14 @@ class SpaceDeletedAudit(BaseModel):
     profile_id: str
 
 
+class SpaceErasedAudit(BaseModel):
+    """An admin erased a person's further space: whose it was, its name, and the profile it ran on."""
+
+    person: str
+    space_name: str
+    profile_id: str
+
+
 class VmProfileDecisionAudit(BaseModel):
     subject: str
     state: str

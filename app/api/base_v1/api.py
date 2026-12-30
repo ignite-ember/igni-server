@@ -85,6 +85,7 @@ from .endpoints.portal import (
     model_budgets,
     organisation_extensions,
     organizations,
+    people_spaces as portal_people_spaces,
     producer_exports as portal_producer_exports,
     producer_volumes,
     retention as portal_retention,
@@ -154,6 +155,7 @@ portal_router.include_router(portal_secrets.router, tags=['Portal - Secrets'])
 portal_router.include_router(portal_cloud_insights.router, tags=['Portal - Cloud use'])
 portal_router.include_router(portal_cloud_usage.router, tags=['Portal - Cloud use'])
 portal_router.include_router(portal_keep_awake.router, tags=['Portal - Cloud use'])
+portal_router.include_router(portal_people_spaces.router, tags=['Portal - Cloud use'])
 portal_router.include_router(portal_docchain_decisions.router, tags=['Portal - DocChain'])
 portal_router.include_router(portal_vm_credentials.router, tags=['Portal - VM credentials'])
 portal_router.include_router(portal_api_keys.router, tags=['Portal - API keys'])

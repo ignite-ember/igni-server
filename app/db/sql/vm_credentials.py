@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from enum import StrEnum
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.db.sql.bind_chunks import chunks
@@ -82,6 +82,26 @@ class VmCredentialsDB(TenantData):
         )
         async with self.session_scope(org_id) as session:
             return (await session.execute(query)).scalar_one_or_none()
+
+    async def last_used(self, org_id: str, producer_kind: str, producer_ids: list[str]) -> dict[str, datetime]:
+        """When each of these producers' VMs last signed in or was used; one that never did is left out.
+
+        Over every family, revoked ones too: signing in makes one, and
+        what moves the idle clock marks it.
+        """
+        found: dict[str, datetime] = {}
+        async with self.session_scope(org_id) as session:
+            for part in chunks(producer_ids):
+                rows = await session.execute(
+                    select(
+                        VmCredential.producer_id,
+                        func.max(func.coalesce(VmCredential.last_used_at, VmCredential.created_at)),
+                    )
+                    .where(VmCredential.producer_kind == producer_kind, VmCredential.producer_id.in_(part))
+                    .group_by(VmCredential.producer_id)
+                )
+                found.update({str(producer_id): at for producer_id, at in rows.all()})
+        return found
 
     async def rotate(
         self,

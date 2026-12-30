@@ -1489,6 +1489,8 @@ export type ErasureState = 'scheduled' | 'held' | 'erasing' | 'erased'
 /** A removed producer's VM on its way to erasure: a former member, a discarded app or space. */
 export interface Erasure {
   producer: { kind: 'person' | 'app' | 'space'; id: string }
+  /** Whose space it was, for a person's own; null or absent for anything else. */
+  owner?: { kind: 'person'; id: string } | null
   name: string | null
   incarnation: string
   removed_at: string | null
@@ -1523,6 +1525,20 @@ export interface PlatformSpaceCaps {
   max_spaces_per_app: number | null
   max_spaces_per_org: number | null
   updated_at: string | null
+}
+
+/** A further space a person made for themselves (`GET /portal/orgs/{id}/spaces`). */
+export interface PersonSpace {
+  id: string
+  name: string
+  owner: { id: string; email: string | null; full_name: string | null }
+  /** The profile it runs on. */
+  profile: { id: string; name: string }
+  /** Its VM may run: false while its person is deactivated or their group runs igni only on their computers. */
+  active: boolean
+  legal_hold: boolean
+  created_at: string
+  last_used_at: string | null
 }
 
 /** The organisation's app spaces against its own limit and the server's (`GET /portal/orgs/{id}/space-quota`). */

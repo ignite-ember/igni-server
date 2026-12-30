@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { renderWithProviders } from '../../test/render'
 import { Where } from '../../test/Where'
@@ -70,6 +70,50 @@ describe('the schedule', () => {
     menu = await openMenu('max@acme.com')
     expect(within(menu).getByRole('menuitem', { name: 'Release hold' })).toBeInTheDocument()
     expect(within(menu).queryByRole('menuitem', { name: 'Delete now' })).not.toBeInTheDocument()
+  })
+
+  test("a former member's space is theirs: deleted now under them, by its own id", async () => {
+    let asked: unknown = null
+    let member = ''
+    const space: Erasure = { ...ADA, producer: { kind: 'space', id: 's-1' }, owner: { kind: 'person', id: 'u-ada' }, incarnation: 's-1' }
+    server.use(
+      list([space]),
+      retention(),
+      http.post('/v1/portal/orgs/demo-org-001/members/:id/discard', async ({ request, params }) => {
+        member = String(params.id)
+        asked = await request.json()
+        return HttpResponse.json({ erasures: [] })
+      }),
+    )
+    renderWithProviders(<ErasuresPage />)
+
+    expect(await screen.findByText("A person's space")).toBeInTheDocument()
+    const menu = await openMenu('ada@acme.com')
+    expect(within(menu).queryByRole('menuitem', { name: 'Hold' })).not.toBeInTheDocument()
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Delete now' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete now' }))
+
+    await waitFor(() => expect(asked).toEqual({ incarnation: 's-1' }))
+    expect(member).toBe('u-ada')
+  })
+
+  test("the hold on a held space is its person's", async () => {
+    const released: string[] = []
+    const space: Erasure = { ...HELD, producer: { kind: 'space', id: 's-1' }, owner: { kind: 'person', id: 'u-max' }, incarnation: 's-1' }
+    server.use(
+      list([space]),
+      retention(),
+      http.delete('/v1/portal/orgs/demo-org-001/legal-holds/:id', ({ params }) => {
+        released.push(String(params.id))
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    renderWithProviders(<ErasuresPage />)
+
+    await userEvent.click(within(await openMenu('max@acme.com')).getByRole('menuitem', { name: 'Release hold' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Release hold' }))
+
+    await waitFor(() => expect(released).toEqual(['u-max']))
   })
 
   test('a workspace already being deleted offers nothing', async () => {
