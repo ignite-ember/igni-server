@@ -36,3 +36,8 @@ class AttestationRoots:
                     continue
                 certificates.append(certificate)
         return certificates
+
+
+def attestation_roots() -> AttestationRoots:
+    """The bundled vendor roots; a test overrides this dependency with its own."""
+    return AttestationRoots.bundled()

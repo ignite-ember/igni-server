@@ -547,8 +547,10 @@ class Settings(BaseSettings):
     # Attest names the app by Team ID and bundle id, Android's key
     # attestation by package and signing certificate. A deployment that
     # names neither refuses attested registrations from that platform.
-    # SRV-3 (`feat/mobile-oidc-client`) adds the same two settings for its
-    # app-link files: keep one of each when the branches meet.
+    # Once either is named, a sign-in must also be attested by the app
+    # (`app/services/auth/native_attestation.py`). They fill this host's
+    # app-link files too, `/.well-known/apple-app-site-association` and
+    # `/.well-known/assetlinks.json`, each a 404 until its setting is set.
     mobile_ios_team_id: str = Field(
         default='',
         description='Apple Team ID signing igni mobile for iOS; empty refuses App Attest registrations',

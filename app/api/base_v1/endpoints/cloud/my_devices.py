@@ -35,7 +35,7 @@ from app.services.devices.app_attest import AppAttestVerifier
 from app.services.devices.attestations import Attestations
 from app.services.devices.errors import DeviceRegistrationRefused
 from app.services.devices.registrations import DeviceRegistrations
-from app.services.devices.trust_roots import AttestationRoots
+from app.services.devices.trust_roots import attestation_roots, AttestationRoots
 
 router = APIRouter(prefix='/me/devices', dependencies=[Depends(no_api_key_session)])
 
@@ -57,11 +57,6 @@ _REFUSALS: dict[int | str, dict[str, object]] = {
 async def session_issued_at(token: str | None = Depends(_bearer)) -> int:
     """The `iat` of the session asking, which a challenge is tied to."""
     return JWTService().decode_token(token or '').issued_at or 0
-
-
-def attestation_roots() -> AttestationRoots:
-    """The bundled vendor roots; a test overrides this dependency with its own."""
-    return AttestationRoots.bundled()
 
 
 def registrations(roots: AttestationRoots = Depends(attestation_roots)) -> DeviceRegistrations:

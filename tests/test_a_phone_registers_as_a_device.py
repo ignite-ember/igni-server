@@ -12,13 +12,12 @@ import time
 
 import pytest
 
-from app.api.base_v1.endpoints.cloud.my_devices import attestation_roots
 from app.api.base_v1.schema.devices import Jwk
 from app.config import settings
 from app.db.sql.devices import DevicesDB
 from app.services.auth.jwt_service import JWTService
 from app.services.devices.binding import DeviceBinding
-from app.services.devices.trust_roots import AttestationRoots
+from app.services.devices.trust_roots import attestation_roots, AttestationRoots
 from tests.conftest import audit_rows, auth_header
 from tests.device_attestations import AndroidAttestor, AppAttestor, KeyFacts, PhoneKeys, SIGNER_FINGERPRINT, TEAM_ID
 

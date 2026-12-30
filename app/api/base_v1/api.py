@@ -6,6 +6,7 @@ from .endpoints.client import (
     auth_methods,
     chat,
     messages,
+    native_sign_in,
     nodes,
     notifications,
     oauth,
@@ -108,6 +109,9 @@ router.include_router(auth.router, tags=['Authentication'])
 # otherwise match ``/auth/oidc`` and reject it as an unknown provider.
 # FastAPI matches in registration order, so the literal path has to win.
 router.include_router(oidc.router, tags=['Authentication - OIDC'])
+# igni mobile's Continue tap and token request (SRV-3), beside the OIDC
+# routes they finish and before the provider catch-alls with them.
+router.include_router(native_sign_in.router, tags=['Authentication - OIDC'])
 router.include_router(auth_methods.router, tags=['Authentication'])
 router.include_router(auth_exchange.router, tags=['Authentication'])
 router.include_router(oauth.router, tags=['Authentication - OAuth'])

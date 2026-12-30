@@ -17,6 +17,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
+from app.api.base_v1.schema.native_client import NativeAuthorization
+
 
 class OidcSignInState(BaseModel):
     """The nonce, the PKCE verifier, and where to land afterwards.
@@ -44,5 +46,10 @@ class OidcSignInState(BaseModel):
 
     #: Where to send the browser after sign-in. Absent is ordinary.
     return_to: str = Field(default='', alias='returnTo')
+
+    #: Set when a native app (igni mobile) started the sign-in: the code
+    #: then goes to the app's claimed redirect instead of the portal's
+    #: `/login`. Absent for the portal, which is every sign-in before it.
+    native: NativeAuthorization | None = None
 
     model_config = {'populate_by_name': True}

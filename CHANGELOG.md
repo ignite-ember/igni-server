@@ -96,6 +96,19 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   the person in `agent_of`. DocChain then records the agent as the writer and the person as whom it acts for, and the
   person may approve what their agent asked when the group names no approvers; the agent never approves its own ask. A
   person's revocation now also revokes their agent's token ([docs/service-identity.md](docs/service-identity.md) §9.3).
+- **igni mobile signs in through your identity provider** (SRV-3). The phone app is a registered public client,
+  `igni-mobile`, with PKCE (S256) required and no secret. It starts `/v1/auth/oidc` with its client id, its redirect
+  `sh.igni.mobile:/auth/callback` and its challenge. After the usual round trip with your provider, igni server shows
+  its own *Continue to igni mobile* page instead of returning to the portal; the person's tap sends a one-time code to
+  the app's redirect, and the app trades it with its verifier at `POST /v1/auth/oidc/token` for an igni session. Only
+  that redirect is accepted, character for character, and a wrong verifier spends the code. The tap keeps another app
+  that registers the same scheme from getting a session silently when your provider signs people in without asking
+  (RFC 8252 §8.6). Nothing changes at your identity provider, and nothing needs setting. Also new:
+  `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`, which name the app for later app links
+  once `MOBILE_IOS_TEAM_ID` and `MOBILE_ANDROID_CERT_FINGERPRINTS` are set (Helm: `mobile.iosTeamId`,
+  `mobile.androidCertFingerprints`), each answering 404 until set. Setting either also makes a sign-in carry the
+  phone's attestation that the app is igni's own, App Attest or Android key attestation over that sign-in's code and
+  challenge, checked offline ([docs/devices.md](docs/devices.md)); set both, or phones on the other cannot sign in.
 
 ## [0.20.0] - 2026-12-24
 

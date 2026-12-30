@@ -48,7 +48,7 @@ def test_an_attestation_made_over_another_binding_is_refused(apple):
     key_id, attestation = apple.attest(CLIENT_DATA_HASH)
 
     assert _refusal(_verifier(apple), key_id, attestation, hashlib.sha256(b'other').digest()) == (
-        'the App Attest attestation is not for this registration: its nonce differs'
+        'the App Attest attestation is not for this request: its nonce differs'
     )
 
 
@@ -56,7 +56,7 @@ def test_a_certificate_whose_nonce_is_another_s_is_refused(apple):
     key_id, attestation = apple.attest(CLIENT_DATA_HASH, nonce=b'\x00' * 32)
 
     assert _refusal(_verifier(apple), key_id, attestation) == (
-        'the App Attest attestation is not for this registration: its nonce differs'
+        'the App Attest attestation is not for this request: its nonce differs'
     )
 
 

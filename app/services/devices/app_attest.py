@@ -4,7 +4,9 @@ The attested key is App Attest's own, not the phone's signing keys: what
 binds those is the client data hash, made over this registration's
 challenge and both keys' thumbprints (`binding.py`). So a registration
 that verifies here came from a genuine copy of igni mobile on a genuine
-Apple device, which made these two keys for this challenge.
+Apple device, which made these two keys for this challenge. A sign-in is
+attested the same way, over its own digest
+(`app/services/auth/native_attestation.py`).
 """
 
 from __future__ import annotations
@@ -33,7 +35,7 @@ _WHAT = 'the App Attest attestation'
 
 
 class AppAttestKey(BaseModel):
-    """The attested App Attest key, kept to check its assertions later (SRV-3's token exchange)."""
+    """The attested App Attest key, kept with the device it registered."""
 
     key_id: str
     #: Its SubjectPublicKeyInfo, base64url DER.
@@ -62,7 +64,7 @@ class AppAttestVerifier:
         chain.verify(self._roots, now=self._now or datetime.now(timezone.utc), root_included=False)
         credential = chain.leaf
         if self._nonce(credential) != hashlib.sha256(auth_data + client_data_hash).digest():
-            raise AttestationRefused(f'{_WHAT} is not for this registration: its nonce differs')
+            raise AttestationRefused(f'{_WHAT} is not for this request: its nonce differs')
         public_key = credential.public_key()
         if not isinstance(public_key, ec.EllipticCurvePublicKey):
             raise AttestationRefused(f'{_WHAT} is for a key that is not EC')

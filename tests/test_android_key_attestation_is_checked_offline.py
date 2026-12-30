@@ -106,7 +106,7 @@ def test_another_registration_s_challenge_is_refused(phone, attestor):
     later = DeviceBinding('another-challenge', quick=Jwk(**jwks['quick']), strong=Jwk(**jwks['strong']))
 
     assert _refusal(attestor, chain, jwk, later) == (
-        "the strong key's attestation is not for this registration: its challenge differs"
+        "the strong key's attestation is not for this request: its challenge differs"
     )
 
 

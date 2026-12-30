@@ -143,8 +143,7 @@ the certificates chain to the Apple App Attestation Root CA in the
 key's SHA-256; the app is `MOBILE_IOS_TEAM_ID` + `.sh.igni.mobile`; the
 counter is 0; the environment is `MOBILE_APP_ATTEST_ENVIRONMENT`
 (`production` unless a deployment accepts Xcode's development builds).
-The attested key and its public key are kept, for assertions at the token
-exchange later.
+The attested key and its public key are kept with the device.
 
 **No attestation** (`{"format": "none", "why"}`: a simulator, an emulator)
 is refused unless `MOBILE_ALLOW_UNATTESTED_DEVICES=true`, a lab's switch;
@@ -159,6 +158,31 @@ version `uv.lock` pins) is left out with a warning.
 
 A platform whose roots folder is empty, or whose app identity setting is
 unset, refuses every attested registration from it and says which.
+
+## Sign-in
+
+igni mobile's sign-in (SRV-3) is attested the same way, so that another app
+naming igni mobile's client id gets no session. Its token request
+(`POST /v1/auth/oidc/token`) carries `attestation`, as JSON:
+
+- iOS: `{"format": "apple-app-attest", "key_id", "object"}`, from an App
+  Attest key made for this sign-in, the digest below its client data hash.
+- Android: `{"format": "android-key", "chain": [...]}`, the certificate chain
+  of a key made for this sign-in and deleted after it, the digest below its
+  attestation challenge.
+- `{"format": "none", "why"}` where the phone cannot attest.
+
+The digest is `SHA-256("igni-sign-in-v1." + code + "." + code_challenge)`,
+with the one-time code and the sign-in's own PKCE challenge. A refusal is
+`401 invalid_client` with the reason in `error_description`, and the code is
+spent.
+
+It is required once `MOBILE_IOS_TEAM_ID` or `MOBILE_ANDROID_CERT_FINGERPRINTS`
+is set, on both platforms: with one set, phones on the other cannot sign in.
+With neither set there is no app to compare with, and with
+`MOBILE_ALLOW_UNATTESTED_DEVICES=true` phones need not attest; the Continue
+page is then the guard. The checks are in
+`app/services/auth/native_attestation.py`.
 
 ## Pushes
 

@@ -45,7 +45,7 @@ class DeviceKeys(BaseModel):
 
 
 #: A certificate, base64url DER. Android's are a few hundred bytes to 2 KiB.
-_Certificate = Annotated[str, Field(pattern=_B64URL, max_length=8192)]
+Certificate = Annotated[str, Field(pattern=_B64URL, max_length=8192)]
 
 
 class AppleAppAttestation(BaseModel):
@@ -64,8 +64,8 @@ class AndroidKeyAttestation(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     format: Literal['android-key']
-    quick: list[_Certificate] = Field(min_length=2, max_length=8)
-    strong: list[_Certificate] = Field(min_length=2, max_length=8)
+    quick: list[Certificate] = Field(min_length=2, max_length=8)
+    strong: list[Certificate] = Field(min_length=2, max_length=8)
 
 
 class NoAttestation(BaseModel):

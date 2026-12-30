@@ -1975,6 +1975,17 @@
         "title": "Body_ack_v1_platform_orgs__org_id__vm_commands__command_id__ack_post",
         "type": "object"
       },
+      "Body_continue_to_app_v1_auth_mobile_continue_post": {
+        "properties": {
+          "ticket": {
+            "default": "",
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "title": "Body_continue_to_app_v1_auth_mobile_continue_post",
+        "type": "object"
+      },
       "BudgetPeriod": {
         "description": "A calendar day or a calendar month.",
         "enum": [
@@ -22775,6 +22786,44 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/.well-known/apple-app-site-association": {
+      "get": {
+        "operationId": "apple_app_site_association__well_known_apple_app_site_association_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Apple App Site Association",
+        "tags": [
+          "igni mobile"
+        ]
+      }
+    },
+    "/.well-known/assetlinks.json": {
+      "get": {
+        "operationId": "asset_links__well_known_assetlinks_json_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Asset Links",
+        "tags": [
+          "igni mobile"
+        ]
+      }
+    },
     "/.well-known/jwks.json": {
       "get": {
         "operationId": "jwks__well_known_jwks_json_get",
@@ -24382,6 +24431,47 @@
         ]
       }
     },
+    "/v1/auth/mobile/continue": {
+      "post": {
+        "description": "The Continue to igni mobile page's button: spends the ticket, mints the code and sends the browser to the app's redirect with it. A spent or expired ticket gets a page saying to sign in again.",
+        "operationId": "continue_to_app_v1_auth_mobile_continue_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_continue_to_app_v1_auth_mobile_continue_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "303": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Continue To App",
+        "tags": [
+          "Authentication - OIDC"
+        ]
+      }
+    },
     "/v1/auth/oidc": {
       "get": {
         "description": "Redirect to the deployment's identity provider",
@@ -24394,6 +24484,76 @@
             "schema": {
               "default": "",
               "title": "Returnto",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A native app signing in (igni mobile); absent for the portal",
+            "in": "query",
+            "name": "client_id",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "A native app signing in (igni mobile); absent for the portal",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The native app's redirect, exactly as registered",
+            "in": "query",
+            "name": "redirect_uri",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "The native app's redirect, exactly as registered",
+              "title": "Redirect Uri",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The native app's PKCE challenge",
+            "in": "query",
+            "name": "code_challenge",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "The native app's PKCE challenge",
+              "title": "Code Challenge",
+              "type": "string"
+            }
+          },
+          {
+            "description": "S256; nothing else is accepted",
+            "in": "query",
+            "name": "code_challenge_method",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "S256; nothing else is accepted",
+              "title": "Code Challenge Method",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "response_type",
+            "required": false,
+            "schema": {
+              "default": "code",
+              "title": "Response Type",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The native app's own state, handed back on its redirect",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "The native app's own state, handed back on its redirect",
+              "title": "State",
               "type": "string"
             }
           }
@@ -24469,6 +24629,26 @@
           }
         },
         "summary": "Oidc Callback",
+        "tags": [
+          "Authentication - OIDC"
+        ]
+      }
+    },
+    "/v1/auth/oidc/token": {
+      "post": {
+        "description": "A native app's token request (RFC 6749 §4.1.3) with its PKCE verifier, form-encoded.",
+        "operationId": "native_token_v1_auth_oidc_token_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Native Token",
         "tags": [
           "Authentication - OIDC"
         ]

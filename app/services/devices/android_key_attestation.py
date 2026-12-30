@@ -61,6 +61,21 @@ class AndroidKeyVerifier:
     def verify(self, chain: list[str], *, jwk: Jwk, binding: DeviceBinding, role: str) -> str:
         """Where the key lives (`tee` or `strongbox`); AttestationRefused saying why not."""
         what = f"the {role} key's attestation"
+        certificates, description, level = self._made_by_igni(
+            chain, challenge=binding.attestation_challenge(), what=what
+        )
+        self._same_key(certificates.leaf, jwk, what=what)
+        if role == 'strong':
+            self._biometric_each_time(description.hardware_enforced, what=what)
+        return level
+
+    def verify_app(self, chain: list[str], *, challenge: bytes) -> None:
+        """That igni mobile made a key for `challenge`, whichever key it is; AttestationRefused saying why not."""
+        self._made_by_igni(chain, challenge=challenge, what="the app's attestation")
+
+    def _made_by_igni(
+        self, chain: list[str], *, challenge: bytes, what: str
+    ) -> tuple[CertificateChain, KeyDescription, str]:
         if not self._signers:
             raise AttestationRefused(
                 'this server names no signing certificate for igni mobile on Android (MOBILE_ANDROID_CERT_FINGERPRINTS)'
@@ -68,17 +83,14 @@ class AndroidKeyVerifier:
         certificates = CertificateChain.of_der([b64url_decode(der) for der in chain], what=what)
         certificates.verify(self._roots, now=self._now or datetime.now(timezone.utc), root_included=True)
         description = self._description(certificates, what=what)
-        self._same_key(certificates.leaf, jwk, what=what)
         level = self._in_hardware(description, what=what)
-        if description.attestation_challenge != binding.attestation_challenge():
-            raise AttestationRefused(f'{what} is not for this registration: its challenge differs')
+        if description.attestation_challenge != challenge:
+            raise AttestationRefused(f'{what} is not for this request: its challenge differs')
         hardware = description.hardware_enforced
         self._a_signing_key(hardware, what=what)
         self._verified_boot(hardware, what=what)
         self._igni_mobile(description, what=what)
-        if role == 'strong':
-            self._biometric_each_time(hardware, what=what)
-        return level
+        return certificates, description, level
 
     @staticmethod
     def _description(chain: CertificateChain, *, what: str) -> KeyDescription:

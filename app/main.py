@@ -10,6 +10,7 @@ import uvicorn
 
 from app.api import health
 from app.api.base_v1.api import router as api_v1_router
+from app.api.base_v1.endpoints.client import app_links as mobile_app_links
 from app.api.base_v1.endpoints.identity import discovery as identity_discovery
 from app.api.scim import users as scim_users
 from app.config import settings
@@ -171,6 +172,9 @@ def create_app() -> FastAPI:
     application.include_router(health.router)
     application.include_router(api_v1_router, prefix='/v1')
     application.include_router(identity_discovery.router)
+    # What this host says about igni mobile's app links, beside the OpenID
+    # metadata and for the same reason: the phone looks for it at the root.
+    application.include_router(mobile_app_links.router)
 
     # SCIM 2.0, at the path the standard fixes. Not under `/v1`: a
     # provider is configured with a base URL and appends `/Users` itself,
