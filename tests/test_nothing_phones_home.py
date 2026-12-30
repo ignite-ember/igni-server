@@ -299,7 +299,7 @@ class TestNoHostIsNamedWithoutAReason:
 
 
 class TestThePushRelayIsTheOnlyHostPushesAdd:
-    """SRV-7. A locked phone hears of an ask only through igni's push relay,
+    """SRV-7. A locked phone hears of an ask only through the customer's push relay,
     so a deployment that wants that sends the relay an organisation's id, an
     ask's slug and its approvers' phones' push tokens. That is a choice the
     operator makes, not a default, and not one an air-gapped deployment can
@@ -394,9 +394,9 @@ class TestNoTelemetryDependency:
         lock = (_ROOT / 'uv.lock').read_text()
 
         # A package that is definitely there, matched the same way.
-        assert re.search(r'^name = "fastapi"$', lock, re.M), (
-            'the lock-file format has changed and the telemetry scan is matching nothing'
-        )
+        assert re.search(
+            r'^name = "fastapi"$', lock, re.M
+        ), 'the lock-file format has changed and the telemetry scan is matching nothing'
 
     def test_the_portal_has_none(self):
         import json

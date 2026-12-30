@@ -551,6 +551,13 @@ class Settings(BaseSettings):
     # (`app/services/auth/native_attestation.py`). They fill this host's
     # app-link files too, `/.well-known/apple-app-site-association` and
     # `/.well-known/assetlinks.json`, each a 404 until its setting is set.
+    #: The app's iOS bundle id and Android package, one for both. An
+    #: organisation that builds igni mobile under its own developer
+    #: accounts names its own here; its sign-in comes back on this id as a
+    #: URL scheme. The app reads the same id from `clients/mobile/app.xcconfig`.
+    mobile_app_id: str = Field(
+        default='sh.igni.mobile', description='App id of the igni mobile this deployment trusts, on iOS and Android'
+    )
     mobile_ios_team_id: str = Field(
         default='',
         description='Apple Team ID signing igni mobile for iOS; empty refuses App Attest registrations',
@@ -575,12 +582,13 @@ class Settings(BaseSettings):
 
     # ── Pushes to phones (SRV-7) ─────────────────────────────────────
     # igni server reaches nothing outside the customer's network, so a
-    # locked phone hears of an ask only through igni's push relay (SRV-9):
-    # igni server sends it the organisation's id, the ask's slug and the
-    # approver's phones' push tokens, and the relay, which holds Apple's
-    # and Google's credentials for igni's app, pushes (docs/devices.md,
-    # "Pushes"). Off unless the operator turns it on and sets the relay's
-    # address and key from Ignite Ember: no address is built in, and
+    # locked phone hears of an ask only through a push relay (SRV-9) the
+    # customer runs: igni server sends it the organisation's id, the ask's
+    # slug and the approver's phones' push tokens, and the relay, which
+    # holds Apple's and Google's credentials for the customer's own build
+    # of igni mobile (`mobile_app_id`), pushes (docs/devices.md, "Pushes").
+    # Ignite Ember runs none. Off unless the operator turns it on and sets
+    # the relay's address and key: no address is built in, and
     # `tests/test_nothing_phones_home.py` holds the code to naming no host
     # of Ignite Ember's. Never on in an air-gapped deployment, whatever
     # else is set.
@@ -591,17 +599,15 @@ class Settings(BaseSettings):
     )
     push_relay_enabled: bool = Field(
         default=False,
-        description="Send approval pushes to people's phones through igni's push relay. Off unless set; "
+        description="Send approval pushes to people's phones through your push relay. Off unless set; "
         'IGNI_AIR_GAPPED keeps it off',
     )
     push_relay_url: str = Field(
         default='',
-        description="igni's push relay, which turns an ask's id into a push. No default: pushes stay off "
-        'until it is set, to the address Ignite Ember gives with the key',
+        description="Your push relay's address, which turns an ask's id into a push. No default: pushes stay off "
+        'until it is set',
     )
-    push_relay_key: str = Field(
-        default='', description="This deployment's key for the push relay, issued by Ignite Ember"
-    )
+    push_relay_key: str = Field(default='', description="This deployment's key for your push relay")
 
     @property
     def push_relay_on(self) -> bool:
@@ -612,6 +618,18 @@ class Settings(BaseSettings):
             and bool(self.push_relay_key)
             and not self.igni_air_gapped
         )
+
+    @field_validator('mobile_app_id')
+    @classmethod
+    def _an_app_id(cls, value: str) -> str:
+        """An id both stores and a URL scheme take: lower-case letters and digits, in two or more dotted parts."""
+        app_id = value.strip()
+        if not re.fullmatch(r'[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+', app_id):
+            raise ValueError(
+                f'MOBILE_APP_ID {app_id!r} is not an app id: lower-case letters and digits in dotted parts, '
+                'each starting with a letter, such as com.example.igni'
+            )
+        return app_id
 
     @field_validator('mobile_ios_team_id')
     @classmethod

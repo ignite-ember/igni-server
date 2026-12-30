@@ -15,9 +15,7 @@ the unusual part of this product's position:
 * **the vendor is not a processor.** The software runs entirely in the customer's
   infrastructure and no data reaches the vendor — asserted by rules in two
   repositories after two outbound calls were found and removed (DP-5). There is no
-  Article 28 agreement to write because there is no processing to contract for,
-  unless the customer turns on approval pushes to phones (below), which an
-  air-gapped deployment cannot;
+  Article 28 agreement to write because there is no processing to contract for;
 * **so there is no third party here at all**, unless the customer adds one. That
   is the data-flow section below, and it is the most important page for a DPIA.
 
@@ -168,8 +166,8 @@ has to paper.
 | A Prometheus scrape and log shipper, if configured | Metrics with allowlisted labels; logs, which carry no personal data by rule | The customer |
 | A web page or search engine the client's agent reaches, allowed by default | The URL or the search query the model chose, which can contain what it has read | The customer: `air_gapped: true`, `permissions.web_fetch` and `permissions.web_search`, or the organisation's group policy, turn them off |
 | A service a super admin approved (a paid module, or one the customer or its integrator built) | Who a person is, through the directory and tokens; erasure and subject-access calls. Back from it: messages, files and events for a person's or an app's agent | The customer, through each approval on the portal |
-| igni's push relay, which the vendor runs, if turned on | When an ask waits: the organisation's id, the ask's slug and its approvers' phones' push tokens, which the relay hands to Apple's or Google's push service | The customer: `PUSH_RELAY_ENABLED`, off by default; `IGNI_AIR_GAPPED` keeps it off |
-| The vendor | **Nothing**, but for the push relay above where it is turned on | — |
+| The push relay the customer runs, if turned on | When an ask waits: the organisation's id, the ask's slug and its approvers' phones' push tokens, which the relay hands to Apple's or Google's push service | The customer: `PUSH_RELAY_ENABLED`, off by default; `IGNI_AIR_GAPPED` keeps it off |
+| The vendor | **Nothing** | — |
 
 **The model endpoint is the one that matters.** `base_url` accepts any absolute
 URL: the product is built for the customer's own vLLM nodes, and the whole

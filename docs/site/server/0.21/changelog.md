@@ -223,7 +223,7 @@ The offline bundle carries Fleet 0.1.10 (igni-core 1.0.15 in its guest image), A
 - **Admins see and erase people's spaces** on **Cloud workspaces › People's spaces**. Removing somebody from the organisation removes their spaces with their own workspace; deactivating them only suspends both.
 - **A group decides which asks need a person, who decides them, and from which risk tier the decision must be signed on a phone**: the **Approvals** section of the group's **General** tab. This needs a DocChain newer than the bundle's 0.4.1.
 - **igni mobile signs in through your identity provider**, with nothing to set there. Admins see and revoke people's phones; leaving the organisation revokes them all.
-- **Pushes to phones are off by default** and never available in an air-gapped install. Turned on, they go through Ignite Ember's push relay, which gets the organisation's id, the ask's id and the phones' tokens, and nothing of what was asked.
+- **Pushes to phones are off by default** and never available in an air-gapped install. An organisation that builds igni mobile under its own developer accounts names that app with `MOBILE_APP_ID`, and can run its own push relay for it; igni's own app gets no pushes, because Ignite Ember hosts no relay.
 
 ## igni server 0.20.0: your key service, terminal and files per profile, Docker only where allowed
 

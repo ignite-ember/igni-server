@@ -234,7 +234,7 @@ class SettingsChecks:
             if missing:
                 findings.warn(
                     f'PUSH_RELAY_ENABLED is on with no {" or ".join(missing)}, so no phone is pushed. Set the '
-                    'relay address and key Ignite Ember issued this deployment, or turn PUSH_RELAY_ENABLED off.'
+                    'address of your push relay and its key for this deployment, or turn PUSH_RELAY_ENABLED off.'
                 )
         url = self._settings.push_relay_url.strip()
         if url and not self._is_development() and not url.startswith('https://'):

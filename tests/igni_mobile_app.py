@@ -14,12 +14,12 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 from app.api.base_v1.schema.native_client import NativeAuthorization
 from app.config import settings
-from app.services.auth.native_clients import IGNI_MOBILE, IGNI_MOBILE_REDIRECT_URI
+from app.services.auth.native_clients import IGNI_MOBILE
 
 SERVER = 'https://igni.acme.test'
 PORTAL = 'https://portal.acme.test'
 PERSON = 'phone.person@acme.test'
-REDIRECT = IGNI_MOBILE_REDIRECT_URI
+REDIRECT = 'sh.igni.mobile:/auth/callback'
 
 _TICKET = re.compile(r'<input type="hidden" name="ticket" value="([^"]+)">')
 

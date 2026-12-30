@@ -140,7 +140,7 @@ checked as Apple's "Validating apps that connect to your server" says:
 the certificates chain to the Apple App Attestation Root CA in the
 `apple` folder of `app/services/devices/roots/`; the nonce is
 `SHA-256(authenticatorData + clientDataHash)`; the key id is the attested
-key's SHA-256; the app is `MOBILE_IOS_TEAM_ID` + `.sh.igni.mobile`; the
+key's SHA-256; the app is `MOBILE_IOS_TEAM_ID` + `.` + `MOBILE_APP_ID`; the
 counter is 0; the environment is `MOBILE_APP_ATTEST_ENVIRONMENT`
 (`production` unless a deployment accepts Xcode's development builds).
 The attested key and its public key are kept with the device.
@@ -187,17 +187,18 @@ page is then the guard. The checks are in
 ## Pushes
 
 A phone hears of an ask while igni is open (SRV-5). To show one on a
-locked phone, a push has to come from Apple or Google, with the
-credentials of igni's app, which are Ignite Ember's: no self-hosted
-server can hold them. So where the operator chooses, igni server asks
-**igni's push relay** (SRV-9, the `igni-push-relay` service Ignite Ember
-runs) to push for it. Off by default.
+locked phone, a push has to come from Apple or Google, which push only
+for whoever signed the app. Ignite Ember hosts nothing, a push relay
+included, so igni's own app gets no pushes. An organisation that wants
+them builds igni mobile under its own developer accounts ("Your own
+build", below) and runs **a push relay** (SRV-9, `igni-push-relay`) that
+holds that app's credentials; igni server asks it to push. Off by default.
 
 - **Turning it on.** `PUSH_RELAY_ENABLED=true`, `PUSH_RELAY_URL`, the
-  relay's address, and `PUSH_RELAY_KEY`, the key Ignite Ember issued the
+  relay's address, and `PUSH_RELAY_KEY`, the key the relay made for the
   deployment, which igni server sends as a bearer token; the relay keeps
-  only its hash. No address is built in: Ignite Ember gives it with the
-  key, and until it is set no phone is pushed. `IGNI_AIR_GAPPED=true`,
+  only its hash. No address is built in, and until one is set no phone is
+  pushed (Helm: `mobile.pushRelay` and `secrets.pushRelayKey`). `IGNI_AIR_GAPPED=true`,
   the same switch as the client's, keeps pushes off whatever else is set.
   A server whose pushes are turned on but cannot go out (air-gapped, or no
   address or key) says so at startup.
@@ -234,15 +235,34 @@ setting's default, and no other host of Ignite Ember's;
 reaching nothing outside the network with pushes off or air-gapped, and
 only the relay's host with them on.
 
+## Your own build
+
+An organisation can build igni mobile under its own Apple and Google
+developer accounts, with an app id of its own such as `com.example.igni`:
+lower-case letters and digits, in dotted parts, the same on both platforms.
+Three places name it, and all three must agree:
+
+1. `IGNI_APP_ID` in igni-app's `clients/mobile/app.xcconfig`, before the
+   app is built.
+2. `MOBILE_APP_ID` on igni server (Helm: `mobile.appId`), with the team id
+   and signing certificates that signed the build. A deployment signs in
+   and registers phones for one app: with its own id set, igni's own app no
+   longer signs in there.
+3. `RELAY_APNS_TOPIC` on the push relay, for pushes to iPhones.
+
+The steps, from the app id to the MDM, are in igni-app's
+`docs/mobile/OWN_BUILD.md`.
+
 ## Settings
 
 | Setting | Default | |
 | --- | --- | --- |
+| `MOBILE_APP_ID` | `sh.igni.mobile` | The app's iOS bundle id and Android package. |
 | `MOBILE_IOS_TEAM_ID` | empty | The Apple Team ID igni mobile for iOS is signed with. |
 | `MOBILE_ANDROID_CERT_FINGERPRINTS` | `[]` | SHA-256 fingerprints of igni mobile for Android's signing certificates, as JSON. |
 | `MOBILE_APP_ATTEST_ENVIRONMENT` | `production` | `development` accepts Xcode's debug builds. |
 | `MOBILE_ALLOW_UNATTESTED_DEVICES` | `false` | Labs only. |
-| `PUSH_RELAY_ENABLED` | `false` | Push approvals to phones through igni's push relay. |
-| `PUSH_RELAY_KEY` | empty | The deployment's key for the relay, from Ignite Ember. A secret. |
-| `PUSH_RELAY_URL` | empty | The relay's address, from Ignite Ember with the key. Empty, no phone is pushed. |
+| `PUSH_RELAY_ENABLED` | `false` | Push approvals to phones through your push relay. |
+| `PUSH_RELAY_KEY` | empty | The deployment's key for your relay. A secret. |
+| `PUSH_RELAY_URL` | empty | Your relay's address. Empty, no phone is pushed. |
 | `IGNI_AIR_GAPPED` | `false` | Keeps pushes off, whatever else is set. |

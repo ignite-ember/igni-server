@@ -24,7 +24,7 @@ def apple() -> AppAttestor:
 
 
 def _verifier(apple: AppAttestor, *, team_id: str = TEAM_ID, environment: str = 'production') -> AppAttestVerifier:
-    return AppAttestVerifier([apple.root.cert], team_id=team_id, environment=environment)
+    return AppAttestVerifier([apple.root.cert], team_id=team_id, bundle_id='sh.igni.mobile', environment=environment)
 
 
 def _refusal(
@@ -128,7 +128,7 @@ def test_a_server_with_no_team_id_refuses(apple):
 
 def test_a_server_with_no_apple_root_refuses(apple):
     key_id, attestation = apple.attest(CLIENT_DATA_HASH)
-    verifier = AppAttestVerifier([], team_id=TEAM_ID, environment='production')
+    verifier = AppAttestVerifier([], team_id=TEAM_ID, bundle_id='sh.igni.mobile', environment='production')
 
     assert _refusal(verifier, key_id, attestation) == 'this server trusts no root for the App Attest attestation'
 

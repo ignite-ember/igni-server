@@ -33,8 +33,6 @@ from app.services.devices.der import DerError
 from app.services.devices.errors import AttestationRefused
 
 KEY_DESCRIPTION = x509.ObjectIdentifier('1.3.6.1.4.1.11129.2.1.17')
-#: igni mobile's Android package.
-PACKAGE = 'sh.igni.mobile'
 
 _SECURITY_LEVELS = {1: 'tee', 2: 'strongbox'}
 _PURPOSE_SIGN = 2
@@ -51,10 +49,12 @@ class AndroidKeyVerifier:
         self,
         roots: list[x509.Certificate],
         *,
+        package: str,
         signer_fingerprints: list[str],
         now: datetime | None = None,
     ) -> None:
         self._roots = roots
+        self._package = package
         self._signers = {fingerprint.replace(':', '').upper() for fingerprint in signer_fingerprints}
         self._now = now
 
@@ -146,7 +146,7 @@ class AndroidKeyVerifier:
 
     def _igni_mobile(self, description: KeyDescription, *, what: str) -> None:
         application = description.software_enforced.application or description.hardware_enforced.application
-        if application is None or PACKAGE not in application.packages:
+        if application is None or self._package not in application.packages:
             raise AttestationRefused(f'{what} is for a key another app made, not igni mobile')
         if not any(digest.hex().upper() in self._signers for digest in application.signature_digests):
             raise AttestationRefused(f'{what} is from a copy of igni mobile signed by someone else')

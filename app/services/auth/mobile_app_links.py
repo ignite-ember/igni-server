@@ -28,7 +28,6 @@ from app.api.base_v1.schema.app_links import (
     WebCredentials,
 )
 from app.config import settings
-from app.services.auth.native_clients import IGNI_MOBILE_APP_ID
 
 #: The paths on this host that igni mobile claims as Universal Links: none
 #: yet. Sign-in does not use one.
@@ -50,7 +49,7 @@ class MobileAppLinks:
     def apple(self) -> AppleAppSiteAssociation | None:
         if not self._team_id:
             return None
-        app_id = f'{self._team_id}.{IGNI_MOBILE_APP_ID}'
+        app_id = f'{self._team_id}.{settings.mobile_app_id}'
         return AppleAppSiteAssociation(
             applinks=AppLinks(
                 details=[
@@ -68,6 +67,6 @@ class MobileAppLinks:
             return None
         return [
             AssetLink(
-                target=AssetLinkTarget(package_name=IGNI_MOBILE_APP_ID, sha256_cert_fingerprints=self._fingerprints)
+                target=AssetLinkTarget(package_name=settings.mobile_app_id, sha256_cert_fingerprints=self._fingerprints)
             )
         ]

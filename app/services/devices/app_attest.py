@@ -28,8 +28,6 @@ from app.services.devices.der import Der, DerError, OCTET_STRING, SEQUENCE
 from app.services.devices.errors import AttestationRefused
 
 NONCE = x509.ObjectIdentifier('1.2.840.113635.100.8.2')
-#: igni mobile's bundle id.
-BUNDLE_ID = 'sh.igni.mobile'
 AAGUIDS = {'production': b'appattest' + b'\x00' * 7, 'development': b'appattestdevelop'}
 _WHAT = 'the App Attest attestation'
 
@@ -48,11 +46,13 @@ class AppAttestVerifier:
         roots: list[x509.Certificate],
         *,
         team_id: str,
+        bundle_id: str,
         environment: str,
         now: datetime | None = None,
     ) -> None:
         self._roots = roots
         self._team_id = team_id
+        self._bundle_id = bundle_id
         self._environment = environment
         self._now = now
 
@@ -124,7 +124,7 @@ class AppAttestVerifier:
     def _authenticator_data(self, auth_data: bytes, key_id: bytes) -> None:
         if len(auth_data) < 55:
             raise AttestationRefused(f"{_WHAT}'s authenticator data is too short")
-        app_id = f'{self._team_id}.{BUNDLE_ID}'
+        app_id = f'{self._team_id}.{self._bundle_id}'
         if auth_data[:32] != hashlib.sha256(app_id.encode()).digest():
             raise AttestationRefused(f'{_WHAT} is for another app than {app_id}')
         if int.from_bytes(auth_data[33:37], 'big') != 0:

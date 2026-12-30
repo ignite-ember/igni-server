@@ -71,9 +71,16 @@ class NativeAppAttestation:
     def of_settings(cls, roots: AttestationRoots) -> NativeAppAttestation:
         names_the_app = bool(settings.mobile_ios_team_id or settings.mobile_android_cert_fingerprints)
         return cls(
-            android=AndroidKeyVerifier(roots.google, signer_fingerprints=settings.mobile_android_cert_fingerprints),
+            android=AndroidKeyVerifier(
+                roots.google,
+                package=settings.mobile_app_id,
+                signer_fingerprints=settings.mobile_android_cert_fingerprints,
+            ),
             apple=AppAttestVerifier(
-                roots.apple, team_id=settings.mobile_ios_team_id, environment=settings.mobile_app_attest_environment
+                roots.apple,
+                team_id=settings.mobile_ios_team_id,
+                bundle_id=settings.mobile_app_id,
+                environment=settings.mobile_app_attest_environment,
             ),
             required=names_the_app and not settings.mobile_allow_unattested_devices,
         )
