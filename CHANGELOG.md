@@ -15,6 +15,14 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-30
+
+**People can keep further cloud spaces**, and **an agent's ask can be decided on a phone**, signed there where a group
+requires it. Both are off until an admin turns them on for a group. The offline bundle carries **Fleet 0.2.3** (was
+0.2.1). **Upgrade Fleet's node agents, then its gateway, to 0.2.3 first**: further spaces and asks decided elsewhere
+need igni 1.0.32 in the VM, which its image carries. Asks decided on a phone also need a DocChain with signed
+decisions; the bundle's 0.4.1 has none. The chart is 0.10.0: `mobile.iosTeamId` and `mobile.androidCertFingerprints`.
+
 ### Added
 
 - **Admins see and erase the spaces people make, and a removed person's go with them** (SRV-13,
@@ -2162,7 +2170,9 @@ version that has ever shipped is 0.7.0.
 - Every GitHub Action is pinned by commit SHA, and an OpenSSF Scorecard
   runs on the public repository.
 
-[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/ignite-ember/igni-server/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/ignite-ember/igni-server/compare/v0.20.0...v0.21.0
+[0.20.0]: https://github.com/ignite-ember/igni-server/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/ignite-ember/igni-server/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/ignite-ember/igni-server/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/ignite-ember/igni-server/compare/v0.17.0...v0.17.1
