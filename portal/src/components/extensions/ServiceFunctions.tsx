@@ -25,7 +25,7 @@ const STATE = {
   uploaded: { status: 'off', label: 'Not prepared yet' },
   preparing: { status: 'off', label: 'Being prepared' },
   ready: { status: 'ok', label: 'Ready' },
-  failed: { status: 'error', label: 'Could not be prepared' },
+  failed: { status: 'broken', label: 'Could not be prepared' },
 } as const
 
 /** `label: a, b`, or that there are none. */

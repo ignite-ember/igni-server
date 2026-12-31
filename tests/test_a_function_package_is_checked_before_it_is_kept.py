@@ -71,7 +71,11 @@ class TestTheArchive:
         many = {f'f{n}': '' for n in range(FunctionPackage.MAX_FILES)}
         assert refused(archive({**files(), **many})) == 'A package holds at most 500 files'
 
-    @pytest.mark.parametrize('content', [b'', b'not gzip', gzip.compress(b'not tar' * 200), package()[:-20]])
+    @pytest.mark.parametrize(
+        'content',
+        [b'', b'not gzip', gzip.compress(b'not tar' * 200), package()[:-20]],
+        ids=['empty', 'not gzip', 'not tar', 'cut short'],  # the archives carry the time, which would be in the name
+    )
     def test_a_real_archive(self, content):
         assert refused(content) == 'The package is not a .tar.gz archive'
 
