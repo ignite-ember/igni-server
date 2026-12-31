@@ -151,6 +151,22 @@ def test_every_path_the_portal_calls_is_served():
     )
 
 
+def test_every_list_of_secrets_with_a_lock_has_the_route_that_locks():
+    """`SecretsSection` is given its path, so the calls it makes are not literals the test above can read."""
+    served = _served()
+    lists = {
+        _normalise('/v1' + path)
+        for page in _PORTAL.rglob('*.tsx')
+        if '__tests__' not in str(page)
+        for section in re.findall(r'<SecretsSection\b.*?/>', page.read_text(), re.S)
+        if re.search(r'\blockable\b', section)
+        for path in re.findall(r'\bpath=\{?[`"]([^`"]+)', section)
+    }
+
+    assert len(lists) >= 2, lists
+    assert not [path for path in lists if ('PUT', f'{path}/{{}}/lock') not in served]
+
+
 def test_no_path_is_called_with_a_method_the_route_refuses():
     """A 405, which reads to a user as the feature being broken.
 

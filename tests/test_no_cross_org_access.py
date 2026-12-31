@@ -316,7 +316,7 @@ def test_every_parametrised_portal_endpoint_is_covered():
     def normalise(template: str) -> str:
         import re
 
-        return re.sub(r'\{[a-z_]+\}', '{}', template)
+        return re.sub(r'\{[a-z0-9_]+\}', '{}', template)
 
     covered = {(m, normalise(t)) for m, t in CROSS_ORG_CALLS + DELIBERATELY_NOT_ORG_SCOPED}
     missing = sorted((m, p) for m, p in live if (m, normalise(p)) not in covered)

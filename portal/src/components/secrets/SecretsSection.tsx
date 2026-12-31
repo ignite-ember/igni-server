@@ -108,7 +108,10 @@ export function SecretsSection({
   })
 
   const lock = useMutation({
-    mutationFn: ({ name, locked }: { name: string; locked: boolean }) => client.put(`${path}/${encodeURIComponent(name)}/lock`, { locked }),
+    mutationFn: ({ name, locked }: { name: string; locked: boolean }) => {
+      const target = `${path}/${encodeURIComponent(name)}/lock`
+      return client.put(target, { locked })
+    },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['secrets', path] }),
     onError: (err: unknown) => toast({ title: 'The lock was not changed', body: refusalOf(err, 'Try again.') }),
   })
