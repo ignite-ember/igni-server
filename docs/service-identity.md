@@ -2086,6 +2086,7 @@ every request — a 403 naming what is missing:
 | `messages` (`service.messages`) | send a `message`: text it wrote, posted as the extension's |
 | `attachments` (`service.attachments`) | upload files, and name them on an item |
 | `chats` (`service.chats`) | name a `thread` (each opens a chat), send a `chat` or an `action` |
+| `functions` (`service.functions`) | upload functions, which Fleet runs (§23) |
 
 A grant igni does not have is refused at upload (400). Answering an
 approval is not among them, and never will be: it is a person's.
@@ -3180,3 +3181,88 @@ app.
 `revoked_reason` is `revoked_by_person`, `revoked_by_admin` or
 `signed_out_or_removed`.
 
+
+## 23. Functions: programs a service uploads for Fleet to run
+
+A service may upload small programs, **functions**, for one organisation at
+a time. Fleet runs each call in a machine of its own, which may use the
+sealed secrets (§17.5) that name the service. No producer's VM gets the
+secret, and neither does the service. igni server keeps the packages and
+says what may run; preparing and running them is Fleet's.
+
+A service needs `functions` in `permissions.service` (§15): the super admin
+sees it when approving the service, and each organisation decides for
+itself (§8.4).
+
+**The package** is a `.tar.gz` of at most 1 MiB, 8 MiB and 500 files
+unpacked, with four files at its root and any others beside them:
+
+| File | Is |
+|---|---|
+| `function.json` | what follows; a field igni does not know is refused |
+| `main.py` | one plain function per handler, whose first argument is the call |
+| `pyproject.toml`, `uv.lock` | its Python libraries, locked by `uv lock` |
+
+```json
+{
+  "schema": 1,
+  "name": "finance",
+  "handlers": ["client_balance"],
+  "addresses": [{"host": "finance-db.acme.internal", "port": 5432}],
+  "secrets": ["FINANCE_DB_URL"],
+  "apt": [],
+  "memory_mb": 256, "timeout_s": 10, "max_output_kb": 256
+}
+```
+
+`addresses` follow a sealed secret's rules (§17.5): exact hosts, at most 32.
+`apt` names Debian packages. `memory_mb` is 128 to 1024, `timeout_s` 1 to
+120, `max_output_kb` 1 to 1024; those three and the lists may be left out.
+
+**The service's calls** (its token for the organisation, §3)
+
+| Call | Does |
+|---|---|
+| `PUT /v1/clients/{client_id}/functions/{sha256}` | the package as the body, its SHA-256 in the path; 200 `{sha256, name, state, reason, uploaded_at, stopped}`. The same upload twice is one package; one that `failed` or was deleted starts again |
+| `GET` on the same path | the same answer: `state` is `uploaded`, `preparing`, `ready` or `failed` with the `reason`; `stopped` when an admin stopped the service's functions |
+| `DELETE` on the same path | 204. No new call; the package is deleted at least an hour later, when calls that ran have ended |
+
+403 without the grant; 404 for another service's path; 409 past 200
+packages in the organisation; 413 past 1 MiB; 422 for a package that breaks
+a rule, with a message that names it:
+
+- a link, a device, a file twice, or a path outside the package;
+- a handler that is not a function in `main.py`;
+- an address that is a wildcard, a range or not on the network;
+- a library without a SHA-256 hash, or from anywhere but an https package
+  index (git, a path, a URL);
+- a library this image would install without a ready-made wheel for Python
+  3.12 on 64-bit Intel Linux with glibc: nothing is built from source.
+
+igni never unpacks a package to disk and never runs it. **It does not judge
+whether the code is good**: that is for the service that uploads it.
+
+**An admin's calls** (the organisation's admins, a super admin), on the
+service's page under *Extensions*
+
+| Call | Does |
+|---|---|
+| `GET /v1/portal/orgs/{org_id}/extensions/{client_id}/functions` | `{functions, stopped, addresses}`: each function's handlers, addresses, secret names, limits and state |
+| `PUT …/functions/stopped` `{"stopped": true}` | 204; stops every function of the service in this organisation, those running too, until it is `false` |
+| `PUT …/functions/addresses` `{"addresses": [...]}` | 204; the systems its functions may reach though no sealed secret names them |
+| `DELETE …/functions/{sha256}` | as the service's own |
+
+**Fleet's calls** (a platform token, §11.2)
+
+| Call | Does |
+|---|---|
+| `GET /v1/platform/functions?since=&limit=&wait=` | `{functions: [{org_id, client_id, sha256, active, removed, uploaded_at}], cursor}`, oldest change first; long-polls like the producers' feed (§11.3) |
+| `GET /v1/platform/orgs/{org_id}/functions/{client_id}/{sha256}/package` | the archive as uploaded; 404 once deleted |
+| `PUT …/{sha256}/state` `{"state", "reason"?}` | 204; `preparing`, `ready`, or `failed` with the reason the service reads |
+
+`active` false ends the calls that run and starts none: an admin stopped
+them, the organisation or the server took back its approval of the service,
+or the service's extension no longer asks for `functions`. `removed` deletes
+what was prepared: the function was deleted, or its organisation was. A
+later `uploaded_at` asks for it to be prepared again. Database triggers mark
+each of these changes as it is made, so the feed misses none.

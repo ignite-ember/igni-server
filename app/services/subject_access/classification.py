@@ -49,6 +49,7 @@ _WITHHELD_WIRE_ORDER = (
     'devices.push_token',
     'sealed_secrets.updated_by',
     'sealed_secrets.value',
+    'service_function_rules.updated_by',
 )
 
 

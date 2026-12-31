@@ -328,10 +328,11 @@ For an app, **Enable cloud / re-issue access** on the app's **Cloud** tab issues
 
 ### Named secrets
 
-A named secret is a name and a value — `GITHUB_TOKEN`, a deploy key — that igni in a cloud workspace puts in the environment of its agents' shell commands. It belongs to one scope: a group, an app, a VM profile, an app's space, or a person.
+A named secret is a name and a value — `GITHUB_TOKEN`, a deploy key — that igni in a cloud workspace puts in the environment of its agents' shell commands. It belongs to one scope: the organisation, a VM profile, a group, an app, an app's space, or a person.
 
 | Where, in the portal | Whose | Who sets it | API |
 |---|---|---|---|
+| **Cloud workspaces** › **Secrets** | the organisation's own | its organisation's admins, a super admin | `/v1/portal/orgs/{org_id}/secrets[/{name}]` |
 | A group's **Secrets** tab | the group's | its organisation's admins | `/v1/portal/groups/{group_id}/secrets[/{name}]` |
 | An app's **Secrets** tab | the app's | its organisation's admins | `/v1/portal/apps/{app_id}/secrets[/{name}]` |
 | A profile's **Secrets** tab (Cloud workspaces › Profiles) | the VM profile's | its organisation's admins, a super admin | `/v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/secrets[/{name}]` |
@@ -341,7 +342,15 @@ A named secret is a name and a value — `GITHUB_TOKEN`, a deploy key — that i
 
 Each takes `GET` (the names), `PUT {"value"}` and `DELETE`; **Add secret** and **Replace value** are pages under whatever the secret belongs to (`…/secrets/new`, `…/secrets/{NAME}`), and removing one asks first. A name is an environment variable's (`[A-Z_][A-Z0-9_]{0,127}`), never one the workspace keeps for itself (`PATH`, `HOME`, `USER`, `SHELL`, `PWD`, `TERM`, `LANG`, or anything starting `IGNI_`, `LD_` or `DYLD_`); a value is at most 32 KiB. Values are encrypted under `SECRET_ENCRYPTION_KEY` and never shown back: every answer carries names, with who set each and when.
 
-igni in a cloud workspace reads the merged set at session start (`GET /v1/me/secrets`), a later scope's value replacing an earlier one's of the same name: for a person, their VM profile, then their group, then their own; for an app, its VM profile, its group if it is in one, then the app; for a space, its app's profile, group and app, then the space. A person's session on their own computer gets none, and no producer reads another's. Every set and removal is in the audit trail by name, and every read is a row naming the producer and the names it received, never a value. Deleting a group, an app, a profile or a space deletes its secrets; a person's are deleted when they leave the organisation or delete their account, and their names (never their values) are in the person's data export.
+igni in a cloud workspace reads the merged set at session start (`GET /v1/me/secrets`), a later scope's value replacing an earlier one's of the same name: the organisation's first; then, for a person, their VM profile, their group and their own; for an app, its VM profile, its group if it is in one, and the app; for a space, its app's profile, group and app, and the space. A person's session on their own computer gets none, and no producer reads another's. Every set and removal is in the audit trail by name, and every read is a row naming the producer and the names it received, never a value. Deleting a group, an app, a profile or a space deletes its secrets; a person's are deleted when they leave the organisation or delete their account, and their names (never their values) are in the person's data export.
+
+**Sealed secrets.** A secret added on the portal is **sealed** unless you choose otherwise: no workspace gets it and nobody can read it back. Only the services you name may use it, in a function, and only with the systems you name (`db.example.com:5432`, no wildcards). Over the API, add `"sealed": true` with `services` and `addresses` to the `PUT`; without it a new secret is a normal one, as before. A name is one kind per level, and sealed never becomes normal: remove it and enter the value again. The nearest level's secret of a name counts whichever kind it is, so a person's sealed `CRM_KEY` hides their group's normal one from their workspace. Copying a group copies its sealed secrets, never its normal ones.
+
+**Locks and sealed secrets only.** **Lock** on a secret of the organisation, a profile or a group keeps every level below from replacing it. **Only sealed secrets**, on a group's or a profile's Secrets tab, refuses new normal secrets there and below; those already there stay.
+
+### Functions
+
+A service whose extension asks for `functions` may upload small programs that igni Fleet runs apart from every workspace, with the sealed secrets that name the service. On the service's page under **Extensions**, **Functions** lists each one with the systems it reaches, the secrets it names and whether it is ready; **Stop all functions** ends those running and starts none; **Further addresses** lets them reach systems no secret names. igni limits what a function reaches and does not review its code: the service does. A function runs only on a Fleet that supports functions; until then it stays **Not prepared yet**.
 
 ### MCP approvals and events
 

@@ -19,7 +19,7 @@
 
 igni runs in the customer's own infrastructure and no data reaches the vendor, so the customer is the controller and there is no processor relationship to describe. What a controller cannot write without the vendor is the inventory: what the software stores, why, and for how long. That is what follows.
 
-It covers **314 classified personal-data columns across 63 tables**, plus one table whose personal data lives in a JSON payload, grouped into 10 processing activities.
+It covers **315 classified personal-data columns across 67 tables**, plus one table whose personal data lives in a JSON payload, grouped into 10 processing activities.
 
 ## Documents are processed by a paired service
 
@@ -183,6 +183,10 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 | `vm_jobs` | 7 | `cancelled_at`, `cancelled_by_id`, `command`, `created_at`, `requested_as`, `requested_by_id`, `requested_by_kind` | — | 4 |
 | `producer_events` | 17 | `action`, `attachment_ids`, `created_at`, `delivered_at`, `event_type`, `extension_id`, `failed_reason`, `kind`, `not_handled_reason`, `payload`, `producer_id`, `producer_kind`, `start_run`, `state`, `text`, `thread`, `title` | — | 7 |
 | `service_attachments` | 8 | `content_type`, `created_at`, `event_id`, `expires_at`, `filename`, `sha256`, `size` | `content` | 2 |
+| `service_functions` | 0 | — | — | 10 |
+| `service_function_rules` | 1 | — | `updated_by` | 4 |
+| `function_feed` | 0 | — | — | 8 |
+| `function_feed_marks` | 0 | — | — | 2 |
 | `producer_feed` | 15 | `active`, `changed_at`, `discarded_at`, `discarded_by_user_id`, `erase_at`, `erased`, `erasure_done_at`, `inactive_reason`, `legal_hold`, `owner_user_id`, `producer_id`, `producer_kind`, `removed`, `removed_at`, `seen_removed_at` | — | 12 |
 | `producer_feed_marks` | 1 | — | `producer_id` | 3 |
 | `producer_volumes` | 7 | `gib`, `grown_as`, `grown_at`, `grown_by_id`, `grown_by_kind`, `producer_id`, `producer_kind` | — | 1 |

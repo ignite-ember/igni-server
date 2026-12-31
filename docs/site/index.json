@@ -455,6 +455,11 @@
         },
         {
           "level": 3,
+          "id": "functions",
+          "title": "Functions"
+        },
+        {
+          "level": 3,
           "id": "mcp-approvals-and-events",
           "title": "MCP approvals and events"
         },

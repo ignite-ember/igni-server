@@ -2,6 +2,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 
 import { refusalOf } from '../api/refusal'
 import { extensionName, isNew, reachOf } from '../components/extensions/orgExtensions'
+import { ServiceFunctions } from '../components/extensions/ServiceFunctions'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useExtensionsViewer } from '../hooks/useExtensionsViewer'
 import { useOrgExtensionDecision } from '../hooks/useOrgExtensionDecision'
@@ -148,6 +149,9 @@ export function ExtensionDetailPage() {
       {org.decide.isError && <Banner title="Not changed">{refusalOf(org.decide.error)}</Banner>}
       <InThisOrganisation entry={entry} orgName={orgName} />
       <WhatItReaches entry={entry} orgName={orgName} />
+      {entry.service_grants.includes('functions') && orgId && (
+        <ServiceFunctions orgId={orgId} clientId={entry.client_id} service={entry.name} />
+      )}
       {org.dialog}
     </PageShell>
   )

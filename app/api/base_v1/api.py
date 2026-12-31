@@ -37,6 +37,7 @@ from .endpoints.identity import (
     extensions as identity_extensions,
     revocations as identity_revocations,
     service_events as identity_events,
+    service_functions as identity_functions,
     service_notifications as identity_notifications,
     service_vm_profile as identity_vm_profile,
     token as identity_token,
@@ -45,6 +46,7 @@ from .endpoints.platform import (
     awake_time as platform_awake_time,
     capacity as platform_capacity,
     cloud_live as platform_cloud_live,
+    functions as platform_functions,
     layer_builds as platform_layer_builds,
     licence_clock as platform_licence_clock,
     licence_seats as platform_licence_seats,
@@ -93,6 +95,7 @@ from .endpoints.portal import (
     run_limits,
     secret_levels as portal_secret_levels,
     secrets as portal_secrets,
+    service_functions,
     space_limits,
     subject_access,
     super_admins,
@@ -131,6 +134,7 @@ router.include_router(identity_device_keys.router, tags=['Directory'])
 router.include_router(identity_extensions.router)
 router.include_router(identity_notifications.router)
 router.include_router(identity_events.router)
+router.include_router(identity_functions.router)
 router.include_router(identity_docchain_events.router)
 router.include_router(identity_vm_profile.router)
 router.include_router(identity_revocations.router)
@@ -185,6 +189,7 @@ portal_router.include_router(licence.router, tags=['Portal - Licence'])
 portal_router.include_router(portal_deployment.router, tags=['Portal - Deployment'])
 portal_router.include_router(portal_clients.router, tags=['Portal - Registered clients'])
 portal_router.include_router(organisation_extensions.router, tags=['Portal - Registered clients'])
+portal_router.include_router(service_functions.router, tags=['Portal - Registered clients'])
 portal_router.include_router(extension_priority.router, tags=['Portal - Extension priority'])
 portal_router.include_router(portal_authorize.router, tags=['Portal - Sign in to a client'])
 router.include_router(portal_router, prefix='/portal')
@@ -215,6 +220,7 @@ platform_router.include_router(platform_layer_builds.router, tags=['Platform - V
 platform_router.include_router(platform_vm_events.router, tags=['Platform - Cloud use'])
 platform_router.include_router(platform_capacity.router, tags=['Platform - Running limits'])
 platform_router.include_router(platform_queue_timeouts.router, tags=['Platform - Running limits'])
+platform_router.include_router(platform_functions.router, tags=['Platform - Functions'])
 router.include_router(platform_router)
 
 # Commands in producers' VMs, asked for by producers, org admins and the

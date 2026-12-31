@@ -445,3 +445,18 @@ class DeviceRevokedByAdminAudit(DeviceRevokedAudit):
     """A phone an organisation's admin revoked, and whose it was."""
 
     user_id: str
+
+
+class FunctionAudit(BaseModel):
+    """A function package uploaded or deleted."""
+
+    name: str
+    action: str
+    sha256: str | None = None
+
+
+class FunctionRulesAudit(BaseModel):
+    """What an admin decided about every function of a service: stopped or not, or the addresses it may reach."""
+
+    stopped: bool | None = None
+    addresses: list[str] | None = None

@@ -21,6 +21,7 @@ const GRANT_WORDS: Record<string, string> = {
   messages: 'post messages in its own chats with your people’s agents',
   attachments: 'send files with what it sends them',
   chats: 'open and act on chats with your people’s agents',
+  functions: 'run its own functions, with the sealed secrets that name it',
 }
 
 /** What enabling it lets it reach, in the organisation's words. */

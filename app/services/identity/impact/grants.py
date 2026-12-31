@@ -6,10 +6,10 @@ from enum import StrEnum
 
 
 class ServiceGrant(StrEnum):
-    """What a service may do towards producers' agents beyond a plain event: `permissions.service`.
+    """What a service may do beyond sending producers' agents a plain event: `permissions.service`.
 
-    `docs/service-identity.md` §15. Shown to the super admin who approves
-    the service, and checked by igni server on every item the service sends.
+    `docs/service-identity.md` §15 and §23. Shown to the super admin who approves
+    the service, and checked by igni server on every request that needs it.
     """
 
     #: Post text it wrote, as the extension's message.
@@ -18,6 +18,8 @@ class ServiceGrant(StrEnum):
     ATTACHMENTS = 'attachments'
     #: Name a thread (each opens a chat), open chats, act on them.
     CHATS = 'chats'
+    #: Upload functions, which run beside the agents with the sealed secrets that name the service (§23).
+    FUNCTIONS = 'functions'
 
 
 #: igni's hook events (igni's `docs/HOOKS.md`) an extension may answer.

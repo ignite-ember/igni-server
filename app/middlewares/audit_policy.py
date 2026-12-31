@@ -57,6 +57,9 @@ _TIMER_PATH_SUFFIXES = ('/heartbeat',)
 #: new or changed itself (`RequestAudit.record_regardless`).
 _RESENT_EACH_LAUNCH = re.compile(r'^/v1/me/devices/[^/]+/push$')
 
+#: A service asking whether its function is ready, over and over. Uploading and deleting one are recorded.
+_FUNCTION_STATE = re.compile(r'^/v1/clients/[^/]+/functions/[^/]+$')
+
 #: Mutations audited wherever they are mounted.
 _AUDITED_SUFFIXES = (
     # A live VM credential leaving igni server, its only time (§16).
@@ -107,6 +110,8 @@ _AUDITED_READS = (
 
 def is_auditable(method: str, path: str) -> bool:
     """The whole rule, in one place and unit-testable without a request."""
+    if method.upper() not in _MUTATING_METHODS and _FUNCTION_STATE.match(path):
+        return False
     if any(path.startswith(prefix) for prefix in _AUTH_PATHS):
         return True
     if any(path.startswith(prefix) for prefix in _AUDITED_READS):

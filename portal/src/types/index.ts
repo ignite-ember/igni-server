@@ -1065,6 +1065,30 @@ export interface EndpointAddress {
   port: number
 }
 
+/** A function package a service uploaded to this organisation. */
+export interface OrganisationFunction {
+  sha256: string
+  name: string
+  state: 'uploaded' | 'preparing' | 'ready' | 'failed'
+  reason: string | null
+  uploaded_at: string
+  size: number
+  handlers: string[]
+  addresses: EndpointAddress[]
+  secrets: string[]
+  apt: string[]
+  memory_mb: number
+  timeout_s: number
+}
+
+export interface OrganisationFunctions {
+  functions: OrganisationFunction[]
+  /** An admin stopped every function of the service here. */
+  stopped: boolean
+  /** Systems its functions may reach though no sealed secret names them. */
+  addresses: EndpointAddress[]
+}
+
 /** A service a sealed secret may name. */
 export interface SecretService {
   client_id: string

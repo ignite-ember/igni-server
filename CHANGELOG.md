@@ -25,6 +25,10 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
   they are under Cloud workspaces › Secrets.
 - **An admin can lock a secret** of the organisation, a VM profile or a group, so that no level below replaces it, and
   let a group or a VM profile **take sealed secrets only**.
+- **Functions** (`docs/service-identity.md` §23): a service whose extension asks for the new grant `functions` uploads
+  small programs for one organisation, which Fleet is to run with sealed secrets. Each package is checked before it is
+  kept. On the service's page an admin sees what every function reaches, gives further addresses, and stops them all.
+  Running them needs a Fleet that does; until then a package stays `uploaded`.
 
 ### Security
 

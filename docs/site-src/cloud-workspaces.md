@@ -76,7 +76,7 @@ api_url: "https://igni.example.com"
 None of these stops the switch; each changes what a cloud workspace has once it starts. See [Administering your organisation](/docs/server/administering-your-organisation).
 
 - **A VM profile.** A person's workspace runs on their group's profile (set on the group's **General** tab), else the organisation's default ("Standard"). **Cloud workspaces › Assignments** shows who gets which.
-- **Named secrets.** Values igni puts in the workspace's shell environment — the profile's, then the group's, then the person's own — set on the portal; a person's session on their own computer gets none.
+- **Named secrets.** Values igni puts in the workspace's shell environment — the organisation's, then the profile's, the group's and the person's own — set on the portal; a person's session on their own computer gets none. A **sealed** secret never enters a workspace: only the services it names may use it.
 
 ## Optional: Auto's last check in the cloud
 

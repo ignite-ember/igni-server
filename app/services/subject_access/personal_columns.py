@@ -190,6 +190,10 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
             "profile's or a member's agents. The same change is in your own audit activity above."
         ),
         # A sealed secret: found and returned as a normal one is.
+        'service_function_rules.updated_by': ColumnClassification.withheld(
+            "Which admin last stopped a service's functions or set the addresses they may reach. The same change is "
+            'in your own audit activity above.'
+        ),
         'sealed_secrets.scope_id': INCLUDED,
         'sealed_secrets.name': INCLUDED,
         'sealed_secrets.updated_at': INCLUDED,

@@ -372,7 +372,7 @@ class TestTheCoverageRule:
         their columns must not lose or invent one."""
         reasons = ColumnRegistry().withheld_reasons()
 
-        assert len(reasons) == 29, sorted(reasons)
+        assert len(reasons) == 30, sorted(reasons)
         assert set(reasons) == ColumnRegistry().columns_with(ColumnVerdict.WITHHELD)
         assert reasons['users.hashed_password'].startswith('A password hash, excluded deliberately.')
 
@@ -1163,6 +1163,10 @@ _WITHHELD_AS_IT_ALWAYS_WENT_OUT = {
     'sealed_secrets.value': (
         'The value of a sealed secret of yours. A credential, excluded deliberately: nobody can read it once '
         'saved, and its name is in the export.'
+    ),
+    'service_function_rules.updated_by': (
+        "Which admin last stopped a service's functions or set the addresses they may reach. The same change is "
+        'in your own audit activity above.'
     ),
 }
 
