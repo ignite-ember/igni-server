@@ -52,7 +52,7 @@ The payload, decoded (format 2, read by igni server 0.9.0 and the module release
 | `kind` | `commercial` (paid, pilot and partner licences) or `evaluation` |
 | `modules` | Any of `codeindex`, `docchain`, `fleet`, `factory`, `autopilot`. Each has its own expiry, because each is sold separately. |
 | `people` | The band: the people who actually did something in the module during the term. 50, 100, 200, 500, 1,000, then any multiple of 1,000; `null` is no cap. An evaluation is for at most 25. The Factory has none. |
-| `app_vms` | Fleet only: how many app and space VMs may exist at a time. Absent means the same as `people`. |
+| `app_vms` | Fleet only: how many apps may exist at a time; spaces never count. Absent means the same as `people`. |
 | `grace_days` | How long the module keeps working past its band before new commitments stop: 0 to 180, 30 when absent. |
 | `expires` | UTC. The module lapses at that moment. |
 | Autopilot | Needs the Factory in the same licence. Without it, Autopilot is unlicensed. |
@@ -144,7 +144,7 @@ A band counts the people who actually did something in the module during the ter
 
 **In format 2 the band binds, at the point of commitment and never at the point of work.** Over the band, everything keeps working for the licence's grace (`grace_days`, 30 by default), which starts the first day the module is over and does not restart; the modules warn and say the band, the count against it and the deadline. Once the grace is spent, a person the module has not counted yet in the term is refused their first use with a `403` naming the band; everybody already counted keeps working and nothing is deleted. Fleet's `app_vms` is a cap, not a band: it has no grace and applies the moment it is reached. A bigger licence, installed by replacing the file, ends it; a bigger licence may be backdated, and none is ever reduced retrospectively.
 
-**In format 1 the band is not enforced.** A module over its `users` keeps working, warns and records the overage, and the band is settled at renewal — except Fleet's cap on app and space VMs, which is enforced.
+**In format 1 the band is not enforced.** A module over its `users` keeps working, warns and records the overage, and the band is settled at renewal — except Fleet's cap on apps, which is enforced.
 
 The paid modules report their counts to igni server (CodeIndex and DocChain with their service token, Fleet's gateway with its platform token, `PUT /v1/platform/licence/seats`), and a super admin reads the last report of each (`GET /v1/portal/licence/seats`); a module that has not reported is absent. The report changes nothing the band enforces. The details are `docs/licence-file.md` in the server repository.
 

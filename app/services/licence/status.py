@@ -111,7 +111,7 @@ class ModuleStatus(BaseModel):
     kind: LicenceKind | None = None
     #: The band of people the licence covers, in whichever format it is in. None: no band.
     users: int | None = None
-    #: How many app and space VMs may exist at a time (Fleet). None: no cap.
+    #: How many apps may exist at a time (Fleet); spaces never count. None: no cap.
     app_vms: int | None = None
     #: The grace month past the band, in days. None: the licence carries none.
     grace_days: int | None = None

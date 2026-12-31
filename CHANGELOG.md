@@ -15,6 +15,15 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Changed
+
+- **Spaces never count towards the licence.** `app_vms` is how many apps may exist at a time; no space takes a place
+  under it, an app's or a person's. The field keeps its name and existing licences stay valid. Fleet enforces the
+  number, so this takes effect with the Fleet release after 0.2.3. The optional space limits of the deployment, the
+  organisation and the group are as they were: none unless an admin sets one.
+- **An app with very many spaces is read in pages**: when it is deleted, and when a change of its own reaches the
+  producers feed.
+
 ## [0.21.0] - 2026-12-30
 
 **People can keep further cloud spaces**, and **an agent's ask can be decided on a phone**, signed there where a group

@@ -50,7 +50,7 @@ class ModuleBand(BaseModel):
     module: Module
     #: How many people the licence covers. None: no cap.
     people: int | None = None
-    #: How many app and space VMs may exist at a time (Fleet). None: no cap.
+    #: How many apps may exist at a time (Fleet); spaces never count. None: no cap.
     app_vms: int | None = None
     #: The grace month, in days.
     grace_days: int = DEFAULT_GRACE_DAYS

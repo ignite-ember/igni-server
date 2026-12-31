@@ -110,7 +110,7 @@ class Entitlement(BaseModel):
     users: int | None = Field(default=None, ge=1)
     #: Format 2: the band of actives. None is no cap: the unlimited tier.
     people: int | None = Field(default=None, ge=1)
-    #: Format 2, Fleet alone: how many app and space VMs may exist at a time. None is no cap.
+    #: Format 2, Fleet alone: how many apps may exist at a time; spaces never count. None is no cap.
     app_vms: int | None = Field(default=None, ge=1)
     #: Format 2: the grace month in days, 0 to 180. None is 30.
     grace_days: int | None = Field(default=None, ge=0, le=MAX_GRACE_DAYS)
@@ -218,7 +218,7 @@ class LicencePayload(BaseModel):
         return entitlement.people
 
     def app_cap(self, module: Module) -> int | None:
-        """How many app and space VMs may exist at a time. Fleet's alone.
+        """How many apps may exist at a time; spaces never count. Fleet's alone.
 
         Format 1: the band of people, as it always was. Format 2: `app_vms`,
         which is the same number as the people band when the licence does

@@ -7,12 +7,14 @@ never returned, counted or listed by `SpacesDB`.
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from datetime import datetime, timezone
+from typing import ClassVar
 
 from sqlalchemy import delete, func, select, text
 
 from app.db.sql import SQLAlchemySessionManager
-from app.db.sql.bind_chunks import chunks
+from app.db.sql.bind_chunks import CHUNK, chunks
 from app.db.sql.models.app_space import AppSpace
 from app.db.sql.models.named_secret import SPACE_SCOPE
 from app.db.sql.models.space_limits import OrgSpaceQuota, PlatformSpaceCaps
@@ -33,6 +35,9 @@ class SpaceLimitReached(Exception):
 
 
 class SpacesDB(TenantData):
+    #: Spaces of one app read at a time.
+    PAGE: ClassVar[int] = CHUNK
+
     async def get(self, org_id: str, space_id: str) -> AppSpace | None:
         """The app's space by this id; None for none, or for a person's."""
         async with self.session_scope(org_id) as session:
@@ -117,11 +122,23 @@ class SpacesDB(TenantData):
                 found.update({str(space_id): str(app_id) for space_id, app_id in rows.all()})
         return found
 
-    async def of_app(self, org_id: str, app_id: str) -> list[str]:
-        """Every space of one app."""
-        async with self.session_scope(org_id) as session:
-            rows = await session.execute(select(AppSpace.id).where(AppSpace.app_id == app_id))
-            return [str(space_id) for space_id in rows.scalars().all()]
+    async def of_app(self, org_id: str, app_id: str) -> AsyncIterator[list[str]]:
+        """Every space of one app, by id, `PAGE` at a time: an app may have any number of them."""
+        after = ''
+        while True:
+            async with self.session_scope(org_id) as session:
+                rows = await session.execute(
+                    select(AppSpace.id)
+                    .where(AppSpace.app_id == app_id, AppSpace.id > after)
+                    .order_by(AppSpace.id)
+                    .limit(self.PAGE)
+                )
+                page = [str(space_id) for space_id in rows.scalars().all()]
+            if page:
+                yield page
+            if len(page) < self.PAGE:
+                return
+            after = page[-1]
 
 
 class SpaceLimitsDB(SQLAlchemySessionManager, metaclass=SingletonMeta):

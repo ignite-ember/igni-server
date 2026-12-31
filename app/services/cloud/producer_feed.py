@@ -43,6 +43,7 @@ from fastapi import HTTPException, status
 from app.api.base_v1.schema.effective_vm_profile import EffectiveVmProfile
 from app.api.base_v1.schema.producer_feed import ProducerFeedItem, ProducerFeedPage
 from app.config import settings
+from app.db.sql.bind_chunks import chunks
 from app.db.sql.feed_numbering import FeedNumbering
 from app.db.sql.models.app_space import SPACE
 from app.db.sql.models.producer_feed import PERSON, ProducerFeedEntry
@@ -160,14 +161,24 @@ class ProducerFeed:
                     ids.update(await numbering.live_ids(org_id, kind))
                 if kind == SPACE:
                     for app_id in targets.apps.get(org_id, set()):
-                        ids.update(await states.spaces_of(app_id))
+                        async for page in states.spaces_of(app_id):
+                            changes = changes.plus(await self._record(numbering, states, org_id, kind, page))
                     # A person marked — moved, deactivated, removed — may change their own spaces too.
                     people = sorted(targets.ids[org_id][PERSON]) if org_id in targets.ids else []
                     if people:
                         ids.update(await states.spaces_of_people(people))
-                if ids:
-                    listed = sorted(ids)
-                    changes = changes.plus(await numbering.record(org_id, kind, listed, await states.of(kind, listed)))
+                changes = changes.plus(await self._record(numbering, states, org_id, kind, sorted(ids)))
+        return changes
+
+    @staticmethod
+    async def _record(
+        numbering: FeedNumbering, states: ProducerStates, org_id: str, kind: str, ids: list[str]
+    ) -> FeedChanges:
+        """What differs among these, worked out a part at a time: a whole organisation's spaces never at once."""
+        changes = FeedChanges()
+        for part in chunks(ids):
+            listed = list(part)
+            changes = changes.plus(await numbering.record(org_id, kind, listed, await states.of(kind, listed)))
         return changes
 
     async def started(self) -> int:

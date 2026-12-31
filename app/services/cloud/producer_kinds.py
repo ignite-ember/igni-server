@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import AsyncIterator
 from typing import ClassVar
 
 from app.db.sql.models.app_space import SPACE
@@ -229,12 +230,13 @@ class SpaceStates(KindStates):
         except OrganisationDetached:
             return []
 
-    async def of_app(self, org_id: str, app_id: str) -> list[str]:
-        """Every space of one app."""
+    async def of_app(self, org_id: str, app_id: str) -> AsyncIterator[list[str]]:
+        """Every space of one app, a page at a time."""
         try:
-            return await self._spaces.of_app(org_id, app_id)
+            async for page in self._spaces.of_app(org_id, app_id):
+                yield page
         except OrganisationDetached:
-            return []
+            return
 
     async def of_people(self, org_id: str, user_ids: list[str]) -> list[str]:
         """Every further space of these people."""

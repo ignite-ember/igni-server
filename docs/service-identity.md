@@ -2482,6 +2482,14 @@ space's token is a 403 there.
 Declaring a space past the smaller of the two limits per app, or of the
 two per organisation, is a 409. Lowering a limit removes no space.
 
+None of these is a licence limit: spaces never count towards the licence
+(`docs/licence-file.md`), so an app may have very many. What is done to all
+of an app's spaces (its deletion, a change of its own in the feed) reads
+them in pages. Three places still read a whole list at once: the feed's
+full reconciliation lists the ids of every space of an organisation, and
+works out their states a part at a time; an organisation's page of people's
+further spaces, and a person's own list, read whole rows.
+
 ### 17.5 Named secrets: what a producer's VM gets in its agents' shell
 
 A named secret is a name and a value — `GITHUB_TOKEN`, a deploy key — that
@@ -2872,9 +2880,9 @@ background, by the same path as any removed producer's (§18.3).
 The app is removed **at once**: its tokens and VM credential stop, its
 spaces go with it, and the producers feed lists it `removed` with
 `erase_at` now. The gateway closes its connections, never wakes it again
-and frees its place under the licence straight away (Fleet's apps,
-spaces included, are capped at the licence's `app_vms`, which is the band's
-own number unless the licence names one), and a node erases
+and frees its place under the licence straight away (Fleet's apps
+are capped at the licence's `app_vms`, which is the band's own number
+unless the licence names one; spaces never count), and a node erases
 the VM's memory, snapshots, volume and keys — and its rows in the
 organisation's igni database — in the background. A legal hold on the
 app (§18.2) keeps the data, not the app. `start_fresh` registers a new
