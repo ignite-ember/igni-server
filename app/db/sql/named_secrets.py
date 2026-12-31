@@ -2,24 +2,20 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from datetime import datetime, timezone
 import uuid
 
-from sqlalchemy import and_, Delete, delete, or_, select
+from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.dialects.postgresql import insert
 
-from app.db.sql.models.named_secret import NamedSecret, SecretScopeKind
+from app.db.sql.models.named_secret import NamedSecret
+from app.db.sql.models.sealed_secret import SealedSecret
 from app.db.sql.schemas.secret_scope import SecretScope
+from app.db.sql.secret_levels import SecretLevelsDB
 from app.db.sql.tenancy import TenantData
 
 
 class NamedSecretsDB(TenantData):
-    @staticmethod
-    def forgetting(scope: SecretScopeKind, scope_ids: Sequence[str]) -> Delete:
-        """The statement deleting every secret of these scopes, for the session that deletes the scopes themselves."""
-        return delete(NamedSecret).where(NamedSecret.scope == scope, NamedSecret.scope_id.in_(scope_ids))
-
     async def of_scope(self, org_id: str, scope: SecretScope) -> list[NamedSecret]:
         async with self.session_scope(org_id) as session:
             rows = await session.execute(
@@ -49,7 +45,10 @@ class NamedSecretsDB(TenantData):
     async def put(
         self, org_id: str, scope: SecretScope, name: str, ciphertext: str, *, by_user_id: str | None
     ) -> tuple[NamedSecret, bool]:
-        """The secret stored, replacing one of the same name in the scope; True when it is new."""
+        """The secret stored, replacing one of the same name in the scope; True when it is new.
+
+        `SecretKindTaken` when the scope has a sealed secret of the name.
+        """
         now = datetime.now(timezone.utc)
         new_id = str(uuid.uuid4())
         statement = (
@@ -70,16 +69,12 @@ class NamedSecretsDB(TenantData):
             .returning(NamedSecret)
         )
         async with self.session_scope(org_id) as session:
+            await SecretLevelsDB.claim(session, scope, name, other=SealedSecret)
             row = (await session.execute(statement)).scalar_one()
             return row, row.id == new_id
 
-    async def forget(self, org_id: str, scope: SecretScope) -> None:
-        """Delete every secret of the scope."""
-        async with self.session_scope(org_id) as session:
-            await session.execute(self.forgetting(scope.scope, [scope.scope_id]))
-
     async def remove(self, org_id: str, scope: SecretScope, name: str) -> bool:
-        """Delete it; False when there was none."""
+        """Delete it, and its lock; False when there was none."""
         async with self.session_scope(org_id) as session:
             result = await session.execute(
                 delete(NamedSecret)
@@ -88,4 +83,7 @@ class NamedSecretsDB(TenantData):
                 )
                 .returning(NamedSecret.id)
             )
-            return result.first() is not None
+            if result.first() is None:
+                return False
+            await SecretLevelsDB.unlocked(session, scope, name)
+            return True

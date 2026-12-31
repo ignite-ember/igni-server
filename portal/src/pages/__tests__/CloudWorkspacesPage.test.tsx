@@ -95,12 +95,12 @@ function Where() {
 }
 
 describe('CloudWorkspacesPage', () => {
-  test('an admin lands on Usage, first of seven tabs, under one h1, and switches tabs', async () => {
+  test('an admin lands on Usage, first of eight tabs, under one h1, and switches tabs', async () => {
     serve('admin')
     renderWithProviders(<CloudWorkspacesPage />, { route: '/cloud-workspaces' })
 
     const tabs = await screen.findByRole('group', { name: 'Cloud workspaces' })
-    expect(within(tabs).getAllByRole('button').map((b) => b.textContent?.replace(/\d+$/, ''))).toEqual(['Usage', 'Profiles', 'Assignments', "People's spaces", 'Commands', 'Background access', 'Limits'])
+    expect(within(tabs).getAllByRole('button').map((b) => b.textContent?.replace(/\d+$/, ''))).toEqual(['Usage', 'Profiles', 'Assignments', "People's spaces", 'Commands', 'Background access', 'Secrets', 'Limits'])
     expect(within(tabs).getByRole('button', { name: 'Usage' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Cloud workspaces')

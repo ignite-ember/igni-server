@@ -19,7 +19,7 @@
 
 igni runs in the customer's own infrastructure and no data reaches the vendor, so the customer is the controller and there is no processor relationship to describe. What a controller cannot write without the vendor is the inventory: what the software stores, why, and for how long. That is what follows.
 
-It covers **309 classified personal-data columns across 60 tables**, plus one table whose personal data lives in a JSON payload, grouped into 10 processing activities.
+It covers **314 classified personal-data columns across 63 tables**, plus one table whose personal data lives in a JSON payload, grouped into 10 processing activities.
 
 ## Documents are processed by a paired service
 
@@ -210,6 +210,9 @@ Not restated here. `COMPLIANCE_TRACKER.md` is the register, one row per control 
 | `org_capacity_quotas` | 1 | — | `updated_by_user_id` | 9 |
 | `org_model_budgets` | 1 | — | `updated_by_user_id` | 6 |
 | `named_secrets` | 5 | `name`, `scope_id`, `updated_at` | `updated_by`, `value` | 2 |
+| `sealed_secrets` | 5 | `name`, `scope_id`, `updated_at` | `updated_by`, `value` | 5 |
+| `secret_locks` | 0 | — | — | 3 |
+| `sealed_only_levels` | 0 | — | — | 2 |
 | `secret_uses` | 5 | `producer_id`, `reported_at`, `secret_name`, `use_kind`, `use_name` | — | 4 |
 
 ### Registered services and apps

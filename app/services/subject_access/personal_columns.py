@@ -189,6 +189,18 @@ PERSONAL_DATA_COLUMNS: Mapping[str, ColumnClassification] = MappingProxyType(
             "Which admin last set a secret given to a group's, an app's, a VM "
             "profile's or a member's agents. The same change is in your own audit activity above."
         ),
+        # A sealed secret: found and returned as a normal one is.
+        'sealed_secrets.scope_id': INCLUDED,
+        'sealed_secrets.name': INCLUDED,
+        'sealed_secrets.updated_at': INCLUDED,
+        'sealed_secrets.value': ColumnClassification.withheld(
+            'The value of a sealed secret of yours. A credential, excluded deliberately: nobody can read it once '
+            'saved, and its name is in the export.'
+        ),
+        'sealed_secrets.updated_by': ColumnClassification.withheld(
+            "Which admin last set a sealed secret of the organisation, a group, an app, a VM profile or a member. "
+            'The same change is in your own audit activity above.'
+        ),
         'platform_space_caps.updated_by_user_id': ColumnClassification.withheld(
             "Which super admin set the platform's caps on apps' spaces. The same "
             'change is in your own audit activity above.'

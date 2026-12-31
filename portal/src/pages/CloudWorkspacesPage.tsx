@@ -1,10 +1,11 @@
 /**
- * Cloud workspaces: one page, seven tabs. Usage (an admin's, the default)
+ * Cloud workspaces: one page, eight tabs. Usage (an admin's, the default)
  * shows who is awake now and what each used over time; Profiles (an
  * admin's) set each workspace's size; Assignments (an admin's) say which
  * group and app gets which profile; People's spaces (an admin's) are the
  * further ones people made, to see and erase; Commands run something on them;
  * Background access is what lets them work while nobody is signed in;
+ * Secrets (an admin's) are the organisation's own, given to every one;
  * Limits (an admin's) are this organisation's own, within the server's. A
  * member sees Commands and Background access, for their own workspace.
  */
@@ -14,6 +15,7 @@ import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 
 import client from '../api/client'
 import { OrgLimitsTab } from '../components/cloud/limits/OrgLimitsTab'
+import { OrganisationSecretsTab } from '../components/cloud/secrets/OrganisationSecretsTab'
 import { PeopleSpacesTab } from '../components/cloud/spaces/PeopleSpacesTab'
 import { UsageTab } from '../components/cloud/usage/UsageTab'
 import { useMe } from '../hooks/useMe'
@@ -26,7 +28,7 @@ import { VmCredentialsPage } from './VmCredentialsPage'
 import { VmProfileAssignmentsPage } from './VmProfileAssignmentsPage'
 import { VmProfilesPage } from './VmProfilesPage'
 
-const CLOUD_TABS = ['usage', 'profiles', 'assignments', 'spaces', 'commands', 'access', 'limits'] as const
+const CLOUD_TABS = ['usage', 'profiles', 'assignments', 'spaces', 'commands', 'access', 'secrets', 'limits'] as const
 type CloudTab = (typeof CLOUD_TABS)[number]
 /** Tabs that became another: `?tab=live` is part of Usage now. */
 const MOVED_TABS: Record<string, CloudTab> = { live: 'usage' }
@@ -66,6 +68,7 @@ export function CloudWorkspacesPage() {
     ...(isAdmin ? [{ value: 'spaces' as const, label: "People's spaces" }] : []),
     { value: 'commands', label: 'Commands' },
     { value: 'access', label: 'Background access', count: access.data?.length },
+    ...(isAdmin ? [{ value: 'secrets' as const, label: 'Secrets' }] : []),
     ...(isAdmin ? [{ value: 'limits' as const, label: 'Limits' }] : []),
   ]
   const frame = {
@@ -86,6 +89,10 @@ export function CloudWorkspacesPage() {
   if (tab === 'spaces') return <PeopleSpacesTab frame={frame} orgId={orgId} />
   if (tab === 'usage') return <UsageTab frame={frame} orgId={orgId} />
   if (tab === 'access') return <VmCredentialsPage frame={frame} />
+  if (tab === 'secrets') {
+    const org = params.get('org')
+    return <OrganisationSecretsTab frame={frame} orgId={orgId} search={org ? `?org=${encodeURIComponent(org)}` : ''} />
+  }
   if (tab === 'limits') return <OrgLimitsTab frame={frame} orgId={orgId} isSuperAdmin={me.data.is_super_admin === true} />
   return <VmCommandsPage frame={frame} />
 }

@@ -184,6 +184,16 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     ('GET', '/portal/orgs/{org_b}/vm-profiles/{other}/secrets'),
     ('PUT', '/portal/orgs/{org_b}/vm-profiles/{other}/secrets/{other}'),
     ('DELETE', '/portal/orgs/{org_b}/vm-profiles/{other}/secrets/{other}'),
+    # The organisation's own, and what an admin decides about a level: its admins' and a super admin's.
+    ('GET', '/portal/orgs/{org_b}/secrets'),
+    ('PUT', '/portal/orgs/{org_b}/secrets/{other}'),
+    ('DELETE', '/portal/orgs/{org_b}/secrets/{other}'),
+    ('PUT', '/portal/orgs/{org_b}/secrets/{other}/lock'),
+    ('GET', '/portal/orgs/{org_b}/secret-services'),
+    ('PUT', '/portal/orgs/{org_b}/vm-profiles/{other}/secrets/{other}/lock'),
+    ('PUT', '/portal/orgs/{org_b}/vm-profiles/{other}/sealed-only'),
+    ('PUT', '/portal/groups/{group}/secrets/{other}/lock'),
+    ('PUT', '/portal/groups/{group}/sealed-only'),
     # Another organisation's member is not found; a person's own are only ever the caller's.
     ('GET', '/portal/members/{victim}/secrets'),
     ('PUT', '/portal/members/{victim}/secrets/{other}'),

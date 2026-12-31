@@ -275,6 +275,9 @@ ACTIVITIES: tuple[Activity, ...] = (
             'org_capacity_quotas',
             'org_model_budgets',
             'named_secrets',
+            'sealed_secrets',
+            'secret_locks',
+            'sealed_only_levels',
             'secret_uses',
         ),
         retention=(

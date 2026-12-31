@@ -91,6 +91,7 @@ from .endpoints.portal import (
     producer_volumes,
     retention as portal_retention,
     run_limits,
+    secret_levels as portal_secret_levels,
     secrets as portal_secrets,
     space_limits,
     subject_access,
@@ -156,6 +157,7 @@ portal_router.include_router(group_pack.router, tags=['Portal - Groups'])
 portal_router.include_router(portal_apps.router, tags=['Portal - Apps'])
 portal_router.include_router(portal_vm_profiles.router, tags=['Portal - VM profiles'])
 portal_router.include_router(portal_secrets.router, tags=['Portal - Secrets'])
+portal_router.include_router(portal_secret_levels.router, tags=['Portal - Secrets'])
 portal_router.include_router(portal_cloud_insights.router, tags=['Portal - Cloud use'])
 portal_router.include_router(portal_cloud_usage.router, tags=['Portal - Cloud use'])
 portal_router.include_router(portal_keep_awake.router, tags=['Portal - Cloud use'])

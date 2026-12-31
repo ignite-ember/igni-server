@@ -130,6 +130,8 @@ export default function App() {
                       <Route path="extensions" element={<ExtensionsPage />} />
                       <Route path="extensions/:clientId" element={<ExtensionDetailPage />} />
                       <Route path="cloud-workspaces" element={<CloudWorkspacesPage />} />
+                      <Route path="cloud-workspaces/secrets/new" element={<SecretPage scope="organisation" />} />
+                      <Route path="cloud-workspaces/secrets/:name" element={<SecretPage scope="organisation" />} />
                       <Route path="cloud-workspaces/profiles/new" element={<VmProfilePage />} />
                       <Route path="cloud-workspaces/profiles/:id" element={<VmProfilePage />} />
                       <Route path="cloud-workspaces/profiles/:id/secrets/new" element={<SecretPage scope="profile" />} />

@@ -15,6 +15,22 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **Sealed secrets** (`docs/service-identity.md` §17.5): a secret a service may use in a function and nobody can read
+  back. No VM gets it, and a VM does not fall back to a normal one it replaces. Each names the services that may use it
+  and the exact systems it may be used with. New secrets on the portal are sealed unless the person says otherwise;
+  over the API a `PUT` without `sealed` stores a normal one, as before.
+- **The organisation has secrets of its own**, the earliest level: every cloud VM gets the normal ones. On the portal
+  they are under Cloud workspaces › Secrets.
+- **An admin can lock a secret** of the organisation, a VM profile or a group, so that no level below replaces it, and
+  let a group or a VM profile **take sealed secrets only**.
+
+### Security
+
+- A malformed request to store a secret is refused without repeating it. The 422 quoted the body, and so the value, back
+  to whoever sent it.
+
 ### Changed
 
 - **Spaces never count towards the licence.** `app_vms` is how many apps may exist at a time; no space takes a place

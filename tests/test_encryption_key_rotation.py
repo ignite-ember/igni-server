@@ -61,7 +61,7 @@ _WRITES_CIPHERTEXT = {
     'app/db/sql/signing_keys.py': ('signing_keys', 'encrypted_private_key'),
     'app/db/sql/inference_nodes.py': ('inference_nodes', 'api_key'),
     'app/services/cloud/vm_credentials.py': ('vm_credentials', 'pending_pickup'),
-    'app/services/cloud/named_secrets.py': ('named_secrets', 'value'),
+    'app/services/cloud/secret_writes.py': ('sealed_secrets', 'value'),
     'app/services/docchain/decision_watch.py': ('docchain_decision_watches', 'secret_sealed'),
     'app/db/sql/devices.py': ('devices', 'push_token'),
 }

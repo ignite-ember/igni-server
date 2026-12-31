@@ -139,6 +139,27 @@ class SecretSetAudit(BaseModel):
     name: str
     #: False when it replaced the value of one already there.
     created: bool
+    #: For a sealed one: the services that may use it, and the systems it may be used with.
+    sealed: bool = Field(default=False, exclude_if=lambda sealed: not sealed)
+    services: list[str] = Field(default_factory=list, exclude_if=lambda services: not services)
+    addresses: list[str] = Field(default_factory=list, exclude_if=lambda addresses: not addresses)
+
+
+class SecretLockAudit(BaseModel):
+    """A secret locked against the levels below it, or unlocked."""
+
+    scope: str
+    scope_id: str
+    name: str
+    locked: bool
+
+
+class SealedOnlyAudit(BaseModel):
+    """Whether a level takes sealed secrets only."""
+
+    scope: str
+    scope_id: str
+    sealed_only: bool
 
 
 class SecretRemovedAudit(BaseModel):

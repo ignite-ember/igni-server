@@ -1,12 +1,13 @@
-"""Named secrets: name → value pairs given to the agents of a group, an app, a VM profile, a space or a person.
+"""Named secrets: name → value pairs given to the agents of an organisation, a group, an app, a VM profile, a space
+or a person.
 
-An org admin sets a group's, an app's, a VM profile's and a member's on
-the portal; a person sets their own there too, and an app its own
-spaces'. Values are encrypted at rest and never shown back: every answer
-but one carries names only. The one is `for_vm`, which igni in a cloud
-VM calls at session start for the merged set it puts in its agents'
-shell environment — a later scope's value replacing an earlier one's of
-the same name: VM profile, group, then app and space, or the person.
+An org admin sets the organisation's, a group's, an app's, a VM profile's
+and a member's on the portal; a person sets their own there too, and an app
+its own spaces'. Values are encrypted at rest and never shown back: every
+answer but one carries names only. The one is `for_vm`, which igni in a
+cloud VM calls at session start for the merged set it puts in its agents'
+shell environment. Which level's secret counts is `SecretPrecedence`'s to
+say; a sealed one is in no answer at all. `SecretWrites` stores them.
 
 Refusals are the typed errors of `secret_errors`; `SecretRefusals` turns
 them into HTTP answers.
@@ -30,29 +31,35 @@ from app.db.sql.models.named_secret import (
     APP_SCOPE,
     GROUP_SCOPE,
     NamedSecret,
+    ORGANISATION_SCOPE,
     PERSON_SCOPE,
     PROFILE_SCOPE,
     SPACE_SCOPE,
 )
+from app.db.sql.models.sealed_secret import SealedSecret
 from app.db.sql.models.secret_use import SecretUse
 from app.db.sql.named_secrets import NamedSecretsDB
 from app.db.sql.schemas.group import GroupNotFound
+from app.db.sql.schemas.secret_entry import SecretEntry
 from app.db.sql.schemas.secret_scope import SecretScope
-from app.db.sql.schemas.stored_secret import StoredSecret
+from app.db.sql.schemas.stored_secret import StoredSealedSecret, StoredSecret
+from app.db.sql.sealed_secrets import SealedSecretsDB
+from app.db.sql.secret_levels import SecretLevelsDB
 from app.db.sql.secret_uses import SecretUsesDB
 from app.db.sql.team import TeamDB
 from app.db.sql.user import UserDB
 from app.db.sql.vm_profiles import VmProfilesDB
 from app.security.producer import ProducerCaller, ProducerRef
 from app.services.auth.jwt_service import PERSON
-from app.services.cloud.secret_errors import SecretNotFound, SecretScopeNotFound
-from app.services.cloud.secret_rules import SecretRules
+from app.services.cloud.secret_errors import SecretScopeNotFound
+from app.services.cloud.secret_levels import SecretLevels
+from app.services.cloud.secret_precedence import SecretPrecedence
 from app.services.cloud.spaces import Spaces
 from app.services.cloud.vm_profile_errors import VmProfileRefused
 from app.services.cloud.vm_profiles import VmProfiles
 from app.services.portal.group_access import GroupAccess
 from app.services.portal.group_extensions import GroupExtensions
-from app.services.secrets import decrypt_secrets_async, encrypt_secret_async
+from app.services.secrets import decrypt_secrets_async
 
 
 class NamedSecrets:
@@ -68,6 +75,9 @@ class NamedSecrets:
         groups: GroupExtensions | None = None,
         team: TeamDB | None = None,
         uses: SecretUsesDB | None = None,
+        sealed: SealedSecretsDB | None = None,
+        rules: SecretLevelsDB | None = None,
+        levels: SecretLevels | None = None,
     ) -> None:
         self._db = db or NamedSecretsDB()
         self._apps = apps or AppsDB()
@@ -76,6 +86,9 @@ class NamedSecrets:
         self._groups = groups or GroupExtensions()
         self._team = team or TeamDB()
         self._uses = uses or SecretUsesDB()
+        self._sealed = sealed or SealedSecretsDB()
+        self._rules = rules or SecretLevelsDB()
+        self._levels = levels or SecretLevels()
 
     async def group(self, org_id: str, group_id: str) -> SecretScope:
         """The group's scope; `SecretScopeNotFound` for a group not in the organisation."""
@@ -113,17 +126,24 @@ class NamedSecrets:
         return space.org_id, SecretScope(scope=SPACE_SCOPE, scope_id=space.space_id)
 
     async def names(self, org_id: str, scope: SecretScope) -> NamedSecretList:
-        rows = await self._db.of_scope(org_id, scope)
+        """The level's secrets of both kinds, by name, and whether it takes new normal ones."""
+        normal = await self._db.of_scope(org_id, scope)
+        rows: list[NamedSecret | SealedSecret] = [*normal, *await self._sealed.of_scope(org_id, scope)]
+        rows.sort(key=lambda row: row.name)
+        locked = {name for _, name in await self._rules.locks(org_id, [scope])}
+        levels = [*await self._levels.above(org_id, scope), scope]
+        only = await self._rules.sealed_only(org_id, levels)
         people = [row.updated_by for row in rows if row.updated_by]
         addresses = {str(user.user_id): user.email for user in await self._users.by_user_ids(people)} if people else {}
-        used_by = await self._used_by(org_id, scope, [row.name for row in rows])
+        used_by = await self._used_by(org_id, scope, [row.name for row in normal])
         return NamedSecretList(
             secrets=[
-                self._record(row, addresses.get(row.updated_by or '')).model_copy(
-                    update={'used_by': used_by.get(row.name, [])}
+                NamedSecretRecord.of(row, updated_by=addresses.get(row.updated_by or '')).model_copy(
+                    update={'used_by': used_by.get(row.name, []), 'locked': row.name in locked}
                 )
                 for row in rows
-            ]
+            ],
+            sealed_only=[level.scope for level in levels if level in only],
         )
 
     async def report_uses(self, caller: ProducerCaller, body: SecretUsesReport) -> int:
@@ -178,6 +198,8 @@ class NamedSecrets:
 
     async def _reaches(self, org_id: str, use: SecretUse, scope: SecretScope) -> bool:
         """Whether the VM that reported `use` gets this scope's secrets."""
+        if scope.scope == ORGANISATION_SCOPE:
+            return True
         if scope.scope == PERSON_SCOPE:
             return use.producer_kind == PERSON and use.producer_id == scope.scope_id
         if scope.scope == SPACE_SCOPE:
@@ -196,20 +218,6 @@ class NamedSecrets:
             return False
         return profile_id == scope.scope_id
 
-    async def put(
-        self, org_id: str, scope: SecretScope, name: str, value: str, *, by_user_id: str | None
-    ) -> tuple[NamedSecretRecord, bool]:
-        """The secret stored under *name*, replacing its value if there was one; True when new."""
-        name = SecretRules.name(name)
-        ciphertext = await encrypt_secret_async(SecretRules.value(value))
-        row, created = await self._db.put(org_id, scope, name, ciphertext, by_user_id=by_user_id)
-        user = await self._users.get_by_user_id(by_user_id) if by_user_id else None
-        return self._record(row, user.email if user else None), created
-
-    async def remove(self, org_id: str, scope: SecretScope, name: str) -> None:
-        if not await self._db.remove(org_id, scope, name):
-            raise SecretNotFound()
-
     async def stored(self, org_id: str, scope: SecretScope) -> list[StoredSecret]:
         """The scope's secrets as stored, still encrypted, to carry to another scope."""
         return [
@@ -223,48 +231,39 @@ class NamedSecrets:
             ciphertext = secret.ciphertext.get_secret_value()
             await self._db.put(org_id, scope, secret.name, ciphertext, by_user_id=secret.updated_by)
 
+    async def stored_sealed(self, org_id: str, scope: SecretScope) -> list[StoredSealedSecret]:
+        """The scope's sealed secrets as stored, still encrypted, to carry to another scope."""
+        return await self._sealed.stored(org_id, scope)
+
+    async def carry_sealed(self, org_id: str, scope: SecretScope, secrets: list[StoredSealedSecret]) -> None:
+        """Store sealed *secrets* under *scope* as they were stored elsewhere, never decrypting them."""
+        for secret in secrets:
+            await self._sealed.put(org_id, scope, secret, by_user_id=secret.updated_by)
+
     async def forget_person(self, org_id: str, user_id: str) -> None:
         """A person left the organisation: their secrets, and the jobs their VM reported, go with them."""
-        await self._db.forget(org_id, self.own(user_id))
+        await self._rules.forget(org_id, self.own(user_id))
         await self._uses.forget(org_id, producer_kind=PERSON, producer_id=user_id)
 
     async def for_vm(self, caller: ProducerCaller, *, in_a_vm: bool) -> VmSecretSet:
-        """The merged set for the caller's VM; empty for a person's session outside a cloud VM."""
+        """The merged set for the caller's VM; empty for a person's session outside a cloud VM.
+
+        A sealed secret is never in it, and neither is a normal one that a
+        nearer level's sealed secret of the same name replaces.
+        """
         org_id = caller.org_id or ''
-        scopes = await self._scopes(org_id, caller, in_a_vm=in_a_vm)
-        rank = {scope: position for position, scope in enumerate(scopes)}
+        scopes = await self._levels.of_caller(caller, in_a_vm=in_a_vm)
+        precedence = SecretPrecedence(scopes, locks=await self._rules.locks(org_id, scopes))
+        winners = precedence.winners(await self._rules.entries(org_id, scopes))
         merged: dict[str, str] = {}
-        for row in sorted(
-            await self._db.of_scopes(org_id, scopes),
-            key=lambda row: rank[SecretScope(scope=row.scope, scope_id=row.scope_id)],
-        ):
-            merged[row.name] = row.value
+        for row in await self._db.of_scopes(org_id, scopes):
+            winner = winners.get(row.name)
+            if winner is not None and winner == SecretEntry(
+                scope=SecretScope(scope=row.scope, scope_id=row.scope_id), name=row.name, sealed=False
+            ):
+                merged[row.name] = row.value
         names = sorted(merged)
         values = await decrypt_secrets_async([merged[name] for name in names])
         return VmSecretSet(
             secrets=[VmSecret(name=name, value=value) for name, value in zip(names, values, strict=True)]
         )
-
-    async def _scopes(self, org_id: str, caller: ProducerCaller, *, in_a_vm: bool) -> list[SecretScope]:
-        """The caller's scopes, in the order their values apply: profile, group, then app and space or the person."""
-        if caller.kind == PERSON and not in_a_vm:
-            return []
-        profiles = VmProfiles()
-        profile_id = await profiles.assigned(org_id, caller.ref) or (await profiles.default(org_id)).id
-        scopes = [SecretScope(scope=PROFILE_SCOPE, scope_id=profile_id)]
-        if caller.kind == PERSON:
-            return [*scopes, *self._in_group(await self._groups.group_of(caller.id, org_id)), self.own(caller.id)]
-        app_id = (caller.app_id if caller.kind == SPACE else caller.id) or ''
-        scopes += self._in_group(await self._apps.group_of(org_id, app_id))
-        scopes.append(SecretScope(scope=APP_SCOPE, scope_id=app_id))
-        if caller.kind == SPACE:
-            scopes.append(SecretScope(scope=SPACE_SCOPE, scope_id=caller.id))
-        return scopes
-
-    @staticmethod
-    def _in_group(group_id: str | None) -> list[SecretScope]:
-        return [SecretScope(scope=GROUP_SCOPE, scope_id=group_id)] if group_id else []
-
-    @staticmethod
-    def _record(row: NamedSecret, updated_by: str | None) -> NamedSecretRecord:
-        return NamedSecretRecord(name=row.name, updated_at=row.updated_at, updated_by=updated_by)
