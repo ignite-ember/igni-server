@@ -15,6 +15,7 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { formatExact, formatRelative } from '../../ui/dates'
 import { DetailSection } from '../../ui/DetailSection'
 import { Field } from '../../ui/Field'
+import { Textarea } from '../../ui/inputs'
 import { SettingRow } from '../../ui/SettingRow'
 import { StatusChip } from '../../ui/StatusChip'
 import { Switch } from '../../ui/Switch'
@@ -111,7 +112,7 @@ function FurtherAddresses({
         hint="A function may reach the addresses its sealed secrets name, and these. One host and port per line. No wildcards."
         error={wrong ?? error}
       >
-        <textarea className="ui-input mono" rows={3} spellCheck={false} value={text} onChange={(e) => setDraft(e.target.value)} />
+        <Textarea mono rows={3} spellCheck={false} value={text} onChange={(e) => setDraft(e.target.value)} />
       </Field>
       <Button type="submit" size="sm" variant="secondary" disabled={busy || text === saved}>
         Save addresses

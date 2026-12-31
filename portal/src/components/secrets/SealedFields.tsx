@@ -2,6 +2,7 @@
 
 import type { SecretService } from '../../types'
 import { Field } from '../../ui/Field'
+import { Textarea } from '../../ui/inputs'
 
 export function SealedFields({
   services,
@@ -22,7 +23,7 @@ export function SealedFields({
   return (
     <>
       <fieldset className="ui-field" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="ui-label">Services that may use it</legend>
+        <legend className="ui-label" style={{ padding: 0 }}>Services that may use it</legend>
         {services.length === 0 && <p className="help-line">Your organisation has approved no service yet. You can add one here later.</p>}
         {services.map((service) => (
           <label key={service.client_id} className="switch-row">
@@ -39,7 +40,7 @@ export function SealedFields({
         <span className="ui-hint">None chosen: no service can use it.</span>
       </fieldset>
       <Field label="Addresses it may be used with" hint="One host and port per line, like db.example.com:5432. No wildcards." error={addressError}>
-        <textarea className="ui-input mono" rows={3} spellCheck={false} value={addresses} onChange={(e) => onAddresses(e.target.value)} />
+        <Textarea mono rows={3} spellCheck={false} value={addresses} onChange={(e) => onAddresses(e.target.value)} />
       </Field>
     </>
   )
