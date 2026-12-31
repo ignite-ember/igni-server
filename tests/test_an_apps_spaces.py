@@ -15,6 +15,8 @@ import jwt
 import pytest
 
 from app.config import settings
+from app.db.sql import bind_chunks
+from app.db.sql.spaces import SpacesDB
 from app.services.cloud.vm_credential_grants import VM_CREDENTIAL
 from tests.cloud_world import CloudOrg, make_super_admin, platform, shipped, token_for
 from tests.conftest import auth_header
@@ -264,6 +266,24 @@ class TestDeleting:
 
 
 class TestLimits:
+    async def test_an_app_with_more_spaces_than_a_page_loses_every_one(self, client, shop, monkeypatch):
+        """An app may have any number: they are listed, reported to the feed and deleted a page at a time."""
+        monkeypatch.setattr(bind_chunks, 'CHUNK', 2)
+        monkeypatch.setattr(SpacesDB, 'PAGE', 2)
+        declared = {(await shop.declare(f'cust-{n}'))['space_id'] for n in range(5)}
+        db = SpacesDB()
+        pages = [page async for page in db.of_app(shop.acme.org_id, shop.app_id)]
+        assert [len(page) for page in pages] == [2, 2, 1]
+        assert {space_id for page in pages for space_id in page} == declared
+        assert [p async for p in db.of_app(shop.acme.org_id, 'app-nobody')] == []
+        assert declared <= set(await shop.feed())
+
+        response = await client.delete(f'/portal/apps/{shop.app_id}', headers=shop.acme.admin)
+        assert response.status_code == 204, response.text
+        feed = await shop.feed()
+        assert {space_id for space_id in declared if feed[space_id]['removed']} == declared
+        assert [p async for p in db.of_app(shop.acme.org_id, shop.app_id)] == []
+
     async def test_the_caps_and_the_organisations_own_limits(self, client, shop):
         acme = shop.acme
         quota = f'/portal/orgs/{acme.org_id}/space-quota'

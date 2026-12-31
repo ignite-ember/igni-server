@@ -15,6 +15,35 @@ identifier. [SECURITY.md](SECURITY.md) is how to report one.
 
 ## [Unreleased]
 
+### Added
+
+- **Sealed secrets** (`docs/service-identity.md` §17.5): a secret a service may use in a function and nobody can read
+  back. No VM gets it, and a VM does not fall back to a normal one it replaces. Each names the services that may use it
+  and the exact systems it may be used with. New secrets on the portal are sealed unless the person says otherwise;
+  over the API a `PUT` without `sealed` stores a normal one, as before.
+- **The organisation has secrets of its own**, the earliest level: every cloud VM gets the normal ones. On the portal
+  they are under Cloud workspaces › Secrets.
+- **An admin can lock a secret** of the organisation, a VM profile or a group, so that no level below replaces it, and
+  let a group or a VM profile **take sealed secrets only**.
+- **Functions** (`docs/service-identity.md` §23): a service whose extension asks for the new grant `functions` uploads
+  small programs for one organisation, which Fleet is to run with sealed secrets. Each package is checked before it is
+  kept. On the service's page an admin sees what every function reaches, gives further addresses, and stops them all.
+  Running them needs a Fleet that does; until then a package stays `uploaded`.
+
+### Security
+
+- A malformed request to store a secret is refused without repeating it. The 422 quoted the body, and so the value, back
+  to whoever sent it.
+
+### Changed
+
+- **Spaces never count towards the licence.** `app_vms` is how many apps may exist at a time; no space takes a place
+  under it, an app's or a person's. The field keeps its name and existing licences stay valid. Fleet enforces the
+  number, so this takes effect with the Fleet release after 0.2.3. The optional space limits of the deployment, the
+  organisation and the group are as they were: none unless an admin sets one.
+- **An app with very many spaces is read in pages**: when it is deleted, and when a change of its own reaches the
+  producers feed.
+
 ## [0.21.0] - 2026-12-30
 
 **People can keep further cloud spaces**, and **an agent's ask can be decided on a phone**, signed there where a group

@@ -2086,6 +2086,7 @@ every request — a 403 naming what is missing:
 | `messages` (`service.messages`) | send a `message`: text it wrote, posted as the extension's |
 | `attachments` (`service.attachments`) | upload files, and name them on an item |
 | `chats` (`service.chats`) | name a `thread` (each opens a chat), send a `chat` or an `action` |
+| `functions` (`service.functions`) | upload functions, which Fleet runs (§23) |
 
 A grant igni does not have is refused at upload (400). Answering an
 approval is not among them, and never will be: it is a person's.
@@ -2482,17 +2483,26 @@ space's token is a 403 there.
 Declaring a space past the smaller of the two limits per app, or of the
 two per organisation, is a 409. Lowering a limit removes no space.
 
+None of these is a licence limit: spaces never count towards the licence
+(`docs/licence-file.md`), so an app may have very many. What is done to all
+of an app's spaces (its deletion, a change of its own in the feed) reads
+them in pages. Three places still read a whole list at once: the feed's
+full reconciliation lists the ids of every space of an organisation, and
+works out their states a part at a time; an organisation's page of people's
+further spaces, and a person's own list, read whole rows.
+
 ### 17.5 Named secrets: what a producer's VM gets in its agents' shell
 
 A named secret is a name and a value — `GITHUB_TOKEN`, a deploy key — that
 igni in a cloud VM puts in the environment of its agents' shell commands.
-It is attached to one **scope**: a group, an app, a VM profile, a space or
-a person. Values are encrypted at rest and only ever come **in**: every
+It is attached to one **scope**: the organisation, a VM profile, a group,
+an app, a space or a person. Values are encrypted at rest and only ever come **in**: every
 answer but one carries names, with who set each and when.
 
 | Call | Who | Does |
 |---|---|---|
-| `GET` / `PUT {"value"}` / `DELETE /v1/portal/groups/{group_id}/secrets[/{name}]` | an org admin | a group's |
+| `GET` / `PUT {"value"}` / `DELETE /v1/portal/orgs/{org_id}/secrets[/{name}]` | its org admins, super admin | the organisation's own |
+| the same under `/v1/portal/groups/{group_id}/secrets` | an org admin | a group's |
 | the same under `/v1/portal/apps/{app_id}/secrets` | an org admin | an app's |
 | the same under `/v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/secrets` | its org admins, super admin | a VM profile's |
 | the same under `/v1/portal/members/{user_id}/secrets` | an org admin | a member's own |
@@ -2505,7 +2515,7 @@ A `PUT` answers 201 for a new name and 200 when it replaced a value. A
 name is an environment variable's (`[A-Z_][A-Z0-9_]{0,127}`), never one
 the VM keeps for itself (`PATH`, `HOME`, `USER`, `SHELL`, `PWD`, `TERM`,
 `LANG`, or `IGNI_`, `LD_`, `DYLD_` prefixed); a value is 1 byte to 32 KiB,
-with no NUL.
+with no NUL. A malformed request is a 422 that does not repeat what was sent.
 
 **What each producer reads, and which value wins.** `GET /v1/me/secrets`
 merges the caller's scopes in this order, a later scope's value replacing
@@ -2513,22 +2523,62 @@ an earlier one's of the same name:
 
 | Producer | Scopes, earliest first |
 |---|---|
-| a space | the VM profile it runs on (its app's, §17.3) → its app's group, if any → its app → the space |
-| an app | the VM profile it runs on (§11.4, §12) → its group, if any → the app |
-| a person, in their cloud VM | the VM profile they run on (their group's, else the default) → their group → their own |
+| a space | the organisation → the VM profile it runs on (its app's, §17.3) → its app's group, if any → its app → the space |
+| an app | the organisation → the VM profile it runs on (§11.4, §12) → its group, if any → the app |
+| a person, in their cloud VM | the organisation → the VM profile they run on (their group's, else the default) → their group → their own |
 
 No producer reads another's: not another app's or space's, nor a group
 it is not in.
 
+**Locks.** `PUT …/secrets/{name}/lock` `{"locked": true}` at the
+organisation's, a VM profile's or a group's level (its admins; 204, 404
+without such a secret there) keeps the levels below from replacing that
+name: a `PUT` of it there is a 409 that names the level, and one already
+there is ignored until it is unlocked. Deleting the secret deletes its lock.
+The list marks it `"locked": true`.
+
+**Sealed secrets.** `PUT …/secrets/{name}` `{"value", "sealed": true,
+"services"?: [client_id], "addresses"?: [{"host", "port"}]}` on any of the
+routes above stores a value that nobody reads back and **no VM gets**: a
+service it names may use it in a function, with the systems it names. The
+answers carry `"sealed": true`, `services` and `addresses`, which a normal
+secret leaves out.
+
+- `services` are client ids of services this organisation approves (422
+  otherwise); `GET /v1/portal/secret-services` (any member) and
+  `GET /v1/portal/orgs/{org_id}/secret-services` (its admins) list them.
+  `addresses` are exact host names or single IP addresses with a port, at
+  most 32: a wildcard, a range, a URL, loopback and link-local addresses are
+  a 422. Either one empty means none. Sent for a normal secret they are a 422.
+- What a `PUT` leaves out stays as it is, so replacing the value keeps the
+  secret sealed for the same services and addresses. Changing those needs the
+  value again: whoever does not know it cannot point it somewhere else.
+- A name is one kind per level: sealed over a normal one, or the other way
+  round, is a 409. Sealed never becomes normal; delete it and enter the value.
+- **The nearest name wins before its kind is looked at.** A person's sealed
+  `CRM_KEY` hides their group's normal one: their VM gets no `CRM_KEY`.
+- They are rows of `sealed_secrets`, a table of its own, so that an igni
+  server from before them, after a rollback, hands none to a VM.
+
+**Sealed secrets only.** `PUT /v1/portal/groups/{group_id}/sealed-only` or
+`PUT /v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/sealed-only`
+`{"sealed_only": true}` (204) refuses new normal secrets at that level and
+every one below it with a 409. Those already there stay and can be replaced.
+Each list names the levels that say so for it, `"sealed_only": ["group"]`.
+
 **Audited.** Setting and removing are audited with the scope as the
-target and `{"scope", "scope_id", "name", "created"?}`. Every read of
+target and `{"scope", "scope_id", "name", "created"?}`, a sealed one's
+with `sealed`, `services` and `addresses`; a lock with `locked`, the
+sealed-only rule with `sealed_only`. Every read of
 `GET /v1/me/secrets`, a GET though it is, is one row with the producer as
 the target and `{"producer", "producer_id", "names"}` — the names it got,
 never a value.
 
 **When the scope goes.** Deleting a group, an app, a VM profile or a
-space deletes its secrets; a person's go when they leave the
-organisation. An app discarded with `start_fresh` (§18.5) hands its own
+space deletes its secrets of both kinds; a person's go when they leave the
+organisation. Copying a group copies its sealed secrets as they are stored,
+never decrypted, with their locks and its sealed-only rule; its normal ones
+are not copied. An app discarded with `start_fresh` (§18.5) hands its own
 secrets to the fresh app; its spaces do not carry over, and their secrets
 go with them.
 
@@ -2872,9 +2922,9 @@ background, by the same path as any removed producer's (§18.3).
 The app is removed **at once**: its tokens and VM credential stop, its
 spaces go with it, and the producers feed lists it `removed` with
 `erase_at` now. The gateway closes its connections, never wakes it again
-and frees its place under the licence straight away (Fleet's apps,
-spaces included, are capped at the licence's `app_vms`, which is the band's
-own number unless the licence names one), and a node erases
+and frees its place under the licence straight away (Fleet's apps
+are capped at the licence's `app_vms`, which is the band's own number
+unless the licence names one; spaces never count), and a node erases
 the VM's memory, snapshots, volume and keys — and its rows in the
 organisation's igni database — in the background. A legal hold on the
 app (§18.2) keeps the data, not the app. `start_fresh` registers a new
@@ -3131,3 +3181,88 @@ app.
 `revoked_reason` is `revoked_by_person`, `revoked_by_admin` or
 `signed_out_or_removed`.
 
+
+## 23. Functions: programs a service uploads for Fleet to run
+
+A service may upload small programs, **functions**, for one organisation at
+a time. Fleet runs each call in a machine of its own, which may use the
+sealed secrets (§17.5) that name the service. No producer's VM gets the
+secret, and neither does the service. igni server keeps the packages and
+says what may run; preparing and running them is Fleet's.
+
+A service needs `functions` in `permissions.service` (§15): the super admin
+sees it when approving the service, and each organisation decides for
+itself (§8.4).
+
+**The package** is a `.tar.gz` of at most 1 MiB, 8 MiB and 500 files
+unpacked, with four files at its root and any others beside them:
+
+| File | Is |
+|---|---|
+| `function.json` | what follows; a field igni does not know is refused |
+| `main.py` | one plain function per handler, whose first argument is the call |
+| `pyproject.toml`, `uv.lock` | its Python libraries, locked by `uv lock` |
+
+```json
+{
+  "schema": 1,
+  "name": "finance",
+  "handlers": ["client_balance"],
+  "addresses": [{"host": "finance-db.acme.internal", "port": 5432}],
+  "secrets": ["FINANCE_DB_URL"],
+  "apt": [],
+  "memory_mb": 256, "timeout_s": 10, "max_output_kb": 256
+}
+```
+
+`addresses` follow a sealed secret's rules (§17.5): exact hosts, at most 32.
+`apt` names Debian packages. `memory_mb` is 128 to 1024, `timeout_s` 1 to
+120, `max_output_kb` 1 to 1024; those three and the lists may be left out.
+
+**The service's calls** (its token for the organisation, §3)
+
+| Call | Does |
+|---|---|
+| `PUT /v1/clients/{client_id}/functions/{sha256}` | the package as the body, its SHA-256 in the path; 200 `{sha256, name, state, reason, uploaded_at, stopped}`. The same upload twice is one package; one that `failed` or was deleted starts again |
+| `GET` on the same path | the same answer: `state` is `uploaded`, `preparing`, `ready` or `failed` with the `reason`; `stopped` when an admin stopped the service's functions |
+| `DELETE` on the same path | 204. No new call; the package is deleted at least an hour later, when calls that ran have ended |
+
+403 without the grant; 404 for another service's path; 409 past 200
+packages in the organisation; 413 past 1 MiB; 422 for a package that breaks
+a rule, with a message that names it:
+
+- a link, a device, a file twice, or a path outside the package;
+- a handler that is not a function in `main.py`;
+- an address that is a wildcard, a range or not on the network;
+- a library without a SHA-256 hash, or from anywhere but an https package
+  index (git, a path, a URL);
+- a library this image would install without a ready-made wheel for Python
+  3.12 on 64-bit Intel Linux with glibc: nothing is built from source.
+
+igni never unpacks a package to disk and never runs it. **It does not judge
+whether the code is good**: that is for the service that uploads it.
+
+**An admin's calls** (the organisation's admins, a super admin), on the
+service's page under *Extensions*
+
+| Call | Does |
+|---|---|
+| `GET /v1/portal/orgs/{org_id}/extensions/{client_id}/functions` | `{functions, stopped, addresses}`: each function's handlers, addresses, secret names, limits and state |
+| `PUT …/functions/stopped` `{"stopped": true}` | 204; stops every function of the service in this organisation, those running too, until it is `false` |
+| `PUT …/functions/addresses` `{"addresses": [...]}` | 204; the systems its functions may reach though no sealed secret names them |
+| `DELETE …/functions/{sha256}` | as the service's own |
+
+**Fleet's calls** (a platform token, §11.2)
+
+| Call | Does |
+|---|---|
+| `GET /v1/platform/functions?since=&limit=&wait=` | `{functions: [{org_id, client_id, sha256, active, removed, uploaded_at}], cursor}`, oldest change first; long-polls like the producers' feed (§11.3) |
+| `GET /v1/platform/orgs/{org_id}/functions/{client_id}/{sha256}/package` | the archive as uploaded; 404 once deleted |
+| `PUT …/{sha256}/state` `{"state", "reason"?}` | 204; `preparing`, `ready`, or `failed` with the reason the service reads |
+
+`active` false ends the calls that run and starts none: an admin stopped
+them, the organisation or the server took back its approval of the service,
+or the service's extension no longer asks for `functions`. `removed` deletes
+what was prepared: the function was deleted, or its organisation was. A
+later `uploaded_at` asks for it to be prepared again. Database triggers mark
+each of these changes as it is made, so the feed misses none.

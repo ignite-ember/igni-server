@@ -1,6 +1,6 @@
 /**
  * Adding a named secret, or replacing one's value, on a page under whatever
- * the secret belongs to: a group, an app, a cloud workspace profile, one
+ * the secret belongs to: the organisation, a group, an app, a cloud workspace profile, one
  * member (for an org admin) or yourself. `…/secrets/new` adds one;
  * `…/secrets/NAME` replaces NAME's value. A secret's name is an environment
  * variable's, in capitals, so it never reads as `new`. A super admin's
@@ -20,7 +20,7 @@ import { Banner } from '../ui/Banner'
 import { PageEmpty } from '../ui/PageEmpty'
 import { PageLoading, PageShell, type Crumb } from '../ui/PageShell'
 
-export type SecretScope = 'group' | 'app' | 'profile' | 'member' | 'mine'
+export type SecretScope = 'organisation' | 'group' | 'app' | 'profile' | 'member' | 'mine'
 
 /** The secret a `:name` names, or none on `…/secrets/new`. */
 function useReplacing(): string | undefined {
@@ -45,6 +45,26 @@ function Waiting({ replacing, crumbs, problem, refused }: { replacing?: string; 
 function Page({ place, replacing }: { place: SecretPlace; replacing?: string }) {
   useDocumentTitle(replacing ? `Replace ${replacing}` : 'Add secret')
   return <SecretForm place={place} replacing={replacing} />
+}
+
+function OrganisationSecret() {
+  const replacing = useReplacing()
+  const [params] = useSearchParams()
+  const me = useMe()
+  const org = params.get('org')
+  const top = [{ label: 'Cloud workspaces', to: '/cloud-workspaces' }]
+  if (!me.data) return <Waiting replacing={replacing} crumbs={top} />
+  if (me.data.role !== 'admin' && !me.data.is_super_admin) return <Waiting replacing={replacing} crumbs={top} refused />
+  const orgId = org ?? me.data.org_id ?? ''
+  const back = `/cloud-workspaces?tab=secrets${org ? `&org=${encodeURIComponent(org)}` : ''}`
+  const place: SecretPlace = {
+    path: `/portal/orgs/${orgId}/secrets`,
+    services: `/portal/orgs/${orgId}/secret-services`,
+    crumbs: [...top, { label: 'Secrets', to: back }],
+    back,
+    who: 'Agents in every cloud workspace of the organisation get it as an environment variable in their shell commands.',
+  }
+  return <Page place={place} replacing={replacing} />
 }
 
 function GroupSecret() {
@@ -111,6 +131,7 @@ function ProfileSecret() {
   const back = `${page}${page.includes('?') ? '&' : '?'}tab=secrets`
   const place: SecretPlace = {
     path: `/portal/orgs/${orgId}/vm-profiles/${id}/secrets`,
+    services: `/portal/orgs/${orgId}/secret-services`,
     crumbs: [
       ...top,
       { label: profile.name, to: page },
@@ -159,6 +180,8 @@ function MySecret() {
 /** One route per kind of owner, each `…/secrets/new` and `…/secrets/:name`. */
 export function SecretPage({ scope }: { scope: SecretScope }) {
   switch (scope) {
+    case 'organisation':
+      return <OrganisationSecret />
     case 'group':
       return <GroupSecret />
     case 'app':

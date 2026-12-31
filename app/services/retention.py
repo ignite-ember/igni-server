@@ -62,6 +62,7 @@ from app.services.cloud.producer_events import ProducerEvents
 from app.services.cloud.producer_exports import ProducerExports
 from app.services.cloud.producer_feed import ProducerFeed
 from app.services.cloud.revocations import Revocations
+from app.services.functions.function_feed import FunctionFeed
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +88,8 @@ class RetentionRun(BaseModel):
     producer_exports: int = 0
     #: Revocations older than any token they could stop.
     revocations: int = 0
+    #: Function packages deleted by their service or an admin, once calls that were running have ended.
+    functions: int = 0
     #: Rows of the cloud's usage history past `CLOUD_USAGE_FINE_HOURS` (minute points) or
     #: `CLOUD_USAGE_RETENTION_DAYS` (fifteen-minute points).
     cloud_usage: int = 0
@@ -98,6 +101,7 @@ class RetentionRun(BaseModel):
             or self.producer_feed
             or self.producer_exports
             or self.revocations
+            or self.functions
             or self.cloud_usage
         )
 
@@ -154,6 +158,7 @@ class Retention:
                 removed.producer_feed = await ProducerFeed().close_out()
             removed.producer_exports = await ProducerExports().close_out()
             removed.revocations = await Revocations().close_out()
+            removed.functions = await FunctionFeed().close_out()
             removed.cloud_usage = await CloudUsage().prune(now=datetime.now(timezone.utc))
         finally:
             # Released even on failure, and logged when the release fails:

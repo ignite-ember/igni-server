@@ -1,7 +1,8 @@
 /**
  * Adding a named secret and replacing one's value, on pages under whatever
  * the secret belongs to — a group, an app, a profile, a member, yourself —
- * each with its own breadcrumbs and its own way back. The value goes in as
+ * each with its own breadcrumbs and its own way back. A new one is sealed
+ * unless the person says otherwise. The value goes in as
  * a password field and is never shown back.
  */
 import { describe, expect, test } from 'vitest'
@@ -17,6 +18,7 @@ import { SecretPage, type SecretScope } from '../SecretPage'
 const TOKEN = { name: 'GITHUB_TOKEN', updated_at: '2026-11-28T12:00:00Z', updated_by: 'ada@acme.com' }
 
 const ROUTES: Record<SecretScope, string> = {
+  organisation: '/cloud-workspaces/secrets',
   group: '/groups/:id/secrets',
   app: '/apps/:appId/secrets',
   profile: '/cloud-workspaces/profiles/:id/secrets',
@@ -38,11 +40,14 @@ function serveOwners() {
 }
 
 /** Renders `scope`'s page at `at`; every secrets collection lists GITHUB_TOKEN, and saving is recorded. */
-function renderAt(scope: SecretScope, at: string, answer?: () => Response) {
+function renderAt(scope: SecretScope, at: string, answer?: () => Response, list: object = { secrets: [TOKEN] }) {
   const sent: { url: string; body: unknown } = { url: '', body: null }
   serveOwners()
   server.use(
-    http.get(/\/v1\/portal\/.*\/secrets$/, () => HttpResponse.json({ secrets: [TOKEN] })),
+    http.get(/\/v1\/portal\/.*\/secrets$/, () => HttpResponse.json(list)),
+    http.get(/\/v1\/portal\/(orgs\/[^/]+\/)?secret-services$/, () =>
+      HttpResponse.json({ services: [{ client_id: 'svc-crm', name: 'CRM' }, { client_id: 'svc-erp', name: 'ERP' }] }),
+    ),
     http.put(/\/v1\/portal\/.*\/secrets\/[^/]+$/, async ({ request }) => {
       sent.url = new URL(request.url).pathname
       sent.body = await request.json()
@@ -72,6 +77,12 @@ function crumbs() {
 describe('where each page sits', () => {
   test.each<[SecretScope, string, string[], string]>([
     [
+      'organisation',
+      '/cloud-workspaces/secrets/new?org=o2',
+      ['Cloud workspaces → /cloud-workspaces', 'Secrets → /cloud-workspaces?tab=secrets&org=o2', 'Add secret'],
+      'Agents in every cloud workspace of the organisation get it',
+    ],
+    [
       'group',
       '/groups/g-1/secrets/new',
       ['Groups → /groups', 'Engineering → /groups/g-1', 'Secrets → /groups/g-1?tab=secrets', 'Add secret'],
@@ -98,6 +109,9 @@ describe('where each page sits', () => {
     expect(await screen.findByLabelText('Value')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Add secret' })).toBeInTheDocument()
     expect(crumbs()).toEqual(expected)
+    // Sealed first: who gets a normal one is what the other choice says.
+    expect(screen.getByText(/No workspace gets it and nobody can read it/)).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /^For agents/ })).not.toBeChecked()
     expect(screen.getByText(new RegExp(who))).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
@@ -112,6 +126,7 @@ describe('adding a secret', () => {
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus()
     await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'NPM_TOKEN')
     await userEvent.type(value, 's3cr3t')
+    await userEvent.click(screen.getByRole('radio', { name: /^For agents/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Add secret' }))
 
     await expect.poll(() => sent.body).toEqual({ value: 's3cr3t' })
@@ -119,6 +134,58 @@ describe('adding a secret', () => {
     expect(await screen.findByTestId('where')).toHaveTextContent('/groups/g-1?tab=secrets')
     expect(screen.getByText('Secret added')).toBeInTheDocument()
     expect(screen.queryByText('s3cr3t')).not.toBeInTheDocument()
+  })
+
+  test('sealed unless told otherwise, for the services and addresses chosen', async () => {
+    const sent = renderAt('group', '/groups/g-1/secrets/new')
+
+    expect(await screen.findByRole('radio', { name: /^Sealed/ })).toBeChecked()
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'CRM_KEY')
+    await userEvent.type(screen.getByLabelText('Value'), 's3cr3t')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'CRM' }))
+    const addresses = screen.getByRole('textbox', { name: 'Addresses it may be used with' })
+    await userEvent.type(addresses, 'https://crm.acme.com')
+    await userEvent.click(screen.getByRole('button', { name: 'Add secret' }))
+    expect(addresses).toHaveAccessibleDescription(/“https:\/\/crm.acme.com” is not a host and a port/)
+    expect(sent.body).toBeNull()
+
+    await userEvent.clear(addresses)
+    await userEvent.type(addresses, 'crm.acme.com:443{Enter}10.0.0.7:5432')
+    await userEvent.click(screen.getByRole('button', { name: 'Add secret' }))
+    await expect.poll(() => sent.body).toEqual({
+      value: 's3cr3t',
+      sealed: true,
+      services: ['svc-crm'],
+      addresses: [
+        { host: 'crm.acme.com', port: 443 },
+        { host: '10.0.0.7', port: 5432 },
+      ],
+    })
+    expect(await screen.findByText('CRM_KEY is sealed: only the services you chose can use it.')).toBeInTheDocument()
+  })
+
+  test("a service's link fills in all but the value, shown before it is saved", async () => {
+    const sent = renderAt('mine', '/settings/secrets/new?name=CRM_KEY&service=svc-crm&service=svc-gone&address=crm.acme.com:443')
+
+    expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveValue('CRM_KEY')
+    expect(screen.getByRole('checkbox', { name: 'CRM' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'ERP' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'svc-gone (not approved)' })).toBeChecked()
+    expect(screen.getByRole('textbox', { name: 'Addresses it may be used with' })).toHaveValue('crm.acme.com:443')
+    expect(sent.body).toBeNull()
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'svc-gone (not approved)' }))
+    await userEvent.type(screen.getByLabelText('Value'), 'mine')
+    await userEvent.click(screen.getByRole('button', { name: 'Add secret' }))
+    await expect.poll(() => sent.body).toEqual({ value: 'mine', sealed: true, services: ['svc-crm'], addresses: [{ host: 'crm.acme.com', port: 443 }] })
+  })
+
+  test('where only sealed ones are taken, there is no other choice', async () => {
+    renderAt('app', '/apps/app-1/secrets/new', undefined, { secrets: [], sealed_only: ['group'] })
+
+    expect(await screen.findByText(/New secrets here must be sealed/)).toBeInTheDocument()
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Addresses it may be used with' })).toBeInTheDocument()
   })
 
   test('a name an environment variable cannot have, one already there, and no value are each said at the field', async () => {
@@ -179,6 +246,25 @@ describe('replacing a value', () => {
     expect(sent.url).toBe('/v1/portal/orgs/o2/vm-profiles/p-1/secrets/GITHUB_TOKEN')
     expect(await screen.findByTestId('where')).toHaveTextContent('/cloud-workspaces/profiles/p-1?org=o2&tab=secrets')
     expect(screen.getByText('Value replaced')).toBeInTheDocument()
+  })
+
+  test("a sealed one's services and addresses are shown and go with the new value", async () => {
+    const sealed = { ...TOKEN, name: 'CRM_KEY', sealed: true, services: ['svc-crm'], addresses: [{ host: '2001:db8::1', port: 443 }] }
+    const sent = renderAt('group', '/groups/g-1/secrets/CRM_KEY', undefined, { secrets: [sealed] })
+
+    expect(await screen.findByRole('checkbox', { name: 'CRM' })).toBeChecked()
+    expect(screen.getByRole('textbox', { name: 'Addresses it may be used with' })).toHaveValue('[2001:db8::1]:443')
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'ERP' }))
+    await userEvent.type(screen.getByLabelText('Value'), 'rotated')
+    await userEvent.click(screen.getByRole('button', { name: 'Replace value' }))
+
+    await expect.poll(() => sent.body).toEqual({
+      value: 'rotated',
+      sealed: true,
+      services: ['svc-crm', 'svc-erp'],
+      addresses: [{ host: '2001:db8::1', port: 443 }],
+    })
   })
 
   test('a secret that is not there says so instead of a form', async () => {

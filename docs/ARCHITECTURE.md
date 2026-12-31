@@ -177,7 +177,8 @@ among them `audit_events`, `chat_usage`, `notifications`, `org_groups`,
 `org_apps`, `app_spaces`, `vm_profiles`, `vm_commands`, `vm_credentials`,
 its model connections (`inference_nodes`, moved out of the shared plane by
 migration 0048), its extension decisions (`organisation_extension_approvals`,
-moved by 0046) and its `named_secrets`.
+moved by 0046) and its `named_secrets` and
+`sealed_secrets`.
 
 What personal data each holds, why, and for how long is in
 `docs/RECORDS_OF_PROCESSING.md` — which is generated from the schema

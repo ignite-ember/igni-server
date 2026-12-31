@@ -33,7 +33,7 @@ class GrantKind(StrEnum):
     SECRET = 'secret', 'Secret'
     HOST = 'host', 'Host capability'
     RPC = 'rpc', 'RPC method'
-    SERVICE = 'service', 'What its service may send to agents'
+    SERVICE = 'service', 'What its service may do'
     TOOL = 'tool', 'Tool for the agent'
     TOOL_HINTS = 'tool_hints', 'Riskier tool'
     TOOL_AUDIENCE = 'tool_audience', 'Which agents may call its tools'

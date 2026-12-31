@@ -122,6 +122,10 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     ('GET', '/portal/orgs/{org_b}/extensions'),
     ('POST', '/portal/orgs/{org_b}/extensions/{other}/approve'),
     ('POST', '/portal/orgs/{org_b}/extensions/{other}/revoke'),
+    ('GET', '/portal/orgs/{org_b}/extensions/{other}/functions'),
+    ('PUT', '/portal/orgs/{org_b}/extensions/{other}/functions/stopped'),
+    ('PUT', '/portal/orgs/{org_b}/extensions/{other}/functions/addresses'),
+    ('DELETE', '/portal/orgs/{org_b}/extensions/{other}/functions/{other}'),
     ('GET', '/portal/orgs/{org_b}/vm-quota'),
     ('PUT', '/portal/orgs/{org_b}/vm-quota'),
     ('PUT', '/portal/orgs/{org_b}/vm-quota/own'),
@@ -184,6 +188,16 @@ CROSS_ORG_CALLS: list[tuple[str, str]] = [
     ('GET', '/portal/orgs/{org_b}/vm-profiles/{other}/secrets'),
     ('PUT', '/portal/orgs/{org_b}/vm-profiles/{other}/secrets/{other}'),
     ('DELETE', '/portal/orgs/{org_b}/vm-profiles/{other}/secrets/{other}'),
+    # The organisation's own, and what an admin decides about a level: its admins' and a super admin's.
+    ('GET', '/portal/orgs/{org_b}/secrets'),
+    ('PUT', '/portal/orgs/{org_b}/secrets/{other}'),
+    ('DELETE', '/portal/orgs/{org_b}/secrets/{other}'),
+    ('PUT', '/portal/orgs/{org_b}/secrets/{other}/lock'),
+    ('GET', '/portal/orgs/{org_b}/secret-services'),
+    ('PUT', '/portal/orgs/{org_b}/vm-profiles/{other}/secrets/{other}/lock'),
+    ('PUT', '/portal/orgs/{org_b}/vm-profiles/{other}/sealed-only'),
+    ('PUT', '/portal/groups/{group}/secrets/{other}/lock'),
+    ('PUT', '/portal/groups/{group}/sealed-only'),
     # Another organisation's member is not found; a person's own are only ever the caller's.
     ('GET', '/portal/members/{victim}/secrets'),
     ('PUT', '/portal/members/{victim}/secrets/{other}'),
@@ -302,7 +316,7 @@ def test_every_parametrised_portal_endpoint_is_covered():
     def normalise(template: str) -> str:
         import re
 
-        return re.sub(r'\{[a-z_]+\}', '{}', template)
+        return re.sub(r'\{[a-z0-9_]+\}', '{}', template)
 
     covered = {(m, normalise(t)) for m, t in CROSS_ORG_CALLS + DELIBERATELY_NOT_ORG_SCOPED}
     missing = sorted((m, p) for m, p in live if (m, normalise(p)) not in covered)

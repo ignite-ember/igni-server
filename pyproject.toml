@@ -43,6 +43,10 @@ dependencies = [
     "redis>=5.2.0",
     "uvicorn[standard]>=0.34.0",
     "cachetools>=6.2.2",
+    # Reads the markers and wheel names in a function package's uv.lock
+    # (app/services/functions/locked_packages.py). It arrives with others
+    # today; a direct import must not rely on that.
+    "packaging>=25.0",
     # Declared, having been imported by forty-nine modules and required
     # by nothing. It arrived transitively through alembic, which is the
     # hazard the prometheus-client note above describes — landing on the

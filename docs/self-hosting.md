@@ -187,8 +187,8 @@ owns. Delete the dependency.
 databases: the token-signing private key (`signing_keys`, in the shared
 plane), and in each organisation's own database the keys and credentials
 of the model connections added in the portal (`inference_nodes`), the
-named secrets of its groups, apps, VM profiles, spaces and people
-(`named_secrets`), and every app's first VM credential awaiting pickup
+secrets of the organisation, its groups, apps, VM profiles, spaces and
+people (`named_secrets`, `sealed_secrets`), and every app's first VM credential awaiting pickup
 (`vm_credentials`). It can be rotated
 without downtime:
 

@@ -184,4 +184,5 @@ class Spaces:
 
     async def forget_app(self, org_id: str, app_id: str) -> None:
         """The app is being deleted: every space of it goes the same way."""
-        await self.forget(org_id, await self._db.of_app(org_id, app_id))
+        async for page in self._db.of_app(org_id, app_id):
+            await self.forget(org_id, page)

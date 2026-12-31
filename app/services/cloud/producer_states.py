@@ -7,6 +7,8 @@ of statements per kind (`docs/service-identity.md` §11.3).
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+
 from app.api.base_v1.schema.vm_profiles import PlatformVmCapsBody
 from app.db.sql.schemas.producer_feed import Census
 from app.db.sql.schemas.tenancy import OrganisationDetached
@@ -44,9 +46,9 @@ class ProducerStates:
         states = self._kinds.get(kind)
         return await states.current(self._org_id) if states is not None else []
 
-    async def spaces_of(self, app_id: str) -> list[str]:
-        """Every space of one app."""
-        return await self._spaces.of_app(self._org_id, app_id)
+    def spaces_of(self, app_id: str) -> AsyncIterator[list[str]]:
+        """Every space of one app, a page at a time."""
+        return self._spaces.of_app(self._org_id, app_id)
 
     async def spaces_of_people(self, user_ids: list[str]) -> list[str]:
         """Every further space of these people (§17.6): what changes with them changes their spaces."""

@@ -182,6 +182,7 @@ class TestTheRetentionRunner:
             'producer_feed': 0,
             'producer_exports': 0,
             'revocations': 0,
+            'functions': 0,
             'cloud_usage': 0,
         }
         assert (await Retention().run_once()).model_dump() == nothing
@@ -260,6 +261,7 @@ class TestTheRetentionRunner:
                 'producer_feed': 0,
                 'producer_exports': 0,
                 'revocations': 0,
+                'functions': 0,
                 'cloud_usage': 0,
             }
             # And the row is still there, which is the point: the other

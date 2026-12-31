@@ -35,8 +35,8 @@ is named `users` and is never enforced. `--format 2` writes the format
 whose band is named `people` and binds: over it everything keeps working
 for a grace month, and then new commitments are refused. In format 2 the
 band is written `--module codeindex=people:100`; `people:null` is no cap
-(the unlimited tier); Fleet alone may name `app_vms:20` (how many app
-and space VMs may exist at a time) and `grace:60` (the grace month in
+(the unlimited tier); Fleet alone may name `app_vms:20` (how many apps
+may exist at a time; spaces never count) and `grace:60` (the grace month in
 days). A release that does not understand format 2 treats the modules in
 it as unlicensed, so issue format 2 only after every module that reads
 it has been upgraded.
@@ -107,7 +107,7 @@ class ModuleSpec:
 
     Format 2: `NAME[=people:N[,app_vms:N][,grace:N]][@YYYY-MM-DD]` — the band is
     written as `people`, `null` is no cap, `app_vms` is Fleet's cap on
-    concurrent VMs and `grace` is the grace month in days.
+    apps at a time and `grace` is the grace month in days.
     """
 
     @staticmethod

@@ -139,7 +139,7 @@ class _Permissions(_Read):
     host: list[str] = Field(default_factory=list)
     hooks: list[str] = Field(default_factory=list)
     #: What its service may do towards producers' agents beyond a plain
-    #: event (`docs/service-identity.md` §15): `messages`, `attachments`, `chats`.
+    #: event (`docs/service-identity.md` §15, §23): `messages`, `attachments`, `chats`, `functions`.
     service: list[str] = Field(default_factory=list)
 
     def grants(self) -> list[ServiceGrant]:

@@ -92,10 +92,12 @@ class GroupApproverRoleRow(SubjectRow):
 
 
 class OwnSecretRow(SubjectRow):
-    """`named_secrets`: one secret given to their own cloud VM, by name; never its value."""
+    """`named_secrets` and `sealed_secrets`: one secret of their own, by name; never its value."""
 
     name: str
     updated_at: datetime
+    #: True for one no VM gets: a service may use it in a function.
+    sealed: bool = False
 
 
 class SecretUseRow(SubjectRow):

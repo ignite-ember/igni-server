@@ -20,7 +20,7 @@ from app.db.sql.models.org_group_vm_profile import OrgGroupVmProfile
 from app.db.sql.models.org_vm_quota import OrgVmQuota
 from app.db.sql.models.platform_vm_caps import PlatformVmCaps
 from app.db.sql.models.vm_profile import VmProfile
-from app.db.sql.named_secrets import NamedSecretsDB
+from app.db.sql.secret_levels import SecretLevelsDB
 from app.db.sql.tenancy import TenantData
 from app.utils.singleton import SingletonMeta
 
@@ -147,7 +147,8 @@ class VmProfilesDB(TenantData):
         async with self.session_scope(org_id) as session:
             profile = await session.get(VmProfile, profile_id)
             if profile is not None:
-                await session.execute(NamedSecretsDB.forgetting(PROFILE_SCOPE, [profile_id]))
+                for statement in SecretLevelsDB.forgetting(PROFILE_SCOPE, [profile_id]):
+                    await session.execute(statement)
                 await session.delete(profile)
 
     async def groups(self, org_id: str) -> list[OrgGroup]:

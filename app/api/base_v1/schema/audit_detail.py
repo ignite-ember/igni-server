@@ -139,6 +139,27 @@ class SecretSetAudit(BaseModel):
     name: str
     #: False when it replaced the value of one already there.
     created: bool
+    #: For a sealed one: the services that may use it, and the systems it may be used with.
+    sealed: bool = Field(default=False, exclude_if=lambda sealed: not sealed)
+    services: list[str] = Field(default_factory=list, exclude_if=lambda services: not services)
+    addresses: list[str] = Field(default_factory=list, exclude_if=lambda addresses: not addresses)
+
+
+class SecretLockAudit(BaseModel):
+    """A secret locked against the levels below it, or unlocked."""
+
+    scope: str
+    scope_id: str
+    name: str
+    locked: bool
+
+
+class SealedOnlyAudit(BaseModel):
+    """Whether a level takes sealed secrets only."""
+
+    scope: str
+    scope_id: str
+    sealed_only: bool
 
 
 class SecretRemovedAudit(BaseModel):
@@ -424,3 +445,18 @@ class DeviceRevokedByAdminAudit(DeviceRevokedAudit):
     """A phone an organisation's admin revoked, and whose it was."""
 
     user_id: str
+
+
+class FunctionAudit(BaseModel):
+    """A function package uploaded or deleted."""
+
+    name: str
+    action: str
+    sha256: str | None = None
+
+
+class FunctionRulesAudit(BaseModel):
+    """What an admin decided about every function of a service: stopped or not, or the addresses it may reach."""
+
+    stopped: bool | None = None
+    addresses: list[str] | None = None

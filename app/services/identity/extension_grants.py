@@ -18,7 +18,8 @@ From the manifest's `permissions`:
   paths to none is wider, and any path not approved before is wider;
 * `egress` — each host, or `host:port`, compared as written;
 * `secrets`, `host` (host-API capabilities such as `sessions.post`),
-  `rpc`, `service` (`messages`, `attachments`, `chats`) — each name;
+  `rpc`, `service` (`messages`, `attachments`, `chats`,
+  `functions`) — each name;
 * `tools` — each tool by name, and an approved tool whose hints become
   riskier: no longer read-only, now destructive, no longer idempotent,
   now open-world;

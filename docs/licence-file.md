@@ -100,7 +100,7 @@ payload:
 | `kind` | `commercial` (paid, pilot and partner licences) or `evaluation` |
 | `modules` | `codeindex`, `docchain`, `fleet`, `factory`, `autopilot`. Each module has its own term, because each is sold separately |
 | `people` | The band of **actives**: the people who actually did something in the module during the term. A band: 50, 100, 200, 500, 1,000, then any multiple of 1,000. An evaluation is for at most 25. `null` is no cap — the unlimited tier. The factory is not sold by people and must not name it. In format 2 `users` is not a field at all, and a module that names it is malformed |
-| `app_vms` | Fleet only: how many app and space VMs may exist at a time. Absent means the same number as `people`. `null` is no cap. Another module that names it is malformed |
+| `app_vms` | Fleet only: how many apps may exist at a time; spaces never count. Absent means the same number as `people`. `null` is no cap. Another module that names it is malformed |
 | `grace_days` | How long the module keeps working past the band before new commitments stop. 0 to 180. **30 when absent** |
 | `expires` | UTC. The module lapses at that moment. The issuing tool sets 00:00 UTC on the expiry date |
 | Autopilot | Needs the factory in the same licence. The issuing tool refuses one without it, and a module reading one treats Autopilot as unlicensed |
@@ -119,13 +119,13 @@ Format 1 is the shape from before the band bound anything:
 A format-1 file is read exactly as it always was: `users` is the band the
 module covers, and **it is not enforced** — a module over it keeps working,
 warns and records the overage, and the band is settled at renewal. For
-Fleet, `users` is also the cap on app and space VMs at a time, and that cap
+Fleet, `users` is also the cap on apps at a time, and that cap
 **is** enforced, as it is today. So a deployment that has not been upgraded
 behaves exactly as it behaves now.
 
 Format 2 is the shape above, and it changes two things: the band is named
 `people` and **it is enforced** (see "The band"), and Fleet carries its cap
-on app and space VMs separately, in `app_vms`.
+on apps separately, in `app_vms`.
 
 **A release that does not understand the format it is given treats the
 modules in it as unlicensed**, because it cannot know what it is being asked
@@ -324,24 +324,25 @@ Fleet carries two numbers, and they are different kinds of thing.
 | Number | What it caps | Enforced where |
 |---|---|---|
 | `people` | The band of actives (see "The band") | The gateway, when a person who has not been counted starts a run |
-| `app_vms` | How many app and space VMs may exist at a time | The gateway, when a VM is claimed (`App::wake` and the pre-wake path) |
+| `app_vms` | How many apps may exist at a time; spaces never count | The gateway, when an app's VM is claimed (`App::wake` and the pre-wake path) |
 
 `app_vms` defaults to `people` — as many app agents at a time as people at a
 time. It is set apart only when a contract says so, because the two are
 different questions: `people` is how many of the customer's own staff use
-Fleet, and `app_vms` is how much machinery the customer's apps may run at
-once.
+Fleet, and `app_vms` is how many apps the customer may have at once.
 
 **There is no count of spaces anywhere in the licence.** A customer may
-declare as many spaces as they wish, for as many apps as they wish; the
-only limit on a space is the concurrent one above, and a space's activity
-never counts towards anybody's band. igni server's own space caps (per
-app, per organisation) are the deployment administrator's settings and are
-not part of the licence.
+declare as many spaces as they wish, for as many apps as they wish: a
+space takes no place under `app_vms`, an app's or a person's, and its
+activity never counts towards anybody's band. igni server's own space caps
+(per app, per organisation) and Fleet's running limits are the deployment
+administrator's settings, there to protect the hardware, and are not part
+of the licence. Fleet up to 0.2.3 did count each space under `app_vms`; the
+field and the licences that carry it are unchanged.
 
 Two refusals, both on a write, both `403`:
 
-* **Over `app_vms`:** *Fleet's licence includes N apps and spaces at a time;
+* **Over `app_vms`:** *Fleet's licence includes N apps at a time;
   remove one to start another.* A removed row holds no place, and the VMs
   already running keep theirs.
 * **Over `people`:** the person who would be a new active is refused, with
@@ -500,7 +501,7 @@ A person already counted in the term keeps working; only a person who has
 not yet been counted is refused, and only once the grace month is over.
 
 Fleet's `app_vms` cap is not a band and has no grace month. It limits how
-many app and space VMs exist at a time, so it applies the moment the limit
+many apps exist at a time, so it applies the moment the limit
 is reached — and it applies to a licence that is in good standing.
 
 ### The grace month
@@ -588,7 +589,7 @@ python tools/licence/issue_licence.py inspect example-bank.licence.json
   `users`.
 * In format 2, `--module <name>=people:<n>` sets the band; `people:null` is
   no cap, which is the unlimited tier; `app_vms:<n>` sets Fleet's cap on
-  concurrent VMs; `grace:<n>` sets the grace month in days. The `@<date>`
+  apps at a time; `grace:<n>` sets the grace month in days. The `@<date>`
   suffix still sets that module's expiry.
 * The factory takes no band, and the tool refuses one.
 

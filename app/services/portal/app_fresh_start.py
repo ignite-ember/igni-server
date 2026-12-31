@@ -13,7 +13,7 @@ from app.db.sql.apps import AppExtensionsDB, AppsDB
 from app.db.sql.models.named_secret import APP_SCOPE
 from app.db.sql.models.registered_client import APP, RegisteredClient
 from app.db.sql.schemas.secret_scope import SecretScope
-from app.db.sql.schemas.stored_secret import StoredSecret
+from app.db.sql.schemas.stored_secret import StoredSealedSecret, StoredSecret
 from app.db.sql.vm_credentials import VmCredentialsDB
 from app.db.sql.vm_profiles import VmProfilesDB
 from app.services.cloud.named_secrets import NamedSecrets
@@ -34,6 +34,7 @@ class CarriedOver(BaseModel):
     cloud: bool
     #: The app's own secrets, still encrypted.
     secrets: list[StoredSecret] = Field(default_factory=list)
+    sealed_secrets: list[StoredSealedSecret] = Field(default_factory=list)
 
 
 class AppFreshStart:
@@ -71,6 +72,7 @@ class AppFreshStart:
             extension_ids=sorted(await self._extensions.enabled_in(org_id, app_id)),
             cloud=bool(await self._credential_rows.active(org_id, producer_kind=APP, producer_id=app_id)),
             secrets=await self._secrets.stored(org_id, SecretScope(scope=APP_SCOPE, scope_id=app_id)),
+            sealed_secrets=await self._secrets.stored_sealed(org_id, SecretScope(scope=APP_SCOPE, scope_id=app_id)),
         )
 
     async def start(self, org_id: str, *, carried: CarriedOver, by_user_id: str) -> OrgAppResponse:
@@ -91,5 +93,7 @@ class AppFreshStart:
             await self._extensions.enable(org_id, fresh.app_id, extension_id, by_user_id)
         if carried.cloud:
             await self._credentials.enable_app(org_id, fresh.app_id, by_user_id=by_user_id)
-        await self._secrets.carry(org_id, SecretScope(scope=APP_SCOPE, scope_id=fresh.app_id), carried.secrets)
+        scope = SecretScope(scope=APP_SCOPE, scope_id=fresh.app_id)
+        await self._secrets.carry(org_id, scope, carried.secrets)
+        await self._secrets.carry_sealed(org_id, scope, carried.sealed_secrets)
         return await self._apps.get(org_id, fresh.app_id)

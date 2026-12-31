@@ -67,7 +67,7 @@ def test_a_licence_that_would_not_work_is_refused(tmp_path: Path, modules: tuple
 # ── Format 2 ───────────────────────────────────────────────────────────
 #
 # In format 2 the band is named `people`, it binds, and Fleet may carry its
-# own cap on app and space VMs and its own grace month.
+# own cap on apps and its own grace month.
 
 
 def _issue2(out: Path, *modules: str, extra: tuple[str, ...] = ()) -> int:

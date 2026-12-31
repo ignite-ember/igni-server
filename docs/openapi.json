@@ -5846,6 +5846,30 @@
         "title": "EnabledOrganisation",
         "type": "object"
       },
+      "EndpointAddress": {
+        "additionalProperties": false,
+        "description": "`host` is a full DNS name or one IP address: never a wildcard, a range, a URL or the machine itself.",
+        "properties": {
+          "host": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Host",
+            "type": "string"
+          },
+          "port": {
+            "maximum": 65535.0,
+            "minimum": 1.0,
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "host",
+          "port"
+        ],
+        "title": "EndpointAddress",
+        "type": "object"
+      },
       "ErasureDoneBody": {
         "description": "The gateway's report: a removed incarnation's VM is erased (§18.3).",
         "properties": {
@@ -6867,6 +6891,132 @@
           }
         },
         "title": "FilterSupport",
+        "type": "object"
+      },
+      "FunctionAddressesBody": {
+        "additionalProperties": false,
+        "properties": {
+          "addresses": {
+            "items": {
+              "$ref": "#/components/schemas/EndpointAddress"
+            },
+            "maxItems": 32,
+            "title": "Addresses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "addresses"
+        ],
+        "title": "FunctionAddressesBody",
+        "type": "object"
+      },
+      "FunctionFeedItem": {
+        "description": "One function as it is now.",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "org_id": {
+            "title": "Org Id",
+            "type": "string"
+          },
+          "removed": {
+            "title": "Removed",
+            "type": "boolean"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "uploaded_at": {
+            "format": "date-time",
+            "title": "Uploaded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "client_id",
+          "sha256",
+          "active",
+          "removed",
+          "uploaded_at"
+        ],
+        "title": "FunctionFeedItem",
+        "type": "object"
+      },
+      "FunctionFeedPage": {
+        "properties": {
+          "cursor": {
+            "title": "Cursor",
+            "type": "string"
+          },
+          "functions": {
+            "items": {
+              "$ref": "#/components/schemas/FunctionFeedItem"
+            },
+            "title": "Functions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "functions",
+          "cursor"
+        ],
+        "title": "FunctionFeedPage",
+        "type": "object"
+      },
+      "FunctionStateReport": {
+        "additionalProperties": false,
+        "description": "What Fleet says of a package it prepares.",
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "enum": [
+              "preparing",
+              "ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "FunctionStateReport",
+        "type": "object"
+      },
+      "FunctionsStoppedBody": {
+        "additionalProperties": false,
+        "properties": {
+          "stopped": {
+            "title": "Stopped",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stopped"
+        ],
+        "title": "FunctionsStoppedBody",
         "type": "object"
       },
       "GrantKind": {
@@ -10943,6 +11093,21 @@
       },
       "NamedSecretList": {
         "properties": {
+          "sealed_only": {
+            "items": {
+              "enum": [
+                "organisation",
+                "group",
+                "app",
+                "profile",
+                "space",
+                "person"
+              ],
+              "type": "string"
+            },
+            "title": "Sealed Only",
+            "type": "array"
+          },
           "secrets": {
             "items": {
               "$ref": "#/components/schemas/NamedSecretRecord"
@@ -10960,9 +11125,33 @@
       "NamedSecretRecord": {
         "description": "One secret as an admin or app sees it: its name and who set it when, never its value.",
         "properties": {
+          "addresses": {
+            "items": {
+              "$ref": "#/components/schemas/EndpointAddress"
+            },
+            "title": "Addresses",
+            "type": "array"
+          },
+          "locked": {
+            "default": false,
+            "title": "Locked",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "sealed": {
+            "default": false,
+            "title": "Sealed",
+            "type": "boolean"
+          },
+          "services": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Services",
+            "type": "array"
           },
           "updated_at": {
             "format": "date-time",
@@ -13922,6 +14111,126 @@
         "title": "OrganisationExtensionList",
         "type": "object"
       },
+      "OrganisationFunction": {
+        "description": "One function as the organisation's admin sees it.",
+        "properties": {
+          "addresses": {
+            "items": {
+              "$ref": "#/components/schemas/EndpointAddress"
+            },
+            "title": "Addresses",
+            "type": "array"
+          },
+          "apt": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Apt",
+            "type": "array"
+          },
+          "handlers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Handlers",
+            "type": "array"
+          },
+          "memory_mb": {
+            "title": "Memory Mb",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "secrets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Secrets",
+            "type": "array"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "uploaded",
+              "preparing",
+              "ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "timeout_s": {
+            "title": "Timeout S",
+            "type": "integer"
+          },
+          "uploaded_at": {
+            "format": "date-time",
+            "title": "Uploaded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sha256",
+          "name",
+          "state",
+          "uploaded_at",
+          "size",
+          "handlers",
+          "addresses",
+          "secrets",
+          "apt",
+          "memory_mb",
+          "timeout_s"
+        ],
+        "title": "OrganisationFunction",
+        "type": "object"
+      },
+      "OrganisationFunctions": {
+        "description": "Everything one service may run in this organisation, newest first.",
+        "properties": {
+          "addresses": {
+            "items": {
+              "$ref": "#/components/schemas/EndpointAddress"
+            },
+            "title": "Addresses",
+            "type": "array"
+          },
+          "functions": {
+            "items": {
+              "$ref": "#/components/schemas/OrganisationFunction"
+            },
+            "title": "Functions",
+            "type": "array"
+          },
+          "stopped": {
+            "default": false,
+            "title": "Stopped",
+            "type": "boolean"
+          }
+        },
+        "title": "OrganisationFunctions",
+        "type": "object"
+      },
       "OrganisationMembershipRow": {
         "additionalProperties": false,
         "description": "`org_memberships`: one organisation they belong to.",
@@ -14108,11 +14417,16 @@
       },
       "OwnSecretRow": {
         "additionalProperties": false,
-        "description": "`named_secrets`: one secret given to their own cloud VM, by name; never its value.",
+        "description": "`named_secrets` and `sealed_secrets`: one secret of their own, by name; never its value.",
         "properties": {
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "sealed": {
+            "default": false,
+            "title": "Sealed",
+            "type": "boolean"
           },
           "updated_at": {
             "format": "date-time",
@@ -17635,6 +17949,20 @@
         "title": "ScimUser",
         "type": "object"
       },
+      "SealedOnlyBody": {
+        "description": "Whether the level, and every one below it, takes new secrets only when they are sealed.",
+        "properties": {
+          "sealed_only": {
+            "title": "Sealed Only",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sealed_only"
+        ],
+        "title": "SealedOnlyBody",
+        "type": "object"
+      },
       "SealedReport": {
         "description": "What the export returns: an opaque, vendor-sealed blob a customer can hand over safely.",
         "properties": {
@@ -17678,6 +18006,55 @@
           "ciphertext"
         ],
         "title": "SealedReport",
+        "type": "object"
+      },
+      "SecretLockBody": {
+        "description": "Whether the levels below may replace the secret.",
+        "properties": {
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "locked"
+        ],
+        "title": "SecretLockBody",
+        "type": "object"
+      },
+      "SecretService": {
+        "description": "A service a sealed secret may name.",
+        "properties": {
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_id",
+          "name"
+        ],
+        "title": "SecretService",
+        "type": "object"
+      },
+      "SecretServices": {
+        "properties": {
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/SecretService"
+            },
+            "title": "Services",
+            "type": "array"
+          }
+        },
+        "required": [
+          "services"
+        ],
+        "title": "SecretServices",
         "type": "object"
       },
       "SecretUseReport": {
@@ -17810,6 +18187,47 @@
       "SecretValue": {
         "description": "The value to store. Checked by the service, so a refusal never echoes it back.",
         "properties": {
+          "addresses": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EndpointAddress"
+                },
+                "maxItems": 32,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Addresses"
+          },
+          "sealed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sealed"
+          },
+          "services": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 32,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Services"
+          },
           "value": {
             "description": "Never shown again after saving",
             "title": "Value",
@@ -18120,11 +18538,12 @@
         "type": "object"
       },
       "ServiceGrant": {
-        "description": "What a service may do towards producers' agents beyond a plain event: `permissions.service`.\n\n`docs/service-identity.md` §15. Shown to the super admin who approves\nthe service, and checked by igni server on every item the service sends.",
+        "description": "What a service may do beyond sending producers' agents a plain event: `permissions.service`.\n\n`docs/service-identity.md` §15 and §23. Shown to the super admin who approves\nthe service, and checked by igni server on every request that needs it.",
         "enum": [
           "messages",
           "attachments",
-          "chats"
+          "chats",
+          "functions"
         ],
         "title": "ServiceGrant",
         "type": "string"
@@ -20251,6 +20670,58 @@
           }
         },
         "title": "UpdateProfileRequest",
+        "type": "object"
+      },
+      "UploadedFunction": {
+        "description": "`PUT` and `GET /v1/clients/{client_id}/functions/{sha256}`, answered.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "uploaded",
+              "preparing",
+              "ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "stopped": {
+            "default": false,
+            "title": "Stopped",
+            "type": "boolean"
+          },
+          "uploaded_at": {
+            "format": "date-time",
+            "title": "Uploaded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sha256",
+          "name",
+          "state",
+          "uploaded_at"
+        ],
+        "title": "UploadedFunction",
         "type": "object"
       },
       "UsageDataPoint": {
@@ -25374,6 +25845,168 @@
         ]
       }
     },
+    "/v1/clients/{client_id}/functions/{sha256}": {
+      "delete": {
+        "description": "No new call from now on; its files go once running calls have ended.",
+        "operationId": "delete_function_v1_clients__client_id__functions__sha256__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sha256",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Sha256",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Function",
+        "tags": [
+          "Functions"
+        ]
+      },
+      "get": {
+        "description": "`uploaded`, `preparing`, `ready`, or `failed` with the reason.",
+        "operationId": "function_state_v1_clients__client_id__functions__sha256__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sha256",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Sha256",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedFunction"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Function State",
+        "tags": [
+          "Functions"
+        ]
+      },
+      "put": {
+        "operationId": "upload_function_v1_clients__client_id__functions__sha256__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sha256",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Sha256",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedFunction"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Upload Function",
+        "tags": [
+          "Functions"
+        ]
+      }
+    },
     "/v1/decisions/decide": {
       "post": {
         "description": "An extension's decision on Laya's general checkpoints.",
@@ -27725,6 +28358,88 @@
         ]
       }
     },
+    "/v1/platform/functions": {
+      "get": {
+        "description": "Every function of every organisation that changed after `since`, oldest change first.",
+        "operationId": "functions_v1_platform_functions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Seconds to wait for a change when there is none",
+            "in": "query",
+            "name": "wait",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Seconds to wait for a change when there is none",
+              "maximum": 30,
+              "minimum": 0,
+              "title": "Wait",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FunctionFeedPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Functions",
+        "tags": [
+          "Platform - Functions"
+        ]
+      }
+    },
     "/v1/platform/layer-builds/{layer_id}": {
       "put": {
         "description": "Keep the report unless one made at the same moment or later is held (`recorded: false`).",
@@ -28085,6 +28800,140 @@
         "summary": "Failed",
         "tags": [
           "Platform - Retention"
+        ]
+      }
+    },
+    "/v1/platform/orgs/{org_id}/functions/{client_id}/{sha256}/package": {
+      "get": {
+        "description": "The `.tar.gz` as uploaded: its SHA-256 is the one in the path.",
+        "operationId": "function_package_v1_platform_orgs__org_id__functions__client_id___sha256__package_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sha256",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Sha256",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Function Package",
+        "tags": [
+          "Platform - Functions"
+        ]
+      }
+    },
+    "/v1/platform/orgs/{org_id}/functions/{client_id}/{sha256}/state": {
+      "put": {
+        "operationId": "report_function_state_v1_platform_orgs__org_id__functions__client_id___sha256__state_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sha256",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Sha256",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FunctionStateReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Report Function State",
+        "tags": [
+          "Platform - Functions"
         ]
       }
     },
@@ -32327,6 +33176,57 @@
         ]
       }
     },
+    "/v1/portal/groups/{group_id}/sealed-only": {
+      "put": {
+        "description": "Whether new secrets of the group, and of its apps, spaces and people, must be sealed.",
+        "operationId": "set_group_sealed_only_v1_portal_groups__group_id__sealed_only_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SealedOnlyBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Group Sealed Only",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
     "/v1/portal/groups/{group_id}/secrets": {
       "get": {
         "description": "The group's secrets by name, with who set each when. Never a value.",
@@ -32484,6 +33384,66 @@
           }
         ],
         "summary": "Put Group Secret",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
+    "/v1/portal/groups/{group_id}/secrets/{name}/lock": {
+      "put": {
+        "description": "Lock it against the group's apps, spaces and people, or unlock it.",
+        "operationId": "lock_group_secret_v1_portal_groups__group_id__secrets__name__lock_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretLockBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Lock Group Secret",
         "tags": [
           "Portal - Secrets"
         ]
@@ -35386,6 +36346,241 @@
         ]
       }
     },
+    "/v1/portal/orgs/{org_id}/extensions/{client_id}/functions": {
+      "get": {
+        "operationId": "service_functions_v1_portal_orgs__org_id__extensions__client_id__functions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganisationFunctions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Service Functions",
+        "tags": [
+          "Portal - Registered clients"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/extensions/{client_id}/functions/addresses": {
+      "put": {
+        "description": "The systems its functions may reach though no sealed secret names them: this list replaces the last.",
+        "operationId": "set_function_addresses_v1_portal_orgs__org_id__extensions__client_id__functions_addresses_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FunctionAddressesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Function Addresses",
+        "tags": [
+          "Portal - Registered clients"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/extensions/{client_id}/functions/stopped": {
+      "put": {
+        "description": "Stop every function of the service here, those running too, or let them run again.",
+        "operationId": "stop_service_functions_v1_portal_orgs__org_id__extensions__client_id__functions_stopped_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FunctionsStoppedBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Stop Service Functions",
+        "tags": [
+          "Portal - Registered clients"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/extensions/{client_id}/functions/{sha256}": {
+      "delete": {
+        "operationId": "delete_service_function_v1_portal_orgs__org_id__extensions__client_id__functions__sha256__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sha256",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Sha256",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Service Function",
+        "tags": [
+          "Portal - Registered clients"
+        ]
+      }
+    },
     "/v1/portal/orgs/{org_id}/extensions/{client_id}/revoke": {
       "post": {
         "description": "Stop the extension acting in this organisation at once; its tokens for it are refused.",
@@ -36634,6 +37829,276 @@
         ]
       }
     },
+    "/v1/portal/orgs/{org_id}/secret-services": {
+      "get": {
+        "description": "The services a sealed secret of this organisation may name.",
+        "operationId": "organisation_secret_services_v1_portal_orgs__org_id__secret_services_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretServices"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Organisation Secret Services",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/secrets": {
+      "get": {
+        "description": "The organisation's own secrets, the earliest level: every cloud VM gets the normal ones. Never a value.",
+        "operationId": "organisation_secrets_v1_portal_orgs__org_id__secrets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Organisation Secrets",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/secrets/{name}": {
+      "delete": {
+        "operationId": "remove_organisation_secret_v1_portal_orgs__org_id__secrets__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Remove Organisation Secret",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      },
+      "put": {
+        "description": "201 with a new secret; 200 when it replaced the value of one already there.",
+        "operationId": "put_organisation_secret_v1_portal_orgs__org_id__secrets__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretValue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedSecretRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put Organisation Secret",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/secrets/{name}/lock": {
+      "put": {
+        "description": "Lock it against every level below, or unlock it.",
+        "operationId": "lock_organisation_secret_v1_portal_orgs__org_id__secrets__name__lock_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretLockBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Lock Organisation Secret",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
     "/v1/portal/orgs/{org_id}/space-quota": {
       "get": {
         "operationId": "get_quota_v1_portal_orgs__org_id__space_quota_get",
@@ -37589,6 +39054,66 @@
         ]
       }
     },
+    "/v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/sealed-only": {
+      "put": {
+        "description": "Whether new secrets of the VM profile, and of everything that runs on it, must be sealed.",
+        "operationId": "set_profile_sealed_only_v1_portal_orgs__org_id__vm_profiles__profile_id__sealed_only_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SealedOnlyBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Profile Sealed Only",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
     "/v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/secrets": {
       "get": {
         "description": "The VM profile's secrets by name, with who set each when. Never a value.",
@@ -37773,6 +39298,75 @@
           }
         ],
         "summary": "Put Profile Secret",
+        "tags": [
+          "Portal - Secrets"
+        ]
+      }
+    },
+    "/v1/portal/orgs/{org_id}/vm-profiles/{profile_id}/secrets/{name}/lock": {
+      "put": {
+        "description": "Lock it against its groups, apps, spaces and people, or unlock it.",
+        "operationId": "lock_profile_secret_v1_portal_orgs__org_id__vm_profiles__profile_id__secrets__name__lock_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretLockBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Lock Profile Secret",
         "tags": [
           "Portal - Secrets"
         ]
@@ -38076,6 +39670,33 @@
         "summary": "Set Caps",
         "tags": [
           "Portal - Run limits"
+        ]
+      }
+    },
+    "/v1/portal/secret-services": {
+      "get": {
+        "description": "The services a sealed secret may name: those the caller's organisation approves.",
+        "operationId": "secret_services_v1_portal_secret_services_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretServices"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Secret Services",
+        "tags": [
+          "Portal - Secrets"
         ]
       }
     },

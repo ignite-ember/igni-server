@@ -26,8 +26,8 @@ from app.db.sql.group_members import GroupMembersDB
 from app.db.sql.models.named_secret import GROUP_SCOPE
 from app.db.sql.models.org_group import OrgGroup
 from app.db.sql.models.org_group_vm_profile import OrgGroupVmProfile
-from app.db.sql.named_secrets import NamedSecretsDB
 from app.db.sql.schemas.group import GroupNameTaken, GroupTally
+from app.db.sql.secret_levels import SecretLevelsDB
 from app.db.sql.tenancy import TenantScoped, TenantSessions
 
 
@@ -84,7 +84,8 @@ class GroupTransaction:
 
     async def remove(self, group: OrgGroup) -> None:
         """Delete the group, and its secrets with it."""
-        await self._session.execute(NamedSecretsDB.forgetting(GROUP_SCOPE, [group.id]))
+        for statement in SecretLevelsDB.forgetting(GROUP_SCOPE, [group.id]):
+            await self._session.execute(statement)
         await self._session.delete(group)
         await self._session.flush()
 
@@ -109,7 +110,7 @@ class GroupTransaction:
     async def copy_contents(
         self, *, from_group_id: str, to_group_id: str, by_user_id: str | None, at: datetime
     ) -> None:
-        """Copy one group's entries, its extensions, its approvers and its spaces settings into another."""
+        """Copy one group's entries, extensions, approvers, sealed secrets and spaces settings into another."""
         await self._entries.copy_into(
             self._session, from_group_id=from_group_id, to_group_id=to_group_id, by_user_id=by_user_id, at=at
         )
@@ -118,6 +119,9 @@ class GroupTransaction:
         )
         await self._approvals.copy_into(
             self._session, from_group_id=from_group_id, to_group_id=to_group_id, by_user_id=by_user_id, at=at
+        )
+        await SecretLevelsDB.copy_sealed(
+            self._session, GROUP_SCOPE, from_id=from_group_id, to_id=to_group_id, by_user_id=by_user_id
         )
         await self._copy_spaces(from_group_id=from_group_id, to_group_id=to_group_id)
 

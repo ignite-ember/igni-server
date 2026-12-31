@@ -197,6 +197,9 @@ export function VmProfilePage() {
           pagesAt={`/cloud-workspaces/profiles/${encodeURIComponent(profile.id)}/secrets`}
           search={org ? `?org=${encodeURIComponent(org)}` : ''}
           whose="this profile's"
+          lockable
+          sealedOnlyPath={`/portal/orgs/${orgId}/vm-profiles/${profile.id}/sealed-only`}
+          sealedOnlyLevel="profile"
         />
       )}
     </>,

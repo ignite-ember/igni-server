@@ -148,4 +148,49 @@ describe('SecretsSection', () => {
     const dialog = await screen.findByRole('alertdialog', { name: 'Remove GITHUB_TOKEN?' })
     expect(within(dialog).getByText(/It is named by the workflow weekly-report \(Tutor\)\. Their runs will not start until it is back\./)).toBeInTheDocument()
   })
+
+  test('a sealed one says where it may be used, and removing it speaks of services', async () => {
+    listing([{ ...TOKEN, name: 'CRM_KEY', sealed: true, services: ['svc-crm'], addresses: [{ host: 'crm.acme.com', port: 443 }] }, { ...BY_APP, sealed: true }])
+
+    section()
+
+    expect(await screen.findByText(/One service can use it, with crm\.acme\.com:443\./)).toBeInTheDocument()
+    expect(screen.getByText(/No service can use it\./)).toBeInTheDocument()
+    expect(screen.getAllByText('Sealed')).toHaveLength(2)
+    await userEvent.click(screen.getByRole('button', { name: 'Remove CRM_KEY' }))
+    expect(within(screen.getByRole('alertdialog')).getByText(/No service can use CRM_KEY any more\. Its value cannot be recovered\./)).toBeInTheDocument()
+  })
+
+  test('an admin locks and unlocks one, and lets the level take sealed secrets only', async () => {
+    const sent: unknown[] = []
+    let locked = false
+    let only: string[] = ['profile']
+    server.use(
+      http.get(`/v1${PATH}`, () => HttpResponse.json({ secrets: [{ ...TOKEN, locked }], sealed_only: only })),
+      http.put(`/v1${PATH}/GITHUB_TOKEN/lock`, async ({ request }) => {
+        const body = (await request.json()) as { locked: boolean }
+        sent.push(body)
+        locked = body.locked
+        return new HttpResponse(null, { status: 204 })
+      }),
+      http.put('/v1/portal/groups/g-1/sealed-only', async ({ request }) => {
+        sent.push(await request.json())
+        only = ['profile', 'group']
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    renderWithProviders(
+      <SecretsSection path={PATH} pagesAt="/groups/g-1/secrets" whose="this group's" lockable sealedOnlyPath="/portal/groups/g-1/sealed-only" sealedOnlyLevel="group" />,
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Lock GITHUB_TOKEN' }))
+    expect(await screen.findByRole('button', { name: 'Unlock GITHUB_TOKEN' })).toBeInTheDocument()
+    expect(screen.getByText('Locked')).toBeInTheDocument()
+    // The profile's own rule is not this group's switch.
+    const toggle = screen.getByRole('switch', { name: 'Only sealed secrets' })
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    await userEvent.click(toggle)
+    await expect.poll(() => screen.getByRole('switch', { name: 'Only sealed secrets' }).getAttribute('aria-checked')).toBe('true')
+    expect(sent).toEqual([{ locked: true }, { sealed_only: true }])
+  })
 })

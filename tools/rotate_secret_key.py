@@ -126,6 +126,7 @@ SHARED_COLUMNS: tuple[tuple[str, str, str], ...] = (
 TENANT_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ('vm_credentials', 'id', 'pending_pickup'),
     ('named_secrets', 'id', 'value'),
+    ('sealed_secrets', 'id', 'value'),
     ('inference_nodes', 'id', 'api_key'),
     ('inference_nodes', 'id', 'credential'),
     ('devices', 'id', 'push_token'),

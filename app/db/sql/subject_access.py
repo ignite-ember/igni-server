@@ -126,7 +126,10 @@ class SubjectAccessDB(SubjectReads, metaclass=SingletonMeta):
         return await self._org_rows(
             org_id,
             OwnSecretRow,
-            "SELECT name, updated_at FROM named_secrets WHERE scope = 'person' AND scope_id = :u ORDER BY name",
+            "SELECT name, updated_at, false AS sealed FROM named_secrets WHERE scope = 'person' AND scope_id = :u "
+            'UNION ALL '
+            "SELECT name, updated_at, true AS sealed FROM sealed_secrets WHERE scope = 'person' AND scope_id = :u "
+            'ORDER BY name',
             SubjectBinds(user_id=user_id),
         )
 
