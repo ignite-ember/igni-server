@@ -35,6 +35,7 @@ tests come first.
 | 4d | Support without access | What the customer sends when something is wrong, and what Ignite Ember never asks for. | [SUPPORT_WITHOUT_ACCESS.md](SUPPORT_WITHOUT_ACCESS.md) |
 | 4e | The models | Where igni's models come from, their licence, and what runs where. | [MODEL_PROVENANCE.md](MODEL_PROVENANCE.md) |
 | 5 | Compliance self-assessment | igni's technical controls mapped to ISO 27001, SOC 2 and GDPR, with the evidence for each. Not an audit. | [COMPLIANCE.md](COMPLIANCE.md), with the register in [COMPLIANCE_TRACKER.md](COMPLIANCE_TRACKER.md) |
+| 5a | IEC 62443-4-1 self-assessment | How igni is built, set against the 47 requirements of IEC 62443-4-1 for product suppliers: 17 met, 24 partly, 5 gaps, with the evidence for each and what closes each gap. Not a certification. | [IEC_62443_4_1.md](IEC_62443_4_1.md) |
 | 6 | Statement of Applicability | ISO 27001 Annex A controls and how each is met. | [STATEMENT_OF_APPLICABILITY.md](STATEMENT_OF_APPLICABILITY.md) |
 | 7 | Risk assessment | Risks and the treatment plan. | [RISK_ASSESSMENT.md](RISK_ASSESSMENT.md) |
 | 8 | Vulnerability management | How vulnerabilities are found, rated and fixed. | [VULNERABILITY_MANAGEMENT.md](VULNERABILITY_MANAGEMENT.md) |
